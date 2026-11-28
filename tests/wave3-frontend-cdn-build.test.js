@@ -190,9 +190,12 @@ test('3.4f setiap tag resource eksternal yang tersisa membawa integrity + crosso
   // Sisa 3: sweetalert2, Phosphor, Tailwind Play CDN. SRI kedelapan
   // file yang dihapus TIDAK hilang — pindah ke web/lazy-vendors.js
   // (dicek di bawah: hash yang sama harus ada di sana).
+  // Tema Pixel: +1 jangkar fontsource Press Start 2P (SRI sha384 dari
+  // bytes index.css @5.2.5 yang dipin; diganti build menjadi
+  // ./vendor/pixel/pixel.css) — total 4.
   const styles = fs.readFileSync(path.join(REPO_ROOT, 'src', 'styles.html'), 'utf8');
   const srcTags = [...styles.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com)[^"]*"[^>]*>/gi)];
-  assert.equal(srcTags.length, 3, `tag CDN SRI-eligible di src/styles.html harus 3 (Gelombang 7d: 8 tag lazy-load dihapus), ketemu ${srcTags.length}`);
+  assert.equal(srcTags.length, 4, `tag CDN SRI-eligible di src/styles.html harus 4 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel), ketemu ${srcTags.length}`);
   for (const [tag] of srcTags) {
     assert.match(tag, /integrity="sha384-[^"]+"/, `tag CDN source tanpa SRI: ${tag}`);
     assert.match(tag, /crossorigin="anonymous"/, `tag CDN source tanpa crossorigin: ${tag}`);

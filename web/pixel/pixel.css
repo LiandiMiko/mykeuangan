@@ -1,0 +1,19 @@
+/* Tema Pixel — Press Start 2P (https://fonts.google.com/specimen/Press+Start+2P)
+   oleh CodeMan38, dilisensikan di bawah SIL Open Font License 1.1
+   (teks lisensi lengkap: OFL.txt di folder ini; Reserved Font Name
+   "Press Start 2P"). File woff2 subset latin (12.480 byte) dari
+   @fontsource/press-start-2p@5.2.5:
+   https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5.2.5/files/press-start-2p-latin-400-normal.woff2
+   sha256: 5bd44fee71c38c481d5b546bf29a65b6a6e69dd4ab89acd8de2d49baeebb8317
+   @font-face bersifat lazy: browser hanya mengunduh woff2 saat tema
+   Pixel aktif DAN ada elemen yang memakai font ini — tidak ada preload,
+   jadi pengguna 5 tema lain tidak mengunduh apa pun. Subset latin
+   mencakup huruf Latin dasar + angka + tanda baca umum (termasuk em dash
+   U+2014) — cukup untuk Bahasa Indonesia (alfabet Latin standar). */
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./press-start-2p-latin-400-normal.woff2') format('woff2');
+}

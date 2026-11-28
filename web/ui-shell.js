@@ -104,7 +104,7 @@
   function setTheme(t) {
     const theme = t || '';
     const rootCls = document.documentElement.classList;
-    rootCls.remove('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald');
+    rootCls.remove('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
     if (theme) rootCls.add(theme);
     localStorage.setItem('theme', theme);

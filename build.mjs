@@ -248,6 +248,21 @@ function rewriteLocalVendorTags(html) {
   // subset (lihat verifyRequiredVendorFiles), tapi TIDAK lagi dikirim
   // ke browser (tidak disalin ke dist/ — lihat copyVendorDir).
   out = out.replace(/<script[^>]*src="https:\/\/unpkg\.com\/@phosphor-icons\/web@2\.1\.1"[^>]*><\/script>/i, links);
+  // Tema Pixel: Press Start 2P self-hosted di web/pixel/ (ter-commit,
+  // mengikuti pola subset Phosphor — BUKAN di web/vendor/ yang
+  // gitignored). Tag fontsource di atas hanya jangkar source; build
+  // gagal jelas kalau pixel.css/woff2 hilang atau kosong.
+  const pixelCss = path.join(WEB, 'pixel', 'pixel.css');
+  const pixelWoff2 = path.join(WEB, 'pixel', 'press-start-2p-latin-400-normal.woff2');
+  for (const [f, label] of [[pixelCss, 'web/pixel/pixel.css'], [pixelWoff2, 'web/pixel/press-start-2p-latin-400-normal.woff2']]) {
+    if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
+      throw new Error(`Tema Pixel tidak lengkap: ${label} tidak ada/kosong — file ter-commit di web/pixel/.`);
+    }
+  }
+  out = out.replace(
+    /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/press-start-2p@5\.2\.5\/index\.css"[^>]*>/i,
+    '<link rel="stylesheet" href="./vendor/pixel/pixel.css">'
+  );
   for (const [cdnUrl, relFile] of CDN_TO_LOCAL_VENDOR) {
     const full = path.join(VENDOR_ROOT, relFile);
     if (!fs.existsSync(full) || fs.statSync(full).size === 0) {
@@ -289,6 +304,12 @@ function verifyRequiredVendorFiles() {
       if (!fs.existsSync(f)) problems.push(`Subset Phosphor tidak ada: ${f} (jalankan node scripts/subset-phosphor.mjs)`);
       else if (fs.statSync(f).size === 0) problems.push(`Subset Phosphor kosong: ${f}`);
     }
+  }
+  // Tema Pixel: font Press Start 2P ter-commit di web/pixel/ (bukan di
+  // web/vendor/ yang gitignored) — build gagal bila hilang/kosong.
+  for (const f of [path.join('web', 'pixel', 'pixel.css'), path.join('web', 'pixel', 'press-start-2p-latin-400-normal.woff2')]) {
+    if (!fs.existsSync(f)) problems.push(`Tema Pixel tidak ada: ${f} (file ter-commit di web/pixel/)`);
+    else if (fs.statSync(f).size === 0) problems.push(`Tema Pixel kosong: ${f}`);
   }
   if (problems.length) {
     throw new Error(`Build dibatalkan — vendor tidak lengkap / tidak terverifikasi:\n- ${problems.join('\n- ')}\nJalankan: node scripts/fetch-vendors.mjs && npm run build:css`);
@@ -496,6 +517,16 @@ const vendorAssets = copyVendorDir(VENDOR_ROOT, path.join(OUT, 'vendor'), './ven
 const subsetRoot = path.join('web', 'phosphor-subset');
 if (fs.existsSync(subsetRoot)) {
   vendorAssets.push(...copyVendorDir(subsetRoot, path.join(OUT, 'vendor', 'phosphor-subset'), './vendor/phosphor-subset'));
+}
+
+// Tema Pixel: font Press Start 2P (web/pixel/, ter-commit mengikuti pola
+// subset Phosphor) disalin ke dist/vendor/pixel/ dan ikut ter-precache
+// SW — termasuk OFL.txt (lisensi ikut terkirim bersama font). woff2
+// hanya diunduh browser saat tema Pixel aktif (@font-face lazy) —
+// tidak ada preload untuk font ini.
+const pixelRoot = path.join('web', 'pixel');
+if (fs.existsSync(pixelRoot)) {
+  vendorAssets.push(...copyVendorDir(pixelRoot, path.join(OUT, 'vendor', 'pixel'), './vendor/pixel'));
 }
 
 if (fs.existsSync(path.join(WEB, 'manifest.webmanifest'))) {
