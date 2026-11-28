@@ -327,6 +327,20 @@ test('§5 bentuk migrasi: satu transaksi, CREATE OR REPLACE, timestamp unik dan 
 
   const files = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
   const sameDay = files.filter((f) => f.startsWith('20261129'));
-  assert.deepEqual(sameDay, [NEW_MIG], 'hanya ada satu migrasi 20261129 — tidak ada tabrakan timestamp');
-  assert.equal(files[files.length - 1], NEW_MIG, 'migrasi baru harus yang terakhir (diterapkan paling akhir)');
+  // Hotfix darurat 2026-11-29 punya TIGA migrasi di hari yang sama
+  // (010000 trigger, 020000 ON CONFLICT, 030000 history) — yang
+  // dilarang adalah TABRAKAN timestamp (dua berkas dengan stempel
+  // yang sama), bukan jumlah migrasi. Versi awal tes ini mengasumsikan
+  // hanya ada satu migrasi 20261129; asumsi itu salah sejak Bug #1
+  // dan Bug #4 mendarat di branch yang sama.
+  assert.ok(sameDay.includes(NEW_MIG), 'migrasi baru harus ada di hari 20261129');
+  assert.equal(
+    new Set(sameDay.map((f) => f.slice(0, 14))).size,
+    sameDay.length,
+    'tidak ada tabrakan timestamp di antara migrasi 20261129 (stempel 14 digit harus unik)'
+  );
+  assert.ok(
+    NEW_MIG > '20261128140000_hotfix_ambiguous_id.sql',
+    'migrasi baru harus sesudah migrasi terakhir pra-hotfix (20261128140000)'
+  );
 });
