@@ -72,6 +72,8 @@ const WEB_MODULES = [
   // memanggil ensureChart/ensureJsPdf/ensureFlatpickr darinya.
   'lazy-vendors.js',
   'native-bridge.js',
+  // FASE B (audit dashboard saran 10): snapshot-push widget Android.
+  'widget-snapshot.js',
   'finance-analysis-core.js',
   'finance-analysis-portfolio.js',
   'finance-analysis-ai.js',
