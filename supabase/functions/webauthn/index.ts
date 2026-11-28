@@ -7,6 +7,16 @@
 // diterapkan ke proyek Supabase `mykeu`. Klien memanggil function ini
 // karena WEBAUTHN_SERVER_ENABLED = true di web/ui-feat-native-ux.js.
 //
+// Hotfix Bug #3 (2026-11-29): verifyAssertionSignature dulu mengoper
+// tanda tangan DER authenticator langsung ke crypto.subtle.verify yang
+// mengharapkan IEEE P1363 (raw r‖s) — verify SELALU false sehingga
+// unlock biometrik TIDAK PERNAH berhasil (finish-assertion 400
+// "Tanda tangan tidak valid."), padahal enrollment berhasil. Kini DER
+// dikonversi dulu via derSignatureToP1363. Jalur enrollment TIDAK kena
+// bug ini: ia tidak memverifikasi tanda tangan sama sekali (attStmt
+// sengaja tidak dicek — lihat batasan di bawah), jadi tidak ada yang
+// diperbaiki di sana.
+//
 // Batasan yang disengaja (bukan bug):
 //   * Pernyataan attestation (attStmt) TIDAK diverifikasi rantai
 //     kepercayaannya — fmt apa pun diterima selama authData +
@@ -223,13 +233,77 @@ export async function verifyRpIdHash(authData: Uint8Array, rpId: string): Promis
   return diff === 0;
 }
 
+// Konversi tanda tangan ECDSA ASN.1 DER -> IEEE P1363 (raw r‖s, 64 byte
+// untuk P-256). Authenticator WebAuthn mengembalikan tanda tangan
+// assertion berformat DER — SEQUENCE { INTEGER r, INTEGER s } —
+// sedangkan WebCrypto subtle.verify mengharapkan 64 byte mentah r‖s.
+// Tanpa konversi ini verify SELALU false (Hotfix Bug #3).
+// Melempar Error bila DER tidak valid; pemanggil mengubahnya jadi false.
+// Edge case yang ditangani: INTEGER dengan satu byte 0x00 di depan
+// (DER wajib begitu bila bit tertinggi nilai 1), INTEGER lebih pendek
+// dari 32 byte (dipad 0x00 di kiri), dan panjang SEQUENCE bentuk pendek
+// maupun panjang 0x81/0x82 (defensif; DER P-256 asli hanya 70-72 byte
+// sehingga bentuk pendek sudah cukup). Byte sisa setelah SEQUENCE
+// ditolak — DER yang terpotong atau ditempeli sampah tidak lolos.
+export function derSignatureToP1363(signature: Uint8Array): Uint8Array {
+  const bytes = signature;
+  let pos = 0;
+  const need = (n: number): void => {
+    if (pos + n > bytes.length) throw new Error('Tanda tangan DER tidak lengkap.');
+  };
+  need(2);
+  if (bytes[pos++] !== 0x30) throw new Error('Tanda tangan bukan DER (SEQUENCE).');
+  let seqLen = bytes[pos++];
+  if (seqLen & 0x80) {
+    const lenBytes = seqLen & 0x7f;
+    if (lenBytes === 0 || lenBytes > 2) throw new Error('Panjang DER tidak didukung.');
+    need(lenBytes);
+    seqLen = 0;
+    for (let i = 0; i < lenBytes; i++) seqLen = (seqLen << 8) | bytes[pos++];
+  }
+  const seqEnd = pos + seqLen;
+  if (seqEnd > bytes.length) throw new Error('Tanda tangan DER tidak lengkap.');
+  const readInteger = (): Uint8Array => {
+    need(2);
+    if (bytes[pos++] !== 0x02) throw new Error('Tanda tangan bukan DER (INTEGER).');
+    const len = bytes[pos++];
+    if (len === 0 || len > 33) throw new Error('INTEGER DER tidak valid.');
+    need(len);
+    const raw = bytes.slice(pos, pos + len);
+    pos += len;
+    // Buang leading 0x00 (satu byte 0x00 wajib ada bila bit tertinggi 1).
+    let start = 0;
+    while (start < raw.length - 1 && raw[start] === 0x00) start++;
+    const value = raw.slice(start);
+    if (value.length > 32) throw new Error('INTEGER DER terlalu besar untuk P-256.');
+    return value;
+  };
+  const r = readInteger();
+  const s = readInteger();
+  if (pos !== seqEnd || pos !== bytes.length) {
+    throw new Error('Tanda tangan DER mengandung byte sisa.');
+  }
+  const out = new Uint8Array(64);
+  out.set(r, 32 - r.length);
+  out.set(s, 64 - s.length);
+  return out;
+}
+
 // Verifikasi tanda tangan assertion terhadap JWK publik tersimpan.
+// Tanda tangan authenticator berformat DER — dikonversi dulu ke P1363
+// (derSignatureToP1363) sebelum subtle.verify; DER yang rusak -> false.
 export async function verifyAssertionSignature(
   publicKeyJwk: Record<string, unknown>,
   authenticatorData: Uint8Array<ArrayBuffer>,
   clientDataJSON: Uint8Array<ArrayBuffer>,
   signature: Uint8Array<ArrayBuffer>,
 ): Promise<boolean> {
+  let rawSignature: Uint8Array;
+  try {
+    rawSignature = derSignatureToP1363(signature);
+  } catch {
+    return false;
+  }
   const key = await crypto.subtle.importKey(
     'jwk',
     publicKeyJwk as JsonWebKey,
@@ -241,7 +315,7 @@ export async function verifyAssertionSignature(
   const signed = new Uint8Array(authenticatorData.length + clientHash.length);
   signed.set(authenticatorData, 0);
   signed.set(clientHash, authenticatorData.length);
-  return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, signature, signed);
+  return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, rawSignature, signed);
 }
 
 /* ---------- HTTP handler (Deno only) ---------- */
