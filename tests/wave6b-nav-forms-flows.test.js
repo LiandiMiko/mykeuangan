@@ -163,8 +163,13 @@ test('6B-U30 Firefox Android mendapat tombol install + petunjuk manual', () => {
   assert.match(uiHooksJs, /firefox\/i\.test\(navigator\.userAgent/);
   assert.match(uiHooksJs, /isFirefoxAndroid\(\)\)\)/);
   assert.match(uiHooksJs, /root\.addEventListener\('beforeinstallprompt'/);
-  assert.match(uiAccountJs, /Firefox Android/);
-  assert.match(uiAccountJs, /Tambahkan ke Layar Utama/);
+  // Petunjuk manual Firefox/iOS dulu txMsg di ui-feat-account.js, kini
+  // kunci kamus pwa.install_firefox / pwa.install_ios (Update Besar
+  // Paket Aman) — teksnya tetap sama, hanya tempatnya pindah.
+  assert.match(uiAccountJs, /t\('pwa\.install_firefox'\)/);
+  assert.match(uiAccountJs, /t\('pwa\.install_ios'\)/);
+  assert.match(i18nHtml, /'pwa\.install_firefox': 'Di <strong>Firefox Android<\/strong>, ketuk menu <strong>⋮<\/strong> di kanan atas lalu pilih <strong>Tambahkan ke Layar Utama<\/strong>/);
+  assert.match(i18nHtml, /'pwa\.install_ios': 'Di <strong>iOS Safari<\/strong>, ketuk ikon <strong>Bagikan \(Share\)<\/strong>/);
   // Petunjuk manual hanya untuk yang tanpa beforeinstallprompt: cabang
   // promptEvt tetap didahulukan di installPwaApp.
   const installFn = uiAccountJs.slice(uiAccountJs.indexOf('async function installPwaApp'));

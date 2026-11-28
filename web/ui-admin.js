@@ -527,7 +527,7 @@
       title: 'Putus Tautan Telegram?',
       text: `Putuskan koneksi bot Telegram untuk ${email || uid}?`,
       showCancelButton: true,
-      confirmButtonText: 'Ya, Putuskan',
+      confirmButtonText: t('btn.ya_putuskan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() }
     });
@@ -736,7 +736,7 @@
                 text: 'Bot Anda akan diputus dan webhook-nya dicabut. Chat yang sudah terhubung ikut terputus.',
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonText: 'Ya, Putuskan',
+                confirmButtonText: t('btn.ya_putuskan'),
                 cancelButtonText: t('btn.batal'),
                 confirmButtonColor: '#e11d48',
                 customClass: { popup: getSwalClass() }

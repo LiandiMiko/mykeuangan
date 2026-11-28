@@ -26,6 +26,10 @@
     .ok { color:#10b981; }
     a { color:var(--brand); font-weight:600; text-decoration:none; }
     .hide { display:none; }
+    .btn-secondary { background:#ffffff; color:#0f172a; border:1px solid var(--border); }
+    @media (prefers-color-scheme: dark) {
+      .btn-secondary { background:#0f172a; color:#f8fafc; }
+    }
   </style>
 </head>
 <body>
@@ -51,12 +55,17 @@
           <label for="delPass">Kata Sandi Akun <span style="font-weight:400">(wajib — verifikasi ulang sebelum akun dihapus)</span></label>
           <input id="delPass" type="password" autocomplete="current-password" placeholder="Kata sandi akun" required>
         </div>
+        <p id="googleNote" class="hide"></p>
         <label for="delConfirm">Ketik <strong>HAPUS</strong> untuk konfirmasi permanen</label>
         <input id="delConfirm" type="text" autocomplete="off" placeholder="HAPUS" required>
         <button id="delSubmitBtn" type="submit">Hapus Akun Saya Secara Permanen</button>
         <p id="delStatus" class="status" role="status" aria-live="polite"></p>
       </form>
-      <p style="font-size:12px;margin-top:14px">Jika akun Anda hanya memakai Google Sign-In tanpa kata sandi, Anda belum bisa menghapus akun dari halaman ini — penghapusan memerlukan verifikasi kata sandi akun.</p>
+      <div id="googleLoginBox" class="hide">
+        <p style="margin:14px 0 0">Atau, bila akun Anda hanya memakai Google Sign-In (tanpa kata sandi):</p>
+        <button id="googleLoginBtn" type="button" class="btn-secondary">Masuk dengan Google</button>
+      </div>
+      <p style="font-size:12px;margin-top:14px">Akun yang hanya memakai Google Sign-In (tanpa kata sandi) juga bisa dihapus dari halaman ini: masuk dengan Google, lalu ikuti verifikasi login ulang Google bila diminta. Penghapusan tetap memerlukan bukti login Google yang masih segar (kurang dari 10 menit).</p>
     </section>
   </main>
 
@@ -81,6 +90,164 @@
       }
       var sb = window.supabase.createClient(sbUrl, sbAnonKey);
       var hasActiveSession = false;
+
+      // Gelombang 7c Item 3 (lanjut di halaman standalone) — hapus akun
+      // untuk akun Google-only. Alur yang SAMA seperti di aplikasi
+      // (web/ui-feat-account.js): akun Google-only tidak punya password,
+      // jadi bukti penggantinya adalah access token sesi yang baru
+      // diterbitkan lewat login ulang Google. Server memeriksa klaim
+      // `amr` (entri oauth) DAN `iat` ≤ 10 menit — lihat
+      // supabase/functions/delete-account/index.ts. Klien hanya
+      // memutuskan JALUR mana yang dipakai; server yang memutuskan
+      // boleh/tidak. Akun ber-password tidak berubah sedikit pun.
+      var DELETE_ACCOUNT_GOOGLE_PENDING_KEY = 'mk_delete_account_google_pending_v1';
+      var GOOGLE_REAUTH_FRESH_MS = 10 * 60 * 1000;
+      var deleteMode = 'password'; // 'password' | 'google-fresh' | 'google-reauth'
+      var passFields = document.getElementById('passFields');
+      var delPassInput = document.getElementById('delPass');
+      var googleNote = document.getElementById('googleNote');
+      var googleLoginBox = document.getElementById('googleLoginBox');
+      var googleLoginBtn = document.getElementById('googleLoginBtn');
+
+      function submitLabel() {
+        return deleteMode === 'google-reauth' ? 'Lanjutkan dengan Google' : 'Hapus Akun Saya Secara Permanen';
+      }
+
+      // Daftar provider dari app_metadata (ditulis server GoTrue —
+      // tidak bisa diubah pengguna). Fallback ke `provider` tunggal
+      // bila array `providers` tidak ada. Sama seperti
+      // authProvidersOf di web/ui-feat-account.js.
+      function authProvidersOf(user) {
+        if (!user || typeof user !== 'object') return [];
+        var meta = user.app_metadata;
+        if (!meta || typeof meta !== 'object') return [];
+        if (Array.isArray(meta.providers)) return meta.providers.filter(function (p) { return typeof p === 'string'; });
+        if (typeof meta.provider === 'string' && meta.provider) return [meta.provider];
+        return [];
+      }
+
+      function isGoogleOnlyAccount(user) {
+        var providers = authProvidersOf(user);
+        return providers.length === 1 && providers[0] === 'google';
+      }
+
+      // Dekode payload JWT (base64url) — hanya untuk cek kesegaran
+      // LOKAL (UX: perlu login ulang Google atau tidak). Keputusan
+      // akhir di server.
+      function decodeJwtPayloadLocal(token) {
+        try {
+          var parts = String(token || '').split('.');
+          if (parts.length !== 3 || !parts[1]) return null;
+          var b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          var padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+          var bin = atob(padded);
+          var bytes = Uint8Array.from(bin, function (c) { return c.charCodeAt(0); });
+          return JSON.parse(new TextDecoder().decode(bytes));
+        } catch (_) { return null; }
+      }
+
+      // true bila access token ini diterbitkan lewat login Google
+      // < 10 menit lalu (entri amr `oauth`). Refresh token TIDAK
+      // menggeser amr, jadi token hasil refresh sesi lama tetap basi
+      // di sini — sama seperti pemeriksaan server.
+      function isFreshGoogleSessionToken(accessToken) {
+        var claims = decodeJwtPayloadLocal(accessToken);
+        if (!claims || typeof claims !== 'object') return false;
+        var nowSec = Math.floor(Date.now() / 1000);
+        var amr = Array.isArray(claims.amr) ? claims.amr : [];
+        var entry = null;
+        for (var i = 0; i < amr.length; i++) {
+          if (amr[i] && typeof amr[i] === 'object' && amr[i].method === 'oauth') { entry = amr[i]; break; }
+        }
+        if (!entry || typeof entry.timestamp !== 'number') return false;
+        if (entry.timestamp > nowSec + 60 || nowSec - entry.timestamp > 600) return false;
+        if (typeof claims.iat !== 'number') return false;
+        return claims.iat <= nowSec + 60 && nowSec - claims.iat <= 600;
+      }
+
+      function readGoogleDeletePending() {
+        try {
+          var raw = sessionStorage.getItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY);
+          if (!raw) return null;
+          var pending = JSON.parse(raw);
+          if (!pending || typeof pending !== 'object' || typeof pending.startedAt !== 'number') return null;
+          if (Date.now() - pending.startedAt > GOOGLE_REAUTH_FRESH_MS) {
+            try { sessionStorage.removeItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY); } catch (_) { /* ignore */ }
+            return null;
+          }
+          return pending;
+        } catch (_) { return null; }
+      }
+
+      // Atur tampilan form menurut jalur yang berlaku. Jalur password
+      // (default) tidak berubah: kolom password tetap wajib diisi.
+      // Jalur Google menyembunyikan kolom password (akun Google-only
+      // tidak punya password) dan menonaktifkan `required`-nya supaya
+      // validasi bawaan browser tidak menghalangi submit.
+      function setDeleteMode(mode, noteText) {
+        deleteMode = mode;
+        if (mode === 'password') {
+          passFields.classList.remove('hide');
+          delPassInput.required = true;
+          googleNote.classList.add('hide');
+          googleNote.textContent = '';
+        } else {
+          passFields.classList.add('hide');
+          delPassInput.required = false;
+          googleNote.classList.remove('hide');
+          if (noteText) googleNote.textContent = noteText;
+        }
+        btn.textContent = submitLabel();
+      }
+
+      // Lanjutan alur hapus akun Google-only setelah kembali dari
+      // Google: penanda ada di sessionStorage → bila token sesi sudah
+      // tidak segar, penanda kedaluwarsa (beri tahu, jangan hapus);
+      // bila segar, penanda dibersihkan dan pengguna tinggal mengetik
+      // HAPUS sekali lagi untuk menyelesaikan penghapusan.
+      function maybeResumeGoogleDelete(sess) {
+        var pending = readGoogleDeletePending();
+        if (!pending) return;
+        if (!sess || !sess.access_token || !isFreshGoogleSessionToken(sess.access_token)) {
+          try { sessionStorage.removeItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY); } catch (_) { /* ignore */ }
+          statusEl.textContent = 'Verifikasi Google kedaluwarsa (lebih dari 10 menit). Silakan ulangi hapus akun dari awal.';
+          statusEl.className = 'status err';
+          return;
+        }
+        try { sessionStorage.removeItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY); } catch (_) { /* ignore */ }
+        statusEl.textContent = 'Login Google berhasil — ketik HAPUS sekali lagi untuk menyelesaikan penghapusan.';
+        statusEl.className = 'status ok';
+      }
+
+      // Tentukan jalur dari jenis akun (app_metadata, ditulis server).
+      // Google-only + sesi segar → langsung hapus via token; Google-only
+      // + sesi basi → login ulang Google; ber-password / tidak diketahui
+      // → jalur password lama (fail-closed).
+      function applySessionMode(sess) {
+        sb.auth.getUser().then(function (res) {
+          var user = (res && res.data && res.data.user) || (sess && sess.user) || null;
+          if (user && isGoogleOnlyAccount(user)) {
+            var token = sess && sess.access_token;
+            if (token && isFreshGoogleSessionToken(token)) {
+              setDeleteMode('google-fresh', 'Akun ini masuk lewat Google dan tidak punya password. Identitas Anda baru saja dibuktikan dengan login ulang Google — bukti itu hanya berlaku 10 menit. Ketik HAPUS lalu tekan tombol hapus.');
+            } else {
+              setDeleteMode('google-reauth', 'Akun ini masuk lewat Google dan tidak punya password. Untuk memastikan yang menghapus akun benar-benar pemiliknya, Anda akan diminta login ulang dengan Google — setelah itu ketik HAPUS sekali lagi untuk menyelesaikan penghapusan.');
+            }
+            maybeResumeGoogleDelete(sess);
+          } else {
+            setDeleteMode('password');
+          }
+        }).catch(function () { setDeleteMode('password'); });
+      }
+
+      function applySession(sess) {
+        hasActiveSession = true;
+        sessionBanner.classList.remove('hide');
+        emailFields.classList.add('hide');
+        googleLoginBox.classList.add('hide');
+        activeEmail.textContent = (sess.user && sess.user.email) || 'Pengguna Aktif';
+        applySessionMode(sess);
+      }
 
       // K3 — emergency-export helpers for the offline queue. This page is
       // standalone (no __mkFeat / Swal), so the queue is read directly from
@@ -157,11 +324,50 @@
       sb.auth.getSession().then(function (res) {
         var sess = res && res.data && res.data.session;
         if (sess && sess.user) {
-          hasActiveSession = true;
-          sessionBanner.classList.remove('hide');
-          emailFields.classList.add('hide');
-          activeEmail.textContent = sess.user.email || 'Pengguna Aktif';
+          applySession(sess);
+        } else {
+          googleLoginBox.classList.remove('hide');
         }
+      });
+
+      // Kembali dari Google (login / login ulang): supabase-js
+      // memulihkan sesi dari URL, lalu menembakkan SIGNED_IN. Jalur
+      // yang sama seperti pemuatan awal — idempotent.
+      var googleDeleteResumeScheduled = false;
+      try {
+        if (sb.auth.onAuthStateChange) {
+          sb.auth.onAuthStateChange(function (event) {
+            if (event === 'SIGNED_IN' && !googleDeleteResumeScheduled) {
+              googleDeleteResumeScheduled = true;
+              sb.auth.getSession().then(function (res) {
+                var sess = res && res.data && res.data.session;
+                if (sess && sess.user) applySession(sess);
+              });
+            }
+          });
+        }
+      } catch (_) { /* resume best-effort */ }
+
+      // Tanpa sesi: akun Google-only bisa masuk dulu lewat Google —
+      // tanpa ini mereka mentok di form password (mereka tidak punya
+      // password). Setelah kembali, sesi segar dan halaman beralih ke
+      // jalur Google-only. Ini hanya login, bukan penghapusan.
+      googleLoginBtn.addEventListener('click', function () {
+        statusEl.textContent = '';
+        statusEl.className = 'status';
+        googleLoginBtn.disabled = true;
+        googleLoginBtn.textContent = 'Membuka Google...';
+        sb.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } }
+        }).then(function (res) {
+          if (res && res.error) throw res.error;
+        }).catch(function (err) {
+          statusEl.textContent = String((err && err.message) || err);
+          statusEl.className = 'status err';
+          googleLoginBtn.disabled = false;
+          googleLoginBtn.textContent = 'Masuk dengan Google';
+        });
       });
 
       form.addEventListener('submit', async function (e) {
@@ -176,20 +382,55 @@
         btn.disabled = true;
         btn.textContent = 'Memproses penghapusan...';
         try {
-          // Gelombang 4: server (T4) mewajibkan kata sandi untuk
-          // verifikasi ulang — sebelumnya halaman ini tidak pernah
-          // mengirimkannya, sehingga dengan sesi aktif penghapusan
-          // berjalan tanpa verifikasi ulang sama sekali (dan tanpa sesi,
-          // server menolak dengan 401).
-          var password = document.getElementById('delPass').value || '';
-          if (!password) throw new Error('Isi kata sandi akun untuk verifikasi ulang penghapusan.');
-          if (!hasActiveSession) {
-            var email = (document.getElementById('delEmail').value || '').trim();
-            if (!email) throw new Error('Isi email dan kata sandi atau masuk terlebih dahulu di halaman utama.');
-            var signRes = await sb.auth.signInWithPassword({ email: email, password: password });
-            if (signRes.error) throw signRes.error;
+          // Jalur penghapusan tergantung jenis akun (deleteMode,
+          // ditentukan saat sesi dimuat — lihat applySessionMode):
+          //  * google-fresh: akun Google-only, sesi segar → kirim
+          //    oauth_token (access token sesi), tanpa password. Server
+          //    yang memeriksa kesegarannya (amr/iat ≤ 10 menit).
+          //  * google-reauth: akun Google-only, sesi basi → simpan
+          //    penanda resume lalu login ulang Google (prompt
+          //    select_account). Setelah kembali, pengguna mengetik
+          //    HAPUS sekali lagi untuk menyelesaikan penghapusan.
+          //  * password: akun ber-password — perilaku lama, tidak
+          //    berubah (Gelombang 4: server T4 mewajibkan kata sandi
+          //    untuk verifikasi ulang — sebelumnya halaman ini tidak
+          //    pernah mengirimkannya, sehingga dengan sesi aktif
+          //    penghapusan berjalan tanpa verifikasi ulang sama sekali,
+          //    dan tanpa sesi server menolak dengan 401).
+          var invokeBody;
+          if (deleteMode === 'google-fresh') {
+            var freshRes = await sb.auth.getSession();
+            var freshSess = freshRes && freshRes.data && freshRes.data.session;
+            var accessToken = freshSess && freshSess.access_token;
+            if (!accessToken || !isFreshGoogleSessionToken(accessToken)) {
+              // Token keburu basi selagi pengguna mengetik HAPUS —
+              // alihkan ke login ulang Google.
+              setDeleteMode('google-reauth', 'Verifikasi Google sudah kedaluwarsa. Tekan "Lanjutkan dengan Google" untuk login ulang, lalu ketik HAPUS sekali lagi.');
+              throw new Error('Verifikasi Google sudah kedaluwarsa. Tekan "Lanjutkan dengan Google" untuk login ulang.');
+            }
+            invokeBody = { confirmation: 'HAPUS', oauth_token: accessToken };
+          } else if (deleteMode === 'google-reauth') {
+            try {
+              sessionStorage.setItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY, JSON.stringify({ confirmation: 'HAPUS', startedAt: Date.now() }));
+            } catch (_) { /* tanpa penanda, resume tidak jalan — pengguna mengulang dari awal */ }
+            var oauthRes = await sb.auth.signInWithOAuth({
+              provider: 'google',
+              options: { redirectTo: window.location.origin + window.location.pathname, queryParams: { prompt: 'select_account' } }
+            });
+            if (oauthRes.error) throw oauthRes.error;
+            return; // redirect ke Google — halaman ditinggalkan
+          } else {
+            var password = document.getElementById('delPass').value || '';
+            if (!password) throw new Error('Isi kata sandi akun untuk verifikasi ulang penghapusan.');
+            if (!hasActiveSession) {
+              var email = (document.getElementById('delEmail').value || '').trim();
+              if (!email) throw new Error('Isi email dan kata sandi atau masuk terlebih dahulu di halaman utama.');
+              var signRes = await sb.auth.signInWithPassword({ email: email, password: password });
+              if (signRes.error) throw signRes.error;
+            }
+            invokeBody = { confirmation: 'HAPUS', password: password };
           }
-          var res = await sb.functions.invoke('delete-account', { body: { confirmation: 'HAPUS', password: password } });
+          var res = await sb.functions.invoke('delete-account', { body: invokeBody });
           if (res.error) {
             var msg = res.error.message || 'Penghapusan akun gagal.';
             if (res.error.context && typeof res.error.context.json === 'function') {
@@ -214,7 +455,7 @@
               statusEl.className = 'status err';
               statusEl.textContent = 'Penghapusan lokal dibatalkan. Akun sudah terhapus di server, tetapi data lokal (termasuk antrean offline) masih tersimpan di perangkat ini.';
               btn.disabled = false;
-              btn.textContent = 'Hapus Akun Saya Secara Permanen';
+              btn.textContent = submitLabel();
               return;
             }
           }
@@ -237,9 +478,19 @@
           statusEl.className = 'status err';
           statusEl.textContent = String((err && err.message) || err);
           btn.disabled = false;
-          btn.textContent = 'Hapus Akun Saya Secara Permanen';
+          btn.textContent = submitLabel();
         }
       });
+
+      // Test/diagnostic surface (pola __mkFeat di aplikasi).
+      window.__mkDeleteAccountPage = {
+        isGoogleOnlyAccount: isGoogleOnlyAccount,
+        isFreshGoogleSessionToken: isFreshGoogleSessionToken,
+        decodeJwtPayloadLocal: decodeJwtPayloadLocal,
+        authProvidersOf: authProvidersOf,
+        pendingKey: DELETE_ACCOUNT_GOOGLE_PENDING_KEY,
+        freshWindowMs: GOOGLE_REAUTH_FRESH_MS
+      };
     })();
   </script>
 </body>

@@ -856,7 +856,15 @@ function loadUiAi({ usageSeed = null } = {}) {
     renderHtml: (el, html) => { el._html = html; },
     getSwalClass: () => '',
     currentLang: 'id',
-    localToday: () => '2026-11-28',
+    // UB (audit-050): JANGAN hardcode tanggal di sini — stub ini pernah
+    // '2026-11-28' dan tes kuota harian 3.5 gagal begitu tanggal lokal
+    // berjalan melewatinya (29 Nov WIB: seed memakai tanggal lokal
+    // 2026-11-29, stub tetap 2026-11-28, kuota terbaca 0, fetch lolos).
+    // Stub harus mencerminkan tanggal lokal yang sebenarnya.
+    localToday: () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    },
     saveAiAnalysisCache: () => {},
     t: (k) => k,
   };
