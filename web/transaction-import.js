@@ -253,7 +253,12 @@
       amountCol: pick(['nominal', 'amount', 'mutasi', 'jumlah']),
       debitCol: pick(['debit', 'debet']),
       creditCol: pick(['kredit', 'credit']),
-      descCol: pick(['keterangan', 'catatan', 'description', 'uraian', 'berita']),
+      // Hotfix kecil 5: 'deskripsi' adalah alias kolom keterangan
+      // (ekspor bank/aplikasi lain memakai kata ini). Urutan pick
+      // menentukan prioritas: 'keterangan' tetap menang bila kedua
+      // kolom ada; 'deskripsi' dipakai hanya bila 'keterangan' tidak
+      // ada — jangan pernah menimpa keterangan yang sudah terisi.
+      descCol: pick(['keterangan', 'deskripsi', 'catatan', 'description', 'uraian', 'berita']),
       walletCol: pick(['dompet', 'nama_dompet', 'wallet'])
     };
     const isBankMutation = cols.debitCol !== undefined || cols.creditCol !== undefined ||

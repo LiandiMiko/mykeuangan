@@ -1,6 +1,7 @@
 import {
   Any, CRON_SECRET, CG_KEY, sb, esc, rp, today, safeEqual, fetchAll,
   isActiveUser, isFlow, normalizeCatKey, syncPeriod, streak, streakEmoji, send, mainKb,
+  clearBotTokenCache,
 } from './core.ts';
 import { getWallets } from './wallets.ts';
 
@@ -421,8 +422,31 @@ async function purgeExpiredPairings(): Promise<void> {
   }
 }
 
-export async function handleJob(req: Request, job: string): Promise<Response> {
+export async function handleJob(req: Request, job: string, body: Any = {}): Promise<Response> {
   const cron = await safeEqual(req.headers.get('x-cron-secret') ?? '', CRON_SECRET);
+
+  // --- Invalidasi cache token bot (hotfix kecil 6) -------------------------
+  // tokenCache hidup di memori isolate telegram-bot (core.ts) — fungsi
+  // LAIN (telegram-setup, admin-user-ops) TIDAK BISA memanggil
+  // clearBotTokenCache() secara langsung: import ke sana hanya
+  // membersihkan Map di isolate pemanggil, bukan di sini. Satu-satunya
+  // jalur yang benar adalah panggilan HTTP ke fungsi ini, memakai pola
+  // yang sama dengan job cron (header x-cron-secret, tanpa JWT —
+  // lihat schedule.sql). HANYA pemanggil server-dengan-secret yang
+  // boleh memakai job ini: tidak ada jalur JWT pengguna (berbeda dengan
+  // refresh_prices). Sengaja TANPA log cron_job_runs: ini bukan job
+  // cron, melainkan invalidasi sinkron saat token dicabut/diganti.
+  // Tanpa ini, token bot lama tetap dipakai send()/jobs sampai TTL
+  // 60 detik habis — sesudah disconnect, atau sesudah connect_bot
+  // mengganti bot lama dengan bot baru (token lama = bot yang salah).
+  if (job === 'clear_bot_token_cache') {
+    if (!cron) return json(req, { error: 'forbidden' }, 403);
+    const targetUid = typeof body?.user_id === 'string' ? body.user_id.trim() : '';
+    if (!targetUid) return json(req, { error: 'user_id wajib diisi' }, 400);
+    clearBotTokenCache(targetUid);
+    return json(req, { cleared: true, user_id: targetUid });
+  }
+
   let uid: string | null = null;
   if (!cron) {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
