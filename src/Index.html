@@ -68,7 +68,7 @@
           <p class="text-xs font-semibold uppercase tracking-widest text-slate-600 dark:text-slate-400 mt-1">Personal Finance</p>
         </div>
       </div>
-      <button id="sidebarCloseBtn" type="button" class="lg:hidden w-11 h-11 rounded-full text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xl transition-colors" data-action="toggleSidebar" aria-label="Tutup menu" data-i18n-aria-label="header.close_menu"><i class="ph ph-x" aria-hidden="true"></i></button>
+      <button id="sidebarCloseBtn" type="button" class="lg:hidden w-11 h-11 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center text-xl transition-colors" data-action="toggleSidebar" aria-label="Tutup menu" data-i18n-aria-label="header.close_menu"><i class="ph ph-x" aria-hidden="true"></i></button>
     </div>
     
 <nav class="flex-1 px-3.5 space-y-1 overflow-y-auto mt-1" aria-label="Menu utama">
@@ -195,8 +195,16 @@
           <span class="hidden min-[500px]:inline truncate font-extrabold text-base sm:text-lg text-slate-900 dark:text-white tracking-tight">MyKeu<span class="text-brand dark:text-brand-ink">Guech</span></span>
         </div>
       </div>
-      <div class="flex items-center justify-end gap-1 sm:gap-2 ml-auto shrink-0">
-        <div class="relative w-[120px] min-[400px]:w-[148px] sm:w-44">
+      <!-- FASE A1 (saran 1): grup kanan boleh membungkus (flex-wrap) +
+        min-w-0 (bukan shrink-0) agar pil Offline membungkus ke baris
+        kedua di HP, bukan mengusir tombol gelap/mata/lonceng keluar
+        layar (meluber 132px di 360px). Pil dipaksa membungkus duluan
+        lewat `#networkStatusPill { order: 99 }` di styles.html (class
+        pil ditimpa JS tiap tampil, jadi order tidak bisa lewat HTML).
+        Online tetap satu baris: isi ~296px muat di ruang ~298px
+        pada 360px. Pil di baris kedua rata kanan, selebar isinya. -->
+      <div class="flex flex-wrap items-center justify-end gap-1 sm:gap-2 ml-auto min-w-0">
+        <div class="relative mk-month-picker w-[120px] min-[400px]:w-[148px] sm:w-44">
           <label class="sr-only" for="dashMonthPicker" data-i18n="header.period">Pilih periode keuangan</label>
           <input type="text" id="dashMonthPicker" enterkeyhint="done" aria-label="Pilih periode keuangan" title="Pilih periode keuangan" data-i18n-aria-label="header.period" data-i18n-title="header.period" data-i18n-placeholder="dash.month"
                  class="w-full h-10 lg:h-11 pl-8 sm:pl-9 pr-2.5 bg-slate-100/80 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-brand font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-200 truncate"

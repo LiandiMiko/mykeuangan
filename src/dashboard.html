@@ -7,7 +7,10 @@
         <i class="ph ph-squares-four text-lg sm:text-2xl" aria-hidden="true"></i>
       </div>
       <div class="min-w-0">
-        <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate" id="dashTitle" data-i18n="dash.title">Ringkasan Finansial</h2>
+        <!-- FASE A1 (saran 4): judul dipendekkan ("Ringkasan Finansial"
+          -> "Ringkasan", lihat kamus dash.title) agar tidak terpotong
+          pil bulan di 360px; truncate dihapus — label kini muat. -->
+        <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" id="dashTitle" data-i18n="dash.title">Ringkasan</h2>
         <p class="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5 truncate" data-i18n="dash.overview_sub">Pantau kekayaan bersih, arus kas, dompet, kewajiban, dan kalender harian Anda.</p>
       </div>
     </div>
@@ -20,15 +23,21 @@
 
     <div class="relative z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div class="flex flex-col gap-1 min-w-0">
-        <p class="text-white/90 text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
+        <!-- FASE A1 (saran 3): label memakai putih penuh (bukan
+          text-white/90) — putih/90 vs brand Pink hanya 3,95:1,
+          putih penuh 4,60:1 (lolos WCAG AA 4,5:1). Label juga
+          dipendekkan (kamus dash.networth). -->
+        <p class="text-white text-xs font-semibold uppercase tracking-wider flex items-center gap-1.5">
           <span class="inline-flex w-6 h-6 rounded-lg bg-white/15 items-center justify-center shrink-0"><i class="ph ph-vault text-sm" aria-hidden="true"></i></span>
-          <span class="truncate" data-i18n="dash.networth">TOTAL KEKAYAAN BERSIH (NET WORTH)</span>
+          <span class="truncate" data-i18n="dash.networth">KEKAYAAN BERSIH</span>
           <button type="button" data-action="showNetWorthInfo" aria-label="Rumus total kekayaan bersih" data-i18n-title="dash.networth_tip" title="Total Kekayaan = Saldo Aktif + Aset + Piutang - Utang" class="w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-white/15 transition-colors shrink-0">
             <i class="ph ph-info text-base" aria-hidden="true"></i>
           </button>
         </p>
         <div class="flex items-center gap-2 min-w-0">
-          <p class="text-2xl min-[400px]:text-[28px] sm:text-5xl font-black tracking-tight leading-tight drop-shadow-sm tabular-nums whitespace-nowrap overflow-hidden min-w-0 mk-privacy-target" id="dash-total-aset">Rp 0</p>
+          <!-- FASE A1 (saran 1): mk-hero-value — 28px di 400–639px
+            (class min-[400px]:text-[28px] hilang dari tailwind.min.css). -->
+          <p class="text-2xl min-[400px]:text-[28px] sm:text-5xl font-black tracking-tight leading-tight drop-shadow-sm tabular-nums whitespace-nowrap overflow-hidden min-w-0 mk-privacy-target mk-hero-value" id="dash-total-aset">Rp 0</p>
           <button id="heroHideNominalBtn" type="button" data-action="toggleHideNominal" aria-label="Sembunyikan nominal" aria-pressed="false" title="Sembunyikan Nominal"
                   class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0">
             <i id="heroEyeIcon" class="ph ph-eye text-lg" aria-hidden="true"></i>
@@ -46,9 +55,12 @@
       </div>
     </div>
 
-    <div class="relative z-10 mt-4 pt-3.5 border-t border-white/15 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
+    <!-- FASE A1 (saran 3): mk-hero-strip — alas gelap slate-950/25 di
+      atas ujung gradien agar teks strip 12px lolos WCAG AA 4,5:1 di
+      kelima tema (terburuk Pink, sel mobile: 5,01:1). Gradien tetap. -->
+    <div class="relative z-10 mt-4 pt-3.5 border-t border-white/15 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4 mk-hero-strip">
       <div class="col-span-2 sm:col-span-1 min-w-0 rounded-2xl bg-white/15 px-3.5 py-2.5 sm:bg-transparent sm:p-0 sm:rounded-none flex items-center justify-between sm:block gap-2">
-        <p class="text-xs font-semibold text-white/85 truncate" data-i18n="dash.uang_aktif">Uang Aktif (Semua Dompet)</p>
+        <p class="text-xs font-semibold text-white/85 truncate" data-i18n="dash.uang_aktif">Uang Aktif</p>
         <p class="text-sm sm:text-base lg:text-lg font-extrabold text-white truncate tabular-nums sm:mt-0.5 mk-privacy-target shrink-0" id="dash-saldo-aktif">Rp 0</p>
       </div>
       <div class="min-w-0 rounded-2xl bg-white/10 px-3 py-2 sm:bg-transparent sm:p-0 sm:rounded-none sm:border-l sm:border-white/15 sm:pl-4">
@@ -156,16 +168,19 @@
         </div>
 
         <div class="px-3.5 py-2.5 sm:px-5 sm:py-3 bg-slate-50/80 dark:bg-slate-800/40 border-b border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2">
+          <!-- FASE A1 (saran 4): label dipendekkan ("Total Masuk" ->
+            "Masuk", dst.) agar muat di 360px; bentuk lengkap pindah
+            ke title + aria-label (kamus dash.*_full); truncate dihapus. -->
           <div class="min-w-0">
-            <p class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-0.5 truncate" data-i18n="dash.total_masuk">Total Masuk</p>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-0.5" data-i18n="dash.total_masuk" data-i18n-title="dash.total_masuk_full" data-i18n-aria-label="dash.total_masuk_full" title="Total Masuk" aria-label="Total Masuk">Masuk</p>
             <p class="text-xs sm:text-base font-black text-emerald-700 dark:text-emerald-400 truncate tabular-nums mk-privacy-target" id="kalenderTotalIn">Rp 0</p>
           </div>
           <div class="min-w-0">
-            <p class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-0.5 truncate" data-i18n="dash.total_keluar">Total Keluar</p>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-0.5" data-i18n="dash.total_keluar" data-i18n-title="dash.total_keluar_full" data-i18n-aria-label="dash.total_keluar_full" title="Total Keluar" aria-label="Total Keluar">Keluar</p>
             <p class="text-xs sm:text-base font-black text-rose-600 dark:text-rose-400 truncate tabular-nums mk-privacy-target" id="kalenderTotalOut">Rp 0</p>
           </div>
           <div class="min-w-0">
-            <p class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-0.5 truncate" data-i18n="dash.net">Net</p>
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-0.5" data-i18n="dash.net" data-i18n-title="dash.net_full" data-i18n-aria-label="dash.net_full" title="Net (Masuk − Keluar)" aria-label="Net (Masuk − Keluar)">Net</p>
             <p class="text-xs sm:text-base font-black text-slate-700 dark:text-white truncate tabular-nums mk-privacy-target" id="kalenderTotalNet">Rp 0</p>
           </div>
         </div>
@@ -188,30 +203,41 @@
     <div class="xl:col-span-5 order-1 xl:order-2 space-y-4 sm:space-y-5 min-w-0">
       <!-- DOMPET SAYA -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
-        <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
-              <i class="ph ph-wallet text-lg" aria-hidden="true"></i>
-            </span>
-            <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white truncate" data-i18n="dash.wallets">Dompet</h3>
+        <!-- FASE A1 (saran 2): header kartu Dompet meluber 39px di 360px
+          ("Tarik Tunai" terpotong, judul "Dompet" hilang). Di HP:
+          baris 1 hanya judul + Transfer + Tarik (label singkat
+          "Tarik" di HP, lengkap ≥sm); "Tambah Dompet" pindah ke
+          baris kedua selebar kartu (hanya <sm). ≥sm tetap 3 tombol
+          sebaris seperti semula. Tanpa menu baru / tanpa JS baru. -->
+        <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+                <i class="ph ph-wallet text-lg" aria-hidden="true"></i>
+              </span>
+              <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white truncate" data-i18n="dash.wallets">Dompet</h3>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-action="addWallet" class="hidden sm:flex min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold items-center gap-1 shadow-xs transition-colors">
+                <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
+              </button>
+              <!-- Gelombang 6 (U32): dulu satu tombol berlabel ganda
+                "Tarik Tunai / Transfer" — kini dua tombol eksplisit, masing-masing
+                memanggil modal dengan jenis yang benar (transfer / tarik_tunai).
+                Label singkat di mobile, label lengkap di layar ≥sm. -->
+              <button type="button" data-action="openTransferModal" data-args='["transfer"]' title="Transfer Antar Dompet" aria-label="Transfer Antar Dompet"
+                      class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
+                <i class="ph ph-arrows-left-right text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.transfer">Transfer</span><span class="hidden sm:inline" data-i18n="dash.transfer_full">Transfer Antar Dompet</span>
+              </button>
+              <button type="button" data-action="openTransferModal" data-args='["tarik_tunai"]' title="Tarik Tunai" aria-label="Tarik Tunai"
+                      class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
+                <i class="ph ph-money text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.withdraw_short">Tarik</span><span class="hidden sm:inline" data-i18n="dash.withdraw">Tarik Tunai</span>
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-action="addWallet" class="min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold flex items-center gap-1 shadow-xs transition-colors">
-              <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
-            </button>
-            <!-- Gelombang 6 (U32): dulu satu tombol berlabel ganda
-              "Tarik Tunai / Transfer" — kini dua tombol eksplisit, masing-masing
-              memanggil modal dengan jenis yang benar (transfer / tarik_tunai).
-              Label singkat di mobile, label lengkap di layar ≥sm. -->
-            <button type="button" data-action="openTransferModal" data-args='["transfer"]' title="Transfer Antar Dompet" aria-label="Transfer Antar Dompet"
-                    class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
-              <i class="ph ph-arrows-left-right text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.transfer">Transfer</span><span class="hidden sm:inline" data-i18n="dash.transfer_full">Transfer Antar Dompet</span>
-            </button>
-            <button type="button" data-action="openTransferModal" data-args='["tarik_tunai"]' title="Tarik Tunai" aria-label="Tarik Tunai"
-                    class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
-              <i class="ph ph-money text-sm" aria-hidden="true"></i> <span data-i18n="dash.withdraw">Tarik Tunai</span>
-            </button>
-          </div>
+          <button type="button" data-action="addWallet" class="sm:hidden mt-2.5 w-full min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 shadow-xs transition-colors">
+            <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
+          </button>
         </div>
         <div id="wallet-panel" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
       </div>
@@ -230,17 +256,20 @@
           </button>
         </div>
         <div class="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800">
-          <button type="button" data-action="switchView" data-args='["utang"]' class="w-full text-left p-3.5 sm:p-4 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition-colors min-w-0">
-            <p class="flex items-center gap-1 text-rose-600 dark:text-rose-400 text-xs font-bold truncate">
+          <!-- FASE A1 (saran 4): "Total Utang Saya (Netto)" -> "Utang Saya",
+            "Total Piutang (Mengutangi)" -> "Piutang"; kualifikasi
+            pindah ke title (kamus dash.*_full); truncate dihapus. -->
+          <button type="button" data-action="switchView" data-args='["utang"]' class="w-full text-left p-3.5 sm:p-4 hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition-colors min-w-0" data-i18n-title="dash.utang_saya_full" title="Total Utang Saya (Netto)">
+            <p class="flex items-center gap-1 text-rose-600 dark:text-rose-400 text-xs font-bold">
               <i class="ph ph-arrow-up-right text-xs shrink-0" aria-hidden="true"></i>
-              <span class="truncate" data-i18n="dash.utang_saya">Total Utang Saya (Netto)</span>
+              <span data-i18n="dash.utang_saya">Utang Saya</span>
             </p>
             <p class="text-sm sm:text-xl font-black text-rose-600 dark:text-rose-400 truncate tabular-nums mt-1 mk-privacy-target" id="dash-hutang">Rp 0</p>
           </button>
-          <button type="button" data-action="switchView" data-args='["utang"]' class="w-full text-left p-3.5 sm:p-4 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors min-w-0">
-            <p class="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 text-xs font-bold truncate">
+          <button type="button" data-action="switchView" data-args='["utang"]' class="w-full text-left p-3.5 sm:p-4 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/20 transition-colors min-w-0" data-i18n-title="dash.piutang_saya_full" title="Total Piutang (Mengutangi)">
+            <p class="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 text-xs font-bold">
               <i class="ph ph-arrow-down-left text-xs shrink-0" aria-hidden="true"></i>
-              <span class="truncate" data-i18n="dash.piutang_saya">Total Piutang (Mengutangi)</span>
+              <span data-i18n="dash.piutang_saya">Piutang</span>
             </p>
             <p class="text-sm sm:text-xl font-black text-emerald-700 dark:text-emerald-400 truncate tabular-nums mt-1 mk-privacy-target" id="dash-piutang">Rp 0</p>
           </button>
