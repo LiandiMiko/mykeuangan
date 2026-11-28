@@ -393,10 +393,14 @@ test('T1: wrapper renderAll menahan render saat PIN terkunci, lanjut setelah unl
 });
 
 test('teks UI PIN jujur: enkripsi data lokal + backoff bertingkat + verifikasi password', () => {
-  assert.match(accountJs, /mengenkripsi snapshot/);
-  assert.match(accountJs, /AES-GCM 256-bit/);
-  assert.match(accountJs, /60 detik → 5 → 15 → 60 menit/);
-  assert.match(accountJs, /verifikasi password akun/);
+  // Teks jujur PIN dulu txMsg di ui-feat-account.js, kini kunci kamus
+  // pin.app_hint (Update Besar Paket Aman) — isinya tetap sama.
+  assert.match(accountJs, /t\('pin\.app_hint'\)/);
+  const i18nHtml = fs.readFileSync('src/i18n.html', 'utf8');
+  assert.match(i18nHtml, /mengenkripsi snapshot/);
+  assert.match(i18nHtml, /AES-GCM 256-bit/);
+  assert.match(i18nHtml, /60 detik → 5 → 15 → 60 menit/);
+  assert.match(i18nHtml, /verifikasi password akun/);
   assert.match(accountJs, /promptAccountPasswordReverify/);
   assert.match(accountJs, /signInWithPassword/);
 });
