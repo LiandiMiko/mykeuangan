@@ -654,7 +654,7 @@ function b64url(bytes) {
   return Buffer.from(bytes).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function makeAssertion({ keyPair, challenge, counter, origin, type }) {
+async function makeAssertion({ keyPair, challenge, counter, origin, type, der = false }) {
   const rpIdHash = new Uint8Array(await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode(RP_ID)));
   const authData = new Uint8Array(37);
   authData.set(rpIdHash, 0);
@@ -668,7 +668,15 @@ async function makeAssertion({ keyPair, challenge, counter, origin, type }) {
   const signed = new Uint8Array(authData.length + clientHash.length);
   signed.set(authData, 0);
   signed.set(clientHash, authData.length);
-  const signature = new Uint8Array(await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyPair.privateKey, signed));
+  const p1363 = new Uint8Array(await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyPair.privateKey, signed));
+  // Hotfix Bug #3: authenticator asli mengirim tanda tangan DER.
+  // der: true -> DER asli (dipakai semua tes jalur SERVER, yang
+  // memverifikasi via edge verifyAssertionSignature). Default false
+  // (P1363 mentah) HANYA untuk tes jalur interim KLIEN
+  // (verifyWebAuthnAssertion di ui-feat-native-ux.js) — jalur itu mati
+  // selama WEBAUTHN_SERVER_ENABLED = true dan tidak punya konversi DER;
+  // jangan ubah default ini tanpa memperbaiki klien itu juga.
+  const signature = der ? p1363ToDer(p1363) : p1363;
   return {
     id: 'cred-1',
     rawId: new TextEncoder().encode('cred-1').buffer,
@@ -680,6 +688,21 @@ async function makeAssertion({ keyPair, challenge, counter, origin, type }) {
       userHandle: null
     }
   };
+}
+
+// Bangun DER SEQUENCE { INTEGER r, INTEGER s } dari P1363 (r‖s, 64 byte).
+// Sama seperti helper di tests/webauthn.test.js (diduplikasi karena
+// file tes ini berdiri sendiri).
+function p1363ToDer(rawSig) {
+  const encodeInteger = (v) => {
+    let start = 0;
+    while (start < v.length - 1 && v[start] === 0x00) start++;
+    const bytes = Array.from(v.slice(start));
+    if (bytes[0] & 0x80) bytes.unshift(0x00);
+    return [0x02, bytes.length, ...bytes];
+  };
+  const body = [...encodeInteger(rawSig.slice(0, 32)), ...encodeInteger(rawSig.slice(32, 64))];
+  return new Uint8Array([0x30, body.length, ...body]);
 }
 
 function loadNativeUx({ credentialsGet, credentialsCreate, sbInvoke } = {}) {
@@ -869,7 +892,9 @@ test('S1: tryBiometricUnlock server — palsu ditolak, asli diterima (challenge 
       if (mode === 'wrong-challenge') {
         return makeAssertion({ keyPair: pair, challenge: 'bukan-challenge-ini', counter: 1, origin: ORIGIN, type: 'webauthn.get' });
       }
-      return makeAssertion({ keyPair: pair, challenge: challengeB64, counter: 1, origin: ORIGIN, type: 'webauthn.get' });
+      // Hotfix Bug #3: jalur server memverifikasi via edge — assertion
+      // harus DER asli seperti authenticator sungguhan.
+      return makeAssertion({ keyPair: pair, challenge: challengeB64, counter: 1, origin: ORIGIN, type: 'webauthn.get', der: true });
     }
   });
   mod.storage.setItem('mk_biometric_pin_enabled', '1');
@@ -946,7 +971,8 @@ test('S1: helper verifikasi edge function memverifikasi tanda tangan asli', asyn
   const edge = await import(pathToFileURL('supabase/functions/webauthn/index.ts').href);
   const { pair, jwk } = await makeKeyPair();
   const challenge = 'edge-challenge-1';
-  const assertion = await makeAssertion({ keyPair: pair, challenge, counter: 1, origin: ORIGIN, type: 'webauthn.get' });
+  // Hotfix Bug #3: helper edge memverifikasi tanda tangan DER asli.
+  const assertion = await makeAssertion({ keyPair: pair, challenge, counter: 1, origin: ORIGIN, type: 'webauthn.get', der: true });
   const ok = await edge.verifyAssertionSignature(
     jwk,
     new Uint8Array(assertion.response.authenticatorData),
