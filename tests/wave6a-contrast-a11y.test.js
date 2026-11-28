@@ -104,10 +104,11 @@ test('U4: status budget + total Net kalender memakai warna teks yang lolos AA', 
   assert.doesNotMatch(uiCalendarJs, /text-emerald-600 dark:text-emerald-500/);
 });
 
-test('U5: kelima tombol tema tidak lagi memakai focus:outline-none', () => {
+test('U5: keenam tombol tema tidak lagi memakai focus:outline-none', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema, ketemu ${themeBtns.length}`);
+  // Tema Pixel adalah tombol ke-6 (lihat tests/tema-pixel.test.js).
+  assert.equal(themeBtns.length, 6, `harus ada 6 tombol tema, ketemu ${themeBtns.length}`);
   themeBtns.forEach((btn) => assert.doesNotMatch(btn, /focus:outline-none/));
   assert.doesNotMatch(indexHtml, /data-theme-btn[^>]*focus:outline-none/);
 });

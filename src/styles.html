@@ -9,6 +9,19 @@
 <link rel="stylesheet"
   href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
   crossorigin="anonymous">
+<!-- Tema Pixel: Press Start 2P self-hosted di web/pixel/ (ter-commit,
+  mengikuti pola subset Phosphor di web/phosphor-subset/ — BUKAN di
+  web/vendor/ yang gitignored). Tag CDN di bawah hanya jangkar source:
+  build.mjs me-rewrite menjadi ./vendor/pixel/pixel.css (dan gagal
+  kalau file font hilang). SRI sha384 di bawah adalah hash bytes
+  index.css @fontsource/press-start-2p@5.2.5 yang dipin (file npm
+  statis, bukan per-user-agent seperti Google Fonts — jadi bisa di-SRI).
+  @font-face bersifat lazy — woff2 hanya diunduh saat tema Pixel aktif.
+  Jangan preload woff2 ini. -->
+<link rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5.2.5/index.css"
+  integrity="sha384-xzJcPSIZLXpQ+X9/7vKLUy1lIvK2cUy+o0GpeXu5MElVrj+iAVghXUdA11O8vZWl"
+  crossorigin="anonymous">
 <!-- Gelombang 7d (P4): preload aset kritis jalur pertama — supabase.js
   (otentikasi; tag-nya defer di akhir body, preload memberi tahu
   browser lebih awal), tailwind.min.css (render), dan font Inter
@@ -153,6 +166,44 @@
   .dark .theme-emerald {
     --color-brand-light: rgba(5, 150, 105, 0.18);
     --color-brand-ink: #6ee7b7;
+  }
+
+  /* Tema Pixel — arah palet: Game Boy (DMG-01, 1989), konsol pixel yang
+    paling nyambung dengan Kantor Paijo. Hijau layar Game Boy:
+    gelap #0f380f, #306230, terang #8bac0f, paling terang #9bbc0f.
+    --color-brand/ink #306230 (putih di atasnya 7,20:1, AA lolos);
+    --color-brand-accent #4a7c0f adalah versi #8bac0f yang digelapkan
+    supaya teks putih di atas gradien brand tetap lolos AA (5,02:1) —
+    #8bac0f asli hanya 2,62:1 dan TIDAK dipakai untuk teks/latar teks.
+    Kanvas terang #e7edcf adalah nuansa layar Game Boy yang dilembutkan
+    (bukan #9bbc0f penuh — terlalu jenuh untuk satu halaman).
+    Mode gelap = "Game Boy malam": kanvas nyaris-hitam kehijauan dengan
+    ink #9bbc0f yang menyala seperti layar CRT (8,12:1 di atas kartu).
+    Semua rasio dihitung dengan rumus luminansi relatif WCAG (lihat
+    tests/tema-pixel.test.js). */
+  .theme-pixel {
+    --color-brand: #306230;
+    --color-brand-hover: #244a24;
+    --color-brand-accent: #4a7c0f;
+    --color-brand-light: #eef3d8;
+    --color-brand-ink: #306230;
+    --color-brand-rgb: 48 98 48;
+    --mk-surface-canvas: #e7edcf;
+    --mk-surface-card: #f6f8ea;
+    --mk-surface-elevated: #fbfdf3;
+    --mk-outline-subtle: rgba(15, 56, 15, 0.16);
+    --mk-card-shadow: 4px 4px 0 rgba(15, 56, 15, 0.25);
+  }
+
+  .dark.theme-pixel,
+  .dark .theme-pixel {
+    --color-brand-light: rgba(139, 188, 15, 0.18);
+    --color-brand-ink: #9bbc0f;
+    --mk-surface-canvas: #0b100a;
+    --mk-surface-card: #121a10;
+    --mk-surface-elevated: #182412;
+    --mk-outline-subtle: rgba(155, 188, 15, 0.2);
+    --mk-card-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
   }
 
   html,
@@ -366,6 +417,203 @@
 
   .dark [data-theme-btn].active-theme .theme-swatch {
     box-shadow: 0 0 0 2px #0f172a, 0 0 0 4px var(--color-brand-ink);
+  }
+
+  /* Swatch Pixel: KOTAK catur hijau Game Boy (bukan bulat seperti 5
+    swatch lama) — 2 warna + border stepped. Tombolnya di
+    src/Index.html tidak memakai rounded-full/bg-*-600. */
+  [data-theme-btn="theme-pixel"] .theme-swatch {
+    border-radius: 0;
+    border: 2px solid #0f380f;
+    background-color: #9bbc0f;
+    background-image:
+      linear-gradient(45deg, #306230 25%, transparent 25%, transparent 75%, #306230 75%),
+      linear-gradient(45deg, #306230 25%, transparent 25%, transparent 75%, #306230 75%);
+    background-size: 8px 8px;
+    background-position: 0 0, 4px 4px;
+    image-rendering: pixelated;
+  }
+
+  /* ================= TEMA PIXEL — ATURAN SCOPING =================
+    Prinsip: font pixel HANYA untuk judul, angka besar, label pendek,
+    dan tombol utama. Badan teks, isi formulir, dan paragraf panjang
+    TETAP Inter — Press Start 2P ukuran kecil tidak terbaca.
+    Sudut "berundak" dipilih sebagai border-radius:0 + bayangan keras
+    (bukan clip-path — clip-path memotong bayangan dan focus ring).
+    Dither hanya di strip hero dashboard, bukan di seluruh halaman.
+    Semua aturan di bawah ini presentasi visual saja: tidak ada DOM
+    yang dipindah/dihapus, target sentuh tidak berubah. */
+
+  /* Judul halaman (h2): font pixel, ukuran bawaan dipertahankan. */
+  .theme-pixel h2 {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.5;
+  }
+
+  /* Judul kartu (h3): font pixel dikunci 12px (minimum U34) supaya
+    judul terpanjang ("Tagihan & Transaksi Rutin", 25 karakter) tetap
+    muat di kolom kartu tanpa meluber. */
+  .theme-pixel h3 {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    font-size: 12px;
+    line-height: 1.7;
+    letter-spacing: 0;
+  }
+
+  /* Judul rilisan di halaman Pembaruan adalah headline panjang (bukan
+    judul kartu) — tetap Inter supaya tidak membungkus berbaris-baris. */
+  .theme-pixel #view-updates h3 {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  /* Angka besar hero: Press Start 2P ~2x lebih lebar dari Inter, jadi
+    ukuran dikunci (1,35rem / 1,9rem) supaya "Rp 1.234.567" tetap muat
+    tanpa terpotong (elemen ini punya overflow-hidden + truncate). */
+  .theme-pixel #dash-total-aset {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    font-size: 1.35rem;
+    line-height: 1.4;
+  }
+
+  @media (min-width: 640px) {
+    .theme-pixel #dash-total-aset {
+      font-size: 1.9rem;
+    }
+  }
+
+  /* Angka KPI hero (saldo aktif, pemasukan, pengeluaran): pixel 12px
+    (14px di layar lebar); truncate yang sudah ada menjadi pengaman
+    bila nominal sangat panjang. */
+  .theme-pixel #dash-saldo-aktif,
+  .theme-pixel #dash-cash-in,
+  .theme-pixel #dash-cash-out {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+
+  @media (min-width: 640px) {
+    .theme-pixel #dash-saldo-aktif,
+    .theme-pixel #dash-cash-in,
+    .theme-pixel #dash-cash-out {
+      font-size: 14px;
+    }
+  }
+
+  /* Label pendek ber-huruf kapital di sidebar ("MENU UTAMA", "BAHASA",
+    "TEMA WARNA") + label hero: font pixel. Sengaja TIDAK semua
+    .uppercase di aplikasi (ada 80+ pemakaian, sebagian di template JS
+    yang belum ditinjau satu per satu) — label navigasi dan teks tombol
+    panjang tetap Inter supaya tidak meluber. */
+  .theme-pixel #sidebar .uppercase,
+  .theme-pixel #view-dashboard .uppercase {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+  }
+
+  /* Teks tombol utama (brand / brand-gradient): font pixel. Tombol
+    sekunder dan tombol dengan label panjang tetap Inter. Selektor
+    memakai token persis [class~="..."] (BUKAN substring [class*="..."]):
+    *= ikut menangkap 21 tombol sekunder bg-brand/10, chip
+    hover:bg-brand/10 (termasuk saran AI berlabel panjang — font pixel
+    ~2x lebih lebar, rawan meluber), dan hover:bg-brand-hover. */
+  .theme-pixel button[class~="bg-brand"],
+  .theme-pixel button[class~="brand-gradient"] {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  /* Badge versi di navigasi: font pixel, ukuran bawaan (12px). */
+  .theme-pixel #navUpdatesVersion {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+  }
+
+  /* Kartu + panel: sudut 0 (bukan membulat). rounded-full (pill, badge,
+    avatar, ikon) SENGAJA tidak disentuh — badge tetap bulat. */
+  .theme-pixel :is(.rounded-2xl, .rounded-3xl, .rounded-\[28px\]) {
+    border-radius: 0;
+  }
+
+  /* Tombol navigasi sidebar + item aktif: sudut 0 + bayangan keras
+    (bukan pill). */
+  .theme-pixel .nav-btn {
+    border-radius: 0;
+  }
+
+  .theme-pixel .active-nav {
+    border-radius: 0;
+    box-shadow: 3px 3px 0 rgb(var(--color-brand-rgb) / 0.85);
+  }
+
+  /* Kartu ber-.mk-card-surface: border lebih tebal (warna border
+    dipertahankan — warna status runway rose/amber tidak ditimpa) dan
+    bayangan keras lewat --mk-card-shadow yang sudah di-override di
+    blok .theme-pixel di atas. */
+  .theme-pixel .mk-card-surface {
+    border-width: 2px;
+  }
+
+  /* Kilau lembut brand (hero, tile logo, avatar) menjadi bayangan keras
+    di tema Pixel. */
+  .theme-pixel .brand-border-glow {
+    box-shadow: 4px 4px 0 rgba(15, 56, 15, 0.55);
+  }
+
+  .dark.theme-pixel .brand-border-glow,
+  .dark .theme-pixel .brand-border-glow {
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+  }
+
+  /* Dither 8-bit (pola titik 8px) HANYA di strip hero dashboard —
+    ::after berada di atas gradien tapi di bawah konten (konten hero
+    sudah .relative.z-10), dan pointer-events: none. */
+  .theme-pixel #view-dashboard>div.brand-gradient::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+    pointer-events: none;
+  }
+
+  /* Kontras: slate-500 (#64748b) hanya 3,95:1 di atas kanvas hijau Pixel
+    (lolos 4,76:1 di atas putih, tapi kanvas lebih gelap) — di tema
+    Pixel TERANG, naikkan ke slate-600 (#475569, 6,28:1). Hanya mode
+    terang: di mode gelap, .text-slate-500 selalu berpasangan dengan
+    dark:text-slate-400 yang sudah lolos. */
+  html.theme-pixel:not(.dark) .text-slate-500 {
+    color: #475569;
+  }
+
+  /* Modal SweetAlert2 di tema Pixel: sudut 0 + border chunky + bayangan
+    keras (isinya tetap Inter — judul dan isi dialog panjang tidak
+    memakai font pixel demi keterbacaan). */
+  .theme-pixel .swal2-popup {
+    border-radius: 0 !important;
+    border: 3px solid #0f380f !important;
+    box-shadow: 6px 6px 0 rgba(15, 56, 15, 0.55) !important;
+  }
+
+  .theme-pixel .swal2-popup .swal2-actions .swal2-styled {
+    border-radius: 0 !important;
+  }
+
+  .dark.theme-pixel .swal2-popup,
+  .dark .theme-pixel .swal2-popup {
+    border-color: #9bbc0f !important;
+    box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6) !important;
   }
 
   .swal2-container.swal2-backdrop-show {
