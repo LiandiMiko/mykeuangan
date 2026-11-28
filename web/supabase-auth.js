@@ -212,7 +212,22 @@
         await showAuthNotice('Sesi Berakhir', 'Akun Anda tidak lagi aktif. Sesi akan ditutup.');
         await sb.auth.signOut();
         location.reload();
+        return;
       }
+      // Hotfix Bug #1 — heartbeat aktivitas: sesi yang dibiarkan
+      // terbuka berhari-hari tanpa reload tidak pernah melewati
+      // finishLogin, jadi last_activity_at membeku dan cron
+      // mk-account-cleanup bisa menganggap user AKTIF sebagai
+      // dormant (mutasi online juga tidak menyentuh aktivitas —
+      // hanya finishLogin + flush offline yang melakukannya).
+      // checkActiveSession sudah berjalan tiap 60 detik saat tab
+      // terlihat (+ saat tab kembali terlihat / online) dan hanya
+      // sampai di sini bila sesi hidup + profil aktif — jadi ini
+      // tempat yang tepat: best-effort, throttle 1x/jam di helper
+      // (paling banyak satu RPC per jam), dan gagal tidak pernah
+      // mengganggu pengecekan status (helper menelan error
+      // sendiri; pemanggilan ini setelah semua fail()).
+      try { touchOwnActivity(); } catch (_) { /* abaikan */ }
     })();
     try {
       await activeCheckPromise;

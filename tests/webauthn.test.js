@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { webcrypto } = require('node:crypto');
+const { webcrypto, createPrivateKey, sign: nodeCryptoSign } = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
 
 // Gelombang 7c — WebAuthn / passkey server (supabase/functions/webauthn).
@@ -232,7 +232,7 @@ function clientDataBytes({ type, challenge, origin = ORIGIN }) {
   return new TextEncoder().encode(JSON.stringify({ type, challenge, origin }));
 }
 
-async function makeAssertion({ keyPair, challenge, counter, origin = ORIGIN, type = 'webauthn.get', rpId = RP_ID }) {
+async function makeAssertion({ keyPair, challenge, counter, origin = ORIGIN, type = 'webauthn.get', rpId = RP_ID, raw = false }) {
   const hash = await rpIdHash(rpId);
   const authData = new Uint8Array(37);
   authData.set(hash, 0);
@@ -246,8 +246,29 @@ async function makeAssertion({ keyPair, challenge, counter, origin = ORIGIN, typ
   const signed = new Uint8Array(authData.length + clientHash.length);
   signed.set(authData, 0);
   signed.set(clientHash, authData.length);
-  const signature = new Uint8Array(await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyPair.privateKey, signed));
+  const p1363 = new Uint8Array(await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyPair.privateKey, signed));
+  // Hotfix Bug #3: authenticator asli mengembalikan tanda tangan ASN.1
+  // DER (70-72 byte), BUKAN P1363 mentah (64 byte) dari subtle.sign.
+  // Default di sini DER — seperti authenticator sungguhan. Opsi raw: true
+  // hanya untuk tes negatif (P1363 mentah harus DITOLAK server).
+  const signature = raw ? p1363 : p1363ToDer(p1363);
   return { authData, clientData, signature };
+}
+
+// Bangun DER SEQUENCE { INTEGER r, INTEGER s } dari P1363 (r‖s, 64 byte).
+// Dipakai makeAssertion agar tes memakai tanda tangan DER ASLI seperti
+// yang dikirim authenticator. (INTEGER ber-bit-tertinggi 1 mendapat
+// awalan 0x00; INTEGER pendek tidak dipad — DER menyimpan nilai minimal.)
+function p1363ToDer(rawSig) {
+  const encodeInteger = (v) => {
+    let start = 0;
+    while (start < v.length - 1 && v[start] === 0x00) start++;
+    const bytes = Array.from(v.slice(start));
+    if (bytes[0] & 0x80) bytes.unshift(0x00);
+    return [0x02, bytes.length, ...bytes];
+  };
+  const body = [...encodeInteger(rawSig.slice(0, 32)), ...encodeInteger(rawSig.slice(32, 64))];
+  return new Uint8Array([0x30, body.length, ...body]);
 }
 
 async function makeAttestation({ jwk, challenge, origin = ORIGIN, rpId = RP_ID, credId, counter = 0 }) {
@@ -372,14 +393,19 @@ test('7c §1: verifyClientDataFields + verifyRpIdHash', async () => {
   assert.equal(await mod.verifyRpIdHash(new Uint8Array(10), RP_ID), false, 'authData pendek ditolak');
 });
 
-test('7c §1: verifyAssertionSignature — tanda tangan P-256 asli lolos, yang diubah ditolak', async () => {
+test('7c §1: verifyAssertionSignature — tanda tangan DER P-256 asli lolos, yang diubah ditolak', async () => {
   const { mod } = loadWebAuthnModule(createFakeDb());
   const { pair, jwk } = await makeKeyPair();
   const other = await makeKeyPair();
   const assertion = await makeAssertion({ keyPair: pair, challenge: 'sig-1', counter: 3 });
+  // Hotfix Bug #3: ini HARUS DER asli authenticator (70-72 byte) — tes
+  // lama memakai P1363 mentah dari subtle.sign sehingga lolos padahal
+  // produksi gagal.
+  assert.ok(assertion.signature.length >= 70 && assertion.signature.length <= 72,
+    `tanda tangan harus DER 70-72 byte, dapat ${assertion.signature.length}`);
   assert.equal(
     await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, assertion.signature),
-    true, 'tanda tangan asli harus lolos',
+    true, 'tanda tangan DER asli harus lolos',
   );
   // clientData diubah (challenge lain) -> tanda tangan tidak cocok.
   const tamperedClient = clientDataBytes({ type: 'webauthn.get', challenge: 'sig-lain' });
@@ -398,6 +424,95 @@ test('7c §1: verifyAssertionSignature — tanda tangan P-256 asli lolos, yang d
   assert.equal(
     await mod.verifyAssertionSignature(other.jwk, assertion.authData, assertion.clientData, assertion.signature),
     false, 'kunci yang salah harus menolak tanda tangan',
+  );
+  // Hotfix Bug #3 (negatif): tanda tangan P1363 MENTAH (64 byte, hasil
+  // subtle.sign — yang dipakai tes lama) harus DITOLAK. Authenticator
+  // asli selalu mengirim DER; menerima mentah berarti bug tersembunyi.
+  const rawAssertion = await makeAssertion({ keyPair: pair, challenge: 'sig-1', counter: 3, raw: true });
+  assert.equal(rawAssertion.signature.length, 64, 'P1363 mentah harus 64 byte');
+  assert.equal(
+    await mod.verifyAssertionSignature(jwk, rawAssertion.authData, rawAssertion.clientData, rawAssertion.signature),
+    false, 'P1363 mentah (bukan DER) harus ditolak',
+  );
+  // DER terpotong -> gagal.
+  const truncated = assertion.signature.slice(0, assertion.signature.length - 2);
+  assert.equal(
+    await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, truncated),
+    false, 'DER terpotong harus ditolak',
+  );
+  // DER dengan tag SEQUENCE dirusak -> gagal.
+  const badTag = new Uint8Array(assertion.signature);
+  badTag[0] = 0x31;
+  assert.equal(
+    await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, badTag),
+    false, 'DER bertag salah harus ditolak',
+  );
+  // DER dengan byte sisa di belakang -> gagal.
+  const trailing = new Uint8Array(assertion.signature.length + 1);
+  trailing.set(assertion.signature, 0);
+  assert.equal(
+    await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, trailing),
+    false, 'DER berbyte sisa harus ditolak',
+  );
+});
+
+test('Hotfix Bug #3 §1: derSignatureToP1363 — vektor DER buatan tangan (leading 0x00, INTEGER pendek, long-form)', async () => {
+  const { mod } = loadWebAuthnModule(createFakeDb());
+  // r = 0x80 0x01*31 (bit tertinggi 1 -> DER wajib awalan 0x00),
+  // s = 0x01 (1 byte -> hasil P1363 dipad 0x00 di kiri ke 32 byte).
+  const rBytes = new Uint8Array(32);
+  rBytes[0] = 0x80;
+  rBytes.fill(0x01, 1);
+  const derR = new Uint8Array([0x02, 0x21, 0x00, ...rBytes]);
+  const derS = new Uint8Array([0x02, 0x01, 0x01]);
+  const body = new Uint8Array([...derR, ...derS]);
+  const der = new Uint8Array([0x30, body.length, ...body]);
+  const out = mod.derSignatureToP1363(der);
+  assert.equal(out.length, 64, 'P1363 harus 64 byte');
+  assert.deepEqual(Array.from(out.slice(0, 32)), Array.from(rBytes), 'r harus sama, tanpa awalan 0x00');
+  const expectedS = new Uint8Array(32);
+  expectedS[31] = 0x01;
+  assert.deepEqual(Array.from(out.slice(32)), Array.from(expectedS), 's pendek harus dipad 0x00 di kiri');
+  // Panjang SEQUENCE bentuk panjang 0x81 harus diterima (defensif).
+  const derLong = new Uint8Array([0x30, 0x81, body.length, ...body]);
+  assert.deepEqual(Array.from(mod.derSignatureToP1363(derLong)), Array.from(out), 'long-form 0x81 harus sama hasilnya');
+  // Round-trip: P1363 acak -> DER (p1363ToDer tes) -> P1363 lagi.
+  const { pair } = await makeKeyPair();
+  const rawAssertion = await makeAssertion({ keyPair: pair, challenge: 'rt-1', counter: 1, raw: true });
+  assert.deepEqual(
+    Array.from(mod.derSignatureToP1363(p1363ToDer(rawAssertion.signature))),
+    Array.from(rawAssertion.signature),
+    'DER -> P1363 harus mengembalikan r‖s semula',
+  );
+  // DER rusak harus melempar (bukan lolos diam-diam).
+  assert.throws(() => mod.derSignatureToP1363(new Uint8Array([])), /tidak lengkap|bukan DER/);
+  assert.throws(() => mod.derSignatureToP1363(new Uint8Array([0x30])), /tidak lengkap/);
+  assert.throws(() => mod.derSignatureToP1363(new Uint8Array([0x30, 0x05, 0x02, 0x00, 0x02, 0x01, 0x01])), /INTEGER DER tidak valid/);
+  assert.throws(
+    () => mod.derSignatureToP1363(new Uint8Array([0x30, 0x26, 0x02, 0x22, ...new Uint8Array(34), 0x02, 0x01, 0x01])),
+    /INTEGER DER tidak valid/,
+  );
+  const withTrailing = new Uint8Array([...der, 0x00]);
+  assert.throws(() => mod.derSignatureToP1363(withTrailing), /byte sisa/);
+});
+
+test('Hotfix Bug #3 §1: DER dari Node crypto.sign (dsaEncoding der) — sumber independen — lolos', async () => {
+  const { mod } = loadWebAuthnModule(createFakeDb());
+  const { pair, jwk } = await makeKeyPair();
+  const assertion = await makeAssertion({ keyPair: pair, challenge: 'sig-der-node', counter: 3 });
+  // Tandatangani data yang sama dengan implementasi DER independen
+  // (Node crypto.sign) — bukan p1363ToDer buatan tes ini.
+  const clientHash = new Uint8Array(await webcrypto.subtle.digest('SHA-256', assertion.clientData));
+  const signed = new Uint8Array(assertion.authData.length + clientHash.length);
+  signed.set(assertion.authData, 0);
+  signed.set(clientHash, assertion.authData.length);
+  const jwkPriv = await webcrypto.subtle.exportKey('jwk', pair.privateKey);
+  const keyObj = createPrivateKey({ key: jwkPriv, format: 'jwk' });
+  const derSig = nodeCryptoSign(null, signed, { key: keyObj, dsaEncoding: 'der' });
+  assert.ok(derSig.length >= 70 && derSig.length <= 72, `DER Node harus 70-72 byte, dapat ${derSig.length}`);
+  assert.equal(
+    await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, new Uint8Array(derSig)),
+    true, 'DER dari Node crypto.sign harus lolos',
   );
 });
 

@@ -115,6 +115,38 @@ function webhookUrl(linkSecret: string) {
   return `${sbUrl}/functions/v1/telegram-bot?bot=${linkSecret}`;
 }
 
+// --- Invalidasi cache token bot (hotfix kecil 6) ---------------------------
+// tokenCache hidup di memori isolate telegram-bot (core.ts) — fungsi ini
+// TIDAK BISA memanggil clearBotTokenCache() secara langsung (tidak ada
+// memori bersama antar edge function; import core.ts ke sini pun hanya
+// membersihkan Map di isolate telegram-setup sendiri). Karena itu
+// invalidasi dikirim sebagai job internal 'clear_bot_token_cache' ke
+// telegram-bot, diautentikasi header x-cron-secret (CRON_SECRET, secret
+// proyek yang sama — pola yang dipakai pg_cron di schedule.sql, tanpa
+// JWT). Best-effort: kegagalan di sini TIDAK BOLEH menggagalkan
+// disconnect/connect — cache kedaluwarsa sendiri dalam 60 detik.
+// Dipanggil di DUA jalur token berubah:
+//   * disconnect_bot — token dicabut (baris bot dihapus);
+//   * connect_bot — token DIGANTI (upsert bot baru; token lama yang
+//     masih ter-cache = bot yang salah sampai TTL habis).
+// TIDAK dipanggil di rotate_webhook: rotasi itu hanya mengganti
+// webhook_secret/link_secret, token bot tidak berubah.
+async function invalidateBotTokenCache(uid: string): Promise<void> {
+  const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
+  if (!uid || !cronSecret) return;
+  try {
+    const r = await fetch(`${sbUrl}/functions/v1/telegram-bot`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-cron-secret': cronSecret },
+      body: JSON.stringify({ job: 'clear_bot_token_cache', user_id: uid }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) console.error('invalidateBotTokenCache gagal', uid, r.status);
+  } catch (e) {
+    console.error('invalidateBotTokenCache gagal', uid, e);
+  }
+}
+
 async function setBotWebhook(token: string, linkSecret: string, webhookSecret: string) {
   return tgCall(token, 'setWebhook', {
     url: webhookUrl(linkSecret),
@@ -253,6 +285,11 @@ Deno.serve(async (req) => {
         } catch { /* abaikan */ }
       }
 
+      // Token (baru) menggantikan yang lama: bersihkan cache token di
+      // isolate telegram-bot supaya kiriman berikutnya memakai token
+      // bot yang baru, bukan token lama yang masih ter-cache (TTL 60 dtk).
+      await invalidateBotTokenCache(user.id);
+
       return jsonResponse(req, 200, { success: true, bot_username: botUsername, bot_user_id: botUserId });
     }
 
@@ -266,6 +303,9 @@ Deno.serve(async (req) => {
       await adminClient.from('telegram_chats').delete().eq('user_id', user.id);
       await adminClient.from('telegram_pairings').delete().eq('user_id', user.id);
       await adminClient.from('telegram_bots').delete().eq('user_id', user.id);
+      // Token dicabut: bersihkan cache token di isolate telegram-bot
+      // supaya instance edge tidak lagi memegang token lama s.d. 60 dtk.
+      await invalidateBotTokenCache(user.id);
       return jsonResponse(req, 200, { success: true });
     }
 
