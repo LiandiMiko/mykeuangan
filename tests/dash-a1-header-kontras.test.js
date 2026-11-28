@@ -113,9 +113,9 @@ test('A1/3 gradien hero memakai --color-brand-hover, bukan accent', () => {
   assert.doesNotMatch(labelP[0], /text-white\/90/);
 });
 
-test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di kelima tema (WCAG AA)', () => {
+test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di keenam tema (WCAG AA)', () => {
   const themes = themeVars();
-  assert.deepEqual(Object.keys(themes).sort(), ['blue', 'emerald', 'indigo', 'pink', 'violet']);
+  assert.deepEqual(Object.keys(themes).sort(), ['blue', 'emerald', 'indigo', 'pink', 'pixel', 'violet']);
   const worst = {};
   for (const [name, { brand, hover }] of Object.entries(themes)) {
     // Strip: scrim slate-950 25% di atas ujung gradien (hover).
@@ -143,8 +143,10 @@ test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di kelima tema (WCAG AA)', () =
     }
   }
   // Jejak angka terburuk per tema (dibaca di output tes --test-name-pattern).
-  // Indigo ~5,6 / Emerald ~5,5 / Pink ~5,0 / Violet ~5,4 / Biru ~5,1
-  // (pasangan terburuk: rose-200 vs sel mobile bg-white/10).
+  // Indigo ~5,6 / Emerald ~5,5 / Pink ~5,0 / Violet ~5,4 / Biru ~5,1 /
+  // Pixel ~6,6 (pasangan terburuk: rose-200 vs sel mobile bg-white/10).
+  // Pixel masuk saat integrasi Fase A (merge tema Pixel PR #23):
+  // brand #306230 / hover #244a24 — lolos nyaman.
   for (const [name, w] of Object.entries(worst)) {
     assert.ok(w.r >= 4.5, `${name} terburuk ${w.label} ${w.r.toFixed(2)}`);
   }
