@@ -141,11 +141,11 @@ test('6C/U8 tidak ada confirmButtonText Simpan / cancelButtonText Batal hardcode
   assert.match(read('web/ui-debts.js'), /t\('utang\.kosong'\)/);
 });
 
-test('6C/U8+U23+U24+U39 paritas kamus 423=423 dan nilai kunci baru/ubah', () => {
+test('6C/U8+U23+U24+U39 paritas kamus 513=513 dan nilai kunci baru/ubah', () => {
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 423, 'kamus ID harus 423 kunci (417 Gelombang 7c optimistic locking + 6 kunci lap.import_wallet_* pemilih dompet impor Gelombang 7c)');
+  assert.equal(idKeys.length, 513, 'kamus ID harus 513 kunci (423 Gelombang 7c + 1 btn.ya_putuskan + 89 kunci akun/pin/quick/pwa Update Besar Paket Aman; 3 pasangan txMsg memakai kunci yang sudah ada: rec.active, dash.btn_pengeluaran, dash.btn_pemasukan)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -160,7 +160,11 @@ test('6C/U8+U23+U24+U39 paritas kamus 423=423 dan nilai kunci baru/ubah', () => 
     'lap.import_wallet_fallback', 'lap.import_wallet_per_row', 'lap.import_no_wallet',
     'tg.botfather_username_note', 'utang.add',
     // Kunci baru Gelombang 6B (navigasi Utang + tombol transfer terpisah).
-    'nav.utang', 'nav.utang_short', 'dash.transfer', 'dash.transfer_full', 'dash.withdraw'
+    'nav.utang', 'nav.utang_short', 'dash.transfer', 'dash.transfer_full', 'dash.withdraw',
+    // Kunci baru Update Besar Paket Aman — Item A + Item B (txMsg -> kamus).
+    'btn.ya_putuskan', 'pin.verify', 'pin.locked_temp', 'pin.app_locked', 'pin.must_be_4_6',
+    'akun.delete_title', 'akun.delete_keyword', 'akun.settings_title', 'akun.sign_out',
+    'quick.title', 'quick.scan_title', 'pwa.install_title', 'pwa.got_it'
   ]) {
     assert.ok(i18n.id[key], `kunci ID hilang: ${key}`);
     assert.ok(i18n.en[key], `kunci EN hilang: ${key}`);
@@ -188,6 +192,12 @@ test('6C/U8+U23+U24+U39 paritas kamus 423=423 dan nilai kunci baru/ubah', () => 
   assert.equal(i18n.id['ai.reset_chat'], 'Atur Ulang Obrolan');
   assert.equal(i18n.en['ai.reset_chat'], 'Reset Chat');
   assert.equal(i18n.id['form.reset_nominal'], 'Atur Ulang');
+  // Update Besar Paket Aman — Item A: 'Ya, Putuskan' ber-i18n.
+  assert.equal(i18n.id['btn.ya_putuskan'], 'Ya, Putuskan');
+  assert.equal(i18n.en['btn.ya_putuskan'], 'Yes, Disconnect');
+  // Item B: kata kunci hapus akun tetap HAPUS (ID) / DELETE (EN).
+  assert.equal(i18n.id['akun.delete_keyword'], 'HAPUS');
+  assert.equal(i18n.en['akun.delete_keyword'], 'DELETE');
 });
 
 /* ============================================================
@@ -396,7 +406,12 @@ test('6C/U39 tidak ada lagi Buang Gagal / Gaji atau pendapatan di kode UI', () =
   }
   assert.match(read('web/ui-feat-offline.js'), /denyButtonText: 'Hapus yang Gagal'/);
   assert.match(read('web/ui-pro-hooks.js'), /Hapus yang Gagal/);
-  assert.match(read('web/ui-feat-account.js'), /Gaji atau pemasukan lain/);
+  // 'Gaji atau pemasukan lain' dulu txMsg di ui-feat-account.js, kini kunci
+  // kamus quick.income_desc (Update Besar Paket Aman) — nilai tetap sama.
+  assert.match(read('web/ui-feat-account.js'), /t\('quick\.income_desc'\)/);
+  const i18nU39 = loadI18nDictionary();
+  assert.equal(i18nU39.id['quick.income_desc'], 'Gaji atau pemasukan lain');
+  assert.equal(i18nU39.en['quick.income_desc'], 'Salary or other income');
   // 'Buang Gagal' di src/updates.html adalah prosa catatan rilis lama
   // (riwayat), bukan label UI aktif — sengaja tidak diubah.
   assert.match(read('src/updates.html'), /Buang Gagal/);
@@ -419,4 +434,62 @@ test('6C/U41 empty state utang berikon + teks kamus + tombol tambah', () => {
   assert.match(debts, /t\('utang\.kosong'\)/);
   assert.match(debts, /data-action="manageDebtEntity" data-args='\["add", "\$\{g\.group\}"\]'/);
   assert.match(debts, /t\('utang\.add'\)/);
+});
+
+/* ============================================================
+   Update Besar Paket Aman — Item A + Item B: txMsg -> kamus
+   105 baris (118 panggilan, 92 pasangan unik) di
+   web/ui-feat-account.js kini memakai t('kunci'); 'Ya, Putuskan'
+   di web/ui-admin.js memakai t('btn.ya_putuskan').
+   ============================================================ */
+
+test('UB/i18n tidak ada lagi txMsg di web/*.js; Ya, Putuskan ber-i18n', () => {
+  for (const name of webFiles) {
+    assert.doesNotMatch(read(`web/${name}`), /txMsg/, `txMsg masih ada di web/${name}`);
+  }
+  const admin = read('web/ui-admin.js');
+  assert.equal((admin.match(/t\('btn\.ya_putuskan'\)/g) || []).length, 2,
+    'ui-admin.js: kedua dialog putuskan Telegram memakai t(btn.ya_putuskan)');
+  assert.doesNotMatch(admin, /'Ya, Putuskan'/, 'Ya, Putuskan hardcode harus hilang dari ui-admin.js');
+  // Tiga pasangan txMsg memakai kunci yang sudah ada (deduplikasi).
+  const account = read('web/ui-feat-account.js');
+  assert.match(account, /t\('rec\.active'\)/);
+  assert.match(account, /t\('dash\.btn_pengeluaran'\)/);
+  assert.match(account, /t\('dash\.btn_pemasukan'\)/);
+  assert.match(account, /t\('akun\.delete_keyword'\)/);
+  assert.match(account, /t\('pwa\.install_title'\)/);
+});
+
+test('UB/i18n kunci baru 89 Item B berkelompok + placeholder {n} dirender persis', () => {
+  const i18n = loadI18nDictionary();
+  const keys = Object.keys(i18n.id);
+  const countPrefix = (p) => keys.filter((k) => k.startsWith(p)).length;
+  assert.equal(countPrefix('pin.'), 44, 'grup pin.* harus 44 kunci baru');
+  assert.equal(countPrefix('akun.'), 34, 'grup akun.* harus 34 kunci baru');
+  assert.equal(countPrefix('pwa.'), 4, 'grup pwa.* harus 4 kunci baru');
+  assert.equal(countPrefix('quick.'), 10, 'grup quick.* harus 3 lama + 7 baru');
+  // Placeholder {n} di kamus + .replace di situs pemakaian menghasilkan
+  // kalimat yang karakternya persis sama dengan txMsg lama (ID dan EN).
+  const render = (dict, key, val) => dict[key].replace('{n}', val);
+  assert.equal(render(i18n.id, 'pin.lock_secs', 45), '45 detik');
+  assert.equal(render(i18n.en, 'pin.lock_secs', 45), '45 seconds');
+  assert.equal(render(i18n.id, 'pin.lock_mins', 5), '5 menit');
+  assert.equal(render(i18n.en, 'pin.lock_mins', 5), '5 minutes');
+  assert.equal(render(i18n.id, 'pin.retry_wait', 90),
+    'Coba lagi dalam 90 detik. Percobaan salah berulang memperpanjang kunci (60 detik → 5 → 15 → 60 menit).');
+  assert.equal(render(i18n.en, 'pin.retry_wait', 90),
+    'Try again in 90 seconds. Repeated wrong attempts extend the lockout (60 seconds → 5 → 15 → 60 minutes).');
+  assert.equal(render(i18n.id, 'pin.locked_wrong', '5 menit'),
+    'Terlalu banyak percobaan salah. Terkunci 5 menit.');
+  assert.equal(render(i18n.en, 'pin.locked_wrong', '5 minutes'),
+    'Too many wrong attempts. Locked for 5 minutes.');
+  assert.equal(render(i18n.id, 'pin.wrong_left', 3), 'PIN saat ini salah (sisa 3 percobaan).');
+  assert.equal(render(i18n.en, 'pin.wrong_left', 3), 'Incorrect current PIN (3 attempts left).');
+  assert.equal(render(i18n.id, 'pin.attempts_left', 2), 'Sisa 2 percobaan.');
+  assert.equal(render(i18n.en, 'pin.attempts_left', 2), '2 attempts left.');
+  // Nilai dengan HTML di dalamnya tetap utuh (tag <strong> dipertahankan).
+  assert.match(i18n.id['akun.delete_warn'], /<strong>dihapus permanen<\/strong>/);
+  assert.match(i18n.en['akun.delete_warn'], /<strong>permanently deleted<\/strong>/);
+  assert.match(i18n.id['pin.verify_password_text'], /<strong>password akun<\/strong>/);
+  assert.equal(i18n.id['akun.terms'], 'Syarat &amp; Ketentuan');
 });

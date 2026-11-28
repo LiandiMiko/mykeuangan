@@ -456,13 +456,20 @@ function loadAccountModule({ appVersion, swalImpl } = {}) {
     openTransferModal: () => {},
     triggerReceiptOcr: () => {},
     switchView: () => {},
-    t: (k) => k,
     callServer: async () => ({}),
     logout: () => { logoutCalls.push(1); },
     __mkFeat: {}
   });
   if (appVersion) sandbox.__mkAppVersion = appVersion;
   loadPolicy(sandbox);
+  // Kamus i18n asli (bukan stub t) supaya judul/teks Swal yang diasersi
+  // adalah string sungguhan — sejak Update Besar Paket Aman, copy PIN/akun
+  // berasal dari kamus (dulu txMsg); stub t: (k) => k akan mengembalikan
+  // nama kunci, bukan teksnya.
+  const i18nHtml = fs.readFileSync('src/i18n.html', 'utf8');
+  const scriptMatch = i18nHtml.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, 'expected <script> block in src/i18n.html');
+  vm.runInNewContext(scriptMatch[1], sandbox);
   vm.runInNewContext(accountJs, sandbox);
   return {
     sandbox, storage, session, swalCalls, logoutCalls, listeners,

@@ -45,7 +45,7 @@
       const res = pol.validatePin(pin);
       return res.ok ? '' : (res.errors[0] && res.errors[0].message) || '';
     }
-    return /^\d{4,6}$/.test(String(pin || '')) ? '' : txMsg('PIN harus 4 sampai 6 angka.', 'PIN must be 4 to 6 digits.');
+    return /^\d{4,6}$/.test(String(pin || '')) ? '' : t('pin.must_be_4_6');
   }
 
   function isPinFormatValid(pin) {
@@ -62,7 +62,6 @@
   let lastVerifiedPin = '';
 
   const isEn = () => localStorage.getItem('lang') === 'en';
-  const txMsg = (idStr, enStr) => (isEn() ? enStr : idStr);
 
   function normalizePinLockState(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
@@ -82,8 +81,8 @@
 
   function formatLockoutDuration(ms) {
     const sec = Math.max(1, Math.ceil(Number(ms || 0) / 1000));
-    if (sec < 60) return txMsg(`${sec} detik`, `${sec} seconds`);
-    return txMsg(`${Math.round(sec / 60)} menit`, `${Math.round(sec / 60)} minutes`);
+    if (sec < 60) return t('pin.lock_secs').replace('{n}', sec);
+    return t('pin.lock_mins').replace('{n}', Math.round(sec / 60));
   }
 
   async function ensurePinLockStateLoaded() {
@@ -181,8 +180,8 @@
     if (!sb || !sb.auth || typeof sb.auth.signInWithPassword !== 'function' || typeof sb.auth.getUser !== 'function') {
       await Swal.fire({
         icon: 'warning',
-        title: txMsg('Verifikasi Password Tidak Tersedia', 'Password Verification Unavailable'),
-        text: txMsg('PIN terkunci setelah terlalu banyak lockout. Verifikasi password akun membutuhkan koneksi ke server — coba lagi saat online.', 'PIN is locked after too many lockouts. Account password verification needs a server connection — try again when online.'),
+        title: t('pin.pw_unavailable_title'),
+        text: t('pin.pw_unavailable_offline'),
         customClass: { popup: getSwalClass() }
       });
       return false;
@@ -193,17 +192,17 @@
       email = (data && data.user && data.user.email) || '';
     } catch (_) { /* ignore */ }
     if (!email) {
-      await Swal.fire({ icon: 'warning', title: txMsg('Sesi Tidak Ditemukan', 'Session Not Found'), text: txMsg('Tidak bisa memverifikasi password karena sesi akun tidak ditemukan. Silakan masuk ulang.', 'Cannot verify password because the account session was not found. Please sign in again.'), customClass: { popup: getSwalClass() } });
+      await Swal.fire({ icon: 'warning', title: t('pin.session_not_found'), text: t('pin.session_not_found_text'), customClass: { popup: getSwalClass() } });
       return false;
     }
     const res = await Swal.fire({
-      title: txMsg('Verifikasi Password Akun', 'Verify Account Password'),
-      html: `<p class="text-xs text-left">${txMsg('PIN terkunci setelah terlalu banyak percobaan salah. Untuk membuka kunci, masukkan <strong>password akun</strong> Anda (bukan PIN).', 'PIN is locked after too many wrong attempts. To unlock, enter your <strong>account password</strong> (not the PIN).')}</p>`,
+      title: t('pin.verify_password_title'),
+      html: `<p class="text-xs text-left">${t('pin.verify_password_text')}</p>`,
       input: 'password',
       inputAttributes: { autocomplete: 'current-password' },
-      inputPlaceholder: txMsg('Password akun', 'Account password'),
+      inputPlaceholder: t('akun.password'),
       showCancelButton: true,
-      confirmButtonText: txMsg('Verifikasi', 'Verify'),
+      confirmButtonText: t('pin.verify'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() }
     });
@@ -211,11 +210,11 @@
     try {
       const { error } = await sb.auth.signInWithPassword({ email, password: String(res.value) });
       if (error) {
-        await Swal.fire({ icon: 'error', title: txMsg('Password Salah', 'Incorrect Password'), text: toUserErrorMessage(error, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
+        await Swal.fire({ icon: 'error', title: t('pin.wrong_password'), text: toUserErrorMessage(error, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
         return false;
       }
     } catch (err) {
-      await Swal.fire({ icon: 'error', title: txMsg('Verifikasi Gagal', 'Verification Failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
+      await Swal.fire({ icon: 'error', title: t('pin.verify_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
       return false;
     }
     await writePinLockState({ attempts: 0, lockedUntil: 0, lockoutCount: 0, failuresTotal: 0, passwordResetRequired: false });
@@ -272,8 +271,8 @@
     if (waitSec > 0) {
       await Swal.fire({
         icon: 'warning',
-        title: txMsg('PIN Terkunci Sementara', 'PIN Temporarily Locked'),
-        text: txMsg(`Coba lagi dalam ${waitSec} detik. Percobaan salah berulang memperpanjang kunci (60 detik → 5 → 15 → 60 menit).`, `Try again in ${waitSec} seconds. Repeated wrong attempts extend the lockout (60 seconds → 5 → 15 → 60 minutes).`),
+        title: t('pin.locked_temp'),
+        text: t('pin.retry_wait').replace('{n}', waitSec),
         customClass: { popup: getSwalClass() }
       });
       return false;
@@ -282,9 +281,9 @@
       title,
       input: 'password',
       inputAttributes: { inputmode: 'numeric', maxlength: '6', autocomplete: 'off' },
-      inputPlaceholder: txMsg('Masukkan PIN saat ini', 'Enter current PIN'),
+      inputPlaceholder: t('pin.enter_current'),
       showCancelButton: true,
-      confirmButtonText: txMsg('Verifikasi', 'Verify'),
+      confirmButtonText: t('pin.verify'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() }
     });
@@ -298,11 +297,11 @@
     const next = await recordFailedPinAttempt();
     const left = Math.max(0, MAX_PIN_ATTEMPTS - next.attempts);
     const hint = next.passwordResetRequired
-      ? txMsg('Terlalu banyak lockout. PIN terkunci sampai Anda verifikasi password akun.', 'Too many lockouts. PIN stays locked until you verify your account password.')
+      ? t('pin.locked_until_pw')
       : next.lockedUntil
-        ? txMsg(`Terlalu banyak percobaan salah. Terkunci ${formatLockoutDuration(next.lockedUntil - Date.now())}.`, `Too many wrong attempts. Locked for ${formatLockoutDuration(next.lockedUntil - Date.now())}.`)
-        : txMsg(`PIN saat ini salah (sisa ${left} percobaan).`, `Incorrect current PIN (${left} attempts left).`);
-    await Swal.fire({ icon: 'error', title: txMsg('Verifikasi Gagal', 'Verification Failed'), text: hint, customClass: { popup: getSwalClass() } });
+        ? t('pin.locked_wrong').replace('{n}', formatLockoutDuration(next.lockedUntil - Date.now()))
+        : t('pin.wrong_left').replace('{n}', left);
+    await Swal.fire({ icon: 'error', title: t('pin.verify_failed'), text: hint, customClass: { popup: getSwalClass() } });
     return false;
   }
 
@@ -539,33 +538,33 @@
   }
 
   function buildAccountSettingsHtml(hasPin) {
-    const pinStatus = hasPin ? txMsg('Aktif', 'Active') : txMsg('Belum diatur', 'Not set');
+    const pinStatus = hasPin ? t('rec.active') : t('pin.not_set');
     const pinPlaceholder = hasPin
-      ? txMsg('Kosongkan jika tetap / ketik PIN baru', 'Leave blank to keep / enter new PIN')
-      : txMsg('Contoh: 1234', 'Example: 1234');
+      ? t('pin.keep_or_new')
+      : t('pin.example');
     return `
       <div class="text-left space-y-3 text-xs">
         <div>
-          <label for="acc-display-name" class="block font-bold text-slate-500 mb-1">${txMsg('Nama Tampilan', 'Display Name')}</label>
+          <label for="acc-display-name" class="block font-bold text-slate-500 mb-1">${t('akun.display_name')}</label>
           <input id="acc-display-name" class="swal2-input" style="margin:0;width:100%" maxlength="60" value="${escapeHtmlJS(root.sessionUser || '')}">
         </div>
         <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
-          <label for="acc-pin-input" class="block font-bold text-slate-500 mb-1">${txMsg('PIN Aplikasi — Enkripsi Data Lokal (4–6 digit,', 'App PIN — Local Data Encryption (4–6 digits,')} ${pinStatus})</label>
+          <label for="acc-pin-input" class="block font-bold text-slate-500 mb-1">${t('pin.app_label')} ${pinStatus})</label>
           <input id="acc-pin-input" type="password" inputmode="numeric" maxlength="6" class="swal2-input" style="margin:0;width:100%" placeholder="${pinPlaceholder}">
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${txMsg('PIN mengenkripsi snapshot & antrean offline di perangkat ini (AES-GCM 256-bit). Tanpa PIN yang benar, data lokal tidak bisa dibaca. Percobaan salah berulang mengunci PIN makin lama (60 detik → 5 → 15 → 60 menit); setelah 3 kali terkunci, buka kunci membutuhkan verifikasi password akun.', 'Your PIN encrypts the offline snapshot & queue on this device (AES-GCM 256-bit). Without the correct PIN, local data cannot be read. Repeated wrong attempts lock the PIN for longer (60 seconds → 5 → 15 → 60 minutes); after 3 lockouts, unlocking requires verifying your account password.')}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('pin.app_hint')}</p>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
-          <button type="button" data-action="swalClose|changeOwnPassword" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"><i class="ph ph-key" aria-hidden="true"></i> <span>${txMsg('Ganti Password', 'Change Password')}</span></button>
-          ${hasPin ? `<button type="button" id="acc-clear-pin-btn" class="min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${txMsg('Hapus PIN', 'Remove PIN')}</span></button>` : ''}
+          <button type="button" data-action="swalClose|changeOwnPassword" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"><i class="ph ph-key" aria-hidden="true"></i> <span>${t('akun.change_password')}</span></button>
+          ${hasPin ? `<button type="button" id="acc-clear-pin-btn" class="min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${t('pin.remove')}</span></button>` : ''}
         </div>
         <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            ${txMsg('Dokumen legal:', 'Legal documents:')}
-            <a href="privacy.html" target="_blank" rel="noopener noreferrer" class="text-brand dark:text-brand-ink font-semibold underline">${txMsg('Kebijakan Privasi', 'Privacy Policy')}</a> ·
-            <a href="terms.html" target="_blank" rel="noopener noreferrer" class="text-brand dark:text-brand-ink font-semibold underline">${txMsg('Syarat &amp; Ketentuan', 'Terms &amp; Conditions')}</a>
+            ${t('akun.legal')}
+            <a href="privacy.html" target="_blank" rel="noopener noreferrer" class="text-brand dark:text-brand-ink font-semibold underline">${t('akun.privacy')}</a> ·
+            <a href="terms.html" target="_blank" rel="noopener noreferrer" class="text-brand dark:text-brand-ink font-semibold underline">${t('akun.terms')}</a>
           </p>
           <button type="button" id="acc-delete-account-btn" class="w-full min-h-11 py-2 px-3 rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors">
-            <i class="ph ph-trash" aria-hidden="true"></i> <span>${txMsg('Hapus Akun &amp; Data Permanen', 'Delete Account &amp; Data Permanently')}</span>
+            <i class="ph ph-trash" aria-hidden="true"></i> <span>${t('akun.delete_permanent')}</span>
           </button>
         </div>
       </div>`;
@@ -576,7 +575,7 @@
     if (clr) {
       clr.addEventListener('click', async () => {
         Swal.close();
-        if (!(await promptVerifyCurrentPin(txMsg('Verifikasi PIN untuk Menghapus', 'Verify PIN to Remove')))) return;
+        if (!(await promptVerifyCurrentPin(t('pin.verify_to_remove')))) return;
         // PIN dihapus: kembalikan data lokal ke plaintext selagi DEK masih
         // di memori, baru hapus kunci wrap + hash + salt.
         await migrateLocalDataToPlaintext();
@@ -588,7 +587,7 @@
         clearPinDataKey();
         await writePinLockState({ attempts: 0, lockedUntil: 0, lockoutCount: 0, failuresTotal: 0, passwordResetRequired: false });
         sessionStorage.removeItem('mk_pin_unlocked');
-        Swal.fire({ icon: 'info', title: txMsg('PIN aplikasi dihapus', 'App PIN removed'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+        Swal.fire({ icon: 'info', title: t('pin.removed'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       });
     }
     const delBtn = document.getElementById('acc-delete-account-btn');
@@ -601,7 +600,7 @@
   async function openAccountSettingsModal() {
     const hasPin = Boolean(localStorage.getItem('mk_app_pin_hash'));
     const res = await Swal.fire({
-      title: txMsg('Pengaturan Akun & Keamanan', 'Account & Security Settings'),
+      title: t('akun.settings_title'),
       html: buildAccountSettingsHtml(hasPin),
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
@@ -612,7 +611,7 @@
         const displayName = (document.getElementById('acc-display-name').value || '').trim();
         const pin = (document.getElementById('acc-pin-input').value || '').trim();
         if (displayName.length < 2) {
-          Swal.showValidationMessage(txMsg('Nama tampilan minimal 2 karakter.', 'Display name must be at least 2 characters.'));
+          Swal.showValidationMessage(t('akun.name_min'));
           return false;
         }
         if (pin && checkPinPolicy(pin) !== '') {
@@ -623,7 +622,7 @@
       }
     });
     if (!res.isConfirmed || !res.value) return;
-    if (res.value.pin && hasPin && !(await promptVerifyCurrentPin(txMsg('Verifikasi PIN Saat Ini', 'Verify Current PIN')))) return;
+    if (res.value.pin && hasPin && !(await promptVerifyCurrentPin(t('pin.verify_current')))) return;
     await applyAccountSettingsUpdate(res.value);
   }
 
@@ -666,7 +665,7 @@
         lastVerifiedPin = '';
         await markPinUnlocked();
       }
-      Swal.fire({ icon: 'success', title: txMsg('Pengaturan akun tersimpan', 'Account settings saved'), timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'success', title: t('akun.saved'), timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
     }
@@ -751,44 +750,44 @@
   // segar) → kirim oauth_token. Dipakai baik saat sesi sudah segar
   // maupun saat resume setelah kembali dari Google.
   async function deleteOwnAccountGoogleConfirm(email, accessToken) {
-    const keyword = txMsg('HAPUS', 'DELETE');
+    const keyword = t('akun.delete_keyword');
     const confirmRes = await Swal.fire({
       icon: 'warning',
-      title: txMsg('Hapus Akun Permanen?', 'Delete Account Permanently?'),
+      title: t('akun.delete_title'),
       html: `
         <div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300">
-          <p>${txMsg('Seluruh transaksi, dompet, aset, anggaran, jadwal rutin, dan profil Anda akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan.', 'All your transactions, wallets, assets, budgets, recurring items, and profile will be <strong>permanently deleted</strong> and cannot be recovered.')}</p>
-          <p>${txMsg('Akun ini masuk lewat Google, jadi tidak ada password yang bisa diminta ulang. Identitas Anda baru saja dibuktikan dengan <strong>login ulang Google</strong> — bukti itu hanya berlaku 10 menit.', 'This account signs in with Google, so there is no password to ask again. Your identity was just proven with a <strong>fresh Google login</strong> — that proof is only valid for 10 minutes.')}</p>
-          ${email ? `<p>${txMsg('Akun Google:', 'Google account:')} <strong>${escapeHtmlJS(email)}</strong></p>` : ''}
-          <label for="del-acc-confirm" class="block font-bold pt-1">${txMsg('Ketik', 'Type')} <span class="text-rose-600">${keyword}</span> ${txMsg('untuk konfirmasi', 'to confirm')}</label>
+          <p>${t('akun.delete_warn')}</p>
+          <p>${t('akun.google_no_password_10min')}</p>
+          ${email ? `<p>${t('akun.google_account')} <strong>${escapeHtmlJS(email)}</strong></p>` : ''}
+          <label for="del-acc-confirm" class="block font-bold pt-1">${t('akun.delete_type')} <span class="text-rose-600">${keyword}</span> ${t('akun.delete_type_suffix')}</label>
           <input id="del-acc-confirm" type="text" autocomplete="off" class="swal2-input" style="margin:0;width:100%" placeholder="${keyword}">
         </div>`,
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
-      confirmButtonText: txMsg('Hapus Akun Permanen', 'Delete Permanently'),
+      confirmButtonText: t('akun.delete_permanent_btn'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
       preConfirm: () => {
         const v = String((document.getElementById('del-acc-confirm') || {}).value || '').trim().toUpperCase();
         if (v !== 'HAPUS' && v !== 'DELETE') {
-          Swal.showValidationMessage(txMsg('Ketik HAPUS terlebih dahulu.', 'Type DELETE first to confirm.'));
+          Swal.showValidationMessage(t('akun.type_delete_first'));
           return false;
         }
         return { confirmation: v };
       }
     });
     if (!confirmRes.isConfirmed || !confirmRes.value) return false;
-    Swal.fire({ title: txMsg('Menghapus akun...', 'Deleting account...'), text: txMsg('Mohon tunggu sebentar.', 'Please wait a moment.'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
+    Swal.fire({ title: t('akun.deleting'), text: t('akun.deleting_wait'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     try {
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, null, accessToken);
-      await Swal.fire({ icon: 'success', title: txMsg('Akun Dihapus', 'Account Deleted'), text: txMsg('Seluruh data Anda telah dihapus permanen.', 'All of your data has been permanently deleted.'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
       // tersinkronisasi, jadi lewati penjaga antrean logout (K3) di sini.
       if (typeof root.logout === 'function') await root.logout({ force: true });
       return true;
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
-      else Swal.fire({ icon: 'error', title: txMsg('Gagal Menghapus Akun', 'Failed to Delete Account'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
+      else Swal.fire({ icon: 'error', title: t('akun.delete_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
       return false;
     }
   }
@@ -800,26 +799,26 @@
   // destruktif). Setelah kembali, resume otomatis menampilkan dialog
   // akhir (deleteOwnAccountGoogleConfirm).
   async function deleteOwnAccountGoogleReauth() {
-    const keyword = txMsg('HAPUS', 'DELETE');
+    const keyword = t('akun.delete_keyword');
     const confirmRes = await Swal.fire({
       icon: 'warning',
-      title: txMsg('Hapus Akun Permanen?', 'Delete Account Permanently?'),
+      title: t('akun.delete_title'),
       html: `
         <div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300">
-          <p>${txMsg('Seluruh transaksi, dompet, aset, anggaran, jadwal rutin, dan profil Anda akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan.', 'All your transactions, wallets, assets, budgets, recurring items, and profile will be <strong>permanently deleted</strong> and cannot be recovered.')}</p>
-          <p>${txMsg('Akun ini masuk lewat Google dan tidak punya password. Untuk memastikan yang menghapus akun benar-benar pemiliknya, Anda akan diminta <strong>login ulang dengan Google</strong> — setelah itu ketik HAPUS sekali lagi untuk menyelesaikan penghapusan.', 'This account signs in with Google and has no password. To make sure the account is deleted by its owner, you will be asked to <strong>sign in with Google again</strong> — afterwards, type DELETE once more to finish the deletion.')}</p>
-          <label for="del-acc-confirm" class="block font-bold pt-1">${txMsg('Ketik', 'Type')} <span class="text-rose-600">${keyword}</span> ${txMsg('untuk konfirmasi', 'to confirm')}</label>
+          <p>${t('akun.delete_warn')}</p>
+          <p>${t('akun.google_no_password_relogin')}</p>
+          <label for="del-acc-confirm" class="block font-bold pt-1">${t('akun.delete_type')} <span class="text-rose-600">${keyword}</span> ${t('akun.delete_type_suffix')}</label>
           <input id="del-acc-confirm" type="text" autocomplete="off" class="swal2-input" style="margin:0;width:100%" placeholder="${keyword}">
         </div>`,
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
-      confirmButtonText: txMsg('Lanjutkan dengan Google', 'Continue with Google'),
+      confirmButtonText: t('akun.continue_google'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
       preConfirm: () => {
         const v = String((document.getElementById('del-acc-confirm') || {}).value || '').trim().toUpperCase();
         if (v !== 'HAPUS' && v !== 'DELETE') {
-          Swal.showValidationMessage(txMsg('Ketik HAPUS terlebih dahulu.', 'Type DELETE first to confirm.'));
+          Swal.showValidationMessage(t('akun.type_delete_first'));
           return false;
         }
         return { confirmation: v };
@@ -832,7 +831,7 @@
       } catch (_) { /* tanpa penanda, resume tidak jalan — pengguna mengulang dari awal */ }
       const sb = getAuthClient();
       if (!sb || !sb.auth || typeof sb.auth.signInWithOAuth !== 'function') {
-        throw new Error(txMsg('Login Google tidak tersedia saat ini.', 'Google sign-in is not available right now.'));
+        throw new Error(t('akun.google_unavailable'));
       }
       // redirectTo = halaman ini (rumus yang sama dengan authRedirectUrl
       // di supabase-auth.js) — supaya kembali ke aplikasi setelah Google.
@@ -852,7 +851,7 @@
     } catch (err) {
       try { sessionStorage.removeItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY); } catch (_) { /* ignore */ }
       if (typeof showActionError === 'function') showActionError(err);
-      else Swal.fire({ icon: 'error', title: txMsg('Gagal Memulai Verifikasi Google', 'Failed to Start Google Verification'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
+      else Swal.fire({ icon: 'error', title: t('akun.google_start_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
     }
   }
 
@@ -888,8 +887,8 @@
         try { sessionStorage.removeItem(DELETE_ACCOUNT_GOOGLE_PENDING_KEY); } catch (_) { /* ignore */ }
         await Swal.fire({
           icon: 'info',
-          title: txMsg('Verifikasi Google Kedaluwarsa', 'Google Verification Expired'),
-          text: txMsg('Login ulang Google sudah lebih dari 10 menit lalu. Silakan ulangi hapus akun dari Pengaturan Akun.', 'The Google re-login was more than 10 minutes ago. Please restart account deletion from Account Settings.'),
+          title: t('akun.google_expired'),
+          text: t('akun.google_expired_text'),
           customClass: { popup: getSwalClass() }
         });
         return;
@@ -936,49 +935,49 @@
       }
       return;
     }
-    const keyword = txMsg('HAPUS', 'DELETE');
+    const keyword = t('akun.delete_keyword');
     const confirmRes = await Swal.fire({
       icon: 'warning',
-      title: txMsg('Hapus Akun Permanen?', 'Delete Account Permanently?'),
+      title: t('akun.delete_title'),
       html: `
         <div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300">
-          <p>${txMsg('Seluruh transaksi, dompet, aset, anggaran, jadwal rutin, dan profil Anda akan <strong>dihapus permanen</strong> dan tidak bisa dipulihkan.', 'All your transactions, wallets, assets, budgets, recurring items, and profile will be <strong>permanently deleted</strong> and cannot be recovered.')}</p>
-          <label for="del-acc-confirm" class="block font-bold pt-1">${txMsg('Ketik', 'Type')} <span class="text-rose-600">${keyword}</span> ${txMsg('untuk konfirmasi', 'to confirm')}</label>
+          <p>${t('akun.delete_warn')}</p>
+          <label for="del-acc-confirm" class="block font-bold pt-1">${t('akun.delete_type')} <span class="text-rose-600">${keyword}</span> ${t('akun.delete_type_suffix')}</label>
           <input id="del-acc-confirm" type="text" autocomplete="off" class="swal2-input" style="margin:0;width:100%" placeholder="${keyword}">
-          <label for="del-acc-password" class="block font-bold pt-1">${txMsg('Password akun saat ini', 'Current account password')}</label>
-          <input id="del-acc-password" type="password" autocomplete="current-password" class="swal2-input" style="margin:0;width:100%" placeholder="${txMsg('Password akun', 'Account password')}">
-          <p class="text-xs text-slate-500 dark:text-slate-400">${txMsg('Password diminta ulang untuk memastikan yang menghapus akun benar-benar pemiliknya.', 'Your password is asked again to make sure the account is deleted by its owner.')}</p>
+          <label for="del-acc-password" class="block font-bold pt-1">${t('akun.current_password')}</label>
+          <input id="del-acc-password" type="password" autocomplete="current-password" class="swal2-input" style="margin:0;width:100%" placeholder="${t('akun.password')}">
+          <p class="text-xs text-slate-500 dark:text-slate-400">${t('akun.password_again_why')}</p>
         </div>`,
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
-      confirmButtonText: txMsg('Hapus Akun Permanen', 'Delete Permanently'),
+      confirmButtonText: t('akun.delete_permanent_btn'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
       preConfirm: () => {
         const v = String((document.getElementById('del-acc-confirm') || {}).value || '').trim().toUpperCase();
         if (v !== 'HAPUS' && v !== 'DELETE') {
-          Swal.showValidationMessage(txMsg('Ketik HAPUS terlebih dahulu.', 'Type DELETE first to confirm.'));
+          Swal.showValidationMessage(t('akun.type_delete_first'));
           return false;
         }
         const password = String((document.getElementById('del-acc-password') || {}).value || '');
         if (!password) {
-          Swal.showValidationMessage(txMsg('Masukkan password akun Anda saat ini.', 'Enter your current account password.'));
+          Swal.showValidationMessage(t('akun.enter_current_password'));
           return false;
         }
         return { confirmation: v, password };
       }
     });
     if (!confirmRes.isConfirmed || !confirmRes.value) return;
-    Swal.fire({ title: txMsg('Menghapus akun...', 'Deleting account...'), text: txMsg('Mohon tunggu sebentar.', 'Please wait a moment.'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
+    Swal.fire({ title: t('akun.deleting'), text: t('akun.deleting_wait'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     try {
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, confirmRes.value.password);
-      await Swal.fire({ icon: 'success', title: txMsg('Akun Dihapus', 'Account Deleted'), text: txMsg('Seluruh data Anda telah dihapus permanen.', 'All of your data has been permanently deleted.'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
       // tersinkronisasi, jadi lewati penjaga antrean logout (K3) di sini.
       if (typeof root.logout === 'function') await root.logout({ force: true });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
-      else Swal.fire({ icon: 'error', title: txMsg('Gagal Menghapus Akun', 'Failed to Delete Account'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
+      else Swal.fire({ icon: 'error', title: t('akun.delete_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
     }
   }
 
@@ -986,7 +985,7 @@
     allowOutsideClick: false,
     allowEscapeKey: false,
     showDenyButton: true,
-    denyButtonText: txMsg('Keluar', 'Sign Out'),
+    denyButtonText: t('akun.sign_out'),
     denyButtonColor: '#64748b',
     customClass: { popup: getSwalClass() }
   });
@@ -995,9 +994,9 @@
     return Swal.fire({
       ...basePinLockAlertOpts(),
       icon: 'warning',
-      title: txMsg('PIN Terkunci Sementara', 'PIN Temporarily Locked'),
-      text: txMsg(`Terlalu banyak percobaan salah. Coba lagi dalam ${waitSec} detik. Kunci berikutnya lebih lama (5 → 15 → 60 menit); setelah 3 kali terkunci, verifikasi password akun diperlukan.`, `Too many wrong attempts. Try again in ${waitSec} seconds. The next lockout is longer (5 → 15 → 60 minutes); after 3 lockouts, account password verification is required.`),
-      confirmButtonText: txMsg('Coba Lagi', 'Try Again')
+      title: t('pin.locked_temp'),
+      text: t('pin.locked_retry').replace('{n}', waitSec),
+      confirmButtonText: t('pin.retry')
     });
   }
 
@@ -1005,11 +1004,11 @@
     const feat = root.__mkFeat || {};
     return Swal.fire({
       ...basePinLockAlertOpts(),
-      title: txMsg('Masukkan PIN Aplikasi', 'Enter App PIN'),
+      title: t('pin.enter_app'),
       input: 'password',
       inputAttributes: { inputmode: 'numeric', maxlength: '6', autocomplete: 'off' },
-      inputPlaceholder: txMsg('PIN 4–6 digit', '4–6 digit PIN'),
-      confirmButtonText: txMsg('Buka Kunci', 'Unlock'),
+      inputPlaceholder: t('pin.digits_placeholder'),
+      confirmButtonText: t('pin.unlock'),
       didOpen: () => {
         if (typeof feat.decoratePinModalBiometricButton === 'function') feat.decoratePinModalBiometricButton(onBiometricSuccess);
       }
@@ -1032,12 +1031,12 @@
       ov.id = 'mkPinLockOverlay';
       ov.className = 'fixed inset-0 z-[90] bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center gap-4 p-6';
       ov.setAttribute('role', 'status');
-      ov.setAttribute('aria-label', txMsg('Aplikasi terkunci', 'App locked'));
+      ov.setAttribute('aria-label', t('pin.app_locked_aria'));
       ov.innerHTML =
         '<div class="w-16 h-16 brand-gradient brand-border-glow rounded-3xl flex items-center justify-center shrink-0">' +
         '<i class="ph ph-wallet text-3xl text-white" aria-hidden="true"></i></div>' +
-        '<p class="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">' + txMsg('Aplikasi Terkunci', 'App Locked') + '</p>' +
-        '<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center leading-relaxed">' + txMsg('Masukkan PIN untuk melanjutkan.', 'Enter your PIN to continue.') + '</p>';
+        '<p class="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">' + t('pin.app_locked') + '</p>' +
+        '<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center leading-relaxed">' + t('pin.enter_to_continue') + '</p>';
       pinLockOverlayEl = ov;
     }
     if (!document.body.contains(pinLockOverlayEl)) document.body.appendChild(pinLockOverlayEl);
@@ -1068,8 +1067,8 @@
       try { sessionStorage.setItem('mk_pin_unlocked', '1'); } catch (_) { /* ignore */ }
       await Swal.fire({
         icon: 'info',
-        title: txMsg('PIN Lama Direset', 'Old PIN Reset'),
-        text: txMsg('PIN lama Anda sudah tidak berlaku lagi demi keamanan. Silakan buat PIN baru di Pengaturan Akun.', 'Your old PIN no longer applies for security reasons. Please create a new PIN in Account Settings.'),
+        title: t('pin.old_reset'),
+        text: t('pin.old_reset_text'),
         customClass: { popup: getSwalClass() }
       });
       return true;
@@ -1103,9 +1102,9 @@
             const res = await Swal.fire({
               ...basePinLockAlertOpts(),
               icon: 'warning',
-              title: txMsg('PIN Masih Terkunci', 'PIN Still Locked'),
-              text: txMsg('PIN terkunci sampai password akun terverifikasi. Anda bisa mencoba lagi atau keluar.', 'PIN stays locked until your account password is verified. You can try again or sign out.'),
-              confirmButtonText: txMsg('Coba Lagi', 'Try Again')
+              title: t('pin.still_locked'),
+              text: t('pin.still_locked_text'),
+              confirmButtonText: t('pin.retry')
             });
             if (res.isDenied) { if (typeof root.logout === 'function') root.logout(); return false; }
             continue;
@@ -1123,8 +1122,8 @@
           if (hasPinDataKey()) { await markBiometricUnlocked(); break; }
           await Swal.fire({
             icon: 'info',
-            title: txMsg('PIN Diperlukan Sekali', 'PIN Required Once'),
-            text: txMsg('Sidik jari terverifikasi, tetapi data lokal terenkripsi membutuhkan PIN sekali untuk membuka kunci enkripsi.', 'Biometrics verified, but your encrypted local data needs the PIN once to unlock the encryption key.'),
+            title: t('pin.required_once'),
+            text: t('pin.required_once_text'),
             customClass: { popup: getSwalClass() }
           });
           continue;
@@ -1139,11 +1138,11 @@
         const st = await recordFailedPinAttempt();
         const left = Math.max(0, MAX_PIN_ATTEMPTS - st.attempts);
         const msg = st.passwordResetRequired
-          ? txMsg('Terlalu banyak lockout. PIN terkunci sampai Anda verifikasi password akun.', 'Too many lockouts. PIN stays locked until you verify your account password.')
+          ? t('pin.locked_until_pw')
           : st.lockedUntil
-            ? txMsg(`Batas percobaan tercapai. Terkunci ${formatLockoutDuration(st.lockedUntil - Date.now())}.`, `Attempt limit reached. Locked for ${formatLockoutDuration(st.lockedUntil - Date.now())}.`)
-            : txMsg(`Sisa ${left} percobaan.`, `${left} attempts left.`);
-        await Swal.fire({ icon: 'error', title: txMsg('PIN salah', 'Incorrect PIN'), text: msg, timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+            ? t('pin.limit_reached').replace('{n}', formatLockoutDuration(st.lockedUntil - Date.now()))
+            : t('pin.attempts_left').replace('{n}', left);
+        await Swal.fire({ icon: 'error', title: t('pin.wrong'), text: msg, timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       }
       return true;
     } finally {
@@ -1161,13 +1160,13 @@
 
   async function openQuickAddMenu() {
     const cards = [
-      buildQuickMenuCard('fab-out', 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/40', 'bg-rose-100 dark:bg-rose-500/20', 'minus-circle', txMsg('Pengeluaran', 'Expense'), txMsg('Catat biaya harian', 'Record daily spending')),
-      buildQuickMenuCard('fab-in', 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/40', 'bg-emerald-100 dark:bg-emerald-500/20', 'plus-circle', txMsg('Pemasukan', 'Income'), txMsg('Gaji atau pemasukan lain', 'Salary or other income')),
-      buildQuickMenuCard('fab-ocr', 'bg-brand/10 text-brand dark:text-brand-ink border-brand/25', 'bg-brand/15', 'camera', txMsg('Scan Struk AI', 'AI Receipt Scan'), txMsg('Foto nota belanja', 'Snap shopping receipt')),
-      buildQuickMenuCard('fab-tf', 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700', 'bg-slate-200/80 dark:bg-slate-700', 'arrows-left-right', txMsg('Transfer Dompet', 'Wallet Transfer'), txMsg('Pindah antar saldo', 'Move funds between wallets'))
+      buildQuickMenuCard('fab-out', 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-900/40', 'bg-rose-100 dark:bg-rose-500/20', 'minus-circle', t('dash.btn_pengeluaran'), t('quick.expense_desc')),
+      buildQuickMenuCard('fab-in', 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-900/40', 'bg-emerald-100 dark:bg-emerald-500/20', 'plus-circle', t('dash.btn_pemasukan'), t('quick.income_desc')),
+      buildQuickMenuCard('fab-ocr', 'bg-brand/10 text-brand dark:text-brand-ink border-brand/25', 'bg-brand/15', 'camera', t('quick.scan_title'), t('quick.scan_desc')),
+      buildQuickMenuCard('fab-tf', 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700', 'bg-slate-200/80 dark:bg-slate-700', 'arrows-left-right', t('quick.transfer_title'), t('quick.transfer_desc'))
     ].join('');
     return Swal.fire({
-      title: txMsg('Catat Cepat', 'Quick Entry'),
+      title: t('quick.title'),
       html: `<div class="grid grid-cols-2 gap-3 text-xs font-bold">${cards}</div>`,
       showConfirmButton: false,
       showCancelButton: true,
@@ -1201,18 +1200,18 @@
     if (/android/i.test(navigator.userAgent || '') && /firefox/i.test(navigator.userAgent || '')) {
       Swal.fire({
         icon: 'info',
-        title: txMsg('Pasang di Layar Utama', 'Install to Home Screen'),
-        html: `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${txMsg('Di <strong>Firefox Android</strong>, ketuk menu <strong>⋮</strong> di kanan atas lalu pilih <strong>Tambahkan ke Layar Utama</strong> (atau <strong>Install</strong>).', 'On <strong>Firefox for Android</strong>, tap the <strong>⋮</strong> menu at the top right, then choose <strong>Add to Home screen</strong> (or <strong>Install</strong>).')}</p>`,
-        confirmButtonText: txMsg('Mengerti', 'Got it'),
+        title: t('pwa.install_title'),
+        html: `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${t('pwa.install_firefox')}</p>`,
+        confirmButtonText: t('pwa.got_it'),
         customClass: { popup: getSwalClass() }
       });
       return;
     }
     Swal.fire({
       icon: 'info',
-      title: txMsg('Pasang di Layar Utama', 'Install to Home Screen'),
-      html: `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${txMsg('Di <strong>iOS Safari</strong>, ketuk ikon <strong>Bagikan (Share)</strong> di bawah lalu pilih <strong>Add to Home Screen</strong>. Di <strong>Chrome/Edge</strong>, buka menu browser lalu pilih <strong>Install App</strong>.', 'On <strong>iOS Safari</strong>, tap the <strong>Share</strong> icon below then select <strong>Add to Home Screen</strong>. On <strong>Chrome/Edge</strong>, open the browser menu and select <strong>Install App</strong>.')}</p>`,
-      confirmButtonText: txMsg('Mengerti', 'Got it'),
+      title: t('pwa.install_title'),
+      html: `<p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${t('pwa.install_ios')}</p>`,
+      confirmButtonText: t('pwa.got_it'),
       customClass: { popup: getSwalClass() }
     });
   }
