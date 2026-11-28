@@ -101,6 +101,12 @@ function parseReturnsTableFunctions(sql) {
 //   - alias `... as <kolom>`
 //   - daftar INTO `into id, tanggal, ...`
 //   - referensi terkualifikasi `w.id`, `v_row.id`, `assets.id`
+//   - `ON CONFLICT ON CONSTRAINT <nama>` (nama constraint bukan kolom)
+// CATATAN Bug #2 (2026-11-29): pola ON CONFLICT berbentuk daftar kolom
+// dulunya TIDAK ada di sini — karena itu `on conflict (user_id, tipe,
+// name)` di create_asset_with_expense lolos dari penjaga ini dan gagal
+// 42702 di produksi. Pola itu kini ditangkap (lihat
+// tests/hotfix-bug2-asset-on-conflict.test.js §1 untuk penjaga khusus).
 function bareOutRefs(body, cols) {
   const hits = [];
   for (const col of cols) {
@@ -109,7 +115,8 @@ function bareOutRefs(body, cols) {
       { label: 'RETURNING', re: new RegExp(`returning\\s+${col}\\b`, 'gi') },
       { label: 'ORDER BY', re: new RegExp(`order\\s+by\\s+${col}\\b`, 'gi') },
       { label: 'GROUP BY', re: new RegExp(`group\\s+by\\s+${col}\\b`, 'gi') },
-      { label: 'SELECT', re: new RegExp(`select\\s+${col}\\s*(?:,|\\s+from)`, 'gi') }
+      { label: 'SELECT', re: new RegExp(`select\\s+${col}\\s*(?:,|\\s+from)`, 'gi') },
+      { label: 'ON CONFLICT', re: new RegExp(`on\\s+conflict\\s*\\([^)]*\\b${col}\\b`, 'gi') }
     ];
     for (const { label, re } of patterns) {
       const found = re.exec(body);
@@ -156,13 +163,21 @@ test('§1 guard SQL: definisi EFEKTIF fungsi RETURNS TABLE bebas referensi BARE 
 test('§1 guard SQL: tiga fungsi yang diperbaiki hotfix P0 efektif dari migrasi 20261128140000 dan terkualifikasi', () => {
   const effective = effectiveReturnsTableFunctions();
   const hotfixFile = '20261128140000_hotfix_ambiguous_id.sql';
+  // CATATAN Bug #2 (2026-11-29): create_asset_with_expense pindah ke
+  // migrasi 20261129020000_hotfix_asset_on_conflict.sql (ON CONFLICT
+  // ON CONSTRAINT); transfer + save_budget tetap dari P0.
+  const expectedFile = {
+    transfer_between_wallets: hotfixFile,
+    save_budget_checked: hotfixFile,
+    create_asset_with_expense: '20261129020000_hotfix_asset_on_conflict.sql'
+  };
   for (const name of ['transfer_between_wallets', 'create_asset_with_expense', 'save_budget_checked']) {
     const fn = effective.get(name);
     assert.ok(fn, `${name} tidak ditemukan di migrasi`);
     assert.equal(
       fn.file,
-      hotfixFile,
-      `${name} efektif dari ${fn.file}, bukan ${hotfixFile} — migrasi hotfix tidak menggantikan definisi lama`
+      expectedFile[name],
+      `${name} efektif dari ${fn.file}, bukan ${expectedFile[name]} — migrasi hotfix tidak menggantikan definisi lama`
     );
   }
   const transfer = effective.get('transfer_between_wallets').body;
