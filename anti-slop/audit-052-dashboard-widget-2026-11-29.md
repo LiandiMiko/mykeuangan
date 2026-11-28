@@ -590,3 +590,72 @@ pada gelombang berikutnya; tes unit sudah memeriksa dengan benar.
   nominal adalah 1 perubahan layout, bukan arsitektur baru).
 - Keputusan merge oleh Paijo (verifikasi independen + CI `verify`
   pada PR).
+
+### Rebase ke main Fase A — `9c54a29` (PR #25) → v3.20.26
+
+PR #25 (Dashboard Fase A, v3.20.25) merge 2026-11-29 ~02:46 WIB
+(merge `9c54a29`), jadi PR #26 harus direbase sebelum merge. Baseline
+main baru: **728 tes** (698 hotfix + 30 Fase A), diverifikasi Paijo
+(728/728 WIB+UTC di head `0987413`). Rebase dikerjakan di worktree
+`~/workspace/mykeuangan-dash-b`, branch `feat/dash-b-widget-android`
+(head lama `06b4105`, base lama `985d0a8`). Commit 1–3 terap bersih;
+commit 4 (`06b4105`) berhenti dengan **8 konflik**.
+
+| Konflik | Penyelesaian |
+|---|---|
+| `package.json` | Versi → **3.20.26**; diff vs HEAD hanya baris versi. |
+| `src/Index.html` | HEAD + 2 string versi → 3.20.26; `mk-month-picker` Fase A utuh; diff vs HEAD hanya 2 baris. |
+| `tests/android-m3-ui.test.js`, `tests/pro-web-ui.test.js`, `tests/wave-v320-upgrades.test.js` | Dipulihkan dari HEAD + sed pin 3.20.25 → 3.20.26; diff vs HEAD tepat 5 baris pin; diff vs `06b4105` kosong. |
+| `README.md` (4 blok) | Semua blok hanya beda versi → 3.20.26. **Plus koreksi urutan changelog hasil auto-merge yang salah:** entri Fase A (3.20.25) tadinya jatuh DI BAWAH entri hotfix (3.20.24); diurutkan ulang 3.20.26 → 3.20.25 → 3.20.24. Entri Fase B diperbarui: "Total suite **706 tes**" → "**736 tes** (728 baseline v3.20.25 + 8 baru)"; "85 main v3.20.24" → "85 main v3.20.25"; kalimat "v3.20.25 belum merge … angka precache akan bergeser" diganti fakta: Fase A sudah merge duluan, precache tetap 86. |
+| `src/updates.html` (5 blok) | Kartu terbuka = **Fase B v3.20.26** (7 baris; "706 tes" → "736 tes" di baris "Yang Belum Terverifikasi"). Kartu **Fase A v3.20.25** (7 baris, utuh dari main) dijadikan `<details>` tepat di bawah kartu terbuka, memakai pola `<details>` hotfix yang sama. Kartu hotfix v3.20.24 (`<details>`, 6 item) dipertahankan sekali — blok details Fase B byte-identik dengan Fase A, jadi tidak ada duplikasi isi. Label jumlah rilis: **"46 rilis" → "47 rilis"**. |
+| `anti-slop/audit-052-dashboard-widget-2026-11-29.md` (add/add) | Digabung jadi SATU file ini (lihat `CATATAN PENGGABUNGAN` di atas): Bagian 1 = Fase A utuh dari `## Cakupan` (334 baris main), Bagian 2 = Fase B utuh dari `## Cakupan` (263 baris branch); header + Status baru; catatan gabungan Fase B dibuang (diganti CATATAN PENGGABUNGAN). |
+| `tests/ub-style-precache.test.js` | Bukan konflik (pin 86 sudah benar di kedua sisi). Komentar diperbarui: label "main v3.20.24" → "main v3.20.25" di pesan assertion + catatan rebase ke-2 ("main tetap 85 entri — Fase A tidak menambah modul ter-precache"); catatan rebase pertama (985d0a8, v3.20.24) dipertahankan sebagai sejarah. Pin tetap **86**. |
+
+**KOREKSI ATAS PENUGASAN REBASE — "46 rilis tetap" keliru.** Penugasan
+menyebut kartu Fase B ditambah dengan "46 rilis tetap". Itu salah:
+main `9c54a29` SUDAH menampilkan 46 rilis (45 hotfix + 1 kartu Fase A);
+menambah kartu Fase B menjadi **47**. Tes `tests/pro-web-ui.test.js:232-233`
+menghitung `data-release-card` di runtime dan mencocokkannya dengan
+label statis, jadi angka 47 dipaksakan tes — bukan pilihan. Bukti:
+`grep -c data-release-card` = 47 di `src/updates.html` maupun di
+`dist/index.html` hasil build.
+
+**Dua insiden saat rebase (dipulihkan + diverifikasi, dicatat agar tidak
+terulang):**
+1. `git checkout --theirs src/Index.html` diam-diam MENGHAPUS markup
+   header Fase A (`mk-month-picker` jadi 0) karena berkas branch
+   mendahului Fase A. Dipulihkan via `git show HEAD:src/Index.html` +
+   sed 2 string versi; diff vs HEAD = 2 baris. **Jangan pernah
+   `--theirs` satu berkas utuh bila sisi lain punya perubahan yang
+   tidak berkonflik — selesaikan markernya saja.**
+2. Skrip Python penyelesai konflik memakai regex `re.S` + `.*` sesudah
+   `>>>>>>>` yang menelan sampai akhir berkas, memotong ketiga berkas
+   tes (133/167/135 baris vs HEAD 143/457/795). Dipulihkan dari HEAD +
+   sed pin saja; diff terverifikasi. **Jangan pernah pakai DOTALL
+   `.*` sesudah marker konflik; periksa panjang berkas sesudah
+   penyelesaian berskrip.**
+
+**Verifikasi pasca-rebase (worktree, node_modules symlink dari repo
+utama + salinan vendor ASLI dari `~/workspace/vendor-good/` — vendor
+worktree tadinya stale, `tailwind.min.css` 60.110 B, diganti yang segar
+60.664 B):**
+- `node --test` TZ=Asia/Jakarta: **736/736 lolos, 0 gagal** (698 baseline
+  hotfix + 30 Fase A + 8 Fase B).
+- `node --test` TZ=UTC: **736/736 lolos, 0 gagal.**
+- `node scripts/check-syntax.mjs`: lolos (120 JS/MJS, 14 TypeScript,
+  3 skrip inline HTML).
+- `node build.mjs`: `dist/version.json` **v3.20.26 / 3020026**,
+  releaseId 2026-11-29-v3.20.26; `dist/index.html` 386 KB; **58 file
+  `dist/app/`** termasuk `widget-snapshot.js`; SW precache **86 entri**
+  (6 shell + 22 vendor + 58 app — komposisi dikonfirmasi baris build
+  "22 vendor assets, 58 app assets" + tes `ub-style-precache` lolos).
+  Manifest dist: 4 shortcut dengan 4 ikon berbeda
+  (`shortcut-pengeluaran/pemasukan/scan/budgeting.png`); 47 kartu rilis
+  di `dist/index.html`.
+- `w-[120px]` ada di CSS Tailwind segar; `mk-month-picker` 3× di
+  `src/styles.html` + 1× di `src/Index.html`.
+
+Hasil rebase: head baru **`f396c29`** (4 commit Fase B di atas
+`9c54a29`, riwayat linear, working tree bersih). CI `verify` PR #26
+pada head baru menyusul setelah push (force-with-lease); statusnya
+dicatat di laporan integrator, bukan di sini.
