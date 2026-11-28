@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FASE B — info provider widget 2x2 (saldo + runway saja). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/mk_widget_2x2"
+    android:previewLayout="@layout/mk_widget_2x2"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />

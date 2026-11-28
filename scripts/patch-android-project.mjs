@@ -279,6 +279,116 @@ export function writeNativeBiometricPlugin(androidDir) {
   return dest;
 }
 
+// ===== FASE B — Widget Android (audit dashboard saran 10) =====
+// Template Java/XML tinggal di scripts/android-widget/ (di-commit di
+// repo) dan DISALIN ke android/ setiap patch berjalan — jadi widget
+// selamat dari `npx cap add android` + `npx cap sync android`
+// (pola yang sama dengan NativeBiometricPlugin, hanya saja template
+// tidak di-embed sebagai string: 10 berkas lebih mudah direview dan
+// diuji sebagai berkas daripada sebagai string raksasa).
+const WIDGET_TEMPLATE_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)), 'android-widget');
+
+const WIDGET_JAVA_FILES = [
+  'WidgetSnapshotPlugin.java',
+  'MkWidgetProvider.java',
+  'MkWidgetProvider4x2.java',
+  'MkWidgetProvider2x2.java'
+];
+
+const WIDGET_RES_FILES = [
+  ['res-layout', 'mk_widget_4x2.xml', path.join('app', 'src', 'main', 'res', 'layout')],
+  ['res-layout', 'mk_widget_2x2.xml', path.join('app', 'src', 'main', 'res', 'layout')],
+  ['res-xml', 'mk_widget_info_4x2.xml', path.join('app', 'src', 'main', 'res', 'xml')],
+  ['res-xml', 'mk_widget_info_2x2.xml', path.join('app', 'src', 'main', 'res', 'xml')],
+  ['res-drawable', 'mk_widget_background.xml', path.join('app', 'src', 'main', 'res', 'drawable')],
+  ['res-drawable', 'mk_widget_chip.xml', path.join('app', 'src', 'main', 'res', 'drawable')]
+];
+
+const WIDGET_RECEIVERS_XML = [
+  '    <receiver',
+  '        android:name=".MkWidgetProvider4x2"',
+  '        android:exported="true"',
+  '        android:label="MyKeuGuech Saldo">',
+  '        <intent-filter>',
+  '            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />',
+  '        </intent-filter>',
+  '        <meta-data',
+  '            android:name="android.appwidget.provider"',
+  '            android:resource="@xml/mk_widget_info_4x2" />',
+  '    </receiver>',
+  '    <receiver',
+  '        android:name=".MkWidgetProvider2x2"',
+  '        android:exported="true"',
+  '        android:label="MyKeuGuech Saldo Ringkas">',
+  '        <intent-filter>',
+  '            <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />',
+  '        </intent-filter>',
+  '        <meta-data',
+  '            android:name="android.appwidget.provider"',
+  '            android:resource="@xml/mk_widget_info_2x2" />',
+  '    </receiver>'
+].join('\n');
+
+export function writeWidgetFiles(androidDir) {
+  const written = [];
+  const javaDest = path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app');
+  fs.mkdirSync(javaDest, { recursive: true });
+  for (const name of WIDGET_JAVA_FILES) {
+    const src = path.join(WIDGET_TEMPLATE_DIR, 'java', name);
+    if (!fs.existsSync(src)) throw new Error(`Template widget tidak ada: ${src}`);
+    const dest = path.join(javaDest, name);
+    fs.copyFileSync(src, dest);
+    written.push(dest);
+  }
+  for (const [subDir, name, destRel] of WIDGET_RES_FILES) {
+    const src = path.join(WIDGET_TEMPLATE_DIR, subDir, name);
+    if (!fs.existsSync(src)) throw new Error(`Template widget tidak ada: ${src}`);
+    const destDir = path.join(androidDir, destRel);
+    fs.mkdirSync(destDir, { recursive: true });
+    const dest = path.join(destDir, name);
+    fs.copyFileSync(src, dest);
+    written.push(dest);
+  }
+  return written;
+}
+
+// Idempotent: tidak menulis ulang bila receiver sudah ada.
+export function patchAndroidManifestWidget(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  let xml = fs.readFileSync(filePath, 'utf8');
+  if (xml.includes('MkWidgetProvider4x2')) return;
+  xml = xml.replace(/([ \t]*)<\/application>/, (_, indent) =>
+    `${WIDGET_RECEIVERS_XML}\n${indent}</application>`);
+  fs.writeFileSync(filePath, xml);
+}
+
+// Idempotent: tidak menulis ulang bila registrasi sudah ada.
+// Meniru pola patchMainActivity (sisip sebelum super.onCreate).
+export function patchMainActivityWidget(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  let java = fs.readFileSync(filePath, 'utf8');
+  if (java.includes('WidgetSnapshotPlugin')) return;
+  if (/super\.onCreate\s*\(/.test(java)) {
+    java = java.replace(/([ \t]*)(super\.onCreate\s*\()/,
+      '$1registerPlugin(WidgetSnapshotPlugin.class);\n$1$2');
+  } else {
+    java = java.replace(
+      /public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{[\s\S]*?\}/,
+      [
+        'public class MainActivity extends BridgeActivity {',
+        '    @Override',
+        '    public void onCreate(Bundle savedInstanceState) {',
+        '        registerPlugin(WidgetSnapshotPlugin.class);',
+        '        super.onCreate(savedInstanceState);',
+        '    }',
+        '}'
+      ].join('\n')
+    );
+  }
+  fs.writeFileSync(filePath, java);
+}
+
 export function patchMainActivity(filePath) {
   if (!fs.existsSync(filePath)) return;
   let java = fs.readFileSync(filePath, 'utf8');
@@ -330,6 +440,9 @@ export function patchAndroidProject(androidDir = ANDROID_DIR, pkgVersion = null)
   patchAppBuildGradle(path.join(androidDir, 'app', 'build.gradle'), versionInfo);
   writeNativeBiometricPlugin(androidDir);
   patchMainActivity(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
+  writeWidgetFiles(androidDir);
+  patchAndroidManifestWidget(path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml'));
+  patchMainActivityWidget(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
   writeKeystoreExample(androidDir);
   return versionInfo;
 }
@@ -340,7 +453,7 @@ function main() {
     return;
   }
   const versionInfo = patchAndroidProject(ANDROID_DIR);
-  process.stdout.write(`✅ Android project patched (API 36, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + release keystore hook).\n`);
+  process.stdout.write(`✅ Android project patched (API 36, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + release keystore hook).\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

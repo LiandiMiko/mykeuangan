@@ -1,6 +1,14 @@
-# Audit 052: Dashboard Fase A — Header/Kontras (A1) + Widget Baru (A2) — 2026-11-29
+# Audit 052: Dashboard + Widget — Fase A (Header/Kontras + Widget Baru) + Fase B (Widget Android) — 2026-11-29
 
-Status: Complete (2 branch pekerja + integrasi di branch `fix/dashboard-fase-a` dari `origin/main b7cba8f`, v3.20.23 tema Pixel — bump versi ke v3.20.24 dilakukan saat integrasi; PR BELUM dibuat — integrator yang membuka, Paijo yang verifikasi + merge; pengujian manual di perangkat fisik belum dilakukan)
+Status: Complete (gabungan dua fase: **Fase A** — PR #25 MERGED 2026-11-29 ~02:46 WIB, merge `9c54a29`, v3.20.25 live, tes 728/728 WIB+UTC terverifikasi Paijo; **Fase B** — PR #26 OPEN, branch `feat/dash-b-widget-android`, direbase ke `origin/main 9c54a29` pasca-merge PR #25, v3.20.26 — Paijo yang verifikasi + merge sesudahnya; pengujian manual di perangkat fisik belum dilakukan untuk kedua fase; build APK lewat CI Android + uji HP Liandi masih diperlukan untuk Fase B)
+
+> **CATATAN PENGGABUNGAN — BACA DULU:** file ini adalah SATU audit 052 yang memuat **kedua** bagian secara utuh — Bagian 1 = Fase A (dari PR #25, sudah merge), Bagian 2 = Fase B (dari PR #26). Nomor audit tetap 052. Isi substantif kedua bagian TIDAK diringkas.
+>
+> **Angka di dalam Bagian 1 adalah jejak sejarah integrasi, bukan kondisi final Fase A.** Bagian 1 ditulis saat integrasi di atas `origin/main b7cba8f` (v3.20.23, tema Pixel) dengan bump ke v3.20.24 dan angka tes **681/681**. Sesudah Fase A direbase ke main hotfix (`985d0a8`, PR #24) lalu merge sebagai PR #25, angka finalnya adalah **728/728 WIB+UTC, v3.20.25** (merge `9c54a29`, 2026-11-29 ~02:46 WIB). Jadi bila Bagian 1 menyebut 681 tes / v3.20.24 / "PR BELUM dibuat", bacalah sebagai kondisi saat integrasi itu ditulis.
+>
+> **Bagian 2 mendokumentasikan rebase PERTAMA Fase B** (ke main hotfix `985d0a8`, 706/706, v3.20.26 — lihat subbagian `### Rebase ke main hotfix — 985d0a8 (PR #24)` di Bagian 2). **Rebase KEDUA** (ke main Fase A `9c54a29`, PR #25) dicatat di subbagian terpisah di akhir Bagian 2, ditambahkan sesudah verifikasi pasca-rebase. Catatan di Bagian 2 bahwa "Kartu Fase A v3.20.25 BELUM ada di main — tidak dikarang" benar pada saat rebase pertama; sesudah rebase kedua kartu Fase A sudah ada sebagai `<details>` di bawah kartu terbuka Fase B, dan label jumlah rilis menjadi **"47 rilis"** (46 di main + 1 kartu Fase B).
+
+# Bagian 1 — Fase A
 
 ## Cakupan
 
@@ -332,3 +340,322 @@ positive di markup saat ini. **Ketiga syarat TERPENUHI — tes di-ship.**
   PR).
 - First paint di 4G pelan + offline reload di HP Liandi (ukuran sandbox:
   salinan lokal `dist/`, bukan situs live).
+
+# Bagian 2 — Fase B
+
+## Cakupan
+
+Program DASHBOARD + WIDGET dari audit dashboard v3.20.22
+(`~/workspace/audit-dashboard-widget-v3-20-22.md`, 12 saran). **FASE B =
+saran 10 saja (widget Android layar utama)** — dikerjakan sesudah Fase A
+(PR #25, 11 saran in-app). Urutan merge yang direncanakan: hotfix
+3.20.24 → Fase A 3.20.25 → Fase B 3.20.26.
+
+- Saran 10 — Widget Android layar utama: saldo + runway + tombol "Catat"
+  di layar utama HP, plus 4 ikon shortcut PWA yang berbeda (bagian dari
+  saran yang sama: shortcut yang tidak tertukar).
+
+Tidak menyentuh: 11 saran Fase A (ada di PR #25), tema Pixel, checklist,
+Kantor Paijo, produksi, cron, migrasi DB, secret, CSP, dependensi baru.
+CSP utuh (`script-src 'self'`), nol perubahan `package.json` selain nomor
+versi, nol dependensi npm baru.
+
+## Temuan / Akar Masalah (ringkas — detail penuh di LAPORAN-FASE-B.md)
+
+1. **Widget tidak bisa tarik data sendiri.** Widget native tidak bisa
+   membaca Supabase langsung (butuh token sesi di native storage +
+   tidak offline) dan tidak bisa tahu kapan WebView menulis sesuatu.
+   Satu-satunya arsitektur yang benar: **snapshot-push** — aplikasi
+   mendorong cuplikan kecil tiap ada data baru; widget hanya
+   menampilkan cuplikan terakhir + stempel waktu.
+2. **Kandidat `@capacitor/preferences` DITOLAK (diverifikasi, lalu
+   ditolak):** (a) tidak ada refresh seketika — satu-satunya pemicu
+   adalah `updatePeriodMillis` (minimum 30 menit, di-batch OS saat
+   Doze), jadi saldo basi 30+ menit adalah perilaku normal; (b)
+   kopling ke detail implementasi plugin lain (file SharedPreferences
+   `CapacitorStorage`); (c) tetap butuh mekanisme deep-link sendiri,
+   jadi tidak menghemat apa-apa. Dipilih: **plugin Capacitor kecil
+   `WidgetSnapshot` buatan sendiri** — file SharedPreferences eksplisit
+   milik sendiri (`mykeuguech_widget`), `pushSnapshot()` menulis prefs
+   DAN langsung me-refresh widget, nol dependensi baru.
+3. **Ikon shortcut PWA identik.** Keempat shortcut memakai
+   `icon-192.png` yang sama — tidak tertukar fungsinya, tapi tidak bisa
+   dibedakan sekilas di layar utama.
+
+## Perubahan yang Diterapkan
+
+### Fase B — `feat/dash-b-widget-android` (3 commit, 21 file, +1410/−37 vs main 985d0a8)
+
+1. **Web-side push — `web/widget-snapshot.js` (BARU, ~317 baris) +
+   `build.mjs` (1 baris):** IIFE klasik tanpa import. Fungsi murni +
+   teruji: `formatWidgetAmount` ("Rp 45,2 jt" / "Rp 320 rb" /
+   "Rp 1,2 M"), `formatWidgetTime`, `parseSaldoText` (fallback baca
+   `#dash-saldo-aktif`), `buildWidgetSnapshot` (validasi skema v1),
+   `collectWidgetSnapshotData` (saldo dari `walletBalances()` →
+   fallback DOM; runway dari `computeCashflowRunway` — fungsi yang
+   SAMA dengan strip dashboard, bukan rumus kedua).
+   `pushWidgetSnapshot({force})`: async, **tidak pernah throw**;
+   no-op di web/PWA; debounce 5 detik (kecuali force); diagnostik di
+   `window.__mkWidgetSnapshot`. Hook idempotent: bungkus
+   `root.renderAll` (dorong tiap selesai render), plugin App
+   `appStateChange` → `isActive === false` → push paksa, fallback
+   `visibilitychange` hidden → push paksa, visible → cek aksi
+   peluncuran. Deep-link `consumeWidgetLaunchAction()` memakai **peta
+   yang sama** dengan `handlePwaShortcutAction` (pengeluaran →
+   `openForm('Pengeluaran')`, pemasukan, scan → form + 180ms
+   `triggerReceiptOcr()`, budgeting → `switchView('budgeting')`).
+   Skema snapshot v1: `{v:1, saldo, runway:{status, safeDaily,
+   daysLeft, wallet}, updatedAt}` — saldo = uang aktif semua dompet
+   (BUKAN net worth; keputusan desain yang didokumentasikan), runway
+   status `aman|caution|deficit`. Aturan fail-soft: bila saldo DAN
+   runway dua-duanya kosong, snapshot TIDAK dibangun. `build.mjs`:
+   `'widget-snapshot.js'` di `WEB_MODULES` tepat setelah
+   `'native-bridge.js'`.
+2. **Kode native widget — `scripts/android-widget/` (BARU, 10 berkas)
+   + `scripts/patch-android-project.mjs` (+~115 baris):**
+   `WidgetSnapshotPlugin.java` (`@CapacitorPlugin(name=
+   "WidgetSnapshot")`: `pushSnapshot` — validasi v1 + `updatedAt`,
+   tulis `mykeuguech_widget` MODE_PRIVATE, `refreshAllWidgets` — +
+   `getLaunchAction` consume-once + `handleOnNewIntent` untuk
+   warm-start; tanpa jaringan/token); `MkWidgetProvider.java` (baca
+   snapshot, format cermin JS, `PendingIntent` buka aplikasi req 1001
+   + "Catat" req 1002 `FLAG_IMMUTABLE` — wajib target SDK 36,
+   `refreshAllWidgets` kedua ukuran); `MkWidgetProvider4x2.java` /
+   `MkWidgetProvider2x2.java` (subclass kosong — identitas komponen);
+   layout 4×2 (saldo 20sp + runway 13sp + chip "＋ Catat" emerald +
+   "diperbarui --.--") dan 2×2 (saldo 18sp + runway 12sp + updated
+   10sp, tanpa tombol Catat); info XML 250dp×110dp / 110dp×110dp,
+   targetCell 4×2 / 2×2, `updatePeriodMillis=1800000` (30 menit,
+   batas minimum sistem); drawable latar slate-900 `#0f172a` + chip
+   emerald-600 `#059669`. Patch script: `writeWidgetFiles` (salin
+   4 Java + 6 XML, throw lantang bila template hilang),
+   `patchAndroidManifestWidget` (2 `<receiver>` APPWIDGET_UPDATE +
+   meta-data, `android:exported="true"`), `patchMainActivityWidget`
+   (`registerPlugin(WidgetSnapshotPlugin.class)` sebelum
+   `super.onCreate(`) — semua idempotent; fungsi lama (biometrik
+   dkk.) TIDAK diubah. **TIDAK ada WorkManager** — widget hanya
+   menampilkan JSON kecil yang hanya berubah saat aplikasi berjalan;
+   WorkManager butuh dependensi `androidx.work` + Worker + wakeup
+   tanpa manfaat (tidak ada data baru yang bisa ia ambil saat
+   aplikasi mati).
+3. **Ikon shortcut berbeda — `scripts/generate_icons.mjs` (ganti)
+   + `web/icons/shortcut-*.png` (BARU, 4 berkas) +
+   `web/manifest.webmanifest` (4 baris):** `createPNG()` byte-identik
+   (fungsi lama dipertahankan) — `icon-192/512/maskable.png` TIDAK
+   berubah (dicek sha256 vs main, § Verifikasi). `createShortcutPNG`
+   baru: pengeluaran rose-600 `#e11d48` + minus; pemasukan
+   emerald-600 `#059669` + plus; scan amber-600 `#d97706` + braket
+   scan; budgeting indigo-600 `#4f46e5` + 3 batang grafik. Manifest:
+   tiap shortcut menunjuk ikonnya sendiri; nama/URL `?action=`/
+   deskripsi tidak berubah. `build.mjs` sudah menyalin seluruh
+   `web/icons/` → `dist/icons/`, jadi tidak ada perubahan build
+   untuk ikon.
+4. **Tes — `tests/widget-android.test.js` (BARU, 8 tes):**
+   format/validasi/pagar snapshot; kumpul data dari
+   `walletBalances()` + `computeCashflowRunway`; push fail-soft
+   (web/PWA → false, plugin hilang → false, plugin throw → false,
+   plugin sukses → true + payload v1) + debounce 5 detik; dispatch
+   aksi deep-link (peta = shortcut PWA); wiring build + pagar (tanpa
+   import/require/fetch/token); simulasi patch (patch 2× terhadap
+   android/ scaffold di `os.tmpdir()` — 4 Java + 6 XML ada, manifest
+   2 receiver + APPWIDGET_UPDATE, MainActivity registrasi plugin,
+   `FLAG_IMMUTABLE`, idempotensi tepat 1); XML well-formed + atribut
+   wajib; 4 ikon shortcut (4 shortcut, 4 ikon berbeda, berkas ada,
+   signature PNG valid, tidak lagi memakai icon-192).
+   (Catatan: draf awal LAPORAN-FASE-B menyebut "7 tes" — berkas
+   final berisi **8** blok `test()`; angka 8 yang dipakai di semua
+   hitungan.)
+
+### Rebase ke main hotfix — `985d0a8` (PR #24) → v3.20.26
+
+Baseline main baru diukur dulu: **698 tes lolos** (651 + 47 hotfix),
+satu zona WIB, di checkout bersih `985d0a8` (worktree
+`/tmp/mykeu-base-985d0a8`).
+
+| Konflik / penyesuaian | Penyelesaian |
+|---|---|
+| `tests/ub-style-precache.test.js` — SATU-SATUNYA konflik isi | Kedua sisi mengubah baris yang sama (82 → 85 hotfix/Pixel, 82 → 83 Fase B). Diselesaikan ke **86**: main 85 + 1 modul baru. Lihat koreksi angka di bawah — ini penting. |
+| `build.mjs` | Gabung OTOMATIS — baris `widget-snapshot.js` (Fase B, WEB_MODULES) + blok Pixel hotfix (rewrite font + verifikasi + salin `web/pixel/`) di wilayah berbeda; keduanya utuh. |
+| `web/manifest.webmanifest`, `scripts/patch-android-project.mjs`, `scripts/generate_icons.mjs` | Gabung OTOMATIS (hotfix tidak menyentuh ketiganya). |
+| `web/supabase-auth.js` | TIDAK disentuh Fase B — heartbeat hotfix `touchOwnActivity()` utuh (terverifikasi ada pasca-rebase). |
+| Versi | 3.20.24 → **3.20.26** di semua tempat (package.json, Index.html, updates.html, README, pin tes android-m3 / pro-web-ui ×3 / wave-v320 + argumen versi simulasi patch di tes widget 3.20.22 → 3.20.26). PR #25 mengambil 3.20.25 — tidak ada tabrakan nomor. |
+| `src/updates.html` | Kartu terbuka baru v3.20.26 (7 baris); kartu hotfix v3.20.24 jadi `<details>` 6 item — memakai blok details yang SAMA PERSIS isinya dengan yang dibuat Fase A di PR #25 (isi dl diverifikasi identik byte-per-kata, hanya spasi), supaya penggabungan nanti tidak bentrok isi; "Menampilkan 45 rilis" → **"46 rilis"**. Kartu Fase A v3.20.25 BELUM ada di main — tidak dikarang. |
+| Tes pasca-rebase | **706/706 WIB + 706/706 UTC** (698 baseline hotfix + 8 widget); `check-syntax` lolos. |
+| Build pasca-rebase | `dist/version.json` v3.20.26 / 3020026, releaseId 2026-11-29-v3.20.26; `dist/index.html` 365 KB; 58 file `dist/app/`; SW precache 86 entri. |
+
+### KOREKSI ANGKA PRECACHE — penugasan menyebut main = 82, yang benar 85
+
+Penugasan rebase memperkirakan main `985d0a8` = 82 entri dan Fase B =
+83. **Itu keliru — dan diukur, bukan diasumsikan:** build nyata di
+checkout bersih `985d0a8` menghasilkan **22 vendor assets, 57 app
+assets**, dan tes `ub-style-precache` di main LOLOS pada angka **85**
+(6 shell + 22 vendor + 57 app). Penyebab selisih: tema Pixel (PR #23,
+merge sebelum hotfix) menambah **+3 entri vendor** (pixel.css + woff2
++ OFL.txt) — 82 → 85 — yang tidak ikut dihitung dalam perkiraan
+penugasan. Jadi angka yang benar di branch ini: **85 + 1
+(widget-snapshot.js) = 86** (6 shell + 22 vendor + 58 app; 85 file
+unik — `./` + `./index.html` dua kunci untuk satu file, mekanisme yang
+sudah dijelaskan audit-050). Tes `ub-style-precache.test.js` di
+branch ini mem-pin **86** dengan komentar yang menjelaskan
+perhitungannya. **Dampak ke depan:** Fase A (PR #25) membangun 85
+entri di branch-nya — SAMA dengan main — karena Fase A tidak menambah
+modul web yang ter-precache. Jadi angka 86 TETAP BENAR baik Fase A
+merge sebelum maupun sesudah Fase B; tidak ada penyesuaian precache
+yang tertunda karena urutan merge. (Bila suatu gelombang menambah
+modul app baru, angka ini harus diukur ulang dari build nyata —
+jangan salin dari PR lain.)
+
+## Verifikasi
+
+- **PASS (`node --test`, TZ=Asia/Jakarta): 706/706 lolos, 0 gagal**
+  (baseline main 698 + 8 widget). Dijalankan 2× (sebelum + sesudah
+  simpan bukti) — stabil 706/706.
+- **PASS (`node --test`, TZ=UTC): 706/706 lolos, 0 gagal.**
+- **PASS (`node scripts/check-syntax.mjs`):** 117 JS/MJS, 14
+  TypeScript, 3 skrip inline HTML (115 → 117: + modul web +
+  + 1 file tes).
+- **PASS (`node build.mjs`):** `dist/version.json` **v3.20.26 /
+  3020026**, releaseId 2026-11-29-v3.20.26; `dist/index.html` 365 KB;
+  58 file `dist/app/` termasuk `dist/app/widget-snapshot.js`
+  (5.415 B); `dist/index.html` memuat `widget-snapshot.js` 1×
+  (script src) dan `dist/sw.js` memasukkannya ke `ASSETS_TO_CACHE`;
+  manifest di dist memuat 4 `shortcut-*.png`; SW precache **86
+  entri** (85 file unik), 0 hilang; CSP `script-src 'self'` utuh.
+- **PASS (`git diff --check`):** exit 0.
+- **PASS (simulasi patch Capacitor CLI ASLI — bukti
+  `~/workspace/dash-intb-evidence/simulasi-patch-cap.log`):**
+  `node node_modules/@capacitor/cli/bin/capacitor add android` →
+  patch → `cap sync android` → patch. Sesudah patch #1: 4 berkas
+  Java widget, 2 info XML, receiver 4×2 dan 2×2 masing-masing 1×,
+  `registerPlugin(WidgetSnapshotPlugin.class)` 1×, `versionName
+  "3.20.26"`. Sesudah `cap sync` (SEBELUM patch #2): 4 berkas Java
+  tetap ada, receiver tetap 1× — sync tidak menghapusnya. Sesudah
+  patch #2: tetap 4 Java + 2 info XML + 2 layout XML + 2 drawable
+  XML, receiver 1× tiap ukuran, registrasi 1×, APPWIDGET_UPDATE 2×
+  (satu per receiver — benar), `FLAG_IMMUTABLE` 2× (kedua
+  PendingIntent — benar). Aset hasil sync memuat
+  `widget-snapshot.js` + 4 ikon shortcut. (`npx cap` tidak dipakai —
+  jalur `node …/bin/capacitor` langsung, seperti yang dibuktikan B2.)
+- **PASS (safety check ikon — sha256):** `icon-192.png`,
+  `icon-512.png`, `icon-maskable.png` **byte-identik** dengan
+  `origin/main` (49093c03…, 7412a3b1… ×2). 4 ikon shortcut baru
+  punya hash berbeda satu sama lain (76cc096c…, d8ca9d91…,
+  dabbb672…, 9f3a83dc…).
+- **Catatan kejujuran selama pengerjaan:** (a) Lingkungan tes
+  disiapkan seperti pelajaran PR #12: symlink `node_modules` (hanya
+  baca) dari worktree utama + SALINAN NYATA `web/vendor/` dari
+  `~/workspace/vendor-good/` (diregenerasi segar) — symlink
+  DIHAPUS sebelum PR dibuka; `web/vendor/` gitignored; `android/`
+  hasil simulasi `cap add` DIHAPUS sesudah simulasi (tidak
+  ter-ignore, tidak boleh ikut ke PR). (b) `grep -c WidgetSnapshot
+  dist/index.html` di runbook memberi 0 — BUKAN karena wiring
+  gagal: `WidgetSnapshot` (kapital) adalah nama plugin di dalam
+  berkas JS, sementara `dist/index.html` memuat modul lewat nama
+  berkas (`widget-snapshot.js`, 1×) — dan tes #5
+  (`widget-android.test.js:210`) memeriksa wiring dengan cara yang
+  benar + lolos; precache + `dist/app/` membuktikan modul
+  terkirim. (c) VM memakai Node 24.22.1 (runbook menyebut Node 22
+  sesuai CI) — tes + build lolos di VM; CI `verify` pada PR tetap
+  menjadi penentu. (d) Baseline 698 + angka precache 85 diukur di
+  checkout bersih `985d0a8` yang terpisah (`/tmp/mykeu-base-985d0a8`,
+  dihapus sesudah dipakai), bukan diasumsikan dari laporan Fase A.
+
+## Temuan Sampingan saat Verifikasi (BUKAN regresi Fase B — dilaporkan, tidak diperbaiki di PR ini)
+
+Tidak ada. Satu catatan dari (b) di atas: ekspektasi grep runbook
+(`WidgetSnapshot` kapital di `dist/index.html`) tidak cocok dengan
+cara build memuat modul (nama berkas) — runbook Fase B sebaiknya
+diperbaiki ke `grep -c "widget-snapshot" dist/index.html` (harus 1)
+pada gelombang berikutnya; tes unit sudah memeriksa dengan benar.
+
+## Belum Diverifikasi
+
+- Build APK/AAB via CI (`android-build.yml`, `workflow_dispatch` →
+  `debug-apk`) pada branch ini: AAPT menerima XML widget? Gradle
+  mengompilasi 4 berkas Java? `previewLayout`/`targetCell*` lolos di
+  compileSdk 36? — hanya CI yang bisa membuktikan.
+- Ketahanan terhadap `cap sync` di CI (simulasi lokal membuktikan
+  logika patch script + perilaku `cap` asli di VM, bukan perilaku
+  `cap` di runner CI).
+- Pengujian manual di HP Liandi (checklist lengkap LAPORAN-FASE-B.md
+  §6, 10 item): widget muncul di pemilih sebagai 2 entri + preview
+  benar; ukuran 4×2/2×2 pas + terbaca; saldo + runway sama dengan
+  aplikasi sesudah buka aplikasi dan sesudah ke background; stempel
+  waktu berubah + saldo basi terlihat jujur (>30 menit); ketuk widget
+  → aplikasi terbuka; ketuk "＋ Catat" → form Pengeluaran (warm-start
+  DAN cold-start); widget tetap ada + benar sesudah reboot dan
+  sesudah update aplikasi; baterai tidak terasa boros; 4 ikon
+  shortcut berbeda + tetap membuka aksi yang benar; privasi (saldo
+  tampil di layar utama — bila tidak nyaman, opsi widget tanpa
+  nominal adalah 1 perubahan layout, bukan arsitektur baru).
+- Keputusan merge oleh Paijo (verifikasi independen + CI `verify`
+  pada PR).
+
+### Rebase ke main Fase A — `9c54a29` (PR #25) → v3.20.26
+
+PR #25 (Dashboard Fase A, v3.20.25) merge 2026-11-29 ~02:46 WIB
+(merge `9c54a29`), jadi PR #26 harus direbase sebelum merge. Baseline
+main baru: **728 tes** (698 hotfix + 30 Fase A), diverifikasi Paijo
+(728/728 WIB+UTC di head `0987413`). Rebase dikerjakan di worktree
+`~/workspace/mykeuangan-dash-b`, branch `feat/dash-b-widget-android`
+(head lama `06b4105`, base lama `985d0a8`). Commit 1–3 terap bersih;
+commit 4 (`06b4105`) berhenti dengan **8 konflik**.
+
+| Konflik | Penyelesaian |
+|---|---|
+| `package.json` | Versi → **3.20.26**; diff vs HEAD hanya baris versi. |
+| `src/Index.html` | HEAD + 2 string versi → 3.20.26; `mk-month-picker` Fase A utuh; diff vs HEAD hanya 2 baris. |
+| `tests/android-m3-ui.test.js`, `tests/pro-web-ui.test.js`, `tests/wave-v320-upgrades.test.js` | Dipulihkan dari HEAD + sed pin 3.20.25 → 3.20.26; diff vs HEAD tepat 5 baris pin; diff vs `06b4105` kosong. |
+| `README.md` (4 blok) | Semua blok hanya beda versi → 3.20.26. **Plus koreksi urutan changelog hasil auto-merge yang salah:** entri Fase A (3.20.25) tadinya jatuh DI BAWAH entri hotfix (3.20.24); diurutkan ulang 3.20.26 → 3.20.25 → 3.20.24. Entri Fase B diperbarui: "Total suite **706 tes**" → "**736 tes** (728 baseline v3.20.25 + 8 baru)"; "85 main v3.20.24" → "85 main v3.20.25"; kalimat "v3.20.25 belum merge … angka precache akan bergeser" diganti fakta: Fase A sudah merge duluan, precache tetap 86. |
+| `src/updates.html` (5 blok) | Kartu terbuka = **Fase B v3.20.26** (7 baris; "706 tes" → "736 tes" di baris "Yang Belum Terverifikasi"). Kartu **Fase A v3.20.25** (7 baris, utuh dari main) dijadikan `<details>` tepat di bawah kartu terbuka, memakai pola `<details>` hotfix yang sama. Kartu hotfix v3.20.24 (`<details>`, 6 item) dipertahankan sekali — blok details Fase B byte-identik dengan Fase A, jadi tidak ada duplikasi isi. Label jumlah rilis: **"46 rilis" → "47 rilis"**. |
+| `anti-slop/audit-052-dashboard-widget-2026-11-29.md` (add/add) | Digabung jadi SATU file ini (lihat `CATATAN PENGGABUNGAN` di atas): Bagian 1 = Fase A utuh dari `## Cakupan` (334 baris main), Bagian 2 = Fase B utuh dari `## Cakupan` (263 baris branch); header + Status baru; catatan gabungan Fase B dibuang (diganti CATATAN PENGGABUNGAN). |
+| `tests/ub-style-precache.test.js` | Bukan konflik (pin 86 sudah benar di kedua sisi). Komentar diperbarui: label "main v3.20.24" → "main v3.20.25" di pesan assertion + catatan rebase ke-2 ("main tetap 85 entri — Fase A tidak menambah modul ter-precache"); catatan rebase pertama (985d0a8, v3.20.24) dipertahankan sebagai sejarah. Pin tetap **86**. |
+
+**KOREKSI ATAS PENUGASAN REBASE — "46 rilis tetap" keliru.** Penugasan
+menyebut kartu Fase B ditambah dengan "46 rilis tetap". Itu salah:
+main `9c54a29` SUDAH menampilkan 46 rilis (45 hotfix + 1 kartu Fase A);
+menambah kartu Fase B menjadi **47**. Tes `tests/pro-web-ui.test.js:232-233`
+menghitung `data-release-card` di runtime dan mencocokkannya dengan
+label statis, jadi angka 47 dipaksakan tes — bukan pilihan. Bukti:
+`grep -c data-release-card` = 47 di `src/updates.html` maupun di
+`dist/index.html` hasil build.
+
+**Dua insiden saat rebase (dipulihkan + diverifikasi, dicatat agar tidak
+terulang):**
+1. `git checkout --theirs src/Index.html` diam-diam MENGHAPUS markup
+   header Fase A (`mk-month-picker` jadi 0) karena berkas branch
+   mendahului Fase A. Dipulihkan via `git show HEAD:src/Index.html` +
+   sed 2 string versi; diff vs HEAD = 2 baris. **Jangan pernah
+   `--theirs` satu berkas utuh bila sisi lain punya perubahan yang
+   tidak berkonflik — selesaikan markernya saja.**
+2. Skrip Python penyelesai konflik memakai regex `re.S` + `.*` sesudah
+   `>>>>>>>` yang menelan sampai akhir berkas, memotong ketiga berkas
+   tes (133/167/135 baris vs HEAD 143/457/795). Dipulihkan dari HEAD +
+   sed pin saja; diff terverifikasi. **Jangan pernah pakai DOTALL
+   `.*` sesudah marker konflik; periksa panjang berkas sesudah
+   penyelesaian berskrip.**
+
+**Verifikasi pasca-rebase (worktree, node_modules symlink dari repo
+utama + salinan vendor ASLI dari `~/workspace/vendor-good/` — vendor
+worktree tadinya stale, `tailwind.min.css` 60.110 B, diganti yang segar
+60.664 B):**
+- `node --test` TZ=Asia/Jakarta: **736/736 lolos, 0 gagal** (698 baseline
+  hotfix + 30 Fase A + 8 Fase B).
+- `node --test` TZ=UTC: **736/736 lolos, 0 gagal.**
+- `node scripts/check-syntax.mjs`: lolos (120 JS/MJS, 14 TypeScript,
+  3 skrip inline HTML).
+- `node build.mjs`: `dist/version.json` **v3.20.26 / 3020026**,
+  releaseId 2026-11-29-v3.20.26; `dist/index.html` 386 KB; **58 file
+  `dist/app/`** termasuk `widget-snapshot.js`; SW precache **86 entri**
+  (6 shell + 22 vendor + 58 app — komposisi dikonfirmasi baris build
+  "22 vendor assets, 58 app assets" + tes `ub-style-precache` lolos).
+  Manifest dist: 4 shortcut dengan 4 ikon berbeda
+  (`shortcut-pengeluaran/pemasukan/scan/budgeting.png`); 47 kartu rilis
+  di `dist/index.html`.
+- `w-[120px]` ada di CSS Tailwind segar; `mk-month-picker` 3× di
+  `src/styles.html` + 1× di `src/Index.html`.
+
+Hasil rebase: head baru **`f396c29`** (4 commit Fase B di atas
+`9c54a29`, riwayat linear, working tree bersih). CI `verify` PR #26
+pada head baru menyusul setelah push (force-with-lease); statusnya
+dicatat di laporan integrator, bukan di sini.

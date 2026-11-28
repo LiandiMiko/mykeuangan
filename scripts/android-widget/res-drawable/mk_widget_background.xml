@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FASE B — latar widget: slate-900 (#0f172a, sama dengan theme_color aplikasi) + sudut 16dp. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#0f172a" />
+    <corners android:radius="16dp" />
+</shape>
