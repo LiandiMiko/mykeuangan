@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.24** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.25** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.24-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.25-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -426,14 +426,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.24-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.25-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.24-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.24-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.24-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.25-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.25-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.25-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -481,15 +481,15 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 - **Tes**: 47 tes baru (Bug #1: 15, Bug #2: 6, Bug #3: 2, Bug #4: 11, kecil: 13). Total suite: **698 tes** (651 baseline v3.20.23 + 47 baru), lolos di WIB dan UTC; `check-syntax` lolos; build OK. Audit: `anti-slop/audit-053-hotfix-darurat-2026-11-29.md`.
 - **Catatan versi**: update ke v3.20.24 menimpa v3.20.23 tanpa uninstall (`versionCode 3020024` > `3020023` — monoton).
 - **Catatan jujur / belum diverifikasi**: verifikasi akhir di perangkat Liandi masih diperlukan — buka kunci sidik jari/passkey, beli/cairkan aset dengan dompet, impor CSV kolom deskripsi, pergantian bot Telegram, dan heartbeat saat tab dibiarkan terbuka berhari-hari. Uji live end-to-end invalidasi cache token bot (connect A → disconnect → connect B → pesan dalam 60 dtk harus dari B) butuh bot Telegram sungguhan. Koreksi atas satu klaim pekerja Bug #1: kode repo TIDAK lagi mengirim peringatan via Resend (0 referensi di `supabase/functions/`; peringatan hari-6 adalah notifikasi in-app admin) — jeda cron adalah satu-satunya pelindung sebelum hotfix ini.
-### 29 November 2026: Update v3.20.24 (Dashboard Fase A: Header Rapi di HP + Widget Baru)
+### 29 November 2026: Update v3.20.25 (Dashboard Fase A: Header Rapi di HP + Widget Baru)
 - **Header HP kembali muat (`src/Index.html`, `src/styles.html`, `web/vendor/tailwind.min.css` diregenerasi)**: pemilih bulan dulu 217px (class `w-[120px]` hilang dari CSS Tailwind lama) → kini pas 120px via class baru `.mk-month-picker` (120px / 148px ≥400px / 176px ≥640px); header 360px dari meluber 47px → 0, offline 132px → 0; kelima tombol terlihat penuh. Efek samping akar yang sama ikut sembuh: angka hero 400–639px kini 28px (`min-[400px]:text-[28px]`), padding header 12px (`min-[400px]:px-3`). Regenerasi CSS aman: 60.110 → ~60,6 KB, 890 → ~900 selektor, 0 class terpakai dihapus (bukti A1).
 - **Kartu Dompet + label tak lagi terpotong (`src/dashboard.html`, `src/i18n.html`)**: header kartu Dompet di 360px dari meluber 39px → 0 ("Tarik Tunai" utuh, judul "Dompet" selalu terlihat; label singkat baru `dash.withdraw_short` "Tarik" + bentuk lengkap `dash.transfer_full` di `title`). Judul "Ringkasan Finansial" → "Ringkasan"; "Total Utang Saya (Netto)" → "Utang Saya", "Total Piutang (Mengutangi)" → "Piutang"; "TOTAL MASUK/KELUAR" → "Masuk/Keluar/Net" — bentuk lengkap pindah ke `title`/`aria-label` (`dash.*_full`, 6 kunci baru).
 - **Kontras hero lolos di semua tema (`src/styles.html`)**: gradien hero kini berakhir di `--color-brand-hover` (bukan accent) + strip bawah beralas `.mk-hero-strip` gelap transparan; putih vs ujung gradien terendah 4,60:1 (Pink) — semua tema ≥4,5:1, termasuk Pixel. Teks kosong target tabungan yang bocor di mode gelap kini `dark:text-slate-400` (6,96:1); sapu grep `text-slate-500` tanpa `dark:` di dashboard selesai.
 - **Kalender: angka muat + net harian di HP (`web/ui-calendar.js`)**: format sel baru `formatShortIDRCell` ("+250rb", tanpa spasi) — sel 47px tidak lagi memotong "+250 r…"; net harian kini tampil juga di HP (dulu `hidden sm:block`).
 - **Tiga widget baru di dashboard (`src/dashboard.html`, `web/ui-dashboard.js`, `web/ui-feat-charts.js`, `web/ui-budget.js`, `web/ui-feat-onboarding.js`)**: "Transaksi Terakhir" — 5 transaksi terakhir siklus ini, memakai ulang `buildDashTxItemHtml` (edit/hapus + empty state + "Lihat Semua →" ke Histori); "Tren 6 Siklus" — sparkline pemasukan vs pengeluaran (lazy-load Chart.js, indikator "Memuat grafik…" + retry saat gagal) + kalimat perbandingan vs siklus lalu; "Strip Budget" — % terpakai + status Aman/Mendekati/Berisiko (logika Budgeting yang sama), ketuk membuka Budgeting. Urutan mobile ditukar (opsi a): kalender `order-1` dulu, Dompet/Utang `order-2`. Kartu "Mulai di sini" untuk akun baru: 3 langkah + progres "n dari 3", kriteria ketat, tersimpan `localStorage mk_start_card_v1`, terhapus saat logout; pengguna lama tidak pernah melihatnya.
 - **Kamus i18n: 513 → 541** (+28 kunci: 6 A1 + 22 A2; `dash.recent_*`, `dash.trend_*`, `dash.budget_*`, `start.*`); paritas ID=EN dikunci tes.
-- **Tes**: 30 tes baru (8 A1 `tests/dash-a1-header-kontras.test.js` + 19 A2 `tests/dash-a2-widget-konten.test.js` + 3 gate Tailwind `tests/tailwind-class-gate.test.js`). Total suite: **681 tes** (651 baseline v3.20.23 + 30 baru), lolos di WIB dan UTC. Audit: `anti-slop/audit-052-dashboard-widget-2026-11-29.md`.
-- **Catatan versi**: update ke v3.20.24 menimpa v3.20.23 tanpa uninstall (`versionCode 3020024` > `3020023` — monoton).
+- **Tes**: 30 tes baru (8 A1 `tests/dash-a1-header-kontras.test.js` + 19 A2 `tests/dash-a2-widget-konten.test.js` + 3 gate Tailwind `tests/tailwind-class-gate.test.js`). Total suite: **728 tes** (698 baseline v3.20.24 + 30 baru), lolos di WIB dan UTC. Audit: `anti-slop/audit-052-dashboard-widget-2026-11-29.md`.
+- **Catatan versi**: update ke v3.20.25 menimpa v3.20.24 tanpa uninstall (`versionCode 3020025` > `3020024` — monoton).
 - **Catatan jujur / belum diverifikasi**: pengujian manual di perangkat Liandi masih diperlukan — header 360px online + offline, kartu Dompet, hero tema Emerald/Pink di bawah cahaya terang, kalender dengan angka besar, rasa 5 baris Transaksi Terakhir, sparkline di kunjungan pertama, dan kartu "Mulai di sini" dengan akun baru. Yang TIDAK ikut di rilis ini (sengaja): widget Android layar utama (Fase B, PR terpisah), code-splitting per layar, purge Tailwind, hapus `'unsafe-inline'` dari `style-src`.
 
 ### 29 November 2026: Update v3.20.23 (Tema Pixel (Game Boy) Eksperimental)
