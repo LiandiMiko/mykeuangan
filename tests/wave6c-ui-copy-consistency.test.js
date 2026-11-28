@@ -141,11 +141,11 @@ test('6C/U8 tidak ada confirmButtonText Simpan / cancelButtonText Batal hardcode
   assert.match(read('web/ui-debts.js'), /t\('utang\.kosong'\)/);
 });
 
-test('6C/U8+U23+U24+U39 paritas kamus 513=513 dan nilai kunci baru/ubah', () => {
+test('6C/U8+U23+U24+U39 paritas kamus 535=535 dan nilai kunci baru/ubah', () => {
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 513, 'kamus ID harus 513 kunci (423 Gelombang 7c + 1 btn.ya_putuskan + 89 kunci akun/pin/quick/pwa Update Besar Paket Aman; 3 pasangan txMsg memakai kunci yang sudah ada: rec.active, dash.btn_pengeluaran, dash.btn_pemasukan)');
+  assert.equal(idKeys.length, 535, 'kamus ID harus 535 kunci (513 Update Besar Paket Aman + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.*)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -164,7 +164,14 @@ test('6C/U8+U23+U24+U39 paritas kamus 513=513 dan nilai kunci baru/ubah', () => 
     // Kunci baru Update Besar Paket Aman — Item A + Item B (txMsg -> kamus).
     'btn.ya_putuskan', 'pin.verify', 'pin.locked_temp', 'pin.app_locked', 'pin.must_be_4_6',
     'akun.delete_title', 'akun.delete_keyword', 'akun.settings_title', 'akun.sign_out',
-    'quick.title', 'quick.scan_title', 'pwa.install_title', 'pwa.got_it'
+    'quick.title', 'quick.scan_title', 'pwa.install_title', 'pwa.got_it',
+    // Kunci baru Fase A2 (saran 6–8, 11): widget dashboard.
+    'dash.recent_title', 'dash.recent_view_all', 'dash.recent_empty',
+    'dash.trend_title', 'dash.trend_loading', 'dash.trend_error', 'dash.trend_retry',
+    'dash.trend_no_data', 'dash.trend_expense_up', 'dash.trend_expense_down',
+    'dash.trend_expense_same', 'dash.trend_vs_prev', 'dash.trend_first',
+    'dash.budget_used', 'dash.budget_near', 'dash.budget_over', 'dash.budget_safe',
+    'start.title', 'start.step_tx', 'start.step_wallets', 'start.step_payroll', 'start.of'
   ]) {
     assert.ok(i18n.id[key], `kunci ID hilang: ${key}`);
     assert.ok(i18n.en[key], `kunci EN hilang: ${key}`);

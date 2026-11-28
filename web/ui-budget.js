@@ -462,5 +462,34 @@
     bindBudgetListEvents(container, budgets);
   }
 
-  Object.assign(root, { saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting });
+  // FASE A2 (saran 8): ringkasan budget bulan ini untuk strip dashboard.
+  // TIDAK ada hitungan baru — memakai ulang summarizePeriod yang sama
+  // dengan layar Budgeting + getBudgetStatusInfo yang sama (ambang
+  // aman <80%, mendekati 80–100%, over >100%). Bila tidak ada budget
+  // bulan ini, hasBudget false dan strip tidak ditampilkan sama sekali
+  // (jangan tampilkan "0%").
+  function computeBudgetStripInfo(period) {
+    if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.summarizePeriod !== 'function') {
+      return { hasBudget: false };
+    }
+    const summary = FinanceAnalysis.summarizePeriod(DB.budgets, DB.transactions, period, DB.payrollDay);
+    const budgetedRows = summary.rows.filter((r) => Number(r.plan) > 0);
+    if (!budgetedRows.length || !(summary.budgetTotal > 0)) return { hasBudget: false };
+    const pct = (summary.actualTotal / summary.budgetTotal) * 100;
+    const nearCount = budgetedRows.filter((r) => r.percent !== null && r.percent >= 80 && r.percent <= 100).length;
+    const overCount = budgetedRows.filter((r) => r.percent !== null && r.percent > 100).length;
+    const status = getBudgetStatusInfo(pct);
+    return {
+      hasBudget: true,
+      pct,
+      nearCount,
+      overCount,
+      status: pct > 100 ? 'over' : (pct >= 80 ? 'warning' : 'safe'),
+      statusText: status.text,
+      statusTextClass: status.textClass,
+      progressClass: status.progressClass
+    };
+  }
+
+  Object.assign(root, { saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo });
 })(typeof window !== 'undefined' ? window : globalThis);

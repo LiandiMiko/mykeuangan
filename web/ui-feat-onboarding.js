@@ -1,4 +1,4 @@
-/* global DB, Swal, callServer, refreshFromServer, getSwalClass, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, openAccountSettingsModal, openTelegramPairingModal, openForm */
+/* global DB, Swal, callServer, refreshFromServer, getSwalClass, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, openAccountSettingsModal, openTelegramPairingModal, openForm, switchView, settingPayrollDay, t */
 /* ============================================================
    FEATURES — 3-STEP NEW USER ONBOARDING WIZARD
    ============================================================ */
@@ -136,5 +136,158 @@
     setTimeout(() => openOnboardingWizard(false), 900);
   }
 
-  Object.assign(root, { openOnboardingWizard, maybeRunNewUserOnboarding });
+  // ============================================================
+  // FASE A2 (saran 11): KARTU "MULAI DI SINI" di dashboard.
+  // Checklist 3 langkah untuk akun baru; masing-masing mengetuk
+  // membuka layar yang dimaksud. Kartu hilang sendiri setelah 2
+  // langkah selesai, atau lewat tombol "Tutup".
+  //
+  // Kriteria akun baru (dari data yang sudah ada, tanpa sinyal baru):
+  // belum ada transaksi + belum ada budget + belum ada goal + belum
+  // ada dompet tambahan (maks. 1 dompet awal). Kriteria ini sengaja
+  // KETAT supaya pengguna lama tidak pernah melihat kartu ini.
+  // Status disimpan per pengguna dengan pola yang sudah ada:
+  // satu kunci localStorage mk_start_card_v1 (JSON {dismissed, done}),
+  // dihapus saat logout seperti mk_onboarding_done_v1
+  // (web/supabase-auth.js) supaya akun berikutnya di perangkat yang
+  // sama tidak mewarisi status akun sebelumnya.
+  //
+  // Pengecualian yang disengaja: bila kartu PERNAH tampil saat akun
+  // masih baru (flag `seen`, ditulis saat kartu pertama kali tampil),
+  // kartu tetap tampil sampai 2 langkah selesai, walau langkah 1
+  // (transaksi pertama) membuat akun tidak lagi "baru" menurut
+  // kriteria di atas — kalau tidak, kartu hilang tepat saat langkah
+  // pertama selesai dan langkah 2–3 tak pernah terlihat. Pengguna
+  // lama tidak pernah punya flag `seen` (kartu tak pernah tampil
+  // untuk mereka), jadi mereka tetap tidak pernah melihatnya.
+  // ============================================================
+  const START_CARD_KEY = 'mk_start_card_v1';
+
+  function readStartCardState() {
+    try {
+      const raw = localStorage.getItem(START_CARD_KEY);
+      if (!raw) return { dismissed: false, done: {} };
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return { dismissed: false, done: {} };
+      return {
+        dismissed: parsed.dismissed === true,
+        seen: parsed.seen === true,
+        done: (parsed.done && typeof parsed.done === 'object') ? parsed.done : {}
+      };
+    } catch (_) {
+      return { dismissed: false, done: {} };
+    }
+  }
+
+  function writeStartCardState(state) {
+    try { localStorage.setItem(START_CARD_KEY, JSON.stringify(state)); } catch (_) { /* abaikan */ }
+  }
+
+  function isFreshAccountForStartCard() {
+    const noTx = !(DB.transactions && DB.transactions.length);
+    const noBudgets = !(DB.budgets && DB.budgets.length);
+    const noGoals = !(DB.goals && DB.goals.length);
+    const walletCount = (DB.wallets || []).length;
+    return noTx && noBudgets && noGoals && walletCount <= 1;
+  }
+
+  function computeStartCardSteps() {
+    const state = readStartCardState();
+    const done = Object.assign({}, state.done);
+    // Langkah 1 selesai bila datanya sudah ada (bukan dari ketukan).
+    if (DB.transactions && DB.transactions.length) done.tx = true;
+    const steps = [
+      { id: 'tx', done: done.tx === true },
+      { id: 'wallets', done: done.wallets === true },
+      { id: 'payroll', done: done.payroll === true }
+    ];
+    return { state, steps, doneCount: steps.filter((s) => s.done).length };
+  }
+
+  function shouldShowStartCard() {
+    if (typeof localStorage === 'undefined') return false;
+    const { state, doneCount } = computeStartCardSteps();
+    if (state.dismissed || doneCount >= 2) return false;
+    return isFreshAccountForStartCard() || state.seen === true;
+  }
+
+  function markStartStepDone(stepId) {
+    const state = readStartCardState();
+    state.done = Object.assign({}, state.done, { [stepId]: true });
+    writeStartCardState(state);
+    return state;
+  }
+
+  function dismissStartCard() {
+    const state = readStartCardState();
+    state.dismissed = true;
+    writeStartCardState(state);
+    return state;
+  }
+
+  function renderStartHereCard() {
+    const card = document.getElementById('startHereCard');
+    if (!card) return;
+    if (!shouldShowStartCard()) {
+      card.classList.add('hide');
+      return;
+    }
+    // Kartu tampil saat akun masih baru: tandai `seen` supaya kartu
+    // tetap memandu sampai 2 langkah selesai (lihat shouldShowStartCard).
+    const seenState = readStartCardState();
+    if (!seenState.seen) {
+      seenState.seen = true;
+      writeStartCardState(seenState);
+    }
+    const { steps, doneCount } = computeStartCardSteps();
+    card.classList.remove('hide');
+    const progress = document.getElementById('startHereProgress');
+    if (progress) progress.textContent = doneCount + ' ' + t('start.of') + ' 3';
+    const badgeIds = { tx: 'startBadgeTx', wallets: 'startBadgeWallets', payroll: 'startBadgePayroll' };
+    const badgeNums = { tx: '1', wallets: '2', payroll: '3' };
+    steps.forEach((step) => {
+      const badge = document.getElementById(badgeIds[step.id]);
+      if (!badge) return;
+      if (step.done) {
+        badge.innerHTML = '<i class="ph-bold ph-check text-xs" aria-hidden="true"></i>';
+        badge.classList.add('bg-emerald-500', 'text-white');
+        badge.classList.remove('bg-brand/10', 'text-brand', 'dark:text-brand-ink');
+      } else {
+        badge.textContent = badgeNums[step.id];
+        badge.classList.remove('bg-emerald-500', 'text-white');
+        badge.classList.add('bg-brand/10', 'text-brand', 'dark:text-brand-ink');
+      }
+    });
+    if (card.dataset.bound !== 'true') {
+      card.dataset.bound = 'true';
+      card.addEventListener('click', (event) => {
+        const target = event.target || {};
+        const closest = typeof target.closest === 'function' ? target.closest.bind(target) : () => null;
+        if (closest('[data-start-dismiss]')) {
+          dismissStartCard();
+          card.classList.add('hide');
+          return;
+        }
+        const stepBtn = closest('[data-start-step]');
+        if (!stepBtn || !stepBtn.dataset) return;
+        const step = stepBtn.dataset.startStep;
+        if (step !== 'tx' && step !== 'wallets' && step !== 'payroll') return;
+        markStartStepDone(step);
+        if (step === 'tx') {
+          if (typeof openForm === 'function') openForm('Pengeluaran');
+        } else if (step === 'wallets') {
+          if (typeof switchView === 'function') switchView('dashboard');
+          const panel = document.getElementById('wallet-panel');
+          if (panel && typeof panel.scrollIntoView === 'function') {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        } else if (step === 'payroll') {
+          if (typeof settingPayrollDay === 'function') settingPayrollDay();
+        }
+        renderStartHereCard();
+      });
+    }
+  }
+
+  Object.assign(root, { openOnboardingWizard, maybeRunNewUserOnboarding, renderStartHereCard, shouldShowStartCard, computeStartCardSteps, markStartStepDone, dismissStartCard });
 })(typeof window !== 'undefined' ? window : globalThis);
