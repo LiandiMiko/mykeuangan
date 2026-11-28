@@ -278,8 +278,62 @@
     resize: vertical;
   }
 
+  /* FASE A1 (audit dashboard v3.20.22, saran 3): ujung gradien memakai
+     --color-brand-hover (lebih gelap), bukan --color-brand-accent.
+     Putih vs accent gagal WCAG AA di semua tema kecuali Indigo
+     (Emerald 2,49:1; Biru 2,77:1); putih vs hover lolos (6,04–7,90:1).
+     Strip bawah hero ditambah alas gelap .mk-hero-strip (lihat bawah)
+     karena teks pastel (emerald-200/rose-200) butuh latar lebih gelap
+     lagi — hover saja masih gagal di Pink (rose-200 4,28:1). */
   .brand-gradient {
-    background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-accent, var(--color-brand-hover)) 100%);
+    background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-hover) 100%);
+  }
+
+  /* FASE A1 (saran 1): lebar pemilih bulan header. Class Tailwind
+     w-[120px] / min-[400px]:w-[148px] TIDAK ADA di web/vendor/
+     tailwind.min.css (build statis hasil purge lama; w-28/w-32 juga
+     tidak ada) sehingga input memakai lebar bawaan browser (~217px)
+     dan header meluber 47px di HP 360px. Regenerasi penuh (opsi a)
+     DIUJI dan terbukti aman (0 class terpakai hilang; 653/653 dengan
+     CSS regen — bukti: dash-a1-evidence/regen-check.txt), TAPI tidak
+     bisa "ship" lewat PR ini: web/vendor/ tidak ter-commit (gitignore)
+     dan kedua jalur produksi (Pages + APK) SUDAH me-regenerasi segar
+     dari markup setiap build; snapshot stale hanya hidup di
+     ~/workspace/vendor-good/ (build/test lokal). Aturan eksplisit ini
+     (nilai sama persis dengan class Tailwind yang dimaksud) menjamin
+     lebar benar di SEMUA jalur build, termasuk build.mjs langsung
+     tanpa build:css. Nilai 120px: header 360px muat (40 hamburger +
+     120 pemilih + 4×40 tombol + celah + padding = ~358px). */
+  .mk-month-picker { width: 120px; }
+  @media (min-width: 400px) { .mk-month-picker { width: 148px; } }
+  @media (min-width: 640px) { .mk-month-picker { width: 176px; } }
+
+  /* FASE A1 (saran 1, offline): pil jaringan harus membungkus ke baris
+     kedua header, bukan tombol mata/tema. updateNetworkStatusPill()
+     (web/ui-feat-offline.js) menimpa className pil setiap kali tampil,
+     jadi order TIDAK bisa dititipkan lewat class di HTML — aturan ID di
+     sini bertahan apa pun class-nya. Dibatasi ≤767px: di ≥768px ruang
+     header cukup sehingga wrap tidak pernah terjadi dan urutan DOM
+     semula (pil di antara cari dan lonceng) tetap berlaku. */
+  @media (max-width: 767px) { #networkStatusPill { order: 99; } }
+
+  /* FASE A1 (saran 1, efek samping akar yang sama): angka net worth
+     min-[400px]:text-[28px] juga hilang dari tailwind.min.css
+     (tetap 24px di 400–639px). Selektor ID agar menang atas
+     .text-2xl apa pun urutan <style>/<link> di build. */
+  #dash-total-aset.mk-hero-value { font-size: 1.5rem; }
+  @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.75rem; } }
+  @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
+
+  /* FASE A1 (saran 3): alas gelap strip bawah hero — rgba slate-950
+     25% di atas ujung gradien (hover). Terburuk (tema Pink, sel
+     mobile bg-white/10 di atas alas): rose-200 5,01:1, emerald-200
+     5,58:1, putih 6,90:1 — semua ≥ WCAG AA 4,5:1 di kelima tema.
+     Tanpa alas, sel mobile Pink hanya 3,72:1. */
+  .mk-hero-strip {
+    background: rgba(2, 6, 23, 0.25);
+    border-radius: 1rem;
+    padding: 0.375rem;
   }
 
   .brand-soft-bg {

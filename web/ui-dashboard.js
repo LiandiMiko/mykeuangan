@@ -153,7 +153,7 @@
     if (!container) return;
     const goals = DB.goals || [];
     if (!goals.length) {
-      renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500">${escapeHtmlJS(t('goal.empty'))}</p>`);
+      renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('goal.empty'))}</p>`);
     } else {
       renderHtml(container, goals.map((goal) => {
         const progress = FinanceAnalysis.goalProgress(goal.currentAmount, goal.targetAmount);
@@ -216,7 +216,7 @@
             ${walletOptions('')}
           </select>` : ''}
         <hr class="my-2 border-slate-200 dark:border-slate-700">
-        <label for="goalCurrent" class="block text-xs text-slate-500">Atau atur ulang total terkumpul langsung (Rp)</label>
+        <label for="goalCurrent" class="block text-xs text-slate-500 dark:text-slate-400">Atau atur ulang total terkumpul langsung (Rp)</label>
         <input id="goalCurrent" type="text" inputmode="numeric" value="${escapeHtmlJS(fmtVal(current.currentAmount))}" class="swal2-input tabular-nums" style="margin:0;width:100%" aria-label="${escapeHtmlJS(t('goal.current'))}">
       </div>`;
     }
