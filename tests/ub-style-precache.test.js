@@ -83,10 +83,12 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   const inv = precacheInventory(dir);
   const indexBytes = fs.statSync(path.join(dir, 'dist', 'index.html')).size;
   // Rebase ke main hotfix (985d0a8, v3.20.24): main sudah 85 entri
+  // Rebase ke-2 ke main Fase A (9c54a29, v3.20.25): main tetap 85 entri
+  // (Fase A tidak menambah modul yang ter-precache).
   // (baseline v3.20.21: 6 shell + 19 vendor + 57 app; +3 file Pixel
   // → 6 shell + 22 vendor + 57 app). Fase B +1 modul app
   // (widget-snapshot.js) → 86: 6 shell + 22 vendor + 58 app.
-  assert.equal(inv.entries.length, 86, `precache harus 86 entri (main v3.20.24: 6 shell + 22 vendor + 57 app; + Fase B widget-snapshot.js → 58 app, ikut ter-precache sebagai dist/app/widget-snapshot.js), ketemu ${inv.entries.length}`);
+  assert.equal(inv.entries.length, 86, `precache harus 86 entri (main v3.20.25: 6 shell + 22 vendor + 57 app; + Fase B widget-snapshot.js → 58 app, ikut ter-precache sebagai dist/app/widget-snapshot.js), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan
