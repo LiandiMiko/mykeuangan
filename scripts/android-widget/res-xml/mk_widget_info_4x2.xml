@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FASE B — info provider widget 4x2.
+     updatePeriodMillis=1800000 (30 menit) adalah BATAS MINIMUM sistem
+     dan di-batch OS: inilah pemicu berkala hemat baterai. TIDAK ada
+     WorkManager/polling: data hanya berubah saat aplikasi berjalan,
+     dan saat itu plugin push me-refresh widget seketika. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/mk_widget_4x2"
+    android:previewLayout="@layout/mk_widget_4x2"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
