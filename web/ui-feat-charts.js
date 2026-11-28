@@ -1,4 +1,4 @@
-/* global DB, FinanceAnalysis, Chart, formatRupiah, formatShortIDR, getMonthShort */
+/* global DB, FinanceAnalysis, Chart, formatRupiah, formatShortIDR, getMonthShort, t */
 /* ============================================================
    FEATURES — BUDGET CHARTS & NET WORTH EVOLUTION CHART
    ============================================================ */
@@ -236,5 +236,157 @@
     });
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart });
+  // ============================================================
+  // FASE A2 (saran 7): SPARKLINE TREN 6 SIKLUS di dashboard.
+  // Dua garis tipis (pemasukan vs pengeluaran) + satu kalimat
+  // perbandingan vs siklus lalu. Data dari agregasi yang sudah ada
+  // (monthlyCashflowSeries); Chart.js lewat ensureChart() lazy-load
+  // yang sudah ada — TIDAK menambah load awal (render hanya setelah
+  // data siap, dan tidak memuat Chart.js sama sekali bila tidak ada
+  // data). Berbeda dari pola lama (gap #7: catch hanya console.warn):
+  // selama lazy-load tampil indikator loading, bila gagal tampil
+  // pesan ramah + tombol coba lagi.
+  // ============================================================
+  let dashTrendChartInstance = null;
+  let dashTrendState = 'idle'; // idle | loading | ready | error
+
+  function buildDashTrendSentence(series) {
+    if (!Array.isArray(series) || series.length < 2) return t('dash.trend_no_data');
+    const last = series[series.length - 1];
+    const prev = series[series.length - 2];
+    const lastOut = Number(last.expenseTotal) || 0;
+    const prevOut = Number(prev.expenseTotal) || 0;
+    if (lastOut === 0 && prevOut === 0) return t('dash.trend_no_data');
+    if (prevOut === 0) return t('dash.trend_first');
+    const pct = Math.round((Math.abs(lastOut - prevOut) / prevOut) * 100);
+    if (pct === 0) return t('dash.trend_expense_same');
+    const dirKey = lastOut > prevOut ? 'dash.trend_expense_up' : 'dash.trend_expense_down';
+    return t(dirKey) + ' ' + pct + '% ' + t('dash.trend_vs_prev');
+  }
+
+  function renderDashTrendSparkline() {
+    const canvas = document.getElementById('dashTrendChart');
+    if (!canvas) return;
+    const loadingEl = document.getElementById('dashTrendLoading');
+    const errorEl = document.getElementById('dashTrendError');
+    const noDataEl = document.getElementById('dashTrendNoData');
+    const sentenceEl = document.getElementById('dashTrendSentence');
+    const retryBtn = document.getElementById('dashTrendRetry');
+    const showOnly = (el) => {
+      [loadingEl, errorEl, noDataEl].forEach((n) => { if (n && n.classList) n.classList.add('hide'); });
+      if (el && el.classList) el.classList.remove('hide');
+    };
+    const hideOverlays = () => {
+      [loadingEl, errorEl, noDataEl].forEach((n) => { if (n && n.classList) n.classList.add('hide'); });
+    };
+    if (retryBtn && retryBtn.dataset && retryBtn.dataset.bound !== 'true') {
+      retryBtn.dataset.bound = 'true';
+      retryBtn.addEventListener('click', () => {
+        dashTrendState = 'idle';
+        renderDashTrendSparkline();
+      });
+    }
+    // Data belum siap: jangan gambar apa pun, jangan mulai lazy-load.
+    if (!root.isDataReady || typeof FinanceAnalysis === 'undefined' ||
+        typeof FinanceAnalysis.monthlyCashflowSeries !== 'function') {
+      return;
+    }
+    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, 6);
+    const hasAny = series.some((s) => s.incomeTotal > 0 || s.expenseTotal > 0);
+    if (!hasAny) {
+      if (dashTrendChartInstance) {
+        dashTrendChartInstance.destroy();
+        dashTrendChartInstance = null;
+      }
+      dashTrendState = 'idle';
+      canvas.style.display = 'none';
+      if (sentenceEl) sentenceEl.textContent = '';
+      canvas.setAttribute('aria-label', t('dash.trend_no_data'));
+      showOnly(noDataEl);
+      return;
+    }
+    canvas.style.display = 'block';
+    const sentence = buildDashTrendSentence(series);
+    if (sentenceEl) sentenceEl.textContent = sentence;
+    canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
+    if (typeof Chart === 'undefined') {
+      if (dashTrendState === 'loading') return; // sudah menunggu janji yang sama
+      if (typeof root.ensureChart !== 'function') {
+        dashTrendState = 'error';
+        showOnly(errorEl);
+        return;
+      }
+      dashTrendState = 'loading';
+      showOnly(loadingEl);
+      root.ensureChart().then(function () {
+        dashTrendState = 'idle';
+        renderDashTrendSparkline();
+      }).catch(function (err) {
+        dashTrendState = 'error';
+        showOnly(errorEl);
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[grafik] Chart.js gagal dimuat (sparkline dashboard):', err);
+        }
+      });
+      return;
+    }
+    hideOverlays();
+    dashTrendState = 'ready';
+    if (dashTrendChartInstance) {
+      dashTrendChartInstance.destroy();
+      dashTrendChartInstance = null;
+    }
+    dashTrendChartInstance = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: series.map((s) => getMonthShort(Number(s.period.slice(5, 7)) - 1) + ' ' + s.period.slice(2, 4)),
+        datasets: [
+          {
+            label: t('dash.pemasukan'),
+            data: series.map((s) => s.incomeTotal),
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+            borderWidth: 2,
+            tension: 0.35,
+            fill: false,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          },
+          {
+            label: t('dash.pengeluaran'),
+            data: series.map((s) => s.expenseTotal),
+            borderColor: '#f43f5e',
+            backgroundColor: 'rgba(244, 63, 94, 0.08)',
+            borderWidth: 2,
+            tension: 0.35,
+            fill: false,
+            pointRadius: 0,
+            pointHoverRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        ...(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? { animation: false } : {}),
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ' ' + ctx.dataset.label + ': ' + formatRupiah(ctx.parsed.y).replace(',00', '')
+            }
+          }
+        },
+        scales: {
+          x: { display: false, grid: { display: false } },
+          y: { display: false, grid: { display: false } }
+        },
+        interaction: { intersect: false, mode: 'index' }
+      }
+    });
+    // Ringkasan untuk screen reader (pola U20 yang sama).
+    canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
+  }
+
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence });
 })(typeof window !== 'undefined' ? window : globalThis);

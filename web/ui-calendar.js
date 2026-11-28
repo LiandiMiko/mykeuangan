@@ -82,6 +82,22 @@
     return String(val);
   }
 
+  // FASE A1 (saran 5): format PADAT khusus sel kalender — formatShortIDR
+  // TIDAK diubah (dipakai grafik + tempat lain). Sel 360px hanya 46px
+  // lebar (isi ~38px): "+250rb" 12px butuh ~46px dan terpotong 8px.
+  // Dua pemadatan, TANPA turun ke 11px: opsi 11px dari audit DITOLAK
+  // karena tes U34 (wave6a) mengunci angka sel minimal 12px — keputusan
+  // aksesibilitas Wave 6 yang disengaja (11px hanya untuk badge
+  // notifikasi 16px); 11px pun tetap tidak memuat "+250rb" penuh.
+  // (1) Tanda +/− dihapus di baris masuk/keluar — warna sudah
+  // membedakannya (emerald = masuk, rose = keluar), sesuai alternatif
+  // audit ("250rb" saja); nilai lengkap bertanda tetap ada di title
+  // dan aria-label sel. (2) Padding horizontal sel HP 4px -> 2px
+  // (px-0.5), jadi isi ~42px: "250rb" (~38px) muat penuh.
+  function formatShortIDRCell(n) {
+    return formatShortIDR(n).replace(/\s+/g, '');
+  }
+
   function aggregateCalendarTransactions(period) {
     const txs = (DB.transactions || []).filter((tx) => String(tx.tanggal || '').startsWith(period));
     const byDay = {};
@@ -149,7 +165,7 @@
 
     const cell = document.createElement('button');
     cell.type = 'button';
-    cell.className = 'text-left align-top min-h-[58px] sm:min-h-[82px] p-1 sm:p-2 border-b border-r border-slate-100 dark:border-slate-800/60 relative transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-brand ' + bgClass;
+    cell.className = 'text-left align-top min-h-[58px] sm:min-h-[82px] px-0.5 py-1 sm:p-2 border-b border-r border-slate-100 dark:border-slate-800/60 relative transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-brand ' + bgClass;
     const summaryLabel = mode === 'out'
       ? ('Keluar: ' + formatRupiah(data.outAmt))
       : (mode === 'in' ? ('Masuk: ' + formatRupiah(data.inAmt)) : ('Net: ' + formatRupiah(net)));
@@ -171,16 +187,24 @@
     html += '</div>';
 
     if (hasData) {
+      // FASE A1 (saran 5): angka sel tetap 12px (text-xs, kunci U34) +
+      // format padat tanpa tanda +/− (warna membedakan masuk/keluar).
       if (showIn && data.inAmt > 0) {
-        html += '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-400 leading-tight truncate tabular-nums">+' + formatShortIDR(data.inAmt) + '</p>';
+        html += '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-400 leading-tight truncate tabular-nums">' + formatShortIDRCell(data.inAmt) + '</p>';
       }
       if (showOut && data.outAmt > 0) {
-        html += '<p class="text-xs font-bold text-rose-600 dark:text-rose-400 leading-tight truncate tabular-nums">−' + formatShortIDR(data.outAmt) + '</p>';
+        html += '<p class="text-xs font-bold text-rose-600 dark:text-rose-400 leading-tight truncate tabular-nums">' + formatShortIDRCell(data.outAmt) + '</p>';
       }
+      // FASE A1 (saran 5): net harian kini tampil juga di HP — dulu
+      // `hidden sm:block` sehingga pengguna HP tidak melihat net harian
+      // di sel, hanya di baris total bulanan. Tanda net diwakili warna
+      // (emerald/rose) + warna latar sel; net lengkap bertanda ada di
+      // title/aria-label sel. Sel tumbuh sedikit (min-h 58px) bila
+      // in+out+net ketiganya tampil; itu disengaja.
       if (mode === 'all' && data.inAmt > 0 && data.outAmt > 0) {
-        html += '<p class="hidden sm:block text-xs font-black mt-0.5 tabular-nums ' +
+        html += '<p class="text-xs font-black mt-0.5 tabular-nums ' +
           (net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') + '">= ' +
-          (net >= 0 ? '+' : '−') + formatShortIDR(Math.abs(net)) + '</p>';
+          formatShortIDRCell(Math.abs(net)) + '</p>';
       }
     }
     renderHtml(cell, html);
@@ -196,7 +220,11 @@
     if (elOut) elOut.textContent = formatRupiah(totalOut);
     if (elNet) {
       elNet.textContent = formatRupiah(net);
-      elNet.className = 'text-sm sm:text-base font-black truncate tabular-nums ' +
+      // FASE A1 (saran 4): dulu 'text-sm' (14px) di HP — "-Rp 3.875.000"
+      // terpotong 9px di 360px (kolom ~93px). Samakan dengan Masuk/Keluar
+      // ('text-xs', 12px, seperti class di markup dashboard.html): nilai
+      // Net kini muat penuh. ≥sm tetap text-base seperti semula.
+      elNet.className = 'text-xs sm:text-base font-black truncate tabular-nums ' +
         (net > 0 ? 'text-emerald-700 dark:text-emerald-500'
           : net < 0 ? 'text-rose-600 dark:text-rose-500' : 'text-slate-700 dark:text-white');
     }

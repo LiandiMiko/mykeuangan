@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-11-29-v3.20.24"
-  data-latest-version="v3.20.24">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-11-29-v3.20.25"
+  data-latest-version="v3.20.25">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.24</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.25</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 45 rilis</p>
+        aria-live="polite">Menampilkan 46 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -92,7 +92,7 @@
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
         <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-11-29-v3.20.24" data-topics="security"
+    <article data-release-card data-release-id="2026-11-29-v3.20.25" data-topics="ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -101,7 +101,7 @@
               class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider"
               data-i18n="updates.badge_latest">Terbaru</span>
             <span
-              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.24</span>
+              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.25</span>
           </div>
           <time datetime="2026-11-29" class="block text-brand dark:text-brand-ink">
             <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">29</span>
@@ -109,8 +109,89 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.24: Hotfix Darurat — 4 Bug Produksi Diperbaiki</h3>
+          <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.25: Dashboard Fase A — Header Rapi di HP + Widget Baru</h3>
           <dl class="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+            <div class="grid gap-1 py-3 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Header HP Kembali Muat</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Di HP layar kecil (360px), pemilih bulan dulu
+                meluber 47px sampai tombol mode gelap terpotong — sekarang pemilih bulan pas 120px dan kelima
+                tombol (cari, lonceng, mata, mode gelap) terlihat penuh. Saat offline pun pil "Offline" tidak
+                lagi mengusir tombol lain. Akarnya: file gaya Tailwind dibuat ulang dari kode terbaru, jadi
+                class yang dulu hilang kini ada lagi.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Kartu Dompet Rapi + Label Tak Terpotong</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Tombol "Tarik Tunai" dulu terpotong jadi "Tarik
+                T…" dan judul "Dompet" sampai hilang di HP — kini ketiganya (Tambah Dompet, Transfer, Tarik)
+                muat dan judul selalu terlihat. Label yang dulu terpotong ("Ringkasan Finansial", "Total Utang
+                Saya (Netto)", "TOTAL MASUK") dipendekkan sampai muat, dan bentuk lengkapnya tetap bisa
+                dibaca lewat keterangan saat ditahan/diarahkan.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Tulisan di Hero Lebih Terbaca</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Angka pemasukan/pengeluaran di bawah hero dulu
+                nyaris tak terbaca di tema Emerald, Biru, dan Pink (kontras di bawah standar). Kini ujung
+                gradien hero digelapkan dan strip bawah diberi alas gelap tipis — kontras semua tema, termasuk
+                tema Pixel yang baru, sudah di atas standar 4,5:1. Teks kosong di layar target tabungan yang
+                bocor di mode gelap juga diperbaiki.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Kalender: Angka Muat + Net Harian di HP</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Angka di sel kalender dulu terpotong ("+250 r…")
+                karena formatnya terlalu panjang untuk sel 47px — kini formatnya dipadatkan ("+250rb") sehingga
+                muat. Net harian (selisih masuk-keluar hari itu) yang dulu hanya tampil di layar besar kini
+                tampil juga di HP, satu baris kecil di bawah angka.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Tiga Widget Baru di Dashboard</dt>
+              <dd class="text-slate-600 dark:text-slate-300">"Transaksi Terakhir": 5 transaksi terakhir siklus
+                ini langsung di dashboard (bisa diedit/dihapus dari situ, plus tautan "Lihat Semua" ke Histori).
+                "Tren 6 Siklus": grafik garis tipis pemasukan vs pengeluaran 6 siklus terakhir + satu kalimat
+                ("Pengeluaran naik/turun X% vs siklus lalu"). "Strip Budget": persentase budget bulan ini
+                terpakai + statusnya — ketuk strip untuk membuka layar Budgeting.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Urutan Baru di HP + Kartu "Mulai di sini"</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Di HP, kalender kini tampil SEBELUM kartu Dompet
+                (dulu paling bawah) supaya transaksi harian lebih cepat terlihat — di layar besar urutannya
+                tetap seperti dulu. Akun baru kini disambut kartu "Mulai di sini": 3 langkah (catat transaksi
+                pertama, cek dompet, atur tanggal gajian) dengan progres "1 dari 3"; kartu hilang sendiri
+                setelah langkah selesai, atau bisa ditutup manual. Pengguna lama tidak pernah melihatnya.</dd>
+            </div>
+            <div class="grid gap-1 py-3 last:pb-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Yang Belum Ikut di Rilis Ini</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Widget Android di layar utama (saldo + tombol
+                catat cepat) menyusul di rilis terpisah — butuh uji di HP Android asli. Tampilan akhir tetap
+                perlu dicek di HP sungguhan (terutama header 360px saat offline dan hero tema Emerald/Pink di
+                bawah cahaya terang), karena pengukuran kami memakai browser di komputer.</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <details data-release-card data-release-details data-topics="security"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-11-29" class="text-xs font-bold text-slate-500 dark:text-slate-400">29 Nov 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.20.24</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.20.24: Hotfix Darurat — 4 Bug Produksi Diperbaiki</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">6
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
+          <dl class="divide-y divide-slate-100 text-sm dark:divide-slate-800">
             <div class="grid gap-1 py-3 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
               <dt class="font-semibold text-slate-700 dark:text-slate-200">Panel Admin Kini Mencatat Aktivitas Semua Pengguna</dt>
               <dd class="text-slate-600 dark:text-slate-300">Perbaikan paling penting: dulu aplikasi gagal
@@ -156,10 +237,9 @@
                 kunci sidik jari, beli/cairkan aset dengan dompet, impor CSV dengan kolom deskripsi, dan
                 pergantian bot Telegram.</dd>
             </div>
-          </dl>
-        </div>
+                    </dl>
       </div>
-    </article>
+    </details>
 
     <details data-release-card data-release-details data-topics="ui-ux"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
@@ -182,38 +262,38 @@
         </div>
       </summary>
       <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
-          <dl class="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-            <div class="grid gap-1 py-3 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
-              <dt class="font-semibold text-slate-700 dark:text-slate-200">Tema Warna Baru: Pixel (Game Boy)</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Palet warna kini punya anggota keenam: Pixel,
-                terinspirasi konsol Game Boy tahun 1989 — hijau khas layar Game Boy, huruf kotak-kotak seperti
-                gim jadul, sudut tegas tanpa lengkungan, dan pola titik-titik halus di strip atas dashboard.
-                Tema ini masih eksperimental: tampilannya baru, semua fitur tetap sama persis.</dd>
-            </div>
-            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
-              <dt class="font-semibold text-slate-700 dark:text-slate-200">Cara Mengaktifkan</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Buka menu samping, cari bagian TEMA WARNA, lalu
-                ketuk tombol kotak hijau paling kanan (sesudah Emerald). Coba juga mode gelap: Pixel berubah
-                jadi "Game Boy malam" — layar gelap kehijauan dengan tulisan hijau yang menyala. Pilihan tema
-                tersimpan, jadi tetap Pixel saat aplikasi dibuka lagi.</dd>
-            </div>
-            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
-              <dt class="font-semibold text-slate-700 dark:text-slate-200">Huruf Pixel Hanya untuk Judul &amp; Angka</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Supaya tetap enak dibaca, huruf kotak-kotak hanya
-                dipakai di judul, angka besar, dan tombol utama — tulisan panjang, isi formulir, dan tombol
-                "Masuk Sekarang" di layar login tetap memakai huruf biasa. Font-nya tersimpan di dalam
-                aplikasi (bukan dari internet), jadi tetap tampil saat offline dan tidak menambah unduhan bagi
-                yang memakai tema lain.</dd>
-            </div>
-            <div class="grid gap-1 py-3 last:pb-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
-              <dt class="font-semibold text-slate-700 dark:text-slate-200">Yang Tidak Berubah</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Semua fitur tetap sama — tema, warna, dan mode
-                gelap persis seperti dulu, dan mode offline tetap bekerja seperti biasa. Beberapa bagian kecil
-                masih memakai tampilan lama (halaman hapus akun yang berdiri sendiri dan layar login), dan
-                dashboard dengan data asli belum sempat kami lihat tampilannya di tema ini — bila menemukan
-                tulisan yang terpotong atau meluber, kabari kami.</dd>
-            </div>
-          </dl>
+            <dl class="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+              <div class="grid gap-1 py-3 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+                <dt class="font-semibold text-slate-700 dark:text-slate-200">Tema Warna Baru: Pixel (Game Boy)</dt>
+                <dd class="text-slate-600 dark:text-slate-300">Palet warna kini punya anggota keenam: Pixel,
+                  terinspirasi konsol Game Boy tahun 1989 — hijau khas layar Game Boy, huruf kotak-kotak seperti
+                  gim jadul, sudut tegas tanpa lengkungan, dan pola titik-titik halus di strip atas dashboard.
+                  Tema ini masih eksperimental: tampilannya baru, semua fitur tetap sama persis.</dd>
+              </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+                <dt class="font-semibold text-slate-700 dark:text-slate-200">Cara Mengaktifkan</dt>
+                <dd class="text-slate-600 dark:text-slate-300">Buka menu samping, cari bagian TEMA WARNA, lalu
+                  ketuk tombol kotak hijau paling kanan (sesudah Emerald). Coba juga mode gelap: Pixel berubah
+                  jadi "Game Boy malam" — layar gelap kehijauan dengan tulisan hijau yang menyala. Pilihan tema
+                  tersimpan, jadi tetap Pixel saat aplikasi dibuka lagi.</dd>
+              </div>
+              <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+                <dt class="font-semibold text-slate-700 dark:text-slate-200">Huruf Pixel Hanya untuk Judul &amp; Angka</dt>
+                <dd class="text-slate-600 dark:text-slate-300">Supaya tetap enak dibaca, huruf kotak-kotak hanya
+                  dipakai di judul, angka besar, dan tombol utama — tulisan panjang, isi formulir, dan tombol
+                  "Masuk Sekarang" di layar login tetap memakai huruf biasa. Font-nya tersimpan di dalam
+                  aplikasi (bukan dari internet), jadi tetap tampil saat offline dan tidak menambah unduhan bagi
+                  yang memakai tema lain.</dd>
+              </div>
+              <div class="grid gap-1 py-3 last:pb-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+                <dt class="font-semibold text-slate-700 dark:text-slate-200">Yang Tidak Berubah</dt>
+                <dd class="text-slate-600 dark:text-slate-300">Semua fitur tetap sama — tema, warna, dan mode
+                  gelap persis seperti dulu, dan mode offline tetap bekerja seperti biasa. Beberapa bagian kecil
+                  masih memakai tampilan lama (halaman hapus akun yang berdiri sendiri dan layar login), dan
+                  dashboard dengan data asli belum sempat kami lihat tampilannya di tema ini — bila menemukan
+                  tulisan yang terpotong atau meluber, kabari kami.</dd>
+              </div>
+            </dl>
       </div>
     </details>
 

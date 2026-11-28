@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, walletBalances, walletOptions, localToday, openForm, renderAssets, t, mkActionAttrs */
+/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
 /* ============================================================
    DASHBOARD & FINANCIAL GOALS
    ============================================================ */
@@ -49,6 +49,9 @@
   function buildDashTxItemHtml(tx, colClass, iconCol, iconBG) {
     const safeCatHtml = escapeHtmlJS(tx.kategori);
     const safeIdAttr = escapeAttrJS(tx.id);
+    // FASE A2 (saran 6): nominal memakai tanda +/− (dulu hanya warna)
+    // — berlaku juga untuk Histori karena rendernya dipakai bersama.
+    const sign = tx.tipe === 'Pemasukan' ? '+' : '−';
     return `
       <div class="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
         <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -61,7 +64,7 @@
           </div>
         </div>
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
-          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${formatRupiah(tx.nominal).replace(',00', '')}</p>
+          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${formatRupiah(tx.nominal).replace(',00', '')}</p>
           <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
             <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
               <i class="ph ph-pencil text-base" aria-hidden="true"></i>
@@ -84,16 +87,87 @@
     });
   }
 
-  function buildEmptyTxPlaceholder(tipe) {
+  // overrideText (opsional): pesan kosong khusus pemakaian ulang —
+  // dipakai widget "Transaksi Terakhir" (campuran masuk+keluar) supaya
+  // tidak memakai kalimat "Belum ada pemasukan/pengeluaran" yang salah
+  // satu sisinya; ikon + CTA tetap dari pola yang sama.
+  function buildEmptyTxPlaceholder(tipe, overrideText) {
     const isIn = tipe === 'Pemasukan';
+    const emptyMsg = overrideText || (isIn ? t('dash.empty_in') : t('dash.empty_out'));
     return `
       <div class="py-8 px-4 text-center">
         <i class="ph ph-${isIn ? 'tray-arrow-down' : 'tray-arrow-up'} text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
-        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(isIn ? t('dash.empty_in') : t('dash.empty_out'))}</p>
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(emptyMsg)}</p>
         <button type="button" ${mkActionAttrs('openForm', [tipe])} class="mt-3 min-h-10 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
           ${escapeHtmlJS(isIn ? t('dash.record_in') : t('dash.record_out'))}
         </button>
       </div>`;
+  }
+
+  // FASE A2 (saran 6): WIDGET "TRANSAKSI TERAKHIR" — 5 transaksi
+  // terakhir siklus ini, memakai ulang buildDashTxItemHtml + empty
+  // state yang sama dengan Histori (tidak ada render baru dari nol).
+  // Tanpa load data baru: memakai `txs` yang sudah dihitung
+  // renderDashboard. Utang/Piutang dikecualikan seperti di Histori.
+  function renderRecentTransactions(txs) {
+    const recentEl = document.getElementById('dashRecentList');
+    if (!recentEl) return;
+    const list = (txs || [])
+      .filter((tx) => !String(tx.kategori).startsWith('Utang') && !String(tx.kategori).startsWith('Piutang'))
+      .slice(0, 5);
+    renderHtml(recentEl, list.map((tx) => buildDashTxItemHtml(tx,
+      tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
+      tx.tipe === 'Pemasukan' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
+      tx.tipe === 'Pemasukan' ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
+      buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
+  }
+
+  // FASE A2 (saran 8): STRIP RINGKAS BUDGET — satu baris di bawah
+  // strip Runway; status + warna SAMA dengan Budgeting (dari
+  // computeBudgetStripInfo, web/ui-budget.js). Ketuk strip membuka
+  // layar Budgeting. Bila tidak ada budget bulan ini, strip
+  // disembunyikan (tidak tampil "0%").
+  function renderBudgetStrip() {
+    const strip = document.getElementById('budgetStrip');
+    if (!strip) return;
+    if (typeof computeBudgetStripInfo !== 'function') {
+      strip.classList.add('hide');
+      strip.textContent = '';
+      return;
+    }
+    const info = computeBudgetStripInfo(DB.currentPeriod);
+    if (!info || !info.hasBudget) {
+      strip.classList.add('hide');
+      strip.textContent = '';
+      return;
+    }
+    const pctText = info.pct.toFixed(0) + '%';
+    let detail;
+    if (info.overCount > 0) detail = info.overCount + ' ' + t('dash.budget_over');
+    else if (info.nearCount > 0) detail = info.nearCount + ' ' + t('dash.budget_near');
+    else detail = t('dash.budget_safe');
+    const mainText = info.status === 'safe'
+      ? t('dash.budget_safe') + ' · ' + pctText + ' ' + t('dash.budget_used')
+      : 'Budget: ' + pctText + ' ' + t('dash.budget_used') + ' · ' + detail;
+    strip.classList.remove('hide');
+    renderHtml(strip, `
+      <button type="button" ${mkActionAttrs('switchView', ['budgeting'])} aria-label="${escapeHtmlJS(mainText)} — ${escapeHtmlJS(t('nav.budgeting'))}" class="w-full text-left rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mk-card-surface hover:border-brand/40 transition-colors">
+        <span class="flex items-center justify-between gap-3">
+          <span class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+              <i class="ph ph-piggy-bank text-lg" aria-hidden="true"></i>
+            </span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-xs font-extrabold text-slate-800 dark:text-white truncate">${escapeHtmlJS(mainText)}</span>
+              <span class="block text-xs font-bold ${info.statusTextClass} truncate">${escapeHtmlJS(info.statusText)}</span>
+            </span>
+          </span>
+          <i class="ph ph-arrow-right text-slate-400 shrink-0" aria-hidden="true"></i>
+        </span>
+        <span class="mt-2.5 block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(mainText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(info.pct, 100).toFixed(0)}">
+          <span class="block h-full rounded-full ${info.progressClass} transition-[width] duration-200" style="width: ${Math.min(info.pct, 100).toFixed(1)}%"></span>
+        </span>
+      </button>`);
   }
 
   function renderDashboard() {
@@ -144,6 +218,14 @@
         buildEmptyTxPlaceholder('Pengeluaran'));
     }
 
+    // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
+    // sendiri supaya kegagalan satu widget tidak menggagalkan render
+    // dashboard (pola yang sama dengan renderAll di ui-shell.js).
+    try { renderRecentTransactions(txs); } catch (e) { console.error('renderRecentTransactions err:', e); }
+    try { renderBudgetStrip(); } catch (e) { console.error('renderBudgetStrip err:', e); }
+    try { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); } catch (e) { console.error('renderDashTrendSparkline err:', e); }
+    try { if (typeof renderStartHereCard === 'function') renderStartHereCard(); } catch (e) { console.error('renderStartHereCard err:', e); }
+
     renderAssets();
     renderFinancialGoals();
   }
@@ -153,7 +235,7 @@
     if (!container) return;
     const goals = DB.goals || [];
     if (!goals.length) {
-      renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500">${escapeHtmlJS(t('goal.empty'))}</p>`);
+      renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('goal.empty'))}</p>`);
     } else {
       renderHtml(container, goals.map((goal) => {
         const progress = FinanceAnalysis.goalProgress(goal.currentAmount, goal.targetAmount);
@@ -216,7 +298,7 @@
             ${walletOptions('')}
           </select>` : ''}
         <hr class="my-2 border-slate-200 dark:border-slate-700">
-        <label for="goalCurrent" class="block text-xs text-slate-500">Atau atur ulang total terkumpul langsung (Rp)</label>
+        <label for="goalCurrent" class="block text-xs text-slate-500 dark:text-slate-400">Atau atur ulang total terkumpul langsung (Rp)</label>
         <input id="goalCurrent" type="text" inputmode="numeric" value="${escapeHtmlJS(fmtVal(current.currentAmount))}" class="swal2-input tabular-nums" style="margin:0;width:100%" aria-label="${escapeHtmlJS(t('goal.current'))}">
       </div>`;
     }
@@ -338,6 +420,8 @@
 
   Object.assign(root, {
     renderDashboard,
+    renderRecentTransactions,
+    renderBudgetStrip,
     showNetWorthInfo,
     renderFinancialGoals,
     openGoalForm,

@@ -141,11 +141,11 @@ test('6C/U8 tidak ada confirmButtonText Simpan / cancelButtonText Batal hardcode
   assert.match(read('web/ui-debts.js'), /t\('utang\.kosong'\)/);
 });
 
-test('6C/U8+U23+U24+U39 paritas kamus 513=513 dan nilai kunci baru/ubah', () => {
+test('6C/U8+U23+U24+U39 paritas kamus 541=541 dan nilai kunci baru/ubah', () => {
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 513, 'kamus ID harus 513 kunci (423 Gelombang 7c + 1 btn.ya_putuskan + 89 kunci akun/pin/quick/pwa Update Besar Paket Aman; 3 pasangan txMsg memakai kunci yang sudah ada: rec.active, dash.btn_pengeluaran, dash.btn_pemasukan)');
+  assert.equal(idKeys.length, 541, 'kamus ID harus 541 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.*)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -164,7 +164,17 @@ test('6C/U8+U23+U24+U39 paritas kamus 513=513 dan nilai kunci baru/ubah', () => 
     // Kunci baru Update Besar Paket Aman — Item A + Item B (txMsg -> kamus).
     'btn.ya_putuskan', 'pin.verify', 'pin.locked_temp', 'pin.app_locked', 'pin.must_be_4_6',
     'akun.delete_title', 'akun.delete_keyword', 'akun.settings_title', 'akun.sign_out',
-    'quick.title', 'quick.scan_title', 'pwa.install_title', 'pwa.got_it'
+    'quick.title', 'quick.scan_title', 'pwa.install_title', 'pwa.got_it',
+    // Kunci baru FASE A1 (saran 2 + 4: label singkat + bentuk lengkap).
+    'dash.withdraw_short', 'dash.utang_saya_full', 'dash.piutang_saya_full',
+    'dash.total_masuk_full', 'dash.total_keluar_full', 'dash.net_full',
+    // Kunci baru Fase A2 (saran 6–8, 11): widget dashboard.
+    'dash.recent_title', 'dash.recent_view_all', 'dash.recent_empty',
+    'dash.trend_title', 'dash.trend_loading', 'dash.trend_error', 'dash.trend_retry',
+    'dash.trend_no_data', 'dash.trend_expense_up', 'dash.trend_expense_down',
+    'dash.trend_expense_same', 'dash.trend_vs_prev', 'dash.trend_first',
+    'dash.budget_used', 'dash.budget_near', 'dash.budget_over', 'dash.budget_safe',
+    'start.title', 'start.step_tx', 'start.step_wallets', 'start.step_payroll', 'start.of'
   ]) {
     assert.ok(i18n.id[key], `kunci ID hilang: ${key}`);
     assert.ok(i18n.en[key], `kunci EN hilang: ${key}`);
@@ -184,8 +194,25 @@ test('6C/U8+U23+U24+U39 paritas kamus 513=513 dan nilai kunci baru/ubah', () => 
   for (const name of webFiles) {
     assert.doesNotMatch(read(`web/${name}`), /t\('budget\.lebih'\)/, `budget.lebih dipakai di web/${name}`);
   }
-  // U39: istilah diselaraskan.
-  assert.equal(i18n.id['dash.piutang_saya'], 'Total Piutang (Mengutangi)');
+  // U39: istilah diselaraskan. FASE A1 (saran 4): label pendek
+  // "Piutang" tampil di kartu; bentuk lengkap pindah ke kunci _full
+  // (dipakai title tombol) — nilai lama tidak hilang, hanya pindah.
+  assert.equal(i18n.id['dash.piutang_saya'], 'Piutang');
+  assert.equal(i18n.id['dash.piutang_saya_full'], 'Total Piutang (Mengutangi)');
+  assert.equal(i18n.en['dash.piutang_saya'], 'Receivables');
+  assert.equal(i18n.id['dash.utang_saya'], 'Utang Saya');
+  assert.equal(i18n.id['dash.utang_saya_full'], 'Total Utang Saya (Netto)');
+  // FASE A1 (saran 4): label dashboard dipendekkan agar muat di 360px.
+  assert.equal(i18n.id['dash.title'], 'Ringkasan');
+  assert.equal(i18n.en['dash.title'], 'Summary');
+  assert.equal(i18n.id['dash.networth'], 'Kekayaan Bersih');
+  assert.equal(i18n.en['dash.networth'], 'Net Worth');
+  assert.equal(i18n.id['dash.uang_aktif'], 'Uang Aktif');
+  assert.equal(i18n.en['dash.uang_aktif'], 'Active Money');
+  assert.equal(i18n.id['dash.total_masuk'], 'Masuk');
+  assert.equal(i18n.id['dash.total_keluar'], 'Keluar');
+  assert.equal(i18n.en['dash.total_masuk'], 'In');
+  assert.equal(i18n.en['dash.total_keluar'], 'Out');
   // Keputusan "Reset": ID memakai "Atur Ulang" (ID murni), EN tetap Reset.
   assert.equal(i18n.id['filter.reset'], 'Atur Ulang Filter');
   assert.equal(i18n.en['filter.reset'], 'Reset Filters');

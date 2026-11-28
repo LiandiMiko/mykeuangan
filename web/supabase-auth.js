@@ -68,6 +68,9 @@
     // pencatatan aktivitasnya sampai 1 jam.
     'mk_last_activity_touch_v1',
     'mk_onboarding_done_v1',
+    // FASE A2 (saran 11): status kartu "Mulai di sini" ikut terhapus
+    // saat logout supaya akun berikutnya tidak mewarisinya.
+    'mk_start_card_v1',
     'mk_auto_post_recurring',
     'mk_auto_post_last_date',
     'mk_native_notif_enabled',
