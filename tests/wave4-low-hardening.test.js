@@ -462,9 +462,17 @@ test('4.4 tombol batal recovery berlabel "Akhiri Sesi & Tutup" dan memanggil end
   assert.match(updates, /mk_dismissed_update_version/, 'kunci itu memang dipakai fitur update');
 });
 
-test('4.4 delete-account.html: kata sandi selalu dikirim untuk verifikasi ulang; bidang email saja yang disembunyikan saat sesi aktif', () => {
+test('4.4 delete-account.html: akun ber-password selalu mengirim kata sandi untuk verifikasi ulang; akun Google-only mengirim oauth_token; bidang email saja yang disembunyikan saat sesi aktif', () => {
   const page = fs.readFileSync('web/delete-account.html', 'utf8');
-  assert.match(page, /invoke\('delete-account', \{ body: \{ confirmation: 'HAPUS', password: password \} \}\)/);
+  // Jalur password (perilaku lama, Gelombang 4): kata sandi dikirim.
+  assert.match(page, /invokeBody = \{ confirmation: 'HAPUS', password: password \}/);
+  assert.match(page, /invoke\('delete-account', \{ body: invokeBody \}\)/);
+  // Jalur Google-only (Gelombang 7c Item 3, lanjut di halaman
+  // standalone): access token segar dikirim sebagai oauth_token, tanpa
+  // password; sesi basi dialihkan ke login ulang Google.
+  assert.match(page, /invokeBody = \{ confirmation: 'HAPUS', oauth_token: accessToken \}/);
+  assert.match(page, /prompt: 'select_account'/);
+  assert.match(page, /mk_delete_account_google_pending_v1/);
   assert.match(page, /id="delPass"[^>]*required/, 'bidang kata sandi wajib diisi');
   assert.match(page, /id="emailFields"/, 'bidang email punya wadah sendiri');
   assert.match(page, /id="passFields"/, 'bidang kata sandi punya wadah sendiri');
@@ -473,7 +481,10 @@ test('4.4 delete-account.html: kata sandi selalu dikirim untuk verifikasi ulang;
   const pwIdx = page.indexOf("var password = document.getElementById('delPass')");
   const invIdx = page.indexOf("invoke('delete-account'");
   assert.ok(pwIdx > 0 && pwIdx < invIdx, 'kata sandi dibaca sebelum pemanggilan fungsi');
-  assert.match(page, /belum bisa menghapus akun dari halaman ini/, 'catatan akun Google-only jujur soal batasan kata sandi');
+  // Catatan lama "belum bisa" sudah tidak benar lagi: akun Google-only
+  // kini bisa hapus dari halaman ini lewat login ulang Google.
+  assert.doesNotMatch(page, /belum bisa menghapus akun dari halaman ini/);
+  assert.match(page, /juga bisa dihapus dari halaman ini/);
 });
 
 // ============================================================
