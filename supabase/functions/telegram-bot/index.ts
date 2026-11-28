@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
   let update: Any;
   try { update = await req.json(); } catch { return new Response('bad request', { status: 400 }); }
-  if (typeof update?.job === 'string') return handleJob(req, update.job);
+  if (typeof update?.job === 'string') return handleJob(req, update.job, update);
 
   // --- Resolusi bot (Gelombang 2.2) ---
   // Webhook bot personal membawa ?bot=<link_secret> dan header

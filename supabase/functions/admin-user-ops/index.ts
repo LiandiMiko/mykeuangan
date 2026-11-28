@@ -62,6 +62,31 @@ async function decryptBotToken(ivB64: string, cipherB64: string): Promise<string
   return new TextDecoder().decode(plain);
 }
 
+// --- Invalidasi cache token bot (hotfix kecil 6) ---------------------------
+// tokenCache hidup di memori isolate telegram-bot (core.ts) — fungsi ini
+// TIDAK BISA memanggil clearBotTokenCache() secara langsung (tidak ada
+// memori bersama antar edge function). Invalidasi dikirim sebagai job
+// internal 'clear_bot_token_cache' ke telegram-bot, diautentikasi header
+// x-cron-secret (CRON_SECRET — pola yang dipakai pg_cron di
+// schedule.sql). Best-effort: kegagalan di sini TIDAK BOLEH menggagalkan
+// unlink. Diduplikasi dengan sengaja seperti helper enkripsi di atas —
+// fungsi-fungsi ini TIDAK berbagi kode (deploy Edge Function per direktori).
+async function invalidateBotTokenCache(supabaseUrl: string, uid: string): Promise<void> {
+  const cronSecret = Deno.env.get('CRON_SECRET') ?? '';
+  if (!supabaseUrl || !uid || !cronSecret) return;
+  try {
+    const r = await fetch(`${supabaseUrl}/functions/v1/telegram-bot`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-cron-secret': cronSecret },
+      body: JSON.stringify({ job: 'clear_bot_token_cache', user_id: uid }),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!r.ok) console.error('invalidateBotTokenCache gagal', uid, r.status);
+  } catch (e) {
+    console.error('invalidateBotTokenCache gagal', uid, e);
+  }
+}
+
 // --- Audit lewat RPC (Gelombang 3.3, S14) -----------------------------------
 // Migrasi Gelombang 3 (20261128040000_wave3_database.sql) mencabut
 // INSERT langsung ke admin_audit_logs; semua pencatatan HARUS lewat
@@ -258,6 +283,11 @@ Deno.serve(async (req) => {
     }
     // unlink_telegram: tidak ada notifikasi — chat target baru saja
     // dihapus, jadi tidak ada lagi jalur Telegram ke pemilik akun.
+    // Token dicabut: bersihkan cache token di isolate telegram-bot
+    // supaya instance edge tidak lagi memegang token lama s.d. 60 dtk
+    // (pengguna masih bisa connect bot BARU; tanpa ini token lama yang
+    // ter-cache akan dipakai untuk kiriman berikutnya).
+    await invalidateBotTokenCache(supabaseUrl, userId);
     await logAdminAction(adminClient, 'unlink_telegram', userId, target.email || '', {
       chats_removed: (deletedChats || []).length, bots_removed: botRow ? 1 : 0,
     }, authData.user.id, requester.email || '');
