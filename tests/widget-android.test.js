@@ -282,9 +282,9 @@ test('patch script: simulasi android/ segar — file widget ditulis, manifest + 
       ''
     ].join('\n'));
 
-    const runOnce = () => patch.patchAndroidProject(tmp, '3.20.26');
+    const runOnce = () => patch.patchAndroidProject(tmp, '3.20.27');
     const versionInfo = runOnce();
-    assert.equal(versionInfo.versionName, '3.20.26');
+    assert.equal(versionInfo.versionName, '3.20.27');
 
     const javaDir = path.join(appDir, 'java', 'com', 'mykeuguech', 'app');
     for (const name of ['WidgetSnapshotPlugin.java', 'MkWidgetProvider.java', 'MkWidgetProvider4x2.java', 'MkWidgetProvider2x2.java']) {

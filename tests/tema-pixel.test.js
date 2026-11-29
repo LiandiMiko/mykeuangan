@@ -5,6 +5,9 @@
    wOF2 + ukuran/hash ter-pin; (5) rasio kontras palet >= 4,5:1 (WCAG AA);
    (6) 5 tema lama tidak berubah (snapshot var); (7) wiring build +
    lisensi OFL + tidak ada preload font pixel.
+   (8) LOCK v2: bezel konsol, HP bar runway, XP bar budget, quest-log
+   transaksi, dialog box modal, boot screen login/kunci, scanlines +
+   kontras strip hero + tanpa inline style/script baru.
    Semua fixture ada di dalam repo (baca source); tidak ada file di luar
    repo. Tes lolos di TZ=Asia/Jakarta dan TZ=UTC (tidak ada logika
    tanggal host). */
@@ -36,6 +39,14 @@ function contrast(fg, bg) {
   const [hi, lo] = luminance(fg) > luminance(bg)
     ? [luminance(fg), luminance(bg)] : [luminance(bg), luminance(fg)];
   return (hi + 0.05) / (lo + 0.05);
+}
+/* Alpha-over-background (model yang sama dengan audit-052 dan
+   ~/workspace/pixel-v2-evidence/contrast-pixel-v2.mjs): warna
+   rgba(x, a) di atas latar buram = a*fg + (1-a)*bg, dibulatkan. */
+function blendHex(fg, bg, alpha) {
+  const f = [0, 2, 4].map((i) => parseInt(fg.substr(i + 1, 2), 16));
+  const b = [0, 2, 4].map((i) => parseInt(bg.substr(i + 1, 2), 16));
+  return '#' + f.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('');
 }
 function themeVars(block, name) {
   const vars = {};
@@ -176,14 +187,34 @@ test('tema-pixel (4): file font ada, WOFF2 valid, ukuran + hash ter-pin', () => 
   const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   assert.equal(sha256, '5bd44fee71c38c481d5b546bf29a65b6a6e69dd4ab89acd8de2d49baeebb8317',
     'sha256 font tidak cocok dengan pin di web/pixel/pixel.css');
-  // pixel.css: SATU @font-face, Press Start 2P 400, swap, src lokal.
+  // v2 — font badan kedua VT323 (self-hosted, OFL 1.1, lazy via
+  // @font-face): file + ukuran + hash ter-pin, sama ketatnya dengan
+  // Press Start 2P di atas.
+  const vt323Path = 'web/pixel/vt323-latin-400-normal.woff2';
+  assert.ok(fs.existsSync(vt323Path), `${vt323Path} tidak ada`);
+  const vt323Buf = fs.readFileSync(vt323Path);
+  assert.equal(vt323Buf.subarray(0, 4).toString('ascii'), 'wOF2', 'magic bytes VT323 harus wOF2');
+  assert.equal(vt323Buf.length, 17668, `ukuran VT323 harus 17.668 byte, ketemu ${vt323Buf.length}`);
+  const vt323Sha256 = crypto.createHash('sha256').update(vt323Buf).digest('hex');
+  assert.equal(vt323Sha256, 'dc6a870a116251f87186b5a787702fc7bf6939f2126f66ca82e0a7142a6ba9f6',
+    'sha256 VT323 tidak cocok dengan pin di web/pixel/pixel.css');
+  const oflVt323Txt = fs.readFileSync('web/pixel/OFL-VT323.txt', 'utf8');
+  assert.match(oflVt323Txt, /SIL OPEN FONT LICENSE Version 1\.1/);
+  assert.match(oflVt323Txt, /VT323/);
+  assert.match(oflVt323Txt, /The VT323 Project Authors/);
+  assert.match(pixelCss, /SIL Open Font License 1\.1/);
+  assert.match(pixelCss, /OFL-VT323\.txt/);
+  // pixel.css: DUA @font-face (v2 menambah VT323) — Press Start 2P 400
+  // + VT323 400, keduanya swap + src lokal.
   // (Komentar header menyebut "@font-face" sekali — hitung yang
   // diikuti kurung kurawal saja.)
-  assert.equal((pixelCss.match(/@font-face\s*\{/g) || []).length, 1, 'pixel.css harus berisi tepat 1 @font-face');
+  assert.equal((pixelCss.match(/@font-face\s*\{/g) || []).length, 2, 'pixel.css harus berisi tepat 2 @font-face');
   assert.match(pixelCss, /font-family: 'Press Start 2P';/);
+  assert.match(pixelCss, /font-family: 'VT323';/);
   assert.match(pixelCss, /font-weight: 400;/);
   assert.match(pixelCss, /font-display: swap;/);
   assert.match(pixelCss, /src: url\('\.\/press-start-2p-latin-400-normal\.woff2'\) format\('woff2'\);/);
+  assert.match(pixelCss, /src: url\('\.\/vt323-latin-400-normal\.woff2'\) format\('woff2'\);/);
   // Lisensi OFL 1.1 + atribusi menyertai font.
   assert.match(oflTxt, /SIL OPEN FONT LICENSE Version 1\.1/);
   assert.match(oflTxt, /Press Start 2P/);
@@ -317,4 +348,75 @@ test('tema-pixel (7): wiring build + tidak ada preload + delete-account di luar 
   // Halaman standalone delete-account.html TIDAK memakai sistem tema —
   // batasan yang didokumentasikan, bukan bug: tidak ada theme-pixel.
   assert.doesNotMatch(deleteHtml, /theme-pixel/);
+});
+
+test('tema-pixel (8): LOCK v2 — bezel konsol, HUD, quest log, dialog box, boot screen + kontras strip hero', () => {
+  // v2.2 — bezel konsol: bingkai 4px di sekeliling view utama.
+  assert.match(stylesHtml, /\.theme-pixel #mainContent > div \{\s*border: 4px solid var\(--px-ink\);/);
+  // v2.2 — scanlines: overlay fixed seluruh viewport, z 95 (di atas
+  // konten, di bawah loader/modal), pointer-events none.
+  assert.match(stylesHtml, /html\.theme-pixel::after \{\s*content: "";\s*position: fixed;\s*inset: 0;\s*z-index: 95;\s*pointer-events: none;\s*background-image: repeating-linear-gradient\(0deg, var\(--px-scan\) 0 1px, transparent 1px 3px\);/);
+  // v2.2 — token dekorasi v2 (terang + gelap DMG backlight).
+  assert.match(stylesHtml, /--px-ink: #0f380f;/);
+  assert.match(stylesHtml, /--px-ink: #9bbc0f;/);
+  // v2.5 — runway = HP bar (garis segmen + tab "HP"), budget = XP bar
+  // (garis segmen + tab "XP" + track progressbar ber-tick).
+  assert.match(stylesHtml, /\.theme-pixel #cashflowRunwayStrip > div::after \{\s*content: "HP";/);
+  assert.match(stylesHtml, /\.theme-pixel #budgetStrip > button::after \{\s*content: "XP";/);
+  assert.match(stylesHtml, /\.theme-pixel \[role="progressbar"\] \{\s*height: 12px;/);
+  // v2.5 — transaksi = quest log (border 3px + penanda "▶"), empty
+  // state "NO DATA".
+  assert.match(stylesHtml, /\.theme-pixel #dashRecentList > div:not\(\.py-8\),[\s\S]*?border: 3px solid var\(--px-ink\);/);
+  assert.match(stylesHtml, /#dashRecentList > div:not\(\.py-8\)::before,[\s\S]*?content: "▶";/);
+  assert.match(stylesHtml, /content: "NO DATA";/);
+  // v2.6 — modal SweetAlert2 = dialog box (border 4px, judul PS2P 12px).
+  assert.match(stylesHtml, /\.theme-pixel \.swal2-popup \{\s*border-width: 4px !important;/);
+  assert.match(stylesHtml, /\.theme-pixel \.swal2-title \{\s*font-family: 'Press Start 2P'[^;]*;\s*font-size: 12px !important;/);
+  // v2.6 — layar kunci + login = boot screen cartridge.
+  assert.match(stylesHtml, /\.theme-pixel #mkPinLockOverlay::before \{\s*content: "MYKEUGUECH";/);
+  assert.match(stylesHtml, /\.theme-pixel #mkPinLockOverlay::after \{\s*content: "▶ PRESS START";/);
+  assert.match(stylesHtml, /\.theme-pixel div:has\(> #mkAuthForm\)::before \{\s*content: "▶ PRESS START";/);
+  assert.match(stylesHtml, /\.theme-pixel div:has\(> #mkAuthForm\)::after \{\s*content: "INSERT COIN";/);
+  // v2 tidak menambah inline style/script: styles.html tetap berisi
+  // tepat 4 tag <script> lama (Tailwind CDN + tailwind.config inline
+  // + SweetAlert2 + Phosphor — semuanya sudah ada sebelum v2, dicek
+  // ke induk 06129f9); pixel.css tidak punya <script> sama sekali;
+  // tidak ada atribut style="..." di kedua file.
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus tetap 4 tag <script> lama — v2 tidak boleh menambah script');
+  assert.match(stylesHtml, /<script src="https:\/\/cdn\.tailwindcss\.com"/);
+  assert.match(stylesHtml, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11\.14\.5\/dist\/sweetalert2\.all\.min\.js"/);
+  assert.match(stylesHtml, /<script src="https:\/\/unpkg\.com\/@phosphor-icons\/web@2\.1\.1"/);
+  assert.doesNotMatch(pixelCss, /<script/i);
+  assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);
+  assert.doesNotMatch(pixelCss, /style\s*=/);
+  // Kontras strip hero v2 (nilai terukur
+  // ~/workspace/pixel-v2-evidence/contrast-pixel-v2.json, dihitung
+  // ulang di sini dari warna asalnya dengan model blend audit-052):
+  // alas strip .mk-hero-strip = rgba(2, 6, 23, 0.25) di atas ujung
+  // gradien #244a24; sel = white/15 dan white/10 di atas alas itu.
+  assert.match(stylesHtml, /\.mk-hero-strip \{\s*background: rgba\(2, 6, 23, 0\.25\);/);
+  const stripBase = blendHex('#020617', '#244a24', 0.25);
+  assert.equal(stripBase, '#1c3921');
+  const cellA = blendHex('#ffffff', stripBase, 0.15);
+  const cellB = blendHex('#ffffff', stripBase, 0.10);
+  assert.equal(cellA, '#3e5742');
+  assert.equal(cellB, '#334d37');
+  const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.05,
+    `kontras ${actual.toFixed(2)} diharapkan ~${expected}`);
+  approx(contrast('#ffffff', stripBase), 12.68);
+  approx(contrast('#a7f3d0', cellA), 6.19);
+  approx(contrast('#fecdd3', cellA), 5.62);
+  approx(contrast('#a7f3d0', cellB), 7.25);
+  approx(contrast('#fecdd3', cellB), 6.59);
+  // Pasangan strip terburuk (rose-200 vs sel white/15, 5,62:1) tetap
+  // di atas ambang AA 4,5:1 — sama seperti semua pasangan strip.
+  for (const [fg, bg, label] of [
+    ['#ffffff', stripBase, 'saldo putih vs alas strip'],
+    ['#a7f3d0', cellA, 'cash-in vs sel white/15'],
+    ['#fecdd3', cellA, 'cash-out vs sel white/15'],
+    ['#a7f3d0', cellB, 'cash-in vs sel white/10'],
+    ['#fecdd3', cellB, 'cash-out vs sel white/10']
+  ]) {
+    assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)}:1 < 4,5:1`);
+  }
 });
