@@ -8,6 +8,16 @@
    (8) LOCK v2: bezel konsol, HP bar runway, XP bar budget, quest-log
    transaksi, dialog box modal, boot screen login/kunci, scanlines +
    kontras strip hero + tanpa inline style/script baru.
+   (9) LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker halus
+   (mati di reduce), boot screen power-on tiap buka (JS ui-shell.js,
+   ≤1,1 dtk, bisa di-skip, tanpa inline script), phosphor glow +
+   chromatic aberration khusus judul besar, layar kunci menyala dari
+   satu garis (CSS-only, tanpa ubah alur PIN), kontras tepi layar
+   di bawah vignette + piksel teks di bawah scanline tetap ≥ 4,5:1.
+   Penguatan pekerja 2 (v3.20.28): blok reduce mengunci SEMUA animasi
+   v3 (::after, ::before, boot overlay, kunci — bukan hanya ::after),
+   ujung keyframes flicker 0%/100% = opacity 1, boot overlay tanpa
+   inline style dan berpenjaga ganda (tidak dibuat dua kali).
    Semua fixture ada di dalam repo (baca source); tidak ada file di luar
    repo. Tes lolos di TZ=Asia/Jakarta dan TZ=UTC (tidak ada logika
    tanggal host). */
@@ -419,4 +429,136 @@ test('tema-pixel (8): LOCK v2 — bezel konsol, HUD, quest log, dialog box, boot
   ]) {
     assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)}:1 < 4,5:1`);
   }
+});
+
+test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker, boot, glow, kunci dari garis', () => {
+  const uiFeatAccountJs = fs.readFileSync('web/ui-feat-account.js', 'utf8');
+  // v3.1 — scanlines TEBAL: garis 2px tiap 4px (v2: 1px tiap 3px),
+  // alpha naik (terang 0,08, gelap 0,09). Aturan v2 (z-95,
+  // pointer-events none, blok ::after lengkap) TIDAK diubah — v3
+  // hanya menimpa background-image-nya lewat aturan terpisah yang
+  // posisinya lebih akhir; tes 8 tetap mengunci blok v2 itu.
+  // Token --px-scan hanya dipakai scanlines, jadi redeclarasi v3
+  // tidak mengubah elemen lain.
+  assert.match(stylesHtml, /html\.theme-pixel::after \{\s*background-image: repeating-linear-gradient\(0deg, var\(--px-scan\) 0 2px, transparent 2px 4px\);/);
+  assert.match(stylesHtml, /--px-scan: rgba\(15, 56, 15, 0\.08\);/);
+  assert.match(stylesHtml, /--px-scan: rgba\(155, 188, 15, 0\.09\);/);
+  // v3.1 — vignette CRT: ::before (z-94, di bawah scanlines), radial
+  // elips transparan 55% lalu menggelap ke tepi, pointer-events none.
+  assert.match(stylesHtml, /html\.theme-pixel::before \{\s*content: "";\s*position: fixed;\s*inset: 0;\s*z-index: 94;\s*pointer-events: none;\s*background: radial-gradient\(ellipse at center, transparent 55%, var\(--px-vig\) 100%\);/);
+  assert.match(stylesHtml, /--px-vig: rgba\(0, 0, 0, 0\.12\);/);
+  assert.match(stylesHtml, /--px-vig: rgba\(0, 0, 0, 0\.2\);/);
+  // v3.2 — flicker HALUS: keyframes ada, opacity terendah 0,93
+  // (amplitudo ≤ 7%), durasi 4,5 dtk (0,22 Hz — bukan strobo),
+  // diterapkan ke scanlines hanya di no-preference; blok reduce
+  // mematikan animasi ::after/::before.
+  assert.match(stylesHtml, /@keyframes mk-px-flicker \{[\s\S]*?50% \{ opacity: 0\.93; \}/);
+  // Penguatan pekerja 2: amplitudo dikunci DUA arah — ujung siklus
+  // harus kembali ke opacity 1 (bukan hanya titik tengah 0,93).
+  assert.match(stylesHtml, /@keyframes mk-px-flicker \{\s*0% \{ opacity: 1; \}/);
+  assert.match(stylesHtml, /@keyframes mk-px-flicker \{[\s\S]*?100% \{ opacity: 1; \}/);
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?html\.theme-pixel::after \{[\s\S]*?animation: mk-px-flicker 4\.5s ease-in-out infinite alternate;/);
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?html\.theme-pixel::after,[\s\S]*?animation: none !important;/);
+  // Penguatan pekerja 2: tes 9 pekerja 1 hanya mengunci ::after di
+  // blok reduce. Daftar selektor reduce WAJIB memuat ketiganya juga —
+  // ::before (vignette), #mkPxBootOverlay, dan #mkPinLockOverlay.
+  // Yang terakhir paling penting: animasi kunci (mk-px-crt-on) murni
+  // CSS dan TIDAK digate JS bila reduce — bila lepas dari daftar ini,
+  // layar kunci tetap "menyala" walau pengguna minta tanpa gerakan.
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?html\.theme-pixel::before,[\s\S]*?animation: none !important;/);
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?html\.theme-pixel #mkPxBootOverlay,[\s\S]*?animation: none !important;/);
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.theme-pixel #mkPinLockOverlay \{[\s\S]*?animation: none !important;/);
+  // v3.4 — boot screen: overlay dibuat JS di ui-shell.js (bukan inline
+  // script — styles.html tetap 4 tag <script> seperti dikunci tes 8),
+  // id mkPxBootOverlay, z-1050 (di atas login z-1000, di bawah Swal
+  // z-1060), animasi menyala dari garis, auto-hapus ≤ 1,1 dtk,
+  // ketukan/tombol menutup lebih cepat, hanya bila tema Pixel aktif,
+  // TIDAK dibuat bila prefers-reduced-motion: reduce; dibuat dengan
+  // createElement + textContent (tanpa innerHTML — tanpa injeksi).
+  assert.match(uiShellJs, /const PX_BOOT_MS = 1100;/);
+  assert.match(uiShellJs, /function showPixelBootScreen\(\) \{/);
+  assert.match(uiShellJs, /if \(!document\.documentElement\.classList\.contains\('theme-pixel'\)\) return;/);
+  assert.match(uiShellJs, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);
+  assert.match(uiShellJs, /ov\.id = 'mkPxBootOverlay';/);
+  assert.match(uiShellJs, /ov\.setAttribute\('aria-hidden', 'true'\);/);
+  assert.match(uiShellJs, /title\.textContent = 'MYKEUGUECH';/);
+  assert.match(uiShellJs, /start\.textContent = '▶ PRESS START';/);
+  assert.match(uiShellJs, /ov\.addEventListener\('pointerdown', dismiss\);/);
+  assert.match(uiShellJs, /document\.addEventListener\('keydown', dismiss, \{ once: true \}\);/);
+  assert.match(uiShellJs, /setTimeout\(dismiss, PX_BOOT_MS\);/);
+  assert.match(uiShellJs, /ov\.parentNode\) ov\.parentNode\.removeChild\(ov\);/);
+  assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}innerHTML/);
+  // Penguatan pekerja 2: boot overlay TANPA inline style (semua gaya
+  // dari class CSS di styles.html) dan TIDAK dibuat dua kali — penjaga
+  // getElementById mengembalikan dini bila overlay sudah ada.
+  assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}\.style\b/);
+  assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}setAttribute\('style'/);
+  assert.match(uiShellJs, /if \(document\.getElementById\('mkPxBootOverlay'\)\) return;/);
+  assert.match(uiShellJs, /setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
+  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?z-index: 1050;/);
+  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?animation: mk-px-crt-on 380ms steps\(6, end\) both;/);
+  assert.match(stylesHtml, /@keyframes mk-px-crt-on \{\s*from \{ clip-path: inset\(49\.5% 0 49\.5% 0\); \}\s*to \{ clip-path: inset\(0 0 0 0\); \}/);
+  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \.mk-px-boot-title \{[\s\S]*?font-family: 'Press Start 2P'/);
+  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \.mk-px-boot-start \{[\s\S]*?font-family: 'Press Start 2P'/);
+  // v3.3 — phosphor glow di angka hero (token sadar tema), chromatic
+  // aberration 1px HANYA di judul besar (#dashTitle + judul boot +
+  // MYKEUGUECH kunci) — angka hero TIDAK kena split RGB (aturannya
+  // hanya memakai --px-phos), badan teks tidak disentuh.
+  assert.match(stylesHtml, /--px-phos: rgba\(48, 98, 48, 0\.45\);/);
+  assert.match(stylesHtml, /--px-phos: rgba\(155, 188, 15, 0\.55\);/);
+  assert.match(stylesHtml, /\.theme-pixel #dash-total-aset,[\s\S]*?\.theme-pixel #dash-cash-out \{\s*text-shadow: 0 0 10px var\(--px-phos\), 0 0 2px var\(--px-phos\);/);
+  const heroRule = stylesHtml.match(/\.theme-pixel #dash-total-aset,[\s\S]*?\}/)[0];
+  assert.doesNotMatch(heroRule, /--px-ab-/);
+  assert.match(stylesHtml, /\.theme-pixel #dashTitle,[\s\S]*?text-shadow:\s*1px 0 0 var\(--px-ab-r\),\s*-1px 0 0 var\(--px-ab-b\),\s*0 0 10px var\(--px-phos\);/);
+  assert.match(stylesHtml, /--px-ab-r: rgba\(255, 0, 60, 0\.35\);/);
+  assert.match(stylesHtml, /--px-ab-b: rgba\(0, 180, 255, 0\.35\);/);
+  // v3.5 — layar kunci menyala dari garis, CSS-only: animasi masuk di
+  // #mkPinLockOverlay. Hook showPinLockOverlay() di ui-feat-account.js
+  // TIDAK diubah (alur PIN utuh — tidak ada sentuhan logika kunci di
+  // diff v3; yang diuji di sini hanya keberadaan hook + animasi CSS).
+  assert.match(stylesHtml, /\.theme-pixel #mkPinLockOverlay \{\s*animation: mk-px-crt-on 380ms steps\(6, end\) both;/);
+  assert.match(uiFeatAccountJs, /function showPinLockOverlay\(\) \{/);
+  assert.match(uiFeatAccountJs, /ov\.id = 'mkPinLockOverlay';/);
+  // Kontras di bawah vignette + scanline (model blend audit-052):
+  // vignette = hitam pekat dengan alpha A(d) = A * clamp((d-0,55)/0,45)
+  // dengan d = jarak elips ternormalisasi dari pusat layar (d=1 di
+  // tepi). Terburuk realistis: teks sidebar di tepi kiri (d=1, A
+  // penuh) dan teks bottom-nav di tengah bawah 360x800 (d=0,98).
+  // Scanline terburuk: satu piksel teks putih tepat di bawah garis
+  // (fg = blend warna garis 8%/9% ke putih).
+  const vigAlpha = (d, maxA) => maxA * Math.min(1, Math.max(0, (d - 0.55) / 0.45));
+  const approx = (actual, expected) => assert.ok(Math.abs(actual - expected) < 0.05,
+    `kontras ${actual.toFixed(2)} diharapkan ~${expected}`);
+  // Terang: sidebar slate-600 #475569 di atas kertas #f6f8ea yang
+  // digelapkan vignette penuh (A=0,12) di tepi kiri. (Awalnya 0,14:
+  // pasangan kanvas terburuk hanya 4,59:1 — masih lolos tapi margin
+  // tipis; vignette terang diturunkan ke 0,12 demi margin sehat.)
+  const sideBgLight = blendHex('#000000', '#f6f8ea', vigAlpha(1, 0.12));
+  approx(contrast('#475569', sideBgLight), 5.35);
+  assert.ok(contrast('#475569', sideBgLight) >= 4.5, 'sidebar terang di bawah vignette penuh harus >= 4,5:1');
+  // Terang: bottom-nav slate-600 di atas putih yang digelapkan
+  // vignette tengah-bawah (d=0,98 → A=0,115).
+  const navBgLight = blendHex('#000000', '#ffffff', vigAlpha(0.98, 0.12));
+  approx(contrast('#475569', navBgLight), 5.85);
+  assert.ok(contrast('#475569', navBgLight) >= 4.5, 'bottom-nav terang di bawah vignette harus >= 4,5:1');
+  // Gelap: sidebar slate-400 #94a3b8 di atas kartu #121a10 yang
+  // digelapkan vignette penuh (A=0,20) — teks terang di atas latar
+  // yang makin gelap: kontras justru naik.
+  const sideBgDark = blendHex('#000000', '#121a10', vigAlpha(1, 0.20));
+  assert.ok(contrast('#94a3b8', sideBgDark) >= 4.5, 'sidebar gelap di bawah vignette penuh harus >= 4,5:1');
+  // Hero: piksel angka putih paling gelap di bawah garis scanline.
+  const heroFgLight = blendHex('#0f380f', '#ffffff', 0.08);
+  approx(contrast(heroFgLight, '#306230'), 6.22);
+  assert.ok(contrast(heroFgLight, '#306230') >= 4.5, 'angka hero terang di bawah scanline harus >= 4,5:1');
+  const heroFgDark = blendHex('#9bbc0f', '#ffffff', 0.09);
+  assert.ok(contrast(heroFgDark, '#306230') >= 4.5, 'angka hero gelap di bawah scanline harus >= 4,5:1');
+  // Teks sekunder terang di atas kanvas yang digelapkan vignette
+  // penuh (teks gelap di atas latar terang = kasus terburuk vignette).
+  const canvasLight = blendHex('#000000', '#e7edcf', vigAlpha(1, 0.12));
+  approx(contrast('#475569', canvasLight), 4.81);
+  assert.ok(contrast('#475569', canvasLight) >= 4.5, 'teks sekunder terang di atas kanvas tepi harus >= 4,5:1');
+  // Posisi teks realistis (16px dari tepi, viewport 360px → d=0,911):
+  // margin lebih longgar lagi (5,07:1).
+  const canvasReal = blendHex('#000000', '#e7edcf', vigAlpha(0.911, 0.12));
+  approx(contrast('#475569', canvasReal), 5.07);
 });
