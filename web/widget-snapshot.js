@@ -14,6 +14,14 @@
    acuan), dan stempel waktu. TANPA rincian transaksi, TANPA
    token/sesi, TANPA kredensial, TANPA panggilan jaringan.
 
+   v3.20.30 (A1) — PRIVASI: bila aplikasi terkunci PIN, atau mode
+   sembunyikan nominal aktif, atau saklar "Tampilkan saldo di
+   widget" mati, snapshot yang didorong BERTANDA `masked: true`
+   dengan saldo + safeDaily harian DIKOSONGKAN — sisi native
+   menampilkan "••••", bukan angka. Snapshot termask sengaja tetap
+   didorong (bukan dilewati) supaya snapshot LAMA yang masih berisi
+   saldo tertimpa saat PIN diaktifkan / aplikasi terkunci.
+
    Fail-soft: plugin tidak ada (web/PWA) atau push gagal → modul
    diam-diam tidak melakukan apa-apa; aplikasi TIDAK BOLEH rusak
    karena widget. Semua push dibungkus try/catch dan tidak
@@ -30,6 +38,41 @@
   var SNAPSHOT_VERSION = 1;
   var PUSH_DEBOUNCE_MS = 5000;
   var RUNWAY_STATUS_OK = ['aman', 'caution', 'deficit'];
+  var WIDGET_SHOW_BALANCE_KEY = 'mk_widget_show_balance';
+  var MASKED_TEXT = '••••';
+
+  // v3.20.30 (A1) — PRIVASI SALDO WIDGET. Saldo di widget HARUS
+  // disembunyikan ("••••") bila SALAH SATU benar:
+  //   (a) aplikasi terkunci PIN (hash ada, sesi belum unlocked);
+  //   (b) mode sembunyikan nominal (ikon mata) aktif;
+  //   (c) saklar "Tampilkan saldo di widget" mati — default-nya MATI
+  //       bila PIN aktif, HIDUP bila tanpa PIN (keputusan desain:
+  //       yang paling melindungi privasi; pengguna ber-PIN harus
+  //       memilih eksplisit untuk menampilkan saldo di layar utama).
+  //   Saklar yang sudah dipilih eksplisit ('1'/'0') tidak pernah
+  //   ditimpa default. Terkunci SELALU menang atas saklar: saklar
+  //   hidup pun tetap "••••" selama terkunci.
+  function isPinActive() {
+    try { return Boolean(localStorage.getItem('mk_app_pin_hash')); } catch (_) { return false; }
+  }
+  function isPinLocked() {
+    try {
+      return isPinActive() && sessionStorage.getItem('mk_pin_unlocked') !== '1';
+    } catch (_) { return false; }
+  }
+  function isWidgetBalanceShown() {
+    try {
+      var v = localStorage.getItem(WIDGET_SHOW_BALANCE_KEY);
+      if (v === '1') return true;
+      if (v === '0') return false;
+    } catch (_) { /* ignore */ }
+    return !isPinActive();
+  }
+  function isWidgetBalanceMasked() {
+    try { if (root.hideNominal) return true; } catch (_) { /* ignore */ }
+    if (isPinLocked()) return true;
+    return !isWidgetBalanceShown();
+  }
 
   // -- Format ringkas ala widget: "Rp 45,2 jt", "Rp 320 rb" --------
   function formatWidgetAmount(value) {
@@ -83,6 +126,9 @@
   // timpa snapshot bagus di widget dengan snapshot kosong.
   function buildWidgetSnapshot(input) {
     var src = input || {};
+    // A1: snapshot termask tetap dikembalikan (bukan null) — tujuannya
+    // MENIMPA snapshot lama yang masih berisi saldo.
+    var masked = src.masked === true;
     var saldo = null;
     if (src.saldo !== null && src.saldo !== undefined && Number.isFinite(Number(src.saldo))) {
       saldo = Math.round(Number(src.saldo));
@@ -107,8 +153,16 @@
         };
       }
     }
-    if (saldo === null && runway === null) return null;
     var updatedAt = Number(src.updatedAt) > 0 ? Math.round(Number(src.updatedAt)) : Date.now();
+    if (masked) {
+      // Nominal disembunyikan: saldo + safeDaily harian dikosongkan,
+      // status runway + sisa hari + nama dompet tetap tampil (bukan
+      // nominal). `masked: true` dibaca sisi native (MkWidgetProvider)
+      // untuk menampilkan "••••".
+      if (runway) runway.safeDaily = null;
+      return { v: SNAPSHOT_VERSION, saldo: null, runway: runway, masked: true, updatedAt: updatedAt };
+    }
+    if (saldo === null && runway === null) return null;
     return { v: SNAPSHOT_VERSION, saldo: saldo, runway: runway, updatedAt: updatedAt };
   }
 
@@ -144,8 +198,10 @@
       // {status, safeDaily, daysLeft, wallet}, sesuai kontrak §2) —
       // bukan objek mentah computeCashflowRunway — supaya pemanggil
       // (pushWidgetSnapshot) dan tes membaca bentuk yang sama.
-      // Bila saldo DAN runway dua-duanya kosong → null.
-      return buildWidgetSnapshot({ saldo: saldo, runway: runway, updatedAt: Date.now() });
+      // Bila saldo DAN runway dua-duanya kosong → null, KECUALI
+      // termask: snapshot termask tetap dikembalikan supaya menimpa
+      // snapshot lama yang berisi saldo (A1).
+      return buildWidgetSnapshot({ saldo: saldo, runway: runway, masked: isWidgetBalanceMasked(), updatedAt: Date.now() });
     } catch (_) {
       return null;
     }
@@ -303,11 +359,18 @@
     PLUGIN_NAME: PLUGIN_NAME,
     SNAPSHOT_VERSION: SNAPSHOT_VERSION,
     PUSH_DEBOUNCE_MS: PUSH_DEBOUNCE_MS,
+    WIDGET_SHOW_BALANCE_KEY: WIDGET_SHOW_BALANCE_KEY,
+    MASKED_TEXT: MASKED_TEXT,
     formatWidgetAmount: formatWidgetAmount,
     formatWidgetTime: formatWidgetTime,
     parseSaldoText: parseSaldoText,
     buildWidgetSnapshot: buildWidgetSnapshot,
     collectWidgetSnapshotData: collectWidgetSnapshotData,
+    // v3.20.30 (A1): predikat privasi saldo widget.
+    isPinActive: isPinActive,
+    isPinLocked: isPinLocked,
+    isWidgetBalanceShown: isWidgetBalanceShown,
+    isWidgetBalanceMasked: isWidgetBalanceMasked,
     dispatchWidgetAction: dispatchWidgetAction,
     consumeWidgetLaunchAction: consumeWidgetLaunchAction,
     installWidgetSnapshotHooks: installWidgetSnapshotHooks,

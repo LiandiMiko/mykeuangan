@@ -53,7 +53,142 @@
     showCoreNotice('Konfigurasi Belum Diisi', 'web/config.js belum diisi (SUPABASE_URL & SUPABASE_ANON_KEY).', { preferSwal: false });
     return;
   }
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+  /* ============================================================
+     v3.20.30 (B1) — STORAGE ADAPTER TERIKAT PIN
+     Token sesi Supabase TIDAK LAGI tersimpan plaintext di
+     localStorage bila PIN aktif. Adapter ini membungkus localStorage
+     untuk klien auth (opsi `auth.storage` — didukung async oleh
+     @supabase/auth-js 2.119.2 yang dipakai aplikasi: `getItem` /
+     `setItem` di-`await`, terverifikasi dari bundle vendor
+     `web/vendor/supabase.js`, helper `U`/`H`):
+     - Sesi terikat PIN = nilai tersimpan berawalan
+       `mk-pin-session-v1:` (atau flag `mk_session_pin_bound` =
+       '1'). getItem mendekripsi envelope AES-GCM dengan KEK sesi
+       yang HANYA ada di memori (diatur modul PIN setelah PIN benar
+       lewat `setPinSessionKey`); tanpa KEK, getItem mengembalikan
+       null — klien mengira belum ada sesi. setItem mengenkripsi bila
+       KEK ada; bila KEK belum ada (mis. login password segar sebelum
+       prompt PIN), tulisan DIBUANG supaya token plaintext tidak
+       pernah mendarat di disk — sesi di memori tetap jalan, dan
+       pengikatan terjadi setelah PIN benar (bindCurrentSessionToPin
+       di ui-feat-account.js).
+     - Bila PIN tidak aktif: passthrough localStorage seperti dulu.
+     - Kunci lain (PKCE verifier, dsb.) TIDAK dienkripsi: verifier
+       berumur pendek dan hanya berguna dalam alur OAuth yang sama;
+       mengenkripsinya akan merusak login Google saat KEK belum ada.
+     - KEK sesi SENGAJA dipertahankan di memori melewati idle-lock
+       (hanya dihapus saat logout / PIN dihapus / tab ditutup):
+       refresh token di latar belakang harus tetap bisa menulis token
+       hasil rotasi — auth-js membuang token rotasi bila bacaan
+       storage berubah di tengah refresh (commit guard).
+     - PBKDF2 (600.000 iterasi) hanya berjalan sekali per unlock
+       (saat KEK diturunkan); getItem/setItem hanya AES-GCM dengan
+       KEK di memori, jadi tidak ada jank di tiap baca storage.
+     ============================================================ */
+  const PIN_SESSION_ENVELOPE_PREFIX = 'mk-pin-session-v1:';
+  const PIN_SESSION_BOUND_KEY = 'mk_session_pin_bound';
+  // KEK sesi + salt envelope-nya, HANYA di memori. Tidak pernah
+  // ditulis ke localStorage/IndexedDB (salt-nya tersimpan di dalam
+  // envelope sesi, bukan kuncinya).
+  const pinSessionKeyHolder = { kek: null, saltB64: null, iterations: 0 };
+  function computeAuthStorageKey(url) {
+    // Tanpa `new URL` (tidak tersedia di konteks vm tes, dan
+    // dihindari demi WebView sangat lama): ambil label pertama
+    // hostname dari string URL. GoTrue memakai rumus yang sama
+    // (`sb-<ref>-auth-token`).
+    try {
+      const raw = String(url || '').replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+      const host = raw.split('/')[0].split(':')[0].split('?')[0];
+      const ref = (host.split('.')[0] || '').trim();
+      return ref ? 'sb-' + ref + '-auth-token' : '';
+    } catch (_) { return ''; }
+  }
+  const authStorageKey = computeAuthStorageKey(cfg.SUPABASE_URL);
+  function isAuthSessionKey(key) {
+    if (typeof key !== 'string' || !key) return false;
+    if (authStorageKey && (key === authStorageKey || key === authStorageKey + '-user')) return true;
+    return /^sb-[^-]+-auth-token(-user)?$/.test(key);
+  }
+  function getPinCryptoForSession() {
+    try { return (window.__mkFeat && window.__mkFeat.pinCrypto) || null; } catch (_) { return null; }
+  }
+  function readRawStorage(key) {
+    try { return localStorage.getItem(key); } catch (_) { return null; }
+  }
+  function isPinSessionBound() {
+    try { if (localStorage.getItem(PIN_SESSION_BOUND_KEY) === '1') return true; } catch (_) { /* ignore */ }
+    try {
+      if (authStorageKey) {
+        const raw = localStorage.getItem(authStorageKey);
+        if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) return true;
+      }
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (typeof k === 'string' && /^sb-[^-]+-auth-token$/.test(k)) {
+          const raw = localStorage.getItem(k);
+          if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) return true;
+        }
+      }
+    } catch (_) { /* ignore */ }
+    return false;
+  }
+  async function encryptPinSessionValue(plaintext) {
+    const pc = getPinCryptoForSession();
+    const holder = pinSessionKeyHolder;
+    if (!pc || !holder.kek || typeof pc.encryptWithKey !== 'function') return null;
+    try {
+      const env = await pc.encryptWithKey(holder.kek, String(plaintext));
+      return PIN_SESSION_ENVELOPE_PREFIX + btoa(JSON.stringify({
+        format: 'mk-pin-session-v1',
+        kdf: 'PBKDF2-SHA256',
+        iterations: holder.iterations || 600000,
+        salt: holder.saltB64,
+        iv: env.iv,
+        ct: env.ct
+      }));
+    } catch (_) { return null; }
+  }
+  async function decryptPinSessionValue(stored) {
+    const pc = getPinCryptoForSession();
+    const holder = pinSessionKeyHolder;
+    if (!pc || !holder.kek || typeof pc.decryptWithKey !== 'function') return null;
+    try {
+      const parsed = JSON.parse(atob(String(stored).slice(PIN_SESSION_ENVELOPE_PREFIX.length)));
+      if (!parsed || parsed.format !== 'mk-pin-session-v1' || !parsed.iv || !parsed.ct) return null;
+      return await pc.decryptWithKey(holder.kek, { iv: parsed.iv, ct: parsed.ct });
+    } catch (_) { return null; }
+  }
+  // Adapter storage untuk GoTrue: getItem/setItem BOLEH async
+  // (auth-js meng-await keduanya). Tidak pernah throw.
+  const pinAwareStorage = {
+    async getItem(key) {
+      const raw = readRawStorage(key);
+      if (!isAuthSessionKey(key)) return raw;
+      if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) {
+        if (!pinSessionKeyHolder.kek) return null;
+        return decryptPinSessionValue(raw);
+      }
+      return raw;
+    },
+    async setItem(key, value) {
+      if (!isAuthSessionKey(key)) {
+        try { localStorage.setItem(key, String(value)); } catch (_) { /* ignore */ }
+        return;
+      }
+      if (isPinSessionBound()) {
+        if (!pinSessionKeyHolder.kek) return; // BUANG: jangan tulis plaintext saat terikat PIN
+        const enc = await encryptPinSessionValue(String(value));
+        if (enc === null) return;
+        try { localStorage.setItem(key, enc); } catch (_) { /* ignore */ }
+        return;
+      }
+      try { localStorage.setItem(key, String(value)); } catch (_) { /* ignore */ }
+    },
+    async removeItem(key) {
+      try { localStorage.removeItem(key); } catch (_) { /* ignore */ }
+    }
+  };
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { storage: pinAwareStorage } });
 
   const fail = (error) => { if (error) throw new Error(error.message || String(error)); };
   const num = (v) => Number(v) || 0;
@@ -385,6 +520,25 @@
     fetchWalletsAndTransfers, fetchAssetsOnly, fetchRecurringOnly, goalFromRow,
     createConflictError, isConflictError, loadVersionedRow, resolveExpectedVersion,
     MAX_NOMINAL,
-    handlers: { getInitialData }
+    handlers: { getInitialData },
+    // v3.20.30 (B1) — test/diagnostic surface sesi terikat PIN:
+    // holder KEK sesi (memori saja) + kunci storage auth + adapter.
+    // Dipakai modul PIN (ui-feat-account.js) dan tes
+    // tests/pin-session-binding.test.js. KEK TIDAK PERNAH
+    // diserialisasi — getter mengembalikan objek CryptoKey.
+    setPinSessionKey: (kek, saltB64, iterations) => {
+      pinSessionKeyHolder.kek = kek || null;
+      pinSessionKeyHolder.saltB64 = saltB64 || null;
+      pinSessionKeyHolder.iterations = Number(iterations) > 0 ? Math.floor(Number(iterations)) : 0;
+    },
+    getPinSessionKey: () => pinSessionKeyHolder.kek,
+    hasPinSessionKey: () => Boolean(pinSessionKeyHolder.kek),
+    clearPinSessionKey: () => {
+      pinSessionKeyHolder.kek = null;
+      pinSessionKeyHolder.saltB64 = null;
+      pinSessionKeyHolder.iterations = 0;
+    },
+    getAuthStorageKey: () => authStorageKey,
+    pinSessionStorage: pinAwareStorage
   };
 })();

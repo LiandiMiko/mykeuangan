@@ -114,7 +114,10 @@ test('6B-U13 label biometrik jujur soal PIN sekali; alur enkripsi/PIN tidak beru
   assert.match(uiNativeUxJs, /PIN tetap diminta sekali setiap kali aplikasi dibuka dari nol/);
   // Alur enkripsi/PIN tidak disentuh: sidik jari sukses + DEK ada tetap
   // membuka kunci; tanpa DEK tetap jatuh ke prompt PIN.
-  assert.match(uiAccountJs, /if \(bioOk && hasPinDataKey\(\)\)/);
+  // v3.20.30 (B1): syarat yang sama diperluas ke KEK sesi — biometrik
+  // hanya cukup bila sesi TIDAK terikat PIN, atau KEK sudah ada di
+  // memori (unlock PIN sebelumnya di tab yang sama).
+  assert.match(uiAccountJs, /if \(bioOk && hasPinDataKey\(\) && \(!hasPinBoundSession\(\) \|\| hasPinSessionKey\(\)\)\)/);
 });
 
 test('6B-U14 toast offline sekali per sesi offline, direset saat online', () => {

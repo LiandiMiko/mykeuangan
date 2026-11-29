@@ -141,11 +141,11 @@ test('6C/U8 tidak ada confirmButtonText Simpan / cancelButtonText Batal hardcode
   assert.match(read('web/ui-debts.js'), /t\('utang\.kosong'\)/);
 });
 
-test('6C/U8+U23+U24+U39 paritas kamus 541=541 dan nilai kunci baru/ubah', () => {
+test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => {
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 541, 'kamus ID harus 541 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.*)');
+  assert.equal(idKeys.length, 546, 'kamus ID harus 546 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.* + 5 kunci v3.20.30: 3 pin.* + 2 widget.*)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -174,7 +174,10 @@ test('6C/U8+U23+U24+U39 paritas kamus 541=541 dan nilai kunci baru/ubah', () => 
     'dash.trend_no_data', 'dash.trend_expense_up', 'dash.trend_expense_down',
     'dash.trend_expense_same', 'dash.trend_vs_prev', 'dash.trend_first',
     'dash.budget_used', 'dash.budget_near', 'dash.budget_over', 'dash.budget_safe',
-    'start.title', 'start.step_tx', 'start.step_wallets', 'start.step_payroll', 'start.of'
+    'start.title', 'start.step_tx', 'start.step_wallets', 'start.step_payroll', 'start.of',
+    // Kunci baru v3.20.30 (B1 + A1: ikatan sesi-PIN + saklar saldo widget).
+    'pin.session_bind_failed_text', 'pin.pin_reset_needed', 'pin.pin_reset_needed_text',
+    'widget.show_balance', 'widget.show_balance_hint'
   ]) {
     assert.ok(i18n.id[key], `kunci ID hilang: ${key}`);
     assert.ok(i18n.en[key], `kunci EN hilang: ${key}`);
@@ -487,11 +490,12 @@ test('UB/i18n tidak ada lagi txMsg di web/*.js; Ya, Putuskan ber-i18n', () => {
   assert.match(account, /t\('pwa\.install_title'\)/);
 });
 
-test('UB/i18n kunci baru 89 Item B berkelompok + placeholder {n} dirender persis', () => {
+test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis', () => {
   const i18n = loadI18nDictionary();
   const keys = Object.keys(i18n.id);
   const countPrefix = (p) => keys.filter((k) => k.startsWith(p)).length;
-  assert.equal(countPrefix('pin.'), 44, 'grup pin.* harus 44 kunci baru');
+  // v3.20.30 (B1): grup pin.* 44 -> 47 (3 kunci baru ikatan sesi-PIN).
+  assert.equal(countPrefix('pin.'), 47, 'grup pin.* harus 47 kunci baru');
   assert.equal(countPrefix('akun.'), 34, 'grup akun.* harus 34 kunci baru');
   assert.equal(countPrefix('pwa.'), 4, 'grup pwa.* harus 4 kunci baru');
   assert.equal(countPrefix('quick.'), 10, 'grup quick.* harus 3 lama + 7 baru');

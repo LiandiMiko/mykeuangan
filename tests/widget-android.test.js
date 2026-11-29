@@ -192,6 +192,170 @@ test('widget snapshot: push fail-soft — tanpa plugin, plugin throw, dan plugin
   assert.equal(await sbOk.pushWidgetSnapshot(), false);
 });
 
+test('widget A1: snapshot termask mengosongkan nominal tapi tetap dikembalikan (menimpa saldo lama)', () => {
+  const sb = loadWidgetModule({});
+  const ws = sb.__mkWidgetSnapshot;
+
+  const masked = ws.buildWidgetSnapshot({
+    saldo: 45200000,
+    runway: { status: 'aman', safeDailyBudget: 320000, daysLeftInCycle: 9, referenceWalletName: 'BCA' },
+    masked: true,
+    updatedAt: 1790000000000
+  });
+  assert.equal(masked.masked, true);
+  assert.equal(masked.saldo, null, 'saldo termask harus null, bukan angka');
+  assert.equal(masked.runway.status, 'aman', 'status runway bukan nominal — tetap tampil');
+  assert.equal(masked.runway.safeDaily, null, 'safeDaily harian ikut termask');
+  assert.equal(masked.runway.daysLeft, 9, 'sisa hari bukan nominal — tetap tampil');
+  assert.equal(masked.runway.wallet, 'BCA');
+  assert.doesNotMatch(JSON.stringify(masked), /45200000|320000/, 'snapshot termask tidak boleh berisi angka saldo');
+
+  // Termask + data kosong tetap dikembalikan (bukan null) — tujuannya
+  // MENIMPA snapshot lama yang masih berisi saldo.
+  const shell = ws.buildWidgetSnapshot({ saldo: null, runway: null, masked: true });
+  assert.ok(shell && shell.masked === true && shell.saldo === null);
+  // Tanpa masked, perilaku lama tetap: kosong -> null.
+  assert.equal(ws.buildWidgetSnapshot({ saldo: null, runway: null }), null);
+});
+
+function storageStub(initial) {
+  const map = new Map(Object.entries(initial || {}));
+  return {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k)
+  };
+}
+
+test('widget A1: collect termask saat terkunci PIN; tampil saat tanpa PIN; saklar + hideNominal dihormati', () => {
+  const base = {
+    isDataReady: true,
+    DB: { currentPeriod: '2026-11', payrollDay: 28 },
+    walletBalances: () => ({ w1: 45200000 }),
+    localToday: () => '2026-11-29',
+    FinanceAnalysis: { computeCashflowRunway: () => ({ status: 'aman', safeDailyBudget: 320000, daysLeftInCycle: 9, referenceWalletName: 'BCA' }) }
+  };
+
+  // 1) Tanpa PIN, tanpa saklar -> tampil (default hidup).
+  const sbOpen = loadWidgetModule({
+    ...base, localStorage: storageStub({}), sessionStorage: storageStub({})
+  });
+  const open = sbOpen.__mkWidgetSnapshot.collectWidgetSnapshotData();
+  assert.equal(open.masked, undefined);
+  assert.equal(open.saldo, 45200000);
+  assert.equal(open.runway.safeDaily, 320000);
+
+  // 2) PIN aktif + belum unlocked (terkunci) -> termask.
+  const sbLocked = loadWidgetModule({
+    ...base,
+    localStorage: storageStub({ mk_app_pin_hash: 'pbkdf2$x' }),
+    sessionStorage: storageStub({})
+  });
+  const locked = sbLocked.__mkWidgetSnapshot.collectWidgetSnapshotData();
+  assert.equal(locked.masked, true);
+  assert.equal(locked.saldo, null);
+  assert.equal(locked.runway.safeDaily, null);
+  assert.equal(locked.runway.daysLeft, 9);
+  assert.doesNotMatch(JSON.stringify(locked), /45200000|320000/);
+
+  // 3) PIN aktif + unlocked + saklar tidak disentuh -> termask
+  //    (default MATI bila PIN aktif — keputusan desain v3.20.30).
+  const sbPinNoChoice = loadWidgetModule({
+    ...base,
+    localStorage: storageStub({ mk_app_pin_hash: 'pbkdf2$x' }),
+    sessionStorage: storageStub({ mk_pin_unlocked: '1' })
+  });
+  assert.equal(sbPinNoChoice.__mkWidgetSnapshot.collectWidgetSnapshotData().masked, true);
+
+  // 4) PIN aktif + unlocked + saklar HIDUP eksplisit -> tampil.
+  const sbPinOn = loadWidgetModule({
+    ...base,
+    localStorage: storageStub({ mk_app_pin_hash: 'pbkdf2$x', mk_widget_show_balance: '1' }),
+    sessionStorage: storageStub({ mk_pin_unlocked: '1' })
+  });
+  const shown = sbPinOn.__mkWidgetSnapshot.collectWidgetSnapshotData();
+  assert.equal(shown.masked, undefined);
+  assert.equal(shown.saldo, 45200000);
+
+  // 5) Saklar HIDUP tapi TERKUNCI -> tetap termask (kunci menang atas saklar).
+  const sbPinOnLocked = loadWidgetModule({
+    ...base,
+    localStorage: storageStub({ mk_app_pin_hash: 'pbkdf2$x', mk_widget_show_balance: '1' }),
+    sessionStorage: storageStub({})
+  });
+  assert.equal(sbPinOnLocked.__mkWidgetSnapshot.collectWidgetSnapshotData().masked, true);
+
+  // 6) Tanpa PIN tapi hideNominal (ikon mata) -> termask.
+  const sbHidden = loadWidgetModule({
+    ...base, hideNominal: true,
+    localStorage: storageStub({}), sessionStorage: storageStub({})
+  });
+  assert.equal(sbHidden.__mkWidgetSnapshot.collectWidgetSnapshotData().masked, true);
+
+  // 7) Tanpa PIN + saklar MATI eksplisit -> termask.
+  const sbOff = loadWidgetModule({
+    ...base,
+    localStorage: storageStub({ mk_widget_show_balance: '0' }),
+    sessionStorage: storageStub({})
+  });
+  assert.equal(sbOff.__mkWidgetSnapshot.collectWidgetSnapshotData().masked, true);
+});
+
+test('widget A1: push saat terkunci mengirim snapshot termask (menimpa saldo lama di widget)', async () => {
+  let sent = null;
+  const sb = loadWidgetModule({
+    isDataReady: true,
+    DB: { currentPeriod: '2026-11', payrollDay: 28 },
+    walletBalances: () => ({ w1: 45200000 }),
+    localToday: () => '2026-11-29',
+    FinanceAnalysis: { computeCashflowRunway: () => ({ status: 'aman', safeDailyBudget: 320000, daysLeftInCycle: 9, referenceWalletName: 'BCA' }) },
+    localStorage: storageStub({ mk_app_pin_hash: 'pbkdf2$x' }),
+    sessionStorage: storageStub({}),
+    Capacitor: {
+      isNativePlatform: () => true,
+      Plugins: { WidgetSnapshot: { pushSnapshot: async (opts) => { sent = opts.snapshot; return { updated: true }; } } }
+    }
+  });
+  assert.equal(await sb.pushWidgetSnapshot({ force: true }), true);
+  const parsed = JSON.parse(sent);
+  assert.equal(parsed.masked, true);
+  assert.equal(parsed.saldo, null);
+  assert.doesNotMatch(sent, /45200000|320000/);
+});
+
+test('widget A1 native: MkWidgetProvider menampilkan "••••" bila snapshot termask', () => {
+  const java = fs.readFileSync('scripts/android-widget/java/MkWidgetProvider.java', 'utf8');
+  assert.match(java, /optBoolean\("masked"/, 'provider harus membaca flag masked dari snapshot');
+  assert.ok(java.includes('••••') || java.includes('\\u2022'), 'teks termask harus "••••"');
+  // Cabang termask harus menutupi saldo DAN safeDaily runway.
+  assert.match(java, /masked[\s\S]{0,500}safeDaily/, 'safeDaily runway ikut termask');
+  // Snapshot lama tanpa field masked tetap jalan (default false).
+  assert.match(java, /optBoolean\("masked", false\)/, 'snapshot v1 lama tanpa masked harus default tidak-termask');
+});
+
+test('widget A2: chip "＋ Catat" kontras AA + target sentuh ~48dp', () => {
+  const chip = fs.readFileSync('scripts/android-widget/res-drawable/mk_widget_chip.xml', 'utf8');
+  const chipNoComment = chip.replace(/<!--[\s\S]*?-->/g, '');
+  assert.match(chipNoComment, /#047857/, 'chip harus emerald-700 #047857 (v3.20.30)');
+  assert.doesNotMatch(chipNoComment, /#059669/, 'warna lama #059669 (3,77:1, gagal AA) tidak boleh tersisa');
+  // Kontras putih di #047857 dihitung (WCAG): harus >= 4,5:1.
+  const lum = (hex) => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const contrast = 1.05 / (lum('#047857') + 0.05);
+  assert.ok(contrast >= 4.5, `kontras putih di #047857 harus >= 4,5:1, dapat ${contrast.toFixed(2)}:1`);
+  assert.ok(contrast < 5.6, `sanity: kontras ${contrast.toFixed(2)} harus dekat 5,48:1 dari audit`);
+
+  const layout42 = fs.readFileSync('scripts/android-widget/res-layout/mk_widget_4x2.xml', 'utf8');
+  const record = /android:id="@\+id\/mk_widget_record"[\s\S]*?\/>/.exec(layout42);
+  assert.ok(record, 'chip Catat harus ada di layout 4x2');
+  assert.match(record[0], /android:paddingTop="12dp"/, 'padding atas 7dp -> 12dp');
+  assert.match(record[0], /android:paddingBottom="12dp"/, 'padding bawah 7dp -> 12dp');
+  // 13sp (~15,6dp) + padding 12+12dp + font padding ~= target sentuh 48dp Android.
+});
+
 test('widget snapshot: dispatch aksi deep-link memakai peta yang sama dengan shortcut PWA', () => {
   const opened = [];
   const sb = loadWidgetModule({
@@ -282,9 +446,9 @@ test('patch script: simulasi android/ segar — file widget ditulis, manifest + 
       ''
     ].join('\n'));
 
-    const runOnce = () => patch.patchAndroidProject(tmp, '3.20.29');
+    const runOnce = () => patch.patchAndroidProject(tmp, '3.20.30');
     const versionInfo = runOnce();
-    assert.equal(versionInfo.versionName, '3.20.29');
+    assert.equal(versionInfo.versionName, '3.20.30');
 
     const javaDir = path.join(appDir, 'java', 'com', 'mykeuguech', 'app');
     for (const name of ['WidgetSnapshotPlugin.java', 'MkWidgetProvider.java', 'MkWidgetProvider4x2.java', 'MkWidgetProvider2x2.java']) {

@@ -537,11 +537,304 @@
     return true;
   }
 
+  /* ============================================================
+     SESI TERIKAT PIN (B1, v3.20.30) — pendekatan (a) dari audit
+     ulang v3.20.29: token sesi Supabase dienkripsi dengan kunci
+     turunan PIN (pola yang sama dengan DEK kunci Gemini, tapi
+     domain KEK berbeda — `mk-session-key:` — lihat pinCrypto di
+     ui-feat-offline.js). Pendekatan (b) — flag "PIN aktif" di
+     server + paksa login ulang bila hash lokal hilang — DITOLAK
+     sebagai satu-satunya pertahanan: token tetap plaintext di
+     localStorage, jadi penyerang dengan DevTools/USB debugging bisa
+     menyalin token lalu memanggil Supabase langsung, melewati
+     aplikasi sepenuhnya. (a) menutup itu: tanpa PIN, token tidak
+     bisa dibaca dari storage mana pun.
+     - Envelope `mk-pin-session-v1:` (salt+IV+ciphertext, AES-GCM
+       256-bit, PBKDF2 600.000) MENGGANTIKAN nilai kunci token
+       `sb-<ref>-auth-token` di localStorage. Adapter storage di
+       web/supabase-core.js mendekripsi saat KEK ada di memori dan
+       mengembalikan null saat tidak ada — jadi klien Supabase
+       mengira belum ada sesi sebelum PIN dimasukkan.
+     - KEK sesi HANYA di memori (holder di `__mkSb`), diturunkan
+       sekali per unlock; dipertahankan melewati idle-lock supaya
+       refresh token di latar belakang tetap bisa menulis token
+       hasil rotasi (commit guard auth-js membuang token rotasi bila
+       bacaan storage berubah di tengah refresh). Dihapus saat
+       logout / PIN dihapus / tab ditutup.
+     - Migrasi pengguna lama: PIN lama tetap berlaku — saat unlock
+       pertama setelah update, sesi di memori diikat (envelope
+       ditulis, plaintext dihapus). TIDAK ADA reset paksa.
+     - Jalur pemulihan (tidak ada jalan buntu): lupa PIN → alur yang
+       sudah ada (3 lockout / 15 gagal → verifikasi password akun);
+       hash lokal hilang tapi envelope ada → aplikasi TIDAK terbuka,
+       boot mengarah ke login password, lalu password re-verify
+       menghapus ikatan dan pengguna membuat PIN baru; envelope
+       rusak/hilang → sesi hilang → login password biasa. Data di
+       server tidak dienkripsi PIN, jadi password akun selalu bisa
+       memulihkan akses.
+     - Yang MASIH TIDAK dilindungi: sesi di memori selama tab hidup
+       (batas screen-lock — sama seperti data di DOM); penyerang
+       yang tahu PIN; counter lockout IndexedDB masih bisa dihapus
+       (residual yang sudah ada, di luar B1); token yang dicuri dari
+       memori proses via debugging aktif.
+     ============================================================ */
+  const PIN_SESSION_BOUND_KEY = 'mk_session_pin_bound';
+  const PIN_SESSION_ENVELOPE_PREFIX = 'mk-pin-session-v1:';
+  const PIN_SESSION_KEK_ITERATIONS = 600000;
+
+  function getPinSessionSb() {
+    return (root.__mkSb && root.__mkSb.sb) || root.sb || null;
+  }
+  function getPinSessionStore() {
+    return root.__mkSb || null;
+  }
+  function getAuthStorageKeyForPin() {
+    const store = getPinSessionStore();
+    if (store && typeof store.getAuthStorageKey === 'function') {
+      try { return store.getAuthStorageKey() || ''; } catch (_) { return ''; }
+    }
+    // Fallback: rumus GoTrue yang sama (sb-<ref>-auth-token), tanpa
+    // `new URL` (tidak tersedia di konteks vm tes).
+    try {
+      const raw = String((root.APP_CONFIG && root.APP_CONFIG.SUPABASE_URL) || '').replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
+      const host = raw.split('/')[0].split(':')[0].split('?')[0];
+      return 'sb-' + (host.split('.')[0] || '') + '-auth-token';
+    } catch (_) { return ''; }
+  }
+  function readStoredSessionRaw() {
+    const key = getAuthStorageKeyForPin();
+    try {
+      if (key) {
+        const v = localStorage.getItem(key);
+        if (v !== null) return v;
+      }
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const k = localStorage.key(i);
+        if (typeof k === 'string' && /^sb-[^-]+-auth-token$/.test(k)) return localStorage.getItem(k);
+      }
+    } catch (_) { /* ignore */ }
+    return null;
+  }
+  function hasPinBoundSession() {
+    try {
+      const raw = readStoredSessionRaw();
+      return typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0;
+    } catch (_) { return false; }
+  }
+  function parsePinSessionEnvelope(raw) {
+    try {
+      const parsed = JSON.parse(atob(String(raw).slice(PIN_SESSION_ENVELOPE_PREFIX.length)));
+      if (!parsed || parsed.format !== 'mk-pin-session-v1' || !parsed.salt || !parsed.iv || !parsed.ct) return null;
+      return parsed;
+    } catch (_) { return null; }
+  }
+  function setPinSessionKeyHolder(kek, saltB64, iterations) {
+    const store = getPinSessionStore();
+    if (store && typeof store.setPinSessionKey === 'function') {
+      try { store.setPinSessionKey(kek, saltB64, iterations); } catch (_) { /* ignore */ }
+    }
+  }
+  function hasPinSessionKey() {
+    const store = getPinSessionStore();
+    if (store && typeof store.hasPinSessionKey === 'function') {
+      try { return Boolean(store.hasPinSessionKey()); } catch (_) { return false; }
+    }
+    return false;
+  }
+  function clearPinSessionKey() {
+    const store = getPinSessionStore();
+    if (store && typeof store.clearPinSessionKey === 'function') {
+      try { store.clearPinSessionKey(); } catch (_) { /* ignore */ }
+    }
+  }
+  function clearPinSessionBinding() {
+    try { localStorage.removeItem(PIN_SESSION_BOUND_KEY); } catch (_) { /* ignore */ }
+    try {
+      const key = getAuthStorageKeyForPin();
+      if (key) {
+        const raw = localStorage.getItem(key);
+        if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) localStorage.removeItem(key);
+      }
+    } catch (_) { /* ignore */ }
+    clearPinSessionKey();
+  }
+  async function derivePinSessionKekFor(pin, saltB64, iterations) {
+    const pc = getPinCrypto();
+    if (!pc || typeof pc.derivePinSessionKek !== 'function') throw new Error('Modul kripto PIN belum tersedia.');
+    return pc.derivePinSessionKek(pin, pc.b64ToBytes(saltB64), iterations);
+  }
+  // Ikat sesi di memori ke PIN: enkripsi pasangan token sekarang dan
+  // tulis envelope menggantikan plaintext. Mengembalikan status:
+  //   'bound'      — sesi berhasil diikat;
+  //   'no-session' — TIDAK ADA klien Supabase / sesi sama sekali, jadi
+  //                  tidak ada token yang perlu dilindungi (keadaan
+  //                  sandbox tes tanpa `__mkSb`; di produksi tidak
+  //                  terjangkau — login sendiri butuh `__mkSb`, dan
+  //                  pengikatan dicoba lagi saat unlock pertama
+  //                  setelah login);
+  //   'failed'     — klien ADA tapi sesi tidak bisa dibaca / kripto
+  //                  gagal. Pemanggil (set/ubah PIN) WAJIB fail-closed
+  //                  pada status ini: jangan tulis hash bila bind gagal.
+  async function bindCurrentSessionToPin(pin) {
+    const sb = getPinSessionSb();
+    if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return 'no-session';
+    const pc = getPinCrypto();
+    if (!pc || typeof pc.derivePinSessionKek !== 'function' || typeof pc.encryptWithKey !== 'function' || typeof pc.randomBytes !== 'function') return 'failed';
+    let session = null;
+    try {
+      const res = await sb.auth.getSession();
+      session = res && res.data && res.data.session;
+    } catch (_) { return 'failed'; }
+    if (!session || !session.access_token || !session.refresh_token) return 'failed';
+    const key = getAuthStorageKeyForPin();
+    if (!key) return 'failed';
+    try {
+      const saltBytes = pc.randomBytes(16);
+      const saltB64 = pc.bytesToB64(saltBytes);
+      const kek = await pc.derivePinSessionKek(pin, saltBytes, PIN_SESSION_KEK_ITERATIONS);
+      const env = await pc.encryptWithKey(kek, JSON.stringify(session));
+      const envelope = PIN_SESSION_ENVELOPE_PREFIX + btoa(JSON.stringify({
+        format: 'mk-pin-session-v1',
+        kdf: 'PBKDF2-SHA256',
+        iterations: PIN_SESSION_KEK_ITERATIONS,
+        salt: saltB64,
+        iv: env.iv,
+        ct: env.ct
+      }));
+      localStorage.setItem(key, envelope);
+      localStorage.setItem(PIN_SESSION_BOUND_KEY, '1');
+      setPinSessionKeyHolder(kek, saltB64, PIN_SESSION_KEK_ITERATIONS);
+      return 'bound';
+    } catch (_) {
+      return 'failed';
+    }
+  }
+  // Dipanggil setelah PIN terverifikasi benar. Dua kasus:
+  // (1) envelope sudah ada -> turunkan KEK dari PIN + salt envelope,
+  //     verifikasi dengan mendekripsi, simpan KEK di memori.
+  //     Gagal dekripsi (envelope rusak) -> hapus ikatan (fail-closed
+  //     ke login password di reload berikut; sesi di memori tetap
+  //     jalan di tab ini).
+  // (2) belum ada envelope (migrasi pengguna lama / PIN baru) -> ikat
+  //     sesi di memori sekarang. Tanpa sesi di memori -> lewati
+  //     diam-diam (pengikatan dicoba lagi saat unlock berikut).
+  async function unlockPinSession(pin) {
+    const pc = getPinCrypto();
+    if (!pc) return false;
+    const raw = readStoredSessionRaw();
+    if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) {
+      const env = parsePinSessionEnvelope(raw);
+      if (!env) { clearPinSessionBinding(); return false; }
+      try {
+        const kek = await derivePinSessionKekFor(pin, env.salt, env.iterations);
+        const plain = await pc.decryptWithKey(kek, { iv: env.iv, ct: env.ct });
+        const parsed = JSON.parse(plain);
+        if (!parsed || !parsed.access_token || !parsed.refresh_token) throw new Error('Envelope sesi tidak berisi token.');
+        setPinSessionKeyHolder(kek, env.salt, env.iterations);
+        return true;
+      } catch (_) {
+        clearPinSessionBinding();
+        try { console.warn('[PIN] Envelope sesi tidak bisa dibuka — ikatan sesi dihapus; masuk ulang dengan password bila sesi berakhir.'); } catch (_) { /* ignore */ }
+        return false;
+      }
+    }
+    // 'no-session' (tidak ada klien/sesi) bukan gagal: tidak ada token
+    // yang perlu dilindungi di titik ini; pengikatan dicoba lagi saat
+    // unlock berikut. PENTING: bindCurrentSessionToPin async — HARUS
+    // di-await; membandingkan Promise dengan string selalu true dan
+    // bind berjalan di latar belakang setelah pemanggil lanjut.
+    return (await bindCurrentSessionToPin(pin)) !== 'failed';
+  }
+  // Boot: setelah PIN benar (KEK di memori atau lastVerifiedPin),
+  // pulihkan sesi ke klien Supabase via setSession(). Mengembalikan
+  // { session } atau null. setSession() sendiri me-refresh token
+  // kedaluwarsa bila online; offline + kedaluwarsa -> error -> null
+  // (pengguna diarahkan ke layar login — sama seperti perilaku hari
+  // ini untuk sesi plaintext kedaluwarsa saat offline).
+  async function restorePinBoundSession() {
+    const sb = getPinSessionSb();
+    if (!sb || !sb.auth || typeof sb.auth.setSession !== 'function') return null;
+    const raw = readStoredSessionRaw();
+    if (typeof raw !== 'string' || raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) !== 0) return null;
+    const env = parsePinSessionEnvelope(raw);
+    const pc = getPinCrypto();
+    if (!env || !pc || typeof pc.decryptWithKey !== 'function') return null;
+    try {
+      let kek = null;
+      const store = getPinSessionStore();
+      if (store && typeof store.getPinSessionKey === 'function') kek = store.getPinSessionKey() || null;
+      if (!kek) {
+        if (!lastVerifiedPin) return null;
+        kek = await derivePinSessionKekFor(lastVerifiedPin, env.salt, env.iterations);
+        setPinSessionKeyHolder(kek, env.salt, env.iterations);
+      }
+      const plain = await pc.decryptWithKey(kek, { iv: env.iv, ct: env.ct });
+      const session = JSON.parse(plain);
+      if (!session || !session.access_token || !session.refresh_token) return null;
+      const res = await sb.auth.setSession({ access_token: session.access_token, refresh_token: session.refresh_token });
+      if (res && res.error) return null;
+      return (res && res.data) || { session };
+    } catch (_) {
+      return null;
+    }
+  }
+  // PIN dihapus: sesi kembali plaintext (seperti sebelum PIN ada).
+  // Urutan penting: hapus flag DULU supaya adapter tidak mengenkripsi
+  // ulang tulisan plaintext di bawah; KEK dihapus setelahnya.
+  // Bila tidak ada sesi di memori, envelope (bila ada) dihapus saja.
+  async function unbindSessionFromPin() {
+    const sb = getPinSessionSb();
+    let session = null;
+    try {
+      if (sb && sb.auth && typeof sb.auth.getSession === 'function') {
+        const res = await sb.auth.getSession();
+        session = res && res.data && res.data.session;
+      }
+    } catch (_) { session = null; }
+    try { localStorage.removeItem(PIN_SESSION_BOUND_KEY); } catch (_) { /* ignore */ }
+    clearPinSessionKey();
+    const key = getAuthStorageKeyForPin();
+    if (!key) return;
+    try {
+      if (session && session.access_token) {
+        localStorage.setItem(key, JSON.stringify(session));
+      } else {
+        const raw = localStorage.getItem(key);
+        if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) localStorage.removeItem(key);
+      }
+      const userKey = key + '-user';
+      const userRaw = localStorage.getItem(userKey);
+      if (typeof userRaw === 'string' && userRaw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) localStorage.removeItem(userKey);
+    } catch (_) { /* ignore */ }
+  }
+  // A1: setelah PIN berubah / aplikasi terkunci, dorong snapshot
+  // widget terbaru — isinya otomatis termask ("••••") bila terkunci
+  // atau saldo widget dimatikan (lihat web/widget-snapshot.js),
+  // sehingga snapshot lama yang berisi saldo tidak terus tampil.
+  function pushWidgetSnapshotAfterPinChange() {
+    try { if (typeof root.pushWidgetSnapshot === 'function') root.pushWidgetSnapshot({ force: true }); } catch (_) { /* abaikan: widget fail-soft */ }
+  }
+
   function buildAccountSettingsHtml(hasPin) {
     const pinStatus = hasPin ? t('rec.active') : t('pin.not_set');
     const pinPlaceholder = hasPin
       ? t('pin.keep_or_new')
       : t('pin.example');
+    // A1: saklar "Tampilkan saldo di widget". Default-nya mengikuti
+    // aturan widget-snapshot.js (tampil bila tanpa PIN, sembunyi bila
+    // PIN aktif) bila pengguna belum pernah memilih.
+    const widgetBalanceShown = (() => {
+      const ws = root.__mkWidgetSnapshot || {};
+      if (typeof ws.isWidgetBalanceShown === 'function') {
+        try { return ws.isWidgetBalanceShown(); } catch (_) { /* ignore */ }
+      }
+      try {
+        const v = localStorage.getItem('mk_widget_show_balance');
+        if (v === '1') return true;
+        if (v === '0') return false;
+      } catch (_) { /* ignore */ }
+      return !hasPin;
+    })();
     return `
       <div class="text-left space-y-3 text-xs">
         <div>
@@ -552,6 +845,15 @@
           <label for="acc-pin-input" class="block font-bold text-slate-500 mb-1">${t('pin.app_label')} ${pinStatus})</label>
           <input id="acc-pin-input" type="password" inputmode="numeric" maxlength="6" class="swal2-input" style="margin:0;width:100%" placeholder="${pinPlaceholder}">
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('pin.app_hint')}</p>
+        </div>
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
+          <label for="acc-widget-balance" class="flex items-start gap-2 cursor-pointer">
+            <input id="acc-widget-balance" type="checkbox" class="mt-0.5 accent-emerald-600" ${widgetBalanceShown ? 'checked' : ''}>
+            <span>
+              <span class="block font-bold text-slate-500">${t('widget.show_balance')}</span>
+              <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${t('widget.show_balance_hint')}</span>
+            </span>
+          </label>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
           <button type="button" data-action="swalClose|changeOwnPassword" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"><i class="ph ph-key" aria-hidden="true"></i> <span>${t('akun.change_password')}</span></button>
@@ -585,8 +887,11 @@
         localStorage.removeItem('mk_biometric_pin_enabled');
         localStorage.removeItem('mk_biometric_cred_id');
         clearPinDataKey();
+        // v3.20.30 (B1): sesi kembali plaintext (seperti sebelum PIN ada).
+        await unbindSessionFromPin();
         await writePinLockState({ attempts: 0, lockedUntil: 0, lockoutCount: 0, failuresTotal: 0, passwordResetRequired: false });
         sessionStorage.removeItem('mk_pin_unlocked');
+        pushWidgetSnapshotAfterPinChange();
         Swal.fire({ icon: 'info', title: t('pin.removed'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       });
     }
@@ -610,6 +915,7 @@
       preConfirm: () => {
         const displayName = (document.getElementById('acc-display-name').value || '').trim();
         const pin = (document.getElementById('acc-pin-input').value || '').trim();
+        const widgetBalanceEl = document.getElementById('acc-widget-balance');
         if (displayName.length < 2) {
           Swal.showValidationMessage(t('akun.name_min'));
           return false;
@@ -618,7 +924,7 @@
           Swal.showValidationMessage(checkPinPolicy(pin));
           return false;
         }
-        return { displayName, pin };
+        return { displayName, pin, widgetBalance: widgetBalanceEl ? Boolean(widgetBalanceEl.checked) : null };
       }
     });
     if (!res.isConfirmed || !res.value) return;
@@ -644,6 +950,16 @@
       }
       if (val.pin) {
         const oldPin = lastVerifiedPin;
+        // v3.20.30 (B1): ikat sesi ke PIN BARU dulu — bila gagal,
+        // JANGAN lanjut (fail-closed): hash tanpa ikatan = celah
+        // bypass kembali. DEK belum diutak-atik di titik ini, jadi
+        // gagal bind tidak meninggalkan state setengah jalan.
+        // 'no-session' (tidak ada klien/sesi) bukan gagal: tidak ada
+        // token yang perlu dilindungi, pengikatan dicoba lagi saat
+        // unlock pertama setelah login.
+        if ((await bindCurrentSessionToPin(val.pin)) === 'failed') {
+          throw new Error(t('pin.session_bind_failed_text'));
+        }
         if (hasPin) {
           // PIN diubah: DEK sama, bungkus ulang dengan PIN baru — data lokal
           // tidak perlu dienkripsi ulang. Gelombang 7b: rewrap memakai
@@ -664,6 +980,13 @@
         localStorage.setItem('mk_app_pin_hash', await hashPin(val.pin));
         lastVerifiedPin = '';
         await markPinUnlocked();
+        pushWidgetSnapshotAfterPinChange();
+      }
+      // A1: saklar saldo widget — disimpan eksplisit ('1'/'0') supaya
+      // default "mati bila PIN aktif" tidak menimpa pilihan pengguna.
+      if (typeof val.widgetBalance === 'boolean') {
+        try { localStorage.setItem('mk_widget_show_balance', val.widgetBalance ? '1' : '0'); } catch (_) { /* ignore */ }
+        pushWidgetSnapshotAfterPinChange();
       }
       Swal.fire({ icon: 'success', title: t('akun.saved'), timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (err) {
@@ -1051,7 +1374,32 @@
   // Pemanggil (mis. loadInitialAppData) JANGAN merender data bila hasilnya false.
   async function verifyAppPinIfEnabled() {
     const savedHash = localStorage.getItem('mk_app_pin_hash');
-    if (!savedHash || sessionStorage.getItem('mk_pin_unlocked') === '1' || pinPromptShown) return true;
+    // v3.20.30 (B1): JANGAN langsung return true bila hash hilang.
+    // Hash hilang + sesi terikat PIN = persis bypass audit B1 (hapus
+    // kunci -> aplikasi terbuka). PIN memang belum pernah diset hanya
+    // bila TIDAK ADA ikatan sesi: baru boleh return true. Bila ada
+    // ikatan, paksa pemulihan lewat password akun; batal / gagal ->
+    // tetap terkunci (false). Sesi di server tidak hilang — password
+    // akun selalu bisa memulihkan akses.
+    if (!savedHash) {
+      if (!hasPinBoundSession()) return true;
+      const pwOk = await promptAccountPasswordReverify();
+      if (!pwOk) return false;
+      clearPinSessionBinding();
+      await Swal.fire({
+        icon: 'info',
+        title: t('pin.pin_reset_needed'),
+        text: t('pin.pin_reset_needed_text'),
+        customClass: { popup: getSwalClass() }
+      });
+      return true;
+    }
+    // Hash ada. Shortcut sessionStorage 'mk_pin_unlocked' TIDAK BOLEH
+    // melewati gerbang ini bila sesi terikat PIN tapi KEK belum ada di
+    // memori: sessionStorage bertahan melewati reload tab, KEK tidak —
+    // tanpa PIN ulang, envelope sesi tidak bisa dibuka.
+    if (sessionStorage.getItem('mk_pin_unlocked') === '1' && (!hasPinBoundSession() || hasPinSessionKey())) return true;
+    if (pinPromptShown) return true;
     await ensurePinLockStateLoaded();
     // S6: after the v3.20.7 cut-off, a legacy PIN hash is dead. The user
     // proves ownership with the account password, the legacy hash/salt/
@@ -1064,6 +1412,9 @@
       localStorage.removeItem('mk_app_pin_salt');
       localStorage.removeItem(PIN_DATA_KEY_WRAP_KEY);
       clearPinDataKey();
+      // v3.20.30 (B1): PIN lama mati -> ikatan sesinya ikut dihapus
+      // (KEK-nya turunan PIN lama, tidak bisa dibuka PIN baru).
+      clearPinSessionBinding();
       try { sessionStorage.setItem('mk_pin_unlocked', '1'); } catch (_) { /* ignore */ }
       await Swal.fire({
         icon: 'info',
@@ -1085,14 +1436,17 @@
       // memori (buka aplikasi baru / setelah re-lock), unlock biometrik saja
       // tidak cukup — alur jatuh kembali ke memasukkan PIN sekali untuk
       // unwrap DEK, baru setelah itu sesi dianggap unlocked.
+      // v3.20.30 (B1): hal yang sama berlaku untuk KEK sesi — biometrik
+      // hanya cukup bila sesi TIDAK terikat PIN, atau KEK sudah ada di
+      // memori (unlock PIN sebelumnya di tab yang sama).
       if (root.__mkFeat && typeof root.__mkFeat.tryBiometricUnlock === 'function') {
         let bioOk = false;
         try { bioOk = await root.__mkFeat.tryBiometricUnlock(); } catch (_) { bioOk = false; }
-        if (bioOk && hasPinDataKey()) {
+        if (bioOk && hasPinDataKey() && (!hasPinBoundSession() || hasPinSessionKey())) {
           await markBiometricUnlocked();
           return true;
         }
-        // bioOk tapi DEK belum tersedia -> lanjut ke prompt PIN di bawah.
+        // bioOk tapi DEK/KEK belum tersedia -> lanjut ke prompt PIN di bawah.
       }
       while (true) {
         const state = await readPinLockState();
@@ -1119,7 +1473,7 @@
         let unlockedByBio = false;
         const res = await promptAppPinInput(() => { unlockedByBio = true; Swal.close(); });
         if (unlockedByBio) {
-          if (hasPinDataKey()) { await markBiometricUnlocked(); break; }
+          if (hasPinDataKey() && (!hasPinBoundSession() || hasPinSessionKey())) { await markBiometricUnlocked(); break; }
           await Swal.fire({
             icon: 'info',
             title: t('pin.required_once'),
@@ -1131,7 +1485,12 @@
         if (res.isDenied) { if (typeof root.logout === 'function') root.logout(); return false; }
         const pin = String(res.value || '').trim();
         if (await verifyPinMatches(pin, savedHash)) {
+          // PIN benar: simpan di memori sekali (dipakai rewrap DEK saat
+          // PIN diubah + pemulihan sesi terikat di boot) lalu buka DEK
+          // dan ikat sesi ke PIN (migrasi pengguna lama: bind pertama).
+          lastVerifiedPin = pin;
           await ensurePinDataKeyAfterUnlock(pin);
+          await unlockPinSession(pin);
           await markPinUnlocked();
           break;
         }
@@ -1244,6 +1603,9 @@
   function lockForIdle() {
     try { sessionStorage.removeItem('mk_pin_unlocked'); } catch (_) { /* ignore */ }
     clearPinDataKey();
+    // v3.20.30 (A1): begitu terkunci, dorong snapshot termask supaya
+    // saldo lama tidak terus tampil di widget layar utama.
+    pushWidgetSnapshotAfterPinChange();
     verifyAppPinIfEnabled();
   }
 
@@ -1286,9 +1648,13 @@
 
   async function saveInitialAppPin(pin) {
     if (localStorage.getItem('mk_app_pin_hash') || checkPinPolicy(pin) !== '') return false;
+    // v3.20.30 (B1): ikat sesi dulu — bila gagal, PIN tidak jadi
+    // dibuat (fail-closed, seperti applyAccountSettingsUpdate).
+    if ((await bindCurrentSessionToPin(String(pin))) === 'failed') return false;
     localStorage.setItem('mk_app_pin_hash', await hashPin(String(pin)));
     try { await createPinDataKey(String(pin)); } catch (_) { /* tanpa DEK, data lokal tidak akan tersimpan terenkripsi */ }
     await markPinUnlocked();
+    pushWidgetSnapshotAfterPinChange();
     return true;
   }
 
@@ -1314,6 +1680,20 @@
     rewrapPinDataKey,
     ensurePinDataKeyAfterUnlock,
     migratePinDataKeyWrapIterations
+  };
+  // v3.20.30 (B1) — test/diagnostic surface: siklus hidup sesi
+  // terikat PIN (dipakai tests/pin-session-binding.test.js).
+  // `clearPinSessionKey` dipakai logout (web/supabase-auth.js).
+  root.__mkFeat.clearPinSessionKey = clearPinSessionKey;
+  root.__mkFeat.pinSession = {
+    hasPinBoundSession,
+    bindCurrentSessionToPin,
+    unlockPinSession,
+    restorePinBoundSession,
+    unbindSessionFromPin,
+    clearPinSessionBinding,
+    clearPinSessionKey,
+    hasPinSessionKey
   };
   // T2: state cooldown (IndexedDB) untuk tes / diagnostik.
   root.__mkFeat.pinLock = {

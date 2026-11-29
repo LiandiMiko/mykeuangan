@@ -53,6 +53,10 @@
     'mk_app_pin_salt',
     'mk_pin_data_key_wrap',
     'mk_pin_lock_state_v1',
+    // v3.20.30 (B1): flag ikatan sesi-PIN ikut terhapus saat logout
+    // (envelope-nya sendiri terhapus oleh sapuan pola kunci token
+    // GoTrue di bawah, karena envelope menempati kunci itu).
+    'mk_session_pin_bound',
     'mk_cached_profile_v1',
     'mk_offline_tx_queue_v1',
     'mk_ai_analysis_cache_v1',
@@ -725,6 +729,11 @@
       const feat = window.__mkFeat || {};
       if (typeof feat.clearPinDataKey === 'function') await feat.clearPinDataKey();
     } catch (_) { /* ignore */ }
+    // v3.20.30 (B1): KEK sesi di memori ikut dihapus saat logout.
+    try {
+      const feat = window.__mkFeat || {};
+      if (typeof feat.clearPinSessionKey === 'function') feat.clearPinSessionKey();
+    } catch (_) { /* ignore */ }
     if ('indexedDB' in window) {
       try {
         await new Promise((resolve) => {
@@ -756,6 +765,30 @@
       });
     }
     const start = async () => {
+      const feat = window.__mkFeat || {};
+      // v3.20.30 (B1): sesi terikat PIN tidak bisa dibaca dari storage
+      // sebelum PIN dimasukkan (adapter mengembalikan null) — jadi
+      // getSession() di bawah akan kosong walau pengguna sebenarnya
+      // masih login. Dahulukan prompt PIN bila ada envelope sesi
+      // terikat + hash PIN; pemulihan sesi lewat setSession().
+      // Hash hilang + envelope ada = pemulihan lewat password: alur
+      // normal di bawah (showLogin) yang menanganinya.
+      try {
+        if (typeof feat.hasPinBoundSession === 'function' && feat.hasPinBoundSession()
+          && typeof feat.restorePinBoundSession === 'function'
+          && typeof feat.verifyAppPinIfEnabled === 'function'
+          && localStorage.getItem('mk_app_pin_hash')) {
+          const unlocked = await feat.verifyAppPinIfEnabled();
+          if (unlocked) {
+            const restored = await feat.restorePinBoundSession();
+            if (restored && restored.session) { finishLogin(restored.session); return; }
+            // Gagal pulih (mis. token kedaluwarsa + offline): jatuh ke
+            // layar login — pengguna masuk dengan password akun.
+          }
+          showLogin();
+          return;
+        }
+      } catch (_) { /* abaikan: lanjut ke alur normal di bawah */ }
       const { data } = await sb.auth.getSession();
       if (data && data.session) finishLogin(data.session); else showLogin();
     };
