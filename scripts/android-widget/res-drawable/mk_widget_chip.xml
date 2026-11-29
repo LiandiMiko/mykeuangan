@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- FASE B — chip tombol "＋ Catat": emerald-600 (#059669) bentuk pil. -->
+<!-- FASE B — chip tombol "＋ Catat": emerald-700 (#047857) bentuk pil.
+     v3.20.30 (A2): #059669 -> #047857 — putih di atasnya 5,48:1 (lolos
+     WCAG AA 4,5:1; sebelumnya 3,77:1, gagal). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
-    <solid android:color="#059669" />
+    <solid android:color="#047857" />
     <corners android:radius="999dp" />
 </shape>

@@ -266,6 +266,28 @@
     );
   }
 
+  // v3.20.30 (B1) — KEK SESI: turunan PIN yang sama kuatnya dengan KEK
+  // data (PBKDF2 600.000, SHA-256) tapi domain BERBEDA
+  // (`mk-session-key:` vs `mk-data-key:`), supaya kunci yang
+  // mengenkripsi token sesi Supabase tidak pernah sama dengan kunci
+  // yang mengenkripsi data lokal / kunci Gemini, walau PIN-nya sama.
+  // Dipakai storage adapter Supabase (web/supabase-core.js) lewat
+  // `__mkSb.setPinSessionKey`, dan pengikat sesi di
+  // web/ui-feat-account.js. KEK sesi hanya di memori; salt-nya
+  // tersimpan di dalam envelope sesi (`mk-pin-session-v1:`).
+  async function derivePinSessionKek(pin, saltBytes, iterations) {
+    const subtle = pinCryptoSubtle();
+    const iters = Number(iterations) > 0 ? Math.floor(Number(iterations)) : PIN_KEK_PBKDF2_ITERATIONS;
+    const keyMat = await subtle.importKey('raw', new TextEncoder().encode('mk-session-key:' + String(pin || '')), 'PBKDF2', false, ['deriveKey']);
+    return subtle.deriveKey(
+      { name: 'PBKDF2', salt: saltBytes, iterations: iters, hash: 'SHA-256' },
+      keyMat,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+  }
+
   async function wrapPinDataKey(dek, pin) {
     const salt = pinCryptoRandomBytes(16);
     const iv = pinCryptoRandomBytes(12);
@@ -317,15 +339,25 @@
   const pinCrypto = {
     bytesToB64: pinCryptoBytesToB64,
     b64ToBytes: pinCryptoB64ToBytes,
+    randomBytes: pinCryptoRandomBytes,
     derivePinKek,
+    // v3.20.30 (B1): KEK sesi terpisah domain (lihat derivePinSessionKek).
+    derivePinSessionKek,
     wrapPinDataKey,
     unwrapPinDataKey,
     encryptWithDek: encryptWithPinDek,
     decryptWithDek: decryptWithPinDek,
+    // v3.20.30 (B1): alias generik — encryptWithPinDek/decryptWithPinDek
+    // menerima CryptoKey apa pun; alias ini dipakai pengikat sesi supaya
+    // nama tidak menyesatkan (kuncinya KEK sesi, bukan DEK).
+    encryptWithKey: encryptWithPinDek,
+    decryptWithKey: decryptWithPinDek,
     // Gelombang 7b: target iterasi KEK (dipakai migrasi wrap di
     // ui-feat-account.js); wrap baru selalu memakai angka ini.
     KEK_ITERATIONS: PIN_KEK_PBKDF2_ITERATIONS,
-    KEK_LEGACY_ITERATIONS: PIN_KEK_PBKDF2_LEGACY_ITERATIONS
+    KEK_LEGACY_ITERATIONS: PIN_KEK_PBKDF2_LEGACY_ITERATIONS,
+    // v3.20.30 (B1): target iterasi KEK sesi (sama dengan KEK data).
+    SESSION_KEK_ITERATIONS: PIN_KEK_PBKDF2_ITERATIONS
   };
 
   // DEK tinggal di memori di ui-feat-account.js; file ini hanya mengaksesnya

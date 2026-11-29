@@ -129,7 +129,16 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
         int runwayColor = Color.parseColor("#cbd5e1");
 
         if (snap != null) {
-            if (snap.has("saldo") && !snap.isNull("saldo")) {
+            // v3.20.30 (A1): snapshot termask (aplikasi terkunci PIN /
+            // nominal disembunyikan / saklar saldo widget mati) TIDAK
+            // BOLEH menampilkan angka — saldo + safeDaily harian
+            // diganti "••••". Status runway + sisa hari tetap tampil
+            // (bukan nominal). Snapshot v1 lama tanpa field `masked`
+            // diperlakukan seperti dulu (tidak termask).
+            boolean masked = snap.optBoolean("masked", false);
+            if (masked) {
+                saldoText = "Saldo \u2022\u2022\u2022\u2022";
+            } else if (snap.has("saldo") && !snap.isNull("saldo")) {
                 saldoText = "Saldo " + formatWidgetAmount(snap.optLong("saldo", 0));
             }
             JSONObject rw = snap.optJSONObject("runway");
@@ -145,8 +154,11 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
                 } else {
                     runwayColor = Color.parseColor("#34d399");
                 }
+                String safeDailyText = (masked || rw.isNull("safeDaily"))
+                        ? "\u2022\u2022\u2022\u2022"
+                        : formatWidgetAmount(rw.optLong("safeDaily", 0));
                 runwayText = "Runway: " + label + " "
-                        + formatWidgetAmount(rw.optLong("safeDaily", 0)) + "/hari \u00b7 "
+                        + safeDailyText + "/hari \u00b7 "
                         + rw.optInt("daysLeft", 0) + " hari lagi";
             }
             updatedText = formatUpdatedLabel(snap.optLong("updatedAt", 0));
