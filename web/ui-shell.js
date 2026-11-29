@@ -366,11 +366,52 @@
     }
   }
 
+  /* Tema Pixel v3 — CRT TOTAL: boot screen power-on tiap buka
+    aplikasi. Hanya bila tema Pixel aktif dan pengguna tidak meminta
+    reduced motion (bila reduce, tidak ada overlay sama sekali — tanpa
+    kedip, tanpa ketukan ekstra). Overlay dekoratif (aria-hidden,
+    dibuat dengan createElement — tanpa inline script/style, tanpa
+    mengubah DOM yang ada): judul MYKEUGUECH + "▶ PRESS START", lalu
+    menghapus dirinya sendiri sesudah ≤ 1,1 detik. Ketukan di overlay
+    atau tombol apa pun menutupnya lebih cepat. Tidak menambah ketukan
+    login: overlay berada di bawah Swal (z-1060) dan sesudah hilang
+    tombol login tetap 1 ketukan seperti biasa; bila prompt PIN sudah
+    muncul lebih dulu, prompt itu tetap di atas boot (z-1060). */
+  const PX_BOOT_MS = 1100;
+  function showPixelBootScreen() {
+    if (typeof document === 'undefined' || !document.body) return;
+    if (!document.documentElement.classList.contains('theme-pixel')) return;
+    if (typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (document.getElementById('mkPxBootOverlay')) return;
+    const ov = document.createElement('div');
+    ov.id = 'mkPxBootOverlay';
+    ov.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('p');
+    title.className = 'mk-px-boot-title';
+    title.textContent = 'MYKEUGUECH';
+    const start = document.createElement('p');
+    start.className = 'mk-px-boot-start';
+    start.textContent = '▶ PRESS START';
+    ov.appendChild(title);
+    ov.appendChild(start);
+    let done = false;
+    const dismiss = () => {
+      if (done) return;
+      done = true;
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+    ov.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', dismiss, { once: true });
+    setTimeout(dismiss, PX_BOOT_MS);
+    document.body.appendChild(ov);
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     if (localStorage.getItem('mode') === 'dark') {
       document.documentElement.classList.add('dark');
     }
     setTheme(localStorage.getItem('theme') || '');
+    showPixelBootScreen();
 
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');
