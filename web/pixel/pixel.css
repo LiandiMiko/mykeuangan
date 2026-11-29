@@ -17,3 +17,32 @@
   font-display: swap;
   src: url('./press-start-2p-latin-400-normal.woff2') format('woff2');
 }
+
+/* Tema Pixel v2 — VT323 (https://fonts.google.com/specimen/VT323),
+   font terminal CRT oleh The VT323 Project Authors (Peter Hull,
+   peter.hull@oikoi.com), dilisensikan di bawah SIL Open Font License
+   1.1 (teks lisensi lengkap: OFL-VT323.txt di folder ini; Reserved
+   Font Name "VT323"). File woff2 subset latin (17.668 byte) dari
+   @fontsource/vt323@5.2.5:
+   https://cdn.jsdelivr.net/npm/@fontsource/vt323@5.2.5/files/vt323-latin-400-normal.woff2
+   sha256: dc6a870a116251f87186b5a787702fc7bf6939f2126f66ca82e0a7142a6ba9f6
+   unicode-range subset latin: U+0000-00FF, U+0131, U+0152-0153,
+   U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+   U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF,
+   U+FFFD — mencakup Bahasa Indonesia (alfabet Latin standar) + "Rp".
+   Dipakai v2 sebagai font BADAN TEKS tema Pixel (bukan judul — judul
+   tetap Press Start 2P). VT323 adalah monospace ramping (lebar glif
+   ~0,5em) dengan x-height besar: terbaca mulai ~13px, nyaman di
+   15–17px. Karena itu aturan Pixel di src/styles.html menaikkan
+   .text-xs (12px) → 15px dan .text-sm (14px) → 16px HANYA di tema
+   Pixel (via :where, spesifisitas rendah, supaya kunci yang sudah ada
+   — h3 12px, angka hero, badge 11px — tidak tergeser), dan sel
+   kalender memakai VT323 13px supaya "12,5rb" tetap muat di tile 42px.
+   Lazy seperti Press Start 2P: hanya diunduh saat tema Pixel aktif. */
+@font-face {
+  font-family: 'VT323';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./vt323-latin-400-normal.woff2') format('woff2');
+}

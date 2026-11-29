@@ -193,6 +193,19 @@
     --mk-surface-elevated: #fbfdf3;
     --mk-outline-subtle: rgba(15, 56, 15, 0.16);
     --mk-card-shadow: 4px 4px 0 rgba(15, 56, 15, 0.25);
+    /* Tema Pixel v2 — token dekorasi (dipakai semua aturan v2 di bawah;
+      pasangan gelapnya ada di blok .dark.theme-pixel). --px-ink adalah
+      hijau paling gelap (#0f380f, batas/bingkai terang) dan hijau paling
+      terang (#9bbc0f) di gelap — keduanya lolos AA di atas kertasnya
+      masing-masing (#0f380f di #f6f8ea ~13:1; #9bbc0f di #121a10 8,12:1). */
+    --px-ink: #0f380f;
+    --px-paper: #f6f8ea;
+    --px-border: rgba(15, 56, 15, 0.35);
+    --px-shadow: 4px 4px 0 rgba(15, 56, 15, 0.28);
+    --px-shadow-sm: 2px 2px 0 rgba(15, 56, 15, 0.28);
+    --px-dither: rgba(15, 56, 15, 0.05);
+    --px-scan: rgba(15, 56, 15, 0.045);
+    --px-glow: rgba(155, 188, 15, 0);
   }
 
   .dark.theme-pixel,
@@ -204,6 +217,16 @@
     --mk-surface-elevated: #182412;
     --mk-outline-subtle: rgba(155, 188, 15, 0.2);
     --mk-card-shadow: 4px 4px 0 rgba(0, 0, 0, 0.55);
+    /* DMG backlight: batas hijau menyala, bayangan hitam pekat, dan
+      --px-glow memberi halo hijau redup di hero gelap. */
+    --px-ink: #9bbc0f;
+    --px-paper: #121a10;
+    --px-border: rgba(155, 188, 15, 0.35);
+    --px-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6);
+    --px-shadow-sm: 2px 2px 0 rgba(0, 0, 0, 0.6);
+    --px-dither: rgba(155, 188, 15, 0.07);
+    --px-scan: rgba(155, 188, 15, 0.05);
+    --px-glow: rgba(155, 188, 15, 0.28);
   }
 
   html,
@@ -668,6 +691,1126 @@
   .dark .theme-pixel .swal2-popup {
     border-color: #9bbc0f !important;
     box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6) !important;
+  }
+
+  /* ================= TEMA PIXEL v2 — ROMBAK TOTAL =================
+    Prinsip v2 (lanjutan v1): SEMUA aturan di bawah .theme-pixel /
+    .dark.theme-pixel — 5 tema lain tidak tersentuh, DOM tidak berubah,
+    tidak ada inline script/style baru, tidak ada font CDN (VT323
+    self-hosted, lazy, OFL — lihat web/pixel/pixel.css).
+    Arsitektur: judul + angka display = Press Start 2P (v1); badan teks
+    = VT323 (v2, monospace ramping ~0,5em, x-height besar) dengan ukuran
+    dinaikkan (12px→15px, 14px→16px) supaya tetap terbaca; warna teks
+    memakai slate yang sudah ada (kontras AA dipertahankan — lihat
+    tests/tema-pixel.test.js butir 5 + catatan kontras v2).
+    clip-path "sudut stepped" HANYA dipakai pada elemen dekoratif tanpa
+    bayangan/focus ring (blob hero, label pil) — di tombol/kartu yang
+    punya hard shadow + focus ring, sudut siku (border-radius: 0) yang
+    dipakai, sesuai alasan v1 (clip-path memotong bayangan + focus ring).
+    Chart.js: warna seri memakai --color-brand (otomatis #306230 di
+    Pixel terang+gelap) + legenda dikotakkan via CSS di bawah; isi canvas
+    tidak bisa diwarnai ulang lewat CSS — lihat catatan di v2.5. */
+
+  /* ---- v2.1 Tipografi badan: VT323 ----
+    Wadah-wadah utama mewariskan VT323 ke semua teks (input/select/
+    textarea ikut karena preflight Tailwind: font-family: inherit).
+    Ikon Phosphor (.ph) TIDAK ikut — font-family-nya diatur langsung
+    oleh CSS Phosphor, jadi ikon tetap tampil. Judul (h2/h3) dan tombol
+    utama tetap Press Start 2P lewat aturan v1 di atas. */
+  .theme-pixel #mainContent,
+  .theme-pixel #sidebar,
+  .theme-pixel #mobileBottomNav,
+  .theme-pixel #mkPinLockOverlay,
+  .theme-pixel #mkCommandPalette,
+  .theme-pixel .mk-toast {
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* VT323 terbaca mulai ~13px dan nyaman di 15–17px — karena itu
+    .text-xs (12px) naik ke 15px dan .text-sm (14px) ke 16px, HANYA di
+    tema Pixel. Spesifisitas (0,2,0): kunci ber-ID (angka hero/KPI) dan
+    penegasan ulang di bawah tetap menang. */
+  .theme-pixel .text-xs {
+    font-size: 15px;
+    line-height: 1.4;
+  }
+
+  .theme-pixel .text-sm {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+
+  /* Penegasan ulang ukuran yang terkunci v1 (harus sesudah bump):
+    h3 kartu tetap 12px Press Start 2P (U34 — judul terpanjang
+    "Tagihan & Transaksi Rutin" tetap muat); label sidebar 12px;
+    label hero 11px (KEKAYAAN BERSIH 15 karakter muat di 360px);
+    badge versi navigasi 12px. */
+  .theme-pixel h3.text-sm,
+  .theme-pixel h3.text-xs {
+    font-size: 12px;
+  }
+
+  .theme-pixel #sidebar .uppercase {
+    font-size: 12px;
+  }
+
+  .theme-pixel #view-dashboard .uppercase {
+    font-size: 11px;
+  }
+
+  .theme-pixel #navUpdatesVersion {
+    font-size: 12px;
+  }
+
+  /* Tombol utama (Press Start 2P, aturan v1) dikunci 11px + border
+    chunky + bayangan keras — 11px PS2P muat untuk label terpanjang
+    ("Simpan Transaksi" 17 karakter ≈ 187px) di tombol full-width. */
+  .theme-pixel button[class~="bg-brand"],
+  .theme-pixel button[class~="brand-gradient"] {
+    font-size: 11px;
+    line-height: 1.6;
+    border: 2px solid var(--px-ink);
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  /* Keycap "Ctrl K" di header: Press Start 2P mungil. */
+  .theme-pixel #appHeader kbd {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 8px;
+  }
+
+  /* ---- v2.2 Konsol: bezel layar + dither + scanlines + focus 8-bit ----
+    Bezel: bingkai 4px di sekeliling view utama (#mainContent > div
+    adalah pembungkus konten; header/sidebar di luarnya). Dither:
+    pola titik 8px di latar konten + sidebar + header. Scanlines:
+    overlay fixed di seluruh viewport (z 95: di atas konten/sidebar/
+    layar kunci, di bawah loader z-100 dan modal Swal z-1060),
+    pointer-events: none, alpha rendah — tidak mengganggu baca. */
+  .theme-pixel #mainContent {
+    background-image: radial-gradient(var(--px-dither) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+  }
+
+  .theme-pixel #mainContent > div {
+    border: 4px solid var(--px-ink);
+  }
+
+  html.theme-pixel::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(0deg, var(--px-scan) 0 1px, transparent 1px 3px);
+  }
+
+  /* Focus ring 8-bit: outline tebal + cincin ganda (kertas lalu tinta)
+    — terlihat jelas di terang maupun gelap (DMG backlight). */
+  .theme-pixel :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 3px solid var(--px-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--px-paper), 0 0 0 4px var(--px-ink);
+  }
+
+  @keyframes mk-px-blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+
+  @keyframes mk-px-led {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  @keyframes mk-px-pop {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes mk-px-sheet {
+    from { opacity: 0.4; transform: translateY(28px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Kursor "▶" berkedip di sapaan dashboard (judul "Ringkasan"). */
+  .theme-pixel #dashTitle::after {
+    content: " ▶";
+    font-size: 10px;
+    color: var(--px-ink);
+  }
+
+  /* Motion 8-bit — SEMUA animasi Pixel hanya bila pengguna tidak
+    meminta reduced motion; transisi memakai steps() (chunky, bukan
+    halus). Bila prefers-reduced-motion aktif, animasi dimatikan di
+    blok reduce di akhir bagian v2.6 (kursor/LED tetap tampil statis). */
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-pixel #dashTitle::after {
+      animation: mk-px-blink 1.1s steps(1, end) infinite;
+    }
+
+    .theme-pixel #mkPinLockOverlay::after {
+      animation: mk-px-blink 1.1s steps(1, end) infinite;
+    }
+
+    .theme-pixel #sidebar .brand-gradient::after,
+    .theme-pixel #mkPinLockOverlay .brand-gradient::after {
+      animation: mk-px-led 1.8s steps(2, end) infinite;
+    }
+
+    .theme-pixel button:not(:disabled),
+    .theme-pixel a[href],
+    .theme-pixel summary {
+      transition-timing-function: steps(4, end);
+      transition-duration: 120ms;
+    }
+  }
+
+  /* ---- v2.3 Header + sidebar D-pad + bottom nav tombol A/B ----
+    Sidebar: kertas + dither + garis kanan 3px; strip "● POWER" di
+    atas (flex item pertama sidebar — dekoratif, tidak menutup konten);
+    LED merah di tile logo; tiap item nav mendapat tanda "+" (D-pad,
+    redup) dan item aktif mendapat kursor "▶". */
+  .theme-pixel #sidebar {
+    background-color: var(--px-paper);
+    background-image: radial-gradient(var(--px-dither) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+    border-right: 3px solid var(--px-ink);
+  }
+
+  .theme-pixel #sidebar::before {
+    content: "● POWER — MYKEUGUECH";
+    display: block;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 8px;
+    line-height: 1.6;
+    letter-spacing: 0.05em;
+    text-align: center;
+    color: #9bbc0f;
+    background: #0f380f;
+    padding: 7px 12px;
+  }
+
+  .theme-pixel #sidebar .brand-gradient {
+    position: relative;
+  }
+
+  .theme-pixel #sidebar .brand-gradient::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #ef4444;
+    border: 2px solid #0f380f;
+    box-shadow: 0 0 7px rgba(239, 68, 68, 0.9);
+  }
+
+  .theme-pixel #sidebar .rounded-full {
+    border-radius: 0;
+  }
+
+  .theme-pixel .nav-btn::before {
+    content: "+";
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    line-height: 1;
+    color: var(--px-ink);
+    opacity: 0.45;
+    flex-shrink: 0;
+  }
+
+  .theme-pixel .active-nav::before {
+    content: "▶";
+    opacity: 1;
+  }
+
+  .theme-pixel .nav-btn {
+    border: 2px solid transparent;
+  }
+
+  .theme-pixel .active-nav {
+    border: 2px solid var(--px-ink);
+  }
+
+  /* Kartu pengguna di bawah sidebar: border + bayangan keras. */
+  .theme-pixel #sidebar div.bg-slate-50 {
+    border-width: 2px;
+    border-color: var(--px-border);
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  /* Header: kertas + dither + garis bawah 3px (tanpa blur — blur
+    anti-pixel); semua pill/tombol bulat jadi kotak. */
+  .theme-pixel #appHeader {
+    background-color: var(--px-paper);
+    background-image: radial-gradient(var(--px-dither) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+    border-bottom: 3px solid var(--px-ink);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .theme-pixel #appHeader .rounded-full,
+  .theme-pixel #appHeader .rounded-xl {
+    border-radius: 0;
+  }
+
+  .theme-pixel #appHeader input {
+    border: 2px solid var(--px-ink);
+  }
+
+  /* Bottom nav: kertas + dither + garis atas 3px; slot ikon aktif
+    berkotak + bayangan keras; FAB jadi tombol A bulat. */
+  .theme-pixel #mobileBottomNav {
+    background-color: var(--px-paper);
+    background-image: radial-gradient(var(--px-dither) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+    border-top: 3px solid var(--px-ink);
+  }
+
+  .theme-pixel #mobileBottomNav .mobile-nav-icon {
+    border-radius: 0;
+  }
+
+  .theme-pixel .mobile-nav-active .mobile-nav-icon {
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  .theme-pixel #mobileFabBtn {
+    position: relative;
+    border-radius: 50%;
+    border: 3px solid #0f380f;
+    box-shadow: 3px 3px 0 rgba(15, 56, 15, 0.5);
+  }
+
+  .dark.theme-pixel #mobileFabBtn,
+  .dark .theme-pixel #mobileFabBtn {
+    border-color: #9bbc0f;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.6);
+  }
+
+  /* ---- v2.4 Hero: layar konsol + tombol Start/Select + A/B ----
+    Hero = layar konsol: border 4px + cincin kertas + (gelap) halo
+    backlight hijau. Blob dekoratif jadi oktagon berundak (clip-path
+    hanya di sini — elemen murni dekoratif, tanpa bayangan/focus).
+    Dua tombol aksi jadi pil Start/Select dengan lencana A/B. */
+  .theme-pixel #view-dashboard > div.brand-gradient {
+    border: 4px solid var(--px-ink);
+    box-shadow: var(--px-shadow), 0 0 0 2px var(--px-paper), 0 0 24px var(--px-glow);
+    padding: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .theme-pixel #view-dashboard > div.brand-gradient {
+      padding: 1.75rem;
+    }
+  }
+
+  .theme-pixel #view-dashboard > div.brand-gradient > div.pointer-events-none {
+    clip-path: polygon(25% 0, 75% 0, 100% 25%, 100% 75%, 75% 100%, 25% 100%, 0 75%, 0 25%);
+  }
+
+  .theme-pixel #view-dashboard > div.brand-gradient .rounded-full {
+    border-radius: 0;
+  }
+
+  .theme-pixel #view-dashboard > div.brand-gradient [data-action="openForm"] {
+    border-radius: 9999px;
+    border: 3px solid var(--px-ink);
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  .theme-pixel #view-dashboard > div.brand-gradient [data-action="openForm"]::after {
+    content: "A";
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #9bbc0f;
+    color: #0f380f;
+    border: 2px solid #0f380f;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 9px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+
+  .theme-pixel #view-dashboard > div.brand-gradient [data-action="openForm"][data-args='["Pengeluaran"]']::after {
+    content: "B";
+  }
+
+  /* Perbaikan 8a — angka hero TIDAK boleh terpotong (360px).
+    Press Start 2P selebar ~1em/karakter; v1 (1,35rem + padding hero
+    20px + tombol mata 40px) memotong "Rp 1.234.567" (12 karakter).
+    v2: angka 1rem (<400px: 16 karakter "Rp 1.234.567.890" = 256px
+    muat di ruang 256px), 1,15rem (400–639px), 1,9rem (≥640px);
+    padding hero 16px + tombol mata 36px. Nilai penuh tetap ada di
+    title (setText mengisi el.title) sebagai pengaman. */
+  .theme-pixel #dash-total-aset {
+    font-size: 1rem;
+  }
+
+  @media (min-width: 400px) {
+    .theme-pixel #dash-total-aset {
+      font-size: 1.15rem;
+    }
+  }
+
+  @media (min-width: 640px) {
+    .theme-pixel #dash-total-aset {
+      font-size: 1.9rem;
+    }
+  }
+
+  .theme-pixel #heroHideNominalBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Perbaikan 8a — judul "Ringkasan" vs pil bulan (360px): judul
+    15px di ≤399px + baris header boleh membungkus (pil jatuh ke
+    baris kedua, bukan menabrak judul). */
+  @media (max-width: 399px) {
+    .theme-pixel #view-dashboard > div:first-child {
+      flex-wrap: wrap;
+    }
+
+    .theme-pixel #dashTitle {
+      font-size: 15px;
+    }
+  }
+
+  /* Strip KPI hero (Uang Aktif / Masuk / Keluar) jadi daftar 1 kolom
+    di <640px: angka PS2P 12px ("+Rp 1.234.567" = 156px) tidak muat di
+    sel setengah lebar (~117px isi) dan terpotong v1 — satu kolom penuh
+    (292px) memuatnya. Reset col-span-2 sel pertama supaya tidak
+    memaksa kolom kedua. Di ≥640px tetap 3 kolom seperti semula. */
+  @media (max-width: 639px) {
+    .theme-pixel #view-dashboard .mk-hero-strip {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .theme-pixel #view-dashboard .mk-hero-strip > div {
+      grid-column: auto;
+    }
+  }
+
+  /* Pil bulan di header: sudut stepped (clip-path di span non-fokus,
+    tanpa bayangan) + border chunky. */
+  .theme-pixel .chartMonthLabel {
+    border: 2px solid var(--px-ink);
+    clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+  }
+
+  /* ---- v2.5 Dashboard jadi game HUD ----
+    Runway = HP bar: garis segmen di atas strip (warna = status:
+    hijau penuh bila aman, currentColor = tone rose/amber bila
+    defisit/waspada) + tab "HP"; badge "Aman: …/hari" jadi angka
+    display PS2P 10px. Budget = XP bar: garis segmen + tab "XP" +
+    track progress ber-tick (lihat [role="progressbar"] di bawah). */
+  .theme-pixel #cashflowRunwayStrip > div {
+    position: relative;
+  }
+
+  .theme-pixel #cashflowRunwayStrip > div::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 14px;
+    height: 8px;
+    background-image: repeating-linear-gradient(90deg, currentColor 0 10px, transparent 10px 14px);
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .theme-pixel #cashflowRunwayStrip > div.mk-card-surface::before {
+    color: #306230;
+  }
+
+  .dark.theme-pixel #cashflowRunwayStrip > div.mk-card-surface::before,
+  .dark .theme-pixel #cashflowRunwayStrip > div.mk-card-surface::before {
+    color: #9bbc0f;
+  }
+
+  .theme-pixel #cashflowRunwayStrip > div::after {
+    content: "HP";
+    position: absolute;
+    top: -8px;
+    right: 10px;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 9px;
+    line-height: 1;
+    padding: 3px 5px;
+    background: var(--px-paper);
+    color: var(--px-ink);
+    border: 2px solid var(--px-ink);
+  }
+
+  .theme-pixel #cashflowRunwayStrip .rounded-full {
+    border-radius: 0;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    line-height: 1.6;
+  }
+
+  .theme-pixel #budgetStrip > button {
+    position: relative;
+  }
+
+  .theme-pixel #budgetStrip > button::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 14px;
+    right: 14px;
+    height: 8px;
+    background-image: repeating-linear-gradient(90deg, var(--px-ink) 0 10px, transparent 10px 14px);
+    opacity: 0.5;
+    pointer-events: none;
+  }
+
+  .theme-pixel #budgetStrip > button::after {
+    content: "XP";
+    position: absolute;
+    top: -8px;
+    right: 10px;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 9px;
+    line-height: 1;
+    padding: 3px 5px;
+    background: var(--px-paper);
+    color: var(--px-ink);
+    border: 2px solid var(--px-ink);
+  }
+
+  /* XP bar generik (strip budget + progressbar lain): track 12px,
+    border tinta, kotak, tick segmen tiap 12px di sisa yang belum
+    terisi; isi (fill) kotak. Warna isi tetap semantik (hijau/amber/
+    rose dari info.status) — tidak ditimpa. */
+  .theme-pixel [role="progressbar"] {
+    height: 12px;
+    border-radius: 0;
+    border: 2px solid var(--px-ink);
+    background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(15, 56, 15, 0.25) 10px 12px);
+  }
+
+  .dark.theme-pixel [role="progressbar"],
+  .dark .theme-pixel [role="progressbar"] {
+    background-image: repeating-linear-gradient(90deg, transparent 0 10px, rgba(155, 188, 15, 0.3) 10px 12px);
+  }
+
+  .theme-pixel [role="progressbar"] > span {
+    border-radius: 0;
+  }
+
+  /* Perbaikan 8b — baris dompet bank non-utama: nama 0px + saldo
+    menabrak ikon di 360px bila saldo ≥ ~Rp1jt (baris terlalu sesak:
+    ikon 40 + "Jadikan Utama" ~110 + edit 44 + saldo PS2P ~132 di
+    ruang ~304px). v2 menumpuk isi tombol rincian: baris 1 = ikon +
+    nama (lebar penuh, nama tidak lagi 0px), baris 2 = saldo rata
+    kanan PS2P 11px (tidak pernah bersebelahan dengan ikon). Tombol
+    "Jadikan Utama" + edit tetap di kanan baris, 1 ketukan, ≥44px. */
+  .theme-pixel #wallet-panel button[data-wallet-detail] {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 2px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .theme-pixel #wallet-panel button[data-wallet-detail] > span:first-child {
+    width: 100%;
+  }
+
+  .theme-pixel #wallet-panel button[data-wallet-detail] > span:last-child {
+    align-self: flex-end;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    line-height: 1.5;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Baris bank non-utama (tombol "Jadikan Utama" + edit ikut di baris
+    yang sama) masih terlalu sesak meski sudah ditumpuk: tombol rincian
+    hanya ~109px sementara saldo PS2P 11px butuh ~143px, sehingga saldo
+    meluber ke kiri dan terpotong ("P 1.174.567"). v2 membungkus baris
+    ini: tombol rincian selebar kartu di baris 1, "Jadikan Utama" +
+    edit pindah ke baris 2 rata kanan. Hanya baris yang punya tombol
+    "Jadikan Utama" yang membungkus (selektif via :has). */
+  .theme-pixel #wallet-panel > div:has(> button[aria-label^="Jadikan"]) {
+    flex-wrap: wrap;
+  }
+
+  .theme-pixel #wallet-panel > div:has(> button[aria-label^="Jadikan"]) > button[data-wallet-detail] {
+    flex: 1 1 100%;
+  }
+
+  .theme-pixel #wallet-panel > div:has(> button[aria-label^="Jadikan"]) > button[aria-label^="Jadikan"] {
+    margin-left: auto;
+  }
+
+  /* Slot inventory dompet: ikon jadi slot berkotak + rel kiri tinta;
+    badge "Dompet Utama"/tombol "Jadikan Utama"/edit berkotak. */
+  .theme-pixel #wallet-panel > div {
+    border-color: var(--px-border);
+    box-shadow: inset 4px 0 0 var(--px-ink);
+  }
+
+  .theme-pixel #wallet-panel .w-10.h-10 {
+    border: 2px solid var(--px-ink);
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  .theme-pixel #wallet-panel .rounded-full,
+  .theme-pixel #wallet-panel .rounded-xl {
+    border-radius: 0;
+  }
+
+  /* Transaksi = entri quest log / dialog box: border 3px tinta,
+    kertas, bayangan keras, penanda "▶" di kiri; nama kategori +
+    nominal VT323 (bump v2.1). Baris kosong dikecualikan (punya
+    aturan "NO DATA" sendiri di bawah). */
+  .theme-pixel #dashRecentList > div:not(.py-8),
+  .theme-pixel #listViewIn > div:not(.py-8),
+  .theme-pixel #listViewOut > div:not(.py-8) {
+    border: 3px solid var(--px-ink);
+    background-color: var(--px-paper);
+    box-shadow: var(--px-shadow-sm);
+    border-radius: 0;
+  }
+
+  .theme-pixel #dashRecentList > div:not(.py-8)::before,
+  .theme-pixel #listViewIn > div:not(.py-8)::before,
+  .theme-pixel #listViewOut > div:not(.py-8)::before {
+    content: "▶";
+    font-size: 10px;
+    color: var(--px-ink);
+    align-self: center;
+    flex-shrink: 0;
+  }
+
+  .theme-pixel #dashRecentList .w-10.h-10,
+  .theme-pixel #listViewIn .w-10.h-10,
+  .theme-pixel #listViewOut .w-10.h-10 {
+    border: 2px solid var(--px-ink);
+  }
+
+  .theme-pixel #dashRecentList .rounded-xl,
+  .theme-pixel #listViewIn .rounded-xl,
+  .theme-pixel #listViewOut .rounded-xl {
+    border-radius: 0;
+  }
+
+  /* Empty state gaya "NO DATA" (maksud tetap jelas: pesan asli
+    "Belum ada transaksi…" tetap tampil di bawahnya) — widget
+    Transaksi Terakhir, Histori masuk/keluar, kartu Dompet kosong,
+    dan kartu tren tanpa data. */
+  .theme-pixel #dashRecentList > div.py-8::before,
+  .theme-pixel #listViewIn > div.py-8::before,
+  .theme-pixel #listViewOut > div.py-8::before,
+  .theme-pixel #wallet-panel > div.p-8::before {
+    content: "NO DATA";
+    display: block;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--px-ink);
+    margin-bottom: 8px;
+  }
+
+  .theme-pixel #dashTrendNoData::before {
+    content: "NO DATA — ";
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+  }
+
+  /* Kalender = tile peta: garis sel tinta, sel kosong berdither,
+    angka + jumlah VT323 13px ("12,5rb" = 6 karakter ≈ 39px muat di
+    isi tile 42px), lencana "hari ini" kotak. */
+  .theme-pixel #kalenderGrid > button,
+  .theme-pixel #kalenderGrid > div {
+    border-color: var(--px-border);
+  }
+
+  .theme-pixel #kalenderGrid > div {
+    background-image: radial-gradient(var(--px-dither) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+  }
+
+  .theme-pixel #kalenderGrid .text-xs {
+    font-size: 13px;
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.3;
+  }
+
+  .theme-pixel #kalenderGrid .rounded-full {
+    border-radius: 0;
+  }
+
+  /* Tren 6 siklus: titik legenda kotak + canvas pixelated. Warna
+    grafik Chart.js sendiri memakai --color-brand (otomatis #306230)
+    + hijau/merah semantik dari JS — tidak diubah via CSS karena isi
+    canvas tidak terjangkau stylesheet. */
+  .theme-pixel #dashTrendCard .rounded-full {
+    border-radius: 0;
+  }
+
+  .theme-pixel canvas {
+    image-rendering: pixelated;
+  }
+
+  /* Kartu "Mulai di sini": langkah jadi item menu (kotak + border),
+    lencana nomor kotak PS2P. */
+  .theme-pixel .start-step-badge {
+    border-radius: 0;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 9px;
+  }
+
+  .theme-pixel #startHereCard button[data-start-step] {
+    border-radius: 0;
+    border-width: 2px;
+  }
+
+  /* Banner tagihan rutin: kotak + border 3px (gradien amber tetap). */
+  .theme-pixel #recurringDueBanner > div {
+    border-radius: 0;
+    border-width: 3px;
+  }
+
+  /* Kartu umum: border tinta (bukan slate) — warna status (rose/
+    amber runway) tidak ditimpa karena aturan ini hanya menyentuh
+    .mk-card-surface. */
+  .theme-pixel .mk-card-surface {
+    border-color: var(--px-border);
+  }
+
+  /* Sudut siku penuh: v1 mengkotakkan rounded-2xl/3xl/[28px]; v2
+    melanjutkannya ke rounded-xl/lg (tile ikon, tombol, input, chip).
+    rounded-full (pill, badge, avatar) SENGAJA tetap bulat — kecuali
+    yang sudah dikotakkan eksplisit per-komponen di atas. */
+  .theme-pixel :is(.rounded-xl, .rounded-lg) {
+    border-radius: 0;
+  }
+
+  /* Header kartu di <640px (Dompet / Utang & Piutang / Transaksi
+    Terakhir): judul h3 Press Start 2P 12px terlalu lebar untuk 360px
+    ("Transaksi Terakhir" = 228px; "Utang & Piutang" = 180px) sehingga
+    judul terpotong ("Domp…", "Utang & P…") di v1. v2 membungkus baris
+    header: judul utuh di baris 1, tombol aksi ke baris 2 rata kanan
+    (margin-left auto) — aksi tetap 1 ketukan, target tidak berubah.
+    Baris judul kalender (p-3.5) punya cacat yang sama: "Kalender" +
+    tombol ‹ Hari Ini › di satu baris memotong judul ("Kalen…") dan
+    label bulan ("November 20…") — ikut dibungkus.
+    CATATAN MEKANIKA (ditemukan saat verifikasi): `flex-wrap: wrap`
+    SAJA tidak cukup — blok judul punya `min-w-0` sehingga flex
+    mengecilkan judul (judul terpotong) SEBELUM membungkus; wrap
+    baru terjadi bila item tidak bisa mengecil lagi. Maka blok judul
+    (anak pertama baris) dipaksa `flex: 1 1 100%` — baris 1 penuh
+    untuk judul, tombol aksi turun ke baris 2. Ini deterministik
+    tanpa bergantung pada timing load font.
+    BUG SELEKTOR (ditemukan via probe computed-style 29 Nov):
+    `div.p-3.5` TIDAK VALID di CSS — titik di nama kelas harus
+    di-escape (`div.p-3\.5`); satu selektor tidak valid dalam
+    daftar koma membuat SELURUH aturan dibuang browser, sehingga
+    ketiga aturan header ini sempat tidak bekerja sama sekali
+    (probe: selektor cocok, tapi flex-wrap tetap "nowrap").
+    Pelajaran: kelas Tailwind yang mengandung titik/angka
+    (p-3.5, w-[120px]) WAJIB di-escape dalam selektor CSS. */
+  @media (max-width: 639px) {
+    .theme-pixel #view-dashboard div.px-4.py-3 > div.flex.items-center.justify-between,
+    .theme-pixel #view-dashboard div.px-4.py-3.flex.items-center.justify-between,
+    .theme-pixel #view-dashboard div.p-3\.5 > div.flex.items-center.justify-between {
+      flex-wrap: wrap;
+    }
+
+    .theme-pixel #view-dashboard div.px-4.py-3 > div.flex.items-center.justify-between > :first-child,
+    .theme-pixel #view-dashboard div.px-4.py-3.flex.items-center.justify-between > :first-child,
+    .theme-pixel #view-dashboard div.p-3\.5 > div.flex.items-center.justify-between > :first-child {
+      flex: 1 1 100%;
+    }
+
+    .theme-pixel #view-dashboard div.px-4.py-3 > div.flex.items-center.justify-between > :last-child,
+    .theme-pixel #view-dashboard div.px-4.py-3.flex.items-center.justify-between > :last-child,
+    .theme-pixel #view-dashboard div.p-3\.5 > div.flex.items-center.justify-between > :last-child {
+      margin-left: auto;
+    }
+  }
+
+  /* Strip runway + budget: teks status terpotong ("…· A…",
+    "1 kategori _") karena truncate + VT323 lebih lebar dari Inter.
+    Di Pixel, biarkan teks membungkus (strip lebih tinggi, tidak ada
+    info hilang) — truncate adalah perilaku bawaan yang di semua tema
+    juga memotong di 360px, tapi v2 tidak boleh memperburuknya. */
+  .theme-pixel #cashflowRunwayStrip p.truncate,
+  .theme-pixel #budgetStrip span.truncate {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  /* ---- v2.6 Modal dialog + login boot + layar kunci + form ----
+    Modal SweetAlert2 = dialog box: border 4px (v1: 3px), font badan
+    VT323 (butuh !important — aturan global .swal2-popup memakai
+    !important), judul PS2P 12px, input border 3px kotak, tombol
+    border + bayangan keras, strip pixel di atas dialog (≥640px),
+    gagang sheet mobile jadi balok kotak (≤639px). */
+  .theme-pixel .swal2-popup {
+    border-width: 4px !important;
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+  }
+
+  .theme-pixel .swal2-title {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 12px !important;
+    line-height: 1.7 !important;
+    letter-spacing: 0 !important;
+  }
+
+  .theme-pixel .swal2-html-container {
+    font-size: 17px !important;
+    line-height: 1.5 !important;
+  }
+
+  .theme-pixel .swal2-popup .swal2-actions .swal2-styled {
+    border: 2px solid var(--px-ink);
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  .theme-pixel .swal2-input,
+  .theme-pixel .swal2-select,
+  .theme-pixel .swal2-textarea {
+    border-radius: 0 !important;
+    border-width: 3px !important;
+    border-color: var(--px-ink) !important;
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 17px !important;
+  }
+
+  @media (min-width: 640px) {
+    .theme-pixel .swal2-popup::before {
+      content: "";
+      display: block;
+      height: 10px;
+      margin: -1.5rem -1.5rem 1rem;
+      background-image: repeating-linear-gradient(90deg, #306230 0 10px, #9bbc0f 10px 20px);
+    }
+
+    .theme-pixel .swal2-container.swal2-center > .swal2-popup.swal2-show:not(.swal2-toast) {
+      animation: mk-px-pop 160ms steps(3, end) forwards;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .theme-pixel .swal2-container.swal2-center > .swal2-popup:not(.swal2-toast)::before {
+      width: 36px;
+      height: 6px;
+      border-radius: 0;
+      background: var(--px-ink);
+    }
+
+    /* Sheet mobile: aturan global (baris ~2235, spesifisitas (0,4,0))
+      memberi popup radius 28px + border 1px + bayangan lembut —
+      mengalahkan aturan v1 (0,2,0) sehingga dialog Pixel di HP
+      sempat tetap membulat. Override ini memakai `html.theme-pixel`
+      (0,5,1): menang atas aturan sheet terang (0,4,0) MAUPUN
+      varian gelapnya (0,5,0, hanya border-color) — border 4px
+      tinta + bayangan keras di kedua mode (--px-ink sadar tema). */
+    html.theme-pixel .swal2-container.swal2-center > .swal2-popup:not(.swal2-toast) {
+      border-radius: 0 !important;
+      border: 4px solid var(--px-ink) !important;
+      box-shadow: var(--px-shadow) !important;
+    }
+
+    .theme-pixel .swal2-container.swal2-center > .swal2-popup.swal2-show:not(.swal2-toast) {
+      animation: mk-px-sheet 220ms steps(3, end) forwards;
+    }
+  }
+
+  /* Layar kunci/PIN = boot screen cartridge: dither + judul
+    "MYKEUGUECH" PS2P di atas logo + "▶ PRESS START" berkedip di
+    bawah; logo jadi cartridge (border 4px + LED merah); judul
+    "Aplikasi Terkunci" PS2P 13px. */
+  .theme-pixel #mkPinLockOverlay {
+    background-color: #e7edcf;
+    background-image: radial-gradient(rgba(15, 56, 15, 0.07) 1px, transparent 1.5px);
+    background-size: 8px 8px;
+  }
+
+  .dark.theme-pixel #mkPinLockOverlay,
+  .dark .theme-pixel #mkPinLockOverlay {
+    background-color: #0b100a;
+    background-image: radial-gradient(rgba(155, 188, 15, 0.09) 1px, transparent 1.5px);
+  }
+
+  .theme-pixel #mkPinLockOverlay::before {
+    content: "MYKEUGUECH";
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    letter-spacing: 0.08em;
+    color: var(--px-ink);
+  }
+
+  .theme-pixel #mkPinLockOverlay::after {
+    content: "▶ PRESS START";
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    line-height: 1.6;
+    letter-spacing: 0.05em;
+    color: var(--px-ink);
+  }
+
+  .theme-pixel #mkPinLockOverlay > p.font-extrabold {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+
+  .theme-pixel #mkPinLockOverlay .brand-gradient {
+    position: relative;
+    border: 4px solid var(--px-ink);
+    box-shadow: var(--px-shadow);
+  }
+
+  .theme-pixel #mkPinLockOverlay .brand-gradient::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #ef4444;
+    border: 2px solid #0f380f;
+    box-shadow: 0 0 7px rgba(239, 68, 68, 0.9);
+  }
+
+  /* Layar login = boot screen cartridge. Form login dibangun JS
+    dengan SEMUA gaya inline (supabase-auth.js/auth-ui) — override
+    di sini memakai !important. Pembungkus (fixed, z-1000, anak
+    langsung body, memuat #mkAuthForm) + kartu (induk langsung form)
+    diseleksi struktural; "▶ PRESS START" di atas kartu, "INSERT
+    COIN" di bawahnya — keduanya dekoratif, tombol "Masuk Sekarang"
+    tetap satu-satunya aksi masuk. */
+  html.theme-pixel > body > div:has(#mkAuthForm) {
+    background-color: #e7edcf !important;
+    background-image: radial-gradient(rgba(15, 56, 15, 0.06) 1px, transparent 1.5px) !important;
+    background-size: 8px 8px !important;
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+  }
+
+  .dark.theme-pixel > body > div:has(#mkAuthForm),
+  .dark .theme-pixel > body > div:has(#mkAuthForm) {
+    background-color: #0b100a !important;
+    background-image: radial-gradient(rgba(155, 188, 15, 0.08) 1px, transparent 1.5px) !important;
+  }
+
+  .theme-pixel div:has(> #mkAuthForm) {
+    border-radius: 0 !important;
+    border: 4px solid #0f380f !important;
+    box-shadow: 8px 8px 0 rgba(15, 56, 15, 0.45) !important;
+    background-color: #f6f8ea !important;
+  }
+
+  .dark.theme-pixel div:has(> #mkAuthForm),
+  .dark .theme-pixel div:has(> #mkAuthForm) {
+    border-color: #9bbc0f !important;
+    background-color: #121a10 !important;
+    box-shadow: 8px 8px 0 rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .theme-pixel div:has(> #mkAuthForm)::before {
+    content: "▶ PRESS START";
+    display: block;
+    text-align: center;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    line-height: 1.6;
+    letter-spacing: 0.05em;
+    color: #306230;
+    margin: -6px 0 14px;
+  }
+
+  .dark.theme-pixel div:has(> #mkAuthForm)::before,
+  .dark .theme-pixel div:has(> #mkAuthForm)::before {
+    color: #9bbc0f;
+  }
+
+  .theme-pixel div:has(> #mkAuthForm)::after {
+    content: "INSERT COIN";
+    display: block;
+    text-align: center;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 9px;
+    line-height: 1.6;
+    color: #475569;
+    margin: 14px 0 -6px;
+  }
+
+  .dark.theme-pixel div:has(> #mkAuthForm)::after,
+  .dark .theme-pixel div:has(> #mkAuthForm)::after {
+    color: #94a3b8;
+  }
+
+  .theme-pixel div:has(> #mkAuthForm) > div:first-child > div:first-child {
+    border-radius: 0 !important;
+    border: 3px solid #0f380f !important;
+  }
+
+  .dark.theme-pixel div:has(> #mkAuthForm) > div:first-child > div:first-child,
+  .dark .theme-pixel div:has(> #mkAuthForm) > div:first-child > div:first-child {
+    border-color: #9bbc0f !important;
+  }
+
+  .theme-pixel div:has(> #mkAuthForm) h1 {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+    letter-spacing: 0 !important;
+  }
+
+  .theme-pixel #mkAuthForm h2 {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 13px !important;
+    line-height: 1.7 !important;
+  }
+
+  .theme-pixel #mkAuthForm label {
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 15px !important;
+  }
+
+  .theme-pixel #mkAuthForm input {
+    border-radius: 0 !important;
+    border: 3px solid #0f380f !important;
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 17px !important;
+    background-color: #fbfdf3 !important;
+  }
+
+  .dark.theme-pixel #mkAuthForm input,
+  .dark .theme-pixel #mkAuthForm input {
+    border-color: #9bbc0f !important;
+    background-color: #0b100a !important;
+  }
+
+  .theme-pixel #mkSubmitBtn {
+    border-radius: 0 !important;
+    border: 3px solid #0f380f !important;
+    box-shadow: 4px 4px 0 rgba(15, 56, 15, 0.5) !important;
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 11px !important;
+    line-height: 1.6 !important;
+  }
+
+  .dark.theme-pixel #mkSubmitBtn,
+  .dark .theme-pixel #mkSubmitBtn {
+    border-color: #9bbc0f !important;
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.6) !important;
+  }
+
+  .theme-pixel #mkGoogleBtn {
+    border-radius: 0 !important;
+    border: 3px solid #0f380f !important;
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 17px !important;
+  }
+
+  .dark.theme-pixel #mkGoogleBtn,
+  .dark .theme-pixel #mkGoogleBtn {
+    border-color: #9bbc0f !important;
+  }
+
+  /* Input lain di konten utama (pencarian Histori, Catat Kilat,
+    filter): border 2px tinta + kertas terangkat (tetap 1 ketukan,
+    target sentuh tidak berubah). Aturan ini harus SEBELUM aturan form
+    di bawah (spesifisitas sama — yang belakangan menang). */
+  .theme-pixel #mainContent :is(input, select, textarea) {
+    border-width: 2px;
+    border-color: var(--px-border);
+    border-radius: 0;
+    background-color: var(--mk-surface-elevated);
+  }
+
+  /* Form transaksi = menu game: field border 3px kotak + kertas
+    terangkat + bayangan keras; label sudah VT323 15px (bump v2.1). */
+  .theme-pixel #view-form-transaction input,
+  .theme-pixel #view-form-transaction select,
+  .theme-pixel #view-form-transaction textarea {
+    border-width: 3px;
+    border-color: var(--px-border);
+    border-radius: 0;
+    background-color: var(--mk-surface-elevated);
+    box-shadow: var(--px-shadow-sm);
+  }
+
+  /* Tabel admin: header PS2P 9px, garis baris tinta, pil kotak. */
+  .theme-pixel #view-admin th {
+    font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 9px;
+    line-height: 1.6;
+    letter-spacing: 0.05em;
+  }
+
+  .theme-pixel #view-admin tr {
+    border-color: var(--px-border);
+  }
+
+  .theme-pixel #view-admin .rounded-full {
+    border-radius: 0;
+  }
+
+  /* Command palette + toast: wadah VT323 (v2.1), input palette
+    border 3px kotak, toast border 3px + bayangan keras. */
+  .theme-pixel #mkCmdInput {
+    border: 3px solid var(--px-ink);
+    border-radius: 0;
+  }
+
+  .theme-pixel .mk-toast {
+    border: 3px solid var(--px-ink);
+    border-radius: 0;
+    box-shadow: var(--px-shadow);
+  }
+
+  /* Pemilih tanggal flatpickr (dibangun JS, di luar #mainContent):
+    kalender kotak + hari kotak + hari terpilih hijau brand. */
+  .theme-pixel .flatpickr-calendar {
+    border: 3px solid var(--px-ink);
+    border-radius: 0;
+    box-shadow: var(--px-shadow);
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  .theme-pixel .flatpickr-day {
+    border-radius: 0;
+  }
+
+  .theme-pixel .flatpickr-day.selected {
+    background: var(--color-brand);
+    border-color: var(--color-brand);
+  }
+
+  /* prefers-reduced-motion: matikan SEMUA animasi Pixel (kursor ▶,
+    PRESS START, LED tetap tampil statis — tidak berkedip). */
+  @media (prefers-reduced-motion: reduce) {
+    .theme-pixel #dashTitle::after,
+    .theme-pixel #mkPinLockOverlay::after,
+    .theme-pixel div:has(> #mkAuthForm)::before,
+    .theme-pixel #sidebar .brand-gradient::after,
+    .theme-pixel #mkPinLockOverlay .brand-gradient::after {
+      animation: none !important;
+    }
   }
 
   .swal2-container.swal2-backdrop-show {

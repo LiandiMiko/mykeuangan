@@ -250,13 +250,14 @@ function rewriteLocalVendorTags(html) {
   // subset (lihat verifyRequiredVendorFiles), tapi TIDAK lagi dikirim
   // ke browser (tidak disalin ke dist/ — lihat copyVendorDir).
   out = out.replace(/<script[^>]*src="https:\/\/unpkg\.com\/@phosphor-icons\/web@2\.1\.1"[^>]*><\/script>/i, links);
-  // Tema Pixel: Press Start 2P self-hosted di web/pixel/ (ter-commit,
-  // mengikuti pola subset Phosphor — BUKAN di web/vendor/ yang
-  // gitignored). Tag fontsource di atas hanya jangkar source; build
-  // gagal jelas kalau pixel.css/woff2 hilang atau kosong.
+  // Tema Pixel: Press Start 2P + VT323 (v2) self-hosted di web/pixel/
+  // (ter-commit, mengikuti pola subset Phosphor — BUKAN di web/vendor/
+  // yang gitignored). Tag fontsource di atas hanya jangkar source;
+  // build gagal jelas kalau pixel.css/woff2 hilang atau kosong.
   const pixelCss = path.join(WEB, 'pixel', 'pixel.css');
   const pixelWoff2 = path.join(WEB, 'pixel', 'press-start-2p-latin-400-normal.woff2');
-  for (const [f, label] of [[pixelCss, 'web/pixel/pixel.css'], [pixelWoff2, 'web/pixel/press-start-2p-latin-400-normal.woff2']]) {
+  const pixelWoff2Body = path.join(WEB, 'pixel', 'vt323-latin-400-normal.woff2');
+  for (const [f, label] of [[pixelCss, 'web/pixel/pixel.css'], [pixelWoff2, 'web/pixel/press-start-2p-latin-400-normal.woff2'], [pixelWoff2Body, 'web/pixel/vt323-latin-400-normal.woff2']]) {
     if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
       throw new Error(`Tema Pixel tidak lengkap: ${label} tidak ada/kosong — file ter-commit di web/pixel/.`);
     }
@@ -307,9 +308,10 @@ function verifyRequiredVendorFiles() {
       else if (fs.statSync(f).size === 0) problems.push(`Subset Phosphor kosong: ${f}`);
     }
   }
-  // Tema Pixel: font Press Start 2P ter-commit di web/pixel/ (bukan di
-  // web/vendor/ yang gitignored) — build gagal bila hilang/kosong.
-  for (const f of [path.join('web', 'pixel', 'pixel.css'), path.join('web', 'pixel', 'press-start-2p-latin-400-normal.woff2')]) {
+  // Tema Pixel: font Press Start 2P + VT323 (v2) ter-commit di
+  // web/pixel/ (bukan di web/vendor/ yang gitignored) — build gagal
+  // bila hilang/kosong.
+  for (const f of [path.join('web', 'pixel', 'pixel.css'), path.join('web', 'pixel', 'press-start-2p-latin-400-normal.woff2'), path.join('web', 'pixel', 'vt323-latin-400-normal.woff2')]) {
     if (!fs.existsSync(f)) problems.push(`Tema Pixel tidak ada: ${f} (file ter-commit di web/pixel/)`);
     else if (fs.statSync(f).size === 0) problems.push(`Tema Pixel kosong: ${f}`);
   }
