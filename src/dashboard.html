@@ -102,9 +102,8 @@
     </div>
   </div>
 
-  <!-- BANNER TAGIHAN RUTIN JATUH TEMPO -->
-  <div id="recurringDueBanner" class="hide mb-4 sm:mb-5"></div>
-  <!-- CASHFLOW RUNWAY STRIP -->
+  <!-- CASHFLOW RUNWAY STRIP — v3.20.29 urutan global #2: tepat
+    sesudah hero + Catat Kilat (dulu di bawah banner due recurring) -->
   <div id="cashflowRunwayStrip" class="hide mb-4 sm:mb-5"></div>
   <!-- FASE A2 (saran 8): STRIP RINGKAS BUDGET — diisi renderBudgetStrip
     (web/ui-dashboard.js); tersembunyi bila tidak ada budget bulan ini. -->
@@ -177,12 +176,67 @@
     </div>
   </div>
 
-  <!-- ================= ZONA 3: EXECUTIVE BENTO GRID (DESKTOP 2 KOLOM) ================= -->
+  <!-- v3.20.29 URUTAN GLOBAL #3 — DOMPET: pindah keluar dari kolom
+    kanan grid ke alur utama (selebar penuh) supaya urutan DOM =
+    urutan visual di mobile MAUPUN desktop, sebelum due recurring
+    (#4) dan kalender (#5). Isi kartu tidak berubah sama sekali. -->
+  <!-- DOMPET SAYA -->
+  <div class="mb-4 sm:mb-5 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
+    <!-- FASE A1 (saran 2): header kartu Dompet meluber 39px di 360px
+      ("Tarik Tunai" terpotong, judul "Dompet" hilang). Di HP:
+      baris 1 hanya judul + Transfer + Tarik (label singkat
+      "Tarik" di HP, lengkap ≥sm); "Tambah Dompet" pindah ke
+      baris kedua selebar kartu (hanya <sm). ≥sm tetap 3 tombol
+      sebaris seperti semula. Tanpa menu baru / tanpa JS baru. -->
+    <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+            <i class="ph ph-wallet text-lg" aria-hidden="true"></i>
+          </span>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white truncate" data-i18n="dash.wallets">Dompet</h3>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-action="addWallet" class="hidden sm:flex min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold items-center gap-1 shadow-xs transition-colors">
+            <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
+          </button>
+          <!-- Gelombang 6 (U32): dulu satu tombol berlabel ganda
+            "Tarik Tunai / Transfer" — kini dua tombol eksplisit, masing-masing
+            memanggil modal dengan jenis yang benar (transfer / tarik_tunai).
+            Label singkat di mobile, label lengkap di layar ≥sm. -->
+          <button type="button" data-action="openTransferModal" data-args='["transfer"]' title="Transfer Antar Dompet" aria-label="Transfer Antar Dompet"
+                  class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
+            <i class="ph ph-arrows-left-right text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.transfer">Transfer</span><span class="hidden sm:inline" data-i18n="dash.transfer_full">Transfer Antar Dompet</span>
+          </button>
+          <button type="button" data-action="openTransferModal" data-args='["tarik_tunai"]' title="Tarik Tunai" aria-label="Tarik Tunai"
+                  class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
+            <i class="ph ph-money text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.withdraw_short">Tarik</span><span class="hidden sm:inline" data-i18n="dash.withdraw">Tarik Tunai</span>
+          </button>
+        </div>
+      </div>
+      <button type="button" data-action="addWallet" class="sm:hidden mt-2.5 w-full min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 shadow-xs transition-colors">
+        <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
+      </button>
+    </div>
+    <div id="wallet-panel" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+  </div>
+
+  <!-- v3.20.29 URUTAN GLOBAL #4 — BANNER TAGIHAN RUTIN JATUH TEMPO:
+    pindah ke sini (sesudah Dompet, sebelum Kalender); dulu di atas
+    runway. Satu-satunya kartu recurring di dashboard. -->
+  <div id="recurringDueBanner" class="hide mb-4 sm:mb-5"></div>
+
+  <!-- ================= ZONA 3: GRID KALENDER + UTANG (DESKTOP 2 KOLOM) =================
+    v3.20.29: grid ini kini hanya berisi Kalender + Transaksi Terakhir
+    (kiri 7/12) dan Utang & Piutang (kanan 5/12). Dompet pindah ke alur
+    utama di atas grid (urutan global #3) dan trik order Fase A dihapus:
+    urutan DOM = urutan visual di semua viewport, tanpa class order-*. -->
   <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start mb-6">
-    <!-- KALENDER HARIAN (KIRI 7/12 DESKTOP, DULU DI MOBILE — FASE A2
-      saran 9 opsi (a): order dibalik supaya kalender di atas Dompet/
-      Utang di mobile; desktop tidak berubah) -->
-    <div class="xl:col-span-7 order-1 xl:order-1 min-w-0">
+    <!-- KALENDER HARIAN (KIRI 7/12 DESKTOP) — v3.20.29 urutan global #5
+      (terakhir dari lima seksi). Urutan khusus mobile Fase A (kalender
+      order-1 di atas Dompet) DICABUT: Dompet kini #3 di alur utama,
+      jadi kalender tetap di bawahnya di mobile maupun desktop. -->
+    <div class="xl:col-span-7 min-w-0">
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden transition-colors">
         <div class="p-3.5 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div class="flex items-center justify-between gap-2">
@@ -271,10 +325,11 @@
       </div>
 
       <!-- FASE A2 (saran 6): TRANSAKSI TERAKHIR — di bawah kalender di
-        kolom yang sama, jadi di mobile urutannya kalender → transaksi
-        terakhir → Dompet/Utang; di desktop di bawah kalender (kolom
-        kiri 7/12, tempat mata sudah berada), bukan kolom kanan —
-        supaya alur "catat → lihat → yakin" tetap satu kolom baca.
+        kolom yang sama (v3.20.29: urutan mobile kini kalender →
+        transaksi terakhir → Utang; Dompet sudah naik ke #3 di alur
+        utama). Di desktop tetap di bawah kalender (kolom kiri 7/12,
+        tempat mata sudah berada), bukan kolom kanan — supaya alur
+        "catat → lihat → yakin" tetap satu kolom baca.
         Render memakai ulang buildDashTxItemHtml + empty state
         (web/ui-dashboard.js); Histori memakai render yang sama. -->
       <div class="mt-4 sm:mt-5 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
@@ -293,50 +348,9 @@
       </div>
     </div>
 
-    <!-- SIDEBAR KANAN DESKTOP (5/12, BAWAH DI MOBILE — FASE A2 saran 9
-      opsi (a); alternatif (b) strip "Hari ini" TIDAK dikerjakan) -->
-    <div class="xl:col-span-5 order-2 xl:order-2 space-y-4 sm:space-y-5 min-w-0">
-      <!-- DOMPET SAYA -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
-        <!-- FASE A1 (saran 2): header kartu Dompet meluber 39px di 360px
-          ("Tarik Tunai" terpotong, judul "Dompet" hilang). Di HP:
-          baris 1 hanya judul + Transfer + Tarik (label singkat
-          "Tarik" di HP, lengkap ≥sm); "Tambah Dompet" pindah ke
-          baris kedua selebar kartu (hanya <sm). ≥sm tetap 3 tombol
-          sebaris seperti semula. Tanpa menu baru / tanpa JS baru. -->
-        <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 min-w-0">
-              <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
-                <i class="ph ph-wallet text-lg" aria-hidden="true"></i>
-              </span>
-              <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white truncate" data-i18n="dash.wallets">Dompet</h3>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" data-action="addWallet" class="hidden sm:flex min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold items-center gap-1 shadow-xs transition-colors">
-                <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
-              </button>
-              <!-- Gelombang 6 (U32): dulu satu tombol berlabel ganda
-                "Tarik Tunai / Transfer" — kini dua tombol eksplisit, masing-masing
-                memanggil modal dengan jenis yang benar (transfer / tarik_tunai).
-                Label singkat di mobile, label lengkap di layar ≥sm. -->
-              <button type="button" data-action="openTransferModal" data-args='["transfer"]' title="Transfer Antar Dompet" aria-label="Transfer Antar Dompet"
-                      class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
-                <i class="ph ph-arrows-left-right text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.transfer">Transfer</span><span class="hidden sm:inline" data-i18n="dash.transfer_full">Transfer Antar Dompet</span>
-              </button>
-              <button type="button" data-action="openTransferModal" data-args='["tarik_tunai"]' title="Tarik Tunai" aria-label="Tarik Tunai"
-                      class="min-h-10 px-3 py-1.5 bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink rounded-xl text-xs font-bold flex items-center gap-1 transition-colors">
-                <i class="ph ph-money text-sm" aria-hidden="true"></i> <span class="sm:hidden" data-i18n="dash.withdraw_short">Tarik</span><span class="hidden sm:inline" data-i18n="dash.withdraw">Tarik Tunai</span>
-              </button>
-            </div>
-          </div>
-          <button type="button" data-action="addWallet" class="sm:hidden mt-2.5 w-full min-h-10 px-3 py-1.5 bg-brand hover:bg-brand-hover active:bg-brand-hover text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1 shadow-xs transition-colors">
-            <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="dash.add_wallet">Tambah Dompet</span>
-          </button>
-        </div>
-        <div id="wallet-panel" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
-      </div>
-
+    <!-- KOLOM KANAN DESKTOP (5/12) — v3.20.29: kini hanya Utang &
+      Piutang. Dompet pindah ke alur utama (urutan global #3). -->
+    <div class="xl:col-span-5 min-w-0">
       <!-- UTANG & PIUTANG COMPACT SPLIT -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
         <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">

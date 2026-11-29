@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.28** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.29** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.28-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.29-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -426,14 +426,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.28-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.29-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.28-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.28-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.28-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.29-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.29-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.29-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -471,6 +471,12 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 29 November 2026: Update v3.20.29 (Urutan Dashboard Global)
+- **Urutan dashboard global (`src/dashboard.html` +70/−56, `tests/dashboard-order.test.js` BARU 303 baris, 9 tes; `tests/dash-a2-widget-konten.test.js` +18/−8)**: atas permintaan Liandi, urutan dashboard kini SAMA di mana-mana — semua tema, HP maupun desktop, semua pengguna: (1) Kekayaan Bersih (hero), (2) Cashflow Runway, (3) Dompet, (4) Tagihan Rutin Jatuh Tempo, (5) Kalender. Dompet pindah keluar dari kolom kanan grid ke alur utama selebar penuh (di atas banner due + kalender); banner due pindah dari atas runway ke sesudah Dompet; grid desktop tetap 2 kolom (kiri 7/12 kalender + Transaksi Terakhir, kanan 5/12 Utang & Piutang). Urutan khusus mobile Fase A (kalender `order-1` di atas Dompet) DICABUT — trik CSS `order` dihapus seluruhnya, jadi urutan visual = urutan DOM di 360px maupun 1280px. Isi, tombol, dan jumlah ketukan tiap seksi tidak berubah; Catat Kilat tetap tepat di bawah hero; budget/startHere/tren tetap di antara runway dan Dompet. Tidak ada pengaturan urutan per-pengguna (dicek: tidak ada kunci localStorage/setting urutan) — dan tidak dibangun UI pengaturan baru. Tema Pixel v3 utuh (CSS menarget id, bukan posisi); kontras hero tidak berubah (hero tidak pindah); widget Android tidak terpengaruh (snapshot-push baca `#dash-saldo-aktif` + data, bukan urutan DOM).
+- **Tes**: 9 lock test baru `tests/dashboard-order.test.js` — urutan DOM lima seksi dibaca dari pohon hasil parse (bukan string mentah), pemetaan net worth = hero (label `dash.networth` + rumus), posisi non-target, larangan class `order-*`, struktur grid desktop, render nyata runway + banner via vm (isi di tempat, urutan tak berubah), dan pagar "tidak ada JS yang memindah seksi" + "tidak ada kunci pengaturan urutan". Dua asersi Fase A yang kedaluwarsa diperbarui (A2/9 → dicabut v3.20.29; A2/6 → Dompet sebelum kalender). Total suite: **747 tes** (738 baseline v3.20.28 + 9 baru), lolos di WIB (34,6 dtk) dan UTC (34,4 dtk); `check-syntax` lolos (121 JS/MJS, 14 TS, 3 inline HTML); build OK (`dist/version.json` v3.20.29/3020029, releaseId 2026-11-29-v3.20.29; SW precache **88 entri** — 6 shell + 24 vendor + 58 app, TETAP seperti v3.20.28; `dist/index.html` 450 KB; `dist/vendor/pixel/` lengkap; `theme-pixel` 254× di `dist/index.html` — audit-055 mencatat 253×, selisih 1 berasal dari cara hitung, bukan perubahan ini: seluruh kemunculan berasal dari `src/styles.html` (252, tak berubah) + `src/Index.html` (2, tak berubah)).
+- **Catatan versi**: update ke v3.20.29 menimpa v3.20.28 tanpa uninstall (`versionCode 3020029` > `3020028` — monoton).
+- **Catatan jujur / belum diverifikasi**: urutan baru di HP fisik Liandi dengan data asli (desktop + mobile), cold start Android, dan widget Android sesudah update. Kartu Dompet kini selebar penuh di desktop (dulu 5/12 di sidebar) — perubahan tampilan yang disengaja agar urutan visual = DOM; bila Liandi lebih suka Dompet tetap sempit, itu butuh desain grid baru, bukan sekadar kembalikan `order`.
 
 ### 29 November 2026: Update v3.20.28 (Tema Pixel v3 — CRT TOTAL)
 - **Tema Pixel v3 — CRT TOTAL di atas v2 (`src/styles.html` +189, `web/ui-shell.js` +41, `tests/tema-pixel.test.js` +119; tanpa file baru)**: scanlines tebal (2px tiap 4px, alpha 0,08/0,09 — sebelumnya 1px tiap 3px), vignette CRT (tepi menggelap 12% terang / 20% gelap), flicker halus (satu ayunan 4,5 detik, redup ≤7% — bukan strobo, mati total di reduced motion), boot screen power-on tiap buka aplikasi ("MYKEUGUECH" + "▶ PRESS START" berkedip, menyala dari satu garis, hilang sendiri ≤1,1 detik, bisa di-skip ketukan/tombol, login tetap 1 ketukan), phosphor glow di angka hero + chromatic aberration 1px hanya di judul besar, dan layar kunci PIN menyala dari satu garis (CSS-only — alur PIN tidak disentuh). Semua fitur, angka, dan layar tetap sama; lima tema lain tidak tersentuh; tanpa inline style/script baru.

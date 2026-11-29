@@ -162,11 +162,18 @@ function tx(id, tanggal, tipe, kategori, nominal, keterangan) {
    SARAN 9 — urutan mobile (statis)
    ============================================================ */
 
-test('A2/9 urutan mobile: kalender dulu (order-1), Dompet/Utang sesudahnya (order-2); desktop tidak berubah', () => {
-  assert.match(dashboardHtml, /xl:col-span-7 order-1 xl:order-1/, 'kolom kalender harus order-1 di mobile dan xl:order-1 di desktop');
-  assert.match(dashboardHtml, /xl:col-span-5 order-2 xl:order-2/, 'kolom Dompet/Utang harus order-2 di mobile dan xl:order-2 di desktop');
-  assert.doesNotMatch(dashboardHtml, /xl:col-span-7 order-2 xl:order-1/, 'order lama kalender (order-2) tidak boleh tersisa');
-  assert.match(dashboardHtml, /saran 9 opsi \(a\)/, 'keputusan koordinator (opsi a, bukan strip "Hari ini") harus terdokumentasi di markup');
+test('A2/9 urutan mobile: DICABUT v3.20.29 — urutan global menggantikan order-1/order-2 Fase A (kunci lengkap: tests/dashboard-order.test.js)', () => {
+  // v3.20.29 (PR #29): urutan khusus mobile Fase A dicabut. Dompet (#3)
+  // kini di alur utama sebelum grid; kalender (#5) di dalam grid kiri;
+  // Utang & Piutang di kolom kanan grid. Tidak boleh ada lagi class
+  // order-* yang membuat visual berlawanan dengan DOM. (Regex memakai
+  // \b agar "border-2" pada spinner tren tidak ikut tercocok.)
+  assert.doesNotMatch(dashboardHtml, /class="[^"]*\border-[12]\b/, 'tidak boleh ada class order-* di dashboard');
+  assert.doesNotMatch(dashboardHtml, /saran 9 opsi \(a\): order dibalik/, 'komentar order Fase A harus diperbarui');
+  assert.match(dashboardHtml, /DICABUT: Dompet kini #3 di alur utama/, 'pencabutan urutan Fase A harus terdokumentasi di markup');
+  const walletPos = dashboardHtml.indexOf('id="wallet-panel"');
+  const gridPos = dashboardHtml.indexOf('xl:grid-cols-12');
+  assert.ok(walletPos > -1 && gridPos > -1 && walletPos < gridPos, 'Dompet harus di alur utama SEBELUM grid kalender');
 });
 
 /* ============================================================
@@ -179,9 +186,12 @@ test('A2/6 wadah widget ada di bawah kalender, di kolom yang sama', () => {
   assert.match(dashboardHtml, /data-action="switchView" data-args='\["histori"\]'/, 'tautan "Lihat Semua" membuka Histori');
   const calPos = dashboardHtml.indexOf('id="kalenderGrid"');
   const recentPos = dashboardHtml.indexOf('id="dashRecentList"');
-  const sidePos = dashboardHtml.indexOf('xl:col-span-5 order-2');
-  assert.ok(calPos > -1 && recentPos > calPos && recentPos < sidePos,
-    'kartu Transaksi Terakhir harus berada setelah kalender dan sebelum kolom Dompet/Utang');
+  const walletPos = dashboardHtml.indexOf('id="wallet-panel"');
+  const hutangPos = dashboardHtml.indexOf('id="dash-hutang"');
+  assert.ok(calPos > -1 && recentPos > calPos && recentPos < hutangPos,
+    'kartu Transaksi Terakhir harus berada setelah kalender dan sebelum Utang & Piutang');
+  assert.ok(walletPos > -1 && walletPos < calPos,
+    'v3.20.29: Dompet (#3) harus berada sebelum kalender (#5) — di alur utama, bukan di kolom kanan grid');
   assert.match(uiDashboardJs, /function renderRecentTransactions\(txs\)/);
   assert.match(uiDashboardJs, /buildDashTxItemHtml\(tx,/, 'render memakai ulang buildDashTxItemHtml, bukan render baru');
   assert.match(uiDashboardJs, /\.slice\(0, 5\)/, 'maksimal 5 transaksi terakhir');
