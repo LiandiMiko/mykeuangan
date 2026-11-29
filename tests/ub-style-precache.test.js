@@ -88,7 +88,11 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // (baseline v3.20.21: 6 shell + 19 vendor + 57 app; +3 file Pixel
   // → 6 shell + 22 vendor + 57 app). Fase B +1 modul app
   // (widget-snapshot.js) → 86: 6 shell + 22 vendor + 58 app.
-  assert.equal(inv.entries.length, 86, `precache harus 86 entri (main v3.20.25: 6 shell + 22 vendor + 57 app; + Fase B widget-snapshot.js → 58 app, ikut ter-precache sebagai dist/app/widget-snapshot.js), ketemu ${inv.entries.length}`);
+  // Tema Pixel v2 +2 file vendor Pixel (vt323-latin-400-normal.woff2
+  // + OFL-VT323.txt di web/pixel/ → dist/vendor/pixel/) → 88:
+  // 6 shell + 24 vendor + 58 app. Delta terverifikasi dari build
+  // (node build.mjs: 88 entri, 5 entri vendor/pixel, missing: []).
+  assert.equal(inv.entries.length, 88, `precache harus 88 entri (main v3.20.26: 6 shell + 22 vendor + 58 app; + Pixel v2 vt323 woff2 + OFL-VT323.txt → 24 vendor), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

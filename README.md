@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.26** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.27** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.26-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.27-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -426,14 +426,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.26-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.27-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.26-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.26-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.26-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.27-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.27-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.27-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -471,6 +471,12 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 29 November 2026: Update v3.20.27 (Tema Pixel v2 — Konsol Game Boy + HUD + Font VT323)
+- **Tema Pixel v2 — rombak total (`src/styles.html`, `web/pixel/pixel.css`, `web/pixel/vt323-latin-400-normal.woff2` + `OFL-VT323.txt` BARU, `build.mjs`)**: Aplikasi berbingkai konsol Game Boy — bezel layar 4px, strip "● POWER — MYKEUGUECH" + LED merah di sidebar, tanda "+" D-pad di menu (item aktif "▶"), tombol A/B di aksi hero dan tombol tambah melayang, scanlines halus di seluruh layar, focus ring 8-bit. Dashboard jadi HUD game: runway = HP bar (garis segmen + tab "HP"), budget = XP bar (tab "XP" + track ber-tick), dompet = slot inventory, transaksi = quest log (border tebal + penanda "▶"), kalender = tile peta, layar kosong "NO DATA". Layar masuk dan layar kunci PIN jadi boot cartridge ("MYKEUGUECH", "▶ PRESS START" berkedip, "INSERT COIN"); modal SweetAlert2 jadi dialog box berkotak dengan strip pixel. Font badan kedua VT323 (terminal CRT, lisensi OFL 1.1, self-hosted, lazy — hanya dimuat saat tema Pixel aktif); judul dan angka tetap Press Start 2P; teks kecil dinaikkan (12px→15px, 14px→16px). Dua cacat Pixel terperbaiki: (8a) angka total aset + judul "Ringkasan" tidak lagi terpotong di 360px, (8b) baris dompet bank non-utama tidak lagi menabrak ikon (nama + saldo dua baris); header kartu/kalender dibungkus rapi di layar kecil. Semua fitur, angka, dan layar tetap sama; lima tema lain tidak tersentuh; tanpa inline style/script baru.
+- **Tes**: 1 lock test baru `tests/tema-pixel.test.js` (8) — bezel konsol, HP/XP bar, quest log, dialog box modal, boot screen login/kunci, scanlines, kontras strip hero (terburuk 5,62:1 ≥ AA 4,5:1, dihitung ulang dari warna asli dengan model blend audit-052), tanpa inline style/script baru (styles.html tetap 4 tag `<script>` lama). Dua pin diperbarui karena v2 SAH mengubahnya: `@font-face` 1→2 (VT323 baru — file 17.668 byte, sha256 `dc6a870a…a6ba9f6`, `OFL-VT323.txt` ikut ter-pin) dan precache 86→88 (+2 file vendor Pixel baru, delta terverifikasi dari build, `missing: []`). Total suite: **737 tes** (736 baseline v3.20.26 + 1 baru), lolos di WIB dan UTC; `check-syntax` lolos (120 JS/MJS, 14 TS, 3 inline HTML); build OK (`dist/version.json` v3.20.27/3020027, releaseId 2026-11-29-v3.20.27; SW precache **88 entri** — 86 main v3.20.26 + 2 file vendor Pixel baru). Bukti ukur: `~/workspace/pixel-v2-evidence/` (13 skenario, 38 PNG + measure JSON + `contrast-pixel-v2.json`).
+- **Catatan versi**: update ke v3.20.27 menimpa v3.20.26 tanpa uninstall (`versionCode 3020027` > `3020026` — monoton).
+- **Catatan jujur / belum diverifikasi**: tampilan Pixel v2 di HP fisik Liandi — dashboard dengan data asli, mode gelap, cold start Android — masih perlu dicek langsung; begitu pula unlock passkey, impor CSV deskripsi, dan disconnect Telegram dengan bot asli yang masih menunggu verifikasi dari hotfix v3.20.24.
 
 ### 29 November 2026: Update v3.20.26 (Widget Android Layar Utama + Ikon Shortcut Berbeda)
 - **Widget Android layar utama — saldo + runway + tombol Catat (`scripts/android-widget/` BARU, `web/widget-snapshot.js` BARU, `scripts/patch-android-project.mjs`, `build.mjs`, `tests/widget-android.test.js` BARU)**: Dua ukuran widget di layar utama HP — "MyKeuGuech Saldo" 4×2 (saldo + runway + tombol "＋ Catat" + stempel waktu) dan "MyKeuGuech Saldo Ringkas" 2×2 — lewat plugin Capacitor kecil buatan sendiri `WidgetSnapshot` (tanpa dependensi baru). Arsitektur snapshot-push: aplikasi mendorong cuplikan `{v:1, saldo, runway:{status, safeDaily, daysLeft, wallet}, updatedAt}` ke SharedPreferences eksplisit `mykeuguech_widget` tiap selesai render dan tiap aplikasi ke background, lalu widget diperbarui seketika (tanpa menunggu `updatePeriodMillis` 30 menit). Saldo = uang aktif semua dompet (cabang yang sama dengan dashboard); runway = fungsi `computeCashflowRunway` yang sama dengan strip dashboard — tidak ada rumus kedua. Web-side fail-soft (push gagal → aplikasi jalan terus) + debounce 5 detik. Ketuk widget membuka aplikasi; ketuk "Catat" membuka form Pengeluaran lewat deep-link `getLaunchAction()` (cold-start via intent extra, warm-start via `handleOnNewIntent`). Kode native (4 Java + 6 XML) disuntikkan `scripts/patch-android-project.mjs` sesudah `cap add`/`cap sync`, mengikuti pola `NativeBiometricPlugin` yang sudah terbukti — selamat dari regenerasi `android/`. Privasi: hanya 4 angka + nama dompet acuan + waktu — tanpa rincian transaksi, tanpa token/sesi. Tanpa WorkManager (tidak ada data baru saat aplikasi mati) dan tanpa tarik Supabase langsung dari native (butuh token + tidak offline).
