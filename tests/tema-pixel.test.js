@@ -14,6 +14,10 @@
    chromatic aberration khusus judul besar, layar kunci menyala dari
    satu garis (CSS-only, tanpa ubah alur PIN), kontras tepi layar
    di bawah vignette + piksel teks di bawah scanline tetap ≥ 4,5:1.
+   Penguatan pekerja 2 (v3.20.28): blok reduce mengunci SEMUA animasi
+   v3 (::after, ::before, boot overlay, kunci — bukan hanya ::after),
+   ujung keyframes flicker 0%/100% = opacity 1, boot overlay tanpa
+   inline style dan berpenjaga ganda (tidak dibuat dua kali).
    Semua fixture ada di dalam repo (baca source); tidak ada file di luar
    repo. Tes lolos di TZ=Asia/Jakarta dan TZ=UTC (tidak ada logika
    tanggal host). */
@@ -449,8 +453,21 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   // diterapkan ke scanlines hanya di no-preference; blok reduce
   // mematikan animasi ::after/::before.
   assert.match(stylesHtml, /@keyframes mk-px-flicker \{[\s\S]*?50% \{ opacity: 0\.93; \}/);
+  // Penguatan pekerja 2: amplitudo dikunci DUA arah — ujung siklus
+  // harus kembali ke opacity 1 (bukan hanya titik tengah 0,93).
+  assert.match(stylesHtml, /@keyframes mk-px-flicker \{\s*0% \{ opacity: 1; \}/);
+  assert.match(stylesHtml, /@keyframes mk-px-flicker \{[\s\S]*?100% \{ opacity: 1; \}/);
   assert.match(stylesHtml, /@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?html\.theme-pixel::after \{[\s\S]*?animation: mk-px-flicker 4\.5s ease-in-out infinite alternate;/);
   assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?html\.theme-pixel::after,[\s\S]*?animation: none !important;/);
+  // Penguatan pekerja 2: tes 9 pekerja 1 hanya mengunci ::after di
+  // blok reduce. Daftar selektor reduce WAJIB memuat ketiganya juga —
+  // ::before (vignette), #mkPxBootOverlay, dan #mkPinLockOverlay.
+  // Yang terakhir paling penting: animasi kunci (mk-px-crt-on) murni
+  // CSS dan TIDAK digate JS bila reduce — bila lepas dari daftar ini,
+  // layar kunci tetap "menyala" walau pengguna minta tanpa gerakan.
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?html\.theme-pixel::before,[\s\S]*?animation: none !important;/);
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?html\.theme-pixel #mkPxBootOverlay,[\s\S]*?animation: none !important;/);
+  assert.match(stylesHtml, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.theme-pixel #mkPinLockOverlay \{[\s\S]*?animation: none !important;/);
   // v3.4 — boot screen: overlay dibuat JS di ui-shell.js (bukan inline
   // script — styles.html tetap 4 tag <script> seperti dikunci tes 8),
   // id mkPxBootOverlay, z-1050 (di atas login z-1000, di bawah Swal
@@ -471,6 +488,12 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   assert.match(uiShellJs, /setTimeout\(dismiss, PX_BOOT_MS\);/);
   assert.match(uiShellJs, /ov\.parentNode\) ov\.parentNode\.removeChild\(ov\);/);
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}innerHTML/);
+  // Penguatan pekerja 2: boot overlay TANPA inline style (semua gaya
+  // dari class CSS di styles.html) dan TIDAK dibuat dua kali — penjaga
+  // getElementById mengembalikan dini bila overlay sudah ada.
+  assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}\.style\b/);
+  assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}setAttribute\('style'/);
+  assert.match(uiShellJs, /if \(document\.getElementById\('mkPxBootOverlay'\)\) return;/);
   assert.match(uiShellJs, /setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?z-index: 1050;/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?animation: mk-px-crt-on 380ms steps\(6, end\) both;/);

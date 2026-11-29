@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.27** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.28** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.27-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.28-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -426,14 +426,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.27-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.28-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.27-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.27-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.27-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.28-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.28-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.28-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -471,6 +471,12 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 29 November 2026: Update v3.20.28 (Tema Pixel v3 — CRT TOTAL)
+- **Tema Pixel v3 — CRT TOTAL di atas v2 (`src/styles.html` +189, `web/ui-shell.js` +41, `tests/tema-pixel.test.js` +119; tanpa file baru)**: scanlines tebal (2px tiap 4px, alpha 0,08/0,09 — sebelumnya 1px tiap 3px), vignette CRT (tepi menggelap 12% terang / 20% gelap), flicker halus (satu ayunan 4,5 detik, redup ≤7% — bukan strobo, mati total di reduced motion), boot screen power-on tiap buka aplikasi ("MYKEUGUECH" + "▶ PRESS START" berkedip, menyala dari satu garis, hilang sendiri ≤1,1 detik, bisa di-skip ketukan/tombol, login tetap 1 ketukan), phosphor glow di angka hero + chromatic aberration 1px hanya di judul besar, dan layar kunci PIN menyala dari satu garis (CSS-only — alur PIN tidak disentuh). Semua fitur, angka, dan layar tetap sama; lima tema lain tidak tersentuh; tanpa inline style/script baru.
+- **Tes**: 1 lock test baru `tests/tema-pixel.test.js` (9) — scanlines tebal, vignette, flicker (mati di reduce), boot screen (bisa di-skip, tanpa inline style, penjaga ganda), glow + chromatic aberration khusus judul besar, kunci dari garis, kontras tepi layar di bawah vignette + piksel teks di bawah scanline (terburuk 4,81:1 terang / 6,74:1 gelap untuk pasangan baru v3) — plus penguatan: blok reduce mengunci SEMUA animasi v3 (bukan hanya scanlines), ujung keyframes flicker dikunci opacity 1. Total suite: **738 tes** (737 baseline v3.20.27 + 1 baru), lolos di WIB (32,8 dtk) dan UTC (32,2 dtk); `check-syntax` lolos (120 JS/MJS, 14 TS, 3 inline HTML); build OK (`dist/version.json` v3.20.28/3020028, releaseId 2026-11-29-v3.20.28; SW precache **88 entri** — 6 shell + 24 vendor + 58 app, TETAP seperti v2 karena v3 tidak menambah file; `dist/vendor/pixel/` lengkap). Bukti ukur: `~/workspace/pixel-v3-evidence/` (13 skenario, 34 PNG + 15 measure JSON + `contrast-pixel-v3.json` — angka yang benar; klaim pekerja 1 "38 PNG + 13 JSON" salah hitung).
+- **Catatan versi**: update ke v3.20.28 menimpa v3.20.27 tanpa uninstall (`versionCode 3020028` > `3020027` — monoton).
+- **Catatan jujur / belum diverifikasi**: tampilan CRT di HP fisik Liandi — dashboard dengan data asli, mode gelap, cold start Android — masih perlu dicek langsung; begitu pula unlock passkey, impor CSV deskripsi, dan disconnect Telegram dengan bot asli yang masih menunggu verifikasi dari hotfix v3.20.24. Kontras gelap terburuk keseluruhan 5,62:1 (strip hero, pasangan lama v2 yang tidak berubah) — masih di atas ambang AA 4,5:1.
 
 ### 29 November 2026: Update v3.20.27 (Tema Pixel v2 — Konsol Game Boy + HUD + Font VT323)
 - **Tema Pixel v2 — rombak total (`src/styles.html`, `web/pixel/pixel.css`, `web/pixel/vt323-latin-400-normal.woff2` + `OFL-VT323.txt` BARU, `build.mjs`)**: Aplikasi berbingkai konsol Game Boy — bezel layar 4px, strip "● POWER — MYKEUGUECH" + LED merah di sidebar, tanda "+" D-pad di menu (item aktif "▶"), tombol A/B di aksi hero dan tombol tambah melayang, scanlines halus di seluruh layar, focus ring 8-bit. Dashboard jadi HUD game: runway = HP bar (garis segmen + tab "HP"), budget = XP bar (tab "XP" + track ber-tick), dompet = slot inventory, transaksi = quest log (border tebal + penanda "▶"), kalender = tile peta, layar kosong "NO DATA". Layar masuk dan layar kunci PIN jadi boot cartridge ("MYKEUGUECH", "▶ PRESS START" berkedip, "INSERT COIN"); modal SweetAlert2 jadi dialog box berkotak dengan strip pixel. Font badan kedua VT323 (terminal CRT, lisensi OFL 1.1, self-hosted, lazy — hanya dimuat saat tema Pixel aktif); judul dan angka tetap Press Start 2P; teks kecil dinaikkan (12px→15px, 14px→16px). Dua cacat Pixel terperbaiki: (8a) angka total aset + judul "Ringkasan" tidak lagi terpotong di 360px, (8b) baris dompet bank non-utama tidak lagi menabrak ikon (nama + saldo dua baris); header kartu/kalender dibungkus rapi di layar kecil. Semua fitur, angka, dan layar tetap sama; lima tema lain tidak tersentuh; tanpa inline style/script baru.
