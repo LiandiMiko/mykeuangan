@@ -54,7 +54,7 @@ test('U2: semua tema lolos kontras AA 4,5:1 untuk teks brand di atas putih', () 
   const root = stylesHtml.match(/:root \{([\s\S]*?)\}/);
   assert.ok(root, 'blok :root tidak ditemukan');
   assert.ok(contrast(themeInk(root[1]), '#ffffff') >= 4.5, 'tema default (Indigo) gagal AA');
-  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
+  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-mission']) {
     const ink = themeInk(themeBlock(stylesHtml, name));
     assert.ok(contrast(ink, '#ffffff') >= 4.5, `${name} ink ${ink} gagal AA di atas putih`);
     assert.ok(contrast('#ffffff', ink) >= 4.5, `${name} teks putih di atas ${ink} gagal AA`);
@@ -80,9 +80,18 @@ test('U3: tidak ada lagi teks mode-terang text-slate-400 (kecuali ikon dekoratif
     text.split('\n').forEach((line, idx) => {
       const light = line.replace(/dark:text-slate-400/g, '');
       if (!light.includes('text-slate-400')) return;
+      // Aturan override CSS (selektor .text-slate-400 { ...) bukan
+      // teks yang dirender — ia justru MENGGANTI warna slate-400
+      // menjadi warna yang lolos AA (tema Mission: #4A5E75 6,67:1 di
+      // mode terang; warnanya dikunci tests/tema-mission.test.js (5)).
+      if (/\.text-slate-400\s*\{\s*$/.test(light)) return;
       assert.match(line, /<i\s/, `${path}:${idx + 1} masih memakai text-slate-400 untuk teks: ${line.trim().slice(0, 100)}`);
     });
   }
+  // Override Mission benar-benar menaikkan slate-400 terang ke warna
+  // yang lolos AA (bukan sekadar memindahkan masalah).
+  assert.match(stylesHtml, /html\.theme-mission:not\(\.dark\) \.text-slate-400 \{\s*color: #4A5E75;\s*\}/);
+  assert.ok(contrast('#4A5E75', '#ffffff') >= 4.5, 'sanity: pengganti slate-400 Mission harus >= 4,5:1');
   // Instans yang dikutip audit sudah berganti ke slate-500 (4,76:1).
   assert.match(budgetingHtml, /id="budgetCategoryChartEmpty"[^>]*text-slate-500/);
   assert.match(budgetingHtml, /id="budgetCashflowChartEmpty"[^>]*text-slate-500/);
@@ -104,11 +113,12 @@ test('U4: status budget + total Net kalender memakai warna teks yang lolos AA', 
   assert.doesNotMatch(uiCalendarJs, /text-emerald-600 dark:text-emerald-500/);
 });
 
-test('U5: keenam tombol tema tidak lagi memakai focus:outline-none', () => {
+test('U5: ketujuh tombol tema tidak lagi memakai focus:outline-none', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  // Tema Pixel adalah tombol ke-6 (lihat tests/tema-pixel.test.js).
-  assert.equal(themeBtns.length, 6, `harus ada 6 tombol tema, ketemu ${themeBtns.length}`);
+  // Tema Pixel adalah tombol ke-6, Mission ke-7
+  // (lihat tests/tema-pixel.test.js dan tests/tema-mission.test.js).
+  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema, ketemu ${themeBtns.length}`);
   themeBtns.forEach((btn) => assert.doesNotMatch(btn, /focus:outline-none/));
   assert.doesNotMatch(indexHtml, /data-theme-btn[^>]*focus:outline-none/);
 });

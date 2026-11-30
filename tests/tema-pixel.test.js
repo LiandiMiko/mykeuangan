@@ -90,7 +90,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel'];
+  const themeNames = ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -130,9 +130,9 @@ function makeThemeSandbox() {
 test('tema-pixel (1): tombol Pixel ada di palet, ke-6 sesudah Emerald, swatch kotak', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 6, `harus ada 6 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']);
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
   const pixelBtn = themeBtns[5];
   assert.match(pixelBtn, /data-action="setTheme"/);
   assert.match(pixelBtn, /data-args='\["theme-pixel"\]'/);
@@ -156,7 +156,7 @@ test('tema-pixel (1): tombol Pixel ada di palet, ke-6 sesudah Emerald, swatch ko
 test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema me-remove-nya', () => {
   // Sumber wajib me-remove theme-pixel secara eksplisit — kalau tidak,
   // tema Pixel menempel saat pindah ke tema lain.
-  assert.match(uiShellJs, /rootCls\.remove\('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel'\)/);
+  assert.match(uiShellJs, /rootCls\.remove\('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
 
@@ -181,7 +181,7 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
 
   // Kembali ke Default (string kosong): tidak ada class tema tersisa.
   sandbox.setTheme('');
-  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
+  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
     assert.equal(classSet.has(name), false, `class ${name} harus hilang di tema Default`);
   }
   assert.equal(store.get('theme'), '');

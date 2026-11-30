@@ -164,7 +164,7 @@
           </span>
           <i class="ph ph-arrow-right text-slate-400 shrink-0" aria-hidden="true"></i>
         </span>
-        <span class="mt-2.5 block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(mainText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(info.pct, 100).toFixed(0)}">
+        <span class="mt-2.5 block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(mainText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(info.pct, 100).toFixed(0)}" style="--mc-used: ${Math.min(info.pct, 100).toFixed(1)}">
           <span class="block h-full rounded-full ${info.progressClass} transition-[width] duration-200" style="width: ${Math.min(info.pct, 100).toFixed(1)}%"></span>
         </span>
       </button>`);

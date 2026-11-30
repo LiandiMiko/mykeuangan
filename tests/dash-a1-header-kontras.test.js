@@ -98,12 +98,16 @@ test('A1/2 header Dompet: Tambah Dompet baris kedua di HP, Tarik singkat', () =>
    Saran 3 — kontras hero di kelima tema
    ============================================================ */
 test('A1/3 gradien hero memakai --color-brand-hover, bukan accent', () => {
-  const grad = styles.match(/\.brand-gradient\s*\{[^}]*\}/);
+  // Aturan DASAR .brand-gradient (baris diawali 2 spasi + selektor
+  // polos) — bukan override tema (.theme-mission ... .brand-gradient
+  // memakai gradien navy sendiri, DESIGN-SPEC §1.2 "hero selalu navy").
+  const grad = styles.match(/^  \.brand-gradient \{[^}]*\}/m);
   assert.ok(grad, '.brand-gradient tidak ditemukan');
   assert.match(grad[0], /var\(--color-brand-hover\)/);
   assert.doesNotMatch(grad[0], /--color-brand-accent/, 'ujung accent gagal kontras (Emerald 2,49:1) — jangan dipakai lagi');
-  // Alas gelap strip bawah hero.
-  const strip = styles.match(/\.mk-hero-strip\s*\{[^}]*\}/);
+  // Alas gelap strip bawah hero — aturan DASAR (bukan override tema;
+  // Mission memakai scrim 0.35 di atas navy-nya, Pixel 0.25-nya sendiri).
+  const strip = styles.match(/^  \.mk-hero-strip \{[^}]*\}/m);
   assert.ok(strip, '.mk-hero-strip tidak ditemukan');
   assert.match(strip[0], /background:\s*rgba\(2,\s*6,\s*23,\s*0\.25\)/);
   assert.match(dashHtml, /mk-hero-strip/);
@@ -115,6 +119,12 @@ test('A1/3 gradien hero memakai --color-brand-hover, bukan accent', () => {
 
 test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di keenam tema (WCAG AA)', () => {
   const themes = themeVars();
+  // Tema Mission dikeluarkan: hero-nya SELALU navy di kedua mode
+  // (DESIGN-SPEC §1.2 — bukan gradien brand), jadi model strip di
+  // bawah (scrim di atas ujung gradien hover) tidak berlaku; kontras
+  // teks-di-hero Mission dikunci terpisah di tests/tema-mission.test.js
+  // (5) — 91 pasangan, terburuk 4,59:1.
+  delete themes.mission;
   assert.deepEqual(Object.keys(themes).sort(), ['blue', 'emerald', 'indigo', 'pink', 'pixel', 'violet']);
   const worst = {};
   for (const [name, { brand, hover }] of Object.entries(themes)) {

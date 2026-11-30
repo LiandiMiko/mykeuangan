@@ -41,6 +41,51 @@ export const VENDOR_MANIFEST = [
   { file: 'phosphor/fill/style.css', url: 'https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/fill/style.css', sha256: 'cd04db5e373d7531fcb3b0c658d06bd66b5499a45e98722592337dc6b63c6530', sha384: 'nZB6gIbRoLV1ZVqiI73eVfsea4TI7VMfTyyfLRvYN9DrehNyfAB14o9pCd7inSyS', fontFile: 'Phosphor-Fill.woff2' }
 ];
 
+// Tema Mission Control — font Orbitron + JetBrains Mono self-hosted di
+// web/mission/ (ter-commit, mengikuti pola web/pixel/ — BUKAN di
+// web/vendor/ yang gitignored). Entri ini memakai bentuk yang sama
+// dengan VENDOR_MANIFEST (file/url/sha256/sha384 dari BYTES yang
+// diunduh dari jsDelivr @5.2.8 — hash dihitung dari bytes nyata,
+// bukan dari kepala), tapi destinasinya repo-relatif web/mission/ dan
+// TIDAK masuk VENDOR_MANIFEST supaya gerbang web/vendor tidak
+// menuntutnya di sana. Hash diverifikasi saat fetch (main di bawah)
+// dan saat build (build.mjs memanggil verifyMissionFontFiles).
+// Catatan: file index.css @fontsource (jangkar SRI di src/styles.html)
+// TIDAK diunduh ke repo — hanya hash sha384-nya yang dipakai di tag
+// <link> (pola yang sama dengan Press Start 2P Pixel: index.css-nya
+// juga tidak ada di manifest).
+export const MISSION_FONT_FILES = [
+  { file: 'web/mission/orbitron-latin-700-normal.woff2', url: 'https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.2.8/files/orbitron-latin-700-normal.woff2', sha256: 'ee6acc5ad5349018f9ca71fab8118144160e110838931874150a1ac3f97db38d', sha384: 'pY52HSKgNh9dFNj5JxhH1QVqGxPu3y1IKFsboBCGnnKGyxHQ9QAiooArxu6KAIbZ' },
+  { file: 'web/mission/orbitron-latin-900-normal.woff2', url: 'https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.2.8/files/orbitron-latin-900-normal.woff2', sha256: 'ce87e6a1b1955bbc7b1d2d1c30fb5b53af5e34edb5b93a33e28068054892ef74', sha384: 'MD5yL/aofnJUqpazk5bMf1kAuZ1OlDL5PboDATKPUSe3PBjF3xAxo9+7tgLGdVAQ' },
+  { file: 'web/mission/jetbrains-mono-latin-400-normal.woff2', url: 'https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-400-normal.woff2', sha256: '14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb', sha384: '/4dCc3INKaFZBsZMku6bd44i8Gr1uXW1GYvdcNjsbHXHh2nGnk9G4RAhHf8hx3GT' },
+  { file: 'web/mission/jetbrains-mono-latin-500-normal.woff2', url: 'https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-500-normal.woff2', sha256: 'cb182feeed4d798ff6961d3c79f7026279448fca0676438aaecb21f3fc39553a', sha384: '3iyOQaeJXnQxIW20oqgpGwfOVKUBAjMsLqvIIwa7iIJ+b/4hcIy0H8MDF8CKlE2b' },
+  { file: 'web/mission/jetbrains-mono-latin-700-normal.woff2', url: 'https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-700-normal.woff2', sha256: 'd0d4e818808f2a0ba39b2b09d1989366f63494e295f003c7ef436697378507e8', sha384: 'mg/pkjNA9eLJVX8ce3tsbQ7963f+mELwy+qc4tkUWzaKsGrpDezHN+XtDMwZMj9A' }
+];
+
+// Throw bila file font Mission hilang, kosong, atau hash-nya tidak
+// cocok. Dipakai build.mjs (gerbang build) — sama ketatnya dengan
+// verifyVendorFile untuk vendor web/vendor/.
+export function verifyMissionFontFiles() {
+  const problems = [];
+  for (const entry of MISSION_FONT_FILES) {
+    if (!fs.existsSync(entry.file)) {
+      problems.push(`Font Mission tidak ada: ${entry.file} — jalankan node scripts/fetch-vendors.mjs.`);
+    } else if (fs.statSync(entry.file).size === 0) {
+      problems.push(`Font Mission kosong: ${entry.file} — jalankan node scripts/fetch-vendors.mjs --force.`);
+    } else {
+      try {
+        verifyVendorBytes(entry, fs.readFileSync(entry.file));
+      } catch (err) {
+        problems.push(err.message);
+      }
+    }
+  }
+  if (problems.length) {
+    throw new Error(`Font Mission tidak terverifikasi:\n- ${problems.join('\n- ')}`);
+  }
+  return MISSION_FONT_FILES.length;
+}
+
 // File vendor turunan (bukan unduhan langsung): dibuat script ini dari
 // entri manifest. Build memeriksa keberadaan + tidak kosong (tanpa hash,
 // karena isinya turunan lokal). tailwind.min.css TIDAK di sini — ia
@@ -149,8 +194,8 @@ function writeInterStylesheet() {
   fs.writeFileSync(path.join(interDir, 'inter.css'), css);
 }
 
-async function downloadVendorEntry(entry, force) {
-  const dest = path.join(VENDOR_DIR, entry.file);
+async function downloadVendorEntry(entry, force, destRoot = VENDOR_DIR) {
+  const dest = path.join(destRoot, entry.file);
   const existsNonEmpty = fs.existsSync(dest) && fs.statSync(dest).size > 0;
   if (existsNonEmpty && !force) {
     // Wave 3.4: JANGAN percaya cache tanpa verifikasi. File cache yang
@@ -197,8 +242,19 @@ async function main() {
     if (didDownload) downloaded += 1;
     else skipped += 1;
   }
+  // Tema Mission Control: font ter-commit di web/mission/ — unduh bila
+  // hilang, verifikasi hash bila sudah ada (pola yang sama dengan
+  // vendor di atas; destRoot '.' karena file-nya repo-relatif).
+  let missionDownloaded = 0;
+  let missionSkipped = 0;
+  for (const entry of MISSION_FONT_FILES) {
+    const didDownload = await downloadVendorEntry(entry, force, '.');
+    if (didDownload) missionDownloaded += 1;
+    else missionSkipped += 1;
+  }
   writeInterStylesheet();
   process.stdout.write(`✅ Vendor assets ready (${downloaded} downloaded, ${skipped} cached) in ${VENDOR_DIR}/\n`);
+  process.stdout.write(`✅ Mission font assets ready (${missionDownloaded} downloaded, ${missionSkipped} cached) in web/mission/\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

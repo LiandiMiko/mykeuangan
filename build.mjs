@@ -13,6 +13,7 @@ import {
   DERIVED_VENDOR_FILES,
   VENDOR_MANIFEST,
   verifyAllVendors,
+  verifyMissionFontFiles,
   verifyVendorFile
 } from './scripts/fetch-vendors.mjs';
 
@@ -266,6 +267,34 @@ function rewriteLocalVendorTags(html) {
     /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/press-start-2p@5\.2\.5\/index\.css"[^>]*>/i,
     '<link rel="stylesheet" href="./vendor/pixel/pixel.css">'
   );
+  // Tema Mission Control: Orbitron + JetBrains Mono self-hosted di
+  // web/mission/ (ter-commit, mengikuti pola web/pixel/ — BUKAN di
+  // web/vendor/ yang gitignored). Kedua tag fontsource di atas hanya
+  // jangkar source; tag pertama diganti menjadi
+  // ./vendor/mission/mission.css dan tag kedua DIHAPUS (satu file
+  // lokal mission.css memuat kelima @font-face) — build gagal jelas
+  // kalau mission.css/woff2 hilang atau kosong.
+  const missionCss = path.join(WEB, 'mission', 'mission.css');
+  const missionWoff2 = [
+    'orbitron-latin-700-normal.woff2',
+    'orbitron-latin-900-normal.woff2',
+    'jetbrains-mono-latin-400-normal.woff2',
+    'jetbrains-mono-latin-500-normal.woff2',
+    'jetbrains-mono-latin-700-normal.woff2'
+  ].map((f) => path.join(WEB, 'mission', f));
+  for (const [f, label] of [[missionCss, 'web/mission/mission.css'], ...missionWoff2.map((p) => [p, `web/mission/${path.basename(p)}`])]) {
+    if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
+      throw new Error(`Tema Mission tidak lengkap: ${label} tidak ada/kosong — file ter-commit di web/mission/.`);
+    }
+  }
+  out = out.replace(
+    /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/orbitron@5\.2\.8\/index\.css"[^>]*>/i,
+    '<link rel="stylesheet" href="./vendor/mission/mission.css">'
+  );
+  out = out.replace(
+    /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/jetbrains-mono@5\.2\.8\/index\.css"[^>]*>/i,
+    ''
+  );
   for (const [cdnUrl, relFile] of CDN_TO_LOCAL_VENDOR) {
     const full = path.join(VENDOR_ROOT, relFile);
     if (!fs.existsSync(full) || fs.statSync(full).size === 0) {
@@ -314,6 +343,18 @@ function verifyRequiredVendorFiles() {
   for (const f of [path.join('web', 'pixel', 'pixel.css'), path.join('web', 'pixel', 'press-start-2p-latin-400-normal.woff2'), path.join('web', 'pixel', 'vt323-latin-400-normal.woff2')]) {
     if (!fs.existsSync(f)) problems.push(`Tema Pixel tidak ada: ${f} (file ter-commit di web/pixel/)`);
     else if (fs.statSync(f).size === 0) problems.push(`Tema Pixel kosong: ${f}`);
+  }
+  // Tema Mission Control: font Orbitron + JetBrains Mono ter-commit di
+  // web/mission/ — build gagal bila hilang/kosong/hash tidak cocok
+  // (hash diverifikasi, bukan hanya ada — pola VENDOR_MANIFEST).
+  try {
+    verifyMissionFontFiles();
+  } catch (err) {
+    problems.push(String(err.message || err));
+  }
+  for (const f of [path.join('web', 'mission', 'mission.css'), path.join('web', 'mission', 'OFL.txt'), path.join('web', 'mission', 'OFL-JetBrainsMono.txt')]) {
+    if (!fs.existsSync(f)) problems.push(`Tema Mission tidak ada: ${f} (file ter-commit di web/mission/)`);
+    else if (fs.statSync(f).size === 0) problems.push(`Tema Mission kosong: ${f}`);
   }
   if (problems.length) {
     throw new Error(`Build dibatalkan — vendor tidak lengkap / tidak terverifikasi:\n- ${problems.join('\n- ')}\nJalankan: node scripts/fetch-vendors.mjs && npm run build:css`);
@@ -531,6 +572,17 @@ if (fs.existsSync(subsetRoot)) {
 const pixelRoot = path.join('web', 'pixel');
 if (fs.existsSync(pixelRoot)) {
   vendorAssets.push(...copyVendorDir(pixelRoot, path.join(OUT, 'vendor', 'pixel'), './vendor/pixel'));
+}
+
+// Tema Mission Control: font Orbitron + JetBrains Mono (web/mission/,
+// ter-commit mengikuti pola web/pixel/) disalin ke
+// dist/vendor/mission/ dan ikut ter-precache SW — termasuk OFL.txt
+// (lisensi ikut terkirim bersama font). woff2 hanya diunduh browser
+// saat tema Mission aktif (@font-face lazy) — tidak ada preload
+// untuk font ini.
+const missionRoot = path.join('web', 'mission');
+if (fs.existsSync(missionRoot)) {
+  vendorAssets.push(...copyVendorDir(missionRoot, path.join(OUT, 'vendor', 'mission'), './vendor/mission'));
 }
 
 if (fs.existsSync(path.join(WEB, 'manifest.webmanifest'))) {
