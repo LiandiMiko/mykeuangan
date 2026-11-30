@@ -196,9 +196,12 @@ test('3.4f setiap tag resource eksternal yang tersisa membawa integrity + crosso
   // Tema Mission Control: +2 jangkar fontsource (Orbitron + JetBrains
   // Mono @5.2.8; diganti build menjadi ./vendor/mission/mission.css,
   // tag kedua dihapus — satu file lokal untuk kedua font) — total 6.
+  // Sprint 1 UX v3.20.34: +1 jangkar fontsource Plus Jakarta Sans
+  // (heading, @5.2.5; diganti build menjadi
+  // ./vendor/plus-jakarta/plus-jakarta.css) — total 7.
   const styles = fs.readFileSync(path.join(REPO_ROOT, 'src', 'styles.html'), 'utf8');
   const srcTags = [...styles.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com)[^"]*"[^>]*>/gi)];
-  assert.equal(srcTags.length, 6, `tag CDN SRI-eligible di src/styles.html harus 6 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel; +2 jangkar fontsource tema Mission), ketemu ${srcTags.length}`);
+  assert.equal(srcTags.length, 7, `tag CDN SRI-eligible di src/styles.html harus 7 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel; +2 jangkar fontsource tema Mission; +1 jangkar fontsource Plus Jakarta Sans v3.20.34), ketemu ${srcTags.length}`);
   for (const [tag] of srcTags) {
     assert.match(tag, /integrity="sha384-[^"]+"/, `tag CDN source tanpa SRI: ${tag}`);
     assert.match(tag, /crossorigin="anonymous"/, `tag CDN source tanpa crossorigin: ${tag}`);

@@ -1,4 +1,4 @@
-/* global DB, Swal, callServer, refreshFromServer, getSwalClass, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, openAccountSettingsModal, openTelegramPairingModal, openForm, switchView, settingPayrollDay, t */
+/* global DB, Swal, callServer, refreshFromServer, getSwalClass, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, openAccountSettingsModal, openTelegramPairingModal, openForm, openGoalForm, addWallet, switchView, settingPayrollDay, t */
 /* ============================================================
    FEATURES — 3-STEP NEW USER ONBOARDING WIZARD
    ============================================================ */
@@ -8,26 +8,27 @@
   const ONBOARDING_DONE_KEY = 'mk_onboarding_done_v1';
   let wizardScheduled = false;
 
-  const isEn = () => typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
-  const msg = (idStr, enStr) => (isEn() ? enStr : idStr);
+  // Sprint 1 UX (v3.20.34) Fase 5 — msg()/isEn() dihapus: semua teks
+  // wizard memakai t() + kamus I18N (ob.*), paritas id/en diuji
+  // tests/i18n-build.test.js.
   const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const renderStepIndicator = (step) => `<div class="flex items-center gap-1.5 mb-2" aria-hidden="true">${[1, 2, 3].map((n) => `<span class="h-1.5 flex-1 rounded-full ${n <= step ? 'bg-brand' : 'bg-slate-200 dark:bg-slate-700'}"></span>`).join('')}</div>`;
 
   async function runStepOneWallet(wallet) {
     const startBal = wallet ? Number(wallet.openingBalance) || 0 : 0;
     const res = await Swal.fire({
-      title: msg('Langkah 1/3 · Saldo Awal Dompet', 'Step 1/3 · Starting Balance'),
+      title: t('ob.step1_title'),
       html: `<div class="text-left space-y-3 text-xs">
         ${renderStepIndicator(1)}
-        <p class="text-slate-600 dark:text-slate-300">${msg('Sesuaikan saldo awal dompet utama agar arus kas & Net Worth langsung akurat.', 'Set your primary wallet starting balance so Net Worth & Cashflow are accurate right away.')}</p>
+        <p class="text-slate-600 dark:text-slate-300">${escHtml(t('ob.step1_text'))}</p>
         <div>
-          <label for="ob-wallet-bal" class="block font-bold text-slate-700 dark:text-slate-200 mb-1">${wallet ? escHtml(wallet.name) : msg('Dompet Utama', 'Primary Wallet')}</label>
+          <label for="ob-wallet-bal" class="block font-bold text-slate-700 dark:text-slate-200 mb-1">${wallet ? escHtml(wallet.name) : escHtml(t('ob.primary_wallet'))}</label>
           <input id="ob-wallet-bal" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin:0;width:100%" value="${formatNominalInputValue(startBal)}" placeholder="0">
         </div>
       </div>`,
       showCancelButton: true,
-      confirmButtonText: msg('Lanjut', 'Next'),
-      cancelButtonText: msg('Lewati', 'Skip'),
+      confirmButtonText: t('ob.next'),
+      cancelButtonText: t('ob.skip'),
       customClass: { popup: getSwalClass() },
       didOpen: () => bindNominalInputs(['ob-wallet-bal']),
       preConfirm: () => {
@@ -44,26 +45,48 @@
     return true;
   }
 
+  // Sprint 1 UX (v3.20.34) Fase 3 — langkah 1 tanpa dompet: dulu
+  // runStepOneWallet dipanggil dengan wallet=null dan gagal diam-diam
+  // (input saldo tanpa dompet). Sekarang tampilkan info + pilihan:
+  // "Buat Dompet" (buka form dompet, wizard TIDAK ditandai selesai —
+  // jalan lagi saat login berikut) atau "Lewati" ke langkah 2.
+  async function runStepOneNoWallet() {
+    const res = await Swal.fire({
+      title: t('ob.no_wallet_title'),
+      html: `<div class="text-left space-y-3 text-xs">
+        ${renderStepIndicator(1)}
+        <p class="text-slate-600 dark:text-slate-300">${escHtml(t('ob.no_wallet_text'))}</p>
+      </div>`,
+      showCancelButton: true,
+      confirmButtonText: t('ob.create_wallet'),
+      cancelButtonText: t('ob.skip'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (res.isConfirmed) return 'create';
+    if (res.dismiss === Swal.DismissReason.cancel) return 'skip';
+    return 'close';
+  }
+
   async function runStepTwoPayrollDay() {
     const curDay = Math.max(1, Math.min(28, Number(DB.payrollDay) || 28));
     const res = await Swal.fire({
-      title: msg('Langkah 2/3 · Tanggal Gajian', 'Step 2/3 · Payroll Cycle Day'),
+      title: t('ob.step2_title'),
       html: `<div class="text-left space-y-3 text-xs">
         ${renderStepIndicator(2)}
-        <p class="text-slate-600 dark:text-slate-300">${msg('Siklus bulanan & Cashflow Runway dihitung mulai tanggal gajian pilihan Anda (1–28).', 'Your monthly cycle and Cashflow Runway start from your chosen payday (1–28).')}</p>
+        <p class="text-slate-600 dark:text-slate-300">${escHtml(t('ob.step2_text'))}</p>
         <div>
-          <label for="ob-payroll-day" class="block font-bold text-slate-700 dark:text-slate-200 mb-1">${msg('Tanggal mulai siklus (1–28)', 'Cycle start day (1–28)')}</label>
+          <label for="ob-payroll-day" class="block font-bold text-slate-700 dark:text-slate-200 mb-1">${escHtml(t('ob.step2_label'))}</label>
           <input id="ob-payroll-day" type="number" min="1" max="28" inputmode="numeric" class="swal2-input tabular-nums" style="margin:0;width:100%" value="${curDay}">
         </div>
       </div>`,
       showCancelButton: true,
-      confirmButtonText: msg('Simpan & Lanjut', 'Save & Next'),
-      cancelButtonText: msg('Lewati', 'Skip'),
+      confirmButtonText: t('ob.step2_save_next'),
+      cancelButtonText: t('ob.skip'),
       customClass: { popup: getSwalClass() },
       preConfirm: () => {
         const d = Math.trunc(Number((document.getElementById('ob-payroll-day') || {}).value));
         if (!Number.isFinite(d) || d < 1 || d > 28) {
-          Swal.showValidationMessage(msg('Masukkan tanggal antara 1 sampai 28.', 'Enter a day between 1 and 28.'));
+          Swal.showValidationMessage(escHtml(t('ob.step2_invalid')));
           return false;
         }
         return d;
@@ -80,18 +103,19 @@
   async function runStepThreeQuickActions() {
     const res = await Swal.fire({
       icon: 'success',
-      title: msg('Langkah 3/3 · Siap Digunakan!', 'Step 3/3 · All Set!'),
+      title: t('ob.step3_title'),
       html: `<div class="text-left space-y-3 text-xs">
         ${renderStepIndicator(3)}
-        <p class="text-slate-600 dark:text-slate-300">${msg('Pilih langkah cepat berikutnya atau mulai jelajahi Dashboard:', 'Pick an optional quick setup or start exploring your Dashboard:')}</p>
+        <p class="text-slate-600 dark:text-slate-300">${escHtml(t('ob.step3_text'))}</p>
         <div class="grid grid-cols-1 gap-2 pt-0.5">
-          <button type="button" id="ob-btn-pin" class="w-full min-h-11 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2"><i class="ph ph-lock-key text-base" aria-hidden="true"></i><span>${msg('Atur PIN / Biometrik Lokal', 'Set Local PIN / Biometrics')}</span></button>
-          <button type="button" id="ob-btn-tg" class="w-full min-h-11 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-800/50 font-bold text-blue-700 dark:text-blue-300 flex items-center justify-center gap-2"><i class="ph ph-telegram-logo text-base" aria-hidden="true"></i><span>${msg('Hubungkan Bot Telegram', 'Connect Telegram Bot')}</span></button>
+          <button type="button" id="ob-btn-pin" class="w-full min-h-11 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 flex items-center justify-center gap-2"><i class="ph ph-lock-key text-base" aria-hidden="true"></i><span>${escHtml(t('ob.step3_pin'))}</span></button>
+          <button type="button" id="ob-btn-tg" class="w-full min-h-11 px-3 py-2 rounded-xl bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-800/50 font-bold text-blue-700 dark:text-blue-300 flex items-center justify-center gap-2"><i class="ph ph-telegram-logo text-base" aria-hidden="true"></i><span>${escHtml(t('ob.step3_tg'))}</span></button>
+          <button type="button" id="ob-btn-goal" class="w-full min-h-11 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-800/50 font-bold text-emerald-700 dark:text-emerald-300 flex items-center justify-center gap-2"><i class="ph ph-target text-base" aria-hidden="true"></i><span>${escHtml(t('ob.step3_goal'))}</span></button>
         </div>
       </div>`,
       showCancelButton: true,
-      confirmButtonText: msg('Catat Transaksi Pertama', 'Add First Transaction'),
-      cancelButtonText: msg('Ke Dashboard', 'Go to Dashboard'),
+      confirmButtonText: t('ob.step3_first_tx'),
+      cancelButtonText: t('ob.step3_dashboard'),
       customClass: { popup: getSwalClass() },
       didOpen: () => {
         document.getElementById('ob-btn-pin')?.addEventListener('click', () => {
@@ -102,6 +126,10 @@
           Swal.close();
           if (typeof openTelegramPairingModal === 'function') openTelegramPairingModal();
         });
+        document.getElementById('ob-btn-goal')?.addEventListener('click', () => {
+          Swal.close();
+          if (typeof openGoalForm === 'function') openGoalForm();
+        });
       }
     });
     if (res.isConfirmed && typeof openForm === 'function') openForm('Pengeluaran');
@@ -111,13 +139,27 @@
     if (!root.isDataReady || typeof Swal === 'undefined') return;
     if (!force && localStorage.getItem(ONBOARDING_DONE_KEY) === '1') return;
     try {
-      localStorage.setItem(ONBOARDING_DONE_KEY, '1');
+      // B3 (diperbaiki v3.20.34): flag mk_onboarding_done_v1 HANYA
+      // ditulis SETELAH wizard selesai penuh (langkah 3). Sebelumnya
+      // flag ditulis di baris pertama — wizard yang ditutup paksa
+      // (X / Escape / backdrop) hilang selamanya.
       const primaryWallet = (DB.wallets && DB.wallets[0]) || null;
-      const go2 = await runStepOneWallet(primaryWallet);
-      if (!go2) return;
+      if (!primaryWallet) {
+        const choice = await runStepOneNoWallet();
+        if (choice === 'create') {
+          if (typeof addWallet === 'function') addWallet();
+          return;
+        }
+        if (choice === 'close') return;
+        // 'skip' → lanjut ke langkah 2.
+      } else {
+        const go2 = await runStepOneWallet(primaryWallet);
+        if (!go2) return;
+      }
       const go3 = await runStepTwoPayrollDay();
       if (!go3) return;
       await runStepThreeQuickActions();
+      localStorage.setItem(ONBOARDING_DONE_KEY, '1');
     } catch (_) { /* silent fallback */ }
   }
 
@@ -194,8 +236,17 @@
   function computeStartCardSteps() {
     const state = readStartCardState();
     const done = Object.assign({}, state.done);
-    // Langkah 1 selesai bila datanya sudah ada (bukan dari ketukan).
+    // Sprint 1 UX (v3.20.34) Fase 3 (A5): status langkah DITURUNKAN
+    // DARI DATA, bukan dari ketukan tombol — mengetuk langkah tidak
+    // lagi menandainya selesai (dulu markStartStepDone di handler
+    // klik). Langkah 1 selesai bila ada transaksi; langkah 2 bila
+    // ada >1 dompet ATAU Dompet Utama sudah dipilih; langkah 3 bila
+    // tanggal gajian sudah diubah dari default 28 (nilai hilang /
+    // bukan angka TIDAK dihitung selesai).
     if (DB.transactions && DB.transactions.length) done.tx = true;
+    if ((DB.wallets || []).length > 1 || (DB.primaryBankWalletId || '')) done.wallets = true;
+    const pd = Number(DB.payrollDay);
+    if (Number.isFinite(pd) && pd !== 28) done.payroll = true;
     const steps = [
       { id: 'tx', done: done.tx === true },
       { id: 'wallets', done: done.wallets === true },
@@ -272,7 +323,9 @@
         if (!stepBtn || !stepBtn.dataset) return;
         const step = stepBtn.dataset.startStep;
         if (step !== 'tx' && step !== 'wallets' && step !== 'payroll') return;
-        markStartStepDone(step);
+        // A5: ketukan TIDAK menandai selesai — status diturunkan dari
+        // data di computeStartCardSteps (renderStartHereCard di bawah
+        // me-render ulang setelah data berubah).
         if (step === 'tx') {
           if (typeof openForm === 'function') openForm('Pengeluaran');
         } else if (step === 'wallets') {

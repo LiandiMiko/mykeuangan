@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-11-30-v3.20.33"
-  data-latest-version="v3.20.33">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-11-30-v3.20.34"
+  data-latest-version="v3.20.34">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.33</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.34</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 54 rilis</p>
+        aria-live="polite">Menampilkan 55 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,7 +91,7 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-11-30-v3.20.33" data-topics="ui-ux"
+    <article data-release-card data-release-id="2026-11-30-v3.20.34" data-topics="ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -100,7 +100,7 @@
               class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider"
               data-i18n="updates.badge_latest">Terbaru</span>
             <span
-              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.33</span>
+              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.34</span>
           </div>
           <time datetime="2026-11-30" class="block text-brand dark:text-brand-ink">
             <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">30</span>
@@ -108,8 +108,54 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.33: Tema Mission Control — Kokpit Misi Luar Angkasa</h3>
+          <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.34: Dashboard Modern Fintech Premium — Forest Jadi Default Baru</h3>
           <dl class="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800"><div class="grid gap-1 py-3 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Tampilan Baru: Forest</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Tema default baru berwarna hijau forest yang tenang dan premium, dengan judul memakai font Plus Jakarta Sans (tersimpan di dalam aplikasi, bukan dari internet) dan angka yang rata kanan supaya mudah dibaca. Tema Indigo lama tetap tersedia sebagai pilihan — begitu juga 6 tema lainnya; tidak ada tema yang dihapus. Pengguna lama yang sebelumnya memakai Indigo tetap mendapat Indigo, hanya pengguna baru yang langsung mendapat Forest.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Dashboard 6 Zona</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Dashboard kini tersusun 6 zona: Kekayaan Bersih di tengah (lengkap dengan perbandingan pemasukan/pengeluaran vs siklus gajian lalu — ketuk angkanya untuk melihat nilai penuh bila terpotong), Uang Aktif terpisah dari Investasi, 4 angka utama, grafik arus kas yang mengikuti siklus gajian, Money Insights (maksimal 3 kalimat statistik berbasis data, bisa ditutup, tidak muncul bila data belum cukup), dan Transaksi Terakhir maksimal 5. Nominal panjang tidak lagi terpotong tanpa jalan keluar.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Navigasi Lebih Rapi</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Sidebar dikelompokkan (Utama / Kelola / Lainnya) dan lebih ramping (240px), tombol Catat Transaksi ada di sidebar, dan bottom nav di HP kini punya slot "Lainnya" berisi Laporan, Utang &amp; Piutang, Analisis AI, Pembaruan, dan Pengaturan. Pengaturan kini layar sendiri (akun &amp; PIN, tanggal gajian, dompet utama, bahasa, tema, Telegram, PWA, panduan awal, hapus akun). Label menu disamakan dengan judul halamannya (mis. "Aset &amp; Investasi", "Histori (Siklus Ini)", "Semua Transaksi &amp; Laporan"), dan kalimat cakupan Histori kini tampil juga di HP.</dd>
+            </div>
+            <div class="grid gap-1 py-3 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Form Catat Lebih Cepat</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Form catat transaksi kini 3 langkah: ganti Pemasukan/Pengeluaran langsung di dalam form (tanpa keluar), kolom nominal langsung aktif untuk mengetik, chip kategori menampilkan yang terakhir dipakai, dan dompet bawaan adalah Dompet Utama Anda. Catatan/tag, Split Bill, dan kalkulator disembunyikan di balik "Lanjutan" sampai dibutuhkan, Scan Struk jadi tautan teks kecil, dan aplikasi memperingatkan bila transaksi yang sama (kategori + nominal + tanggal) kemungkinan duplikat — Anda tetap bisa memilih "Tetap Simpan".</dd>
+            </div>
+            <div class="grid gap-1 py-3 last:pb-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">Yang Tetap Sama</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Semua fitur, rumus, dan data tidak berubah: transaksi, budget, kalender, siklus gajian, dan notifikasi bekerja persis seperti sebelumnya — hanya tampilan dan alurnya yang dirapikan. Kontras teks terendah di semua tema 4,60:1 (di atas standar aksesibilitas 4,5:1) dan semua target sentuh minimal 44px. Sudah diuji otomatis (15 tes baru dashboard Forest; suite penuh 818 tes, semua lolos di WIB dan UTC) dan build lolos. Yang belum dicek langsung: tampilan di HP fisik (butuh Liandi). Keputusan desain terbuka: tanda +/− di sel kalender — saat ini hanya warna yang membedakan masuk/keluar.</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <details data-release-card data-release-details data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-11-30" class="text-xs font-bold text-slate-500 dark:text-slate-400">30 Nov 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.20.33</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.20.33: Tema Mission Control — Kokpit Misi Luar Angkasa</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">5
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
+<dl class="divide-y divide-slate-100 text-sm dark:divide-slate-800"><div class="grid gap-1 py-3 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
               <dt class="font-semibold text-slate-700 dark:text-slate-200">Tema Baru: Mission Control</dt>
               <dd class="text-slate-600 dark:text-slate-300">Aplikasi kini punya tema ketujuh, "Mission Control": tampilan kokpit misi luar angkasa — latar biru laut gelap, huruf Orbitron untuk judul dan JetBrains Mono untuk angka, panel telemetri, cincin orbit untuk budget, dan pengukur bahan bakar 12 segmen untuk runway keuangan. Aktifkan dari pemilih tema di pengaturan (ikon palet), sama seperti tema lainnya; tema lain tidak berubah.</dd>
             </div>
@@ -130,9 +176,8 @@
               <dd class="text-slate-600 dark:text-slate-300">Semua fitur, alur, dan data tidak berubah: transaksi, budget, kalender, dan notifikasi bekerja persis seperti sebelumnya — hanya tampilannya yang berganti bila tema Mission dipilih. Sudah diuji otomatis (tes baru tema Mission; suite penuh 803 tes, semua lolos di WIB dan UTC) dan build lolos. Yang belum dicek langsung: tampilan tema di HP fisik (butuh Liandi).</dd>
             </div>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
     <details data-release-card data-release-details data-topics="ui-ux"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">

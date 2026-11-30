@@ -465,7 +465,7 @@
     const box = document.getElementById('aiAnalysisResult');
     if (!box) return;
     const score = parsed.healthScore;
-    const scoreColor = score === null ? 'bg-brand text-white' : score >= 75 ? 'bg-emerald-600 text-white' : score >= 50 ? 'bg-amber-600 text-white' : 'bg-rose-600 text-white';
+    const scoreColor = score === null ? 'bg-brand text-white' : score >= 75 ? 'bg-emerald-700 text-white' : score >= 50 ? 'bg-amber-700 text-white' : 'bg-rose-600 text-white';
     const activeModel = (meta && meta.model) || getGeminiModel();
     const hr = (payload && payload.healthRatios) || {};
     const runwayText = hr.emergencyRunwayMonths !== null && hr.emergencyRunwayMonths !== undefined ? `${hr.emergencyRunwayMonths} bln` : '';

@@ -116,7 +116,7 @@
     const submitBtn = document.getElementById('btnSubmitTrans');
     if (submitBtn) {
       submitBtn.className = 'w-full min-h-[52px] text-white font-bold py-3.5 rounded-2xl shadow-xl transition-[background-color,opacity,transform] flex items-center justify-center gap-2 ' +
-        (parsed.tipe === 'Pemasukan' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700');
+        (parsed.tipe === 'Pemasukan' ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-rose-600 hover:bg-rose-700');
     }
     const tipeKey = parsed.tipe === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
     const titleEl = document.getElementById('formTitle');

@@ -41,7 +41,7 @@
       const snow = FinancePro.simulateDebtPayoff(base, extra, 'snowball');
       const aval = FinancePro.simulateDebtPayoff(base, extra, 'avalanche');
       const capWarn = (snow.capped || aval.capped)
-        ? '<p class="sm:col-span-2 text-xs font-semibold text-amber-600 dark:text-amber-400">Catatan: cicilan belum melunasi bunga penuh dalam 600 bulan (50 thn); tambah ekstra bayar bulanan.</p>'
+        ? '<p class="sm:col-span-2 text-xs font-semibold text-amber-700 dark:text-amber-400">Catatan: cicilan belum melunasi bunga penuh dalam 600 bulan (50 thn); tambah ekstra bayar bulanan.</p>'
         : '';
       renderHtml(document.getElementById('debtCalcOut'), `
         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
@@ -98,7 +98,7 @@
         <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/70">
           <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Total Setoran &amp; Imbal Hasil</p>
           <p class="text-xs font-semibold text-slate-700 dark:text-slate-200 mt-1">${escapeHtmlJS(fmt(res.totalContributed))}</p>
-          <p class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">+${escapeHtmlJS(fmt(res.totalGain))} gain</p>
+          <p class="text-xs font-extrabold text-emerald-700 dark:text-emerald-400 mt-0.5">+${escapeHtmlJS(fmt(res.totalGain))} gain</p>
         </div>
       `);
     };

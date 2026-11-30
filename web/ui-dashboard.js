@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
+/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatShortIDR, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, getPeriodRange, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
 /* ============================================================
    DASHBOARD & FINANCIAL GOALS
    ============================================================ */
@@ -66,10 +66,10 @@
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
           <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${formatRupiah(tx.nominal).replace(',00', '')}</p>
           <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-            <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
+            <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
               <i class="ph ph-pencil text-base" aria-hidden="true"></i>
             </button>
-            <button type="button" ${mkActionAttrs('deleteTransaction', [tx.id])} aria-label="Hapus transaksi ${safeCatHtml}" title="Hapus" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center hover:bg-rose-200 dark:hover:bg-rose-500/30">
+            <button type="button" ${mkActionAttrs('deleteTransaction', [tx.id])} aria-label="Hapus transaksi ${safeCatHtml}" title="Hapus" class="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center hover:bg-rose-200 dark:hover:bg-rose-500/30">
               <i class="ph ph-trash text-base" aria-hidden="true"></i>
             </button>
           </div>
@@ -117,7 +117,7 @@
       .slice(0, 5);
     renderHtml(recentEl, list.map((tx) => buildDashTxItemHtml(tx,
       tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
-      tx.tipe === 'Pemasukan' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
+      tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
       tx.tipe === 'Pemasukan' ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
       buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
   }
@@ -151,15 +151,15 @@
       : 'Budget: ' + pctText + ' ' + t('dash.budget_used') + ' · ' + detail;
     strip.classList.remove('hide');
     renderHtml(strip, `
-      <button type="button" ${mkActionAttrs('switchView', ['budgeting'])} aria-label="${escapeHtmlJS(mainText)} — ${escapeHtmlJS(t('nav.budgeting'))}" class="w-full text-left rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mk-card-surface hover:border-brand/40 transition-colors">
+      <button type="button" ${mkActionAttrs('switchView', ['budgeting'])} title="${escapeHtmlJS(mainText)}" aria-label="${escapeHtmlJS(mainText)} — ${escapeHtmlJS(t('nav.budgeting'))}" class="w-full text-left rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mk-card-surface hover:border-brand/40 transition-colors">
         <span class="flex items-center justify-between gap-3">
           <span class="flex items-center gap-2.5 min-w-0 flex-1">
             <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
               <i class="ph ph-piggy-bank text-lg" aria-hidden="true"></i>
             </span>
             <span class="min-w-0 flex-1">
-              <span class="block text-xs font-extrabold text-slate-800 dark:text-white truncate">${escapeHtmlJS(mainText)}</span>
-              <span class="block text-xs font-bold ${info.statusTextClass} truncate">${escapeHtmlJS(info.statusText)}</span>
+              <span class="block text-xs font-extrabold text-slate-800 dark:text-white truncate" title="${escapeHtmlJS(mainText)}">${escapeHtmlJS(mainText)}</span>
+              <span class="block text-xs font-bold ${info.statusTextClass} truncate" title="${escapeHtmlJS(info.statusText)}">${escapeHtmlJS(info.statusText)}</span>
             </span>
           </span>
           <i class="ph ph-arrow-right text-slate-400 shrink-0" aria-hidden="true"></i>
@@ -168,6 +168,230 @@
           <span class="block h-full rounded-full ${info.progressClass} transition-[width] duration-200" style="width: ${Math.min(info.pct, 100).toFixed(1)}%"></span>
         </span>
       </button>`);
+  }
+
+  // ============================================================
+  // SPRINT 1 UX (v3.20.34) FASE 1 — nominal panjang, delta vs siklus
+  // lalu, Money Insights, batas Histori.
+  // ============================================================
+
+  // Nominal panjang (B1): teks penuh "Rp999.999.999.999" (18 karakter)
+  // tidak muat di hero 360px maupun sel strip — tampilkan bentuk
+  // singkat (Rp999,9M) + title nilai penuh sebagai jalan keluar.
+  // Ambang: bentuk penuh > 14 karakter. Saat nominal disembunyikan
+  // (hideNominal), formatRupiah sudah mengembalikan masker — jangan
+  // dipendekkan lagi.
+  function moneyDisplay(n, sign) {
+    const full = (sign || '') + formatRupiah(n);
+    if (typeof root.hideNominal !== 'undefined' && root.hideNominal) return { text: full, title: full };
+    if (full.length > 14 && typeof formatShortIDR === 'function') {
+      const short = (sign || '') + 'Rp' + formatShortIDR(n);
+      return { text: short, title: full };
+    }
+    return { text: full, title: full };
+  }
+
+  let heroNominalExpanded = false;
+  let lastNetWorth = 0;
+  function applyHeroNominal() {
+    const el = document.getElementById('dash-total-aset');
+    if (!el) return;
+    if (typeof root.hideNominal !== 'undefined' && root.hideNominal) {
+      el.innerText = formatRupiah(lastNetWorth);
+      el.title = formatRupiah(lastNetWorth);
+      el.setAttribute('aria-label', t('dash.networth'));
+      return;
+    }
+    const full = formatRupiah(lastNetWorth);
+    const showFull = heroNominalExpanded || full.length <= 14;
+    const text = showFull ? full : 'Rp' + formatShortIDR(lastNetWorth);
+    el.innerText = text;
+    el.title = full;
+    el.setAttribute('aria-label', t('dash.networth') + ': ' + full + ' — ' + t(showFull ? 'dash.hero_collapse' : 'dash.hero_expand'));
+  }
+
+  function toggleHeroNominal() {
+    heroNominalExpanded = !heroNominalExpanded;
+    applyHeroNominal();
+  }
+
+  // Delta vs siklus lalu (Z1/Z3): persen perubahan pemasukan dan
+  // pengeluaran dibanding siklus gajian sebelumnya. Tanpa data siklus
+  // lalu (prev == 0) tidak ada delta — jangan tampilkan angka palsu.
+  function prevCycleDelta(current, prev) {
+    if (!(prev > 0) || !(current >= 0)) return null;
+    const pct = Math.round(((current - prev) / prev) * 100);
+    if (pct === 0) return '0% ' + t('dash.vs_prev_cycle');
+    const arrow = pct > 0 ? '▲' : '▼';
+    return arrow + ' ' + Math.abs(pct) + '% ' + t('dash.vs_prev_cycle');
+  }
+
+  // Batas Histori: daftar siklus di Histori dirender seluruhnya
+  // (tanpa .slice) sejak dulu — akun aktif bisa ratusan baris DOM.
+  // Batasi render awal ke 50/baris + tombol "Tampilkan semua".
+  // Flag direset tiap ganti periode.
+  const HISTORI_LIMIT = 50;
+  let historiLastPeriod = null;
+  function historiLimitFor(period) {
+    if (historiLastPeriod !== period) {
+      historiLastPeriod = period;
+      root.__mkHistoriShowAll = false;
+    }
+    return root.__mkHistoriShowAll ? Infinity : HISTORI_LIMIT;
+  }
+  function showAllHistori() {
+    root.__mkHistoriShowAll = true;
+    renderDashboard();
+    if (typeof root.filterHistoriView === 'function') {
+      try { root.filterHistoriView(); } catch (_) { /* abaikan */ }
+    }
+  }
+  function historiShowAllButtonHtml(total) {
+    return `<button type="button" ${mkActionAttrs('showAllHistori', [])} class="w-full min-h-11 mt-1 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">${escapeHtmlJS(t('dash.show_all').replace('{n}', String(total)))}</button>`;
+  }
+
+  // MONEY INSIGHTS (Z4): maks 2–3 kalimat statistik berbasis data
+  // siklus ini — sumber + periode jelas, bisa ditutup per insight,
+  // TIDAK ADA bila data belum cukup (butuh siklus lalu / pengeluaran /
+  // budget). BUKAN rekomendasi AI dan tanpa kalimat menghakimi.
+  const INSIGHTS_DISMISSED_KEY = 'mk_insights_dismissed_v1';
+  function readDismissedInsights() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(INSIGHTS_DISMISSED_KEY) || 'null');
+      if (raw && raw.period === DB.currentPeriod && Array.isArray(raw.ids)) return raw.ids;
+    } catch (_) { /* abaikan */ }
+    return [];
+  }
+  function dismissInsight(id) {
+    try {
+      const ids = readDismissedInsights();
+      if (!ids.includes(id)) ids.push(id);
+      localStorage.setItem(INSIGHTS_DISMISSED_KEY, JSON.stringify({ period: DB.currentPeriod, ids }));
+    } catch (_) { /* abaikan */ }
+    renderMoneyInsights();
+  }
+
+  function computeMoneyInsights(monthIn, monthOut, prevIn, prevOut, totals) {
+    const out = [];
+    // 1) Perubahan pengeluaran vs siklus lalu (butuh prevOut > 0).
+    if (prevOut > 0) {
+      const pct = Math.round(((monthOut - prevOut) / prevOut) * 100);
+      if (Math.abs(pct) >= 5) {
+        out.push({
+          id: 'spending-delta',
+          icon: pct > 0 ? 'trend-up' : 'trend-down',
+          tone: pct > 0 ? 'warn' : 'ok',
+          text: t(pct > 0 ? 'insight.spending_up' : 'insight.spending_down').replace('{pct}', String(Math.abs(pct)))
+        });
+      }
+    }
+    // 2) Perubahan pemasukan vs siklus lalu.
+    if (out.length < 3 && prevIn > 0) {
+      const pct = Math.round(((monthIn - prevIn) / prevIn) * 100);
+      if (Math.abs(pct) >= 5) {
+        out.push({
+          id: 'income-delta',
+          icon: pct > 0 ? 'trend-up' : 'trend-down',
+          tone: pct > 0 ? 'ok' : 'warn',
+          text: t(pct > 0 ? 'insight.income_up' : 'insight.income_down').replace('{pct}', String(Math.abs(pct)))
+        });
+      }
+    }
+    // 3) Kategori terbesar memakan >= 40% pengeluaran siklus ini.
+    if (out.length < 3 && monthOut > 0) {
+      const byCat = {};
+      (DB.transactions || []).forEach((tx) => {
+        if (tx.tipe !== 'Pengeluaran') return;
+        if (String(tx.kategori).startsWith('Utang') || String(tx.kategori).startsWith('Piutang')) return;
+        if (!isInPeriod(tx.tanggal, DB.currentPeriod)) return;
+        byCat[tx.kategori] = (byCat[tx.kategori] || 0) + (Number(tx.nominal) || 0);
+      });
+      const top = Object.entries(byCat).sort((a, b) => b[1] - a[1])[0];
+      if (top) {
+        const pct = Math.round((top[1] / monthOut) * 100);
+        if (pct >= 40) {
+          out.push({
+            id: 'top-category',
+            icon: 'chart-pie-slice',
+            tone: 'info',
+            text: t('insight.top_category').replace('{cat}', top[0]).replace('{pct}', String(pct))
+          });
+        }
+      }
+    }
+    // 4) Budget mendekati/lewat batas (butuh budget bulan ini).
+    if (out.length < 3 && typeof computeBudgetStripInfo === 'function') {
+      try {
+        const info = computeBudgetStripInfo(DB.currentPeriod);
+        if (info && info.hasBudget && (info.overCount > 0 || info.nearCount > 0)) {
+          const n = (info.overCount || 0) + (info.nearCount || 0);
+          out.push({
+            id: 'budget-near',
+            icon: 'piggy-bank',
+            tone: info.overCount > 0 ? 'warn' : 'info',
+            text: t('insight.budget_near').replace('{n}', String(n))
+          });
+        }
+      } catch (_) { /* abaikan */ }
+    }
+    // 5) Runway kas menipis (butuh laju belanja + hari berjalan >= 3).
+    if (out.length < 3 && monthOut > 0 && typeof getPeriodRange === 'function') {
+      try {
+        const range = getPeriodRange(DB.currentPeriod, DB.payrollDay);
+        const start = new Date(range.start + 'T00:00:00');
+        const today = new Date(localToday() + 'T00:00:00');
+        const daysElapsed = Math.max(1, Math.round((today - start) / 86400000) + 1);
+        if (daysElapsed >= 3) {
+          const dailyOut = monthOut / daysElapsed;
+          const daysLeft = dailyOut > 0 ? Math.floor((totals.saldoKas || 0) / dailyOut) : Infinity;
+          if (Number.isFinite(daysLeft) && daysLeft >= 0 && daysLeft <= 14) {
+            out.push({
+              id: 'runway-low',
+              icon: 'wallet',
+              tone: 'warn',
+              text: t('insight.runway_low').replace('{n}', String(daysLeft))
+            });
+          }
+        }
+      } catch (_) { /* abaikan */ }
+    }
+    return out.slice(0, 3);
+  }
+
+  function renderMoneyInsights(monthIn, monthOut, prevIn, prevOut, totals) {
+    const box = document.getElementById('moneyInsights');
+    if (!box) return;
+    const dismissed = readDismissedInsights();
+    const items = computeMoneyInsights(monthIn, monthOut, prevIn, prevOut, totals)
+      .filter((it) => !dismissed.includes(it.id));
+    if (!items.length) {
+      box.classList.add('hide');
+      box.textContent = '';
+      return;
+    }
+    const toneCls = { warn: 'text-amber-700 dark:text-amber-400', ok: 'text-emerald-700 dark:text-emerald-400', info: 'text-brand dark:text-brand-ink' };
+    const toneBg = { warn: 'bg-amber-50 dark:bg-amber-500/10', ok: 'bg-emerald-50 dark:bg-emerald-500/10', info: 'bg-brand/5 dark:bg-brand/10' };
+    box.classList.remove('hide');
+    renderHtml(box, `
+      <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+            <i class="ph ph-lightbulb text-lg" aria-hidden="true"></i>
+          </span>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight truncate" data-i18n="insight.title">Money Insights</h3>
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">${escapeHtmlJS(t('insight.source'))}</span>
+        </div>
+        <ul class="mt-3 space-y-2">
+          ${items.map((it) => `
+          <li class="flex items-start gap-2.5 rounded-2xl ${toneBg[it.tone]} px-3 py-2.5">
+            <i class="ph ph-${it.icon} text-lg ${toneCls[it.tone]} shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span class="flex-1 min-w-0 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 leading-snug">${escapeHtmlJS(it.text)}</span>
+            <button type="button" ${mkActionAttrs('dismissInsight', [it.id])} aria-label="${escapeHtmlJS(t('insight.dismiss'))}" title="${escapeHtmlJS(t('insight.dismiss'))}" class="w-11 h-11 -my-2 -mr-2 rounded-full text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 flex items-center justify-center shrink-0 transition-colors">
+              <i class="ph ph-x text-base" aria-hidden="true"></i>
+            </button>
+          </li>`).join('')}
+        </ul>
+      </div>`);
   }
 
   function renderDashboard() {
@@ -187,18 +411,44 @@
       else monthOut += tx.nominal;
     });
 
+    // Sprint 1 UX Fase 1 — perbandingan vs siklus gajian lalu (bukan
+    // "bulan lalu" kalender): periode = siklus gajian (keputusan Liandi).
+    let prevIn = 0;
+    let prevOut = 0;
+    try {
+      const prevPeriod = FinanceAnalysis.shiftPeriod(period, -1);
+      (DB.transactions || []).forEach((tx) => {
+        if (!isInPeriod(tx.tanggal, prevPeriod)) return;
+        if (String(tx.kategori).startsWith('Utang') || String(tx.kategori).startsWith('Piutang')) return;
+        if (tx.tipe === 'Pemasukan') prevIn += tx.nominal;
+        else prevOut += tx.nominal;
+      });
+    } catch (_) { /* tanpa data lalu: delta disembunyikan */ }
+
     const setText = (id, val) => {
       const el = document.getElementById(id);
       if (el) { el.innerText = val; el.title = val; }
     };
+    // Nominal panjang dipendekkan + title nilai penuh (B1) — hero
+    // memakai applyHeroNominal (mendukung ketuk untuk expand).
+    const setMoney = (id, n, sign) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const d = moneyDisplay(n, sign);
+      el.innerText = d.text;
+      el.title = d.title;
+    };
 
-    setText('dash-total-aset', formatRupiah(totals.netWorth));
-    setText('dash-saldo-aktif', formatRupiah(totals.saldoKas));
-    setText('dash-cash-in', '+' + formatRupiah(monthIn));
-    setText('dash-cash-out', '-' + formatRupiah(monthOut));
-    setText('dash-hutang', formatRupiah(totals.utangTotal));
-    setText('dash-piutang', formatRupiah(totals.piutangTotal));
-    setText('dash-total-investasi', formatRupiah(totals.totalInvestasi));
+    lastNetWorth = totals.netWorth;
+    applyHeroNominal();
+    setMoney('dash-saldo-aktif', totals.saldoKas);
+    setMoney('dash-total-investasi', totals.totalInvestasi);
+    setMoney('dash-cash-in', monthIn, '+');
+    setMoney('dash-cash-out', monthOut, '−');
+    setMoney('dash-hutang', totals.utangTotal);
+    setMoney('dash-piutang', totals.piutangTotal);
+    setText('dash-in-delta', prevCycleDelta(monthIn, prevIn) || '');
+    setText('dash-out-delta', prevCycleDelta(monthOut, prevOut) || '');
 
     const periodLabel = getPeriodLabel(period, DB.payrollDay);
     document.querySelectorAll('.chartMonthLabel').forEach((el) => {
@@ -207,15 +457,20 @@
 
     const listIn = document.getElementById('listViewIn');
     const listOut = document.getElementById('listViewOut');
+    const hLimit = historiLimitFor(period);
     if (listIn) {
       const inData = txs.filter((tx) => tx.tipe === 'Pemasukan' && !tx.kategori.startsWith('Utang') && !tx.kategori.startsWith('Piutang'));
-      renderHtml(listIn, inData.map((tx) => buildDashTxItemHtml(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-600 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') ||
+      const shown = inData.slice(0, hLimit);
+      renderHtml(listIn, shown.map((tx) => buildDashTxItemHtml(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') ||
         buildEmptyTxPlaceholder('Pemasukan'));
+      if (inData.length > shown.length) listIn.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(inData.length));
     }
     if (listOut) {
       const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !tx.kategori.startsWith('Utang') && !tx.kategori.startsWith('Piutang'));
-      renderHtml(listOut, outData.map((tx) => buildDashTxItemHtml(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
+      const shown = outData.slice(0, hLimit);
+      renderHtml(listOut, shown.map((tx) => buildDashTxItemHtml(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
         buildEmptyTxPlaceholder('Pengeluaran'));
+      if (outData.length > shown.length) listOut.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(outData.length));
     }
 
     // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
@@ -223,6 +478,7 @@
     // dashboard (pola yang sama dengan renderAll di ui-shell.js).
     try { renderRecentTransactions(txs); } catch (e) { console.error('renderRecentTransactions err:', e); }
     try { renderBudgetStrip(); } catch (e) { console.error('renderBudgetStrip err:', e); }
+    try { renderMoneyInsights(monthIn, monthOut, prevIn, prevOut, totals); } catch (e) { console.error('renderMoneyInsights err:', e); }
     try { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); } catch (e) { console.error('renderDashTrendSparkline err:', e); }
     try { if (typeof renderStartHereCard === 'function') renderStartHereCard(); } catch (e) { console.error('renderStartHereCard err:', e); }
 
@@ -422,6 +678,10 @@
     renderDashboard,
     renderRecentTransactions,
     renderBudgetStrip,
+    renderMoneyInsights,
+    toggleHeroNominal,
+    dismissInsight,
+    showAllHistori,
     showNetWorthInfo,
     renderFinancialGoals,
     openGoalForm,

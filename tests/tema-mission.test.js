@@ -105,7 +105,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
+  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -156,13 +156,13 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-test('tema-mission (1): tombol Mission ada di palet, ke-7 sesudah Pixel, swatch kotak radar', () => {
+test('tema-mission (1): tombol Mission ada di palet, ke-8 sesudah Pixel, swatch kotak radar', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
-  const missionBtn = themeBtns[6];
+  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
+  const missionBtn = themeBtns[7];
   assert.match(missionBtn, /data-action="setTheme"/);
   assert.match(missionBtn, /data-args='\["theme-mission"\]'/);
   assert.match(missionBtn, /aria-label="Tema warna Mission Control"/);
@@ -178,7 +178,7 @@ test('tema-mission (1): tombol Mission ada di palet, ke-7 sesudah Pixel, swatch 
 });
 
 test('tema-mission (2): setTheme() menambah theme-mission + persist + aria-pressed; pindah tema me-remove', () => {
-  assert.match(uiShellJs, /rootCls\.remove\('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
+  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
   sandbox.setTheme('theme-mission');
@@ -187,7 +187,7 @@ test('tema-mission (2): setTheme() menambah theme-mission + persist + aria-press
   assert.equal(byName('theme-mission').getAttribute('aria-pressed'), 'true');
   assert.equal(byName('theme-mission').classList.contains('active-theme'), true);
   // Tema lain tidak ikut aktif.
-  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
     assert.equal(classSet.has(name), false, `class ${name} tidak boleh ikut aktif`);
     assert.equal(byName(name).getAttribute('aria-pressed'), 'false');
   }
@@ -384,9 +384,15 @@ test('tema-mission (5): kontras palet Mission lolos WCAG AA (>= 4,5:1) — 91 pa
   assert.doesNotMatch(missionBlock, /#0891B2/i);
 });
 
-test('tema-mission (6): 5 tema lama + Pixel tidak berubah (snapshot var)', () => {
+test('tema-mission (6): 5 tema lama + Pixel tidak berubah (snapshot var) — :root kini Forest, Indigo pindah ke .theme-indigo', () => {
   const expected = {
+    // Sprint 1 UX (v3.20.34): :root = Forest (default baru).
     ':root': {
+      '--color-brand': '#176B4D', '--color-brand-hover': '#12563E',
+      '--color-brand-accent': '#1F7A5C', '--color-brand-light': '#E7F0EB',
+      '--color-brand-ink': '#176B4D', '--color-brand-rgb': '23 107 77'
+    },
+    'theme-indigo': {
       '--color-brand': '#4f46e5', '--color-brand-hover': '#4338ca',
       '--color-brand-accent': '#6366f1', '--color-brand-light': '#eef2ff',
       '--color-brand-ink': '#4f46e5', '--color-brand-rgb': '79 70 229'
@@ -420,11 +426,11 @@ test('tema-mission (6): 5 tema lama + Pixel tidak berubah (snapshot var)', () =>
   const rootBlock = stylesHtml.match(/:root \{([\s\S]*?)\}/);
   assert.ok(rootBlock, 'blok :root tidak ditemukan');
   assert.deepEqual(themeVars(rootBlock[1], ':root'), expected[':root']);
-  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
     assert.deepEqual(themeVars(lightThemeBlock(name), name), expected[name]);
   }
-  // Varian gelap 4 tema lama + Pixel: ink tidak berubah.
-  const darkInk = { 'theme-pink': '#f472b6', 'theme-violet': '#c4b5fd', 'theme-blue': '#93c5fd', 'theme-emerald': '#6ee7b7', 'theme-pixel': '#9bbc0f' };
+  // Varian gelap 5 tema lama + Pixel: ink tidak berubah.
+  const darkInk = { 'theme-indigo': '#a5b4fc', 'theme-pink': '#f472b6', 'theme-violet': '#c4b5fd', 'theme-blue': '#93c5fd', 'theme-emerald': '#6ee7b7', 'theme-pixel': '#9bbc0f' };
   for (const [name, ink] of Object.entries(darkInk)) {
     const m = darkThemeBlock(name).match(/--color-brand-ink:\s*(#[0-9a-fA-F]{6})/);
     assert.ok(m, `dark ${name} harus punya --color-brand-ink`);

@@ -1,5 +1,5 @@
 /* Subset Phosphor (regular) — dibuat oleh scripts/subset-phosphor.mjs
-   dari @phosphor-icons/web 2.1.1. HANYA 102 ikon yang dipakai
+   dari @phosphor-icons/web 2.1.1. HANYA 107 ikon yang dipakai
    aplikasi (lihat DYNAMIC_ICONS + pemindaian src/ + web/ di skrip itu).
    JANGAN edit manual — jalankan ulang: node scripts/subset-phosphor.mjs.
    font-display: swap (dulu block — ikon sempat hilang sampai font tiba). */
@@ -135,6 +135,9 @@ font-weight: normal;
 .ph.ph-device-mobile:before {
   content: "\e1e0";
 }
+.ph.ph-dots-three:before {
+  content: "\e1fe";
+}
 .ph.ph-download-simple:before {
   content: "\e20c";
 }
@@ -173,6 +176,12 @@ font-weight: normal;
 }
 .ph.ph-gear:before {
   content: "\e270";
+}
+.ph.ph-gear-six:before {
+  content: "\e272";
+}
+.ph.ph-graduation-cap:before {
+  content: "\e62c";
 }
 .ph.ph-hand-coins:before {
   content: "\ea8c";
@@ -215,6 +224,9 @@ font-weight: normal;
 }
 .ph.ph-moon:before {
   content: "\e330";
+}
+.ph.ph-palette:before {
+  content: "\e6c8";
 }
 .ph.ph-paper-plane-right:before {
   content: "\e396";
@@ -296,6 +308,9 @@ font-weight: normal;
 }
 .ph.ph-tray-arrow-up:before {
   content: "\ee52";
+}
+.ph.ph-trend-down:before {
+  content: "\e4ac";
 }
 .ph.ph-trend-up:before {
   content: "\e4ae";

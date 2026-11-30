@@ -27,6 +27,83 @@
     if (splitAmt) splitAmt.removeAttribute('aria-invalid');
   }
 
+  // ============================================================
+  // SPRINT 1 UX (v3.20.34) FASE 4 — memori kategori terakhir +
+  // chip kategori + segmented control tipe di dalam form.
+  // ============================================================
+  const LAST_CATEGORIES_KEY = (tipe) => 'mk_last_category_' + tipe;
+  function readLastCategories(tipe) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(LAST_CATEGORIES_KEY(tipe)) || 'null');
+      return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string') : [];
+    } catch (_) { return []; }
+  }
+  function rememberCategory(tipe, name) {
+    const clean = String(name || '').trim();
+    if (!clean) return;
+    try {
+      const list = readLastCategories(tipe).filter((x) => x.toLocaleLowerCase() !== clean.toLocaleLowerCase());
+      list.unshift(clean);
+      localStorage.setItem(LAST_CATEGORIES_KEY(tipe), JSON.stringify(list.slice(0, 10)));
+    } catch (_) { /* abaikan */ }
+  }
+  function renderCategoryChips() {
+    const box = document.getElementById('tr_kategori_chips');
+    const select = document.getElementById('tr_kategori');
+    if (!box || !select) return;
+    const tipe = (document.getElementById('tr_tipe') || {}).value || 'Pengeluaran';
+    const options = Array.from(select.options || []).map((o) => o.value).filter(Boolean);
+    const lastUsed = readLastCategories(tipe).filter((c) => options.includes(c));
+    const chips = lastUsed.slice(0, 6);
+    for (const opt of options) {
+      if (chips.length >= 6) break;
+      if (!chips.includes(opt)) chips.push(opt);
+    }
+    const current = select.value;
+    renderHtml(box, chips.map((c) => {
+      const active = c === current;
+      return `<button type="button" ${mkActionAttrs('pickFormCategory', [c])} aria-pressed="${active}" class="min-h-9 px-3 py-1.5 rounded-full text-xs font-bold transition-colors shrink-0 ${active ? 'bg-brand text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-slate-700 dark:text-slate-200'}">${escapeHtmlJS(c)}</button>`;
+    }).join(''));
+  }
+  function pickFormCategory(name) {
+    const select = document.getElementById('tr_kategori');
+    if (!select) return;
+    selectCategorySafely(select, name);
+    renderCategoryChips();
+  }
+
+  function updateTypeSegmented(tipe) {
+    const inBtn = document.getElementById('tr_type_in');
+    const outBtn = document.getElementById('tr_type_out');
+    const active = 'min-h-11 rounded-xl text-sm font-bold transition-colors bg-white dark:bg-slate-900 text-slate-800 dark:text-white shadow-sm';
+    const idle = 'min-h-11 rounded-xl text-sm font-bold transition-colors text-slate-500 dark:text-slate-400';
+    if (inBtn) { inBtn.className = tipe === 'Pemasukan' ? active : idle; inBtn.setAttribute('aria-pressed', String(tipe === 'Pemasukan')); }
+    if (outBtn) { outBtn.className = tipe === 'Pengeluaran' ? active : idle; outBtn.setAttribute('aria-pressed', String(tipe === 'Pengeluaran')); }
+  }
+
+  // Segmented control di dalam form: ganti tipe tanpa keluar form
+  // dan tanpa mereset isi (nominal/tanggal/catatan dipertahankan).
+  // Kategori dipertahankan bila ada di tipe baru, kalau tidak pakai
+  // kategori terakhir tipe baru, kalau tidak ada pakai opsi pertama.
+  function setFormType(tipe) {
+    const next = tipe === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran';
+    const prevCat = (document.getElementById('tr_kategori') || {}).value || '';
+    document.getElementById('tr_tipe').value = next;
+    const tipeKey = next === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
+    document.getElementById('formTitle').innerText = t('form.title_add') + ' ' + t(tipeKey);
+    const btnClass = 'w-full min-h-[52px] text-white font-bold py-3.5 rounded-2xl shadow-xl transition-[background-color,opacity,transform] flex items-center justify-center gap-2 ' +
+      (next === 'Pemasukan' ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-rose-600 hover:bg-rose-700');
+    document.getElementById('btnSubmitTrans').className = btnClass;
+    const opts = next === 'Pemasukan' ? (DB.categories.pemasukan || []) : (DB.categories.pengeluaran || []);
+    const lastUsed = readLastCategories(next).find((c) => opts.includes(c));
+    const keep = opts.includes(prevCat) ? prevCat : (lastUsed || opts[0] || '');
+    renderSelectOptions(document.getElementById('tr_kategori'), opts, null, keep || undefined);
+    const wl = document.getElementById('tr_wallet_label');
+    if (wl) wl.innerText = next === 'Pemasukan' ? t('form.wallet_in') : t('form.wallet_out');
+    updateTypeSegmented(next);
+    renderCategoryChips();
+  }
+
   function bindNominalFormatters() {
     bindNominalInputs(['tr_nominal', 'tr_split_amount', 'budgetJumlah']);
     const noteEl = document.getElementById('tr_keterangan');
@@ -44,6 +121,19 @@
         el.addEventListener('input', () => setFormFieldError(inpId, errId, ''));
       }
     });
+    // Sprint 1 UX (v3.20.34) Fase 4 — validasi nominal saat blur:
+    // angka 0 / tidak valid langsung diberi pesan, bukan baru saat
+    // tombol Simpan ditekan.
+    const nominalEl = document.getElementById('tr_nominal');
+    if (nominalEl && nominalEl.dataset.blurBound !== '1') {
+      nominalEl.dataset.blurBound = '1';
+      nominalEl.addEventListener('blur', () => {
+        const v = parseFormattedNominal(nominalEl.value);
+        if (String(nominalEl.value || '').trim() && (!Number.isFinite(v) || v <= 0)) {
+          setFormFieldError('tr_nominal', 'tr_nominal_error', t('form.nominal_invalid'));
+        }
+      });
+    }
   }
 
   function addQuickNominalAmount(delta) {
@@ -80,18 +170,32 @@
     document.getElementById('tr_tipe').value = tipe;
 
     const btnClass = 'w-full min-h-[52px] text-white font-bold py-3.5 rounded-2xl shadow-xl transition-[background-color,opacity,transform] flex items-center justify-center gap-2 ' +
-      (tipe === 'Pemasukan' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700');
+      (tipe === 'Pemasukan' ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-rose-600 hover:bg-rose-700');
     document.getElementById('btnSubmitTrans').className = btnClass;
 
     let opts = tipe === 'Pemasukan' ? (DB.categories.pemasukan || []) : (DB.categories.pengeluaran || []);
     if (action === 'Tabungan') opts = ['Tabungan Baru', 'Investasi'];
-    renderSelectOptions(document.getElementById('tr_kategori'), opts, null);
+    // Fase 4: kategori default = terakhir dipakai untuk tipe ini
+    // (bila masih ada di daftar), bukan selalu opsi pertama.
+    const lastCat = readLastCategories(tipe).find((c) => opts.includes(c));
+    renderSelectOptions(document.getElementById('tr_kategori'), opts, null, lastCat || undefined);
 
-    fillWalletSelect('tr_wallet');
+    // Fase 4: dompet default = Dompet Utama (primaryBankWalletId),
+    // fallback dompet pertama (di dalam fillWalletSelect).
+    fillWalletSelect('tr_wallet', (DB.primaryBankWalletId || '') || undefined);
     const wl = document.getElementById('tr_wallet_label');
     if (wl) wl.innerText = tipe === 'Pemasukan' ? t('form.wallet_in') : t('form.wallet_out');
 
     if (root.fpTanggal) root.fpTanggal.setDate('today');
+    updateTypeSegmented(tipe);
+    renderCategoryChips();
+    // Fase 4: autofocus nominal — pengguna langsung mengetik angka
+    // (target 5 → 3 ketukan + mengetik).
+    setTimeout(() => {
+      const n = document.getElementById('tr_nominal');
+      const view = document.getElementById('view-form-transaction');
+      if (n && view && !view.classList.contains('hide')) n.focus({ preventScroll: true });
+    }, 60);
   }
 
   async function promptAddCategory() {
@@ -254,6 +358,26 @@
     }
     if (firstInvalid) { firstInvalid.focus(); return; }
 
+    // Sprint 1 UX (v3.20.34) Fase 4 — peringatan duplikat SEBELUM
+    // simpan: kategori + nominal + tipe sama di tanggal yang sama
+    // (transaksi hanya membawa tanggal, tanpa jam). "Tetap Simpan"
+    // melanjutkan; batal kembali ke form tanpa menyimpan apa pun.
+    const dup = (DB.transactions || []).find((x) => String(x.id) !== String(rowId || '') &&
+      x.tipe === p.tipe && String(x.kategori) === String(p.kategori) &&
+      Number(x.nominal) === p.nominal && String(x.tanggal).slice(0, 10) === String(p.tanggal).slice(0, 10));
+    if (dup) {
+      const conf = await Swal.fire({
+        icon: 'question',
+        title: t('form.duplicate_title'),
+        text: t('form.duplicate_text').replace('{cat}', p.kategori).replace('{amt}', formatRupiah(p.nominal).replace(',00', '')),
+        showCancelButton: true,
+        confirmButtonText: t('form.duplicate_save'),
+        cancelButtonText: t('btn.batal'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (!conf.isConfirmed) return;
+    }
+
     const savedBtnNodes = submitBtn ? Array.from(submitBtn.childNodes) : [];
     if (submitBtn) {
       submitBtn.disabled = true;
@@ -293,6 +417,9 @@
         }
       }
       await refreshFromServer(data);
+      // Fase 4: ingat kategori terakhir per tipe (untuk default +
+      // chip di form berikutnya).
+      rememberCategory(p.tipe, p.kategori);
       Swal.fire({
         icon: 'success',
         title: 'Tersimpan!',
@@ -346,6 +473,11 @@
       noteEl.style.height = 'auto';
       noteEl.style.height = Math.min(256, noteEl.scrollHeight) + 'px';
     }
+    // Fase 4: bila transaksi yang diedit punya catatan, buka
+    // disclosure "Lanjutan" supaya catatan langsung terlihat.
+    const det = document.getElementById('tr_advanced_details');
+    if (det && String(tx.keterangan || '').trim()) det.open = true;
+    renderCategoryChips();
     fillWalletSelect('tr_wallet', tx.walletId);
     if (root.fpTanggal) {
       try { root.fpTanggal.setDate(tx.tanggal, true); } catch (_) { /* ignore */ }
@@ -466,7 +598,7 @@
   document.addEventListener('DOMContentLoaded', bindNominalFormatters);
 
   Object.assign(root, {
-    openForm, setFormFieldError, clearFormErrors, addQuickNominalAmount, resetQuickNominalAmount,
+    openForm, setFormType, pickFormCategory, renderCategoryChips, setFormFieldError, clearFormErrors, addQuickNominalAmount, resetQuickNominalAmount,
     promptAddCategory, syncFormCategorySelect, openManageCategoriesModal, renameCategoryUI,
     deleteCategoryUI, submitTransaction, editTransaction, deleteTransaction
   });

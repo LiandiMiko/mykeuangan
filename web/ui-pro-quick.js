@@ -59,7 +59,7 @@
     const parsed = FinancePro.parseQuickTxInput(text, DB.categories, DB.wallets, getAutoCategoryRules(), todayStr);
     preview.classList.remove('hide');
     if (!parsed.valid) {
-      renderHtml(preview, '<span class="text-amber-600 dark:text-amber-400">Ketik nominal agar siap dicatat (contoh: kopi 25rb bca)</span>');
+      renderHtml(preview, '<span class="text-amber-700 dark:text-amber-400">Ketik nominal agar siap dicatat (contoh: kopi 25rb bca)</span>');
       return;
     }
     const badgeCls = parsed.tipe === 'Pemasukan'

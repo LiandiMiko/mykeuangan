@@ -181,7 +181,7 @@
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
             <p class="text-xs font-bold uppercase text-slate-500">Batas Aman Harian</p>
-            <p class="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">${fc.dailySafeAllowance !== null ? fmt(fc.dailySafeAllowance) + '/hr' : '—'}</p>
+            <p class="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">${fc.dailySafeAllowance !== null ? fmt(fc.dailySafeAllowance) + '/hr' : '—'}</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
             <p class="text-xs font-bold uppercase text-slate-500">Estimasi Sisa Budget</p>
@@ -197,7 +197,7 @@
     const analysis = insights.period;
     const summary = document.getElementById('budgetSummary');
     const insightContainer = document.getElementById('budgetInsights');
-    const differenceClass = (amount) => amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+    const differenceClass = (amount) => amount >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
 
     if (insightContainer) {
       let comparisonText = t('budget.previous_no_data');
@@ -205,7 +205,7 @@
       if (insights.spendingChangePercent !== null) {
         const direction = insights.spendingChange > 0 ? 'up' : (insights.spendingChange < 0 ? 'down' : 'same');
         comparisonText = `${t('budget.spending_' + direction)} · ${Math.abs(insights.spendingChangePercent).toFixed(0)}%`;
-        comparisonTone = insights.spendingChange > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400';
+        comparisonTone = insights.spendingChange > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400';
       }
       const overBudgetRows = insights.overBudget.slice(0, 3);
       renderHtml(insightContainer, `
@@ -372,7 +372,7 @@
         <div class="p-4 sm:p-5">
           <button type="button" data-budget-expand="__unbudgeted__" aria-expanded="${isExpanded}" class="w-full flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/30 rounded-xl p-1 -m-1 transition-colors">
             <span class="flex items-center gap-3 min-w-0 flex-1">
-              <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+              <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <i class="ph ph-tray text-lg" aria-hidden="true"></i>
               </span>
               <span class="min-w-0 flex-1">
