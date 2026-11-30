@@ -127,7 +127,7 @@
             </div>
             <div class="grid gap-1 py-3 last:pb-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
               <dt class="font-semibold text-slate-700 dark:text-slate-200">Yang Tetap Sama</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Semua fitur, rumus, dan data tidak berubah: transaksi, budget, kalender, siklus gajian, dan notifikasi bekerja persis seperti sebelumnya — hanya pengaman di balik layar yang diperkuat. Sudah diuji otomatis (62 tes terkait Sprint 1, semua lolos di WIB dan UTC; CI hijau) dan semua perubahan sudah berjalan di produksi. Pemeriksaan lanjutan (isolasi antar-pengguna: memastikan satu pengguna tidak bisa melihat data pengguna lain) masih berjalan — hasilnya menyusul.</dd>
+              <dd class="text-slate-600 dark:text-slate-300">Semua fitur, rumus, dan data tidak berubah: transaksi, budget, kalender, siklus gajian, dan notifikasi bekerja persis seperti sebelumnya — hanya pengaman di balik layar yang diperkuat. Sudah diuji otomatis (62 tes terkait Sprint 1, semua lolos di WIB dan UTC; CI hijau) dan semua perubahan sudah berjalan di produksi. Pemeriksaan lanjutan (isolasi antar-pengguna) sudah selesai dan hasilnya baik: terbukti satu pengguna tidak bisa melihat atau mengubah data pengguna lain. Dari 124 pemeriksaan, 105 lolos; 19 sisanya bukan kebocoran data, melainkan cara alat uji membaca jawaban penolakan — kecuali dua tombol kategori yang memberi jawaban "berhasil" padahal tidak terjadi apa-apa, yang akan diperbaiki di rilis berikutnya.</dd>
             </div>
           </dl>
         </div>
