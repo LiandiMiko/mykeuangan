@@ -96,26 +96,53 @@ mykeuangan/
 │
 ├── supabase/
 │   ├── functions/
+│   │   ├── account-cleanup/ # Cron hapus akun dormant (service_role, pg_cron)
+│   │   │   └── index.ts
 │   │   ├── admin-password/ # Admin-only password reset (JWT required)
 │   │   │   └── index.ts
 │   │   ├── admin-user-ops/ # Admin-only hapus akun user & putus Telegram (JWT + audit log)
 │   │   │   └── index.ts
 │   │   ├── delete-account/ # Self-service permanent account deletion (JWT + confirmation)
 │   │   │   └── index.ts
-│   │   └── telegram-bot/   # Edge Function Deno (core, wallets, ai, planning, commands, jobs, index)
+│   │   ├── telegram-bot/   # Edge Function Deno (core, wallets, ai, planning, commands, jobs, index)
+│   │   │   └── index.ts
+│   │   ├── telegram-setup/ # Setup bot Telegram personal pengguna (JWT required)
+│   │   │   └── index.ts
+│   │   └── webauthn/      # Pendaftaran & verifikasi passkey (JWT required)
 │   │       └── index.ts
-│   └── migrations/
-│       ├── 20261114000000_multiuser_onboarding.sql  # profiles, trigger, RLS
-│       ├── 20261114000001_telegram_pairings.sql     # telegram_pairings table
-│       ├── 20261115000000_admin_panel_hardening.sql # Admin RLS, pairing, onboarding fixes
-│       ├── 20261115040200_application_hardening.sql # Active account and transactional safeguards
+│   └── migrations/  # URUTAN WAJIB: jalankan sesuai timestamp nama file (lihat "Langkah Migrasi" di bawah)
+│       ├── 20261012000000_bot.sql                             # telegram_pending (status sementara bot)
+│       ├── 20261013000000_bot_lock.sql                       # kind 'lock' anti-spam bot
+│       ├── 20261114000000_multiuser_onboarding.sql           # profiles, trigger, RLS
+│       ├── 20261114000001_telegram_pairings.sql              # telegram_pairings table
+│       ├── 20261115000000_admin_panel_hardening.sql          # Admin RLS, pairing, onboarding fixes
+│       ├── 20261115040200_application_hardening.sql          # Active account and transactional safeguards
 │       ├── 20261116000000_financial_goals_and_transaction_search.sql
 │       ├── 20261117000000_wallets_asset_purchases.sql
 │       ├── 20261118000000_comprehensive_upgrade.sql
 │       ├── 20261120000000_hardening_assets_profile_wallets.sql
-│       ├── 20261124000000_oauth_onboarding_display_name.sql # Google OAuth display_name fallback
+│       ├── 20261124000000_oauth_onboarding_display_name.sql  # Google OAuth display_name fallback
 │       ├── 20261125000000_normalize_categories_and_search.sql # Normalisasi kategori & filter dompet utama
-│       └── 20261125120000_admin_audit_and_telegram_unlink.sql # Audit log admin & RPC putus Telegram
+│       ├── 20261125120000_admin_audit_and_telegram_unlink.sql # Audit log admin & RPC putus Telegram
+│       ├── 20261128000000_wave1_admin_hardening.sql          # Wave 1: pendaftar baru SELALU 'user' (first-user-wins dicabut)
+│       ├── 20261128010000_wave2_cron_job_runs.sql            # Wave 2: tabel log cron_job_runs
+│       ├── 20261128020000_wave2_offline_idempotency.sql      # Wave 2: idempotency key antrean offline
+│       ├── 20261128030000_wave2_personal_telegram_bots.sql   # Wave 2: bot Telegram personal (BYOB)
+│       ├── 20261128040000_wave3_database.sql                 # Wave 3: tabel history, OTP HMAC, RPC aset/goal
+│       ├── 20261128050000_wave3_transfer_rpc.sql             # Wave 3: RPC transfer_between_wallets
+│       ├── 20261128060000_wave3_restore_rpc.sql              # Wave 3: RPC restore_backup
+│       ├── 20261128070000_wave3_webauthn.sql                 # Wave 3: tabel webauthn (passkey)
+│       ├── 20261128080000_wave4_low_hardening.sql            # Wave 4: CHECK nominal & hardening rendah
+│       ├── 20261128090000_wave4_cycle_for_date_revoke_fix.sql # Wave 4: cabut EXECUTE cycle_for_date dari public, anon
+│       ├── 20261128100000_admin_last_activity_cleanup.sql     # last_activity_at + auto-hapus akun dormant
+│       ├── 20261128110000_admin_notifications.sql            # Notifikasi in-app admin (pengganti email Resend)
+│       ├── 20261128120000_admin_revoke_user_sessions.sql     # Gelombang 7a: RPC cabut sesi (reset password admin)
+│       ├── 20261128130000_optimistic_locking.sql             # Gelombang 7c: kolom version + RPC checked
+│       ├── 20261128140000_hotfix_ambiguous_id.sql            # Hotfix P0: transfer/anggaran/PIN (42702)
+│       ├── 20261129010000_hotfix_prevent_admin_lockout.sql   # Hotfix Bug #1: trigger lockout + heartbeat
+│       ├── 20261129020000_hotfix_asset_on_conflict.sql       # Hotfix Bug #2: ON CONFLICT aset
+│       ├── 20261129030000_hotfix_history_triggers_delete.sql # Hotfix Bug #4: guard trigger history saat hapus akun
+│       └── 20261130010000_cron_health_admin.sql              # Fondasi: RPC get_cron_job_health (panel admin)
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -212,6 +239,20 @@ Di **Supabase → SQL Editor**, jalankan file berikut **secara berurutan**:
 
 Jalankan setelah skema dasar dan sebelum onboarding, karena trigger pendaftaran membuat dompet bawaan.
 
+#### Step 2a — Status sementara bot Telegram
+```sql
+-- Jalankan isi file: supabase/migrations/20261012000000_bot.sql
+```
+
+Membuat tabel `telegram_pending` (transaksi menunggu konfirmasi / undo, kedaluwarsa 5 menit). Hanya diakses Edge Function (service_role); RLS aktif tanpa policy.
+
+#### Step 2b — Bot lock anti-spam
+```sql
+-- Jalankan isi file: supabase/migrations/20261013000000_bot_lock.sql
+```
+
+Menambah `kind = 'lock'` pada `telegram_pending` (anti-spam /insight, 30 detik).
+
 #### Step 3 — Multi-User Onboarding
 ```sql
 -- Jalankan isi file: supabase/migrations/20261114000000_multiuser_onboarding.sql
@@ -221,8 +262,9 @@ Migrasi ini akan membuat:
 - Tabel `profiles` (data user: username, role, status suspended)
 - Fungsi `is_admin()` untuk RBAC
 - Trigger `handle_new_user()` — otomatis seed wallet, kategori default, settings saat user baru daftar
-- **User pertama** yang mendaftar otomatis mendapat role `admin`
 - RLS policies untuk semua tabel
+
+> **PENTING (berubah sejak Gelombang 1, `20261128000000_wave1_admin_hardening.sql`): pendaftar baru TIDAK PERNAH otomatis menjadi admin.** `handle_new_user()` selalu memberi role `'user'`; logika "pendaftar pertama jadi admin" (first-user-wins) sudah dicabut. Admin pertama WAJIB ditunjuk manual oleh pemilik lewat SQL Editor — lihat `supabase/README.md`, bagian "Penunjukan admin pertama". Tanpa langkah itu, sistem tidak punya admin sama sekali.
 
 #### Step 4 — Telegram Pairings
 ```sql
@@ -236,8 +278,8 @@ Membuat tabel `telegram_pairings` untuk OTP pairing (expire 10 menit).
 -- Jalankan isi file: supabase/migrations/20261115000000_admin_panel_hardening.sql
 ```
 
-Migrasi ini membatasi perubahan profil hanya untuk admin, mengisi `user_id` pairing secara otomatis, dan memastikan hanya satu pendaftar pertama yang mendapat role admin.
-Jika migrasi onboarding sebelumnya sudah dijalankan, tinjau role di `profiles`: backfill lama dapat memberi role admin ke semua akun yang sudah ada. Migrasi hardening tidak menurunkan role otomatis agar admin yang memang ditunjuk tidak kehilangan akses.
+Migrasi ini membatasi perubahan profil hanya untuk admin, mengisi `user_id` pairing secara otomatis, dan memperketat RLS admin panel.
+Jika migrasi onboarding sebelumnya sudah dijalankan, tinjau role di `profiles`: backfill lama dapat memberi role admin ke semua akun yang sudah ada. Migrasi hardening tidak menurunkan role otomatis agar admin yang memang ditunjuk tidak kehilangan akses. Sejak Gelombang 1, penunjukan admin baru HANYA lewat panel admin (edge function `admin-user-ops`) atau SQL manual pemilik untuk admin pertama — bukan lewat pendaftaran.
 
 #### Step 6 — Perlindungan akses, pairing, dan transaksi
 ```sql
@@ -304,6 +346,139 @@ Migrasi idempoten ini:
 
 Migrasi idempoten ini menambahkan tabel `public.admin_audit_logs` beserta kebijakan RLS admin dan RPC `admin_log_action()` serta `admin_unlink_user_telegram()`.
 - Membersihkan spasi dan menyelaraskan kapitalisasi kategori historis agar sesuai tabel `categories` milik pengguna
+
+#### Step 14 — Wave 1: Admin Hardening (first-user-wins DICABUT)
+```sql
+-- Jalankan isi file: supabase/migrations/20261128000000_wave1_admin_hardening.sql
+```
+
+Migrasi ini MENCABUT logika first-user-wins: `handle_new_user()` yang baru selalu memberi role `'user'` pada pendaftar baru, dan `UPDATE` langsung pada `profiles` dicabut dari `authenticated` (perubahan role/status hanya lewat service_role / edge function `admin-user-ops`). Migrasi ini TIDAK membuat admin baru — penunjukan admin pertama manual oleh pemilik WAJIB dilakukan sesudahnya (lihat `supabase/README.md`, bagian "Penunjukan admin pertama").
+
+#### Step 15 — Wave 2: Log Cron (`cron_job_runs`)
+```sql
+-- Jalankan isi file: supabase/migrations/20261128010000_wave2_cron_job_runs.sql
+```
+
+Membuat tabel `cron_job_runs` (satu baris per pemanggilan job: status `running`/`ok`/`error`, jumlah created/notified/skipped, pesan error). Hanya service_role; RLS aktif tanpa policy.
+
+#### Step 16 — Wave 2: Idempotency Antrean Offline
+```sql
+-- Jalankan isi file: supabase/migrations/20261128020000_wave2_offline_idempotency.sql
+```
+
+Setiap insert antrean offline membawa `idempotency_key` (unique per pengguna) supaya retry saat jaringan putus tidak membuat baris duplikat.
+
+#### Step 17 — Wave 2: Bot Telegram Personal (Bring Your Own Bot)
+```sql
+-- Jalankan isi file: supabase/migrations/20261128030000_wave2_personal_telegram_bots.sql
+```
+
+Tiap pengguna memakai botnya sendiri (token terenkripsi AES-GCM di `telegram_bots`); OTP pairing disimpan sebagai hash HMAC, bukan plaintext. Tulis langsung `telegram_chats` / `telegram_pairings` dari klien dicabut — pairing hanya lewat RPC, chat hanya lewat webhook.
+
+#### Step 18 — Wave 3: Database (History, OTP, RPC Aset/Goal)
+```sql
+-- Jalankan isi file: supabase/migrations/20261128040000_wave3_database.sql
+```
+
+Membuat tabel `asset_value_history` + `financial_goal_history` (beserta trigger pencatat), OTP Telegram HMAC-SHA256 + pepper Vault + rate-limit, dan RPC `create_asset_with_expense` / `top_up_asset` / `liquidate_asset` / `contribute_to_goal`. INSERT langsung ke `admin_audit_logs` dicabut (hanya lewat `admin_log_action()`).
+
+#### Step 19 — Wave 3: RPC Transfer Antar Dompet
+```sql
+-- Jalankan isi file: supabase/migrations/20261128050000_wave3_transfer_rpc.sql
+```
+
+RPC `transfer_between_wallets()` — atomik, kunci kedua dompet `FOR UPDATE` urutan deterministik, cek kepemilikan + cek saldo setelah lock, idempotency key.
+
+#### Step 20 — Wave 3: RPC Restore Backup
+```sql
+-- Jalankan isi file: supabase/migrations/20261128060000_wave3_restore_rpc.sql
+```
+
+RPC `restore_backup(p_payload jsonb)` — memulihkan dompet/kategori/transaksi/transfer/budget/goal/recurring/aset dari satu payload JSON dalam satu transaksi (gagal di satu item = rollback semua), dengan dedup + cek saldo per transfer.
+
+#### Step 21 — Wave 3: WebAuthn (Passkey)
+```sql
+-- Jalankan isi file: supabase/migrations/20261128070000_wave3_webauthn.sql
+```
+
+Membuat tabel `webauthn_challenges` (deny-all eksplisit) + `webauthn_credentials` (SELECT/DELETE milik sendiri) untuk passkey/biometrik.
+
+#### Step 22 — Wave 4: Hardening Rendah
+```sql
+-- Jalankan isi file: supabase/migrations/20261128080000_wave4_low_hardening.sql
+```
+
+CHECK nominal (transaksi/transfer/aset/history, dibuat `NOT VALID` supaya baris lama tidak diblokir) + pencabutan EXECUTE `cycle_for_date()` dari PUBLIC.
+
+#### Step 23 — Wave 4: Perbaikan Revoke `cycle_for_date`
+```sql
+-- Jalankan isi file: supabase/migrations/20261128090000_wave4_cycle_for_date_revoke_fix.sql
+```
+
+Mencabut EXECUTE `cycle_for_date()` dari `public` DAN `anon` (revoke dari PUBLIC saja tidak menghapus grant eksplisit `anon` — pelajaran Wave 4), lalu memberi grant ke `authenticated` saja.
+
+#### Step 24 — Aktivitas Terakhir Admin + Auto-Hapus Akun Dormant
+```sql
+-- Jalankan isi file: supabase/migrations/20261128100000_admin_last_activity_cleanup.sql
+```
+
+Kolom `profiles.last_activity_at` (disentuh klien via RPC `touch_own_activity()`) + `deletion_warning_sent_at`, dan fungsi pendukung auto-hapus akun dormant (peringatan hari ke-6, hapus hari ke-7).
+
+#### Step 25 — Notifikasi In-App Admin
+```sql
+-- Jalankan isi file: supabase/migrations/20261128110000_admin_notifications.sql
+```
+
+Tabel `admin_notifications` + RPC `get_admin_notifications()` / `mark_admin_notification_read()` — peringatan H-1 dan konfirmasi hapus akun dormant sebagai notifikasi in-app khusus admin (pengganti email Resend yang dibatalkan Liandi 28 Nov 2026).
+
+#### Step 26 — Gelombang 7a: RPC Cabut Sesi Pengguna
+```sql
+-- Jalankan isi file: supabase/migrations/20261128120000_admin_revoke_user_sessions.sql
+```
+
+RPC `admin_revoke_user_sessions(p_target_user_id)` (SECURITY DEFINER, `search_path` dipin ke `''`, EXECUTE hanya service_role) — menghapus SEMUA baris sesi target di `auth.sessions` supaya reset password oleh admin juga mencabut sesi target. Dipanggil edge function `admin-password` setelah password berhasil diubah.
+
+#### Step 27 — Gelombang 7c: Optimistic Locking
+```sql
+-- Jalankan isi file: supabase/migrations/20261128130000_optimistic_locking.sql
+```
+
+Kolom `version` + trigger `bump_version` pada 6 tabel yang bisa diedit (`transactions`, `financial_goals`, `budgets`, `recurring`, `wallets`, `assets`), serta RPC `save_budget_checked()` dan `delete_wallet_checked()` (kunci baris `FOR UPDATE`, konflik versi dikembalikan ramah, bukan error mentah).
+
+#### Step 28 — Hotfix P0: Transfer, Anggaran, dan PIN (42702)
+```sql
+-- Jalankan isi file: supabase/migrations/20261128140000_hotfix_ambiguous_id.sql
+```
+
+Memperbaiki `column reference "id" is ambiguous` (Postgres 42702) di `transfer_between_wallets` dan fungsi `RETURNS TABLE` lain — semua referensi kolom dikualifikasi (`w.id`, dst.). Migrasi BARU (migrasi lama yang sudah diterapkan tidak diedit) dan WAJIB diterapkan di produksi SEBELUM merge.
+
+#### Step 29 — Hotfix Bug #1: Trigger `prevent_admin_lockout`
+```sql
+-- Jalankan isi file: supabase/migrations/20261129010000_hotfix_prevent_admin_lockout.sql
+```
+
+Kondisi pertama trigger diperbaiki (`old.role = 'admin'` ditambahkan) supaya `touch_own_activity` user biasa tidak lagi ditolak, plus heartbeat `touchOwnActivity()` di klien (tiap 60 detik saat tab terlihat, throttle 1x/jam).
+
+#### Step 30 — Hotfix Bug #2: `ON CONFLICT` Aset
+```sql
+-- Jalankan isi file: supabase/migrations/20261129020000_hotfix_asset_on_conflict.sql
+```
+
+`ON CONFLICT (user_id, tipe, name)` di `create_asset_with_expense` / `liquidate_asset` diganti `ON CONFLICT ON CONSTRAINT` (nama constraint di-pin dari `pg_constraint`) karena daftar kolom bertabrakan dengan parameter OUT `tipe` (42702 yang sama).
+
+#### Step 31 — Hotfix Bug #4: Guard Trigger History saat Hapus Akun
+```sql
+-- Jalankan isi file: supabase/migrations/20261129030000_hotfix_history_triggers_delete.sql
+```
+
+Trigger riwayat `record_asset_value_change()` / `record_financial_goal_change()` melewatkan insert bila `TG_OP='DELETE'` dan baris `auth.users` sudah tidak ada — supaya hapus akun (dan hapus aset/goal) tidak gagal total karena FK violation pada baris history.
+
+#### Step 32 — Fondasi: Panel Kesehatan Cron Admin
+```sql
+-- Jalankan isi file: supabase/migrations/20261130010000_cron_health_admin.sql
+```
+
+RPC `get_cron_job_health()` (SECURITY DEFINER, gate `is_admin()`) — 1 baris per job terjadwal (recurring, account-cleanup, webauthn-purge, daily, snapshot, weekly) untuk panel "Kesehatan Cron" admin; job yang belum pernah jalan tetap muncul sebagai "Belum pernah jalan".
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.
