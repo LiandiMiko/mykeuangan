@@ -144,7 +144,8 @@ mykeuangan/
 │       ├── 20261129030000_hotfix_history_triggers_delete.sql # Hotfix Bug #4: guard trigger history saat hapus akun
 │       ├── 20261130010000_cron_health_admin.sql              # Fondasi: RPC get_cron_job_health (panel admin)
 │       ├── 20261130120000_sprint1_db_hardening.sql           # Sprint 1 Tim A: cabut INSERT history, serialisasi hash-chain, validasi actor audit
-│       └── 20261130180000_sprint1_wallet_balance_checks.sql  # Sprint 1: cek saldo + lock FOR UPDATE di RPC aset/goal
+│       ├── 20261130180000_sprint1_wallet_balance_checks.sql  # Sprint 1: cek saldo + lock FOR UPDATE di RPC aset/goal
+│       └── 20261130200000_sprint1_security_definer_reapply.sql # Sprint 1 integrasi: 4 RPC penulis history kembali SECURITY DEFINER
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -495,6 +496,13 @@ Helper baru `wallet_balance_locked()` (kunci dompet `FOR UPDATE` + cek kepemilik
 ```
 
 Empat RPC penulis riwayat (`create_asset_with_expense`, `top_up_asset`, `liquidate_asset`, `contribute_to_goal`) diubah menjadi SECURITY DEFINER (lewat `ALTER FUNCTION`, tanpa menyalin badan — badan live hasil hotfix tidak diregresi), lalu policy INSERT langsung ke `asset_value_history` / `financial_goal_history` dicabut + `REVOKE INSERT ... FROM authenticated` (policy SELECT dipertahankan, pengguna tetap bisa membaca riwayat sendiri). Hash-chain audit log diserialisasi: advisory lock `pg_advisory_xact_lock(20261128, 7)` di `chain_admin_audit_log_entry()` + kolom monotonik `admin_audit_logs.seq` (pengganti urutan `created_at, id` yang tidak deterministik bila `created_at` seri). `admin_log_action()` cabang service_role kini memvalidasi actor adalah admin aktif di `profiles` (email diambil dari `profiles`); `admin_revoke_user_sessions()` mendapat parameter actor `p_actor_user_id` + validasi yang sama (pemanggil `admin-password` diperbarui). Grant PUBLIC dipersempit (`handle_new_user()`, `admin_unlink_user_telegram()`), dan 7 tabel tanpa policy mendapat policy deny-all eksplisit (`USING (false)`).
+
+#### Step 35 — Sprint 1 Integrasi: 4 RPC Kembali SECURITY DEFINER
+```sql
+-- Jalankan isi file: supabase/migrations/20261130200000_sprint1_security_definer_reapply.sql
+```
+
+Migrasi susulan integrasi Tim A + Tim B: karena migrasi Tim B (`20261130180000`, timestamp lebih besar) mendefinisikan ulang keempat RPC penulis history sebagai `security invoker`, deploy segar dari repo akan mengakhiri keempatnya sebagai invoker — padahal policy INSERT history sudah dicabut di Step 34, sehingga RPC pembelian/top-up/pencairan/goal gagal menulis history. Migrasi ini menerapkan ulang 4 baris `ALTER FUNCTION ... SECURITY DEFINER` yang sama dengan Step 34 (idempotent; di produksi tidak mengubah apa pun karena keempat RPC sudah definer) + guard yang gagal keras bila salah satunya bukan definer.
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.

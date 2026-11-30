@@ -36,6 +36,11 @@ const path = require('node:path');
 
 const MIG_DIR = 'supabase/migrations';
 const MIG = '20261130120000_sprint1_db_hardening.sql';
+// Migrasi susulan integrasi (PR #37): menerapkan ulang ALTER yang sama
+// sesudah migrasi Tim B (180000, CREATE OR REPLACE ... invoker) supaya
+// deploy segar berakhir definer. Perubahan definer terakhir yang sah
+// ada di salah satu dari kedua berkas ini.
+const REAPPLY_MIG = '20261130200000_sprint1_security_definer_reapply.sql';
 const MIG_PATH = path.join(MIG_DIR, MIG);
 
 function read(p) { return fs.readFileSync(p, 'utf8'); }
@@ -111,7 +116,8 @@ test('§2 empat RPC penulis history efektif SECURITY DEFINER via ALTER', () => {
     const eff = effective.get(rpc.name);
     assert.ok(eff, `${rpc.name}: tidak ada pernyataan security di migrasi mana pun`);
     assert.equal(eff.security, 'definer', `${rpc.name}: efektif ${eff.security} (di ${eff.file}), harus definer`);
-    assert.equal(eff.file, MIG, `${rpc.name}: perubahan definer terakhir harus di ${MIG}, bukan ${eff.file}`);
+    assert.ok([MIG, REAPPLY_MIG].includes(eff.file),
+      `${rpc.name}: perubahan definer terakhir harus di ${MIG} atau ${REAPPLY_MIG}, bukan ${eff.file}`);
   }
 });
 
