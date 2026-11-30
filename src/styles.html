@@ -1356,16 +1356,33 @@
     border-radius: 0;
   }
 
-  /* Tren 6 siklus: titik legenda kotak + canvas pixelated. Warna
-    grafik Chart.js sendiri memakai --color-brand (otomatis #306230)
-    + hijau/merah semantik dari JS — tidak diubah via CSS karena isi
-    canvas tidak terjangkau stylesheet. */
+  /* Tren 6 siklus: titik legenda kotak + canvas pixelated. Warna isi
+    canvas grafik Chart.js TIDAK bisa diubah via CSS — sejak v3.20.32
+    kelima grafik di-8-bit-kan lewat pixelizeChartConfig() di
+    web/ui-feat-charts.js (garis stepped, palet Game Boy, tooltip kotak,
+    font VT323/Press Start 2P); CSS di sini hanya mengunci
+    image-rendering canvas + gaya DOM di sekitarnya. */
   .theme-pixel #dashTrendCard .rounded-full {
     border-radius: 0;
   }
 
   .theme-pixel canvas {
     image-rendering: pixelated;
+  }
+
+  /* Alokasi portofolio (v3.20.32): bar DOM + titik legenda kotak
+    (bukan rounded-full) dan angka %/nominal berfont VT323 15px.
+    Warna segmennya sendiri diganti ke palet Game Boy oleh
+    renderAssetAllocation() di web/ui-feat-analytics.js — CSS tidak
+    bisa menimpa background-color inline tanpa !important. */
+  .theme-pixel #assetAllocationPanel .rounded-full {
+    border-radius: 0;
+  }
+
+  .theme-pixel #assetAllocationPanel .tabular-nums {
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 15px;
+    line-height: 1.2;
   }
 
   /* Kartu "Mulai di sini": langkah jadi item menu (kotak + border),
