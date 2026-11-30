@@ -1,0 +1,255 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+// Sprint 1 Security Lockdown — Tim C (isolasi + dokumen).
+// Item 1: bootstrap admin terkontrol (first-user-wins dicabut, promosi
+// hanya via admin-user-ops / SQL manual pemilik) + sinkronisasi README.
+// Item 2: probe isolasi dua akun (scripts/probe-sprint1-isolasi-dua-akun.mjs).
+// Gaya tes mengikuti repo: asersi statis atas SQL/JS/README untuk hal
+// yang tidak bisa dieksekusi tanpa Postgres + JWT asli. Bukti perilaku
+// dengan dua akun demo HANYA dari probe (matriks matrix.json/matrix.md
+// di ~/workspace/sprint1-c-evidence) — node --test TIDAK menggantikannya.
+//
+// BATASAN JUJUR: tes ini mengunci DOKUMEN + KODE yang menjamin isolasi,
+// bukan menjalankan RLS itu sendiri. Isolasi runtime dibuktikan probe
+// (26 tabel x SELECT/INSERT/UPDATE/DELETE + semua RPC klien).
+
+const MIGRATIONS_DIR = 'supabase/migrations';
+const README = fs.readFileSync('README.md', 'utf8');
+const SUPABASE_README = fs.readFileSync('supabase/README.md', 'utf8');
+const ADMIN_USER_OPS = fs.readFileSync('supabase/functions/admin-user-ops/index.ts', 'utf8');
+const PROBE = fs.readFileSync('scripts/probe-sprint1-isolasi-dua-akun.mjs', 'utf8');
+
+const EXPECTED_MIGRATIONS = [
+  '20261012000000_bot.sql',
+  '20261013000000_bot_lock.sql',
+  '20261114000000_multiuser_onboarding.sql',
+  '20261114000001_telegram_pairings.sql',
+  '20261115000000_admin_panel_hardening.sql',
+  '20261115040200_application_hardening.sql',
+  '20261116000000_financial_goals_and_transaction_search.sql',
+  '20261117000000_wallets_asset_purchases.sql',
+  '20261118000000_comprehensive_upgrade.sql',
+  '20261120000000_hardening_assets_profile_wallets.sql',
+  '20261124000000_oauth_onboarding_display_name.sql',
+  '20261125000000_normalize_categories_and_search.sql',
+  '20261125120000_admin_audit_and_telegram_unlink.sql',
+  '20261128000000_wave1_admin_hardening.sql',
+  '20261128010000_wave2_cron_job_runs.sql',
+  '20261128020000_wave2_offline_idempotency.sql',
+  '20261128030000_wave2_personal_telegram_bots.sql',
+  '20261128040000_wave3_database.sql',
+  '20261128050000_wave3_transfer_rpc.sql',
+  '20261128060000_wave3_restore_rpc.sql',
+  '20261128070000_wave3_webauthn.sql',
+  '20261128080000_wave4_low_hardening.sql',
+  '20261128090000_wave4_cycle_for_date_revoke_fix.sql',
+  '20261128100000_admin_last_activity_cleanup.sql',
+  '20261128110000_admin_notifications.sql',
+  '20261128120000_admin_revoke_user_sessions.sql',
+  '20261128130000_optimistic_locking.sql',
+  '20261128140000_hotfix_ambiguous_id.sql',
+  '20261129010000_hotfix_prevent_admin_lockout.sql',
+  '20261129020000_hotfix_asset_on_conflict.sql',
+  '20261129030000_hotfix_history_triggers_delete.sql',
+  '20261130010000_cron_health_admin.sql',
+];
+
+const TABLES_26 = [
+  'admin_audit_logs', 'admin_notifications', 'asset_value_history', 'assets',
+  'budgets', 'categories', 'cron_job_runs', 'entities',
+  'financial_goal_history', 'financial_goals', 'portfolio_snapshots',
+  'profiles', 'recurring', 'settings', 'telegram_bots', 'telegram_chats',
+  'telegram_otp_creation_attempts', 'telegram_pairing_attempts',
+  'telegram_pairings', 'telegram_pending', 'telegram_updates',
+  'transactions', 'transfers', 'wallets', 'webauthn_challenges',
+  'webauthn_credentials',
+];
+
+const RPCS_CLIENT = [
+  'transfer_between_wallets', 'create_asset_with_expense', 'top_up_asset',
+  'liquidate_asset', 'contribute_to_goal', 'save_budget_checked',
+  'delete_wallet_checked', 'delete_wallet', 'delete_category',
+  'rename_category_with_transactions', 'rename_entity_with_transactions',
+  'search_user_transactions',
+  'get_admin_platform_stats', 'get_admin_notifications',
+  'get_admin_user_activity', 'get_cron_job_health',
+  'verify_admin_audit_log_chain', 'mark_admin_notification_read',
+  'admin_unlink_user_telegram', 'admin_log_action',
+  'admin_revoke_user_sessions', 'telegram_otp_hash', 'telegram_otp_pepper',
+  'purge_expired_telegram_pairings', 'purge_expired_webauthn_challenges',
+  'run_webauthn_purge_logged', 'consume_telegram_pairing_attempt',
+  'replace_telegram_pairing', 'touch_own_activity',
+  'update_own_display_name', 'restore_backup', 'cycle_for_date',
+  'is_admin', 'is_active_user',
+];
+
+function migrationFiles() {
+  return fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
+}
+
+function handleNewUserDefinitions() {
+  // [[namaFile, badanFungsi]] untuk tiap definisi handle_new_user().
+  const out = [];
+  for (const f of migrationFiles()) {
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
+    const start = sql.indexOf('create or replace function public.handle_new_user()');
+    if (start < 0) continue;
+    const end = sql.indexOf('$$;', start);
+    assert.ok(end >= 0, `${f}: penutup $$; handle_new_user() tidak ditemukan`);
+    out.push([f, sql.slice(start, end + 3)]);
+  }
+  return out;
+}
+
+/* ============================================================
+   1. Inventaris migrasi — daftar aktual origin/main
+   ============================================================ */
+
+test('1. daftar migrasi di supabase/migrations/ = 32 file origin/main v3.20.33', () => {
+  assert.deepEqual(migrationFiles(), EXPECTED_MIGRATIONS);
+});
+
+test('2. pohon migrasi README.md mencantumkan ke-32 file (tidak ada yang hilang)', () => {
+  const treeStart = README.indexOf('│   └── migrations/');
+  assert.ok(treeStart >= 0, 'pohon migrations tidak ditemukan di README.md');
+  const treeEnd = README.indexOf('├── docs/', treeStart);
+  assert.ok(treeEnd > treeStart, 'akhir pohon migrations tidak ditemukan');
+  const tree = README.slice(treeStart, treeEnd);
+  for (const f of EXPECTED_MIGRATIONS) {
+    assert.ok(tree.includes(f), `pohon README kehilangan migrasi ${f}`);
+  }
+});
+
+test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 14-32)', () => {
+  for (const f of EXPECTED_MIGRATIONS) {
+    assert.ok(
+      README.includes(`-- Jalankan isi file: supabase/migrations/${f}`),
+      `tidak ada langkah migrasi README untuk ${f}`,
+    );
+  }
+  assert.ok(README.includes('#### Step 2a'), 'Step 2a (bot) hilang');
+  assert.ok(README.includes('#### Step 2b'), 'Step 2b (bot lock) hilang');
+  assert.ok(README.includes('#### Step 32'), 'Step 32 (cron-health) hilang');
+});
+
+/* ============================================================
+   2. Item 1 — first-user-wins dicabut, bootstrap terkontrol
+   ============================================================ */
+
+test('4. definisi handle_new_user() TERAKHIR hardcode role user, tanpa logika first-user', () => {
+  const defs = handleNewUserDefinitions();
+  assert.ok(defs.length >= 1, 'tidak ada definisi handle_new_user() di migrasi');
+  const [lastFile, lastBody] = defs[defs.length - 1];
+  assert.equal(lastFile, '20261128000000_wave1_admin_hardening.sql',
+    `definisi terakhir harus Wave 1, bukan ${lastFile}`);
+  assert.ok(lastBody.includes("'user'"), 'definisi terakhir tidak memberi role user');
+  assert.ok(!/is_first/i.test(lastBody), 'definisi terakhir masih punya logika is_first');
+  assert.ok(!/NOT EXISTS \(SELECT 1 FROM public\.profiles\)/i.test(lastBody),
+    'definisi terakhir masih menghitung pendaftar pertama');
+});
+
+test('5. tidak ada migrasi sesudah Wave 1 yang mendefinisikan ulang handle_new_user()', () => {
+  const defs = handleNewUserDefinitions();
+  const after = defs.filter(([f]) => f > '20261128000000_wave1_admin_hardening.sql');
+  assert.deepEqual(after, [], `handle_new_user() didefinisikan ulang sesudah Wave 1: ${after.map(([f]) => f)}`);
+});
+
+test('6. sisa logika is_first hanya di migrasi pra-Wave-1 (sudah digantikan)', () => {
+  const withIsFirst = migrationFiles().filter((f) => {
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
+    return /is_first/i.test(sql);
+  });
+  assert.deepEqual(withIsFirst, [
+    '20261114000000_multiuser_onboarding.sql',
+    '20261115000000_admin_panel_hardening.sql',
+    '20261124000000_oauth_onboarding_display_name.sql',
+  ]);
+  for (const f of withIsFirst) {
+    assert.ok(f < '20261128000000_wave1_admin_hardening.sql', `${f} bukan pra-Wave-1`);
+  }
+});
+
+test('7. README.md tidak lagi mengklaim pendaftar pertama otomatis jadi admin', () => {
+  assert.ok(!README.includes('User pertama** yang mendaftar otomatis mendapat role `admin`'),
+    'Step 3 masih mengklaim first-user-wins');
+  assert.ok(!README.includes('hanya satu pendaftar pertama yang mendapat role admin'),
+    'Step 5 masih mengklaim first-user-wins');
+  assert.ok(README.includes('pendaftar baru TIDAK PERNAH otomatis menjadi admin'),
+    'README tidak menyatakan pencabutan first-user-wins');
+  assert.ok(README.includes('supabase/README.md'), 'README tidak menunjuk ke prosedur bootstrap');
+});
+
+test('8. admin-user-ops: pemanggil harus admin aktif, self-demote + admin-terakhir ditolak', () => {
+  assert.ok(ADMIN_USER_OPS.includes("requester.role !== 'admin' || requester.status !== 'active'"),
+    'cek admin aktif pemanggil hilang');
+  assert.ok(ADMIN_USER_OPS.includes('auth.getUser(tokenMatch[1])'),
+    'verifikasi JWT pemanggil sendiri hilang');
+  assert.ok(ADMIN_USER_OPS.includes('selfDemotes'), 'blokir demosi diri sendiri hilang');
+  assert.ok(ADMIN_USER_OPS.includes('removesActiveAdmin'), 'cek admin aktif lain hilang');
+  assert.ok(ADMIN_USER_OPS.includes('Tidak dapat menurunkan role satu-satunya admin aktif.'),
+    'pesan tolak demosi admin terakhir hilang');
+  assert.ok(ADMIN_USER_OPS.includes('Tidak dapat menonaktifkan satu-satunya admin aktif.'),
+    'pesan tolak nonaktivasi admin terakhir hilang');
+  assert.ok(ADMIN_USER_OPS.includes('Tidak dapat menghapus satu-satunya admin aktif.'),
+    'pesan tolak hapus admin terakhir hilang');
+  assert.ok(ADMIN_USER_OPS.includes("allowedValues = isRoleChange ? ['user', 'admin']"),
+    'allowlist role hilang');
+  assert.ok(ADMIN_USER_OPS.includes('logAdminAction('), 'pencatatan audit role hilang');
+  assert.ok(ADMIN_USER_OPS.includes('role_${newValue}'), 'aksi audit role_* hilang');
+});
+
+test('9. trigger prevent_admin_lockout: kondisi hotfix + trigger terpasang', () => {
+  const hotfix = fs.readFileSync(
+    'supabase/migrations/20261129010000_hotfix_prevent_admin_lockout.sql', 'utf8');
+  assert.ok(hotfix.includes("if old.role = 'admin' and old.id = auth.uid()"),
+    'kondisi hotfix Bug #1 (old.role = admin) hilang');
+  const withTrigger = migrationFiles().filter((f) => {
+    const sql = fs.readFileSync(path.join(MIGRATIONS_DIR, f), 'utf8');
+    return /create trigger trg_prevent_admin_lockout/i.test(sql);
+  });
+  assert.ok(withTrigger.length >= 1, 'trigger trg_prevent_admin_lockout tidak dibuat migrasi mana pun');
+});
+
+test('10. supabase/README.md mendokumentasikan bootstrap + penjaga + larangan SQL', () => {
+  assert.ok(SUPABASE_README.includes('# Penunjukan admin pertama'),
+    'bagian penunjukan admin pertama hilang');
+  assert.ok(SUPABASE_README.includes("update public.profiles set role = 'admin'"),
+    'langkah SQL penunjukan admin pertama hilang');
+  assert.ok(SUPABASE_README.includes('select email, role, status from public.profiles where role = \'admin\''),
+    'query verifikasi admin hilang');
+  assert.ok(SUPABASE_README.includes('Penjaga teknis (guard) yang sudah ada'),
+    'inventaris guard hilang');
+  assert.ok(SUPABASE_README.includes('JANGAN menunjuk admin tambahan lewat SQL'),
+    'larangan promosi via SQL hilang');
+  assert.ok(SUPABASE_README.includes('prevent_admin_lockout'),
+    'penjaga trigger lockout tidak disebut di prosedur');
+});
+
+/* ============================================================
+   3. Item 2 — probe isolasi dua akun (pin statis skrip probe)
+   ============================================================ */
+
+test('11. skrip probe mencakup ke-26 tabel public', () => {
+  for (const t of TABLES_26) {
+    assert.ok(PROBE.includes(`'${t}'`), `skrip probe tidak mencakup tabel ${t}`);
+  }
+  assert.equal(TABLES_26.length, 26, 'daftar tabel harus 26');
+});
+
+test('12. skrip probe mencakup semua RPC yang bisa dipanggil klien', () => {
+  for (const fn of RPCS_CLIENT) {
+    assert.ok(PROBE.includes(`'${fn}'`), `skrip probe tidak mencakup RPC ${fn}`);
+  }
+});
+
+test('13. skrip probe: buat 2 akun demo, hapus lewat delete-account, tanpa sesi nyata', () => {
+  assert.ok(PROBE.includes('makeDemoAccount'), 'pembuatan akun demo hilang');
+  assert.ok(PROBE.includes("delete-account"), 'penghapusan lewat delete-account hilang');
+  assert.ok(PROBE.includes("confirmation: 'HAPUS'"), 'konfirmasi HAPUS delete-account hilang');
+  assert.ok(PROBE.includes('TIDAK memakai sesi'), 'larangan sesi pengguna nyata tidak tertulis');
+  assert.ok(PROBE.includes('matrix.json'), 'matriks JSON tidak ditulis');
+  assert.ok(PROBE.includes('matrix.md'), 'matriks Markdown tidak ditulis');
+});

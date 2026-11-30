@@ -62,7 +62,65 @@ admin (oleh admin aktif), bukan lewat SQL. Edge function menolak demosi /
 penonaktifan admin aktif terakhir, begitu pula trigger DB
 `prevent_admin_lockout`, jadi selalu sisakan minimal satu admin aktif.
 
+### Penjaga teknis (guard) yang sudah ada — jangan dilepas
+
+Penunjukan admin terkontrol ini TIDAK bergantung pada manusia saja; empat
+lapis berikut saling mengunci (Sprint 1, item 1 — diverifikasi 30 Nov 2026,
+lihat `scripts/probe-sprint1-isolasi-dua-akun.mjs` untuk bukti isolasi):
+
+1. **Trigger pendaftaran** — `handle_new_user()` (migrasi
+   `20261128000000_wave1_admin_hardening.sql`) selalu menulis
+   `role = 'user'`; tidak ada cabang "pendaftar pertama jadi admin" di
+   mana pun sesudah migrasi itu. Pendaftar baru tidak pernah bisa
+   menjadi admin sendiri, bahkan bila sistem belum punya admin.
+2. **Klien tidak bisa mengubah role** — `REVOKE UPDATE ON public.profiles
+   FROM authenticated` (Gelombang 1) + policy `admins_update_profiles`
+   (hanya `is_admin()`). Perubahan role/status hanya lewat service_role.
+3. **Edge function `admin-user-ops`** (satu-satunya jalur promosi sesudah
+   admin pertama aktif) menolak bila pemanggil bukan admin aktif (403),
+   menolak admin mendemosi/menonaktifkan akunnya sendiri, menolak
+   demosi/nonaktivasi/hapus admin aktif TERAKHIR, hanya menerima role
+   `'user'`/`'admin'`, dan mencatat setiap perubahan role ke audit log
+   (`admin_log_action`, aksi `role_admin`/`role_user`) + memberi tahu
+   pemilik akun lewat Telegram.
+4. **Trigger DB `prevent_admin_lockout`** (BEFORE UPDATE/DELETE pada
+   `profiles`, memakai advisory lock) — jaring pengaman terakhir bila
+   edge function dilewati: demosi/nonaktivasi/hapus admin aktif terakhir
+   ditolak di database, untuk SEMUA actor termasuk service_role.
+
+### Menambah admin sesudah admin pertama aktif (cara yang benar)
+
+1. Admin aktif membuka panel admin → daftar pengguna → ubah role target
+   menjadi `admin` (memanggil `admin-user-ops`, aksi `set_user_role`).
+2. Verifikasi di panel admin / SQL Editor:
+   `select email, role, status from public.profiles where role = 'admin';`
+3. Periksa audit log (`admin_audit_logs`, aksi `role_admin`) — di sana
+   tercatat SIAPA yang mempromosikan SIAPA dan kapan.
+
+> **JANGAN menunjuk admin tambahan lewat SQL langsung.** UPDATE manual
+> melewati penjaga-penjaga edge function di atas: tidak ada audit log,
+> tidak ada notifikasi Telegram ke pemilik akun, dan tidak ada yang
+> memeriksa apakah penunjukan itu memang diminta. SQL hanya untuk
+> admin PERTAMA (langkah 3 di atas), saat belum ada admin yang bisa
+> memakai panel. Bila terpaksa memakai SQL sesudahnya, catat alasannya
+> dan verifikasi dengan query langkah 4 di atas SEGERA.
+
+### Yang TIDAK ditambahkan (keputusan tercatat, Sprint 1)
+
+Tidak ada guard teknis tambahan yang dibangun di Sprint 1 ini, dengan
+alasan: (a) setiap pemeriksaan tambahan di `admin-user-ops` menduplikasi
+penjaga yang sudah fail-closed di atas; (b) guard yang membatasi SIAPA
+yang boleh dipromosikan (mis. mengunci ke satu email pemilik di kode)
+akan mengunci satu-satunya admin bila email pemilik berubah dan tidak
+bisa membedakan promosi yang sah dari yang salah — promosi oleh admin
+aktif memang dibolehkan oleh desain; (c) trigger DB yang mencatat
+perubahan role ke audit log akan menduplikasi entri edge function dan
+bersinggungan dengan perbaikan hash-chain audit log (Sprint 1 item 7,
+tim lain) — ditunda sebagai tindak lanjut P2, bukan dibangun diam-diam
+di PR ini.
+
 ---
+
 # Tahap 3c — otomatisasi (reminder, laporan mingguan, recurring, snapshot, harga crypto)
 
 Update dari 3b-1: tempel ulang index.ts + Deploy (Verify JWT tetap MATI), lalu:
