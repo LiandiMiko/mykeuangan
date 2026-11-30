@@ -145,7 +145,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 546, 'kamus ID harus 546 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.* + 5 kunci v3.20.30: 3 pin.* + 2 widget.*)');
+  assert.equal(idKeys.length, 567, 'kamus ID harus 567 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.* + 5 kunci v3.20.30: 3 pin.* + 2 widget.* + 21 kunci v3.20.31: adm.cron_*)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -177,7 +177,15 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
     'start.title', 'start.step_tx', 'start.step_wallets', 'start.step_payroll', 'start.of',
     // Kunci baru v3.20.30 (B1 + A1: ikatan sesi-PIN + saklar saldo widget).
     'pin.session_bind_failed_text', 'pin.pin_reset_needed', 'pin.pin_reset_needed_text',
-    'widget.show_balance', 'widget.show_balance_hint'
+    'widget.show_balance', 'widget.show_balance_hint',
+    // Kunci baru v3.20.31 (cron-health admin: status 6 job + peringatan).
+    'adm.cron_title', 'adm.cron_subtitle', 'adm.cron_loading', 'adm.cron_ok',
+    'adm.cron_warn_stale', 'adm.cron_warn_error', 'adm.cron_never',
+    'adm.cron_running', 'adm.cron_stuck', 'adm.cron_last_run',
+    'adm.cron_schedule', 'adm.cron_status', 'adm.cron_duration',
+    'adm.cron_load_failed', 'adm.cron_never_detail', 'adm.cron_minutes_ago',
+    'adm.cron_hours_ago', 'adm.cron_days_ago', 'adm.cron_seconds',
+    'adm.cron_minutes', 'adm.cron_hours'
   ]) {
     assert.ok(i18n.id[key], `kunci ID hilang: ${key}`);
     assert.ok(i18n.en[key], `kunci EN hilang: ${key}`);

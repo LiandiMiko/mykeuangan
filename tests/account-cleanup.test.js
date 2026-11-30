@@ -420,11 +420,15 @@ test('cleanup: schedule.sql menambah mk-webauthn-purge harian 03:00 WIB (panggil
   // tantangan WebAuthn kedaluwarsa dibersihkan pg_cron langsung — fungsinya
   // sudah SECURITY DEFINER + EXECUTE hanya service_role, jadi tidak butuh
   // edge function, CRON_SECRET, atau Vault.
+  // v3.20.31 (cron-health admin): badan job memanggil wrapper
+  // run_webauthn_purge_logged() (migrasi 20261130010000) — purge yang
+  // sama, dibungkus pencatatan ke cron_job_runs supaya panel admin
+  // bisa menampilkan statusnya. Tetap panggil SQL langsung.
   assert.ok(scheduleSql.includes("cron.unschedule('mk-webauthn-purge')"), 'job lama di-unschedule dulu (terjaga)');
   assert.match(
     scheduleSql,
-    /cron\.schedule\('mk-webauthn-purge', '0 20 \* \* \*', \$\$\n\s*select public\.purge_expired_webauthn_challenges\(\);/,
-    'job harian 03:00 WIB memanggil fungsi purge langsung',
+    /cron\.schedule\('mk-webauthn-purge', '0 20 \* \* \*', \$\$\n\s*select public\.run_webauthn_purge_logged\(\);/,
+    'job harian 03:00 WIB memanggil wrapper purge ber-log',
   );
   // Tidak ada HTTP hop untuk job ini: tidak ada net.http_post di antara
   // schedule mk-webauthn-purge dan penutup $$); berikutnya.

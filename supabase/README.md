@@ -149,6 +149,57 @@ akses SQL langsung hanya untuk operator tepercaya, dan rotasi lagi
 bila akses itu pernah jatuh ke tangan yang salah.
 
 ---
+# Penerapan schedule webauthn-purge (v3.20.31, cron-health admin)
+
+Job `mk-webauthn-purge` (03:00 WIB) dulunya memanggil
+`purge_expired_webauthn_challenges()` langsung tanpa menulis log —
+panel admin (seksi "Kesehatan Cron", RPC `get_cron_job_health`)
+tidak bisa menampilkan statusnya. Sejak migrasi
+`20261130010000_cron_health_admin.sql`, badan job memanggil wrapper
+`run_webauthn_purge_logged()` yang mencatat run ke `cron_job_runs`
+(running/ok/error). Nama + jadwal job TIDAK berubah.
+
+Penerapan (schedule.sql diterapkan manual via SQL Editor, bukan
+migrasi — sama seperti perubahan jadwal sebelumnya):
+
+1. Terapkan dulu migrasi `20261130010000_cron_health_admin.sql`
+   ke proyek (rute migrasi yang dipakai PR sebelumnya), lalu
+   pastikan kedua fungsi ada:
+   `select proname from pg_proc where proname in
+   ('run_webauthn_purge_logged', 'get_cron_job_health');`
+   (harapkan 2 baris.)
+2. Di SQL Editor, jalankan HANYA dua baris ini (jangan jalankan
+   ulang seluruh schedule.sql bila 5 job lain sudah benar — file
+   itu meng-unschedule lalu membuat ulang semuanya):
+   `select cron.unschedule('mk-webauthn-purge') where exists
+   (select 1 from cron.job where jobname = 'mk-webauthn-purge');`
+   `select cron.schedule('mk-webauthn-purge', '0 20 * * *',
+   $$ select public.run_webauthn_purge_logged(); $$);`
+3. Verifikasi jadwal:
+   `select jobname, schedule, active from cron.job
+   where jobname = 'mk-webauthn-purge';`
+   (harapkan `0 20 * * *`, active = true.)
+4. Setelah 03:00 WIB hari berikutnya, verifikasi log pertama:
+   `select job, started_at, finished_at, status, error
+   from cron_job_runs where job = 'webauthn-purge'
+   order by started_at desc limit 3;`
+   (harapkan 1 baris `ok`. Tantangan yang terhapus biasanya 0 —
+   normal, karena `webauthn_challenges` kosong saat baseline.)
+   Sampai run ber-log pertama ini, panel admin menampilkan
+   webauthn-purge sebagai "Belum pernah jalan" — itu perilaku
+   yang benar, bukan kerusakan.
+5. Panel admin sebagai admin: 6 baris tampil; 5 job lain
+   menunjukkan run OK terakhir + jam WIB. Negatif: login sebagai
+   demo non-admin → `sb.rpc('get_cron_job_health')` harus gagal
+   `Forbidden`.
+
+Gate 2 Des ~02:05 WIB: cek baris account-cleanup — harus ada
+run OK baru (`select * from cron_job_runs where job =
+'account-cleanup' order by started_at desc limit 1;`). Bila
+warn: selidiki SEBELUM dampak ke pengguna (cleanup fail-closed:
+run yang gagal = tidak ada penghapusan — arah aman).
+
+---
 # Gelombang 3.3 — Edge Functions (S14–S19)
 
 ## ALLOWED_ORIGIN fail-closed (semua fungsi)
