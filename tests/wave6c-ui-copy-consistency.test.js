@@ -145,7 +145,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 580, 'kamus ID harus 580 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.* + 5 kunci v3.20.30: 3 pin.* + 2 widget.* + 21 kunci v3.20.31: adm.cron_* + 13 kunci v3.20.33: 3 theme.mission* + 9 dash.mission_status/fuel_title/orbit_title/launch_title/t_minus/t_today/t_overdue/orbit_used/over_budget + 1 pin.console_title)');
+  assert.equal(idKeys.length, 688, 'kamus ID harus 688 kunci (580 v3.20.33 + 108 kunci v3.20.34: 6 dash.hero_collapse/hero_expand/investasi/show_all/showing_all/vs_prev_cycle + 7 form.advanced/duplicate_save/duplicate_text/duplicate_title/nominal_invalid/notes_tags/type + 10 insight.budget_near/dismiss/income_down/income_up/runway_low/source/spending_down/spending_up/title/top_category + 5 nav.kelola/lainnya/more/record/settings + 20 ob.create_wallet/next/no_wallet_text/no_wallet_title/primary_wallet/skip/step1_text/step1_title/step2_invalid/step2_label/step2_save_next/step2_text/step2_title/step3_dashboard/step3_first_tx/step3_goal/step3_pin/step3_text/step3_tg/step3_title + 1 offline.synced + 1 quick.help + 21 settings.account/account_pin/account_pin_sub/danger/delete/guide/guide_sub/integrations/language/payday/payday_sub/preferences/primary_wallet/primary_wallet_sub/pwa/subtitle/telegram/telegram_sub/theme/theme_sub/title + 2 start.welcome/welcome_sub + 35 wallet.add_title/amount/balance_hint/balance_invalid/balance_now/balance_number/delete_btn/delete_confirm_text/delete_title/delete_transfer_text/delete_transfer_title/deleted/edit_title/fee/kind_bank/kind_cash/kind_ewallet/kind_label/name/name_required/need_two/need_two_text/no_bank/nominal_above_zero/note_optional/opening/pick_primary/pick_primary_text/primary_badge/recorded/same_wallet/set_primary/transfer_date/transfer_from/transfer_to)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -191,7 +191,45 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
     'theme.mission', 'theme.mission_label', 'theme.mission_title',
     'dash.mission_status', 'dash.fuel_title', 'dash.orbit_title',
     'dash.launch_title', 'dash.t_minus', 'dash.t_today', 'dash.t_overdue',
-    'dash.orbit_used', 'dash.over_budget', 'pin.console_title'
+    'dash.orbit_used', 'dash.over_budget', 'pin.console_title',
+    // Kunci baru v3.20.34 (Sprint 1 UX: dashboard Forest, navigasi,
+    // Pengaturan, onboarding, form, Money Insights, offline).
+    'dash.hero_collapse', 'dash.hero_expand', 'dash.investasi',
+    'dash.show_all', 'dash.showing_all', 'dash.vs_prev_cycle',
+    'form.advanced', 'form.duplicate_save', 'form.duplicate_text',
+    'form.duplicate_title', 'form.nominal_invalid', 'form.notes_tags', 'form.type',
+    'insight.budget_near', 'insight.dismiss', 'insight.income_down',
+    'insight.income_up', 'insight.runway_low', 'insight.source',
+    'insight.spending_down', 'insight.spending_up', 'insight.title',
+    'insight.top_category',
+    'nav.kelola', 'nav.lainnya', 'nav.more', 'nav.record', 'nav.settings',
+    'ob.create_wallet', 'ob.next', 'ob.no_wallet_text', 'ob.no_wallet_title',
+    'ob.primary_wallet', 'ob.skip', 'ob.step1_text', 'ob.step1_title',
+    'ob.step2_invalid', 'ob.step2_label', 'ob.step2_save_next',
+    'ob.step2_text', 'ob.step2_title', 'ob.step3_dashboard',
+    'ob.step3_first_tx', 'ob.step3_goal', 'ob.step3_pin', 'ob.step3_text',
+    'ob.step3_tg', 'ob.step3_title',
+    'offline.synced', 'quick.help',
+    'settings.account', 'settings.account_pin', 'settings.account_pin_sub',
+    'settings.danger', 'settings.delete', 'settings.guide', 'settings.guide_sub',
+    'settings.integrations', 'settings.language', 'settings.payday',
+    'settings.payday_sub', 'settings.preferences', 'settings.primary_wallet',
+    'settings.primary_wallet_sub', 'settings.pwa', 'settings.subtitle',
+    'settings.telegram', 'settings.telegram_sub', 'settings.theme',
+    'settings.theme_sub', 'settings.title',
+    'start.welcome', 'start.welcome_sub',
+    'wallet.add_title', 'wallet.amount', 'wallet.balance_hint',
+    'wallet.balance_invalid', 'wallet.balance_now', 'wallet.balance_number',
+    'wallet.delete_btn', 'wallet.delete_confirm_text', 'wallet.delete_title',
+    'wallet.delete_transfer_text', 'wallet.delete_transfer_title',
+    'wallet.deleted', 'wallet.edit_title', 'wallet.fee', 'wallet.kind_bank',
+    'wallet.kind_cash', 'wallet.kind_ewallet', 'wallet.kind_label',
+    'wallet.name', 'wallet.name_required', 'wallet.need_two',
+    'wallet.need_two_text', 'wallet.no_bank', 'wallet.nominal_above_zero',
+    'wallet.note_optional', 'wallet.opening', 'wallet.pick_primary',
+    'wallet.pick_primary_text', 'wallet.primary_badge', 'wallet.recorded',
+    'wallet.same_wallet', 'wallet.set_primary', 'wallet.transfer_date',
+    'wallet.transfer_from', 'wallet.transfer_to'
   ]) {
     assert.ok(i18n.id[key], `kunci ID hilang: ${key}`);
     assert.ok(i18n.en[key], `kunci EN hilang: ${key}`);
@@ -256,8 +294,11 @@ test('6C/U7 tombol Tambah Dompet & tambah kategori memakai bg-brand', () => {
   assert.match(form, /data-action="promptAddCategory"[^>]*class="[^"]*bg-brand /);
   assert.doesNotMatch(form, /data-action="promptAddCategory"[^>]*class="[^"]*bg-emerald/);
   // Emerald tetap untuk hal semantik pemasukan — jangan ikut diubah.
-  assert.match(read('src/histori.html'), /data-args='\["Pemasukan"\]'[^>]*bg-emerald-600/);
-  assert.match(read('web/ui-form.js'), /tipe === 'Pemasukan' \? 'bg-emerald-600/);
+  // Sprint 1 UX (v3.20.34) Fase 5: emerald-600 (#059669, 3,3:1 di
+  // atas putih) gagal AA -> emerald-700 (#047857, 5,48:1); warna
+  // semantik tetap emerald, hanya nuansanya yang digelapkan.
+  assert.match(read('src/histori.html'), /data-args='\["Pemasukan"\]'[^>]*bg-emerald-700/);
+  assert.match(read('web/ui-form.js'), /tipe === 'Pemasukan' \? 'bg-emerald-700/);
 });
 
 /* ============================================================
@@ -414,7 +455,11 @@ test('6C/U36 kartu render-JS memakai pola rounded-2xl sm:rounded-3xl', () => {
 
 test('6C/U37 angka kekayaan bersih tidak lagi truncate di 360px; tombol admin boleh wrap', () => {
   const dash = read('src/dashboard.html');
-  const hero = dash.slice(dash.indexOf('id="dash-total-aset"') - 200, dash.indexOf('id="dash-total-aset"'));
+  // Jendela 400 karakter: kelas hero kini lebih panjang (Sprint 1 UX
+  // v3.20.34 menambah cursor-pointer + atribut toggleHeroNominal);
+  // jendela 200 karakter dulu memotong awal kelas sehingga regex
+  // text-2xl tidak lagi ketemu — bukan regresi tampilan.
+  const hero = dash.slice(dash.indexOf('id="dash-total-aset"') - 400, dash.indexOf('id="dash-total-aset"'));
   assert.doesNotMatch(hero, /truncate/);
   assert.match(hero, /text-2xl min-\[400px\]:text-\[28px\] sm:text-5xl/);
   assert.match(hero, /whitespace-nowrap/);
@@ -513,12 +558,16 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   assert.equal(countPrefix('pin.'), 48, 'grup pin.* harus 48 kunci baru');
   assert.equal(countPrefix('akun.'), 34, 'grup akun.* harus 34 kunci baru');
   assert.equal(countPrefix('pwa.'), 4, 'grup pwa.* harus 4 kunci baru');
-  assert.equal(countPrefix('quick.'), 10, 'grup quick.* harus 3 lama + 7 baru');
+  // v3.20.34 (Sprint 1 UX): quick.* 10 -> 11 (quick.help: teks
+  // bantuan permanen sintaks quick-add, Fase 4) + dash.* 72 -> 78
+  // (6 kunci baru: hero_collapse, hero_expand, investasi, show_all,
+  // showing_all, vs_prev_cycle).
+  assert.equal(countPrefix('quick.'), 11, 'grup quick.* harus 3 lama + 8 baru');
   // v3.20.33 (tema Mission): grup baru theme.* 3 kunci + dash.* 63 -> 72
   // (9 kunci kokpit: mission_status, fuel_title, orbit_title,
   // launch_title, t_minus, t_today, t_overdue, orbit_used, over_budget).
   assert.equal(countPrefix('theme.'), 3, 'grup theme.* harus 3 kunci baru');
-  assert.equal(countPrefix('dash.'), 72, 'grup dash.* harus 72 kunci');
+  assert.equal(countPrefix('dash.'), 78, 'grup dash.* harus 78 kunci');
   // Placeholder {n} di kamus + .replace di situs pemakaian menghasilkan
   // kalimat yang karakternya persis sama dengan txMsg lama (ID dan EN).
   const render = (dict, key, val) => dict[key].replace('{n}', val);

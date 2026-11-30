@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, sync-conflict.js
-/* global DB, Swal, refreshFromServer, getSwalClass, refreshNotificationBell, toUserErrorMessage */
+/* global DB, Swal, refreshFromServer, getSwalClass, refreshNotificationBell, toUserErrorMessage, t */
 /* ============================================================
    FEATURES — OFFLINE QUEUE & CALLSERVER WRAPPER
    ============================================================ */
@@ -514,7 +514,7 @@
     toast.setAttribute('data-open', 'false');
     toast.className = 'mk-toast fixed left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl shadow-2xl p-3.5 flex items-center gap-3 border border-slate-700 dark:border-slate-200';
     const icon = document.createElement('i');
-    icon.className = 'ph ph-wifi-slash text-xl text-amber-400 dark:text-amber-600 shrink-0';
+    icon.className = 'ph ph-wifi-slash text-xl text-amber-400 dark:text-amber-700 shrink-0';
     icon.setAttribute('aria-hidden', 'true');
     const body = document.createElement('div');
     body.className = 'min-w-0 flex-1 text-xs';
@@ -565,8 +565,21 @@
     const pendingCount = queue.filter((x) => !x.failed).length;
     const failedCount = queue.filter((x) => x.failed).length;
     const offline = !navigator.onLine;
+    // Sprint 1 UX (v3.20.34) Fase 1 — pill TIDAK lagi hilang saat
+    // tersinkron penuh: tampilkan "✓ Tersinkron" persisten (nada
+    // sukses) supaya pengguna selalu tahu status sinkronisasi.
+    // Dulu: hide() bila online + 0 pending + 0 failed.
     if (!offline && pendingCount === 0 && failedCount === 0) {
-      pill.classList.add('hide');
+      pill.classList.remove('hide');
+      pill.textContent = '';
+      const icon = document.createElement('i');
+      icon.className = 'ph-bold ph-check-circle text-sm';
+      icon.setAttribute('aria-hidden', 'true');
+      const txt = document.createElement('span');
+      txt.textContent = t('offline.synced');
+      pill.className = 'inline-flex items-center gap-1 h-11 px-2.5 rounded-xl border text-xs font-bold transition-colors shrink-0 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300';
+      pill.title = t('offline.synced');
+      pill.append(icon, txt);
       return;
     }
     pill.classList.remove('hide');
@@ -590,7 +603,7 @@
       : (failedCount > 0
         ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
         : 'border-brand/40 bg-brand/10 text-brand dark:text-brand-ink');
-    pill.className = 'inline-flex items-center gap-1 h-10 lg:h-11 px-2.5 rounded-xl border text-xs font-bold transition-colors shrink-0 ' + toneClass;
+    pill.className = 'inline-flex items-center gap-1 h-11 px-2.5 rounded-xl border text-xs font-bold transition-colors shrink-0 ' + toneClass;
     pill.title = offline
       ? 'Mode offline aktif — transaksi baru tersimpan lokal'
       : (failedCount > 0 ? 'Ada transaksi offline gagal sinkronisasi — klik untuk kelola' : 'Klik untuk menyinkronkan antrean offline');

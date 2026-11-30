@@ -374,7 +374,7 @@
         ? `<p>${escapeHtmlJS(t('lap.import_wallet'))}: <strong>${escapeHtmlJS(walletName(result.targetWalletId))}</strong></p>`
         : '';
       const walletNote = result.walletFallback
-        ? `<p class="text-xs text-amber-600 dark:text-amber-400">${escapeHtmlJS(t('lap.import_wallet_fallback') + ' ' + walletName(result.targetWalletId))}</p>`
+        ? `<p class="text-xs text-amber-700 dark:text-amber-400">${escapeHtmlJS(t('lap.import_wallet_fallback') + ' ' + walletName(result.targetWalletId))}</p>`
         : (result.hasWalletColumn
           ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.import_wallet_per_row'))}</p>`
           : '');

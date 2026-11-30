@@ -59,10 +59,10 @@
           <div class="flex items-center gap-2 shrink-0 ml-2">
             <p class="${colClass} font-bold text-sm tabular-nums">${formatRupiah(tx.nominal).replace(',00', '')}</p>
             <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
-              <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${catHtml}" title="Edit" class="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
+              <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${catHtml}" title="Edit" class="w-11 h-11 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
                 <i class="ph ph-pencil text-base" aria-hidden="true"></i>
               </button>
-              <button type="button" ${mkActionAttrs('deleteTransaction', [tx.id])} aria-label="Hapus transaksi ${catHtml}" title="Hapus" class="w-10 h-10 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center hover:bg-rose-200 dark:hover:bg-rose-500/30">
+              <button type="button" ${mkActionAttrs('deleteTransaction', [tx.id])} aria-label="Hapus transaksi ${catHtml}" title="Hapus" class="w-11 h-11 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center hover:bg-rose-200 dark:hover:bg-rose-500/30">
                 <i class="ph ph-trash text-base" aria-hidden="true"></i>
               </button>
             </div>
@@ -85,13 +85,23 @@
       return `<p class="text-center text-xs text-slate-500 dark:text-slate-400 p-4">${escapeHtmlJS(t('dash.kosong'))}</p>`;
     };
 
+    // Sprint 1 UX (v3.20.34) Fase 1 — batas render awal 50 baris per
+    // kolom + tombol "Tampilkan semua" (sama seperti renderDashboard;
+    // flag __mkHistoriShowAll dipegang ui-dashboard.js, direset tiap
+    // ganti periode di sana).
+    const hLimit = root.__mkHistoriShowAll ? Infinity : 50;
+    const showAllBtn = (total) => `<button type="button" ${mkActionAttrs('showAllHistori', [])} class="w-full min-h-11 mt-1 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">${escapeHtmlJS(t('dash.show_all').replace('{n}', String(total)))}</button>`;
     if (listIn) {
       const inRows = cycleTxs.filter((tx) => tx.tipe === 'Pemasukan');
-      renderHtml(listIn, inRows.map((tx) => buildRow(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') || emptyFor('Pemasukan'));
+      const shown = inRows.slice(0, hLimit);
+      renderHtml(listIn, shown.map((tx) => buildRow(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') || emptyFor('Pemasukan'));
+      if (inRows.length > shown.length) listIn.insertAdjacentHTML('beforeend', showAllBtn(inRows.length));
     }
     if (listOut) {
       const outRows = cycleTxs.filter((tx) => tx.tipe === 'Pengeluaran');
-      renderHtml(listOut, outRows.map((tx) => buildRow(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') || emptyFor('Pengeluaran'));
+      const shown = outRows.slice(0, hLimit);
+      renderHtml(listOut, shown.map((tx) => buildRow(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') || emptyFor('Pengeluaran'));
+      if (outRows.length > shown.length) listOut.insertAdjacentHTML('beforeend', showAllBtn(outRows.length));
     }
   }
 
@@ -119,7 +129,7 @@
           <span class="text-xs font-bold text-slate-500 dark:text-slate-400">Savings Rate Siklus Ini</span>
           <span class="px-2 py-0.5 rounded-full text-xs font-bold ${badgeColor(r.savingsStatus)}">${r.savingsRatePct >= 20 ? 'Ideal ≥20%' : r.savingsRatePct >= 10 ? 'Baik' : 'Rendah'}</span>
         </div>
-        <p class="text-2xl font-black ${r.savingsRatePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${r.savingsRatePct}%</p>
+        <p class="text-2xl font-black ${r.savingsRatePct >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${r.savingsRatePct}%</p>
         <p class="text-xs text-slate-500 mt-1">Porsi pemasukan yang tersisa setelah pengeluaran</p>
       </div>
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">

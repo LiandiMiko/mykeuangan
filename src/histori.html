@@ -10,11 +10,14 @@
           <h2 id="historiTitle" class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" data-i18n="histori.title">Histori Transaksi Siklus</h2>
           <span class="px-2.5 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold chartMonthLabel"></span>
         </div>
-        <p class="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1" data-i18n="histori.subtitle">Daftar seluruh pemasukan dan pengeluaran pada periode siklus gajian yang dipilih.</p>
+        <!-- Sprint 1 UX (v3.20.34) Fase 2 — kalimat cakupan tampil juga
+          di HP (dulu hidden sm:block): pengguna HP harus tahu Histori
+          hanya menampilkan siklus gajian berjalan. -->
+        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1" data-i18n="histori.subtitle">Daftar seluruh pemasukan dan pengeluaran pada periode siklus gajian yang dipilih.</p>
       </div>
     </div>
     <div class="grid grid-cols-2 w-full sm:w-auto sm:flex gap-2">
-      <button type="button" data-action="openForm" data-args='["Pemasukan"]' class="min-h-11 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors">
+      <button type="button" data-action="openForm" data-args='["Pemasukan"]' class="min-h-11 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors">
         <i class="ph ph-plus-circle text-base" aria-hidden="true"></i> <span data-i18n="dash.btn_pemasukan">Pemasukan</span>
       </button>
       <button type="button" data-action="openForm" data-args='["Pengeluaran"]' class="min-h-11 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-colors">

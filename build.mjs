@@ -14,6 +14,7 @@ import {
   VENDOR_MANIFEST,
   verifyAllVendors,
   verifyMissionFontFiles,
+  verifyPlusJakartaFontFiles,
   verifyVendorFile
 } from './scripts/fetch-vendors.mjs';
 
@@ -119,7 +120,8 @@ const UI_FEATURES_MODULES = [
   'ui-feat-recurring.js',
   'ui-feat-hooks.js',
   'ui-feat-native-ux.js',
-  'ui-feat-onboarding.js'
+  'ui-feat-onboarding.js',
+  'ui-feat-settings.js'
 ];
 
 const UI_PRO_MODULES = [
@@ -295,6 +297,22 @@ function rewriteLocalVendorTags(html) {
     /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/jetbrains-mono@5\.2\.8\/index\.css"[^>]*>/i,
     ''
   );
+  // Sprint 1 UX (v3.20.34) — Plus Jakarta Sans (font heading Modern
+  // Fintech Premium) self-hosted di web/plus-jakarta/ (ter-commit,
+  // mengikuti pola web/mission/). Tag fontsource di atas hanya jangkar
+  // source; diganti menjadi ./vendor/plus-jakarta/plus-jakarta.css —
+  // build gagal jelas kalau css/woff2 hilang atau kosong/hash salah.
+  const plusJakartaCss = path.join(WEB, 'plus-jakarta', 'plus-jakarta.css');
+  const plusJakartaWoff2 = path.join(WEB, 'plus-jakarta', 'plus-jakarta-sans-latin-wght-normal.woff2');
+  for (const [f, label] of [[plusJakartaCss, 'web/plus-jakarta/plus-jakarta.css'], [plusJakartaWoff2, 'web/plus-jakarta/plus-jakarta-sans-latin-wght-normal.woff2']]) {
+    if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
+      throw new Error(`Font Plus Jakarta Sans tidak lengkap: ${label} tidak ada/kosong — file ter-commit di web/plus-jakarta/.`);
+    }
+  }
+  out = out.replace(
+    /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource-variable\/plus-jakarta-sans@5\.2\.5\/index\.css"[^>]*>/i,
+    '<link rel="stylesheet" href="./vendor/plus-jakarta/plus-jakarta.css">'
+  );
   for (const [cdnUrl, relFile] of CDN_TO_LOCAL_VENDOR) {
     const full = path.join(VENDOR_ROOT, relFile);
     if (!fs.existsSync(full) || fs.statSync(full).size === 0) {
@@ -349,6 +367,13 @@ function verifyRequiredVendorFiles() {
   // (hash diverifikasi, bukan hanya ada — pola VENDOR_MANIFEST).
   try {
     verifyMissionFontFiles();
+  } catch (err) {
+    problems.push(String(err.message || err));
+  }
+  // Sprint 1 UX (v3.20.34) — Plus Jakarta Sans ter-commit di
+  // web/plus-jakarta/ — build gagal bila hilang/kosong/hash tidak cocok.
+  try {
+    verifyPlusJakartaFontFiles();
   } catch (err) {
     problems.push(String(err.message || err));
   }
@@ -583,6 +608,17 @@ if (fs.existsSync(pixelRoot)) {
 const missionRoot = path.join('web', 'mission');
 if (fs.existsSync(missionRoot)) {
   vendorAssets.push(...copyVendorDir(missionRoot, path.join(OUT, 'vendor', 'mission'), './vendor/mission'));
+}
+
+// Sprint 1 UX (v3.20.34) — Plus Jakarta Sans (web/plus-jakarta/,
+// ter-commit mengikuti pola web/mission/) disalin ke
+// dist/vendor/plus-jakarta/ dan ikut ter-precache SW — termasuk OFL.txt
+// (lisensi ikut terkirim bersama font). woff2 hanya diunduh browser
+// saat ada elemen yang memakai font ini (@font-face lazy) — tidak ada
+// preload untuk font ini.
+const plusJakartaRoot = path.join('web', 'plus-jakarta');
+if (fs.existsSync(plusJakartaRoot)) {
+  vendorAssets.push(...copyVendorDir(plusJakartaRoot, path.join(OUT, 'vendor', 'plus-jakarta'), './vendor/plus-jakarta'));
 }
 
 if (fs.existsSync(path.join(WEB, 'manifest.webmanifest'))) {

@@ -89,7 +89,10 @@ function makeDB(overrides) {
     goals: [],
     categories: { pemasukan: ['Gaji'], pengeluaran: ['Makan', 'Transport'] },
     currentPeriod: '2026-11',
-    payrollDay: 1,
+    // Sprint 1 UX (v3.20.34): default produksi DB.payrollDay = 28
+    // (web/ui-state.js) — mock harus sama, kalau tidak langkah gajian
+    // kartu "Mulai di sini" terhitung selesai dari data.
+    payrollDay: 28,
     primaryBankWalletId: '',
     snapshots: [],
     transfers: [],
@@ -473,19 +476,27 @@ test('A2/11 kartu bertahan setelah transaksi pertama bila pernah tampil saat bar
   assert.equal(elements.startHereProgress.textContent, '1 dari 3');
 });
 
-test('A2/11 langkah: ketuk dompet menandai selesai + buka dompet; transaksi pertama + 1 langkah = kartu hilang sendiri', () => {
+test('A2/11 langkah: ketuk dompet TIDAK menandai selesai (A5 Sprint 1 UX); dompet kedua dari data yang menandai + transaksi pertama = kartu hilang sendiri', () => {
   const { sandbox, elements, calls, localStorage } = loadDashA2();
   sandbox.renderStartHereCard();
   assert.ok(!elements.startHereCard.classList.contains('hide'));
 
-  // Ketuk langkah "Cek dompetmu".
+  // Ketuk langkah "Cek dompetmu": membuka dashboard + scroll, TAPI
+  // tidak menandai selesai (Sprint 1 UX v3.20.34 A5 — status langkah
+  // diturunkan dari data, bukan dari ketukan).
   const stepBtn = { dataset: { startStep: 'wallets' }, closest: (sel) => (sel === '[data-start-step]' ? stepBtn : null) };
   elements.startHereCard.dispatch('click', { target: stepBtn });
   assert.deepEqual(calls.switchView, [['dashboard']], 'ketuk dompet membuka dashboard');
   assert.ok(elements['wallet-panel']._scrolledIntoView, 'panel dompet di-scroll ke tampilan');
+  assert.equal(elements.startHereProgress.textContent, '0 dari 3', 'ketuk saja tidak menandai selesai');
+  assert.doesNotMatch(elements.startBadgeWallets.innerHTML, /ph-check/, 'badge tetap angka, bukan centang');
+  assert.equal(sandbox.computeStartCardSteps().doneCount, 0);
+
+  // Pengguna menambah dompet kedua -> langkah 2 selesai DARI DATA.
+  sandbox.DB.wallets.push({ id: 'w2', name: 'GoPay', kind: 'ewallet', openingBalance: 0 });
+  sandbox.renderStartHereCard();
   assert.equal(elements.startHereProgress.textContent, '1 dari 3');
   assert.match(elements.startBadgeWallets.innerHTML, /ph-check/, 'langkah selesai bertanda centang');
-  assert.equal(JSON.parse(localStorage.getItem('mk_start_card_v1')).done.wallets, true, 'status tersimpan per pengguna');
 
   // Pengguna mencatat transaksi pertama -> langkah 1 selesai dari data.
   sandbox.DB.transactions.push(tx('t1', '2026-11-02', 'Pengeluaran', 'Makan', 10000));

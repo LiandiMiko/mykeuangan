@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Chart, flatpickr, monthSelectPlugin, escapeHtmlJS, renderHtml, callServer, updateEyeIcon, updateAiKeyStatusUI, bindReportControls, saveCurrentPeriod, updateDashboardTitle, renderDashboard, renderWallets, renderRecurring, renderLaporan, renderDebtLists, renderKalender, renderBudgeting, renderPortfolioChart, loadAdminData, markLatestReleaseSeen, toUserErrorMessage, t */
+/* global DB, Chart, flatpickr, monthSelectPlugin, escapeHtmlJS, renderHtml, callServer, updateEyeIcon, updateAiKeyStatusUI, bindReportControls, saveCurrentPeriod, updateDashboardTitle, renderDashboard, renderWallets, renderRecurring, renderLaporan, renderDebtLists, renderKalender, renderBudgeting, renderPortfolioChart, loadAdminData, markLatestReleaseSeen, toUserErrorMessage, t, Swal, getSwalClass */
 /* ============================================================
    INIT, THEME, NAVIGATION & RENDER ORCHESTRATION
    ============================================================ */
@@ -101,10 +101,27 @@
     if (typeof root.syncNativeSystemBars === 'function') root.syncNativeSystemBars(isDark);
   }
 
+  // Sprint 1 UX (v3.20.34) — migrasi preferensi tema SEKALI (marker
+  // mk_theme_migrated_v1): forest jadi default baru (''), Indigo lama
+  // pindah ke class eksplisit 'theme-indigo'. Pengguna lama yang
+  // tersimpan theme == '' berarti Indigo (default lama) — migrasikan ke
+  // 'theme-indigo' supaya tampilannya TIDAK berubah. Pengguna tanpa
+  // kunci tersimpan (baru) mendapat forest. Marker mencegah migrasi
+  // ulang: pengguna forest yang memilih '' (forest) tidak boleh
+  // diubah jadi Indigo saat reload berikutnya.
+  const THEME_MIGRATION_KEY = 'mk_theme_migrated_v1';
+  function migrateLegacyThemePreference() {
+    try {
+      if (localStorage.getItem(THEME_MIGRATION_KEY) === '1') return;
+      localStorage.setItem(THEME_MIGRATION_KEY, '1');
+      if (localStorage.getItem('theme') === '') localStorage.setItem('theme', 'theme-indigo');
+    } catch (_) { /* abaikan */ }
+  }
+
   function setTheme(t) {
     const theme = t || '';
     const rootCls = document.documentElement.classList;
-    rootCls.remove('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission');
+    rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
     if (theme) rootCls.add(theme);
     localStorage.setItem('theme', theme);
@@ -137,7 +154,7 @@
     const ov = document.getElementById('sidebarOverlay');
     if (!sb || !ov) return;
     if (window.innerWidth >= 1024) {
-      sb.classList.toggle('lg:-ml-72');
+      sb.classList.toggle('lg:-ml-60');
       sb.classList.toggle('lg:translate-x-0');
     } else if (sb.classList.contains('-translate-x-full')) {
       lastFocusBeforeSidebar = document.activeElement;
@@ -228,6 +245,7 @@
     try { renderBudgeting(); } catch (e) { console.error('renderBudgeting err:', e); }
     try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
     try { updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
+    try { if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet(); } catch (e) { console.error('renderSettingsPrimaryWallet err:', e); }
   }
 
   let controlsInitialized = false;
@@ -289,7 +307,7 @@
           <p class="text-sm font-extrabold text-amber-800 dark:text-amber-300">Mode Offline · Data Cache Lokal</p>
           <p class="text-xs text-amber-700/90 dark:text-amber-400 mt-0.5">Menampilkan data tersimpan terakhir (${escapeHtmlJS(timeText)}). Catatan baru tetap tersimpan ke antrean offline.</p>
         </div>
-        <button type="button" data-action="retryInitialAppLoad" class="min-h-11 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0">
+        <button type="button" data-action="retryInitialAppLoad" class="min-h-11 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold shrink-0">
           Coba Sinkronkan
         </button>
       </div>
@@ -406,10 +424,60 @@
     document.body.appendChild(ov);
   }
 
+  // Sprint 1 UX (v3.20.34) — sheet "Lainnya" bottom nav mobile:
+  // Laporan, Utang & Piutang, Analisis AI, Pembaruan, Pengaturan.
+  // Pola yang sama dengan openQuickAddMenu (web/ui-feat-account.js):
+  // satu Swal berisi daftar tombol; ketuk menutup sheet lalu
+  // switchView ke tujuannya.
+  function openMoreSheet() {
+    if (typeof Swal === 'undefined') return;
+    const rows = [
+      { view: 'laporan', icon: 'file-pdf', label: t('nav.laporan') },
+      { view: 'utang', icon: 'hand-coins', label: t('nav.utang') },
+      { view: 'ai', icon: 'sparkle', label: t('nav.ai') },
+      { view: 'updates', icon: 'megaphone-simple', label: t('nav.updates') },
+      { view: 'settings', icon: 'gear-six', label: t('nav.settings') }
+    ];
+    const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) =>
+      `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span></button>`
+    ).join('') + '</div>';
+    Swal.fire({
+      title: t('nav.more'),
+      html,
+      showConfirmButton: false,
+      showCancelButton: true,
+      cancelButtonText: t('btn.tutup'),
+      customClass: { popup: getSwalClass() },
+      didOpen: () => {
+        rows.forEach((r) => {
+          document.getElementById('more-' + r.view)?.addEventListener('click', () => {
+            Swal.close();
+            switchView(r.view);
+          });
+        });
+      }
+    });
+  }
+
+  // Sprint 1 UX (v3.20.34) Fase 2 — jalan pintas sidebar ke seksi di
+  // dalam view Budgeting (Target Keuangan / Tagihan Rutin): pindah
+  // view dulu, lalu gulir ke judul seksi (nav Budgeting tetap yang
+  // aktif, karena seksi-seksi itu bagian dari view budgeting).
+  function openBudgetingSection(headingId) {
+    switchView('budgeting');
+    setTimeout(() => {
+      const el = document.getElementById(headingId);
+      if (el && typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 60);
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     if (localStorage.getItem('mode') === 'dark') {
       document.documentElement.classList.add('dark');
     }
+    migrateLegacyThemePreference();
     setTheme(localStorage.getItem('theme') || '');
     showPixelBootScreen();
 
@@ -424,9 +492,12 @@
 
   Object.assign(root, {
     setTheme,
+    migrateLegacyThemePreference,
     toggleDarkMode,
     toggleSidebar,
     switchView,
+    openBudgetingSection,
+    openMoreSheet,
     renderAll,
     refreshMarketPricesInBackground,
     retryInitialAppLoad: loadInitialAppData

@@ -1,0 +1,124 @@
+<!-- ================= PENGATURAN ================= -->
+<!-- Sprint 1 UX (v3.20.34) Fase 2 — Pengaturan sebagai view sungguhan
+  (baru): menggantikan modal tersebar. Semua baris memakai ulang
+  data-action yang sudah ada (tidak ada logika baru di sini, kecuali
+  renderSettingsPrimaryWallet di web/ui-feat-settings.js yang
+  menampilkan nama dompet utama saat ini). -->
+<section id="view-settings" class="view-section hide fade-in">
+  <div class="mb-4 sm:mb-5 flex items-center gap-2.5 sm:gap-3">
+    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+      <i class="ph ph-gear-six text-lg sm:text-2xl" aria-hidden="true"></i>
+    </div>
+    <div class="min-w-0">
+      <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" data-i18n="settings.title">Pengaturan</h2>
+      <p class="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="settings.subtitle">Akun, siklus gajian, dompet utama, bahasa, tema, dan lainnya — semua di satu tempat.</p>
+    </div>
+  </div>
+
+  <div class="space-y-4 sm:space-y-5 max-w-2xl">
+    <!-- AKUN & KEAMANAN -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.account">Akun &amp; Keamanan</p>
+      <button type="button" data-action="openAccountSettingsModal" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-user-gear text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.account_pin">Akun &amp; PIN</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.account_pin_sub">Email, kata sandi, PIN &amp; biometrik</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+      <button type="button" data-action="settingPayrollDay" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-calendar text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.payday">Tanggal Gajian</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.payday_sub">Awal siklus bulanan &amp; Cashflow Runway</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+      <button type="button" data-action="openPrimaryWalletPicker" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-star text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.primary_wallet">Dompet Utama</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate"><span data-i18n="settings.primary_wallet_sub">Acuan Cashflow Runway (bank saja)</span><span id="settingsPrimaryWalletName"></span></span>
+        </span>
+        <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <!-- PREFERENSI -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.preferences">Preferensi</p>
+      <div class="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <span class="flex items-center gap-3 min-w-0">
+          <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-translate text-lg" aria-hidden="true"></i></span>
+          <span class="text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.language">Bahasa</span>
+        </span>
+        <span class="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl" role="group" aria-label="Pilih bahasa">
+          <button type="button" data-lang-btn="id" data-action="setLang" data-args='["id"]' aria-pressed="true" class="min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition-colors">ID</button>
+          <button type="button" data-lang-btn="en" data-action="setLang" data-args='["en"]' aria-pressed="false" class="min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 transition-colors">EN</button>
+        </span>
+      </div>
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800">
+        <span class="flex items-center gap-3 min-w-0 mb-2.5">
+          <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-palette text-lg" aria-hidden="true"></i></span>
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.theme">Tema Warna</span>
+            <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.theme_sub">Forest adalah default baru — Indigo tetap tersedia</span>
+          </span>
+        </span>
+        <span class="flex flex-wrap gap-1 items-center" role="group" aria-label="Pilih tema warna">
+          <button type="button" data-theme-btn="" data-action="setTheme" data-args='[""]' aria-pressed="false" aria-label="Tema warna Forest (Default)" title="Forest (Default)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#176B4D"></span></button>
+          <button type="button" data-theme-btn="theme-indigo" data-action="setTheme" data-args='["theme-indigo"]' aria-pressed="false" aria-label="Tema warna Indigo" title="Indigo" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-indigo-600 block"></span></button>
+          <button type="button" data-theme-btn="theme-pink" data-action="setTheme" data-args='["theme-pink"]' aria-pressed="false" aria-label="Tema warna Pink" title="Pink" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-pink-600 block"></span></button>
+          <button type="button" data-theme-btn="theme-violet" data-action="setTheme" data-args='["theme-violet"]' aria-pressed="false" aria-label="Tema warna Violet" title="Violet" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-violet-600 block"></span></button>
+          <button type="button" data-theme-btn="theme-blue" data-action="setTheme" data-args='["theme-blue"]' aria-pressed="false" aria-label="Tema warna Biru" title="Biru" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-blue-600 block"></span></button>
+          <button type="button" data-theme-btn="theme-emerald" data-action="setTheme" data-args='["theme-emerald"]' aria-pressed="false" aria-label="Tema warna Emerald" title="Emerald" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-emerald-600 block"></span></button>
+          <button type="button" data-theme-btn="theme-pixel" data-action="setTheme" data-args='["theme-pixel"]' aria-pressed="false" aria-label="Tema warna Pixel (Game Boy)" title="Pixel (Game Boy)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 block"></span></button>
+          <button type="button" data-theme-btn="theme-mission" data-action="setTheme" data-args='["theme-mission"]' aria-pressed="false" aria-label="Tema warna Mission Control" title="Mission Control" data-i18n-aria-label="theme.mission_label" data-i18n-title="theme.mission_title" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 block"></span></button>
+        </span>
+      </div>
+    </div>
+
+    <!-- INTEGRASI -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.integrations">Integrasi</p>
+      <button type="button" data-action="openTelegramPairingModal" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+        <span class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0"><i class="ph ph-telegram-logo text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.telegram">Telegram</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.telegram_sub">Hubungkan bot Telegram pribadimu</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+      <div id="settingsPwaWrap" class="border-t border-slate-100 dark:border-slate-800">
+        <button type="button" data-action="installPwaApp" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+          <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-download-simple text-lg" aria-hidden="true"></i></span>
+          <span class="flex-1 min-w-0">
+            <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.pwa">Install Aplikasi (PWA)</span>
+          </span>
+          <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+        </button>
+      </div>
+      <button type="button" data-action="openOnboardingWizard" data-args='[true]' class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-graduation-cap text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.guide">Panduan Awal</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.guide_sub">Jalankan lagi panduan 3 langkah untuk akun baru</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <!-- ZONA BERBAHAYA -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-rose-200/80 dark:border-rose-900/50 mk-card-surface overflow-hidden">
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-rose-700 dark:text-rose-400 uppercase tracking-widest" data-i18n="settings.danger">Zona Berbahaya</p>
+      <button type="button" data-action="deleteOwnAccountFlow" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors">
+        <span class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 flex items-center justify-center shrink-0"><i class="ph ph-trash text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-rose-700 dark:text-rose-400" data-i18n="settings.delete">Hapus Akun &amp; Data Permanen</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+</section>

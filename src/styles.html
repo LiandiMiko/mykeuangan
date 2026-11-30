@@ -40,6 +40,20 @@
   href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/index.css"
   integrity="sha384-+aDSenDTh79o4iTbyqV1a0t7NimPoIJzYQwPxZf88ryw9Q9RgzJimk6jI+j2DR6q"
   crossorigin="anonymous">
+<!-- Sprint 1 UX (v3.20.34) — Plus Jakarta Sans: font heading Modern
+  Fintech Premium, self-hosted di web/plus-jakarta/ (ter-commit,
+  mengikuti pola web/mission/ — BUKAN di web/vendor/ yang gitignored).
+  Tag CDN di bawah hanya jangkar source: build.mjs me-rewrite menjadi
+  ./vendor/plus-jakarta/plus-jakarta.css (dan gagal kalau file font
+  hilang). SRI sha384 di bawah adalah hash bytes index.css
+  @fontsource-variable/plus-jakarta-sans@5.2.5 yang dipin (file npm
+  statis, bukan per-user-agent seperti Google Fonts — jadi bisa di-SRI).
+  @font-face bersifat lazy — woff2 hanya diunduh saat ada judul yang
+  memakai font ini. Jangan preload woff2 ini. -->
+<link rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5.2.5/index.css"
+  integrity="sha384-CriTXMxa9KSWUY4RPeIP7Xe+CI39CEWYo20uac1eZ4erQw31mZTTxvq6xZdWgidR"
+  crossorigin="anonymous">
 <!-- Gelombang 7d (P4): preload aset kritis jalur pertama — supabase.js
   (otentikasi; tag-nya defer di akhir body, preload memberi tahu
   browser lebih awal), tailwind.min.css (render), dan font Inter
@@ -99,7 +113,96 @@
   di sini tanpa menghapus lazy-load-nya. -->
 
 <style>
+  /* Sprint 1 UX (v3.20.34) — Modern Fintech Premium: FOREST adalah
+    default baru (keputusan Liandi 30 Nov 16:48 WIB). Nilai :root di
+    bawah ini = forest; Indigo lama pindah ke .theme-indigo eksplisit
+    (di bawah) supaya pengguna lama yang tersimpan theme == '' tetap
+    mendapat Indigo lewat migrasi di setTheme (web/ui-shell.js).
+    Palet forest (light): primary #176B4D, hover #12563E, bg #F5F7F5,
+    surface #FFFFFF, teks #17241E, muted #718078, border #E6ECE8,
+    success #16865B, warning #C58A2C, danger #D84B50. Kontras putih di
+    atas brand forest 6,4:1 (AA lolos) — lihat tests/ux-dashboard-forest.test.js.
+    Token --mk-text/* (teks + netral), --mk-success/warning/danger
+    (semantik), --mk-radius-*/--mk-touch (radius + target sentuh)
+    adalah langkah 1 tokenisasi Fase 5: dipakai komponen baru Sprint 1
+    UX; migrasi penuh ±110 literal hex lama dicatat di audit-061. */
   :root {
+    --color-brand: #176B4D;
+    --color-brand-hover: #12563E;
+    --color-brand-accent: #1F7A5C;
+    --color-brand-light: #E7F0EB;
+    --color-brand-ink: #176B4D;
+    --color-brand-rgb: 23 107 77;
+    --mk-surface-canvas: #F5F7F5;
+    --mk-surface-card: #FFFFFF;
+    --mk-surface-elevated: #FFFFFF;
+    --mk-outline-subtle: rgba(23, 36, 30, 0.08);
+    --mk-card-shadow: 0 1px 2px rgba(23, 36, 30, 0.04), 0 6px 16px -8px rgba(23, 36, 30, 0.08);
+    --mk-text: #17241E;
+    --mk-text-secondary: #3D4A42;
+    /* --mk-text-muted: blueprint #718078 hanya 4,15:1 di atas putih
+      (gagal AA untuk teks kecil) — dipakai #5F7166 (5,20:1 di atas
+      putih, 4,83:1 di atas kanvas forest). #718078 tetap dipakai
+      untuk aksen non-teks bila diperlukan. */
+    --mk-text-muted: #5F7166;
+    --mk-border: #E6ECE8;
+    --mk-success: #16865B;
+    --mk-success-soft: #E3F2EB;
+    /* warning/danger blueprint (#C58A2C 2,98:1; #D84B50 4,16:1 di atas
+      putih) gagal AA sebagai warna TEKS — token teks memakai versi
+      yang digelapkan (#9A6B1A 4,67:1; #BE3A40 5,43:1). Warna blueprint
+      asli tetap untuk isi grafik/ikon besar yang bukan teks kecil. */
+    --mk-warning: #9A6B1A;
+    --mk-warning-soft: #FBF3E2;
+    --mk-danger: #BE3A40;
+    --mk-danger-soft: #FBE9EA;
+    --mk-radius-sm: 12px;
+    --mk-radius-md: 16px;
+    --mk-radius-lg: 18px;
+    --mk-touch: 44px;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* Sprint 1 UX: Plus Jakarta Sans untuk judul (bukan badan teks) —
+    kecuali tema Pixel/Mission yang punya font judul sendiri. */
+  html:not(.theme-pixel):not(.theme-mission) h1,
+  html:not(.theme-pixel):not(.theme-mission) h2,
+  html:not(.theme-pixel):not(.theme-mission) h3,
+  html:not(.theme-pixel):not(.theme-mission) .mk-heading {
+    font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  .dark {
+    /* Mode gelap forest: --color-brand TETAP #176B4D dari :root (putih
+      di atasnya 6,4:1 — lolos AA; jangan timpa di sini, karena .dark
+      juga berlaku untuk tema lain yang brand-nya diwarisi dari class
+      temanya sendiri). Yang ditimpa: light/ink + surface + teks. */
+    --color-brand-light: rgba(46, 158, 114, 0.18);
+    --color-brand-ink: #7BC9A6;
+    --mk-surface-canvas: #0C1512;
+    --mk-surface-card: #122019;
+    --mk-surface-elevated: #182820;
+    --mk-outline-subtle: rgba(233, 240, 235, 0.12);
+    --mk-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+    --mk-text: #E9F0EB;
+    --mk-text-secondary: #B9C6BE;
+    --mk-text-muted: #8FA398;
+    --mk-border: rgba(233, 240, 235, 0.12);
+    --mk-success: #34B57F;
+    --mk-success-soft: rgba(52, 181, 127, 0.14);
+    --mk-warning: #D9A94F;
+    --mk-warning-soft: rgba(217, 169, 79, 0.14);
+    --mk-danger: #E87A7E;
+    --mk-danger-soft: rgba(232, 122, 126, 0.14);
+  }
+
+  /* Sprint 1 UX — Indigo lama sebagai opsi eksplisit (bukan default
+    lagi). Nilai di sini = :root lama v3.20.33. Pengguna lama yang
+    tersimpan theme == '' dimigrasikan ke 'theme-indigo' oleh setTheme
+    (web/ui-shell.js) supaya tampilannya tidak berubah. */
+  .theme-indigo {
     --color-brand: #4f46e5;
     --color-brand-hover: #4338ca;
     --color-brand-accent: #6366f1;
@@ -111,12 +214,10 @@
     --mk-surface-elevated: #ffffff;
     --mk-outline-subtle: rgba(15, 23, 42, 0.08);
     --mk-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px -8px rgba(15, 23, 42, 0.08);
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   }
 
-  .dark {
+  .dark.theme-indigo,
+  .dark .theme-indigo {
     --color-brand-light: rgba(99, 102, 241, 0.18);
     --color-brand-ink: #a5b4fc;
     --mk-surface-canvas: #080d17;
@@ -1755,13 +1856,18 @@
     resize: vertical;
   }
 
-  /* FASE A1 (audit dashboard v3.20.22, saran 3): ujung gradien memakai
-     --color-brand-hover (lebih gelap), bukan --color-brand-accent.
-     Putih vs accent gagal WCAG AA di semua tema kecuali Indigo
-     (Emerald 2,49:1; Biru 2,77:1); putih vs hover lolos (6,04–7,90:1).
-     Strip bawah hero ditambah alas gelap .mk-hero-strip (lihat bawah)
-     karena teks pastel (emerald-200/rose-200) butuh latar lebih gelap
-     lagi — hover saja masih gagal di Pink (rose-200 4,28:1). */
+  /* FASE A1 (audit dashboard v3.20.22, saran 3) — DIPERBARUI Sprint 1
+     UX (v3.20.34): ujung gradien memakai --color-brand-hover (lebih
+     gelap), bukan --color-brand-accent. Sejak v3.20.34 teks hero memakai
+     PUTIH SOLID (label text-white, sub-nilai text-white tebal + tanda
+     +/− — bukan lagi emerald-200/rose-200), jadi pasangan yang
+     dihitung adalah putih vs brand (ujung terang gradien) dan putih vs
+     hover (ujung gelap): terburuk Pink 4,60:1 vs brand / 6,04:1 vs
+     hover; Forest 6,47:1 / 8,65:1; Indigo 6,29:1 / 7,90:1; Violet
+     5,70:1; Biru 5,17:1; Emerald 5,48:1; Pixel 7,20:1; Mission 5,36:1
+     — SEMUA ≥ WCAG AA 4,5:1 (dihitung ulang + dites di
+     tests/ux-dashboard-forest.test.js). Alas gelap .mk-hero-strip
+     dipertahankan sebagai pengaman tambahan. */
   .brand-gradient {
     background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-hover) 100%);
   }
@@ -1803,10 +1909,11 @@
   @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
 
   /* FASE A1 (saran 3): alas gelap strip bawah hero — rgba slate-950
-     25% di atas ujung gradien (hover). Terburuk (tema Pink, sel
-     mobile bg-white/10 di atas alas): rose-200 5,01:1, emerald-200
-     5,58:1, putih 6,90:1 — semua ≥ WCAG AA 4,5:1 di kelima tema.
-     Tanpa alas, sel mobile Pink hanya 3,72:1. */
+     25% di atas ujung gradien (hover). Sejak Sprint 1 UX (v3.20.34)
+     teks strip memakai putih solid (bukan lagi emerald-200/rose-200):
+     putih vs hover terburuk Pink 6,04:1 — semua ≥ WCAG AA 4,5:1 di
+     kedelapan tema (7 lama + forest). Alas dipertahankan sebagai
+     pengaman tambahan. */
   .mk-hero-strip {
     background: rgba(2, 6, 23, 0.25);
     border-radius: 1rem;

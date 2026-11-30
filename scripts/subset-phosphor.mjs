@@ -36,6 +36,9 @@ export const DYNAMIC_ICONS = {
     'warning-circle', 'warning', 'check-circle',
     // ui-dashboard.js: placeholder histori kosong.
     'tray-arrow-down', 'tray-arrow-up',
+    // ui-dashboard.js computeMoneyInsights(): ikon insight dipilih
+    // lewat ternary (trend-up/trend-down) — tidak tertangkap pindai.
+    'trend-up', 'trend-down',
     // ui-recurring.js: tombol jeda/lanjutkan.
     'pause', 'play',
     // ui-wallets.js: jenis dompet (tunai/e-wallet/bank).

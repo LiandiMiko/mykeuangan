@@ -96,7 +96,12 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // Orbitron + JetBrains Mono + mission.css + OFL.txt +
   // OFL-JetBrainsMono.txt di web/mission/ → dist/vendor/mission/)
   // → 96: 6 shell + 32 vendor + 58 app.
-  assert.equal(inv.entries.length, 96, `precache harus 96 entri (main v3.20.26: 6 shell + 22 vendor + 58 app; + Pixel v2 vt323 woff2 + OFL-VT323.txt → 24 vendor; + Mission 5 woff2 + mission.css + 2 OFL → 32 vendor), ketemu ${inv.entries.length}`);
+  // Sprint 1 UX v3.20.34 +3 file vendor Plus Jakarta Sans (woff2 +
+  // plus-jakarta.css + OFL.txt di web/plus-jakarta/ →
+  // dist/vendor/plus-jakarta/) +1 modul app (ui-feat-settings.js)
+  // → 100: 6 shell + 35 vendor + 59 app. Delta terverifikasi dari
+  // build (node build.mjs: 100 entri, 35 vendor, 59 app, missing: []).
+  assert.equal(inv.entries.length, 100, `precache harus 100 entri (main v3.20.26: 6 shell + 22 vendor + 58 app; + Pixel v2 vt323 woff2 + OFL-VT323.txt → 24 vendor; + Mission 5 woff2 + mission.css + 2 OFL → 32 vendor; + Plus Jakarta woff2 + css + OFL → 35 vendor; + ui-feat-settings.js → 59 app), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

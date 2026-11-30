@@ -90,7 +90,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
+  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -127,13 +127,13 @@ function makeThemeSandbox() {
   return { sandbox, classSet, store, buttons };
 }
 
-test('tema-pixel (1): tombol Pixel ada di palet, ke-6 sesudah Emerald, swatch kotak', () => {
+test('tema-pixel (1): tombol Pixel ada di palet, ke-7 sesudah Emerald, swatch kotak', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
-  const pixelBtn = themeBtns[5];
+  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
+  const pixelBtn = themeBtns[6];
   assert.match(pixelBtn, /data-action="setTheme"/);
   assert.match(pixelBtn, /data-args='\["theme-pixel"\]'/);
   assert.match(pixelBtn, /aria-label="Tema warna Pixel \(Game Boy\)"/);
@@ -156,7 +156,7 @@ test('tema-pixel (1): tombol Pixel ada di palet, ke-6 sesudah Emerald, swatch ko
 test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema me-remove-nya', () => {
   // Sumber wajib me-remove theme-pixel secara eksplisit — kalau tidak,
   // tema Pixel menempel saat pindah ke tema lain.
-  assert.match(uiShellJs, /rootCls\.remove\('theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
+  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
 
@@ -165,7 +165,7 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
   assert.equal(store.get('theme'), 'theme-pixel', 'localStorage theme harus theme-pixel');
   assert.equal(byName('theme-pixel').getAttribute('aria-pressed'), 'true');
   assert.equal(byName('theme-pixel').classList.contains('active-theme'), true);
-  for (const name of ['', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
+  for (const name of ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
     assert.equal(byName(name).getAttribute('aria-pressed'), 'false', `tombol ${name || 'default'} harus aria-pressed=false`);
     assert.equal(byName(name).classList.contains('active-theme'), false);
   }
@@ -179,9 +179,10 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
   assert.equal(byName('theme-pixel').classList.contains('active-theme'), false);
   assert.equal(byName('theme-emerald').getAttribute('aria-pressed'), 'true');
 
-  // Kembali ke Default (string kosong): tidak ada class tema tersisa.
+  // Kembali ke Default (string kosong = Forest v3.20.34): tidak ada
+  // class tema tersisa.
   sandbox.setTheme('');
-  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
     assert.equal(classSet.has(name), false, `class ${name} harus hilang di tema Default`);
   }
   assert.equal(store.get('theme'), '');
@@ -284,9 +285,15 @@ test('tema-pixel (5): kontras palet Game Boy lolos WCAG AA (>= 4,5:1)', () => {
   assert.ok(contrast('#475569', '#e7edcf') >= 4.5, 'slate-600 pengganti harus >= 4,5:1');
 });
 
-test('tema-pixel (6): 5 tema lama tidak berubah (snapshot var)', () => {
+test('tema-pixel (6): 5 tema lama tidak berubah (snapshot var) — :root kini Forest, Indigo pindah ke .theme-indigo', () => {
   const expected = {
+    // Sprint 1 UX (v3.20.34): :root = Forest (default baru).
     ':root': {
+      '--color-brand': '#176B4D', '--color-brand-hover': '#12563E',
+      '--color-brand-accent': '#1F7A5C', '--color-brand-light': '#E7F0EB',
+      '--color-brand-ink': '#176B4D', '--color-brand-rgb': '23 107 77'
+    },
+    'theme-indigo': {
       '--color-brand': '#4f46e5', '--color-brand-hover': '#4338ca',
       '--color-brand-accent': '#6366f1', '--color-brand-light': '#eef2ff',
       '--color-brand-ink': '#4f46e5', '--color-brand-rgb': '79 70 229'
@@ -315,11 +322,11 @@ test('tema-pixel (6): 5 tema lama tidak berubah (snapshot var)', () => {
   const rootBlock = stylesHtml.match(/:root \{([\s\S]*?)\}/);
   assert.ok(rootBlock, 'blok :root tidak ditemukan');
   assert.deepEqual(themeVars(rootBlock[1], ':root'), expected[':root']);
-  for (const name of ['theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
     assert.deepEqual(themeVars(lightThemeBlock(name), name), expected[name]);
   }
-  // Varian gelap 4 tema lama: ink tidak berubah.
-  const darkInk = { 'theme-pink': '#f472b6', 'theme-violet': '#c4b5fd', 'theme-blue': '#93c5fd', 'theme-emerald': '#6ee7b7' };
+  // Varian gelap 5 tema lama: ink tidak berubah.
+  const darkInk = { 'theme-indigo': '#a5b4fc', 'theme-pink': '#f472b6', 'theme-violet': '#c4b5fd', 'theme-blue': '#93c5fd', 'theme-emerald': '#6ee7b7' };
   for (const [name, ink] of Object.entries(darkInk)) {
     const m = darkThemeBlock(name).match(/--color-brand-ink:\s*(#[0-9a-fA-F]{6})/);
     assert.ok(m, `dark ${name} harus punya --color-brand-ink`);
@@ -494,7 +501,9 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}\.style\b/);
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}setAttribute\('style'/);
   assert.match(uiShellJs, /if \(document\.getElementById\('mkPxBootOverlay'\)\) return;/);
-  assert.match(uiShellJs, /setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
+  // Sprint 1 UX (v3.20.34): migrasi preferensi tema lama berjalan
+  // SEBELUM setTheme pertama — pengguna lama (theme '') tetap Indigo.
+  assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?z-index: 1050;/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?animation: mk-px-crt-on 380ms steps\(6, end\) both;/);
   assert.match(stylesHtml, /@keyframes mk-px-crt-on \{\s*from \{ clip-path: inset\(49\.5% 0 49\.5% 0\); \}\s*to \{ clip-path: inset\(0 0 0 0\); \}/);

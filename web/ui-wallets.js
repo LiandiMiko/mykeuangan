@@ -56,7 +56,9 @@
     const w = (DB.wallets || []).find((x) => x.id === id);
     return w ? w.name : '-';
   };
-  const walletKindLabel = (kind) => kind === 'cash' ? 'Tunai' : kind === 'ewallet' ? 'E-wallet' : 'Bank';
+  // Sprint 1 UX (v3.20.34) Fase 5: label jenis dompet lewat kamus
+  // (dulu hardcode ID) — t() sudah tersedia di modul ini.
+  const walletKindLabel = (kind) => kind === 'cash' ? t('wallet.kind_cash') : kind === 'ewallet' ? t('wallet.kind_ewallet') : t('wallet.kind_bank');
   // Gelombang 6 (U11): opsi transfer boleh menampilkan saldo berjalan
   // (dari walletBalances() — data yang sudah dimuat, tanpa fetch baru).
   // Default mati: pemakaian lain (bayar utang, top-up aset, dsb.) tetap
@@ -109,15 +111,15 @@
               <span class="block text-slate-800 dark:text-white text-sm font-bold truncate" title="${safeName}">${safeName}</span>
               <span class="mt-0.5 flex items-center gap-1.5 min-w-0">
                 <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${walletKindLabel(w.kind)}</span>
-                ${isPrimary ? '<span class="shrink-0 px-1.5 py-px rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-black uppercase tracking-wide">Dompet Utama</span>' : ''}
+                ${isPrimary ? '<span class="shrink-0 px-1.5 py-px rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-black uppercase tracking-wide">' + escapeHtmlJS(t('wallet.primary_badge')) + '</span>' : ''}
               </span>
             </span>
           </span>
           <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
         </button>
         ${isBank && !isPrimary ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])} aria-label="Jadikan ${safeName} dompet utama" title="Jadikan dompet utama (acuan Cashflow Runway)"
-          class="min-h-9 px-2.5 rounded-full border border-brand/30 bg-brand/5 text-brand dark:text-brand-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors hover:bg-brand/10">
-          <i class="ph ph-star" aria-hidden="true"></i> Jadikan Utama
+          class="min-h-11 px-2.5 rounded-full border border-brand/30 bg-brand/5 text-brand dark:text-brand-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors hover:bg-brand/10">
+          <i class="ph ph-star" aria-hidden="true"></i> ' + escapeHtmlJS(t('wallet.set_primary')) + '
         </button>` : ''}
         <button type="button" ${mkActionAttrs('editWallet', [w.id])} aria-label="Edit dompet ${safeName}" title="Edit saldo"
           class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-brand dark:hover:text-brand-ink flex items-center justify-center shrink-0 transition-colors">
@@ -208,20 +210,20 @@
       html: `
         <div class="text-left space-y-3">
           <div>
-            <label for="wl-new-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Nama dompet</label>
+            <label for="wl-new-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.name'))}</label>
             <input id="wl-new-name" class="swal2-input" style="margin-top:0.35rem" maxlength="80" placeholder="Contoh: SeaBank">
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="wl-new-kind" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Jenis dompet</label>
+              <label for="wl-new-kind" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.kind_label'))}</label>
               <select id="wl-new-kind" class="swal2-input" style="margin-top:0.35rem">
-                <option value="bank">Bank</option>
-                <option value="ewallet">E-wallet</option>
-                <option value="cash">Tunai</option>
+                <option value="bank">${escapeHtmlJS(t('wallet.kind_bank'))}</option>
+                <option value="ewallet">${escapeHtmlJS(t('wallet.kind_ewallet'))}</option>
+                <option value="cash">${escapeHtmlJS(t('wallet.kind_cash'))}</option>
               </select>
             </div>
             <div>
-              <label for="wl-new-balance" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Saldo awal (Rp)</label>
+              <label for="wl-new-balance" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.opening'))}</label>
               <input id="wl-new-balance" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="0">
             </div>
           </div>
@@ -235,9 +237,9 @@
         const name = document.getElementById('wl-new-name').value.trim();
         const rawBal = document.getElementById('wl-new-balance').value;
         const openingBalance = String(rawBal || '').trim() === '' ? 0 : parseFormattedNominal(rawBal);
-        if (!name) { Swal.showValidationMessage('Isi nama dompet'); return false; }
+        if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
         if (!Number.isFinite(openingBalance) || openingBalance < 0) {
-          Swal.showValidationMessage('Saldo awal harus berupa angka nol atau lebih');
+          Swal.showValidationMessage(t('wallet.balance_invalid'));
           return false;
         }
         return { name, kind: document.getElementById('wl-new-kind').value, openingBalance };
@@ -255,8 +257,8 @@
   async function deleteWalletUI(id, name) {
     const conf = await Swal.fire({
       icon: 'warning',
-      title: 'Hapus dompet ' + escapeHtmlJS(name) + '?',
-      text: 'Transaksi lama pada dompet ini akan dipindahkan ke dompet utama lainnya.',
+      title: t('wallet.delete_title').replace('{name}', name),
+      text: t('wallet.delete_confirm_text'),
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
       confirmButtonText: t('btn.ya_hapus'),
@@ -279,7 +281,7 @@
       }
       await refreshFromServer(data);
       if ((DB.primaryBankWalletId || '') === id) await clearPrimaryBankWalletSetting();
-      Swal.fire({ icon: 'success', title: 'Dompet dihapus', timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'success', title: t('wallet.deleted'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (e) {
       showActionError(e);
     }
@@ -290,32 +292,32 @@
     if (!w) return;
     const bal = walletBalances()[id] || 0;
     const res = await Swal.fire({
-      title: 'Edit ' + escapeHtmlJS(w.name),
+      title: t('wallet.edit_title').replace('{name}', w.name),
       html: `
         <div class="text-left space-y-3">
           <div>
-            <label for="wl-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Nama dompet</label>
+            <label for="wl-name" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.name'))}</label>
             <input id="wl-name" class="swal2-input" style="margin-top:0.35rem" value="${escapeHtmlJS(w.name)}" placeholder="Nama dompet">
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="wl-kind" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Jenis dompet</label>
+              <label for="wl-kind" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.kind_label'))}</label>
               <select id="wl-kind" class="swal2-input" style="margin-top:0.35rem">
-                <option value="bank" ${w.kind === 'bank' ? 'selected' : ''}>Bank</option>
-                <option value="ewallet" ${w.kind === 'ewallet' ? 'selected' : ''}>E-wallet</option>
-                <option value="cash" ${w.kind === 'cash' ? 'selected' : ''}>Tunai</option>
+                <option value="bank" ${w.kind === 'bank' ? 'selected' : ''}>${escapeHtmlJS(t('wallet.kind_bank'))}</option>
+                <option value="ewallet" ${w.kind === 'ewallet' ? 'selected' : ''}>${escapeHtmlJS(t('wallet.kind_ewallet'))}</option>
+                <option value="cash" ${w.kind === 'cash' ? 'selected' : ''}>${escapeHtmlJS(t('wallet.kind_cash'))}</option>
               </select>
             </div>
             <div>
-              <label for="wl-bal" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Saldo sekarang (Rp)</label>
+              <label for="wl-bal" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.balance_now'))}</label>
               <input id="wl-bal" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="${escapeHtmlJS(formatNominalInputValue(Math.round(Math.abs(bal))) || '0')}" placeholder="Saldo sekarang (Rp)">
             </div>
           </div>
-          <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">Mengubah saldo akan menyesuaikan saldo awal dompet. Riwayat transaksi tidak berubah.</p>
+          <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">${escapeHtmlJS(t('wallet.balance_hint'))}</p>
         </div>`,
       showCancelButton: true,
       showDenyButton: (DB.wallets || []).length > 1,
-      denyButtonText: 'Hapus Dompet',
+      denyButtonText: t('wallet.delete_btn'),
       denyButtonColor: '#e11d48',
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
@@ -325,8 +327,8 @@
         const name = document.getElementById('wl-name').value.trim();
         const kind = document.getElementById('wl-kind').value;
         const b = parseFormattedNominal(document.getElementById('wl-bal').value);
-        if (!name) { Swal.showValidationMessage('Isi nama dompet'); return false; }
-        if (!isFinite(b)) { Swal.showValidationMessage('Isi saldo dengan angka'); return false; }
+        if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
+        if (!isFinite(b)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
         return { name, kind, balance: b };
       }
     });
@@ -367,7 +369,7 @@
   async function openTransferModal(kind) {
     const ws = DB.wallets || [];
     if (ws.length < 2) {
-      Swal.fire({ icon: 'info', title: 'Butuh 2 dompet', text: 'Tambahkan dompet lain terlebih dahulu.', customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'info', title: t('wallet.need_two'), text: t('wallet.need_two_text'), customClass: { popup: getSwalClass() } });
       return;
     }
     const fromWallet = kind === 'tarik_tunai' ? (ws.find((w) => w.kind === 'bank') || ws[0]) : ws[0];
@@ -381,31 +383,31 @@
         <div class="text-left space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="tf-from" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Dari dompet</label>
+              <label for="tf-from" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.transfer_from'))}</label>
               <select id="tf-from" class="swal2-input" style="margin-top:0.35rem">${walletOptions(fromWallet.id, true)}</select>
             </div>
             <div>
-              <label for="tf-to" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Ke dompet</label>
+              <label for="tf-to" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.transfer_to'))}</label>
               <select id="tf-to" class="swal2-input" style="margin-top:0.35rem">${walletOptions(toWallet.id, true)}</select>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label for="tf-nom" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Nominal (Rp)</label>
+              <label for="tf-nom" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.amount'))}</label>
               <input id="tf-nom" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Contoh: 500.000">
             </div>
             <div>
-              <label for="tf-fee" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Biaya admin (Rp, opsional)</label>
+              <label for="tf-fee" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.fee'))}</label>
               <input id="tf-fee" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="0">
             </div>
           </div>
           <p id="tf-bal-warn" role="alert" class="hide text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
           <div>
-            <label for="tf-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal Transfer</label>
+            <label for="tf-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.transfer_date'))}</label>
             <input id="tf-date" type="date" class="swal2-input" style="margin-top:0.35rem" value="${localToday()}">
           </div>
           <div>
-            <label for="tf-ket" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Catatan (opsional)</label>
+            <label for="tf-ket" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.note_optional'))}</label>
             <input id="tf-ket" type="text" class="swal2-input" style="margin-top:0.35rem" placeholder="Mis. Tarik tunai ATM">
           </div>
         </div>`,
@@ -446,8 +448,8 @@
         const nominal = parseFormattedNominal(document.getElementById('tf-nom').value);
         const tanggal = (document.getElementById('tf-date').value || '').slice(0, 10) || localToday();
         const rawFee = parseFormattedNominal(document.getElementById('tf-fee').value);
-        if (from === to) { Swal.showValidationMessage('Dompet asal dan tujuan harus berbeda'); return false; }
-        if (!Number.isFinite(nominal) || nominal <= 0) { Swal.showValidationMessage('Isi nominal transfer di atas 0'); return false; }
+        if (from === to) { Swal.showValidationMessage(t('wallet.same_wallet')); return false; }
+        if (!Number.isFinite(nominal) || nominal <= 0) { Swal.showValidationMessage(t('wallet.nominal_above_zero')); return false; }
         // Gelombang 6 (U11): tolak sebelum submit bila nominal + biaya
         // melebihi saldo dompet asal (server tetap memeriksa ulang).
         const feeAmt = Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 0;
@@ -466,15 +468,49 @@
     const k = (f && t2 && f.kind === 'bank' && t2.kind === 'cash') ? 'tarik_tunai' : 'transfer';
     try {
       await refreshFromServer(await callServer('api_addTransfer', { ...res.value, kind: k, tanggal: res.value.tanggal || localToday() }));
-      Swal.fire({ icon: 'success', title: 'Tercatat', timer: 1000, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'success', title: t('wallet.recorded'), timer: 1000, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (e) {
       showActionError(e);
     }
   }
 
+  // Sprint 1 UX (v3.20.34) Fase 2 — pemilih Dompet Utama untuk view
+  // Pengaturan: daftar dompet bank (hanya bank yang bisa jadi acuan
+  // Cashflow Runway); pilih lalu setPrimaryBankWallet yang sudah ada.
+  async function openPrimaryWalletPicker() {
+    const banks = (DB.wallets || []).filter((w) => String(w.kind || '') === 'bank');
+    if (!banks.length) {
+      const res = await Swal.fire({
+        icon: 'info', title: t('wallet.no_bank'), text: t('wallet.pick_primary_text'),
+        showCancelButton: true, confirmButtonText: t('wallet.add_title'), cancelButtonText: t('btn.tutup'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (res.isConfirmed) addWallet();
+      return;
+    }
+    const current = DB.primaryBankWalletId || '';
+    const res = await Swal.fire({
+      title: t('wallet.pick_primary'),
+      html: `<div class="text-left space-y-2">` + banks.map((w) => `
+        <label class="flex items-center gap-3 p-3 rounded-2xl border ${w.id === current ? 'border-brand bg-brand/5' : 'border-slate-200 dark:border-slate-700'} cursor-pointer">
+          <input type="radio" name="mk-primary-wallet" value="${escapeHtmlJS(w.id)}" ${w.id === current ? 'checked' : ''} class="w-4 h-4 accent-brand shrink-0">
+          <span class="min-w-0"><span class="block text-sm font-bold text-slate-800 dark:text-white truncate">${escapeHtmlJS(w.name)}</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">${formatRupiah(walletBalances()[w.id] || 0)}</span></span>
+        </label>`).join('') + `<p class="text-xs text-slate-500 dark:text-slate-400 px-1">${escapeHtmlJS(t('wallet.pick_primary_text'))}</p></div>`,
+      showCancelButton: true,
+      confirmButtonText: t('btn.simpan'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() },
+      preConfirm: () => (document.querySelector('input[name="mk-primary-wallet"]:checked') || {}).value || ''
+    });
+    if (!res.isConfirmed || !res.value) return;
+    await setPrimaryBankWallet(res.value);
+    if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet();
+  }
+
   function deleteTransfer(id) {
     Swal.fire({
-      title: 'Hapus transfer ini?', text: 'Saldo dompet akan kembali seperti sebelum transfer.', icon: 'warning',
+      title: t('wallet.delete_transfer_title'), text: t('wallet.delete_transfer_text'), icon: 'warning',
       showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: t('btn.ya_hapus'), cancelButtonText: t('btn.batal'), customClass: { popup: getSwalClass() }
     }).then(async (r) => {
       if (!r.isConfirmed) return;
@@ -499,6 +535,7 @@
     addWallet,
     editWallet,
     setPrimaryBankWallet,
+    openPrimaryWalletPicker,
     deleteWalletUI,
     openTransferModal,
     deleteTransfer

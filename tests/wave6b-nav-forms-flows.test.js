@@ -24,19 +24,22 @@ function countOccurrences(haystack, needle) {
   return haystack.split(needle).length - 1;
 }
 
-test('6B-U1 sidebar dan bottom nav berisi Utang & Piutang; Budgeting tetap di sidebar', () => {
+test('6B-U1 sidebar berisi Utang & Piutang; bottom nav 5 slot: Dashboard, Histori, Catat (FAB), Budget, Lainnya', () => {
   assert.match(indexHtml, /id="nav-utang"/);
   assert.match(indexHtml, /data-action="switchView" data-args='\["utang"\]' id="nav-utang"/);
   assert.match(indexHtml, /data-i18n="nav\.utang">Utang &amp; Piutang</);
   assert.match(indexHtml, /id="nav-utang"[^>]*nav-btn|nav-btn[^>]*id="nav-utang"/);
-  assert.match(indexHtml, /data-mobile-nav="utang"/);
-  assert.match(indexHtml, /data-action="switchView" data-args='\["utang"\]' data-mobile-nav="utang"/);
-  assert.match(indexHtml, /data-i18n="nav\.utang_short">Utang</);
-  // Bottom nav tetap 5 kolom (FAB tetap di tengah); Budget diganti Utang
-  // karena Budgeting adalah layar bulanan yang tetap terjangkau dari
-  // sidebar + Command Palette, sementara Utang sebelumnya tanpa nav.
+  // Sprint 1 UX (v3.20.34) Fase 2: Utang & Piutang TIDAK lagi di
+  // bottom nav — slot 4 bottom nav adalah Budget (budgeting), slot 5
+  // "Lainnya" (openMoreSheet: Laporan, Utang & Piutang, Analisis AI,
+  // Pembaruan, Pengaturan). Utang tetap terjangkau dari sidebar
+  // desktop, sheet Lainnya, dan kartu Utang/Piutang di dashboard.
+  assert.doesNotMatch(indexHtml, /data-mobile-nav="utang"/);
+  assert.match(indexHtml, /data-action="switchView" data-args='\["budgeting"\]' data-mobile-nav="budgeting"/);
+  assert.match(indexHtml, /data-action="openMoreSheet"/);
+  assert.match(uiShellJs, /\{ view: 'utang', icon: 'hand-coins', label: t\('nav\.utang'\) \}/);
+  // Bottom nav tetap 5 kolom (FAB tetap di tengah).
   assert.match(indexHtml, /id="mobileBottomNav"[^>]*grid-cols-5/);
-  assert.doesNotMatch(indexHtml, /data-mobile-nav="budgeting"/);
   assert.match(indexHtml, /id="nav-budgeting"/);
   // Jalan masuk lama dari kartu dashboard tidak rusak.
   assert.match(dashboardHtml, /data-action="switchView" data-args='\["utang"\]'/);
@@ -52,8 +55,9 @@ test('6B-U10 tombol Command Palette tampil di mobile (header) dan tetap ada di d
   assert.equal(paletteButtons.length, 2, 'harus ada 2 tombol palette: mobile + desktop');
   assert.match(paletteButtons.map((m) => m[0]).join('\n'), /inline-flex lg:hidden/);
   assert.match(paletteButtons.map((m) => m[0]).join('\n'), /hidden lg:inline-flex/);
-  // Tombol mobile: ikon kaca pembesar, target sentuh 40px.
-  assert.match(indexHtml, /inline-flex lg:hidden w-10 h-10[^>]*>\s*<i class="ph ph-magnifying-glass"/);
+  // Tombol mobile: ikon kaca pembesar, target sentuh 44px
+  // (Sprint 1 UX v3.20.34 Fase 5 — dulu 40px).
+  assert.match(indexHtml, /inline-flex lg:hidden w-11 h-11[^>]*>\s*<i class="ph ph-magnifying-glass"/);
   // Ruang header di 360px: padding dipersempit di bawah 400px dan
   // pemilih bulan menyusut (120px; "Nov 2026" muat) agar tombol baru
   // tidak menutupi elemen lain.
@@ -76,6 +80,9 @@ test('6B-U11 walletOptions menampilkan saldo bila diminta; tanpa saldo bila tida
     formatRupiah: (n) => 'Rp ' + Number(n || 0).toLocaleString('id-ID'),
     escapeHtmlJS: (s) => String(s),
     escapeAttrJS: (s) => String(s),
+    // Sprint 1 UX (v3.20.34): walletKindLabel memakai t() (kamus
+    // i18n) — sediakan terjemahan ID untuk label jenis dompet.
+    t: (k) => ({ 'wallet.kind_bank': 'Bank', 'wallet.kind_cash': 'Tunai', 'wallet.kind_ewallet': 'E-Wallet' }[k] || k),
     console
   };
   vm.createContext(sandbox);

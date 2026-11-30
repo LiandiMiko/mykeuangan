@@ -1,0 +1,21 @@
+/* Sprint 1 UX (v3.20.34) — Plus Jakarta Sans self-hosted di
+   web/plus-jakarta/ (ter-commit, mengikuti pola web/mission/ — BUKAN di
+   web/vendor/ yang gitignored). Font heading Modern Fintech Premium:
+   Plus Jakarta Sans Variable (Google Inc., SIL OFL 1.1 — teks lisensi
+   lengkap: OFL.txt di folder ini). File woff2 subset latin dari
+   @fontsource-variable/plus-jakarta-sans@5.2.5:
+   https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5.2.5/files/plus-jakarta-sans-latin-wght-normal.woff2
+   sha256: 1262bff0591c36094d058ab102b84ce34eb1e547e8ff00557bf8d55449e58e40
+   @font-face bersifat lazy: browser hanya mengunduh woff2 saat ada
+   elemen yang memakai font ini (judul) — satu file variable 200–800,
+   27 KB. Subset latin mencakup huruf Latin dasar + angka + tanda baca
+   umum (termasuk "−" U+2212, dipakai format Rupiah) — cukup untuk
+   Bahasa Indonesia (alfabet Latin standar). Plus Jakarta Sans HANYA
+   untuk judul (h1/h2/h3 + angka hero) — badan teks tetap Inter. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('./plus-jakarta-sans-latin-wght-normal.woff2') format('woff2-variations');
+}

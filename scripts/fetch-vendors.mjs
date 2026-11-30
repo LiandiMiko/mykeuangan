@@ -86,6 +86,43 @@ export function verifyMissionFontFiles() {
   return MISSION_FONT_FILES.length;
 }
 
+// Sprint 1 UX (v3.20.34) — Plus Jakarta Sans (font heading Modern
+// Fintech Premium) self-hosted di web/plus-jakarta/ (ter-commit,
+// mengikuti pola web/mission/). Satu file variable latin 200–800 dari
+// @fontsource-variable/plus-jakarta-sans@5.2.5 — hash dihitung dari
+// bytes nyata, bukan dari kepala. Diverifikasi saat fetch (main di
+// bawah) dan saat build (build.mjs memanggil
+// verifyPlusJakartaFontFiles). index.css @fontsource (jangkar SRI di
+// src/styles.html) TIDAK diunduh ke repo — hanya hash sha384-nya yang
+// dipakai di tag <link> (pola yang sama dengan Press Start 2P Pixel).
+export const PLUS_JAKARTA_FONT_FILES = [
+  { file: 'web/plus-jakarta/plus-jakarta-sans-latin-wght-normal.woff2', url: 'https://cdn.jsdelivr.net/npm/@fontsource-variable/plus-jakarta-sans@5.2.5/files/plus-jakarta-sans-latin-wght-normal.woff2', sha256: '1262bff0591c36094d058ab102b84ce34eb1e547e8ff00557bf8d55449e58e40', sha384: 'tiFJrPDzDMjRTMBDkzaIRMNzjOtskQcZCWOepVT7NGX3spubLVH2k9l7XX5Kn7rL' }
+];
+
+// Throw bila file font Plus Jakarta Sans hilang, kosong, atau hash-nya
+// tidak cocok. Dipakai build.mjs (gerbang build) — sama ketatnya
+// dengan verifyMissionFontFiles.
+export function verifyPlusJakartaFontFiles() {
+  const problems = [];
+  for (const entry of PLUS_JAKARTA_FONT_FILES) {
+    if (!fs.existsSync(entry.file)) {
+      problems.push(`Font Plus Jakarta Sans tidak ada: ${entry.file} — jalankan node scripts/fetch-vendors.mjs.`);
+    } else if (fs.statSync(entry.file).size === 0) {
+      problems.push(`Font Plus Jakarta Sans kosong: ${entry.file} — jalankan node scripts/fetch-vendors.mjs --force.`);
+    } else {
+      try {
+        verifyVendorBytes(entry, fs.readFileSync(entry.file));
+      } catch (err) {
+        problems.push(err.message);
+      }
+    }
+  }
+  if (problems.length) {
+    throw new Error(`Font Plus Jakarta Sans tidak terverifikasi:\n- ${problems.join('\n- ')}`);
+  }
+  return PLUS_JAKARTA_FONT_FILES.length;
+}
+
 // File vendor turunan (bukan unduhan langsung): dibuat script ini dari
 // entri manifest. Build memeriksa keberadaan + tidak kosong (tanpa hash,
 // karena isinya turunan lokal). tailwind.min.css TIDAK di sini — ia
@@ -252,9 +289,20 @@ async function main() {
     if (didDownload) missionDownloaded += 1;
     else missionSkipped += 1;
   }
+  // Sprint 1 UX (v3.20.34) — Plus Jakarta Sans: font heading ter-commit
+  // di web/plus-jakarta/ — unduh bila hilang, verifikasi hash bila
+  // sudah ada (pola yang sama dengan Mission di atas).
+  let plusJakartaDownloaded = 0;
+  let plusJakartaSkipped = 0;
+  for (const entry of PLUS_JAKARTA_FONT_FILES) {
+    const didDownload = await downloadVendorEntry(entry, force, '.');
+    if (didDownload) plusJakartaDownloaded += 1;
+    else plusJakartaSkipped += 1;
+  }
   writeInterStylesheet();
   process.stdout.write(`✅ Vendor assets ready (${downloaded} downloaded, ${skipped} cached) in ${VENDOR_DIR}/\n`);
   process.stdout.write(`✅ Mission font assets ready (${missionDownloaded} downloaded, ${missionSkipped} cached) in web/mission/\n`);
+  process.stdout.write(`✅ Plus Jakarta Sans font assets ready (${plusJakartaDownloaded} downloaded, ${plusJakartaSkipped} cached) in web/plus-jakarta/\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

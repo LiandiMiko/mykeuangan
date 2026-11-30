@@ -62,7 +62,7 @@
     const badgeClass = isActive
       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
       : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
-    const amountClass = isIncome ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+    const amountClass = isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
     const idAttr = escapeAttrJS(r.id);
     const catHtml = escapeHtmlJS(r.kategori);
 
