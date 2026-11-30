@@ -3,7 +3,7 @@
 - **Tanggal:** 30 November 2026 (WIB)
 - **Versi:** v3.20.30 → v3.20.31
 - **Branch:** `feat/cron-health-admin` (worktree `~/workspace/mykeuangan-fondasi-cron`, basis `origin/main` `cad2ab5`)
-- **PR:** (diisi saat PR dibuat — judul: *Cron-health admin: status 6 job + peringatan, webauthn-purge ikut menulis log (v3.20.31)*)
+- **PR:** [#31](https://github.com/LiandiMiko/mykeuangan/pull/31) — *Cron-health admin: status 6 job + peringatan, webauthn-purge ikut menulis log (v3.20.31)*, commit `e1358a4`
 - **Status:** SELESAI di branch; produksi sebagian sudah diterapkan (migrasi + jadwal purge — lihat §Verifikasi produksi); **merge menunggu probe akun demo** (signup diblokir rate-limit email 429 — lihat §Belum diverifikasi).
 - **Rencana:** `~/workspace/fondasi-cron-health/PLAN-cron-health-v3.20.31.md` (§1–§9 diikuti persis; §10 open questions dijawab di bawah).
 
