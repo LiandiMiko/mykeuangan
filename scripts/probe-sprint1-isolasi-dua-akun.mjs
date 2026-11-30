@@ -5,6 +5,9 @@
 //   akun A (demo, non-admin) — lewat PostgREST langsung (26 tabel public)
 //   maupun lewat setiap RPC yang bisa dipanggil klien.
 //
+// MAILBOX: mail.tm dulu; bila ditolak (mis. HTTP 403 dari IP VM),
+// fallback otomatis ke Guerrilla Mail (tanpa password, pakai sid_token).
+//
 // CARA PAKAI (dari root repo; JANGAN commit kredensial apa pun):
 //   SUPABASE_ANON_KEY=<anon key> PROBE_OUT_DIR=<dir bukti> \
 //     node scripts/probe-sprint1-isolasi-dua-akun.mjs
@@ -91,6 +94,63 @@ async function mailReq(path, { method = 'GET', token = null, body = null } = {})
   return { status: res.status, json, text };
 }
 
+// ---- Fallback mailbox: Guerrilla Mail (dipakai bila mail.tm menolak, mis. HTTP 403 dari IP VM) ----
+// API: get_email_address (tanpa password — akses inbox pakai sid_token),
+// check_email?seq=0&sid_token=… → {list:[{mail_id, mail_from, mail_subject, …}]},
+// fetch_email?email_id=…&sid_token=… → {mail_body, mail_subject, mail_from}.
+const GUER = 'https://api.guerrillamail.com/ajax.php';
+async function guerReq(params) {
+  const url = `${GUER}?${new URLSearchParams(params).toString()}`;
+  const res = await fetch(url, { headers: { Accept: 'application/json' } });
+  const text = await res.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* biarkan null */ }
+  return { status: res.status, json, text };
+}
+
+// Buat mailbox sekali-pakai: coba mail.tm dulu, fallback ke Guerrilla Mail.
+// Mengembalikan { provider: 'mailtm'|'guerrilla', email, mailToken?, sidToken? }.
+async function makeMailbox(label, password) {
+  const stamp = Date.now().toString(36);
+  const email = `sprint1-${label}-${stamp}@euploading.com`.toLowerCase();
+  const m = await mailReq('/accounts', { method: 'POST', body: { address: email, password } });
+  if (m.status === 201 || m.status === 200) {
+    const t = await mailReq('/token', { method: 'POST', body: { address: email, password } });
+    if (t.status !== 200 || !t.json?.token) throw new Error(`mail.tm gagal login ${email}: HTTP ${t.status}`);
+    console.log(`  mailbox ${label}: mail.tm (${email})`);
+    return { provider: 'mailtm', email, mailToken: t.json.token };
+  }
+  console.log(`  mailbox ${label}: mail.tm menolak (HTTP ${m.status}) — fallback ke Guerrilla Mail`);
+  const g = await guerReq({ f: 'get_email_address', lang: 'en' });
+  if (g.status !== 200 || !g.json?.email_addr || !g.json?.sid_token) {
+    throw new Error(`mail.tm gagal membuat ${email}: HTTP ${m.status}; Guerrilla Mail juga gagal: HTTP ${g.status} ${g.text.slice(0, 200)}`);
+  }
+  console.log(`  mailbox ${label}: Guerrilla Mail (${g.json.email_addr})`);
+  return { provider: 'guerrilla', email: g.json.email_addr, sidToken: g.json.sid_token };
+}
+
+// Daftar pesan inbox (ternormalisasi): [{ id, subject, from }]
+async function listInbox(box) {
+  if (box.provider === 'guerrilla') {
+    const r = await guerReq({ f: 'check_email', seq: 0, sid_token: box.sidToken });
+    const list = Array.isArray(r.json?.list) ? r.json.list : [];
+    return list.map((x) => ({ id: x.mail_id, subject: x.mail_subject || '', from: x.mail_from || '' }));
+  }
+  const list = await mailReq('/messages?limit=5', { token: box.mailToken });
+  const msgs = Array.isArray(list.json?.['hydra:member']) ? list.json['hydra:member'] : [];
+  return msgs.map((x) => ({ id: x.id, subject: x.subject || '', from: x.from?.address || '' }));
+}
+
+// Isi penuh satu pesan (ternormalisasi): { text, html }
+async function fetchInboxMsg(box, id) {
+  if (box.provider === 'guerrilla') {
+    const r = await guerReq({ f: 'fetch_email', email_id: id, sid_token: box.sidToken });
+    return { text: r.json?.mail_body || '', html: r.json?.mail_body || '' };
+  }
+  const full = await mailReq(`/messages/${id}`, { token: box.mailToken });
+  return { text: full.json?.text || '', html: full.json?.html || '' };
+}
+
 // ---- Akun demo: mailbox mail.tm + signup Supabase + konfirmasi email ----
 // Batas proyek: rate_limit_email_sent = 2/jam (baca dari config auth).
 // Signup yang kena 429 diulang tiap 5 menit (maks 12x ≈ 60 menit) sampai
@@ -109,16 +169,9 @@ async function makeDemoAccount(label) {
   const reuseEmail = process.env[`PROBE_${label.toUpperCase()}_EMAIL`] || '';
   const reusePass = process.env[`PROBE_${label.toUpperCase()}_PASSWORD`] || '';
   if (reuseEmail && reusePass) return signInExisting(label, reuseEmail, reusePass);
-  const stamp = Date.now().toString(36);
-  const email = `sprint1-${label}-${stamp}@euploading.com`.toLowerCase();
   const password = randPass();
-  const m = await mailReq('/accounts', { method: 'POST', body: { address: email, password } });
-  if (m.status !== 201 && m.status !== 200) {
-    throw new Error(`mail.tm gagal membuat ${email}: HTTP ${m.status} ${m.text.slice(0, 200)}`);
-  }
-  const t = await mailReq('/token', { method: 'POST', body: { address: email, password } });
-  if (t.status !== 200 || !t.json?.token) throw new Error(`mail.tm gagal login ${email}: HTTP ${t.status}`);
-  const mailToken = t.json.token;
+  const box = await makeMailbox(label, password);
+  const email = box.email;
 
   let su = null;
   for (let attempt = 1; attempt <= 16; attempt++) {
@@ -148,12 +201,11 @@ async function makeDemoAccount(label) {
   let tokenHash = null;
   for (let i = 0; i < 36; i++) {
     await sleep(5000);
-    const list = await mailReq('/messages?limit=5', { token: mailToken });
-    const msgs = Array.isArray(list.json?.['hydra:member']) ? list.json['hydra:member'] : [];
+    const msgs = await listInbox(box);
     for (const msg of msgs) {
-      if (!/supabase|confirm/i.test(`${msg.subject || ''} ${msg.from?.address || ''}`)) continue;
-      const full = await mailReq(`/messages/${msg.id}`, { token: mailToken });
-      const blob = `${full.json?.text || ''}\n${full.json?.html || ''}`;
+      if (!/supabase|confirm/i.test(`${msg.subject || ''} ${msg.from || ''}`)) continue;
+      const full = await fetchInboxMsg(box, msg.id);
+      const blob = `${full.text || ''}\n${full.html || ''}`;
       const m2 = blob.match(/\/auth\/v1\/verify\?token=([^&\s"'<>]+)/);
       if (m2) { tokenHash = decodeURIComponent(m2[1]); break; }
     }
