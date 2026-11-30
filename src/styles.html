@@ -22,6 +22,24 @@
   href="https://cdn.jsdelivr.net/npm/@fontsource/press-start-2p@5.2.5/index.css"
   integrity="sha384-xzJcPSIZLXpQ+X9/7vKLUy1lIvK2cUy+o0GpeXu5MElVrj+iAVghXUdA11O8vZWl"
   crossorigin="anonymous">
+<!-- Tema Mission Control: Orbitron + JetBrains Mono self-hosted di
+  web/mission/ (ter-commit, mengikuti pola web/pixel/ — BUKAN di
+  web/vendor/ yang gitignored). Tag CDN di bawah hanya jangkar source:
+  build.mjs me-rewrite keduanya menjadi ./vendor/mission/mission.css
+  (dan gagal kalau file font hilang). SRI sha384 di bawah adalah hash
+  bytes index.css @fontsource/orbitron@5.2.8 dan
+  @fontsource/jetbrains-mono@5.2.8 yang dipin (file npm statis, bukan
+  per-user-agent seperti Google Fonts — jadi bisa di-SRI).
+  @font-face bersifat lazy — woff2 hanya diunduh saat tema Mission
+  aktif. Jangan preload woff2 ini. -->
+<link rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.2.8/index.css"
+  integrity="sha384-+9COPhMKoxBc71Ny/hPrdilbMaw+ajEHfwkALAuMQVa6Qzi+3FBe98QEYex2QhX9"
+  crossorigin="anonymous">
+<link rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/index.css"
+  integrity="sha384-+aDSenDTh79o4iTbyqV1a0t7NimPoIJzYQwPxZf88ryw9Q9RgzJimk6jI+j2DR6q"
+  crossorigin="anonymous">
 <!-- Gelombang 7d (P4): preload aset kritis jalur pertama — supabase.js
   (otentikasi; tag-nya defer di akhir body, preload memberi tahu
   browser lebih awal), tailwind.min.css (render), dan font Inter
@@ -227,6 +245,1442 @@
     --px-dither: rgba(155, 188, 15, 0.07);
     --px-scan: rgba(155, 188, 15, 0.05);
     --px-glow: rgba(155, 188, 15, 0.28);
+  }
+
+  /* ================= TEMA MISSION CONTROL — TOKEN PALET =================
+    Kokpit misi luar angkasa: konsol navy gelap + cyan/teal menyala +
+    amber peringatan + merah bahaya. Hero SELALU navy di kedua mode
+    (layar konsol tidak berubah warna — keputusan desain §1.2).
+    Kontras dihitung rumus WCAG (tests/tema-mission.test.js): terburuk
+    keseluruhan 4,59:1 (#0E7490 di atas kanvas terang #E8EEF5, L13),
+    terburuk gelap 5,36:1 (putih di atas brand #0E7490, D31) — 0 gagal.
+    Token --mc-ok/--mc-warn/--mc-bad adalah alias sadar-mode untuk
+    status (aman/mendekati/lewat): nilainya mengikuti §1.1/§1.2.
+    --mc-orbit-fill / --mc-fuel-fill diisi per status oleh aturan
+    :has() (§3.2) dan [data-mc-runway] (§3.3).
+    PENYIMPANGAN DARI SPEC (dicatat di PR + audit-059):
+    D1 §3.1/§3.7 — baris status "::before" (SYS.ONLINE…) TIDAK berisi
+       teks: CSS content tidak bisa membaca kamus i18n (§7.3), dan
+       tidak ada elemen HTML baru yang ditambahkan (batasan tugas).
+       LED denyut dipindah ke titik status panel hero (::before).
+    D2 §3.2 — cincin orbit adalah progressbar yang sudah ada (di-
+       restyle CSS) + custom property --mc-used; label "TERPAKAI"
+       di dalam cincin dihilangkan (teks i18n yang sama sudah ada
+       di samping cincin: "62% terpakai").
+    D3 §3.3 — strip runway hari ini TIDAK merender bulan (hanya hari
+       siklus + anggaran harian); --mc-fuel + [data-mc-runway]
+       diambil dari computeFinancialHealthRatios yang sudah ada
+       (emergencyRunwayMonths + runwayStatus, ambang 3/6 bln yang
+       sama dengan spec). Angka besar "T-X BLN" tidak dirender.
+    D4 §3.5 — countdown T-N HARI tidak diimplementasikan: butuh
+       hitung selisih hari per tagihan di JS (logika baru); banner
+       di-restlye sebagai panel misi dengan isi yang sudah ada.
+    D5 §3.6 — kalender tetap grid 7 kolom (render JS); diterapkan
+       paragraf grid §3.6, bukan timeline vertikal (butuh DOM baru).
+    D6 §3.11 — judul PIN "AKSES KONSOL" tidak diganti (butuh cek
+       tema di JS ui-feat-account.js, di luar daftar file §7.2);
+       kunci pin.console_title sudah ditambahkan ke kamus.
+    D7 §4.3 — slate-500 JUGA di-override di mode GELAP ke #94A3B8:
+       hitung ulang membuktikan slate-500 asli di atas kartu gelap
+       hanya 3,81:1 (spec §4.3 hanya menghitung slate-400 gelap,
+       D37 7,08:1); §0.6 (kontras adalah hukum) mengalahkan catatan
+       "tidak di-override di gelap".
+    D8 §3.8 — cincin fokus memakai --mc-focus (#67E8F9 gelap /
+       #0E7490 terang, sesuai tabel §4.4), bukan var(--mc-cyan)
+       seperti tertulis di aturan §3.8 (nilainya #22D3EE di gelap).
+    D9 §3.3 — segmen gauge digambar ::before (track) + ::after
+       (isi, clip-path) pada div strip yang sudah ada — BUKAN 12
+       elemen span (butuh sentuhan template di luar --mc-fuel).
+       clip-path HANYA di lapisan dekoratif gauge ini (bukan pada
+       kartu/tombol/dialog — larangan §7.4 tetap dipatuhi).
+    D10 §3.13 — palet Chart.js diganti hanya bila theme-mission
+       aktif (cek classList), tanpa mengubah data/seri. */
+  .theme-mission {
+    --color-brand: #0E7490;
+    --color-brand-hover: #155E75;
+    --color-brand-accent: #0E7490;
+    --color-brand-light: #CFFAFE;
+    --color-brand-ink: #0E7490;
+    --color-brand-rgb: 14 116 144;
+    --mk-surface-canvas: #E8EEF5;
+    --mk-surface-card: #FFFFFF;
+    --mk-surface-elevated: #F4F7FB;
+    --mk-outline-subtle: rgba(11, 27, 46, 0.10);
+    --mk-card-shadow: 0 1px 2px rgba(11, 27, 46, 0.06), 0 10px 28px -12px rgba(11, 27, 46, 0.18);
+    --mc-hero-1: #0A1E33;
+    --mc-hero-2: #071224;
+    --mc-ink: #0B1B2E;
+    --mc-ink-2: #33465E;
+    --mc-ink-3: #4A5E75;
+    --mc-cyan: #0E7490;
+    --mc-cyan-bright: #155E75;
+    --mc-cyan-text: #0E7490;
+    --mc-cyan-text-strong: #155E75;
+    --mc-teal: #0F766E;
+    --mc-teal-text: #0F766E;
+    --mc-amber: #92400E;
+    --mc-amber-text: #92400E;
+    --mc-red: #B91C1C;
+    --mc-red-text: #B91C1C;
+    --mc-green: #047857;
+    --mc-green-text: #047857;
+    --mc-line: rgba(11, 27, 46, 0.10);
+    --mc-line-strong: rgba(11, 27, 46, 0.25);
+    --mc-grid: rgba(11, 27, 46, 0.04);
+    --mc-chip-cyan-bg: #CFFAFE;
+    --mc-chip-cyan-fg: #155E75;
+    --mc-chip-amber-bg: #FEF3C7;
+    --mc-chip-amber-fg: #92400E;
+    --mc-chip-red-bg: #FEE2E2;
+    --mc-chip-red-fg: #B91C1C;
+    --mc-chip-green-bg: #D1FAE5;
+    --mc-chip-green-fg: #047857;
+    --mc-ok: #0F766E;
+    --mc-warn: #92400E;
+    --mc-bad: #B91C1C;
+    --mc-good: #047857;
+    --mc-on-warn: #FFFFFF;
+    --mc-on-cyan: #FFFFFF;
+    --mc-focus: #0E7490;
+    --mc-orbit-track: rgba(11, 27, 46, 0.12);
+    --mc-orbit-fill: #0F766E;
+    --mc-fuel-fill: #0F766E;
+  }
+
+  .dark.theme-mission,
+  .dark .theme-mission {
+    --color-brand: #0E7490;
+    --color-brand-hover: #155E75;
+    --color-brand-accent: #22D3EE;
+    --color-brand-light: rgba(34, 211, 238, 0.16);
+    --color-brand-ink: #67E8F9;
+    --color-brand-rgb: 14 116 144;
+    --mk-surface-canvas: #050B14;
+    --mk-surface-card: #0B1626;
+    --mk-surface-elevated: #101E33;
+    --mk-outline-subtle: rgba(103, 232, 249, 0.16);
+    --mk-card-shadow: 0 1px 0 rgba(103, 232, 249, 0.08), 0 12px 32px -12px rgba(0, 0, 0, 0.6);
+    --mc-hero-1: #0A1E33;
+    --mc-hero-2: #071224;
+    --mc-ink: #E8F1FF;
+    --mc-ink-2: #A9BFD9;
+    --mc-ink-3: #8CA3C0;
+    --mc-cyan: #22D3EE;
+    --mc-cyan-bright: #67E8F9;
+    --mc-cyan-text: #22D3EE;
+    --mc-cyan-text-strong: #67E8F9;
+    --mc-teal: #2DD4BF;
+    --mc-teal-text: #2DD4BF;
+    --mc-amber: #FBBF24;
+    --mc-amber-text: #FBBF24;
+    --mc-amber-soft: #FCD34D;
+    --mc-red: #F87171;
+    --mc-red-text: #F87171;
+    --mc-red-soft: #FCA5A5;
+    --mc-green: #34D399;
+    --mc-green-text: #34D399;
+    --mc-green-soft: #6EE7B7;
+    --mc-line: rgba(103, 232, 249, 0.16);
+    --mc-line-strong: rgba(103, 232, 249, 0.35);
+    --mc-grid: rgba(103, 232, 249, 0.05);
+    --mc-chip-cyan-bg: #083344;
+    --mc-chip-cyan-fg: #A5F3FC;
+    --mc-chip-amber-bg: #451A03;
+    --mc-chip-amber-fg: #FDE68A;
+    --mc-chip-red-bg: #450A0A;
+    --mc-chip-red-fg: #FECACA;
+    --mc-chip-green-bg: #022C22;
+    --mc-chip-green-fg: #A7F3D0;
+    --mc-ok: #2DD4BF;
+    --mc-warn: #FBBF24;
+    --mc-bad: #F87171;
+    --mc-good: #34D399;
+    --mc-on-warn: #04202E;
+    --mc-on-cyan: #04202E;
+    --mc-focus: #67E8F9;
+    --mc-orbit-track: rgba(103, 232, 249, 0.18);
+    --mc-orbit-fill: #2DD4BF;
+    --mc-fuel-fill: #2DD4BF;
+  }
+
+  /* Swatch Mission (bukan bulat): kotak navy + radar — titik cyan +
+    cincin radar di atas navy. Tombolnya di src/Index.html tidak
+    memakai rounded-full/bg-*-600. ::after = sapuan radar (animasi
+    hanya di @media no-preference, §6). */
+  [data-theme-btn="theme-mission"] .theme-swatch {
+    position: relative;
+    border-radius: 0;
+    border: 2px solid #22D3EE;
+    background-color: #050B14;
+    background-image: radial-gradient(circle at 50% 50%, #22D3EE 0 2px, transparent 3px), repeating-radial-gradient(circle at 50% 50%, rgba(34, 211, 238, 0.5) 0 1px, transparent 1px 7px);
+  }
+
+  [data-theme-btn="theme-mission"] .theme-swatch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: conic-gradient(from 0deg, rgba(34, 211, 238, 0.55) 0deg, transparent 90deg);
+  }
+
+  /* ================= TEMA MISSION — TIPOGRAFI =================
+    Orbitron HANYA untuk judul, label misi pendek, angka hero,
+    tombol kokpit, badge misi. JetBrains Mono untuk semua angka /
+    nominal / teks data (wadah pewaris di bawah — ikon Phosphor
+    (.ph) TIDAK ikut: font-family-nya diatur langsung oleh CSS
+    Phosphor dengan !important, jadi ikon tetap tampil). Badan
+    teks, isi form, paragraf panjang TETAP Inter. */
+  .theme-mission #mainContent,
+  .theme-mission #sidebar,
+  .theme-mission #mobileBottomNav,
+  .theme-mission #mkPinLockOverlay,
+  .theme-mission #mkCommandPalette,
+  .theme-mission .mk-toast {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+
+  .theme-mission h2 {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+
+  .theme-mission h3 {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    line-height: 1.6;
+    letter-spacing: 0.06em;
+  }
+
+  /* Judul rilisan di halaman Pembaruan adalah headline panjang (bukan
+    judul kartu) — tetap Inter supaya tidak membungkus berbaris-baris. */
+  .theme-mission #view-updates h3 {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
+
+  .theme-mission #mainContent,
+  .theme-mission body {
+    overflow-x: clip;
+  }
+
+  /* ================= TEMA MISSION — HERO TELEMETRI ================= */
+  .theme-mission #view-dashboard > div.brand-gradient {
+    background-image: linear-gradient(rgba(103, 232, 249, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(103, 232, 249, 0.07) 1px, transparent 1px), linear-gradient(160deg, var(--mc-hero-1) 0%, var(--mc-hero-2) 100%);
+    background-size: 28px 28px, 28px 28px, auto;
+    border: 1px solid var(--mc-line-strong);
+    border-radius: 0;
+    box-shadow: 0 12px 32px -12px rgba(11, 27, 46, 0.35);
+  }
+
+  .dark.theme-mission #view-dashboard > div.brand-gradient,
+  .dark .theme-mission #view-dashboard > div.brand-gradient {
+    box-shadow: 0 0 0 1px rgba(5, 11, 20, 0.6), 0 0 32px rgba(34, 211, 238, 0.12);
+  }
+
+  /* Kilau blob dimatikan — diganti grid latar statis di atas. */
+  .theme-mission #view-dashboard > div.brand-gradient > div.pointer-events-none {
+    display: none;
+  }
+
+  /* Titik status LED (pengganti baris status ::before — lihat D1):
+    hijau menyala di sudut panel hero; denyutnya hanya di
+    @media no-preference (§6). */
+  .theme-mission #view-dashboard > div.brand-gradient::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34D399;
+    z-index: 20;
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient [data-i18n="dash.networth"] {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #FFFFFF;
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient p span.inline-flex {
+    border-radius: 0;
+    background: rgba(34, 211, 238, 0.16);
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient [data-action="showNetWorthInfo"] {
+    border-radius: 0;
+  }
+
+  .theme-mission #dash-total-aset {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 1.5rem;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: #FFFFFF;
+    text-shadow: none;
+  }
+
+  .dark.theme-mission #dash-total-aset,
+  .dark .theme-mission #dash-total-aset {
+    text-shadow: 0 0 18px rgba(34, 211, 238, 0.35);
+  }
+
+  @media (min-width: 640px) {
+    .theme-mission #dash-total-aset {
+      font-size: 2.75rem;
+    }
+  }
+
+  .theme-mission #dash-saldo-aktif,
+  .theme-mission #dash-cash-in,
+  .theme-mission #dash-cash-out {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 13px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (min-width: 640px) {
+    .theme-mission #dash-saldo-aktif,
+    .theme-mission #dash-cash-in,
+    .theme-mission #dash-cash-out {
+      font-size: 16px;
+    }
+  }
+
+  /* Tombol aksi hero = tombol kokpit (§3.8): Pemasukan isi cyan +
+    teks gelap (9,29:1, kedua mode — hero selalu navy); Pengeluaran
+    transparan + border putih + teks putih, tanpa backdrop-blur. */
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]'] {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    min-height: 48px;
+    border-radius: 0;
+    border: 2px solid #22D3EE;
+    background: #22D3EE;
+    color: #04202E;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]'] i {
+    color: #04202E;
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]'] {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    min-height: 48px;
+    border-radius: 0;
+    border: 2px solid rgba(255, 255, 255, 0.4);
+    background: transparent;
+    color: #FFFFFF;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+    backdrop-filter: none;
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]']:hover,
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]']:hover {
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]']:active,
+  .theme-mission #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]']:active {
+    transform: translate(3px, 3px);
+    box-shadow: none;
+  }
+
+  .theme-mission #view-dashboard > div.brand-gradient #heroHideNominalBtn {
+    border-radius: 0;
+  }
+
+  .theme-mission #view-dashboard .mk-hero-strip {
+    background: rgba(2, 6, 23, 0.35);
+    border-radius: 0;
+    border-top: 1px solid rgba(103, 232, 249, 0.25);
+    padding: 0.5rem;
+  }
+
+  .theme-mission #view-dashboard .mk-hero-strip > div {
+    background: transparent;
+  }
+
+  .theme-mission #view-dashboard .mk-hero-strip > div > p:first-child {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #A9BFD9;
+  }
+
+  /* ================= TEMA MISSION — CINCIN ORBIT BUDGET =================
+    Progressbar yang sudah ada di-restlye menjadi cincin 120/140px.
+    1% = 3,6° (100% = 360°). --mc-used diisi template renderBudgetStrip
+    dari nilai width:% yang sama. Warna isi dari status yang sudah
+    dihitung computeBudgetStripInfo (via progressClass anak) — tanpa
+    logika baru. % di tengah cincin dibaca dari aria-valuenow yang
+    sudah ada. >100% → cincin penuh merah (sudut max 360°). */
+  .theme-mission #budgetStrip > button {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    background: var(--mk-surface-card);
+    box-shadow: var(--mk-card-shadow);
+  }
+
+  .theme-mission #budgetStrip > button:hover {
+    border-color: var(--mc-cyan);
+  }
+
+  .theme-mission #budgetStrip > button > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .theme-mission #budgetStrip > button .w-9.h-9 {
+    border-radius: 0;
+    background: var(--color-brand-light);
+    color: var(--color-brand-ink);
+    border: 1px solid var(--mc-line-strong);
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"] {
+    order: -1;
+    flex-shrink: 0;
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin-top: 0;
+    border-radius: 50%;
+    overflow: visible;
+    background: conic-gradient(var(--mc-orbit-fill) calc(var(--mc-used, 0) * 3.6deg), var(--mc-orbit-track) 0deg);
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"] > span {
+    display: none;
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"]::after {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    background: var(--mk-surface-card);
+    border-radius: 50%;
+    z-index: 0;
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"]::before {
+    content: attr(aria-valuenow) "%";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 18px;
+    color: var(--mc-ink);
+  }
+
+  @media (min-width: 640px) {
+    .theme-mission #budgetStrip [role="progressbar"] {
+      width: 140px;
+      height: 140px;
+    }
+
+    .theme-mission #budgetStrip [role="progressbar"]::before {
+      font-size: 22px;
+    }
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"]:has(> span.bg-emerald-500) {
+    --mc-orbit-fill: var(--mc-ok);
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"]:has(> span.bg-amber-500) {
+    --mc-orbit-fill: var(--mc-warn);
+  }
+
+  .theme-mission #budgetStrip [role="progressbar"]:has(> span.bg-rose-500) {
+    --mc-orbit-fill: var(--mc-bad);
+  }
+
+  /* ================= TEMA MISSION — FUEL GAUGE RUNWAY =================
+    12 segmen = 12 bulan (lihat D9): ::before = track, ::after = isi
+    (clip-path dari --mc-fuel). --mc-fuel + [data-mc-runway] diisi
+    renderCashflowRunwayStrip dari computeFinancialHealthRatios yang
+    sudah ada (emergencyRunwayMonths + runwayStatus; ambang 3/6 bln). */
+  .theme-mission #cashflowRunwayStrip > div {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    border-left: 4px solid var(--mc-fuel-fill);
+    background: var(--mk-surface-card);
+    box-shadow: var(--mk-card-shadow);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div[data-mc-runway="excellent"] {
+    --mc-fuel-fill: var(--mc-ok);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div[data-mc-runway="good"] {
+    --mc-fuel-fill: var(--mc-warn);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div[data-mc-runway="warning"] {
+    --mc-fuel-fill: var(--mc-bad);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div[data-mc-runway="info"] {
+    --mc-fuel-fill: var(--mc-orbit-track);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div .w-9.h-9 {
+    border-radius: 0;
+    background: var(--color-brand-light);
+    color: var(--color-brand-ink);
+    border: 1px solid var(--mc-line-strong);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div p:first-child {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mc-ink);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div p:nth-child(2) {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 12px;
+    color: var(--mc-ink-2);
+    opacity: 1;
+  }
+
+  .theme-mission #cashflowRunwayStrip > div .rounded-full {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 0;
+    border: 1px solid currentColor;
+    background: var(--mc-chip-cyan-bg);
+    color: var(--mc-chip-cyan-fg);
+  }
+
+  .theme-mission #cashflowRunwayStrip > div::before {
+    content: "";
+    width: 100%;
+    flex-shrink: 0;
+    order: 10;
+    height: 14px;
+    margin-top: 10px;
+    background-image: linear-gradient(90deg, var(--mc-orbit-track) 0 calc(100% - 3px), transparent calc(100% - 3px) 100%);
+    background-size: calc(100% / 12) 100%;
+    background-repeat: repeat-x;
+  }
+
+  .theme-mission #cashflowRunwayStrip > div::after {
+    content: "";
+    width: 100%;
+    flex-shrink: 0;
+    order: 11;
+    height: 14px;
+    margin-top: -14px;
+    background-image: linear-gradient(90deg, var(--mc-fuel-fill) 0 calc(100% - 3px), transparent calc(100% - 3px) 100%);
+    background-size: calc(100% / 12) 100%;
+    background-repeat: repeat-x;
+    clip-path: inset(0 calc((12 - var(--mc-fuel, 0)) / 12 * 100%) 0 0);
+  }
+
+  /* ================= TEMA MISSION — KARTU MODUL + CORNER BRACKETS =================
+    Braket sudut pseudo-element (bukan clip-path — clip-path memotong
+    bayangan + focus ring). Hanya di kartu Dompet + kartu kalender +
+    dialog; bukan di semua kartu supaya tidak berisik. */
+  .theme-mission #view-dashboard div:has(> #wallet-panel),
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) {
+    position: relative;
+    overflow: visible;
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    background: var(--mk-surface-card);
+    box-shadow: var(--mk-card-shadow);
+  }
+
+  .theme-mission #view-dashboard div:has(> #wallet-panel)::before,
+  .theme-mission #view-dashboard div:has(> #wallet-panel)::after,
+  .theme-mission #view-dashboard div:has(> #kalenderGrid)::before,
+  .theme-mission #view-dashboard div:has(> #kalenderGrid)::after {
+    content: "";
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--mc-cyan);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .theme-mission #view-dashboard div:has(> #wallet-panel)::before,
+  .theme-mission #view-dashboard div:has(> #kalenderGrid)::before {
+    top: -1px;
+    left: -1px;
+    border-right: 0;
+    border-bottom: 0;
+  }
+
+  .theme-mission #view-dashboard div:has(> #wallet-panel)::after,
+  .theme-mission #view-dashboard div:has(> #kalenderGrid)::after {
+    bottom: -1px;
+    right: -1px;
+    border-left: 0;
+    border-top: 0;
+  }
+
+  .theme-mission #view-dashboard div:has(> #wallet-panel) .w-8.h-8,
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) .w-9.h-9,
+  .theme-mission #view-dashboard div:has(> #dashRecentList) .w-8.h-8 {
+    border-radius: 0;
+    background: var(--color-brand-light);
+    color: var(--color-brand-ink);
+    border: 1px solid var(--mc-line-strong);
+  }
+
+  /* Kartu Transaksi Terakhir: modul tanpa braket (§3.4 — braket hanya
+    Dompet + kalender + dialog). */
+  .theme-mission #view-dashboard div:has(> #dashRecentList) {
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    background: var(--mk-surface-card);
+    box-shadow: var(--mk-card-shadow);
+  }
+
+  /* Baris dompet = modul: border-kiri cyan untuk dompet utama
+    (terdeteksi dari badge "Dompet Utama"), garis untuk lainnya. */
+  .theme-mission #wallet-panel > div {
+    border-left: 3px solid var(--mc-line);
+  }
+
+  .theme-mission #wallet-panel > div:has(.font-black.uppercase) {
+    border-left-color: var(--mc-cyan);
+  }
+
+  .theme-mission #wallet-panel > div button {
+    border-radius: 0;
+  }
+
+  .theme-mission #wallet-panel > div .w-10.h-10 {
+    border-radius: 0;
+  }
+
+  .theme-mission #wallet-panel .block.text-sm {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 500;
+    font-size: 14px;
+  }
+
+  .theme-mission #wallet-panel .font-extrabold.tabular-nums {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .theme-mission #wallet-panel .font-extrabold.tabular-nums.text-rose-600 {
+    color: var(--mc-red-text);
+  }
+
+  .theme-mission #wallet-panel .font-black.uppercase {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 0;
+    border: 1px solid currentColor;
+    background: var(--mc-chip-cyan-bg);
+    color: var(--mc-chip-cyan-fg);
+  }
+
+  /* ================= TEMA MISSION — DUE RECURRING (LAUNCH SCHEDULE) =================
+    Panel misi; countdown T-N HARI lihat D4 (butuh logika JS baru —
+    tidak diimplementasikan; isi chip yang sudah ada di-restlye). */
+  .theme-mission #recurringDueBanner > div {
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    border-left: 4px solid var(--mc-amber);
+    background: var(--mk-surface-card);
+    box-shadow: var(--mk-card-shadow);
+  }
+
+  .theme-mission #recurringDueBanner h3 {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.6;
+  }
+
+  .theme-mission #recurringDueBanner .rounded-full {
+    border-radius: 0;
+    border: 1px solid currentColor;
+  }
+
+  .theme-mission #recurringDueBanner .flex-wrap span {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 0;
+    border: 1px solid currentColor;
+  }
+
+  .theme-mission #recurringDueBanner span.text-emerald-700 {
+    background: var(--mc-chip-green-bg);
+    color: var(--mc-chip-green-fg);
+  }
+
+  .theme-mission #recurringDueBanner span.text-rose-700 {
+    background: var(--mc-chip-red-bg);
+    color: var(--mc-chip-red-fg);
+  }
+
+  .theme-mission #recurringDueBanner button[data-action="toggleAutoPostRecurring"] {
+    border-radius: 0;
+    min-height: 44px;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .theme-mission #recurringDueBanner button[data-action="batchRecordRecurring"] {
+    border-radius: 0;
+    min-height: 44px;
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    background: var(--mc-warn);
+    color: var(--mc-on-warn);
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  /* ================= TEMA MISSION — KALENDER + TRANSAKSI TERAKHIR ================= */
+  .theme-mission #kalenderGrid > button {
+    border-radius: 0;
+    min-height: 44px;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  }
+
+  .theme-mission #kalenderGrid > button:hover {
+    background: var(--color-brand-light);
+  }
+
+  .theme-mission #kalenderGrid > button > div > span:first-child {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 500;
+    font-size: 13px;
+  }
+
+  .theme-mission #kalenderGrid > button > div > span.bg-brand {
+    border-radius: 0;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+  }
+
+  .theme-mission #kalenderGrid > button:has(span.bg-brand) {
+    background: var(--color-brand-light);
+    border: 1px solid var(--mc-cyan);
+    border-radius: 0;
+  }
+
+  .theme-mission #kalenderGrid > button p {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 400;
+    font-size: 10px;
+  }
+
+  .theme-mission #kalenderGrid > button p.text-emerald-700 {
+    color: var(--mc-teal-text);
+  }
+
+  .theme-mission #kalenderGrid > button p.text-rose-600 {
+    color: var(--mc-red-text);
+  }
+
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) [data-action="kalenderPrev"],
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) [data-action="kalenderNext"] {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+  }
+
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) [data-action="kalenderToday"] {
+    min-height: 44px;
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) [role="group"] {
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    background: var(--mk-surface-elevated);
+  }
+
+  .theme-mission #view-dashboard div:has(> #kalenderGrid) [role="group"] button {
+    border-radius: 0;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 11px;
+  }
+
+  /* Baris log misi: waktu mono 11px, kategori Inter 600 13px,
+    nominal mono 700 13px bertanda +/− (sudah ada di markup). */
+  .theme-mission #dashRecentList > div {
+    border-radius: 0;
+    border: 1px solid var(--mc-line);
+    background: var(--mk-surface-elevated);
+  }
+
+  .theme-mission #dashRecentList > div .w-10.h-10 {
+    border-radius: 0;
+  }
+
+  .theme-mission #dashRecentList > div p.text-sm {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .theme-mission #dashRecentList > div p.text-xs {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 400;
+    font-size: 11px;
+  }
+
+  .theme-mission #dashRecentList > div p.tabular-nums {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 13px;
+  }
+
+  .theme-mission #dashRecentList > div p.text-emerald-700 {
+    color: var(--mc-teal-text);
+  }
+
+  .theme-mission #dashRecentList > div p.text-rose-600 {
+    color: var(--mc-red-text);
+  }
+
+  .theme-mission #dashRecentList > div button {
+    border-radius: 0;
+  }
+
+  /* ================= TEMA MISSION — COMMAND BAR / SIDEBAR / HEADER ================= */
+  .theme-mission #mobileBottomNav {
+    background: var(--mk-surface-card);
+    border-top: 2px solid var(--mc-line-strong);
+    border-radius: 0;
+    backdrop-filter: none;
+  }
+
+  .theme-mission #mobileBottomNav .mobile-nav-tab {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mc-ink-3);
+  }
+
+  .theme-mission #mobileBottomNav .mobile-nav-icon {
+    border-radius: 0;
+  }
+
+  .theme-mission #mobileBottomNav .mobile-nav-active {
+    color: var(--color-brand-ink);
+    box-shadow: inset 0 -3px 0 var(--mc-cyan);
+  }
+
+  .theme-mission #mobileBottomNav .mobile-nav-active .mobile-nav-icon {
+    background: var(--color-brand-light);
+    border: 1px solid var(--mc-cyan);
+  }
+
+  .theme-mission #mobileFabBtn {
+    border-radius: 0;
+    border: 2px solid var(--mc-cyan);
+    background: #0E7490;
+    color: #FFFFFF;
+    box-shadow: 3px 3px 0 rgba(11, 27, 46, 0.25);
+  }
+
+  .dark.theme-mission #mobileFabBtn,
+  .dark .theme-mission #mobileFabBtn {
+    background: #22D3EE;
+    color: #04202E;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  .theme-mission #sidebar {
+    background: var(--mk-surface-card);
+    border-right: 2px solid var(--mc-line-strong);
+    border-radius: 0;
+  }
+
+  .theme-mission #sidebar nav p.uppercase,
+  .theme-mission #sidebar p.uppercase {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.6;
+  }
+
+  .theme-mission #sidebar nav .nav-btn {
+    border-radius: 0;
+    border: 1px solid transparent;
+  }
+
+  .theme-mission #sidebar nav .active-nav {
+    border-color: var(--mc-cyan);
+    background: var(--color-brand-light);
+    box-shadow: none;
+  }
+
+  .theme-mission #sidebar nav .active-nav::before {
+    content: "▸";
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    color: var(--mc-cyan);
+  }
+
+  .theme-mission #sidebar div:has(#ui-username) {
+    border: 1px solid var(--mc-line-strong);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .theme-mission #appHeader {
+    background: var(--mk-surface-card);
+    border-bottom: 2px solid var(--mc-line-strong);
+    backdrop-filter: none;
+  }
+
+  .theme-mission #appHeader button,
+  .theme-mission #appHeader .rounded-full {
+    border-radius: 0;
+  }
+
+  .theme-mission #appHeader kbd {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 700;
+    font-size: 10px;
+  }
+
+  .theme-mission #dashMonthPicker {
+    border: 1px solid var(--mc-line-strong);
+    border-radius: 0;
+    background: var(--mk-surface-elevated);
+    min-height: 40px;
+  }
+
+  .theme-mission #dashMonthPicker::placeholder {
+    color: var(--mc-ink-3);
+    opacity: 1;
+  }
+
+  /* Kartu dashboard lain (Catat Kilat, Tren, Mulai di Sini, Utang):
+    modul siku yang sama — tanpa braket (§3.4). */
+  .theme-mission #quickAddCard,
+  .theme-mission #dashTrendCard,
+  .theme-mission #startHereCard,
+  .theme-mission #view-dashboard div:has(#dash-hutang) {
+    border-radius: 0;
+    border: 1px solid var(--mc-line-strong);
+    background: var(--mk-surface-card);
+    box-shadow: var(--mk-card-shadow);
+  }
+
+  .theme-mission #view-dashboard .w-8.h-8.rounded-xl,
+  .theme-mission #view-dashboard .w-9.h-9.rounded-xl {
+    border-radius: 0;
+    background: var(--color-brand-light);
+    color: var(--color-brand-ink);
+    border: 1px solid var(--mc-line-strong);
+  }
+
+  .theme-mission #dashTrendCard .rounded-full {
+    border-radius: 0;
+  }
+
+  .theme-mission #quickTemplateChips button {
+    min-height: 40px;
+    border-radius: 0;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .theme-mission #quickTemplateChips button.text-emerald-700 {
+    background: var(--mc-chip-green-bg);
+    color: var(--mc-chip-green-fg);
+  }
+
+  .theme-mission #wallet-panel > * + * {
+    border-top-color: var(--mc-line);
+  }
+
+  /* ================= TEMA MISSION — TOMBOL KOKPIT =================
+    Primer: Orbitron 11px; gelap = cyan terang + teks gelap (9,29:1),
+    terang = cyan-700 + teks putih (5,36:1). Hover/active = tombol
+    "tertekan" (transform + bayangan), TANPA perubahan warna dan
+    TANPA filter. Selektor memakai token persis [class~="..."],
+    BUKAN substring — *= ikut menangkap chip/hover yang tidak
+    dimaksud (pelajaran Pixel v1). */
+  .theme-mission button[class~="bg-brand"],
+  .theme-mission button[class~="brand-gradient"],
+  .theme-mission #btnQuickAddSubmit {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.6;
+    min-height: 44px;
+    border-radius: 0;
+    border: 2px solid #0E7490;
+    background: #0E7490;
+    color: #FFFFFF;
+    box-shadow: 3px 3px 0 rgba(11, 27, 46, 0.25);
+    transition: transform 120ms steps(4, end), box-shadow 120ms steps(4, end);
+  }
+
+  .dark.theme-mission button[class~="bg-brand"],
+  .dark.theme-mission button[class~="brand-gradient"],
+  .dark.theme-mission #btnQuickAddSubmit,
+  .dark .theme-mission button[class~="bg-brand"],
+  .dark .theme-mission button[class~="brand-gradient"],
+  .dark .theme-mission #btnQuickAddSubmit {
+    border-color: #22D3EE;
+    background: #22D3EE;
+    color: #04202E;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  .theme-mission button[class~="bg-brand"]:hover,
+  .theme-mission button[class~="brand-gradient"]:hover,
+  .theme-mission #btnQuickAddSubmit:hover {
+    transform: translate(1px, 1px);
+    box-shadow: 2px 2px 0 rgba(11, 27, 46, 0.25);
+  }
+
+  .dark.theme-mission button[class~="bg-brand"]:hover,
+  .dark.theme-mission button[class~="brand-gradient"]:hover,
+  .dark.theme-mission #btnQuickAddSubmit:hover,
+  .dark .theme-mission button[class~="bg-brand"]:hover,
+  .dark .theme-mission button[class~="brand-gradient"]:hover,
+  .dark .theme-mission #btnQuickAddSubmit:hover {
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+  }
+
+  .theme-mission button[class~="bg-brand"]:active,
+  .theme-mission button[class~="brand-gradient"]:active,
+  .theme-mission #btnQuickAddSubmit:active {
+    transform: translate(3px, 3px);
+    box-shadow: none;
+  }
+
+  .theme-mission button[class~="bg-brand/10"],
+  .theme-mission button[data-action="setPrimaryBankWallet"] {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: transparent;
+    border: 1px solid var(--mc-line-strong);
+    color: var(--color-brand-ink);
+    border-radius: 0;
+    min-height: 44px;
+    transition: transform 120ms steps(4, end), box-shadow 120ms steps(4, end);
+  }
+
+  .theme-mission button[class~="bg-brand/10"]:hover,
+  .theme-mission button[data-action="setPrimaryBankWallet"]:hover {
+    background: var(--color-brand-light);
+  }
+
+  .theme-mission button[class~="bg-rose-600"],
+  .theme-mission button[class~="bg-red-600"] {
+    background: #B91C1C;
+    color: #FFFFFF;
+    border: 2px solid #B91C1C;
+    border-radius: 0;
+    min-height: 44px;
+  }
+
+  .theme-mission button[class~="bg-rose-600"]:hover,
+  .theme-mission button[class~="bg-red-600"]:hover {
+    background: #991B1B;
+    border-color: #991B1B;
+  }
+
+  /* Nonaktif: DILARANG memakai opacity pada teks (putih 60% di atas
+    #0E7490 hanya 2,96:1) — latar abu-abu solid + teks putih penuh. */
+  .theme-mission button:disabled {
+    background: #64748B;
+    color: #FFFFFF;
+    border-color: #64748B;
+    opacity: 1;
+  }
+
+  .dark.theme-mission button:disabled,
+  .dark .theme-mission button:disabled {
+    background: #475569;
+    color: #FFFFFF;
+    border-color: #475569;
+  }
+
+  /* Fokus: cincin ganda (kertas lalu cyan), terlihat di terang
+    maupun gelap. Warna focus lihat D8 (--mc-focus). */
+  .theme-mission :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 3px solid var(--mc-focus);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--mk-surface-card), 0 0 0 4px var(--mc-focus);
+  }
+
+  /* Transisi tombol: chunky seperti Pixel v2, bukan halus. Tidak ada
+    transisi warna latar (warna berubah instan). */
+  .theme-mission button {
+    transition: transform 120ms steps(4, end), box-shadow 120ms steps(4, end);
+  }
+
+  /* ================= TEMA MISSION — FORM ================= */
+  .theme-mission #mainContent label,
+  .theme-mission .swal2-popup label {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--mc-ink-2);
+  }
+
+  .theme-mission #mainContent :is(input, select, textarea),
+  .theme-mission .swal2-popup :is(input, select, textarea) {
+    background: var(--mk-surface-elevated);
+    border: 1px solid var(--mc-line-strong);
+    border-radius: 0;
+    color: var(--mc-ink);
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 14px;
+    min-height: 48px;
+    padding: 10px 12px;
+  }
+
+  .theme-mission #mainContent :is(input, select, textarea)::placeholder,
+  .theme-mission .swal2-popup :is(input, select, textarea)::placeholder {
+    color: var(--mc-ink-3);
+    opacity: 1;
+  }
+
+  .theme-mission #mainContent :is(input, select, textarea):focus,
+  .theme-mission .swal2-popup :is(input, select, textarea):focus {
+    border-color: var(--mc-cyan);
+    box-shadow: 0 0 0 1px var(--mc-cyan), 0 0 0 3px var(--mk-surface-card), 0 0 0 5px var(--mc-cyan);
+    outline: none;
+  }
+
+  .theme-mission #mainContent input.tabular-nums,
+  .theme-mission .swal2-popup input.tabular-nums {
+    font-weight: 700;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .theme-mission input[type="checkbox"],
+  .theme-mission input[type="radio"] {
+    accent-color: var(--mc-cyan);
+    width: 20px;
+    height: 20px;
+  }
+
+  /* ================= TEMA MISSION — TABEL ================= */
+  .theme-mission table th {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--mc-ink-2);
+    border-bottom: 2px solid var(--mc-line-strong);
+    padding: 10px 12px;
+    background: var(--mk-surface-elevated);
+    text-align: left;
+  }
+
+  .theme-mission table td {
+    border-bottom: 1px solid var(--mc-line);
+    padding: 10px 12px;
+    min-height: 48px;
+  }
+
+  .theme-mission table tbody tr:hover {
+    background: var(--color-brand-light);
+  }
+
+  .theme-mission table td.tabular-nums {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ================= TEMA MISSION — DIALOG ================= */
+  .theme-mission .swal2-popup {
+    border-radius: 0 !important;
+    border: 2px solid var(--mc-line-strong) !important;
+    background: var(--mk-surface-card) !important;
+    box-shadow: 6px 6px 0 rgba(11, 27, 46, 0.25) !important;
+  }
+
+  .dark.theme-mission .swal2-popup,
+  .dark .theme-mission .swal2-popup {
+    box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.55) !important;
+  }
+
+  .theme-mission .swal2-popup::before {
+    content: "";
+    display: block;
+    height: 4px;
+    background: linear-gradient(90deg, #22D3EE, #2DD4BF, #FBBF24);
+  }
+
+  .theme-mission .swal2-title {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif !important;
+    font-size: 14px !important;
+    font-weight: 700;
+    color: var(--mc-ink);
+  }
+
+  .theme-mission .swal2-styled {
+    border-radius: 0 !important;
+    min-height: 44px;
+  }
+
+  .theme-mission .swal2-confirm {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    background: #0E7490;
+    color: #FFFFFF;
+    border: 2px solid #0E7490;
+  }
+
+  .dark.theme-mission .swal2-confirm,
+  .dark .theme-mission .swal2-confirm {
+    background: #22D3EE;
+    color: #04202E;
+    border-color: #22D3EE;
+  }
+
+  .theme-mission .swal2-cancel,
+  .theme-mission .swal2-deny {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: transparent;
+    color: var(--color-brand-ink);
+    border: 1px solid var(--mc-line-strong);
+  }
+
+  .theme-mission .swal2-container.swal2-backdrop-show {
+    background-color: rgba(5, 11, 20, 0.65) !important;
+  }
+
+  .theme-mission #sidebarOverlay {
+    background: rgba(5, 11, 20, 0.65);
+    backdrop-filter: none;
+  }
+
+  /* Layar kunci PIN = panel "LOGIN KONSOL" (alur PIN tidak berubah;
+    bukan layar pembuka — tidak ada animasi menyala dari garis). */
+  .theme-mission #mkPinLockOverlay {
+    background-color: var(--mk-surface-canvas);
+    background-image: linear-gradient(rgba(103, 232, 249, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(103, 232, 249, 0.07) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+
+  .theme-mission #mkPinLockOverlay > div:first-child {
+    border-radius: 0;
+    border: 2px solid var(--mc-cyan);
+  }
+
+  .theme-mission #mkPinLockOverlay p.font-extrabold {
+    font-family: 'Orbitron', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--mc-ink);
+  }
+
+  .theme-mission #mkPinLockOverlay p.text-xs {
+    color: var(--mc-ink-2);
+  }
+
+  /* ================= TEMA MISSION — CHIP / TOAST / COMMAND PALETTE ================= */
+  .theme-mission #navUpdatesVersion {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 0;
+    border: 1px solid currentColor;
+    background: var(--mc-chip-cyan-bg);
+    color: var(--mc-chip-cyan-fg);
+  }
+
+  .theme-mission .mk-toast {
+    background: var(--mk-surface-elevated);
+    color: var(--mc-ink);
+    border: 1px solid var(--mc-line-strong);
+    border-left: 4px solid var(--mc-cyan);
+    border-radius: 0;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 13px;
+  }
+
+  .theme-mission #mkCommandPalette {
+    background: rgba(5, 11, 20, 0.65);
+    backdrop-filter: none;
+  }
+
+  .theme-mission #mkCommandPalette > div {
+    border-radius: 0;
+    border: 2px solid var(--mc-line-strong);
+    background: var(--mk-surface-elevated);
+  }
+
+  .theme-mission #mkCmdInput {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 14px;
+    min-height: 44px;
+  }
+
+  .theme-mission #mkCmdList [data-cmd-idx] {
+    min-height: 44px;
+    border-radius: 0;
+    border-left: 3px solid transparent;
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-weight: 500;
+  }
+
+  .theme-mission #mkCmdList [data-cmd-idx][aria-selected="true"] {
+    background: var(--color-brand-light);
+    border-left: 3px solid var(--mc-cyan);
+  }
+
+  .theme-mission #mkCmdList [data-cmd-idx] kbd,
+  .theme-mission #mkCommandPalette kbd {
+    font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    border-radius: 0;
+    border: 1px solid currentColor;
+    background: var(--mc-chip-cyan-bg);
+    color: var(--mc-chip-cyan-fg);
+  }
+
+  /* ================= TEMA MISSION — OVERRIDE SLATE (§4.3) =================
+    Terang: slate-500 (4,07:1 di kanvas) → slate-600 #475569 (6,49:1);
+    slate-400 (2,56:1 di kartu) → #4A5E75 (6,67:1). Gelap: slate-500
+    JUGA di-override (lihat D7 — 3,81:1 di kartu gelap); slate-400
+    gelap sudah lolos (D37 7,08:1) dan tidak di-override. */
+  html.theme-mission:not(.dark) .text-slate-500 {
+    color: #475569;
+  }
+
+  html.theme-mission:not(.dark) .text-slate-400 {
+    color: #4A5E75;
+  }
+
+  .dark.theme-mission .text-slate-500,
+  .dark .theme-mission .text-slate-500 {
+    color: #94A3B8;
+  }
+
+  /* ================= TEMA MISSION — ANIMASI (§6) =================
+    Hanya 2 animasi, keduanya lambat + dekoratif: LED status 2,4 dtk
+    (0,4 kilatan/detik — bukan strobo) dan sapuan radar 6 dtk.
+    Keyframes HANYA di dalam no-preference; blok reduce di bawah
+    mematikan SEMUA animasi/transisi tema ini. */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes mk-mc-led {
+      0% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.55;
+      }
+
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes mk-mc-radar {
+      from {
+        transform: rotate(0deg);
+      }
+
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .theme-mission #view-dashboard > div.brand-gradient::before {
+      animation: mk-mc-led 2.4s steps(2, end) infinite;
+    }
+
+    .theme-mission [data-theme-btn="theme-mission"] .theme-swatch::after {
+      animation: mk-mc-radar 6s linear infinite;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .theme-mission *,
+    .theme-mission *::before,
+    .theme-mission *::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 
   html,

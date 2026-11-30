@@ -92,7 +92,11 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // + OFL-VT323.txt di web/pixel/ → dist/vendor/pixel/) → 88:
   // 6 shell + 24 vendor + 58 app. Delta terverifikasi dari build
   // (node build.mjs: 88 entri, 5 entri vendor/pixel, missing: []).
-  assert.equal(inv.entries.length, 88, `precache harus 88 entri (main v3.20.26: 6 shell + 22 vendor + 58 app; + Pixel v2 vt323 woff2 + OFL-VT323.txt → 24 vendor), ketemu ${inv.entries.length}`);
+  // Tema Mission Control v3.20.33 +8 file vendor Mission (5 woff2
+  // Orbitron + JetBrains Mono + mission.css + OFL.txt +
+  // OFL-JetBrainsMono.txt di web/mission/ → dist/vendor/mission/)
+  // → 96: 6 shell + 32 vendor + 58 app.
+  assert.equal(inv.entries.length, 96, `precache harus 96 entri (main v3.20.26: 6 shell + 22 vendor + 58 app; + Pixel v2 vt323 woff2 + OFL-VT323.txt → 24 vendor; + Mission 5 woff2 + mission.css + 2 OFL → 32 vendor), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

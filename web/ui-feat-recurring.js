@@ -23,9 +23,29 @@
         ? 'border-amber-200 dark:border-amber-800/70 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300'
         : 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 mk-card-surface');
     const fmt = (n) => formatRupiah(n).replace(',00', '');
+    // Tema Mission Control (DESIGN-SPEC §3.3): fuel gauge 12 segmen
+    // memakai --mc-fuel (0–12) + [data-mc-runway] untuk warna isi.
+    // Nilai bulan + status diambil dari computeFinancialHealthRatios
+    // yang SUDAH ADA (dipakai halaman AI; ambang 3/6 bln sama dengan
+    // spec) — tanpa logika/ambang baru. Bila rasio tidak tersedia
+    // (atau gagal hitung), gauge kosong (fuel 0, status info) dan
+    // strip tetap tampil seperti biasa.
+    let mcFuel = 0;
+    let mcRunway = 'info';
+    try {
+      if (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.computeFinancialHealthRatios === 'function') {
+        const ratios = FinanceAnalysis.computeFinancialHealthRatios(DB, DB.currentPeriod, DB.payrollDay);
+        if (ratios && typeof ratios.emergencyRunwayMonths === 'number' && Number.isFinite(ratios.emergencyRunwayMonths)) {
+          mcFuel = Math.max(0, Math.min(12, Math.round(ratios.emergencyRunwayMonths)));
+        }
+        if (ratios && typeof ratios.runwayStatus === 'string' && ['info', 'excellent', 'good', 'warning'].includes(ratios.runwayStatus)) {
+          mcRunway = ratios.runwayStatus;
+        }
+      }
+    } catch (_) { /* gauge tetap kosong — strip tidak gagal */ }
     strip.classList.remove('hide');
     renderHtml(strip, `
-      <div class="rounded-2xl sm:rounded-3xl border ${toneCls} px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+      <div class="rounded-2xl sm:rounded-3xl border ${toneCls} px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" style="--mc-fuel: ${mcFuel}" data-mc-runway="${mcRunway}">
         <div class="flex items-center gap-2.5 min-w-0">
           <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
             <i class="ph ph-gauge text-lg" aria-hidden="true"></i>

@@ -177,6 +177,24 @@
     return true;
   }
 
+  // Tema Mission Control (DESIGN-SPEC §3.13): palet seri Chart.js
+  // diganti HANYA bila theme-mission aktif — tanpa mengubah data/seri.
+  // Mengembalikan null bila tema lain aktif (perilaku lama utuh).
+  function missionChartPalette() {
+    if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.classList || !document.documentElement.classList.contains('theme-mission')) return null;
+    const isDark = document.documentElement.classList.contains('dark');
+    return {
+      isDark,
+      income: isDark ? '#2DD4BF' : '#0F766E',
+      expense: isDark ? '#F87171' : '#B91C1C',
+      incomeFill: isDark ? 'rgba(45, 212, 191, 0.12)' : 'rgba(15, 118, 110, 0.12)',
+      expenseFill: isDark ? 'rgba(248, 113, 113, 0.12)' : 'rgba(185, 28, 28, 0.12)',
+      grid: isDark ? 'rgba(103,232,249,0.12)' : 'rgba(11,27,46,0.10)',
+      text: isDark ? '#8CA3C0' : '#4A5E75',
+      font: "'JetBrains Mono', ui-monospace, monospace"
+    };
+  }
+
   function renderCategoryDonutChart(theme) {
     const catCanvas = document.getElementById('budgetCategoryChart');
     const catEmpty = document.getElementById('budgetCategoryChartEmpty');
@@ -226,7 +244,7 @@
         ...(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? { animation: false } : {}),
         cutout: '62%',
         plugins: {
-          legend: { position: (typeof window !== 'undefined' && window.innerWidth < 640) ? 'bottom' : 'right', labels: { color: theme.textColor, boxWidth: 10, font: { family: 'Inter', size: 11 } } },
+          legend: { position: (typeof window !== 'undefined' && window.innerWidth < 640) ? 'bottom' : 'right', labels: { color: theme.textColor, boxWidth: 10, font: { family: theme.axisFont, size: 11 } } },
           tooltip: { callbacks: { label: (ctx) => ctx.label + ': ' + formatRupiah(ctx.parsed).replace(',00', '') } }
         }
       }
@@ -269,9 +287,9 @@
       data: {
         labels: series.map((s) => getMonthShort(Number(s.period.slice(5, 7)) - 1) + ' ' + s.period.slice(2, 4)),
         datasets: [
-          { label: 'Pemasukan', data: series.map((s) => s.incomeTotal), backgroundColor: '#10b981', borderRadius: 6 },
-          { label: 'Pengeluaran', data: series.map((s) => s.expenseTotal), backgroundColor: '#f43f5e', borderRadius: 6 },
-          { label: 'Budget', data: trend.map((m) => m.budgetTotal), backgroundColor: theme.brandHex + '66', borderColor: theme.brandHex, borderWidth: 1.5, borderRadius: 6 }
+          { label: 'Pemasukan', data: series.map((s) => s.incomeTotal), backgroundColor: theme.incomeHex, borderRadius: theme.barRadius },
+          { label: 'Pengeluaran', data: series.map((s) => s.expenseTotal), backgroundColor: theme.expenseHex, borderRadius: theme.barRadius },
+          { label: 'Budget', data: trend.map((m) => m.budgetTotal), backgroundColor: theme.brandHex + '66', borderColor: theme.brandHex, borderWidth: 1.5, borderRadius: theme.barRadius }
         ]
       },
       options: {
@@ -279,16 +297,16 @@
         maintainAspectRatio: false,
         ...(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? { animation: false } : {}),
         plugins: {
-          legend: { position: 'bottom', labels: { color: theme.textColor, boxWidth: 10, font: { family: 'Inter', size: 11 } } },
+          legend: { position: 'bottom', labels: { color: theme.textColor, boxWidth: 10, font: { family: theme.axisFont, size: 11 } } },
           tooltip: { callbacks: { label: (ctx) => ctx.dataset.label + ': ' + formatRupiah(ctx.parsed.y).replace(',00', '') } }
         },
         scales: {
-          x: { grid: { display: false }, ticks: { color: theme.textColor, font: { family: 'Inter', size: 10 } } },
+          x: { grid: { display: false }, ticks: { color: theme.textColor, font: { family: theme.axisFont, size: 10 } } },
           y: {
             grid: { color: theme.gridColor },
             ticks: {
               color: theme.textColor,
-              font: { family: 'Inter', size: 10 },
+              font: { family: theme.axisFont, size: 10 },
               callback: (val) => typeof formatShortIDR === 'function' ? formatShortIDR(val) : val
             }
           }
@@ -312,11 +330,16 @@
       return;
     }
     const isDark = document.documentElement.classList.contains('dark');
+    const mc = missionChartPalette();
     const theme = {
       isDark,
-      textColor: isDark ? '#cbd5e1' : '#475569',
-      gridColor: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)',
-      brandHex: getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() || '#4f46e5'
+      textColor: mc ? mc.text : (isDark ? '#cbd5e1' : '#475569'),
+      gridColor: mc ? mc.grid : (isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)'),
+      brandHex: getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() || '#4f46e5',
+      incomeHex: mc ? mc.income : '#10b981',
+      expenseHex: mc ? mc.expense : '#f43f5e',
+      axisFont: mc ? mc.font : 'Inter',
+      barRadius: mc ? 0 : 6
     };
     renderCategoryDonutChart(theme);
     renderCashflowBarChart(theme);
@@ -346,8 +369,11 @@
     }
 
     const isDark = document.documentElement.classList.contains('dark');
-    const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.24)';
-    const textColor = isDark ? '#94a3b8' : '#475569';
+    const mc = missionChartPalette();
+    const gridColor = mc ? mc.grid : (isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.24)');
+    const textColor = mc ? mc.text : (isDark ? '#94a3b8' : '#475569');
+    const axisFont = mc ? mc.font : 'Inter';
+    const areaFill = mc ? mc.incomeFill : 'rgba(16, 185, 129, 0.12)';
     const brandColor = (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#10b981';
 
     // Gelombang 6 (U20): ringkasan tren untuk screen reader, diperbarui tiap render.
@@ -367,7 +393,7 @@
           label: 'Kekayaan Bersih (Net Worth)',
           data: series.map((s) => s.estimatedNetWorth),
           borderColor: brandColor,
-          backgroundColor: 'rgba(16, 185, 129, 0.12)',
+          backgroundColor: areaFill,
           borderWidth: 2.5,
           tension: 0.35,
           fill: true,
@@ -395,12 +421,12 @@
           }
         },
         scales: {
-          x: { grid: { display: false }, ticks: { color: textColor, font: { size: 11, weight: '600' } } },
+          x: { grid: { display: false }, ticks: { color: textColor, font: { family: axisFont, size: 11, weight: '600' } } },
           y: {
             grid: { color: gridColor },
             ticks: {
               color: textColor,
-              font: { size: 10 },
+              font: { family: axisFont, size: 10 },
               callback: (val) => typeof formatShortIDR === 'function' ? formatShortIDR(val) : val
             }
           }
@@ -512,6 +538,7 @@
       dashTrendChartInstance = null;
     }
     dashTrendChartInstance = null;
+    const mc = missionChartPalette();
     const sparkCfg = {
       type: 'line',
       data: {
@@ -520,8 +547,8 @@
           {
             label: t('dash.pemasukan'),
             data: series.map((s) => s.incomeTotal),
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.08)',
+            borderColor: mc ? mc.income : '#10b981',
+            backgroundColor: mc ? mc.incomeFill : 'rgba(16, 185, 129, 0.08)',
             borderWidth: 2,
             tension: 0.35,
             fill: false,
@@ -531,8 +558,8 @@
           {
             label: t('dash.pengeluaran'),
             data: series.map((s) => s.expenseTotal),
-            borderColor: '#f43f5e',
-            backgroundColor: 'rgba(244, 63, 94, 0.08)',
+            borderColor: mc ? mc.expense : '#f43f5e',
+            backgroundColor: mc ? mc.expenseFill : 'rgba(244, 63, 94, 0.08)',
             borderWidth: 2,
             tension: 0.35,
             fill: false,

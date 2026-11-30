@@ -193,9 +193,12 @@ test('3.4f setiap tag resource eksternal yang tersisa membawa integrity + crosso
   // Tema Pixel: +1 jangkar fontsource Press Start 2P (SRI sha384 dari
   // bytes index.css @5.2.5 yang dipin; diganti build menjadi
   // ./vendor/pixel/pixel.css) — total 4.
+  // Tema Mission Control: +2 jangkar fontsource (Orbitron + JetBrains
+  // Mono @5.2.8; diganti build menjadi ./vendor/mission/mission.css,
+  // tag kedua dihapus — satu file lokal untuk kedua font) — total 6.
   const styles = fs.readFileSync(path.join(REPO_ROOT, 'src', 'styles.html'), 'utf8');
   const srcTags = [...styles.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com)[^"]*"[^>]*>/gi)];
-  assert.equal(srcTags.length, 4, `tag CDN SRI-eligible di src/styles.html harus 4 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel), ketemu ${srcTags.length}`);
+  assert.equal(srcTags.length, 6, `tag CDN SRI-eligible di src/styles.html harus 6 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel; +2 jangkar fontsource tema Mission), ketemu ${srcTags.length}`);
   for (const [tag] of srcTags) {
     assert.match(tag, /integrity="sha384-[^"]+"/, `tag CDN source tanpa SRI: ${tag}`);
     assert.match(tag, /crossorigin="anonymous"/, `tag CDN source tanpa crossorigin: ${tag}`);

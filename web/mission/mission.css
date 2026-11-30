@@ -1,0 +1,76 @@
+/* Tema Mission Control — Orbitron (https://fonts.google.com/specimen/Orbitron)
+   oleh The Orbitron Project Authors (Matt McInerney), dilisensikan di
+   bawah SIL Open Font License 1.1 (teks lisensi lengkap: OFL.txt di
+   folder ini; Reserved Font Name "Orbitron"). File woff2 subset latin
+   dari @fontsource/orbitron@5.2.8:
+   https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.2.8/files/orbitron-latin-700-normal.woff2
+   sha256: ee6acc5ad5349018f9ca71fab8118144160e110838931874150a1ac3f97db38d
+   https://cdn.jsdelivr.net/npm/@fontsource/orbitron@5.2.8/files/orbitron-latin-900-normal.woff2
+   sha256: ce87e6a1b1955bbc7b1d2d1c30fb5b53af5e34edb5b93a33e28068054892ef74
+   @font-face bersifat lazy: browser hanya mengunduh woff2 saat tema
+   Mission aktif DAN ada elemen yang memakai font ini — tidak ada
+   preload, jadi pengguna 6 tema lain tidak mengunduh apa pun. Subset
+   latin mencakup huruf Latin dasar + angka + tanda baca umum (termasuk
+   "−" U+2212, dipakai format Rupiah) — cukup untuk Bahasa Indonesia
+   (alfabet Latin standar). Orbitron HANYA untuk judul, label misi
+   pendek, angka hero, tombol kokpit, dan badge misi — badan teks
+   tetap Inter (Orbitron lebar, ~0,72em per glif kapital). */
+@font-face {
+  font-family: 'Orbitron';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./orbitron-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Orbitron';
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+  src: url('./orbitron-latin-900-normal.woff2') format('woff2');
+}
+
+/* Tema Mission Control — JetBrains Mono
+   (https://fonts.google.com/specimen/JetBrains+Mono), font monospace
+   oleh The JetBrains Mono Project Authors, dilisensikan di bawah SIL
+   Open Font License 1.1 (teks lisensi lengkap: OFL-JetBrainsMono.txt
+   di folder ini; Reserved Font Name "JetBrains Mono"). File woff2
+   subset latin dari @fontsource/jetbrains-mono@5.2.8:
+   https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-400-normal.woff2
+   sha256: 14425ba9c695763c1547f48a206b7aa60350a33ae23de09f0407877f3fcd89eb
+   https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-500-normal.woff2
+   sha256: cb182feeed4d798ff6961d3c79f7026279448fca0676438aaecb21f3fc39553a
+   https://cdn.jsdelivr.net/npm/@fontsource/jetbrains-mono@5.2.8/files/jetbrains-mono-latin-700-normal.woff2
+   sha256: d0d4e818808f2a0ba39b2b09d1989366f63494e295f003c7ef436697378507e8
+   unicode-range subset latin: U+0000-00FF, U+0131, U+0152-0153,
+   U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+   U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF,
+   U+FFFD — mencakup Bahasa Indonesia (alfabet Latin standar) + "Rp"
+   + "−" (U+2212). Dipakai sebagai font DATA tema Mission (semua
+   angka/nominal/teks data) — JetBrains Mono terbaca baik di 12px,
+   jadi tidak ada bump ukuran global seperti VT323 di tema Pixel.
+   Lazy seperti Orbitron: hanya diunduh saat tema Mission aktif. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./jetbrains-mono-latin-400-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./jetbrains-mono-latin-500-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./jetbrains-mono-latin-700-normal.woff2') format('woff2');
+}
