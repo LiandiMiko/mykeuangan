@@ -153,9 +153,14 @@ async function fetchInboxMsg(box, id) {
 
 // ---- Akun demo: mailbox mail.tm + signup Supabase + konfirmasi email ----
 // Batas proyek: rate_limit_email_sent = 2/jam (baca dari config auth).
-// Signup yang kena 429 diulang tiap 5 menit (maks 12x ≈ 60 menit) sampai
-// jendela rate-limit lewat. Bila PROBE_<X>_EMAIL/PASSWORD diisi, akun
-// yang sudah terkonfirmasi dipakai ulang (sign-in) tanpa email baru.
+// PELAJARAN 30 Nov 19:50 WIB: limiter `over_email_send_rate_limit`
+// bersifat PER-ALAMAT — retry signup dengan alamat yang sama TIDAK
+// PERNAH lolos (run 5: 16/16 percobaan 429 pada satu alamat), sementara
+// alamat segar langsung lolos (HTTP 200) di menit yang sama. Jadi setiap
+// percobaan signup memakai mailbox/alamat BARU; jeda 5 menit antar
+// percobaan menunggu jendela global (2 email/jam per proyek) bila itu
+// yang menahan. Bila PROBE_<X>_EMAIL/PASSWORD diisi, akun yang sudah
+// terkonfirmasi dipakai ulang (sign-in) tanpa email baru.
 async function signInExisting(label, email, password) {
   const si = await req('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } });
   if (si.status !== 200 || !si.json?.access_token) {
@@ -170,14 +175,15 @@ async function makeDemoAccount(label) {
   const reusePass = process.env[`PROBE_${label.toUpperCase()}_PASSWORD`] || '';
   if (reuseEmail && reusePass) return signInExisting(label, reuseEmail, reusePass);
   const password = randPass();
-  const box = await makeMailbox(label, password);
-  const email = box.email;
-
+  let box = null;
+  let email = '';
   let su = null;
   for (let attempt = 1; attempt <= 16; attempt++) {
+    box = await makeMailbox(label, password);
+    email = box.email;
     su = await req('/auth/v1/signup', { method: 'POST', body: { email, password } });
     if (su.status === 429) {
-      console.log(`  signup ${label}: kena rate-limit email (429) — tunggu 5 menit, coba ${attempt}/16`);
+      console.log(`  signup ${label}: kena rate-limit email (429) — alamat ${email} kena limiter, coba alamat baru 5 menit lagi, coba ${attempt}/16`);
       await sleep(300000);
       continue;
     }
