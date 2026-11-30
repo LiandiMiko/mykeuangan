@@ -3,7 +3,7 @@
 - **Tanggal:** 30 November 2026 (WIB)
 - **Versi:** v3.20.31 → v3.20.32
 - **Branch:** `feat/pixel-grafik-8bit` (worktree `~/workspace/mykeuangan-pixel-8bit`, basis `origin/main` `fad9c9c`)
-- **PR:** [#32](https://github.com/LiandiMiko/mykeuangan/pull/32) — *Tema Pixel: semua grafik jadi 8-bit (v3.20.32)*, commit `TBD`
+- **PR:** [#32](https://github.com/LiandiMiko/mykeuangan/pull/32) — *Tema Pixel: semua grafik jadi 8-bit (v3.20.32)*, commit `7c6ef66`
 - **Status:** SELESAI di branch; **JANGAN merge** — menunggu verifikasi mandiri + merge koordinator.
 - **Perintah:** Liandi, 30 Nov ~13:57 WIB: "di bagian yg tema pixel itu ya grafiknya ubah ke 8bit harus totalitas kalo bikin tema" + "semua lah harus sesuai".
 - **Koordinasi versi:** saat pengerjaan TIDAK ADA PR terbuka (cek `gh pr list --state open` 13:58 WIB dan diulang sebelum version bump — tetap kosong; Mission Control belum membuka PR), jadi v3.20.32 + audit-059 diambil paket ini. `origin/main` tetap `fad9c9c` (v3.20.31) selama pengerjaan.
