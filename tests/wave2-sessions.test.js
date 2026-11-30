@@ -374,7 +374,9 @@ test('Item terbuka (DITUTUP Gelombang 7a): reset password admin kini mencabut se
   // token yang sudah diterbitkan tetap valid sampai `exp` (±1 jam).
   assert.match(adminPasswordFn, /updateUserById\(userId, \{ password \}\)/);
   assert.doesNotMatch(adminPasswordFn, /admin\.signOut\(/);
-  assert.match(adminPasswordFn, /revokeUserSessions\(adminClient, userId\)/);
+  // Sprint 1 (migrasi 20261130120000): revoke meneruskan actor admin
+  // pemanggil — RPC kini memvalidasi actor adalah admin aktif.
+  assert.match(adminPasswordFn, /revokeUserSessions\(adminClient, userId, authData\.user\.id\)/);
   assert.match(adminPasswordFn, /admin_revoke_user_sessions/);
   const mig = fs.readFileSync('supabase/migrations/20261128120000_admin_revoke_user_sessions.sql', 'utf8');
   assert.match(mig, /delete from auth\.sessions where user_id = p_target_user_id;/);

@@ -304,11 +304,11 @@ test('§5 higiene migrasi hotfix: satu transaksi, idempotent, tidak menyentuh mi
   assert.match(sql, /raise exception 'hotfix-bug4: trigger trg_asset_value_history hilang'/);
   assert.match(sql, /raise exception 'hotfix-bug4: trigger trg_financial_goal_history hilang'/);
   // Nama berkas mengikuti urutan migrasi (tidak bertabrakan dengan
-  // yang ada di origin/main: terakhir 20261130180000 sejak Sprint 1
-  // item 6 — sebelumnya 20261130010000 sejak v3.20.31 cron-health
-  // admin; hotfix ini tetap file sebelum yang terakhir).
+  // yang ada di origin/main: terakhir 20261130200000 sejak Sprint 1
+  // integrasi (sebelumnya 20261130180000 sejak Sprint 1 item 6);
+  // hotfix ini tetap file sebelum yang terakhir).
   const files = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
-  assert.equal(files[files.length - 1], '20261130180000_sprint1_wallet_balance_checks.sql');
+  assert.equal(files[files.length - 1], '20261130200000_sprint1_security_definer_reapply.sql');
   assert.ok(files.includes('20261129030000_hotfix_history_triggers_delete.sql'));
   assert.ok(!files.includes('20261129030000_hotfix_history_triggers_delete.sql~'));
 });

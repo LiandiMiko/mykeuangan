@@ -93,10 +93,20 @@ async function invalidateBotTokenCache(supabaseUrl: string, uid: string): Promis
 // admin_log_action() dengan allowlist aksi. Bentuk panggilan edge
 // function menurut migrasi itu: adminClient (service_role) dengan actor
 // eksplisit (p_actor_user_id/p_actor_email) — JWT service_role tidak
-// membawa auth.uid(), jadi tanpa actor RPC menolak. Gagal audit di sini
-// best-effort (dicatat ke console) supaya aksi admin tidak gagal hanya
-// karena log — pengecualian: reset password di admin-password/index.ts
-// yang gagal auditnya dikembalikan 500.
+// membawa auth.uid(), jadi tanpa actor RPC menolak. Sprint 1 (migrasi
+// 20261130120000) menambahkan validasi actor di DALAM fungsi: actor
+// harus admin aktif di profiles, email diambil dari profiles.
+//
+// KEBIJAKAN KEGAGALAN AUDIT — DISATUKAN (Sprint 1 item 8): audit gagal
+// = respons 500, aksi dianggap GAGAL dari sisi API — sama seperti
+// admin-password. Sebelumnya fungsi ini best-effort (gagal audit hanya
+// console.error) sementara admin-password 500 — inkonsisten. Catatan
+// jujur: untuk set_user_role/set_user_status/unlink_telegram, mutasi
+// profil SUDAH ter-commit sebelum audit dipanggil, jadi 500 di sini
+// berarti "aksi jalan, audit gagal — admin wajib memeriksa dan
+// mencatat manual" (pesan respons menyatakan itu). Untuk delete_user,
+// audit dipanggil SEBELUM penghapusan, jadi 500 berarti akun belum
+// dihapus. Mengembalikan pesan error (string) atau null bila sukses.
 async function logAdminAction(
   adminClient: ReturnType<typeof createClient>,
   action: string,
@@ -105,7 +115,7 @@ async function logAdminAction(
   details: Record<string, unknown>,
   actorUserId: string,
   actorEmail: string,
-): Promise<void> {
+): Promise<string | null> {
   const { error } = await adminClient.rpc('admin_log_action', {
     p_action: action,
     p_target_user_id: targetUserId,
@@ -114,7 +124,11 @@ async function logAdminAction(
     p_actor_user_id: actorUserId,
     p_actor_email: actorEmail,
   });
-  if (error) console.error('admin-user-ops: audit log gagal', action, error.message);
+  if (error) {
+    console.error('admin-user-ops: audit log gagal', action, error.message);
+    return error.message || 'Pencatatan audit gagal.';
+  }
+  return null;
 }
 
 // --- Notifikasi pemilik akun via Telegram (Gelombang 3.3, S14) -------------
@@ -246,7 +260,7 @@ Deno.serve(async (req) => {
         ? `⚠️ <b>Role akun Anda diubah oleh admin.</b>\n\nRole baru: <b>${newValue}</b>\n\nBila ini bukan permintaan Anda, segera hubungi admin MyKeuGuech.`
         : `⚠️ <b>Status akun Anda diubah oleh admin.</b>\n\nStatus baru: <b>${newValue}</b>\n\nBila ini bukan permintaan Anda, segera hubungi admin MyKeuGuech.`,
     );
-    await logAdminAction(
+    const auditError = await logAdminAction(
       adminClient,
       isRoleChange ? `role_${newValue}` : `status_${newValue}`,
       userId,
@@ -257,6 +271,9 @@ Deno.serve(async (req) => {
       authData.user.id,
       requester.email || '',
     );
+    if (auditError) {
+      return jsonResponse(req, { error: 'Perubahan berhasil disimpan, tetapi pencatatan audit gagal. Hubungi admin — kejadian ini harus dicatat manual.' }, 500);
+    }
     return jsonResponse(req, { success: true });
   }
 
@@ -288,9 +305,12 @@ Deno.serve(async (req) => {
     // (pengguna masih bisa connect bot BARU; tanpa ini token lama yang
     // ter-cache akan dipakai untuk kiriman berikutnya).
     await invalidateBotTokenCache(supabaseUrl, userId);
-    await logAdminAction(adminClient, 'unlink_telegram', userId, target.email || '', {
+    const auditError = await logAdminAction(adminClient, 'unlink_telegram', userId, target.email || '', {
       chats_removed: (deletedChats || []).length, bots_removed: botRow ? 1 : 0,
     }, authData.user.id, requester.email || '');
+    if (auditError) {
+      return jsonResponse(req, { error: 'Tautan Telegram berhasil diputus, tetapi pencatatan audit gagal. Hubungi admin — kejadian ini harus dicatat manual.' }, 500);
+    }
     return jsonResponse(req, { success: true, unlinkedCount: (deletedChats || []).length });
   }
 
@@ -310,14 +330,19 @@ Deno.serve(async (req) => {
   // S14: beri tahu pemilik akun DAHULU — telegram_chats ikut terhapus
   // (ON DELETE CASCADE) begitu auth user dihapus, jadi setelah delete
   // tidak ada lagi jalur notifikasi. Lalu audit lewat RPC, baru hapus.
+  // Audit di sini dipanggil SEBELUM penghapusan: bila audit gagal,
+  // akun BELUM dihapus (kebijakan Sprint 1: audit gagal = 500).
   const notify = await notifyUserByTelegram(
     adminClient,
     userId,
     '🗑️ <b>Akun Anda telah dihapus oleh admin.</b>\n\nBila ini bukan permintaan Anda, segera hubungi admin MyKeuGuech.',
   );
-  await logAdminAction(adminClient, 'delete_user', userId, target.email || '', {
+  const auditError = await logAdminAction(adminClient, 'delete_user', userId, target.email || '', {
     target_role: target.role, telegram_notified: notify.notified, telegram_reason: notify.reason,
   }, authData.user.id, requester.email || '');
+  if (auditError) {
+    return jsonResponse(req, { error: 'Pencatatan audit gagal. Akun belum dihapus.' }, 500);
+  }
 
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
   if (deleteError) return jsonResponse(req, { error: deleteError.message || 'Gagal menghapus pengguna.' }, 500);
