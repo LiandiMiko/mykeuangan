@@ -160,6 +160,9 @@ async function notifyUserByTelegram(
 // DELETE FROM auth.sessions WHERE user_id = target — persis yang
 // dilakukan GoTrue sendiri saat /logout, sehingga refresh token
 // target tercabut dan ia harus login ulang.
+// Sprint 1 (migrasi 20261130120000): RPC itu kini wajib menerima
+// p_actor_user_id dan memvalidasi actor adalah admin aktif di
+// dalam fungsi — jadi teruskan id admin pemanggil di sini.
 // Fail-soft: bila RPC gagal, reset password TETAP berhasil,
 // tetapi kegagalan DICATAT (console + details audit + respons) —
 // tidak pernah diam-diam.
@@ -169,10 +172,12 @@ async function notifyUserByTelegram(
 async function revokeUserSessions(
   adminClient: ReturnType<typeof createClient>,
   userId: string,
+  actorUserId: string,
 ): Promise<{ revoked: number | null; error: string | null }> {
   try {
     const { data, error } = await adminClient.rpc('admin_revoke_user_sessions', {
       p_target_user_id: userId,
+      p_actor_user_id: actorUserId,
     });
     if (error) {
       console.error('admin-password: pencabutan sesi gagal', error.message);
@@ -271,7 +276,7 @@ Deno.serve(async (req) => {
   // boleh didahului sesi lama yang masih hidup (mis. perangkat
   // dicuri). Fail-soft: kegagalan pencabutan TIDAK membatalkan
   // reset password, tetapi WAJIB tercatat (lihat revokeUserSessions).
-  const revoke = await revokeUserSessions(adminClient, userId);
+  const revoke = await revokeUserSessions(adminClient, userId, authData.user.id);
 
   // S14: beri tahu pemilik akun lewat Telegram (best-effort), lalu catat
   // audit. Hasil notifikasi + pencabutan sesi dicatat di details audit.

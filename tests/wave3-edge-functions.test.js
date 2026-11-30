@@ -480,7 +480,9 @@ test('7a admin reset: sumber TIDAK memanggil admin.signOut (akan mencabut sesi a
   // admin pemanggil. Pencabutan HANYA lewat RPC di bawah.
   assert.doesNotMatch(adminPwTs, /admin\.signOut\(/);
   assert.match(adminPwTs, /admin_revoke_user_sessions/);
-  assert.match(adminPwTs, /revokeUserSessions\(adminClient, userId\)/);
+  // Sprint 1 (migrasi 20261130120000): revoke meneruskan actor admin
+  // pemanggil — RPC kini memvalidasi actor adalah admin aktif.
+  assert.match(adminPwTs, /revokeUserSessions\(adminClient, userId, authData\.user\.id\)/);
 });
 
 test('7a migrasi 20261128120000: RPC pencabut sesi — SECURITY DEFINER, hanya service_role, hanya auth.sessions', () => {
