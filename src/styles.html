@@ -1869,7 +1869,18 @@
      tests/ux-dashboard-forest.test.js). Alas gelap .mk-hero-strip
      dipertahankan sebagai pengaman tambahan. */
   .brand-gradient {
-    background: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-hover) 100%);
+    /* QA defect 1 (v3.20.34, bukti PDF dashboard-1919px-light):
+      gradien saja tanpa background-color — di live, permukaan
+      brand-gradient tampil transparan (hero putih di light, tombol
+      Catat Kilat putih, FAB putih) sehingga teks putih tak terbaca.
+      Alas warna solid SELALU mengecat walau gradien gagal; gradien
+      dipisah ke background-image supaya kegagalan gradien tidak
+      menghapus alas. Urutan alas: hex Forest (darurat bila var()
+      tak ter-resolve) lalu var tema. Kontras putih vs alas: terburuk
+      Pink 4,60:1, Forest 6,47:1 — semua ≥ AA 4,5:1. */
+    background-color: #176B4D;
+    background-color: var(--color-brand);
+    background-image: linear-gradient(135deg, var(--color-brand) 0%, var(--color-brand-hover) 100%);
   }
 
   /* FASE A1 (saran 1): lebar pemilih bulan header. Class Tailwind

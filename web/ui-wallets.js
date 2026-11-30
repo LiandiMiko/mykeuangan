@@ -119,7 +119,7 @@
         </button>
         ${isBank && !isPrimary ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])} aria-label="Jadikan ${safeName} dompet utama" title="Jadikan dompet utama (acuan Cashflow Runway)"
           class="min-h-11 px-2.5 rounded-full border border-brand/30 bg-brand/5 text-brand dark:text-brand-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors hover:bg-brand/10">
-          <i class="ph ph-star" aria-hidden="true"></i> ' + escapeHtmlJS(t('wallet.set_primary')) + '
+          <i class="ph ph-star" aria-hidden="true"></i> ${escapeHtmlJS(t('wallet.set_primary'))}
         </button>` : ''}
         <button type="button" ${mkActionAttrs('editWallet', [w.id])} aria-label="Edit dompet ${safeName}" title="Edit saldo"
           class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-brand dark:hover:text-brand-ink flex items-center justify-center shrink-0 transition-colors">
