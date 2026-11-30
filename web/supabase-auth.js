@@ -93,6 +93,22 @@
   const isAuthEn = () => localStorage.getItem('lang') === 'en';
   const authRedirectUrl = () => window.location.origin + window.location.pathname;
 
+  // Defect QA-3 (v3.20.34, 30 Nov 22:00 WIB): signUp TANPA emailRedirectTo
+  // membuat Supabase memakai Site URL dashboard sebagai redirect
+  // konfirmasi email. Begitu Site URL kehilangan subpath /mykeuangan/,
+  // pengguna baru yang mengklik link konfirmasi mendarat di GitHub 404
+  // (root liandimiko.github.io tidak punya index). resetPasswordForEmail
+  // dan Google OAuth sudah mengirim redirect eksplisit (authRedirectUrl);
+  // samakan signUp — tapi hanya bila aplikasi berjalan di bawah subpath
+  // (web PWA). Di origin root (aplikasi native Capacitor / dev lokal,
+  // pathname '/') biarkan default Site URL supaya tidak mengirim
+  // redirect_to yang tidak ada di allow list Supabase.
+  function signupEmailRedirectTo() {
+    const path = (typeof window !== 'undefined' && window.location && window.location.pathname) || '';
+    if (!path || path === '/') return '';
+    return authRedirectUrl();
+  }
+
   function readCachedProfile(userId) {
     try {
       const raw = localStorage.getItem(PROFILE_CACHE_KEY);
@@ -305,7 +321,15 @@
         authUi.focusAuthErrorField(el, 'mkPassConfirm', true);
         return;
       }
-      const { data, error } = await sb.auth.signUp({ email, password: pass });
+      // Defect QA-3: kirim redirect konfirmasi secara eksplisit (lihat
+      // signupEmailRedirectTo) — tanpa ini Supabase memakai Site URL
+      // dashboard dan pengguna baru bisa mendarat di GitHub 404.
+      const signupRedirectTo = signupEmailRedirectTo();
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password: pass,
+        ...(signupRedirectTo ? { options: { emailRedirectTo: signupRedirectTo } } : {})
+      });
       if (error) {
         errEl.textContent = toUserErrorMessage(error, en ? 'en' : 'id');
         authUi.focusAuthErrorField(el, 'mkEmail', false);
@@ -450,6 +474,7 @@
     checkActiveSession,
     readCachedProfile,
     saveCachedProfile,
+    signupEmailRedirectTo,
     PROFILE_CACHE_TTL_MS
   };
 
