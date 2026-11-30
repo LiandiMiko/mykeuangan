@@ -8,6 +8,175 @@
   let budgetCategoryChartInstance = null;
   let budgetCashflowChartInstance = null;
 
+  /* ============================================================
+     TEMA PIXEL 8-BIT — GRAFIK (v3.20.32)
+     Satu-satunya tempat yang tahu soal "grafik Pixel": kelima grafik
+     Chart.js (donat + bar di file ini, net worth + sparkline di file
+     ini, portfolio di ui-assets.js) memanggil pixelizeChartConfig()
+     tepat sebelum `new Chart`. Tema lain TIDAK tersentuh — bila class
+     theme-pixel tidak ada di <html>, fungsi mengembalikan false dan
+     config dibiarkan apa adanya (diuji isolasi di
+     tests/tema-pixel-grafik-8bit.test.js).
+
+     Aturan 8-bit (hanya presentasi — data, skala, dan logika tidak
+     berubah): garis stepped (tension 0, stepped true) tanpa bezier;
+     isi (fill) warna solid palet Game Boy 4-tingkat, TANPA gradien;
+     titik kotak (pointStyle 'rect'), bukan bulat; bar tanpa sudut
+     membulat (borderRadius 0) + border tinta tegas; grid garis
+     putus-putus (borderDash [2,2]); tooltip kotak keras (cornerRadius
+     0, border 2px, latar tinta solid); semua teks grafik memakai font
+     pixel yang sudah self-hosted — VT323 untuk tick/legenda/isi
+     tooltip, Press Start 2P untuk judul tooltip. Press Start 2P
+     sengaja TIDAK dipakai untuk tick/legenda: di ukuran ≤10px yang
+     muat di layar 360px ia tidak terbaca dan label terpotong;
+     VT323 14px adalah font pixel yang sama dengan yang dipakai
+     kalender tema Pixel (lihat styles.html).
+     ============================================================ */
+  var PIXEL_CHART_FONT_TICK = "'VT323', monospace";
+  var PIXEL_CHART_FONT_LEGEND = "'VT323', monospace";
+  var PIXEL_CHART_FONT_TOOLTIP_TITLE = "'Press Start 2P', monospace";
+  var PIXEL_CHART_FONT_TOOLTIP_BODY = "'VT323', monospace";
+
+  function isPixelTheme() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.classList.contains('theme-pixel');
+  }
+
+  /* Palet Game Boy 4-tingkat + pasangan teks/latar. Kontras teks
+     (dihitung ulang di tes, rumus WCAG yang sama dengan
+     tests/tema-pixel.test.js): tick/legenda terang #0f380f di atas
+     kartu #f6f8ea = 12,26:1; gelap #9bbc0f di atas #121a10 = 8,12:1;
+     tooltip #9bbc0f di atas #0f380f = 6,02:1 (terburuk, tetap ≥4,5:1).
+     Warna isi (fill) bukan teks — #8bac0f yang hanya 2,44:1 di atas
+     kartu terang tetap dipakai sebagai isi karena ia dibedakan lewat
+     border tinta + legenda, bukan lewat kontras teks. */
+  function pixelChartColors() {
+    var isDark = typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.classList.contains('dark');
+    if (isDark) {
+      return {
+        isDark: true,
+        ink: '#9bbc0f', paper: '#121a10',
+        brand: '#9bbc0f', mid: '#8bac0f', deep: '#4a7c0f', darkest: '#306230',
+        grid: 'rgba(155, 188, 15, 0.28)',
+        tooltipBg: '#0f380f', tooltipText: '#9bbc0f',
+        fillSoft: '#9bbc0f2e',
+        palette: ['#9bbc0f', '#8bac0f', '#4a7c0f', '#306230']
+      };
+    }
+    return {
+      isDark: false,
+      ink: '#0f380f', paper: '#f6f8ea',
+      brand: '#306230', mid: '#8bac0f', deep: '#0f380f', darkest: '#0f380f',
+      /* Terang: deep = darkest = #0f380f — pengeluaran selalu tingkat
+        paling gelap, dibedakan dari brand #306230 (pemasukan/total). */
+      grid: 'rgba(15, 56, 15, 0.28)',
+      tooltipBg: '#0f380f', tooltipText: '#9bbc0f',
+      fillSoft: '#8bac0f33',
+      palette: ['#0f380f', '#306230', '#8bac0f', '#9bbc0f']
+    };
+  }
+
+  /* Terapkan gaya 8-bit ke satu config Chart.js. `kind` menentukan
+     pemetaan warna dataset: 'doughnut' | 'bar' | 'line-networth' |
+     'line-portfolio' | 'line-sparkline'. Mengembalikan true bila
+     diterapkan, false bila tema Pixel tidak aktif (config utuh). */
+  function pixelizeChartConfig(config, kind) {
+    if (!isPixelTheme() || !config || typeof config !== 'object') return false;
+    var c = pixelChartColors();
+    var opts = config.options || (config.options = {});
+    var datasets = (config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
+
+    /* Legenda + tooltip + skala: sama untuk semua grafik. */
+    var plugins = opts.plugins || (opts.plugins = {});
+    if (plugins.legend && plugins.legend.display !== false) {
+      var labels = plugins.legend.labels || (plugins.legend.labels = {});
+      labels.color = c.ink;
+      labels.font = { family: PIXEL_CHART_FONT_LEGEND, size: 14 };
+      labels.boxWidth = 12;
+      labels.usePointStyle = true;
+      labels.pointStyle = 'rect';
+    }
+    var tip = plugins.tooltip || (plugins.tooltip = {});
+    tip.backgroundColor = c.tooltipBg;
+    tip.titleColor = c.tooltipText;
+    tip.bodyColor = c.tooltipText;
+    tip.footerColor = c.tooltipText;
+    tip.borderColor = c.tooltipText;
+    tip.borderWidth = 2;
+    tip.cornerRadius = 0;
+    tip.padding = 10;
+    tip.boxPadding = 4;
+    tip.titleFont = { family: PIXEL_CHART_FONT_TOOLTIP_TITLE, size: 8 };
+    tip.bodyFont = { family: PIXEL_CHART_FONT_TOOLTIP_BODY, size: 15 };
+    tip.footerFont = { family: PIXEL_CHART_FONT_TOOLTIP_BODY, size: 15 };
+    if (opts.scales && typeof opts.scales === 'object') {
+      Object.keys(opts.scales).forEach(function (key) {
+        var scale = opts.scales[key];
+        if (!scale || typeof scale !== 'object') return;
+        var ticks = scale.ticks || (scale.ticks = {});
+        ticks.color = c.ink;
+        ticks.font = { family: PIXEL_CHART_FONT_TICK, size: 14 };
+        if (scale.grid && typeof scale.grid === 'object' && scale.grid.display !== false) {
+          scale.grid.color = c.grid;
+          scale.grid.borderDash = [2, 2];
+        }
+      });
+    }
+
+    /* Dataset per jenis grafik. */
+    if (kind === 'doughnut') {
+      datasets.forEach(function (ds) {
+        ds.backgroundColor = (Array.isArray(ds.data) ? ds.data : []).map(function (_, i) {
+          return c.palette[i % c.palette.length];
+        });
+        ds.borderColor = c.paper;
+        ds.borderWidth = 3;
+        ds.borderRadius = 0;
+      });
+    } else if (kind === 'bar') {
+      /* Urutan tetap: income, expense, budget (label asli dataset). */
+      var barColors = [c.brand, c.darkest, c.mid];
+      datasets.forEach(function (ds, i) {
+        ds.backgroundColor = barColors[i % barColors.length];
+        ds.borderColor = c.ink;
+        ds.borderWidth = 2;
+        ds.borderRadius = 0;
+        ds.borderSkipped = false;
+      });
+    } else if (kind === 'line-networth' || kind === 'line-portfolio' || kind === 'line-sparkline') {
+      var lineColors = kind === 'line-sparkline'
+        ? [c.brand, c.deep]
+        : [c.brand, c.mid, c.deep];
+      datasets.forEach(function (ds, i) {
+        ds.borderColor = lineColors[i % lineColors.length];
+        ds.tension = 0;
+        ds.stepped = true;
+        ds.borderJoinStyle = 'miter';
+        ds.borderCapStyle = 'butt';
+        ds.pointStyle = 'rect';
+        ds.pointBorderWidth = 2;
+        if (kind === 'line-sparkline') {
+          ds.pointRadius = 0;
+          ds.pointHoverRadius = 5;
+        } else {
+          ds.pointRadius = 4;
+          ds.pointHoverRadius = 6;
+          ds.pointBackgroundColor = lineColors[i % lineColors.length];
+          ds.pointBorderColor = c.paper;
+        }
+        if (i > 0) ds.borderDash = [4, 4];
+        if (kind === 'line-networth' || (kind === 'line-portfolio' && i === 0)) {
+          ds.fill = true;
+          ds.backgroundColor = c.fillSoft;
+        } else if (kind === 'line-portfolio') {
+          ds.backgroundColor = 'transparent';
+        }
+      });
+    }
+    return true;
+  }
+
   function renderCategoryDonutChart(theme) {
     const catCanvas = document.getElementById('budgetCategoryChart');
     const catEmpty = document.getElementById('budgetCategoryChartEmpty');
@@ -40,7 +209,7 @@
       top[0].category + ', ' + formatRupiah(top[0].actual).replace(',00', '') +
       ' (' + topShare + '% dari total pengeluaran).');
     const palette = [theme.brandHex, '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6', '#64748b'];
-    budgetCategoryChartInstance = new Chart(catCanvas.getContext('2d'), {
+    const donutCfg = {
       type: 'doughnut',
       data: {
         labels: top.map((r) => r.category),
@@ -61,7 +230,9 @@
           tooltip: { callbacks: { label: (ctx) => ctx.label + ': ' + formatRupiah(ctx.parsed).replace(',00', '') } }
         }
       }
-    });
+    };
+    pixelizeChartConfig(donutCfg, 'doughnut');
+    budgetCategoryChartInstance = new Chart(catCanvas.getContext('2d'), donutCfg);
   }
 
   function renderCashflowBarChart(theme) {
@@ -93,7 +264,7 @@
 
     cfCanvas.style.display = 'block';
     if (cfEmpty) cfEmpty.classList.add('hidden');
-    budgetCashflowChartInstance = new Chart(cfCanvas.getContext('2d'), {
+    const cashflowCfg = {
       type: 'bar',
       data: {
         labels: series.map((s) => getMonthShort(Number(s.period.slice(5, 7)) - 1) + ' ' + s.period.slice(2, 4)),
@@ -123,7 +294,9 @@
           }
         }
       }
-    });
+    };
+    pixelizeChartConfig(cashflowCfg, 'bar');
+    budgetCashflowChartInstance = new Chart(cfCanvas.getContext('2d'), cashflowCfg);
   }
 
   // Gelombang 7d (P2): Chart.js dimuat malas — bila belum ada, picu
@@ -186,7 +359,7 @@
       formatRupiah(firstNW).replace(',00', '') + ' menjadi ' + formatRupiah(lastNW).replace(',00', '') +
       ', ' + dirNW + ' ' + Math.abs(pctNW) + '%.');
 
-    root._netWorthChartInstance = new Chart(canvas.getContext('2d'), {
+    const netWorthCfg = {
       type: 'line',
       data: {
         labels: series.map((s) => s.period),
@@ -233,7 +406,9 @@
           }
         }
       }
-    });
+    };
+    pixelizeChartConfig(netWorthCfg, 'line-networth');
+    root._netWorthChartInstance = new Chart(canvas.getContext('2d'), netWorthCfg);
   }
 
   // ============================================================
@@ -336,7 +511,8 @@
       dashTrendChartInstance.destroy();
       dashTrendChartInstance = null;
     }
-    dashTrendChartInstance = new Chart(canvas.getContext('2d'), {
+    dashTrendChartInstance = null;
+    const sparkCfg = {
       type: 'line',
       data: {
         labels: series.map((s) => getMonthShort(Number(s.period.slice(5, 7)) - 1) + ' ' + s.period.slice(2, 4)),
@@ -383,10 +559,12 @@
         },
         interaction: { intersect: false, mode: 'index' }
       }
-    });
+    };
+    pixelizeChartConfig(sparkCfg, 'line-sparkline');
+    dashTrendChartInstance = new Chart(canvas.getContext('2d'), sparkCfg);
     // Ringkasan untuk screen reader (pola U20 yang sama).
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, isPixelTheme, pixelChartColors, pixelizeChartConfig });
 })(typeof window !== 'undefined' ? window : globalThis);

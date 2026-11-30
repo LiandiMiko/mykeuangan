@@ -158,14 +158,31 @@
       : score === 2 ? 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
         : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300';
 
+    /* Tema Pixel 8-bit (v3.20.32): segmen alokasi memakai palet Game Boy
+      (helper terpusat di ui-feat-charts.js) — hanya presentasi, data,
+      urutan, dan persentase tidak berubah. Pemetaan per kunci (bukan
+      per indeks hasil filter) supaya warna segmen di bar dan di legenda
+      selalu sama walau segmen bernilai 0 disaring dari bar. Dijaga
+      typeof karena render ini bisa jalan sebelum modul grafik termuat. */
+    const pxAllocIdx = { cash: 0, emas: 1, crypto: 2, usd: 3, other: 0 };
+    let pxAllocPalette = null;
+    if (typeof root.pixelChartColors === 'function' &&
+        typeof document !== 'undefined' && document.documentElement &&
+        document.documentElement.classList.contains('theme-pixel')) {
+      pxAllocPalette = root.pixelChartColors().palette;
+    }
+    const allocColor = (s) => pxAllocPalette
+      ? pxAllocPalette[(pxAllocIdx[s.key] || 0) % pxAllocPalette.length]
+      : s.color;
+
     const barsHtml = alloc.segments.filter((s) => s.amount > 0)
-      .map((s) => `<div style="width:${Math.max(2, s.sharePct)}%;background-color:${s.color};" title="${escapeHtmlJS(s.label)}: ${s.sharePct}%" class="h-full transition-[width] duration-200"></div>`)
+      .map((s) => `<div style="width:${Math.max(2, s.sharePct)}%;background-color:${allocColor(s)};" title="${escapeHtmlJS(s.label)}: ${s.sharePct}%" class="h-full transition-[width] duration-200"></div>`)
       .join('');
     const legendHtml = alloc.segments.map((s) => `
       <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-3 min-w-0">
         <div class="flex items-center justify-between gap-1.5 mb-1">
           <span class="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300 truncate" title="${escapeHtmlJS(s.label)}">
-            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${s.color};"></span>
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${allocColor(s)};"></span>
             <span class="truncate" title="${escapeHtmlJS(s.label)}">${escapeHtmlJS(s.label)}</span>
           </span>
           <span class="text-xs font-black tabular-nums text-slate-800 dark:text-white shrink-0">${s.sharePct}%</span>
