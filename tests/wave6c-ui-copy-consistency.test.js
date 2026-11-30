@@ -145,7 +145,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 580, 'kamus ID harus 580 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.* + 5 kunci v3.20.30: 3 pin.* + 2 widget.* + 21 kunci v3.20.31: adm.cron_* + 13 kunci v3.20.32: 3 theme.mission* + 9 dash.mission_status/fuel_title/orbit_title/launch_title/t_minus/t_today/t_overdue/orbit_used/over_budget + 1 pin.console_title)');
+  assert.equal(idKeys.length, 580, 'kamus ID harus 580 kunci (513 Update Besar Paket Aman + 6 kunci FASE A1 + 22 kunci Fase A2 dashboard: 3 dash.recent_* + 10 dash.trend_* + 4 dash.budget_* + 5 start.* + 5 kunci v3.20.30: 3 pin.* + 2 widget.* + 21 kunci v3.20.31: adm.cron_* + 13 kunci v3.20.33: 3 theme.mission* + 9 dash.mission_status/fuel_title/orbit_title/launch_title/t_minus/t_today/t_overdue/orbit_used/over_budget + 1 pin.console_title)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -186,7 +186,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
     'adm.cron_load_failed', 'adm.cron_never_detail', 'adm.cron_minutes_ago',
     'adm.cron_hours_ago', 'adm.cron_days_ago', 'adm.cron_seconds',
     'adm.cron_minutes', 'adm.cron_hours',
-    // Kunci baru v3.20.32 (tema Mission Control: label tema + status
+    // Kunci baru v3.20.33 (tema Mission Control: label tema + status
     // kokpit + judul panel + countdown + judul PIN konsol).
     'theme.mission', 'theme.mission_label', 'theme.mission_title',
     'dash.mission_status', 'dash.fuel_title', 'dash.orbit_title',
@@ -509,12 +509,12 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   const keys = Object.keys(i18n.id);
   const countPrefix = (p) => keys.filter((k) => k.startsWith(p)).length;
   // v3.20.30 (B1): grup pin.* 44 -> 47 (3 kunci baru ikatan sesi-PIN).
-  // v3.20.32 (tema Mission): pin.* 47 -> 48 (pin.console_title).
+  // v3.20.33 (tema Mission): pin.* 47 -> 48 (pin.console_title).
   assert.equal(countPrefix('pin.'), 48, 'grup pin.* harus 48 kunci baru');
   assert.equal(countPrefix('akun.'), 34, 'grup akun.* harus 34 kunci baru');
   assert.equal(countPrefix('pwa.'), 4, 'grup pwa.* harus 4 kunci baru');
   assert.equal(countPrefix('quick.'), 10, 'grup quick.* harus 3 lama + 7 baru');
-  // v3.20.32 (tema Mission): grup baru theme.* 3 kunci + dash.* 63 -> 72
+  // v3.20.33 (tema Mission): grup baru theme.* 3 kunci + dash.* 63 -> 72
   // (9 kunci kokpit: mission_status, fuel_title, orbit_title,
   // launch_title, t_minus, t_today, t_overdue, orbit_used, over_budget).
   assert.equal(countPrefix('theme.'), 3, 'grup theme.* harus 3 kunci baru');
@@ -538,7 +538,7 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   assert.equal(render(i18n.en, 'pin.wrong_left', 3), 'Incorrect current PIN (3 attempts left).');
   assert.equal(render(i18n.id, 'pin.attempts_left', 2), 'Sisa 2 percobaan.');
   assert.equal(render(i18n.en, 'pin.attempts_left', 2), '2 attempts left.');
-  // v3.20.32 (tema Mission): placeholder {n} di countdown tagihan.
+  // v3.20.33 (tema Mission): placeholder {n} di countdown tagihan.
   assert.equal(render(i18n.id, 'dash.t_minus', 3), 'T-3');
   assert.equal(render(i18n.en, 'dash.t_minus', 3), 'T-3');
   assert.equal(render(i18n.id, 'dash.t_overdue', 2), 'LEWAT 2 HARI');

@@ -92,7 +92,7 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // + OFL-VT323.txt di web/pixel/ → dist/vendor/pixel/) → 88:
   // 6 shell + 24 vendor + 58 app. Delta terverifikasi dari build
   // (node build.mjs: 88 entri, 5 entri vendor/pixel, missing: []).
-  // Tema Mission Control v3.20.32 +8 file vendor Mission (5 woff2
+  // Tema Mission Control v3.20.33 +8 file vendor Mission (5 woff2
   // Orbitron + JetBrains Mono + mission.css + OFL.txt +
   // OFL-JetBrainsMono.txt di web/mission/ → dist/vendor/mission/)
   // → 96: 6 shell + 32 vendor + 58 app.
