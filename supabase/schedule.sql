@@ -117,8 +117,14 @@ $$);
 -- (permukaan deploy paling berat untuk satu DELETE), menumpang ke job
 -- telegram-bot (kepemilikan salah; gagalnya job itu diam-diam melewatkan
 -- purge). Dijaga where exists seperti semua unschedule lain (PR #12).
+-- v3.20.31 (cron-health admin): badan job memanggil wrapper
+-- `run_webauthn_purge_logged()` (migrasi 20261130010000) — purge yang
+-- sama, dibungkus pencatatan ke cron_job_runs (running/ok/error) supaya
+-- panel admin bisa menampilkan statusnya. Nama + jadwal TIDAK berubah.
+-- Sampai perubahan ini diterapkan di SQL Editor, job lama tetap jalan
+-- tanpa menulis log (webauthn-purge tampil "Belum pernah jalan" di panel).
 select cron.schedule('mk-webauthn-purge', '0 20 * * *', $$
-  select public.purge_expired_webauthn_challenges();
+  select public.run_webauthn_purge_logged();
 $$);
 
 -- Cek jadwal:      select jobid, jobname, schedule from cron.job;

@@ -110,6 +110,33 @@
     }));
   }
 
+  // Admin — status kesehatan 6 job cron terjadwal (v3.20.31).
+  // Sumber TUNGGAL: RPC get_cron_job_health (migrasi
+  // 20261130010000) — satu baris per job + run terbaru; job yang
+  // belum pernah jalan tetap muncul dengan last_status null
+  // ("Belum pernah jalan"). Gagal RPC di sini DITELAN oleh
+  // loadCronHealth di ui-admin.js (fail-soft): panel pengguna tetap
+  // jalan, hanya bagian cron yang menampilkan pesan gagal kecil.
+  // Gate sesungguhnya server-side (RPC memeriksa is_admin()).
+  async function api_getCronHealth() {
+    if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
+    const { data, error } = await sb.rpc('get_cron_job_health');
+    if (error) {
+      throw new Error('Gagal memuat status cron (get_cron_job_health): ' + (error.message || String(error)));
+    }
+    const rows = Array.isArray(data) ? data : (data ? [data] : []);
+    // Baris RPC dipertahankan apa adanya (jangan ubah nama field).
+    return rows.map((r) => ({
+      seq: (r.seq === null || r.seq === undefined) ? null : Number(r.seq),
+      job: r.job,
+      schedule_wib: r.schedule_wib,
+      last_started_at: r.last_started_at,
+      last_finished_at: r.last_finished_at,
+      last_status: r.last_status,
+      last_error: r.last_error
+    }));
+  }
+
   async function api_markAdminNotificationRead(notificationId) {
     if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
     const { error } = await sb.rpc('mark_admin_notification_read', { p_notification_id: notificationId });
@@ -126,6 +153,10 @@
 
     async api_getAdminNotifications() {
       return api_getAdminNotifications();
+    },
+
+    async api_getCronHealth() {
+      return api_getCronHealth();
     },
 
     async api_markAdminNotificationRead(notificationId) {

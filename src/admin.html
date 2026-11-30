@@ -60,6 +60,20 @@
     </div>
   </div>
 
+  <!-- KESEHATAN CRON (v3.20.31) — status 6 job terjadwal + peringatan -->
+  <section class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden" aria-labelledby="adm-cron-title">
+    <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h3 id="adm-cron-title" class="text-base font-bold text-slate-800 dark:text-white" data-i18n="adm.cron_title">Kesehatan Cron</h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="adm.cron_subtitle">Status 6 job terjadwal — terakhir jalan, peringatan bila macet atau tidak pernah jalan.</p>
+      </div>
+      <span id="adm-cron-health-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold tabular-nums shrink-0">0</span>
+    </div>
+    <div id="adm-cron-health-list" class="px-4 sm:px-5 py-3">
+      <p class="text-xs text-slate-500 dark:text-slate-400 py-3" data-i18n="adm.cron_loading">Memuat status cron...</p>
+    </div>
+  </section>
+
   <!-- TABLE DAFTAR PENGGUNA -->
   <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
     <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">

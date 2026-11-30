@@ -112,6 +112,188 @@
     return html;
   }
 
+  // --- Kesehatan cron (v3.20.31) ------------------------------------
+  // Kontrak RPC get_cron_job_health (migrasi 20261130010000): satu
+  // baris per 6 job terjadwal + run terbaru; job yang belum pernah
+  // jalan punya last_status null ("Belum pernah jalan"). refresh_prices
+  // SENGAJA tidak ditampilkan (aksi manual pengguna, bukan job).
+  // Ambang peringatan: 25 jam untuk job harian, 8 hari untuk weekly,
+  // run 'running' > 30 menit diduga macet. Semua hitung umur memakai
+  // epoch ms (bukan potongan tanggal) supaya benar di WIB maupun UTC.
+  const CRON_HEALTH_WARN_AFTER_MS = 25 * 60 * 60 * 1000;
+  const CRON_HEALTH_WEEKLY_WARN_AFTER_MS = 8 * 24 * 60 * 60 * 1000;
+  const CRON_HEALTH_STUCK_AFTER_MS = 30 * 60 * 1000;
+
+  function cronJobWarnThresholdMs(jobName) {
+    return jobName === 'weekly' ? CRON_HEALTH_WEEKLY_WARN_AFTER_MS : CRON_HEALTH_WARN_AFTER_MS;
+  }
+
+  // { state: 'ok'|'warn'|'never'|'running',
+  //   reason: null|'stale'|'error'|'stuck'|'unknown' }
+  function classifyCronJobHealth(job, now) {
+    const ref = adminRefDate(now);
+    const status = job && job.last_status;
+    if (!status) return { state: 'never', reason: null };
+    if (status === 'running') {
+      const started = job.last_started_at ? new Date(job.last_started_at) : null;
+      if (started && !Number.isNaN(started.getTime())
+        && ref.getTime() - started.getTime() > CRON_HEALTH_STUCK_AFTER_MS) {
+        return { state: 'warn', reason: 'stuck' };
+      }
+      return { state: 'running', reason: null };
+    }
+    if (status === 'error') return { state: 'warn', reason: 'error' };
+    if (status === 'ok') {
+      const finishedAt = job.last_finished_at || job.last_started_at;
+      const finished = finishedAt ? new Date(finishedAt) : null;
+      const ageMs = (finished && !Number.isNaN(finished.getTime()))
+        ? ref.getTime() - finished.getTime()
+        : Infinity;
+      if (ageMs > cronJobWarnThresholdMs(job && job.job)) return { state: 'warn', reason: 'stale' };
+      return { state: 'ok', reason: null };
+    }
+    return { state: 'warn', reason: 'unknown' };
+  }
+
+  // "30 Nov 02.00" — selalu WIB (Asia/Jakarta), apa pun zona waktu
+  // perangkat admin. Dibangun dari formatToParts supaya urutan
+  // komponen deterministik (bukan hasil locale penuh).
+  function formatCronTimeWIB(ts) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return String(ts).slice(0, 16).replace('T', ' ');
+    const parts = new Intl.DateTimeFormat('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(d);
+    const get = (type) => {
+      const p = parts.find((x) => x.type === type);
+      return p ? p.value : '';
+    };
+    return get('day') + ' ' + get('month') + ' ' + get('hour') + '.' + get('minute');
+  }
+
+  // "5 menit lalu" / "3 jam lalu" / "2 hari lalu" dari epoch.
+  function formatCronAge(ts, now) {
+    if (!ts) return '';
+    const d = new Date(ts);
+    if (Number.isNaN(d.getTime())) return '';
+    const diffMs = adminRefDate(now).getTime() - d.getTime();
+    if (diffMs < 60000) return admT('adm.just_now');
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 60) return mins + ' ' + admT('adm.cron_minutes_ago');
+    const hours = Math.floor(mins / 60);
+    if (hours < 48) return hours + ' ' + admT('adm.cron_hours_ago');
+    return Math.floor(hours / 24) + ' ' + admT('adm.cron_days_ago');
+  }
+
+  // Durasi run: "42 detik" / "3 menit" / "2 jam 5 menit".
+  function formatCronDuration(startedAt, finishedAt) {
+    if (!startedAt || !finishedAt) return '-';
+    const start = new Date(startedAt);
+    const finish = new Date(finishedAt);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(finish.getTime())) return '-';
+    const secs = Math.max(0, Math.floor((finish.getTime() - start.getTime()) / 1000));
+    if (secs < 60) return secs + ' ' + admT('adm.cron_seconds');
+    const mins = Math.floor(secs / 60);
+    if (mins < 60) return mins + ' ' + admT('adm.cron_minutes');
+    const hours = Math.floor(mins / 60);
+    const rest = mins % 60;
+    return rest === 0
+      ? hours + ' ' + admT('adm.cron_hours')
+      : hours + ' ' + admT('adm.cron_hours') + ' ' + rest + ' ' + admT('adm.cron_minutes');
+  }
+
+  function cronStatusLabel(c) {
+    if (c.state === 'ok') return admT('adm.cron_ok');
+    if (c.state === 'never') return admT('adm.cron_never');
+    if (c.state === 'running') return admT('adm.cron_running');
+    if (c.reason === 'stale') return admT('adm.cron_warn_stale');
+    if (c.reason === 'error') return admT('adm.cron_warn_error');
+    if (c.reason === 'stuck') return admT('adm.cron_stuck');
+    return admT('adm.cron_warn_error');
+  }
+
+  function cronStatusBadgeCls(c) {
+    if (c.state === 'ok') return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400';
+    if (c.state === 'never') return 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400';
+    if (c.state === 'running') return 'bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-400';
+    return 'bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400';
+  }
+
+  // Jumlah job bermasalah untuk badge ringkasan: 'warn' + 'never'.
+  // 'running' (baru jalan) dan 'ok' bukan masalah.
+  function countProblemCronJobs(rows, now) {
+    return (rows || []).filter((r) => {
+      const c = classifyCronJobHealth(r, now);
+      return c.state === 'warn' || c.state === 'never';
+    }).length;
+  }
+
+  // Tabel status cron — semua nilai server lewat escapeHtmlJS; semua
+  // label lewat admT(). Fungsi murni (tanpa DOM) supaya bisa diuji.
+  function buildCronHealthHtml(rows, now) {
+    const ref = adminRefDate(now);
+    if (!Array.isArray(rows) || !rows.length) {
+      return '<p class="text-xs text-slate-500 dark:text-slate-400 py-3">' + escapeHtmlJS(admT('adm.cron_never_detail')) + '</p>';
+    }
+    const body = rows.map((r) => {
+      const c = classifyCronJobHealth(r, ref);
+      const lastAt = r.last_finished_at || r.last_started_at;
+      let lastHtml;
+      if (c.state === 'never') {
+        lastHtml = '<p class="font-semibold text-slate-700 dark:text-slate-200">' + escapeHtmlJS(admT('adm.cron_never')) + '</p>'
+          + '<p class="text-xs text-slate-500 dark:text-slate-400">' + escapeHtmlJS(admT('adm.cron_never_detail')) + '</p>';
+      } else {
+        lastHtml = '<p class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">' + escapeHtmlJS(formatCronTimeWIB(lastAt) || '-') + '</p>'
+          + '<p class="text-xs text-slate-500 dark:text-slate-400">' + escapeHtmlJS(formatCronAge(lastAt, ref)) + '</p>';
+      }
+      let statusHtml = '<span class="px-2 py-0.5 rounded-md text-xs font-bold ' + cronStatusBadgeCls(c) + '">' + escapeHtmlJS(cronStatusLabel(c)) + '</span>';
+      if (c.state === 'warn' && c.reason === 'error' && r.last_error) {
+        statusHtml += '<p class="mt-1 text-xs text-rose-600 dark:text-rose-400 break-words">' + escapeHtmlJS(String(r.last_error).slice(0, 120)) + '</p>';
+      }
+      return '<tr class="border-b border-slate-100 dark:border-slate-800 last:border-b-0">'
+        + '<td class="px-4 py-3 font-bold text-slate-800 dark:text-white">' + escapeHtmlJS(r.job || '-') + '</td>'
+        + '<td class="px-4 py-3 text-slate-500 dark:text-slate-400">' + escapeHtmlJS(r.schedule_wib || '-') + '</td>'
+        + '<td class="px-4 py-3">' + lastHtml + '</td>'
+        + '<td class="px-4 py-3">' + statusHtml + '</td>'
+        + '<td class="px-4 py-3 text-slate-500 dark:text-slate-400 tabular-nums">' + escapeHtmlJS(formatCronDuration(r.last_started_at, r.last_finished_at)) + '</td>'
+        + '</tr>';
+    }).join('');
+    return '<div class="overflow-x-auto"><table class="w-full text-left border-collapse text-xs">'
+      + '<thead><tr class="bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-100 dark:border-slate-800">'
+      + '<th class="px-4 py-3">Job</th>'
+      + '<th class="px-4 py-3">' + escapeHtmlJS(admT('adm.cron_schedule')) + '</th>'
+      + '<th class="px-4 py-3">' + escapeHtmlJS(admT('adm.cron_last_run')) + '</th>'
+      + '<th class="px-4 py-3">' + escapeHtmlJS(admT('adm.cron_status')) + '</th>'
+      + '<th class="px-4 py-3">' + escapeHtmlJS(admT('adm.cron_duration')) + '</th>'
+      + '</tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">'
+      + body + '</tbody></table></div>';
+  }
+
+  // Fail-soft: gagal memuat cron JANGAN gagalkan panel pengguna —
+  // tampilkan pesan kecil di seksi cron saja.
+  async function loadCronHealth() {
+    const list = document.getElementById('adm-cron-health-list');
+    const badge = document.getElementById('adm-cron-health-badge');
+    try {
+      const rows = await callServer('api_getCronHealth');
+      const safeRows = Array.isArray(rows) ? rows : [];
+      if (list) renderHtml(list, buildCronHealthHtml(safeRows, new Date()));
+      const problems = countProblemCronJobs(safeRows, new Date());
+      if (badge) {
+        badge.textContent = String(problems);
+        badge.classList.toggle('hidden', problems === 0);
+      }
+      return true;
+    } catch (err) {
+      console.error('loadCronHealth error:', err);
+      if (list) renderHtml(list, '<p class="text-xs text-rose-600 dark:text-rose-400 py-3">' + escapeHtmlJS(admT('adm.cron_load_failed')) + '</p>');
+      if (badge) badge.classList.add('hidden');
+      return false;
+    }
+  }
+
   // Fungsi murni (tanpa DOM) supaya filter + pencarian bisa diuji:
   // filter 'active_activity'/'dormant' digabung dengan pencarian teks.
   function filterAdminUsers(users, search, filter) {
@@ -150,11 +332,15 @@
       renderAdminAuditLogs(data.auditLogs || []);
       renderAdminNotifications(data.notifications || [], data.notificationsError);
       filterAdminUsersTable();
+      // Cron-health ikut di-refresh (fail-soft: gagalnya tidak
+      // menggagalkan panel pengguna).
+      await loadCronHealth();
       return true;
     } catch (err) {
       console.error('loadAdminData error:', err);
       const errMsg = escapeHtmlJS(toUserErrorMessage(err));
       renderAdminNotifications([], true);
+      await loadCronHealth();
       if (tbody) {
         renderHtml(tbody, `
           <tr>
@@ -786,5 +972,19 @@
     adminNotificationDeletionDate,
     buildAdminNotificationHtml,
     renderAdminNotifications
+  };
+  // Helper kesehatan cron diekspos untuk tes (tests/cron-health-admin.test.js).
+  root.__mkFeat.cronHealth = {
+    CRON_HEALTH_WARN_AFTER_MS,
+    CRON_HEALTH_WEEKLY_WARN_AFTER_MS,
+    CRON_HEALTH_STUCK_AFTER_MS,
+    cronJobWarnThresholdMs,
+    classifyCronJobHealth,
+    formatCronTimeWIB,
+    formatCronAge,
+    formatCronDuration,
+    countProblemCronJobs,
+    buildCronHealthHtml,
+    loadCronHealth
   };
 })(typeof window !== 'undefined' ? window : globalThis);
