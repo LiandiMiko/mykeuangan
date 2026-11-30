@@ -48,6 +48,12 @@ const fs = require('node:fs');
 
 const MIG_DIR = 'supabase/migrations';
 const NEW_MIG = '20261129020000_hotfix_asset_on_conflict.sql';
+// Sprint 1 item 6 (2026-11-30): kedua fungsi didefinisikan ulang lagi di
+// migrasi ini (kunci dompet FOR UPDATE + cek saldo) dengan ON CONFLICT
+// ON CONSTRAINT yang dipertahankan. §2 mem-pin definisi EFEKTIF ke
+// migrasi ini; §3–§5 tetap mem-pin NEW_MIG (tempat §0 pin-constraint
+// dan bentuk migrasi Bug #2 itu sendiri diperiksa).
+const LATEST_MIG = '20261130180000_sprint1_wallet_balance_checks.sql';
 const CONSTRAINT = 'categories_user_id_tipe_name_uniq';
 
 function stripSqlComments(sql) {
@@ -188,8 +194,8 @@ test('§2 perbaikan: create_asset_with_expense + liquidate_asset efektif dari mi
     assert.ok(fn, `${name} tidak ditemukan di migrasi`);
     assert.equal(
       fn.file,
-      NEW_MIG,
-      `${name} efektif dari ${fn.file}, bukan ${NEW_MIG} — migrasi hotfix Bug #2 tidak menggantikan definisi lama`
+      LATEST_MIG,
+      `${name} efektif dari ${fn.file}, bukan ${LATEST_MIG} — migrasi Sprint 1 item 6 tidak menggantikan definisi lama`
     );
     assert.match(
       fn.body,

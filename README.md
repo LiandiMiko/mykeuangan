@@ -142,7 +142,8 @@ mykeuangan/
 │       ├── 20261129010000_hotfix_prevent_admin_lockout.sql   # Hotfix Bug #1: trigger lockout + heartbeat
 │       ├── 20261129020000_hotfix_asset_on_conflict.sql       # Hotfix Bug #2: ON CONFLICT aset
 │       ├── 20261129030000_hotfix_history_triggers_delete.sql # Hotfix Bug #4: guard trigger history saat hapus akun
-│       └── 20261130010000_cron_health_admin.sql              # Fondasi: RPC get_cron_job_health (panel admin)
+│       ├── 20261130010000_cron_health_admin.sql              # Fondasi: RPC get_cron_job_health (panel admin)
+│       └── 20261130180000_sprint1_wallet_balance_checks.sql  # Sprint 1: cek saldo + lock FOR UPDATE di RPC aset/goal
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -479,6 +480,13 @@ Trigger riwayat `record_asset_value_change()` / `record_financial_goal_change()`
 ```
 
 RPC `get_cron_job_health()` (SECURITY DEFINER, gate `is_admin()`) — 1 baris per job terjadwal (recurring, account-cleanup, webauthn-purge, daily, snapshot, weekly) untuk panel "Kesehatan Cron" admin; job yang belum pernah jalan tetap muncul sebagai "Belum pernah jalan".
+
+#### Step 33 — Sprint 1: Cek Saldo Dompet di RPC Aset/Goal
+```sql
+-- Jalankan isi file: supabase/migrations/20261130180000_sprint1_wallet_balance_checks.sql
+```
+
+Helper baru `wallet_balance_locked()` (kunci dompet `FOR UPDATE` + cek kepemilikan, saldo turunan dengan rumus identik `transfer_between_wallets`) dipakai `create_asset_with_expense`, `top_up_asset`, `contribute_to_goal` (tolak bila saldo kurang, sebelum mutasi), `liquidate_asset` (lock naik ke `FOR UPDATE`, uang masuk tanpa cek saldo), dan `restore_backup` (kunci semua dompet di peta sebelum insert). Transfer tidak diubah. Migrasi ini SUDAH diterapkan ke produksi saat pengujian (probe live PASS) sebelum PR-nya merge — bila menjalankan ulang dari repo bersih, jalankan file ini setelah Step 32.
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.

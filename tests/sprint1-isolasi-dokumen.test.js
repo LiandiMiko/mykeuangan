@@ -55,6 +55,7 @@ const EXPECTED_MIGRATIONS = [
   '20261129020000_hotfix_asset_on_conflict.sql',
   '20261129030000_hotfix_history_triggers_delete.sql',
   '20261130010000_cron_health_admin.sql',
+ '20261130180000_sprint1_wallet_balance_checks.sql',
 ];
 
 const TABLES_26 = [
@@ -108,11 +109,11 @@ function handleNewUserDefinitions() {
    1. Inventaris migrasi — daftar aktual origin/main
    ============================================================ */
 
-test('1. daftar migrasi di supabase/migrations/ = 32 file origin/main v3.20.33', () => {
+test('1. daftar migrasi di supabase/migrations/ = 33 file (origin/main + Sprint 1 Tim B)', () => {
   assert.deepEqual(migrationFiles(), EXPECTED_MIGRATIONS);
 });
 
-test('2. pohon migrasi README.md mencantumkan ke-32 file (tidak ada yang hilang)', () => {
+test('2. pohon migrasi README.md mencantumkan ke-33 file (tidak ada yang hilang)', () => {
   const treeStart = README.indexOf('│   └── migrations/');
   assert.ok(treeStart >= 0, 'pohon migrations tidak ditemukan di README.md');
   const treeEnd = README.indexOf('├── docs/', treeStart);
@@ -123,7 +124,7 @@ test('2. pohon migrasi README.md mencantumkan ke-32 file (tidak ada yang hilang)
   }
 });
 
-test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 14-32)', () => {
+test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 14-33)', () => {
   for (const f of EXPECTED_MIGRATIONS) {
     assert.ok(
       README.includes(`-- Jalankan isi file: supabase/migrations/${f}`),
@@ -133,6 +134,7 @@ test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 1
   assert.ok(README.includes('#### Step 2a'), 'Step 2a (bot) hilang');
   assert.ok(README.includes('#### Step 2b'), 'Step 2b (bot lock) hilang');
   assert.ok(README.includes('#### Step 32'), 'Step 32 (cron-health) hilang');
+  assert.ok(README.includes('#### Step 33'), 'Step 33 (Sprint 1 cek saldo) hilang');
 });
 
 /* ============================================================
