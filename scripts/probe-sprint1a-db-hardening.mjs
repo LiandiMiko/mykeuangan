@@ -150,13 +150,21 @@ async function makeDemoAccount() {
     return a;
   }
   const password = randPass();
-  const box = await makeMailbox('sprint1a', password);
-  const email = box.email;
+  // PELAJARAN 30 Nov 19:50 WIB: limiter Supabase `over_email_send_rate_limit`
+  // bersifat PER-ALAMAT — retry signup dengan alamat yang sama TIDAK PERNAH
+  // lolos (16/16 percobaan 429 pada satu alamat), sementara alamat segar
+  // langsung lolos (HTTP 200) di menit yang sama. Jadi setiap percobaan
+  // memakai mailbox/alamat BARU; jeda 5 menit antar percobaan menunggu
+  // jendela global (2 email/jam per proyek) bila itu yang menahan.
+  let box = null;
+  let email = '';
   let su = null;
   for (let attempt = 1; attempt <= 16; attempt++) {
+    box = await makeMailbox('sprint1a', password);
+    email = box.email;
     su = await req('/auth/v1/signup', { method: 'POST', body: { email, password } });
     if (su.status === 429) {
-      console.log(`  signup: kena rate-limit email (429) — tunggu 5 menit, coba ${attempt}/16`);
+      console.log(`  signup: kena rate-limit email (429) — alamat ${email} kena limiter, coba alamat baru 5 menit lagi, coba ${attempt}/16`);
       await sleep(300000);
       continue;
     }
@@ -230,11 +238,14 @@ async function main() {
     check('2a. history purchase tercatat', Array.isArray(histBuy.json) && histBuy.json.length === 1, `baris=${histBuy.json?.length}`);
 
     // 2b. Top-up Rp50.000 -> RPC jalan + history 'top_up'.
+    // top_up_asset RETURNS VOID (migrasi Tim B) sehingga PostgREST menjawab
+    // 204, bukan 200 — 204 di sini SUKSES, bukan gagal (dibuktikan cek
+    // history di bawah: baris top_up tercatat).
     const topup = await req('/rest/v1/rpc/top_up_asset', {
       method: 'POST', token: acct.token,
       body: { p_asset_id: assetId, p_amount: 50000, p_price: null, p_quantity: null, p_wallet_id: walletBca, p_date: TODAY },
     });
-    check('2b. top_up_asset jalan', topup.status === 200, `HTTP ${topup.status} ${topup.text.slice(0, 120)}`);
+    check('2b. top_up_asset jalan', topup.status === 200 || topup.status === 204, `HTTP ${topup.status} ${topup.text.slice(0, 120)}`);
     const histTop = await req(`/rest/v1/asset_value_history?select=id,source&asset_id=eq.${assetId}&source=eq.top_up`, { token: acct.token });
     check('2b. history top_up tercatat', Array.isArray(histTop.json) && histTop.json.length === 1, `baris=${histTop.json?.length}`);
 
