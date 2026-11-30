@@ -166,10 +166,14 @@ test('§1 guard SQL: tiga fungsi yang diperbaiki hotfix P0 efektif dari migrasi 
   // CATATAN Bug #2 (2026-11-29): create_asset_with_expense pindah ke
   // migrasi 20261129020000_hotfix_asset_on_conflict.sql (ON CONFLICT
   // ON CONSTRAINT); transfer + save_budget tetap dari P0.
+  // CATATAN Sprint 1 item 6 (2026-11-30): create_asset_with_expense
+  // pindah lagi ke migrasi 20261130180000_sprint1_wallet_balance_checks.sql
+  // (kunci dompet FOR UPDATE + cek saldo); ON CONFLICT ON CONSTRAINT
+  // dipertahankan di sana — lihat tests/sprint1-wallet-balance-checks.test.js.
   const expectedFile = {
     transfer_between_wallets: hotfixFile,
     save_budget_checked: hotfixFile,
-    create_asset_with_expense: '20261129020000_hotfix_asset_on_conflict.sql'
+    create_asset_with_expense: '20261130180000_sprint1_wallet_balance_checks.sql'
   };
   for (const name of ['transfer_between_wallets', 'create_asset_with_expense', 'save_budget_checked']) {
     const fn = effective.get(name);
