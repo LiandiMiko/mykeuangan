@@ -665,7 +665,14 @@
   function updateNetworkStatusPill() {
     const pill = document.getElementById('networkStatusPill');
     if (!pill) return;
-    const queue = readLocalQueue();
+    let queue;
+    try { queue=activeQueue(readJournal(queueOwner())); }
+    catch (_) {
+      pill.classList.remove('hide');
+      pill.textContent='Antrean perlu pemulihan';
+      pill.title='Data tetap disimpan; jangan hapus storage browser.';
+      return;
+    }
     const pendingCount = queue.filter((x) => !x.failed).length;
     const failedCount = queue.filter((x) => x.failed).length;
     const offline = !navigator.onLine;
