@@ -252,55 +252,37 @@
       // K3 — emergency-export helpers for the offline queue. This page is
       // standalone (no __mkFeat / Swal), so the queue is read directly from
       // its localStorage mirror and, when readable, from IndexedDB.
-      function readStoredOfflineQueue() {
-        try {
-          var raw = localStorage.getItem('mk_offline_tx_queue_v1');
-          var parsed = raw ? JSON.parse(raw) : [];
-          return Array.isArray(parsed) ? parsed : [];
-        } catch (_) { return []; }
-      }
-
-      function readLocalOfflineQueue() {
-        return new Promise(function (resolve) {
-          var localItems = readStoredOfflineQueue();
-          if (!('indexedDB' in window)) { resolve(localItems); return; }
-          var done = false;
-          var finish = function (idbItems) {
-            if (done) return;
-            done = true;
-            var items = Array.isArray(idbItems) ? idbItems : [];
-            if (!items.length) { resolve(localItems); return; }
-            var seen = {};
-            items.forEach(function (x) { if (x && x.localId) seen[x.localId] = true; });
-            localItems.forEach(function (x) { if (x && !seen[x.localId]) items.push(x); });
-            resolve(items);
-          };
+      // Never expose unowned legacy data or another account's queue.
+      async function readLocalOfflineQueue(uid) {
+        if (!uid) return [];
+        const prefix='mk_offline_owned_v2:'+encodeURIComponent(uid)+':';
+        const rows=new Map();
+        function merge(row) {
+          if (!row || row.ownerId!==uid || !row.key?.startsWith(prefix)) return;
+          const previous=rows.get(row.key);
+          if (!previous || row.revision>previous.revision) rows.set(row.key,row);
+        }
+        for (let i=0;i<localStorage.length;i++) {
+          const key=localStorage.key(i);
+          if (key?.startsWith(prefix)) merge(JSON.parse(localStorage.getItem(key)));
+        }
+        if ('indexedDB' in window) await new Promise(resolve=>{
           try {
-            var req = window.indexedDB.open('mykeuangan_offline_db');
-            req.onsuccess = function () {
-              var db = req.result;
+            const req=window.indexedDB.open('mykeuangan_offline_db');
+            req.onsuccess=()=>{
+              const db=req.result;
               try {
-                var storeName = null;
-                for (var i = 0; i < db.objectStoreNames.length; i++) {
-                  if (db.objectStoreNames[i] === 'pending_transactions') { storeName = db.objectStoreNames[i]; break; }
-                }
-                if (!storeName) {
-                  for (var j = 0; j < db.objectStoreNames.length; j++) {
-                    if (db.objectStoreNames[j] !== 'offline_snapshot') { storeName = db.objectStoreNames[j]; break; }
-                  }
-                }
-                if (!storeName) { try { db.close(); } catch (_) {} finish([]); return; }
-                var tx = db.transaction(storeName, 'readonly');
-                var getReq = tx.objectStore(storeName).getAll();
-                getReq.onsuccess = function () { try { db.close(); } catch (_) {} finish(getReq.result); };
-                getReq.onerror = function () { try { db.close(); } catch (_) {} finish([]); };
-              } catch (_) { try { db.close(); } catch (_) {} finish([]); }
+                if (!db.objectStoreNames.contains('owned_pending_transactions')) { db.close(); resolve(); return; }
+                const q=db.transaction('owned_pending_transactions','readonly').objectStore('owned_pending_transactions').getAll();
+                q.onsuccess=()=>{ for (const row of q.result||[]) merge(row); db.close(); resolve(); };
+                q.onerror=()=>{ db.close(); resolve(); };
+              } catch (_) { db.close(); resolve(); }
             };
-            req.onerror = function () { finish([]); };
-            req.onblocked = function () { finish([]); };
-          } catch (_) { finish([]); }
-          setTimeout(function () { finish([]); }, 3000);
+            req.onerror=req.onblocked=()=>resolve();
+          } catch (_) { resolve(); }
+          setTimeout(resolve,3000);
         });
+        return [...rows.values()].filter(row=>!row.deleted&&row.item?.ownerId===uid).map(row=>row.item);
       }
 
       function downloadOfflineQueueExport(items) {
@@ -430,6 +412,8 @@
             }
             invokeBody = { confirmation: 'HAPUS', password: password };
           }
+          var ownerRes = await sb.auth.getSession();
+          var deletedUid = ownerRes?.data?.session?.user?.id || '';
           var res = await sb.functions.invoke('delete-account', { body: invokeBody });
           if (res.error) {
             var msg = res.error.message || 'Penghapusan akun gagal.';
@@ -446,33 +430,29 @@
           // never sync again. Offer an emergency export before wiping local
           // data; continuing without an export is an explicit, informed
           // choice (the dialog states the queue will be lost permanently).
-          var queueItems = await readLocalOfflineQueue();
+          var queueItems = await readLocalOfflineQueue(deletedUid);
           if (queueItems.length) {
-            var exportFirst = window.confirm('Akun Anda sudah terhapus di server dan ' + queueItems.length + ' transaksi offline yang belum tersinkronisasi tidak dapat dikirim lagi. Klik OK untuk mengunduh Ekspor Darurat terlebih dahulu, atau Batal untuk melanjutkan penghapusan lokal tanpa ekspor.');
+            var exportFirst = window.confirm('Akun Anda sudah terhapus di server dan ' + queueItems.length + ' transaksi offline yang belum tersinkronisasi tidak dapat dikirim lagi. Klik OK untuk mengunduh Ekspor Darurat terlebih dahulu. Antrean lokal tetap dipertahankan.');
             if (exportFirst) {
               downloadOfflineQueueExport(queueItems);
-            } else if (!window.confirm('Lanjutkan penghapusan lokal tanpa ekspor? ' + queueItems.length + ' transaksi offline akan hilang secara permanen. Klik Batal untuk membatalkan penghapusan lokal dan menyimpan data di perangkat ini.')) {
-              statusEl.className = 'status err';
-              statusEl.textContent = 'Penghapusan lokal dibatalkan. Akun sudah terhapus di server, tetapi data lokal (termasuk antrean offline) masih tersimpan di perangkat ini.';
-              btn.disabled = false;
-              btn.textContent = submitLabel();
-              return;
             }
           }
+          // Do not wipe shared origin storage or the entire offline database.
+          // Preserve recovery material before clearing this device's active PIN.
+          try {
+            if (localStorage.getItem('mk_last_user_id')===deletedUid) {
+              const saved={};
+              for (const key of ['mk_app_pin_hash','mk_app_pin_salt','mk_pin_data_key_wrap']) {
+                const v=localStorage.getItem(key); if(v) saved[key]=v;
+              }
+              if (saved.mk_pin_data_key_wrap) localStorage.setItem('mk_offline_pin_archive_v2:'+encodeURIComponent(deletedUid),JSON.stringify(saved));
+              for (const key of ['mk_app_pin_hash','mk_app_pin_salt','mk_pin_data_key_wrap','mk_session_pin_bound','mk_cached_profile_v1','mk_gemini_api_key','mk_ai_analysis_cache_v1','mk_ai_chat_history_v1','mk_biometric_pin_enabled','mk_biometric_cred_id','mk_last_user_id']) localStorage.removeItem(key);
+            }
+          } catch (_) { /* retain local data if recovery material cannot be saved */ }
           try { await sb.auth.signOut(); } catch (_) {}
-          try { localStorage.clear(); sessionStorage.clear(); } catch (_) {}
-          if ('indexedDB' in window) {
-            try {
-              await new Promise(function (resolve) {
-                var delReq = window.indexedDB.deleteDatabase('mykeuangan_offline_db');
-                delReq.onsuccess = function () { resolve(); };
-                delReq.onerror = function () { resolve(); };
-                delReq.onblocked = function () { resolve(); };
-              });
-            } catch (_) {}
-          }
+          try { sessionStorage.clear(); } catch (_) {}
           statusEl.className = 'status ok';
-          statusEl.textContent = 'Akun dan seluruh data finansial Anda telah dihapus secara permanen.';
+          statusEl.textContent = 'Akun dan data di server telah dihapus. Antrean lokal dipertahankan untuk pemulihan.';
           btn.textContent = 'Selesai';
         } catch (err) {
           statusEl.className = 'status err';
