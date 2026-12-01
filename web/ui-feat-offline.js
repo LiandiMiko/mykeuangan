@@ -491,6 +491,12 @@
     });
   }
 
+  // Expired or missing session is recoverable; preserve queued items and retry budget.
+  function isSessionUnavailable(err) {
+    const code = String(err?.code || '');
+    return err?.status === 401 || ['PGRST301','PGRST302','PGRST303','session_not_found','refresh_token_not_found'].includes(code);
+  }
+
   function isNetworkOfflineError(err) {
     if (!navigator.onLine) return true;
     const msg = String((err && err.message) || err || '').toLowerCase();
@@ -672,18 +678,25 @@
     // Acquire before the first await. Web Locks also coordinates supported
     // browsers across tabs; unsupported browsers still get a per-tab guard.
     isFlushingOffline = true;
+    let result = 0;
+    let deferredPrompt = null;
+    const deferPrompt = (...args) => { deferredPrompt = args; };
     try {
       if (navigator.locks && typeof navigator.locks.request === 'function') {
-        return await navigator.locks.request('mykeuangan-offline-flush', { ifAvailable: true },
-          lock => lock ? flushOfflineQueueLocked(silent) : 0);
+        result = await navigator.locks.request('mykeuangan-offline-flush', { ifAvailable: true },
+          lock => lock ? flushOfflineQueueLocked(silent, deferPrompt) : 0);
+      } else {
+        result = await flushOfflineQueueLocked(silent, deferPrompt);
       }
-      return await flushOfflineQueueLocked(silent);
     } finally {
       isFlushingOffline = false;
     }
+    // Dialog may call retryFailedOfflineItems, so it must run outside the lock.
+    if (deferredPrompt) await promptFailedOfflineQueue(...deferredPrompt);
+    return result;
   }
 
-  async function flushOfflineQueueLocked(silent) {
+  async function flushOfflineQueueLocked(silent, deferPrompt) {
     const queue = await getOfflineQueueItems();
     if (!queue.length) return 0;
     const pendingItems = queue.filter((x) => !x.failed);
@@ -691,7 +704,7 @@
 
     if (!pendingItems.length) {
       if (!silent && prevFailed.length) {
-        await promptFailedOfflineQueue(prevFailed.length, prevFailed[0].lastError);
+        deferPrompt(prevFailed.length, prevFailed[0].lastError);
       }
       return 0;
     }
@@ -710,7 +723,7 @@
     // retry habis) memblokir item lain untuk TARGET YANG SAMA di flush
     // ini — update/delete tidak boleh menyalip add yang gagal untuk
     // transaksi yang sama. Target lain tetap jalan.
-    const blockedTargets = new Set();
+    const blockedTargets = new Set(prevFailed.map(offlineTargetKey));
     try {
       for (const item of pendingItems) {
         const op = item.op || 'api_addTransaction';
@@ -770,7 +783,7 @@
           }
           synced += 1;
         } catch (err) {
-          if (isNetworkOfflineError(err)) break;
+          if (isNetworkOfflineError(err) || isSessionUnavailable(err)) break;
           // Konflik optimistic locking (Gelombang 7c) BUKAN kegagalan
           // transient: jangan habiskan retry (MAX_OFFLINE_RETRIES)
           // dan jangan masuk daftar "Gagal". Hapus item dari antrean
@@ -826,7 +839,7 @@
           customClass: { popup: getSwalClass() }
         });
       } else if (newlyFailed > 0 && !silent) {
-        await promptFailedOfflineQueue(newlyFailed + prevFailed.length, lastErrMsg);
+        deferPrompt(newlyFailed + prevFailed.length, lastErrMsg);
       }
       // Konflik baru di flush ini SELALU ditawarkan (walau silent —
       // pengguna harus tahu ada yang bentrok). Konflik lama yang
