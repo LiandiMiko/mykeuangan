@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.20.43">
+  <meta name="app-version" content="3.20.44">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -145,7 +145,7 @@
             <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
           <span class="flex items-center gap-1.5 pl-8 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.43</span>
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.44</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>
@@ -242,7 +242,14 @@
       <button id="sidebarToggleBtn" type="button" data-action="toggleSidebar" aria-controls="sidebar" aria-expanded="true" aria-label="Tampilkan atau sembunyikan sidebar" data-i18n-aria-label="header.toggle_sidebar" class="hidden lg:flex w-11 h-11 items-center justify-center rounded-full text-2xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-brand dark:hover:text-brand-ink transition-colors shrink-0">
         <i class="ph ph-list" aria-hidden="true"></i>
       </button>
-      <div class="mk-header-controls flex flex-wrap items-center justify-end gap-1 sm:gap-2 ml-auto min-w-0">
+      <div id="mkHeaderControls" class="mk-header-controls flex flex-wrap items-center justify-end gap-1 sm:gap-2 ml-auto min-w-0">
+        <div class="mk-header-brand lg:hidden">
+          <span class="mk-header-logo brand-gradient"><i class="ph ph-wallet" aria-hidden="true"></i></span>
+          <span class="mk-header-wordmark">MyKeu<span>Guech</span></span>
+        </div>
+        <button id="networkStatusPill" type="button" data-action="flushOfflineQueue" data-args='[false]' aria-label="Status jaringan dan antrean offline"
+                class="hide inline-flex items-center gap-1 h-11 px-2.5 rounded-full border text-xs font-bold transition-colors shrink-0">
+        </button>
         <div class="relative mk-month-picker w-[120px] min-[400px]:w-[148px] sm:w-44">
           <label class="sr-only" for="dashMonthPicker" data-i18n="header.period">Pilih periode keuangan</label>
           <input type="text" id="dashMonthPicker" enterkeyhint="done" aria-label="Pilih periode keuangan" title="Pilih periode keuangan" data-i18n-aria-label="header.period" data-i18n-title="header.period" data-i18n-placeholder="dash.month"
@@ -275,9 +282,6 @@
         <button type="button" data-action="toggleDarkMode" aria-label="Ganti tema terang atau gelap" data-i18n-aria-label="header.theme"
                 class="w-11 h-11 flex items-center justify-center rounded-full border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-brand dark:hover:text-white hover:border-brand transition-colors text-lg lg:text-xl shrink-0">
           <i class="ph ph-moon dark:hidden" aria-hidden="true"></i><i class="ph ph-sun hidden dark:block" aria-hidden="true"></i>
-        </button>
-        <button id="networkStatusPill" type="button" data-action="flushOfflineQueue" data-args='[false]' aria-label="Status jaringan dan antrean offline"
-                class="hide inline-flex items-center gap-1 h-11 px-2.5 rounded-full border text-xs font-bold transition-colors shrink-0">
         </button>
       </div>
     </header>
