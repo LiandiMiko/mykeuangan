@@ -25,7 +25,12 @@ begin
  perform public.post_recurring_occurrence('40000000-0000-0000-0000-000000000004','2026-11-01','2026-11-01',null);
  raise exception 'Invalid amount accepted';
  exception when check_violation then null; end;
- if (select last_run from public.recurring where id='40000000-0000-0000-0000-000000000004') is not null then raise exception 'Failed insert consumed rule'; end if;
+ if (select last_run from public.recurring where id='40000000-0000-0000-0000-000000000004') is not null then raise exception 'Failed validation consumed rule'; end if;
+ begin
+ perform public.post_recurring_occurrence('40000000-0000-0000-0000-000000000007','2026-11-01','2026-11-01',null);
+ raise exception 'Forced insert failure was ignored';
+ exception when check_violation then null; end;
+ if (select last_run from public.recurring where id='40000000-0000-0000-0000-000000000007') is not null then raise exception 'Failed insert consumed rule'; end if;
  begin
  perform public.post_recurring_occurrence('40000000-0000-0000-0000-000000000005','2026-11-01','2026-11-01','10000000-0000-0000-0000-000000000002');
  raise exception 'Foreign wallet accepted';
