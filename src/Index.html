@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.20.35">
+  <meta name="app-version" content="3.20.36">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -125,15 +125,21 @@
         <div class="p-4 shrink-0">
       <!-- PEMBARUAN — Sprint 1 UX Fase 2: pindah dari nav utama ke
         footer sidebar (halaman rilis, bukan area kerja). Dot merah
-        tetap terlihat; role="img" supaya screen reader membacanya. -->
+        tetap terlihat; role="img" supaya screen reader membacanya.
+        QA defect 4 (v3.20.34): label "Pembaruan" TERPOTONG (truncate)
+        di sidebar 240px — satu baris hanya menyisakan ~61px untuk
+        label (butuh ~80px: ikon 20 + pil versi ~67 + dot). Tombol
+        kini DUA BARIS: baris 1 ikon + label utuh (tanpa truncate),
+        baris 2 pil versi + dot — semua info tetap ada, tidak ada
+        yang terpotong di ID maupun EN ("What's New"). -->
       <div class="mb-3 px-2">
-        <button type="button" data-action="switchView" data-args='["updates"]' id="nav-updates" class="w-full min-h-12 flex items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 rounded-2xl">
+        <button type="button" data-action="switchView" data-args='["updates"]' id="nav-updates" class="w-full min-h-12 flex flex-col items-start justify-center gap-1 px-3 py-2.5 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 rounded-2xl">
           <span class="flex items-center gap-3 min-w-0">
             <i class="ph ph-megaphone-simple text-xl shrink-0" aria-hidden="true"></i>
-            <span class="truncate" data-i18n="nav.updates">Pembaruan</span>
+            <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
-          <span class="flex items-center gap-1.5 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.35</span>
+          <span class="flex items-center gap-1.5 pl-8 shrink-0">
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.36</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>

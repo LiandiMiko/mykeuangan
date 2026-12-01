@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday */
 /* ============================================================
    TRANSACTION FORM & CATEGORY MANAGEMENT
    ============================================================ */
@@ -186,6 +186,20 @@
     const wl = document.getElementById('tr_wallet_label');
     if (wl) wl.innerText = tipe === 'Pemasukan' ? t('form.wallet_in') : t('form.wallet_out');
 
+    // Defect QA-7 (v3.20.34): sejak Wave 7d flatpickr dimuat malas —
+    // root.fpTanggal baru ada SETELAH pengguna pertama kali menyentuh
+    // kolom tanggal. `if (root.fpTanggal) setDate('today')` di bawah
+    // menjadi no-op saat form dibuka pertama kali dari FAB, sehingga
+    // kolom tanggal kosong dan pengguna harus mengetuk kalender (+2
+    // ketukan: FAB → kartu → tanggal → hari ini → Simpan = 5 ketukan).
+    // Isi juga nilai inputnya langsung dengan hari ini (lokal) supaya
+    // tanggal terisi walau flatpickr belum diinisialisasi; saat flatpickr
+    // akhirnya init, ia membaca nilai input ini (format Y-m-d) sebagai
+    // tanggal terpilih. editTransaction di bawah tetap menimpa nilai
+    // ini dengan tanggal transaksi yang diedit.
+    const todayStr = typeof localToday === 'function' ? localToday() : '';
+    const inputTgl = document.getElementById('tr_tanggal');
+    if (inputTgl && todayStr && !inputTgl.value) inputTgl.value = todayStr;
     if (root.fpTanggal) root.fpTanggal.setDate('today');
     updateTypeSegmented(tipe);
     renderCategoryChips();

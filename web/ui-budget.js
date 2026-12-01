@@ -47,6 +47,22 @@
     return row ? Object.assign({}, row) : null;
   }
 
+  // QA defect 5 (v3.20.34): form budget tidak pernah menampilkan nilai
+  // tersimpan — pilih kategori yang sudah ada budget tetap menunjukkan
+  // placeholder "0", dan setelah simpan kolom dikosongkan ("reset ke
+  // 0"). Form ini adalah editor upsert per kategori+periode: kolom
+  // jumlah HARUS mencerminkan kategori terpilih — isi dari budget
+  // tersimpan bila ada, kosong bila belum ada budget untuk kategori
+  // itu. Dipanggil saat kategori berubah (eksplisit, lewat listener
+  // di renderBudgeting) dan saat render bila kolom masih kosong.
+  function fillBudgetAmountForCategory() {
+    const formKategori = document.getElementById('budgetKategori');
+    const formJumlah = document.getElementById('budgetJumlah');
+    if (!formKategori || !formJumlah) return;
+    const base = findBudgetBase(formKategori.value, DB.currentPeriod);
+    formJumlah.value = base ? formatNominalInputValue(base.jumlah) : '';
+  }
+
   async function saveBudget() {
     const kategori = document.getElementById('budgetKategori').value;
     const jumlah = Math.round(parseFormattedNominal(document.getElementById('budgetJumlah').value));
@@ -64,7 +80,11 @@
       const data = await callWithConflict('api_saveBudget', kategori, DB.currentPeriod, jumlah, base ? base.version : undefined, base);
       if (!data) return;
       await refreshFromServer(data);
-      document.getElementById('budgetJumlah').value = '';
+      // QA defect 5: JANGAN kosongkan kolom setelah simpan — form
+      // adalah editor budget kategori terpilih, jadi nilai yang baru
+      // disimpan tetap tampil (dulu: value = '' sehingga form
+      // "reset ke 0" tepat setelah pengguna menyimpan).
+      document.getElementById('budgetJumlah').value = formatNominalInputValue(jumlah);
       Swal.fire({ icon: 'success', title: t('alert.saved'), timer: 1000, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (e) {
       showActionError(e);
@@ -428,6 +448,19 @@
       const pengeluaran = DB.categories.pengeluaran || [];
       const matchedVal = pengeluaran.find((c) => normalizeBudgetCatKey(c) === currentKey) || '';
       renderSelectOptions(formKategori, pengeluaran, '— ' + t('budget.kategori') + ' —', matchedVal);
+      // QA defect 5: isi kolom jumlah dari budget tersimpan saat
+      // kategori BERUBAH (aksi eksplisit pengguna). Elemen select
+      // tidak dibuat ulang — hanya opsinya — jadi listener + flag
+      // ini bertahan di semua render ulang.
+      if (!formKategori.dataset.mkBudgetPrefillBound) {
+        formKategori.dataset.mkBudgetPrefillBound = '1';
+        formKategori.addEventListener('change', fillBudgetAmountForCategory);
+      }
+      // Saat render, isi hanya bila kolom masih kosong — JANGAN
+      // menimpa angka yang sedang diketik pengguna (render ulang
+      // bisa terjadi kapan saja, mis. setelah sinkronisasi).
+      const formJumlah = document.getElementById('budgetJumlah');
+      if (formJumlah && !String(formJumlah.value || '').trim()) fillBudgetAmountForCategory();
     }
 
     const budgets = (DB.budgets || []).filter((b) => String(b.bulan).slice(0, 7) === period);
@@ -491,5 +524,5 @@
     };
   }
 
-  Object.assign(root, { saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo });
+  Object.assign(root, { saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo, fillBudgetAmountForCategory });
 })(typeof window !== 'undefined' ? window : globalThis);

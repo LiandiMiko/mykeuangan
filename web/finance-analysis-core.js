@@ -34,20 +34,43 @@
     return shifted.getFullYear() + '-' + String(shifted.getMonth() + 1).padStart(2, '0');
   }
 
+  // Defect QA-6 (v3.20.34): getPeriodRange() murni — (period, payrollDay)
+  // selalu menghasilkan {start, end} yang sama — tapi isInPeriod()
+  // memanggilnya untuk SETIAP transaksi di setiap lintasan agregasi
+  // (satu render strip Runway = 7 lintasan penuh atas semua transaksi:
+  // computeCashflowRunway + computeFinancialHealthRatios, yang di
+  // dalamnya buildAiCashflowPayload + monthlyCashflowSeries 3 siklus).
+  // Tiap panggilan membangun ulang 2 objek Date + regex + format —
+  // ~93% biaya isInPeriod. Cache kecil (FIFO, maks 16 entri) membuat
+  // hasilnya IDENTIK (fungsi murni, string tanggal yang sama) dengan
+  // biaya sekali hitung per (period, payrollDay). Objek baru dikembalikan
+  // setiap kali supaya pemanggil tidak bisa merusak isi cache.
+  const periodRangeCache = new Map();
+  const PERIOD_RANGE_CACHE_MAX = 16;
   function getPeriodRange(period, payrollDay) {
-    const parts = parsePeriod(period);
     const payDay = Number(payrollDay) || 1;
+    const cacheKey = String(period || '') + '|' + payDay;
+    const cached = periodRangeCache.get(cacheKey);
+    if (cached) return { start: cached.start, end: cached.end };
+    const parts = parsePeriod(period);
+    let range;
     if (payDay <= 1) {
-      return {
+      range = {
         start: formatDate(new Date(parts.year, parts.month - 1, 1)),
         end: formatDate(new Date(parts.year, parts.month, 0))
       };
+    } else {
+      range = {
+        start: formatDate(new Date(parts.year, parts.month - 2, payDay)),
+        end: formatDate(new Date(parts.year, parts.month - 1, payDay - 1))
+      };
     }
-
-    return {
-      start: formatDate(new Date(parts.year, parts.month - 2, payDay)),
-      end: formatDate(new Date(parts.year, parts.month - 1, payDay - 1))
-    };
+    if (periodRangeCache.size >= PERIOD_RANGE_CACHE_MAX) {
+      const oldestKey = periodRangeCache.keys().next().value;
+      if (oldestKey !== undefined) periodRangeCache.delete(oldestKey);
+    }
+    periodRangeCache.set(cacheKey, range);
+    return { start: range.start, end: range.end };
   }
 
   function isInPeriod(tanggal, period, payrollDay) {
