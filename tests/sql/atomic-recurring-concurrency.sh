@@ -6,12 +6,14 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 rule=40000000-0000-0000-0000-000000000005
 uid=a0000000-0000-0000-0000-000000000001
+month="$(psqlc -Atc \"select to_char(now() at time zone 'Asia/Jakarta','YYYY-MM')\")"
+today="$(psqlc -Atc \"select (now() at time zone 'Asia/Jakarta')::date\")"
 psqlc >"$work/a" 2>&1 <<SQL &
 set application_name='mk_rec_a';
 begin;
 set local role authenticated;
 select set_config('test.uid','$uid',true);
-select public.post_recurring_occurrence('$rule','2026-11-01','2026-11-01',null)->>'created';
+select public.post_recurring_occurrence('$rule','$month-01','$today',null)->>'created';
 select pg_sleep(4);
 commit;
 SQL
@@ -25,9 +27,9 @@ done
 psqlc -At >"$work/b" 2>&1 <<SQL &
 set application_name='mk_rec_b';
 begin;
-set local role authenticated;
-select set_config('test.uid','$uid',true);
-select public.post_recurring_occurrence('$rule','2026-11-01','2026-11-02',null)->>'created';
+set local role service_role;
+select set_config('test.uid','',true);
+select public.post_recurring_occurrence('$rule','$month-01','$today',null)->>'created';
 commit;
 SQL
 b=$!
@@ -40,5 +42,5 @@ wait "$a" || { cat "$work/a"; exit 1; }
 wait "$b" || { cat "$work/b"; exit 1; }
 [[ "$blocked" == 1 ]]
 grep -qx false "$work/b"
-[[ "$(psqlc -Atc "select count(*) from public.transactions where idempotency_key='recurring:$rule:2026-11'")" == 1 ]]
-echo 'PASS: concurrent recurring calls commit exactly one transaction'
+[[ "$(psqlc -Atc "select count(*) from public.transactions where idempotency_key='recurring:$rule:$month'")" == 1 ]]
+echo 'PASS: concurrent web and cron recurring calls commit exactly one transaction'
