@@ -194,8 +194,8 @@ test('§2 perbaikan: create_asset_with_expense + liquidate_asset efektif dari mi
     assert.ok(fn, `${name} tidak ditemukan di migrasi`);
     assert.equal(
       fn.file,
-      LATEST_MIG,
-      `${name} efektif dari ${fn.file}, bukan ${LATEST_MIG} — migrasi Sprint 1 item 6 tidak menggantikan definisi lama`
+      '20261201070000_financial_rpc_active_account.sql',
+      `${name}: definisi efektif harus mempertahankan hotfix serta active-account guard`
     );
     assert.match(
       fn.body,
