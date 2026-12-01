@@ -267,7 +267,9 @@
       if (!d || typeof d !== 'object') throw new Error('Data aset tidak valid.');
       if (d.walletId) {
         const rpcArgs = validateAssetPurchaseParams(d);
-        const { data: transactions, error } = await sb.rpc('create_asset_with_expense', rpcArgs);
+        const { data: transactions, error } = await (d && d.idempotencyKey
+        ? sb.rpc('execute_financial_request', { p_request_id: d.idempotencyKey, p_operation: 'create_asset_with_expense', p_payload: rpcArgs })
+        : sb.rpc('create_asset_with_expense', rpcArgs));
         fail(error);
         if (!transactions || !transactions.length) throw new Error('Pembelian aset tidak mengembalikan catatan transaksi.');
         return finishAssetWalletMutation(await fetchAssetsOnly(), transactions, d.walletId, rpcArgs.p_date);
@@ -311,9 +313,13 @@
       if (!Number.isFinite(amount) || amount <= 0 || (quantity !== null && (!Number.isFinite(quantity) || quantity <= 0))) {
         throw new Error('Nominal atau jumlah pencairan aset tidak valid.');
       }
-      const { data: transactions, error } = await sb.rpc('liquidate_asset', {
+      const { data: transactions, error } = await (d && d.idempotencyKey
+        ? sb.rpc('execute_financial_request', { p_request_id: d.idempotencyKey, p_operation: 'liquidate_asset', p_payload: {
         p_asset_id: id, p_amount: amount, p_quantity: quantity, p_wallet_id: (d && d.walletId) || null, p_date: date
-      });
+      } })
+        : sb.rpc('liquidate_asset', {
+        p_asset_id: id, p_amount: amount, p_quantity: quantity, p_wallet_id: (d && d.walletId) || null, p_date: date
+      }));
       fail(error);
       return finishAssetWalletMutation(await fetchAssetsOnly(), transactions, d && d.walletId, date);
     },
@@ -536,9 +542,13 @@
           (quantity !== null && (!Number.isFinite(quantity) || quantity < 0))) {
         throw new Error('Nominal, harga, atau jumlah aset tidak valid.');
       }
-      const { error } = await sb.rpc('top_up_asset', {
+      const { error } = await (d && d.idempotencyKey
+        ? sb.rpc('execute_financial_request', { p_request_id: d.idempotencyKey, p_operation: 'top_up_asset', p_payload: {
         p_asset_id: id, p_amount: amount, p_price: price, p_quantity: quantity, p_wallet_id: d.walletId || null, p_date: date
-      });
+      } })
+        : sb.rpc('top_up_asset', {
+        p_asset_id: id, p_amount: amount, p_price: price, p_quantity: quantity, p_wallet_id: d.walletId || null, p_date: date
+      }));
       fail(error);
       return d.walletId ? { ...(await fetchAssetsOnly()), ...(await fetchWalletsAndTransfers()) } : fetchAssetsOnly();
     },
