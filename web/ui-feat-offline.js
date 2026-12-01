@@ -188,6 +188,11 @@
   }
   function persistJournal(row) {
     const value = JSON.stringify(row);
+    const prior=localStorage.getItem(row.key);
+    if(prior){
+      const existing=JSON.parse(prior);
+      if(existing.revision>row.revision || (existing.revision===row.revision && prior!==value)) throw new Error('Konflik penyimpanan antrean offline. Data dipertahankan untuk pemulihan.');
+    }
     localStorage.setItem(row.key,value);
     if (localStorage.getItem(row.key) !== value) throw new Error('Penyimpanan antrean offline gagal.');
   }
@@ -520,9 +525,15 @@
       } catch (e) { reject(e); }
     });
   }
+  const queueStoreChains=new Map();
   async function queueStoreLock(owner,fn) {
     if (navigator.locks?.request) return navigator.locks.request('mykeuangan-queue-store:'+owner,fn);
-    return fn();
+    const previous=queueStoreChains.get(owner)||Promise.resolve();
+    const next=previous.catch(()=>{}).then(fn);
+    queueStoreChains.set(owner,next);
+    try { return await next; } finally {
+      if(queueStoreChains.get(owner)===next) queueStoreChains.delete(owner);
+    }
   }
   async function writeQueueRecord(owner,localId,item,deleted) {
     return queueStoreLock(owner,async()=>{
@@ -572,7 +583,8 @@
       // Reconcile in both directions. Retain tombstones and do not overwrite
       // unrelated accounts or unowned legacy queues.
       for (const row of rows) {
-        persistJournal(row);
+        requireQueueOwner(owner);
+        if (localStorage.getItem(row.key)!==JSON.stringify(row)) persistJournal(row);
         await putQueueRecord(db,row);
       }
       requireQueueOwner(owner);
