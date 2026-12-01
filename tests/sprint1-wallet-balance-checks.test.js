@@ -211,7 +211,7 @@ test('§5 alokasi goal: kunci + cek saldo SEBELUM update goal; tanpa FOR KEY SHA
    ============================================================ */
 
 test('§6 restore: kunci semua dompet (urutan id) SEBELUM insert; cek saldo per-transfer tetap ada', () => {
-  assert.strictEqual(eff('restore_backup').file, NEW_MIG, 'definisi efektif restore harus dari migrasi baru');
+  assert.strictEqual(eff('restore_backup').file, '20261201140000_restore_integrity.sql', 'definisi efektif restore harus dari migrasi baru');
   const code = codeOf('restore_backup');
   const lockPos = pos(code, /from public\.wallets as w\s+where w\.user_id = v_uid\s+and w\.id in \(select m\.wallet_id from _restore_wallet_map m\)\s+order by w\.id\s+for update/i);
   assert.ok(lockPos > 0, 'restore harus mengunci semua dompet di peta (order by id, for update)');
