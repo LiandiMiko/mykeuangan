@@ -98,7 +98,7 @@
 
   function isDebtCategory(category) {
     const value = cleanCategoryLabel(category);
-    return value.startsWith('Utang') || value.startsWith('Piutang');
+    return /^(utang|piutang)/i.test(value);
   }
 
   function summarizePeriod(budgets, transactions, period, payrollDay) {
@@ -199,6 +199,31 @@
     return Math.min(100, current / target * 100);
   }
 
+  // Cash semantics mirror PostgreSQL wallet_balance_amount: raw category
+  // prefix is case-insensitive, debt inflow is not cash, transfer fees are cash out.
+  function walletCashDelta(tx) {
+    const n = Number(tx.nominal) || 0;
+    const cat = String(tx.kategori || '');
+    if (/^piutang/i.test(cat)) return tx.tipe === 'Pemasukan' ? n : -n;
+    if (/^utang/i.test(cat)) return tx.tipe === 'Pemasukan' ? 0 : -n;
+    return tx.tipe === 'Pemasukan' ? n : -n;
+  }
+
+  function computeWalletBalances(wallets, transactions, transfers) {
+    const bal = new Map(wallets.map(w => [w.id, Number(w.openingBalance) || 0]));
+    const def = wallets.length ? wallets[0].id : null;
+    for (const tx of transactions) {
+      const id = tx.walletId && bal.has(tx.walletId) ? tx.walletId : def;
+      if (id !== null && id !== undefined) bal.set(id, (bal.get(id) || 0) + walletCashDelta(tx));
+    }
+    for (const x of transfers) {
+      const n = Number(x.nominal) || 0, f = Number(x.fee) || 0;
+      if (x.fromWallet && bal.has(x.fromWallet)) bal.set(x.fromWallet, bal.get(x.fromWallet) - (n + f));
+      if (x.toWallet && bal.has(x.toWallet)) bal.set(x.toWallet, bal.get(x.toWallet) + n);
+    }
+    return Object.fromEntries(bal);
+  }
+
   function aggregateWalletAndPeriodFlows(transactions, wallets, transfers, period, payrollDay) {
     let incomeTotal = 0;
     let expenseTotal = 0;
@@ -209,31 +234,17 @@
     const expenseTotals = new Map();
     const incomeLabels = new Map();
     const expenseLabels = new Map();
-    const walletBal = new Map();
-    wallets.forEach((w) => { walletBal.set(w.id, Number(w.openingBalance) || 0); });
-    const defaultWalletId = wallets.length ? wallets[0].id : null;
+    const walletBalances = computeWalletBalances(wallets, transactions, transfers);
 
     transactions.forEach((t) => {
       const cat = cleanCategoryLabel(t.kategori);
       const catKey = normalizeCategoryKey(cat);
       const amount = Number(t.nominal) || 0;
-      const isPiutang = cat.startsWith('Piutang');
-      const isUtang = !isPiutang && cat.startsWith('Utang');
-      let cashDelta = 0;
-      if (isPiutang) {
-        piutangTotal += t.tipe === 'Pengeluaran' ? amount : -amount;
-        cashDelta = t.tipe === 'Pengeluaran' ? -amount : amount;
-      } else if (isUtang) {
-        utangTotal += t.tipe === 'Pemasukan' ? amount : -amount;
-        if (t.tipe !== 'Pemasukan') cashDelta = -amount;
-      } else {
-        cashDelta = t.tipe === 'Pemasukan' ? amount : -amount;
-      }
-      saldoKasFallback += cashDelta;
-      if (defaultWalletId !== null) {
-        const wid = t.walletId && walletBal.has(t.walletId) ? t.walletId : defaultWalletId;
-        walletBal.set(wid, (walletBal.get(wid) || 0) + cashDelta);
-      }
+      const isPiutang = /^piutang/i.test(String(t.kategori || ''));
+      const isUtang = !isPiutang && /^utang/i.test(String(t.kategori || ''));
+      if (isPiutang) piutangTotal += t.tipe === 'Pengeluaran' ? amount : -amount;
+      else if (isUtang) utangTotal += t.tipe === 'Pemasukan' ? amount : -amount;
+      saldoKasFallback += walletCashDelta(t);
       if (!isDebtCategory(cat) && isInPeriod(t.tanggal, period, payrollDay)) {
         if (t.tipe === 'Pemasukan') {
           incomeTotal += amount;
@@ -247,22 +258,13 @@
       }
     });
 
-    transfers.forEach((x) => {
-      const n = Number(x.nominal) || 0;
-      const f = Number(x.fee) || 0;
-      if (x.fromWallet && walletBal.has(x.fromWallet)) walletBal.set(x.fromWallet, walletBal.get(x.fromWallet) - (n + f));
-      if (x.toWallet && walletBal.has(x.toWallet)) walletBal.set(x.toWallet, walletBal.get(x.toWallet) + n);
-    });
-
     const buildLabeledMap = (totals, labels) => {
       const out = new Map();
       totals.forEach((val, key) => { out.set(labels.get(key) || key, val); });
       return out;
     };
 
-    const walletsTotal = wallets.length ? Array.from(walletBal.values()).reduce((s, v) => s + v, 0) : saldoKasFallback;
-    const walletBalances = {};
-    walletBal.forEach((balance, walletId) => { walletBalances[walletId] = balance; });
+    const walletsTotal = wallets.length ? Object.values(walletBalances).reduce((s, v) => s + v, 0) : saldoKasFallback;
     return {
       incomeTotal,
       expenseTotal,
@@ -391,7 +393,7 @@
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
     summarizePeriod, monthlyTrend, periodInsights, goalProgress,
-    aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload
+    walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload
   };
   root.FinanceAnalysisCore = coreApi;
   if (typeof module !== 'undefined' && module.exports) module.exports = coreApi;
