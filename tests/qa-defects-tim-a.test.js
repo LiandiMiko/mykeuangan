@@ -214,11 +214,11 @@ test('QA-4 label Pembaruan tidak lagi truncate; pil versi + dot tetap ada', () =
   assert.doesNotMatch(btn, /truncate/, 'tombol Pembaruan tidak boleh lagi memakai class truncate');
   assert.match(btn, /whitespace-nowrap/, 'label Pembaruan harus whitespace-nowrap (satu baris utuh)');
   assert.match(btn, /flex-col/, 'tombol Pembaruan harus dua baris (flex-col) supaya label tidak berebut lebar dengan pil versi');
-  assert.match(btn, /id="navUpdatesVersion"[^>]*>v3\.20\.34</, 'pil versi harus tetap ada dengan teks versi');
+  assert.match(btn, new RegExp('id="navUpdatesVersion"[^>]*>v' + pkg.version.replace(/\./g, '\\.')), 'pil versi harus tetap ada dengan teks versi (sama dengan package.json)');
   assert.match(btn, /<span id="navUpdatesDot" role="img"/, 'dot Pembaruan harus tetap ada dengan role="img"');
   assert.match(btn, /data-i18n="nav\.updates">Pembaruan</, 'label harus tetap memakai kunci i18n nav.updates');
-  // Pil versi harus sama dengan package.json (aturan wave5).
-  assert.equal(pkg.version, '3.20.34', 'prasyarat tes: package.json v3.20.34');
+  // Pil versi harus sama dengan package.json (aturan wave5) — versi dibaca
+  // dinamis supaya tes tidak pecah tiap bump (3.20.34 -> 3.20.35 -> ...).
 });
 
 test('QA-4 geometri: label muat di baris barunya di sidebar 240px', () => {
