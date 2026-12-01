@@ -316,7 +316,7 @@
 
     const plan = FinanceAnalysis.prepareBackupRestorePayload(parsed, DB);
     if (!plan.valid) {
-      Swal.fire({ icon: 'error', title: 'Format Tidak Dikenali', text: 'File JSON tidak memuat koleksi data MyKeuGuech yang valid.', customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'error', title: 'Format Tidak Dikenali', text: plan.error || 'File JSON tidak memuat koleksi data MyKeuGuech yang valid.', customClass: { popup: getSwalClass() } });
       return;
     }
 
