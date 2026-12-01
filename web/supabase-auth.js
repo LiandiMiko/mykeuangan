@@ -218,7 +218,7 @@
         }
       } else {
         console.error('finishLogin', e);
-        await showAuthNotice('Gagal Memuat Profil', 'Tidak dapat memverifikasi profil akun. Muat ulang aplikasi untuk mencoba lagi.');
+        await showAuthNotice('Gagal Memuat Profil', (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Tidak dapat memverifikasi profil akun.') + ' Muat ulang aplikasi untuk mencoba lagi.');
         return;
       }
     }
