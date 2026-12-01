@@ -17,3 +17,37 @@ test('FIN-005: wallet balance matches SQL fixture including case-insensitive deb
   assert.equal(core.walletCashDelta({tipe:'Pemasukan',kategori:'UTANG - test',nominal:50}),0);
   assert.equal(core.isDebtCategory('piutang - test'),true);
 });
+
+test('FIN-007: withdrawal dialog preserves fractional balance and 12-place unit quantity', async () => {
+  const vm = require('node:vm');
+  const fs = require('node:fs');
+  const elements = {
+    'wd-amount': {value: '100.13'},
+    'wd-qty': {value: '0.000000010001'},
+    'wd-wallet': {value: 'wallet-a'}
+  };
+  let submitted, dialog;
+  const sandbox = {
+    DB: {assets:[{id:'asset-a',name:'Asset',type:'Crypto',symbol:'BTC',value:100.13,quantity:0.000000010001}]},
+    document: {getElementById: id => elements[id] || null},
+    Swal: {fire: async options => {
+      if (options.preConfirm) {
+        dialog = options.html;
+        return {isConfirmed:true,value:options.preConfirm()};
+      }
+      return {};
+    },showValidationMessage: m => { throw new Error(m); }},
+    escapeHtmlJS: String, formatRupiah: String, getSwalClass: () => '',
+    walletOptions: () => '', t: k => k, localToday: () => '2026-12-01',
+    callServer: async (...args) => { submitted = JSON.parse(JSON.stringify(args)); return {}; },
+    refreshFromServer: async () => {}, showActionError: e => { throw e; }
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(fs.readFileSync('web/ui-asset-ops.js','utf8'),sandbox);
+  await sandbox.withdrawAsset('asset-a');
+  assert.match(dialog,/id="wd-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="100.13"/);
+  assert.match(dialog,/step="0.000000000001"/);
+  assert.equal(submitted[0],'api_withdrawAsset');
+  assert.equal(submitted[2].amount,100.13);
+  assert.equal(submitted[2].quantity,0.000000010001);
+});
