@@ -59,6 +59,7 @@ const EXPECTED_MIGRATIONS = [
   '20261130180000_sprint1_wallet_balance_checks.sql',
   '20261130200000_sprint1_security_definer_reapply.sql',
   '20261201020000_sprint1_rpc_notfound_hardening.sql',
+  '20261201030000_pin_default_wallet_search_path.sql',
 ];
 
 const TABLES_26 = [
@@ -112,11 +113,11 @@ function handleNewUserDefinitions() {
    1. Inventaris migrasi — daftar aktual origin/main
    ============================================================ */
 
-test('1. daftar migrasi di supabase/migrations/ = 36 file (origin/main + Sprint 1 Tim A + Tim B + integrasi + hardening RPC kategori)', () => {
+test('1. daftar migrasi di supabase/migrations/ = 37 file (origin/main + Sprint 1 Tim A + Tim B + integrasi + hardening RPC kategori)', () => {
   assert.deepEqual(migrationFiles(), EXPECTED_MIGRATIONS);
 });
 
-test('2. pohon migrasi README.md mencantumkan ke-36 file (tidak ada yang hilang)', () => {
+test('2. pohon migrasi README.md mencantumkan ke-37 file (tidak ada yang hilang)', () => {
   const treeStart = README.indexOf('│   └── migrations/');
   assert.ok(treeStart >= 0, 'pohon migrations tidak ditemukan di README.md');
   const treeEnd = README.indexOf('├── docs/', treeStart);
@@ -127,7 +128,7 @@ test('2. pohon migrasi README.md mencantumkan ke-36 file (tidak ada yang hilang)
   }
 });
 
-test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 14-36)', () => {
+test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 14-37)', () => {
   for (const f of EXPECTED_MIGRATIONS) {
     assert.ok(
       README.includes(`-- Jalankan isi file: supabase/migrations/${f}`),
@@ -141,6 +142,7 @@ test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 1
   assert.ok(README.includes('#### Step 34'), 'Step 34 (Sprint 1 Tim A) hilang');
   assert.ok(README.includes('#### Step 35'), 'Step 35 (Sprint 1 integrasi definer) hilang');
   assert.ok(README.includes('#### Step 36'), 'Step 36 (hardening RPC kategori) hilang');
+  assert.ok(README.includes('#### Step 37'), 'Step 37 (default wallet search path) hilang');
 });
 
 /* ============================================================

@@ -309,7 +309,9 @@ test('§5 higiene migrasi hotfix: satu transaksi, idempotent, tidak menyentuh mi
   // sebelumnya 20261130180000 sejak Sprint 1 item 6);
   // hotfix ini tetap file sebelum yang terakhir).
   const files = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
-  assert.equal(files[files.length - 1], '20261201020000_sprint1_rpc_notfound_hardening.sql');
+  assert.ok(files.includes('20261201020000_sprint1_rpc_notfound_hardening.sql'));
+  assert.ok(files.indexOf('20261129030000_hotfix_history_triggers_delete.sql') < files.indexOf('20261201020000_sprint1_rpc_notfound_hardening.sql'));
+  assert.equal(new Set(files.map(f => f.slice(0, 14))).size, files.length, 'duplicate migration timestamp');
   assert.ok(files.includes('20261129030000_hotfix_history_triggers_delete.sql'));
   assert.ok(!files.includes('20261129030000_hotfix_history_triggers_delete.sql~'));
 });
