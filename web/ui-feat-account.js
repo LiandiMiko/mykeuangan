@@ -949,6 +949,9 @@
       // sehingga setiap set/ubah PIN melempar ReferenceError.
       // Hitung di sini supaya selalu dalam scope.
       const hasPin = Boolean(localStorage.getItem('mk_app_pin_hash'));
+      // A verified old PIN is required even when the DEK is already in memory.
+      // Reject before changing the profile, binding the session or writing any keys.
+      if (val.pin && hasPin && !lastVerifiedPin) throw new Error('Verifikasi PIN lama diperlukan.');
       if (val.displayName !== root.sessionUser) {
         const out = await callServer('api_updateOwnProfile', val.displayName);
         if (out && out.displayName) {
