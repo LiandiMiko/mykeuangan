@@ -693,3 +693,41 @@ test('4.6 backup JSON: peringatan tidak terenkripsi tampil di dialog dan tomboln
   const html = fs.readFileSync('src/form.html', 'utf8');
   assert.match(html, /data-action="addQuickNominalAmount"/, 'tombol memang memakai data-action');
 });
+
+test('REL-005: failed precache rejects installation without activating the incomplete worker',async()=>{
+ const sw=loadServiceWorker();
+ let activated=false;
+ sw.sandbox.self.skipWaiting=()=>{activated=true;};
+ sw.cache.addAll=async()=>{throw new Error('missing asset');};
+ const ev={waitUntil(p){this.p=p;}};
+ sw.listeners.install(ev);
+ await assert.rejects(ev.p,/missing asset/);
+ assert.equal(activated,false);
+});
+test('REL-006: activation deletes only previous MyKeu cache names',async()=>{
+ const sw=loadServiceWorker(),deleted=[];
+ sw.sandbox.caches.keys=async()=>['mykeuangan-123456789abc','other-app-cache'];
+ sw.sandbox.caches.delete=async k=>deleted.push(k);
+ const ev={waitUntil(p){this.p=p;}};
+ sw.listeners.activate(ev);
+ await ev.p;
+ assert.deepEqual(deleted,['mykeuangan-123456789abc']);
+});
+test('REL-006: requests outside worker scope and authorization-bearing requests bypass cache',()=>{
+ const sw=loadServiceWorker();
+ sw.sandbox.self.registration={scope:'https://app.example/mykeuangan/'};
+ const foreign=swFetchEvent('https://other.example/data');
+ sw.listeners.fetch(foreign);assert.equal(foreign._promise,undefined);
+ const neighbor=swFetchEvent('https://app.example/other/app.js');
+ sw.listeners.fetch(neighbor);assert.equal(neighbor._promise,undefined);
+ const privateReq=swFetchEvent('https://app.example/mykeuangan/data');
+ privateReq.request.headers.get=n=>n==='authorization'?'Bearer fixture':null;
+ sw.listeners.fetch(privateReq);assert.equal(privateReq._promise,undefined);
+});
+test('REL-004: app modules prefer fresh network response over stale cache',async()=>{
+ const sw=loadServiceWorker(),url='https://app.example/app/config.js';
+ sw.store.set(url,new Response('stale'));
+ const ev=swFetchEvent(url);
+ await runSwFetch(sw,ev);
+ assert.equal(await (await ev._promise).text(),'network-body');
+});
