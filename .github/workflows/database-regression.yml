@@ -1,0 +1,32 @@
+name: Database regression (synthetic PostgreSQL)
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wallet-ownership:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run migrations and regression tests on disposable database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for file in tests/sql/wallet-ownership-fixture.sql supabase/migrations/20261201030000_pin_default_wallet_search_path.sql supabase/migrations/20261201040000_wallet_ownership_and_privileges.sql supabase/migrations/20261201040000_wallet_ownership_and_privileges.sql tests/sql/wallet-ownership-regression.sql; do
+            echo "Testing $file"
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
+          done
