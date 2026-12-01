@@ -39,7 +39,7 @@ create or replace function public.set_default_wallet()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $$
 begin
   if new.wallet_id is null then
     select w.id into new.wallet_id
