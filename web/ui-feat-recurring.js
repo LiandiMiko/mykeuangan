@@ -8,6 +8,7 @@
 
   const AUTO_POST_KEY = 'mk_auto_post_recurring';
   const AUTO_POST_DATE_KEY = 'mk_auto_post_last_date';
+  let autoPostInFlight = false;
 
   function renderCashflowRunwayStrip() {
     const strip = document.getElementById('cashflowRunwayStrip');
@@ -143,17 +144,19 @@
   }
 
   async function maybeAutoPostDueRecurring() {
-    if (!root.isDataReady || !navigator.onLine || localStorage.getItem(AUTO_POST_KEY) !== '1') return;
+    if (autoPostInFlight || !root.isDataReady || !navigator.onLine || localStorage.getItem(AUTO_POST_KEY) !== '1') return;
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.getDueRecurringBills !== 'function') return;
     const todayStr = localToday();
     if (localStorage.getItem(AUTO_POST_DATE_KEY) === todayStr) return;
     const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay);
     if (!due || !due.count) return;
-    localStorage.setItem(AUTO_POST_DATE_KEY, todayStr);
+    autoPostInFlight = true;
     const walletId = (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
     try {
       await postRecurringBillsBatch(due.dueBills, walletId, todayStr);
-    } catch (_) { /* keep manual fallback banner intact on error */ }
+      localStorage.setItem(AUTO_POST_DATE_KEY, todayStr);
+    } catch (_) { /* retry on later render; manual fallback remains */ }
+    finally { autoPostInFlight = false; }
   }
 
   async function batchRecordRecurring() {
