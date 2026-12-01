@@ -134,8 +134,8 @@
     --color-brand-ink: #176B4D;
     --color-brand-rgb: 23 107 77;
     --mk-surface-canvas: #F5F7F5;
-    --mk-surface-card: #FFFFFF;
-    --mk-surface-elevated: #FFFFFF;
+    --mk-surface-card: #FCFEFC;
+    --mk-surface-elevated: #EAF3EE;
     --mk-outline-subtle: rgba(23, 36, 30, 0.08);
     --mk-card-shadow: 0 1px 2px rgba(23, 36, 30, 0.04), 0 6px 16px -8px rgba(23, 36, 30, 0.08);
     --mk-text: #17241E;
@@ -163,6 +163,10 @@
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --mk-page-radius: 22px;
+    --mk-panel-radius: 20px;
+    --mk-control-radius: 12px;
+    --mk-page-edge: 4px;
   }
 
   /* Sprint 1 UX: Plus Jakarta Sans untuk judul (bukan badan teks) —
@@ -209,11 +213,17 @@
     --color-brand-light: #eef2ff;
     --color-brand-ink: #4f46e5;
     --color-brand-rgb: 79 70 229;
-    --mk-surface-canvas: #f2f5f9;
-    --mk-surface-card: #ffffff;
-    --mk-surface-elevated: #ffffff;
+    --mk-surface-canvas: #eef0fa;
+    --mk-surface-card: #fafaff;
+    --mk-surface-elevated: #f0f1ff;
     --mk-outline-subtle: rgba(15, 23, 42, 0.08);
     --mk-card-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px -8px rgba(15, 23, 42, 0.08);
+    --mk-text: #202243;
+    --mk-text-muted: #4e527b;
+    --mk-page-radius: 16px;
+    --mk-panel-radius: 14px;
+    --mk-control-radius: 10px;
+    --mk-page-edge: 2px;
   }
 
   .dark.theme-indigo,
@@ -225,6 +235,8 @@
     --mk-surface-elevated: #172033;
     --mk-outline-subtle: rgba(148, 163, 184, 0.14);
     --mk-card-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+    --mk-text: #e9eaff;
+    --mk-text-muted: #b9bee3;
   }
 
   .theme-pink {
@@ -234,12 +246,26 @@
     --color-brand-light: #fdf2f8;
     --color-brand-ink: #db2777;
     --color-brand-rgb: 219 39 119;
+    --mk-surface-canvas: #fbeef4;
+    --mk-surface-card: #fff9fc;
+    --mk-surface-elevated: #fce9f2;
+    --mk-text: #422338;
+    --mk-text-muted: #765066;
+    --mk-page-radius: 28px;
+    --mk-panel-radius: 24px;
+    --mk-control-radius: 16px;
+    --mk-page-edge: 0px;
   }
 
   .dark.theme-pink,
   .dark .theme-pink {
     --color-brand-light: rgba(219, 39, 119, 0.18);
     --color-brand-ink: #f472b6;
+    --mk-surface-canvas: #21131c;
+    --mk-surface-card: #2c1a27;
+    --mk-surface-elevated: #392135;
+    --mk-text: #faeaf4;
+    --mk-text-muted: #dcb8cc;
   }
 
   .theme-violet {
@@ -249,12 +275,27 @@
     --color-brand-light: #f5f3ff;
     --color-brand-ink: #7c3aed;
     --color-brand-rgb: 124 58 237;
+    --mk-surface-canvas: #f2ecfa;
+    --mk-surface-card: #fdfaff;
+    --mk-surface-elevated: #f1e8fb;
+    --mk-text: #34214c;
+    --mk-text-muted: #625174;
+    --mk-page-radius: 14px 26px 14px 26px;
+    --mk-panel-radius: 14px;
+    --mk-control-radius: 10px;
+    --mk-page-edge: 4px;
+    --mk-page-edge-style: double;
   }
 
   .dark.theme-violet,
   .dark .theme-violet {
     --color-brand-light: rgba(124, 58, 237, 0.18);
     --color-brand-ink: #c4b5fd;
+    --mk-surface-canvas: #1b1428;
+    --mk-surface-card: #251b34;
+    --mk-surface-elevated: #302242;
+    --mk-text: #f1e9fd;
+    --mk-text-muted: #cbbbe0;
   }
 
   .theme-blue {
@@ -264,12 +305,26 @@
     --color-brand-light: #eff6ff;
     --color-brand-ink: #2563eb;
     --color-brand-rgb: 37 99 235;
+    --mk-surface-canvas: #eaf2fa;
+    --mk-surface-card: #f8fcff;
+    --mk-surface-elevated: #e8f2fc;
+    --mk-text: #172f4b;
+    --mk-text-muted: #465f7a;
+    --mk-page-radius: 12px;
+    --mk-panel-radius: 12px;
+    --mk-control-radius: 8px;
+    --mk-page-edge: 3px;
   }
 
   .dark.theme-blue,
   .dark .theme-blue {
     --color-brand-light: rgba(37, 99, 235, 0.18);
     --color-brand-ink: #93c5fd;
+    --mk-surface-canvas: #0e1928;
+    --mk-surface-card: #142437;
+    --mk-surface-elevated: #1a3047;
+    --mk-text: #e7f2ff;
+    --mk-text-muted: #b1c7de;
   }
 
   .theme-emerald {
@@ -279,12 +334,26 @@
     --color-brand-light: #ecfdf5;
     --color-brand-ink: #047857;
     --color-brand-rgb: 4 120 87;
+    --mk-surface-canvas: #e7f5f1;
+    --mk-surface-card: #f6fffc;
+    --mk-surface-elevated: #e0f3ed;
+    --mk-text: #173a32;
+    --mk-text-muted: #456761;
+    --mk-page-radius: 20px 8px 20px 8px;
+    --mk-panel-radius: 16px;
+    --mk-control-radius: 14px;
+    --mk-page-edge: 3px;
   }
 
   .dark.theme-emerald,
   .dark .theme-emerald {
     --color-brand-light: rgba(5, 150, 105, 0.18);
     --color-brand-ink: #6ee7b7;
+    --mk-surface-canvas: #0c1c18;
+    --mk-surface-card: #132923;
+    --mk-surface-elevated: #193831;
+    --mk-text: #e7f8f1;
+    --mk-text-muted: #aacfc4;
   }
 
   /* Tema Pixel — arah palet: Game Boy (DMG-01, 1989), konsol pixel yang
@@ -325,6 +394,14 @@
     --px-dither: rgba(15, 56, 15, 0.05);
     --px-scan: rgba(15, 56, 15, 0.045);
     --px-glow: rgba(155, 188, 15, 0);
+    --mk-text: var(--px-ink);
+    --mk-text-muted: #425629;
+    --mk-page-radius: 0;
+    --mk-panel-radius: 0;
+    --mk-control-radius: 0;
+    --mk-page-edge: 3px;
+    --mk-page-pattern: radial-gradient(var(--px-dither) 1px, transparent 1.5px);
+    --mk-page-pattern-size: 8px 8px;
   }
 
   .dark.theme-pixel,
@@ -346,6 +423,8 @@
     --px-dither: rgba(155, 188, 15, 0.07);
     --px-scan: rgba(155, 188, 15, 0.05);
     --px-glow: rgba(155, 188, 15, 0.28);
+    --mk-text: #e8efcb;
+    --mk-text-muted: #c0cb9b;
   }
 
   /* ================= TEMA MISSION CONTROL — TOKEN PALET =================
@@ -446,6 +525,14 @@
     --mc-orbit-track: rgba(11, 27, 46, 0.12);
     --mc-orbit-fill: #0F766E;
     --mc-fuel-fill: #0F766E;
+    --mk-text: var(--mc-ink);
+    --mk-text-muted: var(--mc-ink-3);
+    --mk-page-radius: 4px;
+    --mk-panel-radius: 6px;
+    --mk-control-radius: 4px;
+    --mk-page-pattern: linear-gradient(var(--mc-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--mc-grid) 1px, transparent 1px);
+    --mk-page-pattern-size: 16px 16px;
   }
 
   .dark.theme-mission,
@@ -4405,6 +4492,87 @@
 
     to {
       opacity: 1;
+    }
+  }
+
+  @media screen {
+    /* Pasangan utilitas netral ini juga dipakai kartu dan baris hasil render JS. */
+    :is(#appHeader, #sidebar, #mobileBottomNav) {
+      background-color: var(--mk-surface-card);
+      border-color: var(--mk-outline-subtle);
+      color: var(--mk-text);
+    }
+
+    .view-section :is(.bg-white.dark\:bg-slate-900, .bg-white.dark\:bg-slate-900\/95),
+    #sidebar .bg-white.dark\:bg-slate-900 {
+      background-color: var(--mk-surface-card);
+    }
+
+    :where(.view-section, #sidebar, #appHeader) :is(.bg-slate-50, .bg-slate-100, .bg-slate-100\/80, .bg-slate-50\/70):is(.dark\:bg-slate-800, .dark\:bg-slate-800\/50, .dark\:bg-slate-950) {
+      background-color: var(--mk-surface-elevated);
+    }
+
+    .view-section :is(button, a, summary):is(.hover\:bg-slate-50, .hover\:bg-slate-100):hover {
+      background-color: var(--mk-surface-elevated);
+    }
+
+    .view-section :is(.border-slate-100, .border-slate-200, .border-slate-200\/80).dark\:border-slate-800 {
+      border-color: var(--mk-outline-subtle);
+    }
+
+    .view-section :is(div, article, section, details).bg-white.dark\:bg-slate-900:is(.rounded-2xl, .rounded-3xl) {
+      border-radius: var(--mk-panel-radius);
+    }
+
+    .view-section :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea).border,
+    .view-section button.bg-brand:is(.rounded-xl, .rounded-2xl) {
+      border-radius: var(--mk-control-radius);
+    }
+
+    .view-section :is(input, select, textarea).border:focus-visible {
+      outline: 2px solid var(--color-brand-ink);
+      outline-offset: 2px;
+    }
+
+    .view-section .mk-page-header {
+      padding: clamp(0.75rem, 2vw, 1.25rem);
+      border: 1px solid var(--mk-outline-subtle);
+      border-inline-start: var(--mk-page-edge) var(--mk-page-edge-style, solid) var(--color-brand);
+      border-radius: var(--mk-page-radius);
+      background-color: var(--mk-surface-elevated);
+      background-image: var(--mk-page-pattern, none);
+      background-size: var(--mk-page-pattern-size, auto);
+      box-shadow: var(--mk-card-shadow);
+    }
+
+    .view-section .mk-page-header h2 {
+      color: var(--mk-text);
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .view-section .mk-page-header p.text-slate-500 {
+      color: var(--mk-text-muted);
+    }
+
+    .view-section .mk-page-header .mk-page-icon {
+      border: 1px solid var(--mk-outline-subtle);
+      border-radius: var(--mk-control-radius);
+      background-color: var(--color-brand-light);
+      background-image: none;
+      color: var(--color-brand-ink);
+      box-shadow: none;
+    }
+
+    html:not(.theme-pixel, .theme-mission) .swal2-popup:not(.swal2-toast) {
+      border-radius: var(--mk-page-radius) !important;
+    }
+
+    @media (prefers-reduced-transparency: reduce) {
+      #appHeader,
+      #mobileBottomNav {
+        background-color: var(--mk-surface-card) !important;
+      }
     }
   }
 </style>
