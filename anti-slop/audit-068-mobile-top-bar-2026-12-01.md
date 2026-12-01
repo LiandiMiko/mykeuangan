@@ -14,3 +14,7 @@
 
 - Sepuluh tes Node terkait header dan rekonsiliasi lulus. Probe Chromium lulus untuk 320 kombinasi dari lima lebar 320–1023 px, delapan tema, dua mode warna, dan empat status. Probe juga memeriksa perpindahan halaman, breakpoint desktop, serta satu tombol sync yang sama.
 - Probe memakai CSS, markup, dan shell aplikasi dengan status sintetis. Tidak memakai akun produksi atau Android fisik.
+
+## Publikasi web lebih dulu
+
+- Pengguna meminta mencoba pembaruan di web terlebih dahulu. Push ke main biasanya membangun dan menerbitkan APK otomatis. Job Android kini melewati push ke main jika pesan commit memuat `[web-only]`. Deploy Pages, build dengan tag, dan dispatch manual tetap berlaku. Merge rilis ini memakai penanda tersebut.
