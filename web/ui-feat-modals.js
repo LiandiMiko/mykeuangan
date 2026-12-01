@@ -199,8 +199,8 @@
     walletTxs.forEach((tx) => {
       const cat = String(tx.kategori || '');
       const n = Number(tx.nominal) || 0;
-      const isPiutang = cat.startsWith('Piutang');
-      const isUtang = !isPiutang && cat.startsWith('Utang');
+      const isPiutang = /^piutang/i.test(cat);
+      const isUtang = !isPiutang && /^utang/i.test(cat);
       if (isPiutang) { if (tx.tipe === 'Pengeluaran') totalOut += n; else totalIn += n; }
       else if (isUtang) { if (tx.tipe === 'Pengeluaran') totalOut += n; }
       else if (tx.tipe === 'Pemasukan') totalIn += n;

@@ -323,8 +323,8 @@ export async function resolveUserCategory(uid: string, tipe: Tx['tipe'], raw: st
   return cats.find((c) => normalizeCatKey(c) === normalizeCatKey(clean)) ?? clean;
 }
 
-export const isPiutang = (k: unknown) => String(k ?? '').trim().startsWith('Piutang');
-export const isUtang = (k: unknown) => String(k ?? '').trim().startsWith('Utang');
+export const isPiutang = (k: unknown) => /^piutang/i.test(String(k ?? ''));
+export const isUtang = (k: unknown) => /^utang/i.test(String(k ?? ''));
 export const isFlow = (k: unknown) => !isUtang(k) && !isPiutang(k);
 
 export function balances(trx: Any[], assets: Any[]) {

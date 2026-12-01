@@ -147,8 +147,9 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(uiFeatChartsJs, /window\.innerWidth\s*<\s*640/);
   assert.doesNotMatch(uiFeatAiJs, /runAiFinancialChat/);
 
-  assert.match(uiAssetOpsJs, /bindNominalInputs/);
-  assert.match(uiAssetOpsJs, /parseFormattedNominal/);
+  assert.match(uiAssetOpsJs, /function readDecimal/);
+  assert.match(uiAssetOpsJs, /inputmode="decimal"/);
+  assert.doesNotMatch(uiAssetOpsJs, /bindNominalInputs\(/);
   assert.match(uiProQuickJs, /id="tpl-wallet"/);
   assert.match(uiProQuickJs, /syncTemplateCategorySelect/);
   assert.match(uiFeatOfflineJs, /MAX_OFFLINE_RETRIES/);

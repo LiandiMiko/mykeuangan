@@ -152,7 +152,8 @@ mykeuangan/
 │       ├── 20261201070000_financial_rpc_active_account.sql # Active account guard and trigger grants
 │       ├── 20261201100000_financial_insert_locking.sql # Wallet locks and transfer insert validation
 │       ├── 20261201110000_atomic_recurring.sql # Atomic monthly recurring occurrence
-│       └── 20261201120000_financial_rpc_idempotency.sql # Financial request registry
+│       ├── 20261201120000_financial_rpc_idempotency.sql # Financial request registry
+│       └── 20261201130000_financial_balance_precision.sql # Central wallet balance and asset precision
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -559,6 +560,13 @@ Terapkan migration sebelum deploy web dan ulang deploy Edge Function telegram-bo
 ```
 
 Jalankan migration sebelum web release. Gateway execute_financial_request memakai registry privat per user/request UUID, menolak payload berbeda dengan key sama, dan menyimpan hasil dalam transaksi mutasi yang sama. RPC lama tetap kompatibel tetapi tidak terlindungi bila dipanggil tanpa key. Registry ikut terhapus ketika akun dihapus; jangan purge key sembarangan karena retry lama dapat mengulang mutasi. Restore dan lifecycle registry perlu pengujian lanjutan.
+
+#### Step 43 — Financial Balance & Precision
+```sql
+-- Jalankan isi file: supabase/migrations/20261201130000_financial_balance_precision.sql
+```
+
+Helper saldo SQL dipakai RPC transfer, wallet_balance_locked dan trigger INSERT transfer. Top-up memakai 2 desimal nominal dan 12 desimal quantity. Pencairan menolak quantity melebihi aset dan penutupan yang meninggalkan nilai/quantity tak konsisten. Tidak ada rewrite histori. Pencairan penuh dengan laba/rugi terhadap nilai tercatat membutuhkan model realized P/L tersendiri; jangan memaksa nilai atau quantity agar lolos. Deploy ulang telegram-bot setelah migration dan CI lulus.
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.

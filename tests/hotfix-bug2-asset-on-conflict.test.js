@@ -194,7 +194,7 @@ test('§2 perbaikan: create_asset_with_expense + liquidate_asset efektif dari mi
     assert.ok(fn, `${name} tidak ditemukan di migrasi`);
     assert.equal(
       fn.file,
-      '20261201070000_financial_rpc_active_account.sql',
+      name === 'liquidate_asset' ? '20261201130000_financial_balance_precision.sql' : '20261201070000_financial_rpc_active_account.sql',
       `${name}: definisi efektif harus mempertahankan hotfix serta active-account guard`
     );
     assert.match(

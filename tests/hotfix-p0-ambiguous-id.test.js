@@ -171,7 +171,7 @@ test('§1 guard SQL: tiga fungsi yang diperbaiki hotfix P0 efektif dari migrasi 
   // (kunci dompet FOR UPDATE + cek saldo); ON CONFLICT ON CONSTRAINT
   // dipertahankan di sana — lihat tests/sprint1-wallet-balance-checks.test.js.
   const expectedFile = {
-    transfer_between_wallets: hotfixFile,
+    transfer_between_wallets: '20261201130000_financial_balance_precision.sql',
     save_budget_checked: hotfixFile,
     create_asset_with_expense: '20261201070000_financial_rpc_active_account.sql'
   };

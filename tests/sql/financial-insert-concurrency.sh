@@ -46,11 +46,11 @@ SQL
   grep -q 'Saldo dompet asal tidak mencukupi untuk transfer ini' "$work/b"
   echo "PASS: $label (second connection blocked, then rejected)"
 }
-race "transaction vs transfer" "insert into public.transactions(user_id,tipe,kategori,nominal,wallet_id) values('$uid','Pengeluaran','Concurrent',70,'$src');" "insert into public.transfers(id,user_id,kind,from_wallet,to_wallet,nominal) values(201,'$uid','transfer','$src','$dst',50);"
+race "transaction vs transfer" "insert into public.transactions(user_id,tipe,kategori,nominal,wallet_id) values('$uid','Pengeluaran','Concurrent',70,'$src');" "insert into public.transfers(user_id,kind,from_wallet,to_wallet,nominal) values('$uid','transfer','$src','$dst',50);"
 [[ "$(psqlc -Atc "select count(*) from public.transfers")" == 0 ]]
 [[ "$(psqlc -Atc "select count(*) from public.transactions where nominal=70")" == 1 ]]
 psqlc -c "delete from public.transactions;"
-race "transfer vs transfer" "insert into public.transfers(id,user_id,kind,from_wallet,to_wallet,nominal) values(202,'$uid','transfer','$src','$dst',60);" "insert into public.transfers(id,user_id,kind,from_wallet,to_wallet,nominal) values(203,'$uid','transfer','$src','$dst',60);"
+race "transfer vs transfer" "insert into public.transfers(user_id,kind,from_wallet,to_wallet,nominal) values('$uid','transfer','$src','$dst',60);" "insert into public.transfers(user_id,kind,from_wallet,to_wallet,nominal) values('$uid','transfer','$src','$dst',60);"
 [[ "$(psqlc -Atc "select count(*) from public.transfers")" == 1 ]]
-[[ "$(psqlc -Atc "select sum(nominal) from public.transfers")" == 60 ]]
+[[ "$(psqlc -Atc "select sum(nominal)=60 from public.transfers")" == t ]]
 echo "PASS: concurrent writes leave expected committed rows"

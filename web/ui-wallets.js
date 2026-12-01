@@ -6,8 +6,8 @@
 (function (root) {
   'use strict';
 
-  const isPiutangK = (k) => String(k).startsWith('Piutang');
-  const isUtangK = (k) => !isPiutangK(k) && String(k).startsWith('Utang');
+  const isPiutangK = (k) => /^piutang/i.test(String(k));
+  const isUtangK = (k) => !isPiutangK(k) && /^utang/i.test(String(k));
 
   // Gelombang 5.3 (Q10): localToday() dulu didefinisikan di sini;
   // kini definisi kanonisnya tinggal di web/error-messages.js
@@ -29,6 +29,7 @@
   }
 
   function txCashEffect(tx) {
+    if (root.FinanceAnalysisCore?.walletCashDelta) return root.FinanceAnalysisCore.walletCashDelta(tx);
     const n = Number(tx.nominal) || 0;
     if (isPiutangK(tx.kategori)) return tx.tipe === 'Pengeluaran' ? -n : n;
     if (isUtangK(tx.kategori)) return tx.tipe === 'Pemasukan' ? 0 : -n;
@@ -36,6 +37,7 @@
   }
 
   function walletBalances() {
+    if (root.FinanceAnalysisCore?.computeWalletBalances) return root.FinanceAnalysisCore.computeWalletBalances(DB.wallets || [], DB.transactions || [], DB.transfers || []);
     const bal = {};
     (DB.wallets || []).forEach((w) => { bal[w.id] = Number(w.openingBalance) || 0; });
     const def = DB.wallets && DB.wallets[0] ? DB.wallets[0].id : null;
