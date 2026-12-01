@@ -12,7 +12,8 @@ test('release: version, lockfile, update card and count stay synchronized',()=>{
  const ids=[...updates.matchAll(/data-release-id="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(new Set(ids).size,ids.length);
  assert.ok(ids[0].endsWith('-v'+pkg.version));
- assert.ok(updates.includes('Menampilkan '+ids.length+' rilis'));
+ const cardCount=(updates.match(/<(?:article|details)\s+data-release-card\b/g)||[]).length;
+ assert.ok(updates.includes('Menampilkan '+cardCount+' rilis'));
  assert.ok(readme.includes('**v'+pkg.version+'**'));
  assert.ok(readme.includes('Version-v'+pkg.version+'-'));
  assert.ok(readme.includes('MyKeuGuech-v'+pkg.version+'-debug.apk'));
