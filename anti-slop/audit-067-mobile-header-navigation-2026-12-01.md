@@ -16,3 +16,4 @@
 - 25 tes Node terfokus lulus pada basis v3.20.42. Tes mencakup grid header, pemisahan baris status, desktop sidebar, dan metadata versi.
 - Kandidat implementasi sebelum dipindahkan ke branch ini lulus probe Chromium untuk delapan tema, dua mode warna, dan dua status sinkronisasi di 320 px. Probe juga mencakup 360–1023 px, Aset dari Lainnya, visibilitas Admin, dan toggle sidebar desktop di 1280 px.
 - Probe tidak memakai akun produksi atau perangkat Android fisik.
+- CI pertama mendeteksi ikon toggle baru belum tersedia di subset offline dan tes yang masih mengunci drawer, label, dan backdrop lama. Toggle memakai ikon yang sudah tersedia, lalu tes disesuaikan untuk menguji akses pengganti dan struktur desktop. Seluruh 54 tes terfokus untuk perubahan tersebut lulus.

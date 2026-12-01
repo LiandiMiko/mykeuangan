@@ -22,7 +22,7 @@ test('wave v3.19 enforces Android Material Design 3 surfaces, bottom sheets, and
   assert.match(stylesHtml, /@keyframes mkSheetUp/);
   assert.match(stylesHtml, /\.swal2-input/);
 
-  assert.match(indexHtml, /rounded-r-\[28px\]/);
+  assert.match(indexHtml, /<aside id="sidebar"[^>]*class="hidden lg:flex /);
   assert.match(indexHtml, /w-14 h-8 rounded-full/);
   assert.match(indexHtml, /6\.75rem/);
   assert.match(indexHtml, /v3\.20/);
