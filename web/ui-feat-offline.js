@@ -548,8 +548,8 @@
       // A tombstone is retained in both stores. No stale copy can revive it.
       const row={key,ownerId:owner,localId,revision:Math.max(Date.now(),(prior?.revision||0)+1),deleted:!!deleted,item:deleted?null:item};
       persistJournal(row);
-      await putQueueRecord(db,row);
-      return row;
+      const committed=await putQueueRecord(db,row);
+      return {row,committed:!root.indexedDB || committed};
     });
   }
   async function saveOfflineQueueItemRaw(item,owner=queueOwner()) {
@@ -571,13 +571,14 @@
   }
   async function removeOfflineQueueItem(localId,owner=queueOwner()) {
     requireQueueOwner(owner);
-    await writeQueueRecord(owner,localId,null,true);
+    return writeQueueRecord(owner,localId,null,true);
   }
-  async function getOfflineQueueItems(owner=queueOwner()) {
+  async function getOfflineQueueItems(owner=queueOwner(),requireReconciled=false) {
     if (!owner) return [];
     return queueStoreLock(owner,async()=>{
       requireQueueOwner(owner);
       const db=await openOfflineDb();
+      if(requireReconciled && root.indexedDB && !db) throw new Error('IndexedDB belum tersedia; sinkronisasi ditunda.');
       const rows=mergeQueueRecords(readJournal(owner),await readIdbQueue(db,owner));
       requireQueueOwner(owner);
       // Reconcile in both directions. Retain tombstones and do not overwrite
@@ -585,7 +586,8 @@
       for (const row of rows) {
         requireQueueOwner(owner);
         if (localStorage.getItem(row.key)!==JSON.stringify(row)) persistJournal(row);
-        await putQueueRecord(db,row);
+        const committed=await putQueueRecord(db,row);
+        if(requireReconciled && db && !committed) throw new Error('Rekonsiliasi IndexedDB belum berhasil; sinkronisasi ditunda.');
       }
       requireQueueOwner(owner);
       return activeQueue(rows);
@@ -806,7 +808,7 @@
   }
 
   async function flushOfflineQueue(silent) {
-    if (isFlushingOffline || !navigator.onLine) return 0;
+    if (isFlushingOffline || queueMutating || !navigator.onLine) return 0;
     // Acquire before the first await. Web Locks also coordinates supported
     // browsers across tabs; unsupported browsers still get a per-tab guard.
     isFlushingOffline = true;
@@ -817,7 +819,7 @@
     try {
       if (navigator.locks && typeof navigator.locks.request === 'function') {
         result = await navigator.locks.request('mykeuangan-offline-flush', { ifAvailable: true },
-          lock => lock ? flushOfflineQueueLocked(silent, deferPrompt) : 0);
+          lock => lock && queueOwner()===owner ? flushOfflineQueueLocked(silent, deferPrompt) : 0);
       } else {
         result = await flushOfflineQueueLocked(silent, deferPrompt);
       }
@@ -832,7 +834,9 @@
   async function flushOfflineQueueLocked(silent, deferPrompt) {
     const owner=queueOwner();
     if (!owner) return 0;
-    const queue = await getOfflineQueueItems(owner);
+    let queue;
+    try { queue=await getOfflineQueueItems(owner,true); }
+    catch (err) { console.warn('Sinkronisasi ditunda: antrean belum dapat direkonsiliasi.',err); return 0; }
     if (!queue.length) return 0;
     const pendingItems = queue.filter((x) => !x.failed);
     const prevFailed = queue.filter((x) => x.failed);
@@ -924,7 +928,10 @@
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
           }
-          try { await removeOfflineQueueItem(item.localId,owner); } catch (storageError) {
+          try {
+            const ack=await removeOfflineQueueItem(item.localId,owner);
+            if (!ack.committed) { console.warn('Tombstone saved locally; reconciliation required before further replay.'); break; }
+          } catch (storageError) {
             console.warn('Offline queue acknowledgement failed; retained for recovery.');
             break;
           }
@@ -1114,7 +1121,20 @@
     return Object.assign({}, item, { idempotencyKey: key, payload });
   }
 
-  async function queueOfflineMutation(op, args, owner=queueOwner()) {
+  let queueMutating=false;
+  async function queueOfflineMutation(op,args,owner=queueOwner()) {
+    requireQueueOwner(owner);
+    if(isFlushingOffline || queueMutating) throw new Error('Antrean sedang diproses. Coba lagi setelah sinkronisasi selesai.');
+    queueMutating=true;
+    try {
+      if(navigator.locks?.request) return await navigator.locks.request('mykeuangan-offline-flush',{ifAvailable:true},lock=>{
+        if(!lock) throw new Error('Antrean sedang diproses di tab lain.');
+        return queueOfflineMutationLocked(op,args,owner);
+      });
+      return await queueOfflineMutationLocked(op,args,owner);
+    } finally {queueMutating=false;}
+  }
+  async function queueOfflineMutationLocked(op, args, owner) {
     requireQueueOwner(owner);
     const stamp = () => 'offline-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     if (op === 'api_addTransaction') {
