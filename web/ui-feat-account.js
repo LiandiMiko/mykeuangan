@@ -1385,6 +1385,31 @@
   // Mengembalikan `true` bila sesi unlocked / PIN tidak diset, `false` bila
   // pengguna memilih keluar (logout) atau verifikasi dibatalkan saat terkunci.
   // Pemanggil (mis. loadInitialAppData) JANGAN merender data bila hasilnya false.
+  // Retired wraps are recovery material, never an authentication credential.
+  // Before verified login, ownership is unknown: quarantine rather than claim.
+  function preservePinBeforeReset(owner) {
+    if ((root.__mkAuthUserId || '') !== owner) throw new Error('Akun berubah selama pemulihan PIN.');
+    const saved={};
+    for(const key of ['mk_app_pin_hash','mk_app_pin_salt','mk_pin_data_key_wrap']) {
+      const value=localStorage.getItem(key);
+      if(value!==null) saved[key]=value;
+    }
+    if(saved.mk_pin_data_key_wrap) {
+      const raw=JSON.stringify(saved);
+      const prefix='mk_offline_pin_retired_v2:'+encodeURIComponent(owner||'legacy')+':';
+      // Do not overwrite any prior retired material.
+      let key=prefix+Date.now(),n=0;
+      while(localStorage.getItem(key)!==null) key=prefix+Date.now()+':'+(++n);
+      localStorage.setItem(key,raw);
+      if(localStorage.getItem(key)!==raw) throw new Error('Kunci pemulihan belum tersimpan.');
+    }
+    if(owner) {
+      const key='mk_offline_pin_disabled_v2:'+encodeURIComponent(owner);
+      localStorage.setItem(key,'1');
+      if(localStorage.getItem(key)!=='1') throw new Error('Status pemulihan PIN belum tersimpan.');
+    }
+  }
+
   async function verifyAppPinIfEnabled() {
     const savedHash = localStorage.getItem('mk_app_pin_hash');
     // v3.20.30 (B1): JANGAN langsung return true bila hash hilang.
@@ -1415,12 +1440,18 @@
     if (pinPromptShown) return true;
     await ensurePinLockStateLoaded();
     // S6: after the v3.20.7 cut-off, a legacy PIN hash is dead. The user
-    // proves ownership with the account password, the legacy hash/salt/
-    // wrap are wiped, and they set a fresh PIN afterwards. A failed or
+    // proves account ownership with the password. Retire the old wrap
+    // into a verified recovery archive before clearing the active PIN. A failed or
     // cancelled re-verification keeps the app locked (returns false).
     if (isLegacyPinHash(savedHash) && isLegacyPinCutoffPassed()) {
+      const owner=root.__mkAuthUserId||'';
       const pwOk = await promptAccountPasswordReverify();
       if (!pwOk) return false;
+      try { preservePinBeforeReset(owner); }
+      catch (_) {
+        await Swal.fire({icon:'error',title:'Pemulihan PIN ditunda',text:'Kunci lama belum dapat diarsipkan. Data dan PIN lama dipertahankan.'});
+        return false;
+      }
       localStorage.removeItem('mk_app_pin_hash');
       localStorage.removeItem('mk_app_pin_salt');
       localStorage.removeItem(PIN_DATA_KEY_WRAP_KEY);
@@ -1668,7 +1699,8 @@
     // dibuat (fail-closed, seperti applyAccountSettingsUpdate).
     if ((await bindCurrentSessionToPin(String(pin))) === 'failed') return false;
     localStorage.setItem('mk_app_pin_hash', await hashPin(String(pin)));
-    try { await createPinDataKey(String(pin)); } catch (_) { /* tanpa DEK, data lokal tidak akan tersimpan terenkripsi */ }
+    try { await createPinDataKey(String(pin)); } catch (_) { /* without DEK, protected queue writes fail closed */ }
+    if(root.__mkAuthUserId) localStorage.removeItem('mk_offline_pin_disabled_v2:'+encodeURIComponent(root.__mkAuthUserId));
     await markPinUnlocked();
     pushWidgetSnapshotAfterPinChange();
     return true;
