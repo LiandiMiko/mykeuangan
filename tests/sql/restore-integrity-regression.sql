@@ -32,6 +32,7 @@ begin
  b:=public.restore_backup(jsonb_build_object('transactions',jsonb_build_array((p->'transactions'->0)||jsonb_build_object('legacyId',original_id))));
  if (b->'inserted'->>'transactions')::int<>0 then raise exception 'Current row id replay duplicated'; end if;
  if not exists(select 1 from public.recurring where kategori='Restore schedule' and last_run='2026-12-01') then raise exception 'Recurring marker lost'; end if;
+ if (select value::jsonb->>'UtangPerson::Fixture' from public.settings where key='debtDueDates') is distinct from '2026-12-31' then raise exception 'Debt due date lost'; end if;
  if not exists(select 1 from public.assets where name='Restore asset' and quantity=0.000000010001 and value=15.25) then raise exception 'Asset precision lost'; end if;
  begin
  perform public.restore_backup('{"wallets":[{"name":"Rollback wallet","openingBalance":100}],"transactions":[{"tanggal":"2026-12-01","tipe":"Pengeluaran","kategori":"X","nominal":1,"walletName":"Rollback wallet"}],"transfers":[{"tanggal":"2026-12-01","kind":"transfer","nominal":200,"fromWalletName":"Rollback wallet","toWalletName":"Restore cash"}]}');
