@@ -575,33 +575,21 @@ test('7b (e): migrasi hash tidak menyentuh state lockout PIN (backoff tetap berj
   assert.ok(pinLock.getPinCooldownSeconds() > 0);
 });
 
-test('7b (f): wrap rusak tetap ditangani seperti semula — DEK baru, tanpa crash, wrap baru 600rb', async () => {
-  const sandbox = loadAccountSandbox();
-  const feat = sandbox.__mkFeat.wave3Auth;
-  const pc = sandbox.__mkFeat.pinCrypto;
-  const pinOps = sandbox.__mkFeat.pinDataKey;
-  const storage = sandbox.localStorage;
-
-  storage.setItem('mk_app_pin_hash', await feat.hashPin('1234'));
-  const dek = await makeDek(sandbox);
-  const goodWrap = plain(await pc.wrapPinDataKey(dek, '1234'));
-  const corrupt = { ...goodWrap, wrappedKey: b64(Buffer.from('rusakrusakrusakrusakrusakrusakru')) };
-  storage.setItem('mk_pin_data_key_wrap', JSON.stringify(corrupt));
-
-  assert.equal(await pinOps.ensurePinDataKeyAfterUnlock('1234'), true,
-    'unlock dengan wrap rusak tidak boleh crash');
-  assert.ok(sandbox.__mkFeat.getPinDataKey(), 'DEK baru harus tersedia setelah wrap rusak');
-  assert.equal(JSON.parse(storage.getItem('mk_pin_data_key_wrap')).iterations, 600000,
-    'wrap pengganti harus 600rb');
-
-  // JSON wrap rusak total (bukan JSON) juga ditangani sama.
-  storage.setItem('mk_pin_data_key_wrap', '{bukan-json');
+test('REL-001: failed unwrap never destroys an existing recovery key', async () => {
+  const sandbox=loadAccountSandbox(),storage=sandbox.localStorage;
+  const pc=sandbox.__mkFeat.pinCrypto,ops=sandbox.__mkFeat.pinDataKey;
+  const dek=await makeDek(sandbox);
+  const good=JSON.stringify(await pc.wrapPinDataKey(dek,'1234'));
+  storage.setItem('mk_pin_data_key_wrap',good);
+  assert.equal(await ops.ensurePinDataKeyAfterUnlock('9999'),false);
+  assert.equal(storage.getItem('mk_pin_data_key_wrap'),good);
+  assert.equal(await ops.ensurePinDataKeyAfterUnlock('1234'),true);
+  assert.equal(await exportDekHex(sandbox,sandbox.__mkFeat.getPinDataKey()),await exportDekHex(sandbox,dek));
+  storage.setItem('mk_pin_data_key_wrap','{broken');
   sandbox.__mkFeat.clearPinDataKey();
-  assert.equal(await pinOps.ensurePinDataKeyAfterUnlock('1234'), true);
-  assert.ok(sandbox.__mkFeat.getPinDataKey());
-  assert.equal(JSON.parse(storage.getItem('mk_pin_data_key_wrap')).iterations, 600000);
+  assert.equal(await ops.ensurePinDataKeyAfterUnlock('1234'),false);
+  assert.equal(storage.getItem('mk_pin_data_key_wrap'),'{broken');
 });
-
 test('7b: wrap tanpa field iterations dibuka dengan 100rb (fallback legacy)', async () => {
   const sandbox = makeSandbox();
   sandbox.__mkAuthUserId = 'fixture-owner';
