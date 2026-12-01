@@ -451,6 +451,7 @@
     applyHeroNominal();
     setMoney('dash-saldo-aktif', totals.saldoKas);
     setMoney('dash-total-investasi', totals.totalInvestasi);
+    setMoney('assets-total-investasi', totals.totalInvestasi);
     setMoney('dash-cash-in', monthIn, '+');
     setMoney('dash-cash-out', monthOut, '−');
     setMoney('dash-hutang', totals.utangTotal);
