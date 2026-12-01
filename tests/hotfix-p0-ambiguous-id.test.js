@@ -329,42 +329,29 @@ test('§2 hasPin: ubah PIN dengan PIN lama benar membungkus ulang DEK YANG SAMA 
   assert.equal(await promptVerify('Verifikasi PIN saat ini'), true, 'PIN baru harus lolos verifikasi');
 });
 
-test('§2 hasPin: PIN lama salah -> verifikasi gagal, lalu ubah PIN tetap berhasil lewat fallback DEK baru', async () => {
+test('§2 hasPin: wrong old PIN rejects change and preserves recovery data', async () => {
   const { sandbox, storage, swalCalls, swalPinQueue, apply, promptVerify } = loadAccountModule();
   await apply({ displayName: 'tester', pin: '111111' });
   const dekBefore = sandbox.__mkFeat.getPinDataKey();
-
-  // PIN lama salah: verifikasi menolak, lockout tercatat (1 percobaan),
-  // lastVerifiedPin tetap kosong.
+  const hashBefore = storage.getItem('mk_app_pin_hash');
+  const wrapBefore = storage.getItem('mk_pin_data_key_wrap');
+  const sessionBefore = storage.getItem('mk_session_pin_bound');
+  const successes = swalCalls.filter(c=>c.icon==='success').length;
   swalPinQueue.push('999999');
-  assert.equal(await promptVerify('Verifikasi PIN saat ini'), false, 'PIN lama yang salah harus ditolak');
-  const lockState = JSON.parse(storage.getItem('mk_pin_lock_state_v1') || 'null');
-  assert.ok(lockState && lockState.attempts >= 1, 'percobaan gagal harus tercatat di state lockout');
-
-  // Tanpa lastVerifiedPin, rewrap dilewati -> fallback createPinDataKey.
+  assert.equal(await promptVerify('Verifikasi PIN saat ini'), false);
+  assert.ok(JSON.parse(storage.getItem('mk_pin_lock_state_v1')).attempts >= 1);
   await apply({ displayName: 'tester', pin: '333333' });
-  const hashAfter = storage.getItem('mk_app_pin_hash');
-  assert.match(hashAfter || '', NEW_HASH_RE, 'hash PIN baru harus tersimpan walau PIN lama salah');
-  assert.notStrictEqual(
-    sandbox.__mkFeat.getPinDataKey(),
-    dekBefore,
-    'fallback membuat DEK baru (rewrap mustahil tanpa PIN lama yang benar)'
-  );
-  assert.ok(lastSuccessSwal(swalCalls), 'Swal sukses harus muncul setelah ubah PIN via fallback');
-
-  // Jalur unit rewrapPinDataKey: rewrap HANYA memverifikasi PIN lama
-  // bila DEK belum ada di memori (jalur unwrap). Bila DEK sudah di
-  // memori (baru dibuat/di-unlock di sesi ini), PIN lama tidak dicek
-  // lagi — itu benar secara desain, karena lastVerifiedPin hanya diisi
-  // setelah verifikasi berhasil. Jadi uji kontrak yang sebenarnya:
-  // kosongkan dulu memori DEK, lalu PIN lama salah -> false, PIN lama
-  // benar -> true (DEK kembali di memori, terbungkus PIN baru).
-  const rewrap = sandbox.__mkFeat.pinDataKey.rewrapPinDataKey;
-  assert.equal(typeof rewrap, 'function');
+  assert.equal(storage.getItem('mk_app_pin_hash'),hashBefore);
+  assert.equal(storage.getItem('mk_pin_data_key_wrap'),wrapBefore);
+  assert.equal(storage.getItem('mk_session_pin_bound'),sessionBefore);
+  assert.strictEqual(sandbox.__mkFeat.getPinDataKey(),dekBefore);
+  assert.equal(swalCalls.filter(c=>c.icon==='success').length,successes);
+  const rewrap=sandbox.__mkFeat.pinDataKey.rewrapPinDataKey;
   sandbox.__mkFeat.clearPinDataKey();
-  assert.equal(await rewrap('999999', '444444'), false, 'rewrap tanpa DEK di memori + PIN lama salah harus false');
-  assert.equal(await rewrap('333333', '444444'), true, 'rewrap tanpa DEK di memori + PIN lama benar harus true');
-  assert.ok(sandbox.__mkFeat.getPinDataKey(), 'DEK harus kembali ada di memori setelah rewrap berhasil');
+  assert.equal(await rewrap('999999','444444'),false);
+  assert.equal(storage.getItem('mk_pin_data_key_wrap'),wrapBefore);
+  assert.equal(await rewrap('111111','444444'),true);
+  assert.ok(sandbox.__mkFeat.getPinDataKey());
 });
 
 test('§2 hasPin: ubah nama tampilan saja (tanpa PIN) memanggil server + Swal sukses', async () => {
