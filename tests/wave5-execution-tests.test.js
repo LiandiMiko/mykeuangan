@@ -873,7 +873,7 @@ test('5.1 SW: aset non-HTML — cache dulu, revalidasi latar, offline miss -> 50
   assert.equal(res3.statusText, 'Offline');
 });
 
-test('5.1 SW: HTML non-utama berkunci query; offline fallback ke precache ./index.html', async () => {
+test('5.1 SW: HTML non-utama berkunci query; uncached page fails offline rather than serving the finance dashboard', async () => {
   const sw = loadSw();
   const installEv = { waitUntil(p) { this._p = p; } };
   sw.listeners.install(installEv);
@@ -890,7 +890,9 @@ test('5.1 SW: HTML non-utama berkunci query; offline fallback ke precache ./inde
   await installEv2._p;
   const ev2 = swFetchEvent('https://app.example/privacy.html?v=9', { mode: 'navigate', accept: 'text/html' });
   await runSwFetch(swOffline, ev2);
-  assert.equal(await ev2._promise.then((r) => r.text()), 'precached', 'fallback offline: ./index.html');
+  const unavailable = await ev2._promise;
+  assert.equal(unavailable.status, 503, 'non-main page must not render the dashboard instead');
+  assert.equal(await unavailable.text(), 'Offline');
 });
 
 /* ============================================================
