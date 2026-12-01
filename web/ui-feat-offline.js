@@ -669,6 +669,21 @@
 
   async function flushOfflineQueue(silent) {
     if (isFlushingOffline || !navigator.onLine) return 0;
+    // Acquire before the first await. Web Locks also coordinates supported
+    // browsers across tabs; unsupported browsers still get a per-tab guard.
+    isFlushingOffline = true;
+    try {
+      if (navigator.locks && typeof navigator.locks.request === 'function') {
+        return await navigator.locks.request('mykeuangan-offline-flush', { ifAvailable: true },
+          lock => lock ? flushOfflineQueueLocked(silent) : 0);
+      }
+      return await flushOfflineQueueLocked(silent);
+    } finally {
+      isFlushingOffline = false;
+    }
+  }
+
+  async function flushOfflineQueueLocked(silent) {
     const queue = await getOfflineQueueItems();
     if (!queue.length) return 0;
     const pendingItems = queue.filter((x) => !x.failed);
@@ -681,7 +696,6 @@
       return 0;
     }
 
-    isFlushingOffline = true;
     let synced = 0;
     let newlyFailed = 0;
     let newlyConflicted = 0;
@@ -844,7 +858,6 @@
         } catch (_) { /* jangan gagalkan flush karena refresh */ }
       }
     } finally {
-      isFlushingOffline = false;
       updateNetworkStatusPill();
       if (typeof refreshNotificationBell === 'function') refreshNotificationBell();
     }
