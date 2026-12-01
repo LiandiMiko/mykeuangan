@@ -10,12 +10,18 @@
     const typeLower = String(a.type || '').toLowerCase();
     const isUnitAsset = ['crypto', 'emas', 'usd'].includes(typeLower);
     const unitLabel = typeLower === 'emas' ? 'gram' : (typeLower === 'usd' ? 'USD' : 'koin');
-    const unitStep = typeLower === 'emas' ? '0.001' : (typeLower === 'usd' ? '0.01' : '0.00000001');
+    const unitStep = '0.000000000001';
     const symbolLabel = a.symbol || (typeLower === 'emas' ? 'gram' : (typeLower === 'usd' ? 'USD' : 'unit'));
     const qty = Number(a.quantity || 0);
     const val = Number(a.value || 0);
     const implied = (qty > 0 && val > 0) ? val / qty : Number(a.buyPrice || 0);
     return { isUnitAsset, unitLabel, unitStep, symbolLabel, qty, val, implied };
+  }
+
+  // Asset mutation amounts follow numeric(20,2); price follows numeric(20,4).
+  // Use native decimal inputs here instead of the integer-only global formatter.
+  function readDecimal(el) {
+    return el && String(el.value).trim() !== '' ? Number(el.value) : NaN;
   }
 
   function bindTopUpAutoAmount(implied) {
@@ -24,9 +30,9 @@
     const priceEl = document.getElementById('tu-price');
     const syncFromUnit = () => {
       const qVal = parseFloat(qtyEl && qtyEl.value);
-      const pVal = (priceEl ? parseFormattedNominal(priceEl.value) : 0) || implied;
-      if (amtEl && qVal > 0 && pVal > 0 && (!parseFormattedNominal(amtEl.value) || amtEl.dataset.auto === '1')) {
-        amtEl.value = formatNominalInputValue(Math.round(qVal * pVal));
+      const pVal = (priceEl ? readDecimal(priceEl) : 0) || implied;
+      if (amtEl && qVal > 0 && pVal > 0 && (!readDecimal(amtEl) || amtEl.dataset.auto === '1')) {
+        amtEl.value = (qVal * pVal).toFixed(2);
         amtEl.dataset.auto = '1';
       }
     };
@@ -47,7 +53,7 @@
            </div>
            <div>
              <label for="tu-price" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Harga / ${escapeHtmlJS(m.unitLabel)} (Rp)</label>
-             <input id="tu-price" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Opsional">
+             <input id="tu-price" type="number" inputmode="decimal" min="0" step="0.0001" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Opsional">
            </div>
          </div>
          <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">${m.implied
@@ -65,7 +71,7 @@
           </div>
           <div>
             <label for="tu-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Nominal ditambah (Rp)</label>
-            <input id="tu-amount" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Contoh: 1.000.000">
+            <input id="tu-amount" type="number" inputmode="decimal" min="0.01" step="0.01" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Contoh: 1000000.50">
           </div>
           ${unitFieldsHtml}
           <div>
@@ -78,11 +84,10 @@
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
       didOpen: () => {
-        bindNominalInputs(m.isUnitAsset ? ['tu-amount', 'tu-price'] : ['tu-amount']);
         if (m.isUnitAsset) bindTopUpAutoAmount(m.implied);
       },
       preConfirm: () => {
-        const amount = parseFormattedNominal(document.getElementById('tu-amount').value);
+        const amount = readDecimal(document.getElementById('tu-amount'));
         if (!Number.isFinite(amount) || amount <= 0) { Swal.showValidationMessage('Isi nominal yang valid.'); return false; }
         const readNum = (elId) => { const el = document.getElementById(elId); return el ? (parseFloat(el.value) || 0) : 0; };
         return {
@@ -92,7 +97,7 @@
             const pEl = document.getElementById('tu-price');
             const raw = String((pEl && pEl.value) || '').trim();
             if (!raw) return null;
-            const parsed = parseFormattedNominal(raw);
+            const parsed = Number(raw);
             return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
           })(),
           walletId: document.getElementById('tu-wallet').value,
@@ -124,7 +129,7 @@
         </div>
         <div>
           <label for="wd-amount" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Nominal dicairkan (Rp)</label>
-          <input id="wd-amount" type="text" inputmode="numeric" value="${escapeHtmlJS(formatNominalInputValue(Math.round(m.val)))}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Nominal dicairkan (Rp)">
+          <input id="wd-amount" type="number" inputmode="decimal" min="0.01" step="0.01" value="${escapeHtmlJS(m.val.toFixed(2))}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Nominal dicairkan (Rp)">
         </div>
         ${qtyField}
         <div>
@@ -149,7 +154,6 @@
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
       didOpen: () => {
-        bindNominalInputs(['wd-amount']);
         if (!m.isUnitAsset || m.qty <= 0 || m.implied <= 0) return;
         const amtEl = document.getElementById('wd-amount');
         const qtyEl = document.getElementById('wd-qty');
@@ -157,15 +161,15 @@
           qtyEl.addEventListener('input', () => {
             const q = parseFloat(qtyEl.value);
             if (Number.isFinite(q) && q > 0) {
-              amtEl.value = formatNominalInputValue(Math.min(Math.round(m.val), Math.max(1, Math.round(q * m.implied))));
+              amtEl.value = Math.min(m.val, q * m.implied).toFixed(2);
             }
           });
         }
       },
       preConfirm: () => {
-        const amount = parseFormattedNominal(document.getElementById('wd-amount').value);
-        if (!Number.isFinite(amount) || amount <= 0 || amount > m.val + 1) {
-          Swal.showValidationMessage('Nominal harus di antara 1 sampai nilai aset saat ini.');
+        const amount = readDecimal(document.getElementById('wd-amount'));
+        if (!Number.isFinite(amount) || amount <= 0 || amount > m.val) {
+          Swal.showValidationMessage('Nominal harus lebih dari nol dan tidak melebihi nilai aset saat ini.');
           return false;
         }
         const qtyEl = document.getElementById('wd-qty');
