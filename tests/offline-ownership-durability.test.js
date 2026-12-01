@@ -93,3 +93,32 @@ test('REL-003: same revision conflicting copies are retained and not replayed',a
  assert.equal(JSON.parse(local.getItem(key)).item.payload.nominal,999);
  assert.equal(idb.stores.get('owned_pending_transactions').rows.get(key).item.payload.nominal,10);
 });
+
+test('REL-001: legacy parked conflicts are retained and current-owner conflicts isolated',()=>{
+ const {s,local}=sandbox();const scSource=fs.readFileSync('web/sync-conflict.js','utf8');
+ local.setItem('mk_sync_conflicts_v1',JSON.stringify([{key:'legacy',kind:'transaction'}]));
+ vm.runInNewContext(scSource,s);
+ const sc=s.__mkFeat.syncConflict;
+ sc.parkSyncConflict({key:'a-1',kind:'transaction',mine:{nominal:10}});
+ assert.equal(sc.getParkedSyncConflicts().length,1);
+ s.__mkAuthUserId='b';assert.equal(sc.getParkedSyncConflicts().length,0);
+ sc.clearAllParkedSyncConflicts();
+ assert.equal(JSON.parse(local.getItem('mk_sync_conflicts_v1')).length,1);
+ s.__mkAuthUserId='a';assert.equal(sc.getParkedSyncConflicts().length,1);
+});
+test('REL-001: transport rejects a mismatched JWT subject before sending',async()=>{
+ const core=fs.readFileSync('web/supabase-core.js','utf8');
+ const start=core.indexOf('  function guardedQueueFetch('),end=core.indexOf('  const sb =',start);
+ assert.ok(start>=0&&end>start);
+ let calls=0;
+ const s={URL,Headers,atob:x=>Buffer.from(x,'base64').toString('binary'),cfg:{SUPABASE_URL:'https://fixture.supabase.co'},__mkQueueDispatchOwner:'a',__mkAuthUserId:'a',fetch:async()=>{calls++;return 'ok';}};
+ s.window=s;
+ vm.runInNewContext(core.slice(start,end)+'\nwindow.guardedQueueFetch=guardedQueueFetch;',s);
+ const token=sub=>'fixture.'+Buffer.from(JSON.stringify({sub})).toString('base64url')+'.fixture';
+ const url='https://fixture.supabase.co/rest/v1/transactions';
+ await assert.rejects(s.guardedQueueFetch(url,{headers:{Authorization:'Bearer '+token('b')}}),/Sesi berubah/);
+ assert.equal(calls,0);
+ assert.equal(await s.guardedQueueFetch(url,{headers:{Authorization:'Bearer '+token('a')}}),'ok');
+ s.__mkAuthUserId='b';await assert.rejects(s.guardedQueueFetch(url,{headers:{Authorization:'Bearer '+token('a')}}),/Sesi berubah/);
+ assert.equal(calls,1);
+});
