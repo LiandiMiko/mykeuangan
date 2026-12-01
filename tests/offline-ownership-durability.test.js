@@ -122,3 +122,25 @@ test('REL-001: transport rejects a mismatched JWT subject before sending',async(
  s.__mkAuthUserId='b';await assert.rejects(s.guardedQueueFetch(url,{headers:{Authorization:'Bearer '+token('a')}}),/Sesi berubah/);
  assert.equal(calls,1);
 });
+
+test('REL-003: replay pauses while IndexedDB reconciliation cannot commit',async()=>{
+ const {s,idb}=sandbox();await add(s);s.navigator.onLine=true;idb.setAbort(true);
+ let sends=0;s._rawCallServer=async()=>{sends++;return {};};
+ assert.equal(await s.flushOfflineQueue(true),0);assert.equal(sends,0);
+ idb.setAbort(false);assert.equal(await s.flushOfflineQueue(true),1);assert.equal(sends,1);
+});
+test('REL-003: failed tombstone copy stops replay, later reconciliation does not resend',async()=>{
+ const {s,idb}=sandbox();await add(s);await add(s);s.navigator.onLine=true;
+ let sends=0;s._rawCallServer=async()=>{sends++;if(sends===1)idb.setAbort(true);return {};};
+ await s.flushOfflineQueue(true);assert.equal(sends,1);
+ idb.setAbort(false);await s.flushOfflineQueue(true);assert.equal(sends,2);assert.equal((await items(s)).length,0);
+});
+test('REL-003: offline edit cannot race an in-flight flush',async()=>{
+ const {s}=sandbox();const result=await add(s);s.navigator.onLine=true;
+ let release,started;const startedP=new Promise(r=>started=r);
+ s._rawCallServer=()=>{started();return new Promise(r=>release=r);};
+ const flushing=s.flushOfflineQueue(true);await startedP;
+ s.navigator.onLine=false;
+ await assert.rejects(s.callServer('api_updateTransaction',result.transaction.id,{...payload,nominal:99}),/Antrean sedang diproses/);
+ release({});await flushing;
+});
