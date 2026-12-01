@@ -564,3 +564,33 @@ test('FIN-008: queued asset purchase retains the first online request key', asyn
   assert.match(sent.idempotencyKey, UUID_RE);
   assert.deepEqual(readQueue(storage)[0].payload.args[0], sent);
 });
+
+test('REL-002: simultaneous flush calls send a queued mutation only once', async () => {
+  const { sandbox, storage } = loadOfflineSandbox();
+  await enqueueOffline(sandbox, 'api_addTransaction', TX_PAYLOAD);
+  sandbox.navigator.onLine = true;
+  let calls = 0;
+  sandbox._rawCallServer = async () => { calls++; await new Promise(r=>setTimeout(r,5)); return {}; };
+  const results = await Promise.all([sandbox.flushOfflineQueue(true),sandbox.flushOfflineQueue(true)]);
+  assert.equal(calls,1);
+  assert.equal(results.reduce((a,b)=>a+b,0),1);
+  assert.equal(readQueue(storage).length,0);
+});
+test('REL-002: unavailable cross-tab lock preserves the queue', async () => {
+  const {sandbox,storage}=loadOfflineSandbox();
+  await enqueueOffline(sandbox,'api_addTransaction',TX_PAYLOAD);
+  sandbox.navigator.onLine=true;
+  sandbox.navigator.locks={request:async(name,opts,cb)=>{assert.equal(name,'mykeuangan-offline-flush');assert.equal(opts.ifAvailable,true);return cb(null);}};
+  sandbox._rawCallServer=async()=>{throw new Error('must not send while another tab owns the lock');};
+  assert.equal(await sandbox.flushOfflineQueue(true),0);
+  assert.equal(readQueue(storage).length,1);
+});
+test('REL-009: session expiry pauses queue without consuming retries', async () => {
+  const {sandbox,storage}=loadOfflineSandbox();
+  await enqueueOffline(sandbox,'api_addTransaction',TX_PAYLOAD);
+  sandbox.navigator.onLine=true;
+  sandbox._rawCallServer=async()=>{throw Object.assign(new Error('JWT expired'),{code:'PGRST301'});};
+  assert.equal(await sandbox.flushOfflineQueue(true),0);
+  assert.equal(readQueue(storage).length,1);
+  assert.equal(Number(readQueue(storage)[0].retryCount)||0,0);
+});
