@@ -748,6 +748,7 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ### 1 Desember 2026: Update v3.20.41 (Tema di Seluruh Aplikasi)
 
 - Warna, bentuk panel, judul dan kontrol mengikuti tema aktif di navigasi dan seluruh halaman aplikasi. Tema Pixel memakai pola titik dan Mission Control memakai grid.
+- Perpindahan halaman, pilihan navigasi dan respons tombol memakai karakter gerak masing-masing tema. Pengaturan kurangi gerakan menghilangkan animasi perpindahan.
 - [Audit 065](./anti-slop/audit-065-app-wide-themes-2026-12-01.md).
 
 ### 1 Desember 2026: Update v3.20.40 (Total Investasi)

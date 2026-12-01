@@ -66,3 +66,17 @@ test('page headers and navigation consume shared theme styling', () => {
   assert.match(styles, /:is\(#appHeader, #sidebar, #mobileBottomNav\)\s*\{\s*background-color: var\(--mk-surface-card\)/);
   assert.match(styles, /\.view-section \.mk-page-header\s*\{[^}]*background-color: var\(--mk-surface-elevated\)/);
 });
+
+test('each theme has a distinct motion profile and an instant reduced-motion path', () => {
+  const profiles = new Set();
+  for (const theme of ['', 'indigo', 'pink', 'violet', 'blue', 'emerald', 'pixel', 'mission']) {
+    const selector = theme ? '.theme-' + theme : ':root';
+    const blocks = styles.split('  ' + selector + ' {').slice(1);
+    const motion = blocks.map(block => block.split('\n  }')[0]).find(block => block.includes('--mk-enter-time:'));
+    assert.ok(motion, selector);
+    profiles.add(motion.match(/--mk-enter-time:\s*([^;]+);/)[1]);
+  }
+  assert.equal(profiles.size, 8);
+  assert.match(styles, /\.view-section\.fade-in:not\(\.hide\)\s*\{\s*animation: var\(--mk-enter\)/);
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.view-section\.fade-in:not\(\.hide\),[^{}]+\{\s*animation: none !important;/);
+});

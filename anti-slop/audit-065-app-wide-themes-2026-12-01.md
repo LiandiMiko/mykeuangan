@@ -19,3 +19,10 @@ Pemilih tema menerapkan kelas pada root dokumen. Gradien dashboard membaca token
 
 - Pemeriksaan sintetis V8 menunjukkan snapshot lama gagal pemeriksaan tema, lalu kandidat lulus pemeriksaan permukaan terang/gelap, kontras judul dan deskripsi minimal 4,5:1, dan pengait template. Pemeriksaan ini membaca token dan markup.
 - GitHub CI menjalankan suite Node dan build. Uji visual browser dengan sesi login, perangkat Android, serta publikasi calon rilis belum diverifikasi saat log ini ditulis.
+
+## Penambahan karakter gerak
+
+- Delapan tema memakai profil transisi halaman sendiri: Forest lembut dari bawah, Indigo dari kiri, Pink mengembang ringan, Violet memudar sambil membesar, Blue masuk cepat dari kanan, Emerald naik perlahan, Pixel bergerak bertahap, dan Mission Control memakai perubahan opasitas bertingkat.
+- Ikon navigasi aktif memberi umpan balik singkat. Tombol utama, ringkasan yang bisa dibuka, dan pemilih tema memberi respons tekan dan hover mengikuti kurva tema. Fokus keyboard terlihat dengan warna tema.
+- Hover bergerak hanya pada perangkat berpointer presisi. Preferensi kurangi gerakan mematikan animasi halaman dan navigasi, dengan umpan balik fokus dan tekan tetap tersedia.
+- Tes target Node untuk tema dan metadata rilis lulus (5/5). Tes tema memeriksa profil gerak delapan tema dan aturan kurangi gerakan. Pemeriksaan lintas halaman dengan sesi pengguna dan Android tetap terbuka.

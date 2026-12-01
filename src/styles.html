@@ -4575,4 +4575,129 @@
       }
     }
   }
+
+  /* Motion profiles are shared by page transitions and interaction feedback. */
+  :root {
+    --mk-enter: mk-theme-enter;
+    --mk-enter-time: 250ms;
+    --mk-enter-from: 0 8px;
+    --mk-interaction-ease: var(--ease-out);
+    --mk-hover-lift: -2px;
+  }
+
+  .theme-indigo {
+    --mk-enter-time: 220ms;
+    --mk-enter-from: -8px 0;
+    --mk-hover-lift: -1px;
+  }
+
+  .theme-pink {
+    --mk-enter-time: 320ms;
+    --mk-enter-from: 0 6px;
+    --mk-enter-scale: 0.985;
+    --mk-interaction-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --mk-hover-lift: -3px;
+  }
+
+  .theme-violet {
+    --mk-enter-time: 310ms;
+    --mk-enter-from: 0 0;
+    --mk-enter-scale: 0.975;
+    --mk-interaction-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .theme-blue {
+    --mk-enter-time: 180ms;
+    --mk-enter-from: 8px 0;
+    --mk-interaction-ease: ease-out;
+    --mk-hover-lift: -1px;
+  }
+
+  .theme-emerald {
+    --mk-enter-time: 280ms;
+    --mk-enter-from: 0 10px;
+    --mk-enter-scale: 0.99;
+    --mk-hover-lift: -3px;
+  }
+
+  .theme-pixel {
+    --mk-enter-time: 160ms;
+    --mk-enter-from: 0 4px;
+    --mk-interaction-ease: steps(4, end);
+    --mk-hover-lift: -2px;
+  }
+
+  .theme-mission {
+    --mk-enter: mk-theme-mission-enter;
+    --mk-enter-time: 240ms;
+    --mk-interaction-ease: ease-out;
+    --mk-hover-lift: -1px;
+  }
+
+  @keyframes mk-theme-enter {
+    from {
+      opacity: 0.55;
+      translate: var(--mk-enter-from);
+      scale: var(--mk-enter-scale, 1);
+    }
+  }
+
+  @keyframes mk-theme-mission-enter {
+    from { opacity: 0.55; }
+    35% { opacity: 0.88; }
+    55% { opacity: 0.8; }
+  }
+
+  @keyframes mk-theme-nav-select {
+    from { translate: 0 3px; }
+  }
+
+  @media screen {
+    :is(.view-section, #appHeader, #sidebar, #mobileBottomNav)
+      :is(button, a[href], summary):focus-visible {
+      outline: 2px solid var(--color-brand-ink);
+      outline-offset: 2px;
+    }
+
+    :is(#sidebar .nav-btn, #mobileBottomNav .mobile-nav-tab,
+      .view-section button.bg-brand, .view-section summary):not(:disabled, [aria-disabled="true"]):active {
+      box-shadow: inset 0 0 0 2px currentColor;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .view-section.fade-in:not(.hide) {
+        animation: var(--mk-enter) var(--mk-enter-time) var(--mk-interaction-ease);
+      }
+
+      :is(#sidebar .active-nav > i, #mobileBottomNav .mobile-nav-active .mobile-nav-icon) {
+        animation: mk-theme-nav-select var(--mk-enter-time) var(--mk-interaction-ease);
+      }
+
+      :is(#sidebar .nav-btn, #mobileBottomNav .mobile-nav-tab, .view-section button.bg-brand,
+        .view-section summary, [data-theme-btn]) {
+        transition: translate 140ms var(--mk-interaction-ease),
+          background-color 140ms var(--mk-interaction-ease), color 140ms var(--mk-interaction-ease),
+          box-shadow 140ms var(--mk-interaction-ease);
+      }
+
+      :is(#sidebar .nav-btn, #mobileBottomNav .mobile-nav-tab, .view-section button.bg-brand,
+        .view-section summary, [data-theme-btn]):not(:disabled, [aria-disabled="true"]):active {
+        translate: 0 1px;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        :is(#sidebar .nav-btn, #mobileBottomNav .mobile-nav-tab, .view-section button.bg-brand,
+          .view-section summary, [data-theme-btn]):not(:disabled, [aria-disabled="true"]):hover:not(:active) {
+          translate: 0 var(--mk-hover-lift);
+        }
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .view-section.fade-in:not(.hide),
+      :is(#sidebar .active-nav > i, #mobileBottomNav .mobile-nav-active .mobile-nav-icon) {
+        animation: none !important;
+      }
+    }
+  }
 </style>
