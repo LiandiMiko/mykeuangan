@@ -294,13 +294,13 @@ function loadBot(db, fetchStub, envOverrides = {}) {
     return { mod: loadTsModule(sandbox, rel), sandbox };
   };
   const core = load('supabase/functions/telegram-bot/core.ts').mod;
-  load('supabase/functions/telegram-bot/wallets.ts');
+  const wallets = load('supabase/functions/telegram-bot/wallets.ts').mod;
   load('supabase/functions/telegram-bot/planning.ts');
   load('supabase/functions/telegram-bot/ai.ts');
   load('supabase/functions/telegram-bot/commands.ts');
   const jobs = load('supabase/functions/telegram-bot/jobs.ts').mod;
   const index = load('supabase/functions/telegram-bot/index.ts');
-  return { core, jobs, handler: index.sandbox.__handler };
+  return { core, wallets, jobs, handler: index.sandbox.__handler };
 }
 
 // HMAC-SHA256 OTP persis seperti hmacOtpHex di index.ts + telegram_otp_hash() SQL.
@@ -998,4 +998,17 @@ test('5.1 S28: filter recurring & aset lewat prepareBackupRestorePayload — val
     'quantity/buyPrice negatif dijepit ke 0, symbol jadi huruf besar',
   );
   assert.equal(payload.newAssets[2].type, 'Other', 'tipe asing jadi Other');
+});
+
+test('FIN-005: Telegram and frontend wallet balances use the same fractional fee/debt fixture', () => {
+  const { wallets } = loadBot(createFakeDb({}), createFetchStub(() => okJson({ok:true})));
+  const ws = [{id:'a',opening_balance:100},{id:'c',opening_balance:100}];
+  const tx = [
+    ['Pemasukan','Salary',20.15], ['Pemasukan','uTaNg - test',50], ['Pengeluaran','UTANG - test',5.25],
+    ['Pengeluaran','PIUTANG - test',10.10], ['Pemasukan','piutang - test',3.05], ['Pengeluaran','Food',2.35]
+  ].map(([tipe,kategori,nominal]) => ({tipe,kategori,nominal,wallet_id:'a'}));
+  const tr = [{from_wallet:'a',to_wallet:'c',nominal:10.25,fee:0.15}];
+  const balance = wallets.walletBalancesBot(ws,tx,tr);
+  assert.equal(balance.get('a').toFixed(2),'95.10');
+  assert.equal(balance.get('c').toFixed(2),'110.25');
 });
