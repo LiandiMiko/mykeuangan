@@ -4700,4 +4700,114 @@
       }
     }
   }
+  body:has(> .mk-auth-entry) > :is(a[href="#mainContent"], #sidebar, #mainContent, #mobileBottomNav, #appLoader) {
+    visibility: hidden;
+  }
+
+  .mk-auth-tour-overlay {
+    background: radial-gradient(ellipse at top, var(--color-brand-light), transparent 70%),
+      var(--mk-surface-canvas) !important;
+    align-items: start !important;
+  }
+
+  .mk-auth-tour-overlay > .mk-auth-tour-card {
+    box-sizing: border-box;
+    width: min(100%, 480px) !important;
+    margin-block: auto;
+    background: var(--mk-surface-card) !important;
+    border-radius: var(--mk-page-radius) !important;
+    border-color: var(--mk-outline-subtle) !important;
+    color: var(--mk-text);
+  }
+
+  .mk-auth-tour-content {
+    display: grid;
+    gap: 10px;
+  }
+
+  .mk-auth-tour-content h2 {
+    margin: 0;
+    font-size: clamp(1.25rem, 5vw, 1.65rem);
+    line-height: 1.3;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+
+  .mk-auth-tour-progress,
+  .mk-auth-tour-description,
+  .mk-auth-tour-example {
+    margin: 0;
+    line-height: 1.55;
+  }
+
+  .mk-auth-tour-progress {
+    color: var(--color-brand-ink);
+    font-size: .8125rem;
+    font-weight: 700;
+  }
+
+  .mk-auth-tour-description {
+    color: var(--mk-text-muted);
+  }
+
+  .mk-auth-tour-example,
+  .mk-auth-tour-icon {
+    border-radius: var(--mk-control-radius);
+    background: var(--mk-surface-elevated);
+  }
+
+  .mk-auth-tour-example {
+    padding: 10px 12px;
+    font-size: .875rem;
+  }
+
+  .mk-auth-tour-icon {
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    font-size: 1.5rem;
+    color: var(--color-brand-ink);
+  }
+
+  .mk-auth-tour-actions {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .mk-auth-tour-actions #mkTourNext,
+  .mk-auth-tour-actions #mkTourEmail {
+    background: var(--color-brand) !important;
+    border-radius: var(--mk-control-radius) !important;
+  }
+
+  .mk-auth-tour-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0 12px;
+  }
+
+  .mk-auth-tour-links button,
+  .mk-auth-tour-text-button {
+    color: var(--color-brand-ink);
+    font-size: .875rem;
+    font-weight: 700;
+    min-height: 44px;
+    padding-inline: 6px;
+    cursor: pointer;
+  }
+
+  .mk-auth-entry button:focus-visible,
+  .mk-auth-entry a:focus-visible {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mk-auth-tour-content {
+      animation: var(--mk-enter) var(--mk-enter-time) var(--mk-interaction-ease);
+    }
+  }
 </style>
