@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.20.36">
+  <meta name="app-version" content="3.20.37">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -139,13 +139,20 @@
             <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
           <span class="flex items-center gap-1.5 pl-8 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.36</span>
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.37</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>
       </div>
+      <!-- Sidebar mobile: blok-blok pengaturan di footer sidebar
+        (Bahasa / Tema / Gajian / PWA / Telegram) TIDAK ditampilkan di
+        drawer mobile (<lg) — semuanya sudah ada di halaman Pengaturan,
+        jadi menampilkannya juga di sini = halaman setting dobel.
+        Di desktop (lg+) blok-blok ini tetap tampil sebagai akses cepat.
+        "Pembaruan" di atas bukan kontrol pengaturan (tautan navigasi),
+        jadi tetap tampil di semua ukuran. -->
       <!-- LANGUAGE TOGGLE -->
-      <div class="mb-4 px-2">
+      <div class="hidden lg:block mb-4 px-2">
         <p class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 uppercase" data-i18n="lang.title">Bahasa</p>
         <div class="flex gap-2 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl" role="group" aria-label="Pilih bahasa">
           <button type="button" data-lang-btn="id" data-action="setLang" data-args='["id"]' aria-pressed="true" class="flex-1 min-h-11 py-1.5 px-2 rounded-lg text-xs font-bold text-slate-600 transition-colors">
@@ -158,7 +165,7 @@
       </div>
 
       <!-- TEMA WARNA -->
-      <div class="mb-3 px-2">
+      <div class="hidden lg:block mb-3 px-2">
         <p class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-1.5 uppercase" data-i18n="nav.tema">Tema Warna</p>
         <!-- Sprint 1 UX (v3.20.34): 8 swatch — Forest jadi default
           (tombol pertama, data-theme-btn=""), Indigo tetap sebagai
@@ -176,22 +183,23 @@
         </div>
       </div>
 
-      <!-- TANGGAL GAJIAN (AKSES CEPAT MOBILE) -->
-      <div class="sm:hidden mb-2 px-2">
-        <button type="button" data-action="settingPayrollDay" class="w-full min-h-11 py-2 px-3 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-2">
-          <i class="ph ph-gear text-base" aria-hidden="true"></i> <span data-i18n="header.payday">Atur tanggal gajian</span>
-        </button>
-      </div>
+      <!-- TANGGAL GAJIAN dihapus dari sidebar: tombol ini hanya tampil di
+        mobile (sm:hidden) dan menduplikasi baris "Tanggal Gajian" di
+        halaman Pengaturan. Di HP, atur gajian lewat Pengaturan. -->
 
-      <!-- INSTALL PWA -->
+      <!-- INSTALL PWA (hanya desktop; di mobile ada di Pengaturan).
+        Pembungkus luar mengatur breakpoint; #pwaInstallWrap di dalam
+        tetap dikendalikan JS (class hidden) seperti sebelumnya. -->
+      <div class="hidden lg:block">
       <div id="pwaInstallWrap" class="hidden mb-2 px-2">
         <button type="button" data-action="installPwaApp" class="w-full min-h-11 py-2 px-3 rounded-xl text-xs font-bold text-brand dark:text-brand-ink bg-brand/10 hover:bg-brand/20 transition-colors flex items-center justify-center gap-2">
           <i class="ph ph-download-simple text-base" aria-hidden="true"></i> <span data-i18n="nav.install_pwa">Install Aplikasi (PWA)</span>
         </button>
       </div>
+      </div>
 
       <!-- HUBUNGKAN TELEGRAM -->
-      <div class="mb-4 px-2">
+      <div class="hidden lg:block mb-4 px-2">
         <button type="button" data-action="openTelegramPairingModal" class="w-full min-h-11 py-2 px-3 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 transition-colors flex items-center justify-center gap-2">
           <i class="ph ph-telegram-logo text-base" aria-hidden="true"></i> <span data-i18n="nav.telegram">Hubungkan Telegram</span>
         </button>
