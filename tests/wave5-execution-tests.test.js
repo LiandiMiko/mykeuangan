@@ -185,6 +185,27 @@ function createFakeDb(seed = {}, opts = {}) {
     from: (name) => new Builder(name),
     rpc: async (fn, args) => {
       calls.rpc.push({ fn, args: plain(args || {}) });
+      // Simulate the atomic server RPC boundary. PostgreSQL integration
+      // tests separately verify the actual transaction and lock semantics.
+      if (fn === 'post_recurring_occurrence') {
+        const rule = table('recurring').find(row => row.id === args.p_rule_id);
+        if (!rule || !table('profiles').some(p => p.id === rule.user_id && p.status === 'active')) {
+          return { data: null, error: { message: 'inactive or missing rule' } };
+        }
+        const month = args.p_occurrence_date.slice(0, 7);
+        const key = 'recurring:' + rule.id + ':' + month;
+        const existing = table('transactions').find(t => t.user_id === rule.user_id && t.idempotency_key === key);
+        if (existing) return { data: { created: false, transaction: existing }, error: null };
+        if (!rule.active || (rule.last_run && rule.last_run >= month + '-01')) return { data: { created: false, transaction: null }, error: null };
+        if (opts.failInsert?.transactions) return { data: null, error: { message: 'insert failed' } };
+        const tx = { id: 'fake-' + (++seq), user_id: rule.user_id, tanggal: args.p_post_date,
+          tipe: rule.tipe, kategori: rule.kategori, nominal: rule.nominal, source: 'recurring',
+          wallet_id: args.p_wallet_id || table('wallets').find(w => w.user_id === rule.user_id)?.id || null,
+          idempotency_key: key };
+        table('transactions').push(tx);
+        rule.last_run = args.p_post_date < args.p_occurrence_date ? args.p_post_date : args.p_occurrence_date;
+        return { data: { created: true, transaction: tx }, error: null };
+      }
       if (fn === 'consume_telegram_pairing_attempt') return { data: opts.pairingAllowed !== false, error: null };
       if (fn === 'purge_expired_telegram_pairings') {
         return opts.purgeError ? { data: null, error: opts.purgeError } : { data: null, error: null };
@@ -576,6 +597,10 @@ test('5.1 2.3: handleJob recurring — hanya user aktif dibuatkan, klaim sekali,
   const sent = fetchStub.calls.filter((c) => c.url.includes('/sendMessage'));
   assert.equal(sent.length, 2, 'notifikasi ke kedua chat');
   assert.ok(sent.every((c) => c.body.includes('Recurring hari ini')));
+  assert.equal(db.calls.updates.filter(c => c.table === 'recurring').length, 0, 'cron uses atomic RPC rather than direct claim');
+  const retry = await jobs.handleJob(cronReq('cron-secret-123'), 'recurring');
+  assert.equal((await retry.json()).created, 0, 'retry does not create more transactions');
+  assert.equal(db.tables.transactions.length, 3);
 });
 
 test('5.1 2.3: runRecurring dibatasi 200 per run — sisanya skipped dan TIDAK diklaim', async () => {

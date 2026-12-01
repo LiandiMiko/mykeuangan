@@ -150,7 +150,8 @@ mykeuangan/
 │       ├── 20261201030000_pin_default_wallet_search_path.sql # Default wallet trigger search path
 │       ├── 20261201040000_wallet_ownership_and_privileges.sql # Wallet referential integrity and grants
 │       ├── 20261201070000_financial_rpc_active_account.sql # Active account guard and trigger grants
-│       └── 20261201100000_financial_insert_locking.sql # Wallet locks and transfer insert validation
+│       ├── 20261201100000_financial_insert_locking.sql # Wallet locks and transfer insert validation
+│       └── 20261201110000_atomic_recurring.sql # Atomic monthly recurring occurrence
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -543,6 +544,13 @@ Empat RPC finansial SECURITY DEFINER menolak profil nonaktif sebelum mutasi. Hak
 ```
 
 INSERT transaksi mengunci dompet yang dipakai setelah default wallet terisi. INSERT transfer mengunci kedua dompet berurutan dan memvalidasi saldo akhir, biaya dan sumber. Pencatatan pengeluaran historis tetap diperbolehkan; UPDATE/DELETE dan perubahan default wallet perlu audit lanjutan. Tes CI menggunakan dua koneksi paralel pada database disposable (READ COMMITTED).
+
+#### Step 41 — Atomic Recurring
+```sql
+-- Jalankan isi file: supabase/migrations/20261201110000_atomic_recurring.sql
+```
+
+Terapkan migration sebelum deploy web dan ulang deploy Edge Function telegram-bot. RPC mengunci rule, membuat transaksi berkunci per rule/bulan dan memperbarui last_run dalam satu transaksi. last_run merepresentasikan bulan kejadian; tanggal transaksi tetap tanggal pencatatan. Cron mengejar jadwal lewat dalam bulan berjalan. Client lama masih dapat menulis langsung sampai diperbarui; tidak ada backfill transaksi historis.
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.

@@ -8,6 +8,7 @@
 
   const AUTO_POST_KEY = 'mk_auto_post_recurring';
   const AUTO_POST_DATE_KEY = 'mk_auto_post_last_date';
+  let autoPostInFlight = false;
 
   function renderCashflowRunwayStrip() {
     const strip = document.getElementById('cashflowRunwayStrip');
@@ -120,27 +121,12 @@
   }
 
   async function postRecurringBillsBatch(bills, targetWalletId, todayStr) {
-    const addedTransactions = [];
-    const recordedIds = [];
-    let latestPeriod = '';
+    // Refresh each committed occurrence; a retry uses the same month key.
     for (const bill of bills) {
-      const txRes = await callServer('api_addTransaction', {
-        tanggal: todayStr, tipe: bill.tipe, kategori: bill.kategori, nominal: Number(bill.nominal) || 0,
-        keterangan: (bill.keterangan ? bill.keterangan + ' ' : '') + '(rutin)', walletId: targetWalletId
-      });
-      if (txRes && txRes.transaction) addedTransactions.push(txRes.transaction);
-      if (txRes && txRes.currentPeriod && (!latestPeriod || txRes.currentPeriod > latestPeriod)) latestPeriod = txRes.currentPeriod;
-      if (bill.id) recordedIds.push(bill.id);
+      const result = await callServer('api_postRecurringOccurrence',
+        bill.id, bill.dueDate || todayStr, todayStr, targetWalletId);
+      await refreshFromServer(result);
     }
-    let recRes = null;
-    if (recordedIds.length) {
-      try { recRes = await callServer('api_markRecurringRun', recordedIds, todayStr); } catch (_) { /* ignore */ }
-    }
-    await refreshFromServer({
-      addedTransactions,
-      ...(latestPeriod ? { currentPeriod: latestPeriod } : {}),
-      ...(recRes && recRes.recurring ? { recurring: recRes.recurring } : {})
-    });
   }
 
   function toggleAutoPostRecurring() {
@@ -158,17 +144,19 @@
   }
 
   async function maybeAutoPostDueRecurring() {
-    if (!root.isDataReady || !navigator.onLine || localStorage.getItem(AUTO_POST_KEY) !== '1') return;
+    if (autoPostInFlight || !root.isDataReady || !navigator.onLine || localStorage.getItem(AUTO_POST_KEY) !== '1') return;
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.getDueRecurringBills !== 'function') return;
     const todayStr = localToday();
     if (localStorage.getItem(AUTO_POST_DATE_KEY) === todayStr) return;
     const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay);
     if (!due || !due.count) return;
-    localStorage.setItem(AUTO_POST_DATE_KEY, todayStr);
+    autoPostInFlight = true;
     const walletId = (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
     try {
       await postRecurringBillsBatch(due.dueBills, walletId, todayStr);
-    } catch (_) { /* keep manual fallback banner intact on error */ }
+      localStorage.setItem(AUTO_POST_DATE_KEY, todayStr);
+    } catch (_) { /* retry on later render; manual fallback remains */ }
+    finally { autoPostInFlight = false; }
   }
 
   async function batchRecordRecurring() {
