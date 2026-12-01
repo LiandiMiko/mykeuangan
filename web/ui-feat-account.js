@@ -436,7 +436,10 @@
     if (!subtle) throw new Error('Web Crypto tidak tersedia pada perangkat ini.');
     const dek = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
     const wrap = await pc.wrapPinDataKey(dek, pin);
-    try { localStorage.setItem(PIN_DATA_KEY_WRAP_KEY, JSON.stringify(wrap)); } catch (_) { /* ignore */ }
+    if (localStorage.getItem(PIN_DATA_KEY_WRAP_KEY)) throw new Error('Kunci lama masih ada; tidak boleh ditimpa.');
+    const raw=JSON.stringify(wrap);
+    localStorage.setItem(PIN_DATA_KEY_WRAP_KEY,raw);
+    if(localStorage.getItem(PIN_DATA_KEY_WRAP_KEY)!==raw) throw new Error('Kunci pemulihan belum tersimpan.');
     pinDataKey = dek;
     return dek;
   }
@@ -481,7 +484,7 @@
     const feat = root.__mkFeat || {};
     let migrated = 0;
     try { if (typeof feat.migrateSnapshotToPlaintext === 'function') migrated += await feat.migrateSnapshotToPlaintext(); } catch (_) { /* ignore */ }
-    try { if (typeof feat.migrateQueueToPlaintext === 'function') migrated += await feat.migrateQueueToPlaintext(); } catch (_) { /* ignore */ }
+    if (typeof feat.migrateQueueToPlaintext === 'function') migrated += await feat.migrateQueueToPlaintext();
     return migrated;
   }
 
@@ -528,9 +531,9 @@
         await migratePinDataKeyWrapIterations(pin);
         return true;
       }
-      try { console.warn('[PIN] Wrap kunci data rusak — membuat kunci baru; data lokal lama tidak dapat didekripsi.'); } catch (_) { /* ignore */ }
-      await createPinDataKey(pin);
-      return true;
+      // Never replace the only key that may decrypt retained financial data.
+      console.warn('[PIN] Kunci lama tidak dapat dibuka; dipertahankan untuk pemulihan.');
+      return false;
     }
     await createPinDataKey(pin);
     await migrateLocalDataToEncrypted();
@@ -880,7 +883,14 @@
         if (!(await promptVerifyCurrentPin(t('pin.verify_to_remove')))) return;
         // PIN dihapus: kembalikan data lokal ke plaintext selagi DEK masih
         // di memori, baru hapus kunci wrap + hash + salt.
-        await migrateLocalDataToPlaintext();
+        try { await migrateLocalDataToPlaintext(); } catch (err) {
+          if(typeof showActionError==='function') showActionError(err);
+          return;
+        }
+        // Retain old wraps for legacy data, but mark PIN explicitly disabled.
+        const feat=root.__mkFeat||{};
+        if(typeof feat.archiveQueuePin==='function') feat.archiveQueuePin(root.__mkAuthUserId);
+        if(root.__mkAuthUserId) localStorage.setItem('mk_offline_pin_disabled_v2:'+encodeURIComponent(root.__mkAuthUserId),'1');
         localStorage.removeItem('mk_app_pin_hash');
         localStorage.removeItem('mk_app_pin_salt');
         localStorage.removeItem(PIN_DATA_KEY_WRAP_KEY);
@@ -950,6 +960,7 @@
       }
       if (val.pin) {
         const oldPin = lastVerifiedPin;
+        if(hasPin && localStorage.getItem(PIN_DATA_KEY_WRAP_KEY) && !pinDataKey && (!oldPin || !(await unwrapPinDataKey(oldPin)))) throw new Error('Kunci PIN lama tidak dapat dipulihkan.');
         // v3.20.30 (B1): ikat sesi ke PIN BARU dulu — bila gagal,
         // JANGAN lanjut (fail-closed): hash tanpa ikatan = celah
         // bypass kembali. DEK belum diutak-atik di titik ini, jadi
@@ -968,6 +979,7 @@
           let rewrapped = false;
           if (oldPin) rewrapped = await rewrapPinDataKey(oldPin, val.pin);
           if (!rewrapped) {
+            if(localStorage.getItem(PIN_DATA_KEY_WRAP_KEY)) throw new Error('Kunci PIN lama dipertahankan; perubahan PIN gagal.');
             await createPinDataKey(val.pin);
             await migrateLocalDataToEncrypted();
           }
@@ -978,6 +990,7 @@
           await migrateLocalDataToEncrypted();
         }
         localStorage.setItem('mk_app_pin_hash', await hashPin(val.pin));
+        if(root.__mkAuthUserId) localStorage.removeItem('mk_offline_pin_disabled_v2:'+encodeURIComponent(root.__mkAuthUserId));
         lastVerifiedPin = '';
         await markPinUnlocked();
         pushWidgetSnapshotAfterPinChange();
@@ -1489,7 +1502,10 @@
           // PIN diubah + pemulihan sesi terikat di boot) lalu buka DEK
           // dan ikat sesi ke PIN (migrasi pengguna lama: bind pertama).
           lastVerifiedPin = pin;
-          await ensurePinDataKeyAfterUnlock(pin);
+          if (!(await ensurePinDataKeyAfterUnlock(pin))) {
+            await Swal.fire({icon:'error',title:'Pemulihan PIN diperlukan',text:'Kunci lama dipertahankan. Jangan hapus penyimpanan lokal.'});
+            return false;
+          }
           await unlockPinSession(pin);
           await markPinUnlocked();
           break;
