@@ -273,9 +273,10 @@
     try {
       const raw = root.localStorage.getItem(scopedParkKey(owner));
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter(x=>x?.ownerId===owner) : [];
+      if (!Array.isArray(parsed) || parsed.some(x=>x?.ownerId!==owner)) throw new Error('Konflik tersimpan tidak valid.');
+      return parsed;
     } catch (_) {
-      return [];
+      throw new Error('Konflik tersimpan perlu pemulihan; tidak ditimpa.');
     }
   }
 
