@@ -10,10 +10,17 @@
     let saldoKas = 0;
     let utangTotal = 0;
     let piutangTotal = 0;
+    if (root.FinanceAnalysisCore?.aggregateWalletAndPeriodFlows) {
+      const period = /^\d{4}-\d{2}$/.test(DB.currentPeriod || '') ? DB.currentPeriod : '2000-01';
+      const flows = root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(DB.transactions || [], DB.wallets || [], DB.transfers || [], period, DB.payrollDay || 1);
+      saldoKas = flows.walletsTotal;
+      utangTotal = flows.utangTotal;
+      piutangTotal = flows.piutangTotal;
+    } else {
 
     DB.transactions.forEach((tx) => {
-      const isPiutang = String(tx.kategori).startsWith('Piutang');
-      const isUtang = !isPiutang && String(tx.kategori).startsWith('Utang');
+      const isPiutang = /^piutang/i.test(String(tx.kategori));
+      const isUtang = !isPiutang && /^utang/i.test(String(tx.kategori));
       if (isUtang) {
         if (tx.tipe === 'Pemasukan') {
           utangTotal += tx.nominal;
@@ -41,6 +48,7 @@
       saldoKas = Object.keys(wb).reduce((a, k) => a + wb[k], 0);
     }
 
+    }
     const totalInvestasi = DB.assets.reduce((a, b) => a + Number(b.value || 0), 0);
     const netWorth = saldoKas + totalInvestasi + piutangTotal - utangTotal;
     return { saldoKas, utangTotal, piutangTotal, totalInvestasi, netWorth };

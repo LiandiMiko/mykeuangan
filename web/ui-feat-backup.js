@@ -240,7 +240,7 @@
       })),
       recurring: (plan.newRecurring || []).map((r) => ({
         tipe: r.tipe, kategori: r.kategori, nominal: r.nominal,
-        dayOfMonth: r.dayOfMonth, keterangan: r.keterangan || '', active: r.active !== false
+        dayOfMonth: r.dayOfMonth, keterangan: r.keterangan || '', active: r.active !== false, lastRun: r.lastRun || ''
       })),
       assets: (plan.newAssets || []).map((a) => ({
         name: a.name, type: a.type, symbol: a.symbol || '',
@@ -250,84 +250,13 @@
     };
   }
 
-  async function applyBackupRestorePlanSequential(plan) {
-    for (const c of (plan.newCategories || [])) {
-      await refreshFromServer(await callServer('api_addCategory', c.tipe, c.name));
-    }
-    for (const w of (plan.newWallets || [])) {
-      await refreshFromServer(await callServer('api_addWallet', w));
-    }
-    for (const e of (plan.newEntities || [])) {
-      await refreshFromServer(await callServer('api_addEntity', e.grp, e.name));
-    }
-    // Urutan fallback: transaksi DULU lalu transfer, supaya saldo
-    // turunan dompet asal sudah terbentuk saat RPC transfer mengecek
-    // saldo (di RPC restore urutan ini ditangani di dalam server).
-    for (let i = 0; i < plan.newTransactions.length; i += 500) {
-      const chunk = plan.newTransactions.slice(i, i + 500).map((tx) => {
-        const walletId = tx.walletId ? resolveRestoredWalletId(tx.walletId, plan.walletNameByOldId) : '';
-        if (tx.walletId && !walletId) {
-          throw new Error('Dompet tidak ditemukan untuk transaksi ' + tx.tanggal + ' · ' + tx.kategori + ' · ' + tx.nominal + '. Restore dibatalkan.');
-        }
-        return { ...tx, walletId: walletId || '' };
-      });
-      await refreshFromServer(await callServer('api_importTransactions', chunk));
-    }
-    for (const x of (plan.newTransfers || [])) {
-      await refreshFromServer(await callServer('api_addTransfer', {
-        tanggal: x.tanggal, kind: x.kind,
-        fromWallet: resolveRestoredWalletId(x.fromWallet, plan.walletNameByOldId),
-        toWallet: x.kind === 'investasi' ? '' : resolveRestoredWalletId(x.toWallet, plan.walletNameByOldId),
-        nominal: x.nominal, fee: x.fee || 0, keterangan: x.keterangan || '',
-        idempotencyKey: makeRestoreIdempotencyKey()
-      }));
-    }
-    for (const b of plan.newBudgets) {
-      await refreshFromServer(await callServer('api_saveBudget', b.kategori, b.bulan, b.jumlah));
-    }
-    for (const g of plan.newGoals) {
-      await refreshFromServer(await callServer('api_saveGoal', g));
-    }
-    for (const r of (plan.newRecurring || [])) {
-      await refreshFromServer(await callServer('api_saveRecurring', r));
-    }
-    for (const a of (plan.newAssets || [])) {
-      await refreshFromServer(await callServer('api_addAssetV2', { ...a, walletId: '' }));
-    }
-    const dueEntries = Object.entries(plan.newDebtDueDates || {});
-    if (dueEntries.length) {
-      const mergedDue = Object.assign({}, plan.newDebtDueDates, DB.debtDueDates || {});
-      await refreshFromServer(await callServer('api_saveDebtDueDates', mergedDue));
-    }
-  }
-
   async function applyBackupRestorePlan(plan) {
-    Swal.fire({
-      title: 'Memulihkan data...',
-      text: 'Mohon tunggu sebentar.',
-      allowOutsideClick: false,
-      didOpen: () => Swal.showLoading(),
-      customClass: { popup: getSwalClass() }
-    });
-    // Jalur utama (§3): SATU panggilan RPC restore_backup — atomik di
-    // server. Bila RPC belum ada di server (migrasi belum diterapkan),
-    // jatuh ke jalur sekuensial klien (tidak atomik — dicatat di UI
-    // lewat error bila gagal di tengah jalan).
-    try {
-      const payload = buildRestoreRpcPayload(plan);
-      const res = await callServer('api_restoreBackup', payload);
-      if (res && res.restored) {
-        await refreshFromServer(await callServer('getInitialData'));
-        return;
-      }
-      await applyBackupRestorePlanSequential(plan);
-    } catch (err) {
-      if (/could not find the function|PGRST202/i.test(String((err && err.message) || err || ''))) {
-        await applyBackupRestorePlanSequential(plan);
-        return;
-      }
-      throw err;
-    }
+    Swal.fire({ title: 'Memulihkan data...', allowOutsideClick: false,
+      didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
+    // Never fall back to non-atomic writes, including when the response is lost.
+    const res = await callServer('api_restoreBackup', buildRestoreRpcPayload(plan));
+    if (!res || !res.restored) throw new Error('Restore atomik belum dikonfirmasi. Muat ulang data sebelum mencoba kembali.');
+    await refreshFromServer(await callServer('getInitialData'));
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -387,7 +316,7 @@
 
     const plan = FinanceAnalysis.prepareBackupRestorePayload(parsed, DB);
     if (!plan.valid) {
-      Swal.fire({ icon: 'error', title: 'Format Tidak Dikenali', text: 'File JSON tidak memuat koleksi data MyKeuGuech yang valid.', customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'error', title: 'Format Tidak Dikenali', text: plan.error || 'File JSON tidak memuat koleksi data MyKeuGuech yang valid.', customClass: { popup: getSwalClass() } });
       return;
     }
 

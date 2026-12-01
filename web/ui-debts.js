@@ -13,16 +13,14 @@
     (DB.entities.Piutang || []).forEach((e) => { debtBal.Piutang[e] = 0; });
 
     (DB.transactions || []).forEach((tx) => {
-      if (tx.kategori.startsWith('UtangApp - ')) {
-        const n = tx.kategori.replace('UtangApp - ', '');
-        debtBal.UtangApp[n] = (debtBal.UtangApp[n] || 0) + (tx.tipe === 'Pemasukan' ? tx.nominal : -tx.nominal);
-      } else if (tx.kategori.startsWith('UtangPerson - ')) {
-        const n = tx.kategori.replace('UtangPerson - ', '');
-        debtBal.UtangPerson[n] = (debtBal.UtangPerson[n] || 0) + (tx.tipe === 'Pemasukan' ? tx.nominal : -tx.nominal);
-      } else if (tx.kategori.startsWith('Piutang - ')) {
-        const n = tx.kategori.replace('Piutang - ', '');
-        debtBal.Piutang[n] = (debtBal.Piutang[n] || 0) + (tx.tipe === 'Pengeluaran' ? tx.nominal : -tx.nominal);
-      }
+      const match = /^(UtangApp|UtangPerson|Piutang) - (.+)$/i.exec(String(tx.kategori || ''));
+      if (!match) return;
+      const group = Object.keys(debtBal).find(g => g.toLowerCase() === match[1].toLowerCase());
+      const name = match[2];
+      const amount = Number(tx.nominal) || 0;
+      const delta = group === 'Piutang' ? (tx.tipe === 'Pengeluaran' ? amount : -amount)
+        : (tx.tipe === 'Pemasukan' ? amount : -amount);
+      debtBal[group][name] = (debtBal[group][name] || 0) + delta;
     });
     return debtBal;
   }

@@ -284,6 +284,7 @@
 
   const trxFromRow = (row) => ({
     id: row.id,
+    ...(row.legacy_id ? { legacyId: row.legacy_id } : {}),
     tanggal: row.tanggal,
     tipe: row.tipe,
     kategori: row.kategori,
@@ -333,12 +334,12 @@
   const fetchWalletsAndTransfers = async () => {
     const [walletsRes, transfers] = await Promise.all([
       fetchWalletsOnly(),
-      fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan', ['tanggal', 'id'])
+      fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id'])
     ]);
     return {
       ...walletsRes,
       transfers: transfers.map((x) => ({
-        id: x.id, tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
+        id: x.id, ...(x.legacy_id ? { legacyId: x.legacy_id } : {}), tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
         toWallet: x.to_wallet || '', nominal: num(x.nominal), fee: num(x.fee), keterangan: x.keterangan || ''
       }))
     };
@@ -382,7 +383,7 @@
       ...(includeTransactions ? { transactions: trx.map(trxFromRow) } : {}),
       wallets: wallets.map((w) => ({ id: w.id, name: w.name, kind: w.kind, openingBalance: num(w.opening_balance), sort: w.sort, version: num(w.version) || 1 })),
       transfers: transfers.map((x) => ({
-        id: x.id, tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
+        id: x.id, ...(x.legacy_id ? { legacyId: x.legacy_id } : {}), tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
         toWallet: x.to_wallet || '', nominal: num(x.nominal), fee: num(x.fee), keterangan: x.keterangan || ''
       })),
       categories: {
@@ -423,7 +424,7 @@
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - 30);
     const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows] = await Promise.all([
-      includeTransactions ? fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version', ['tanggal', 'id']) : Promise.resolve([]),
+      includeTransactions ? fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
       fetchAll('categories', 'tipe,name', ['tipe', 'name']),
       fetchAll('entities', 'grp,name', ['grp', 'name']),
       fetchAll('assets', 'id,name,type,symbol,quantity,buy_price,value,version', ['name', 'id']),
@@ -432,7 +433,7 @@
       getSettings(),
       sb.from('portfolio_snapshots').select('tanggal,total_value,crypto_value,cash_value,other_value').gte('tanggal', ymd(cutoff)).order('tanggal', { ascending: true }),
       fetchAll('wallets', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']),
-      fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan', ['tanggal', 'id']),
+      fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id']),
       fetchAll('financial_goals', 'id,name,target_amount,current_amount,target_date,created_at,version', ['created_at', 'id'])
     ]);
     fail(snapRes.error);

@@ -163,7 +163,9 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(swJs, /const htmlCacheKey\s*=\s*'\.\/index\.html'/);
 
   assert.match(uiFeatBackupJs, /version:\s*'3\.14'/);
-  assert.match(uiFeatBackupJs, /api_saveDebtDueDates/);
+  assert.match(uiFeatBackupJs, /debtDueDates: plan\.newDebtDueDates/);
+  assert.match(uiFeatBackupJs, /callServer\('api_restoreBackup'/);
+  assert.doesNotMatch(uiFeatBackupJs, /applyBackupRestorePlanSequential|callServer\('api_saveDebtDueDates'/);
   assert.doesNotMatch(uiFeatBackupJs, /🖨️/);
   assert.match(indexHtml, /id="navUpdatesVersion"[^>]*>v3.20.38</);
   assert.match(updatesHtml, /datetime="2026-11-23"/);
