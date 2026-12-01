@@ -135,12 +135,23 @@
   // promptParkedSyncConflicts setelah flush). Mengembalikan payload
   // refresh dari handler (atau null bila pilihan = pakai versi terbaru).
   async function resolveParkedSyncConflict(conflict, choice) {
+    const owner=requireQueueOwner(conflict?.ownerId);
+    if (conflict?.ownerId!==owner) throw new Error('Pemilik konflik tidak cocok.');
     const sc = getSyncConflictApi();
     if (!sc) return null;
     const built = sc.buildForceArgs(conflict, choice);
     if (!built) return null;
-    const res = await root._rawCallServer(built.callOp, ...built.callArgs);
-    return res || null;
+    if(root.__mkSb?.sb?.auth?.getSession){
+      const {data,error}=await root.__mkSb.sb.auth.getSession();
+      if(error||data?.session?.user?.id!==owner) throw new Error('Sesi konflik berubah.');
+    }
+    requireQueueOwner(owner);
+    root.__mkQueueDispatchOwner=owner;
+    try {
+      const res=await root._rawCallServer(built.callOp,...built.callArgs);
+      requireQueueOwner(owner);
+      return res||null;
+    } finally {root.__mkQueueDispatchOwner='';}
   }
 
   let isFlushingOffline = false;
@@ -920,7 +931,7 @@
             const conflict = Object.assign({}, err.conflict);
             if (!conflict.op) conflict.op = op;
             if (!conflict.args) conflict.args = queueCallArgs(op, item, payload);
-            sc.parkSyncConflict(conflict);
+            sc.parkSyncConflict({...conflict,ownerId:owner});
             newlyConflicted += 1;
             await removeOfflineQueueItem(item.localId,owner);
             continue;
