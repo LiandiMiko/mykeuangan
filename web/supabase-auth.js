@@ -152,6 +152,10 @@
 
   async function finishLogin(session) {
     const user = session && session.user;
+    if (!user || !user.id) {
+      await showAuthNotice('Sesi Tidak Tersedia', 'Sesi tidak dapat dipulihkan. Muat ulang aplikasi dan masuk kembali.');
+      return;
+    }
     const email = (user && user.email) || '';
     const meta = (user && user.user_metadata) || {};
     const fallbackName = String(meta.full_name || meta.name || email.split('@')[0] || 'User').slice(0, 60);
@@ -209,11 +213,13 @@
           applySessionIdentity(cached.displayName || fallbackName, 'user');
         } else {
           console.error('finishLogin', e);
-          await showAuthNotice('Gagal Memuat Profil', 'Tidak dapat memuat profil akun: ' + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Terjadi kesalahan. Coba lagi.'));
+          await showAuthNotice('Gagal Memuat Profil', 'Profil offline tidak dapat diverifikasi. Sambungkan internet dan muat ulang aplikasi.');
+          return;
         }
       } else {
         console.error('finishLogin', e);
-        await showAuthNotice('Gagal Memuat Profil', 'Tidak dapat memuat profil akun: ' + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Terjadi kesalahan. Coba lagi.'));
+        await showAuthNotice('Gagal Memuat Profil', (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Tidak dapat memverifikasi profil akun.') + ' Muat ulang aplikasi untuk mencoba lagi.');
+        return;
       }
     }
     // Setelah login/session restore berhasil: catat aktivitas
@@ -814,8 +820,14 @@
           return;
         }
       } catch (_) { /* abaikan: lanjut ke alur normal di bawah */ }
-      const { data } = await sb.auth.getSession();
-      if (data && data.session) finishLogin(data.session); else showLogin();
+      try {
+        const { data, error } = await sb.auth.getSession();
+        fail(error);
+        if (data && data.session) await finishLogin(data.session); else showLogin();
+      } catch (error) {
+        await showAuthNotice('Gagal Memulihkan Sesi', 'Sesi belum dapat dipulihkan. Coba masuk kembali ketika jaringan tersedia.');
+        showLogin();
+      }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
     else start();
