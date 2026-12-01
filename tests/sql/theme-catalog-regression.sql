@@ -1,7 +1,7 @@
 set ON_ERROR_STOP on
 begin;
 set local role authenticated;
-select set_config('test.uid', 'a0000000-0000-0000-0000-000000000003', true);
+select set_config('test.uid', 'b0690000-0000-0000-0000-000000000003', true);
 do $$
 begin
   if (select count(*) from public.theme_catalog) <> 2 then
@@ -11,14 +11,14 @@ begin
   if found then raise exception 'ordinary user can modify catalog'; end if;
 end
 $$;
-select set_config('test.uid', 'a0000000-0000-0000-0000-000000000004', true);
+select set_config('test.uid', 'b0690000-0000-0000-0000-000000000004', true);
 do $$
 begin
   update public.theme_catalog set enabled = false where theme = 'theme-pixel';
   if found then raise exception 'suspended admin can modify catalog'; end if;
 end
 $$;
-select set_config('test.uid', 'a0000000-0000-0000-0000-000000000001', true);
+select set_config('test.uid', 'b0690000-0000-0000-0000-000000000001', true);
 do $$
 begin
   update public.theme_catalog set enabled = false where theme = 'theme-pixel';
