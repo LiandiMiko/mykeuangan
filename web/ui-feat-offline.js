@@ -759,6 +759,7 @@
 
   async function promptFailedOfflineQueue(failedCount, sampleError) {
     if (typeof Swal === 'undefined' || failedCount <= 0) return;
+    const owner=queueOwner();
     const res = await Swal.fire({
       icon: 'warning',
       title: `${failedCount} transaksi offline gagal`,
@@ -772,6 +773,7 @@
       cancelButtonText: 'Tutup',
       customClass: { popup: getSwalClass() }
     });
+    if (queueOwner()!==owner) return;
     if (res.isConfirmed) await retryFailedOfflineItems();
     else if (res.isDenied) await discardFailedOfflineItems();
   }
@@ -809,6 +811,7 @@
     // browsers across tabs; unsupported browsers still get a per-tab guard.
     isFlushingOffline = true;
     let result = 0;
+    const owner=queueOwner();
     let deferredPrompt = null;
     const deferPrompt = (...args) => { deferredPrompt = args; };
     try {
@@ -822,7 +825,7 @@
       isFlushingOffline = false;
     }
     // Dialog may call retryFailedOfflineItems, so it must run outside the lock.
-    if (deferredPrompt) await promptFailedOfflineQueue(...deferredPrompt);
+    if (deferredPrompt && queueOwner()===owner) await promptFailedOfflineQueue(...deferredPrompt);
     return result;
   }
 
@@ -1334,7 +1337,7 @@
     for (const item of items) {
       if (item.payload && isEncryptedPayload(item.payload)) {
         const payload = await decryptQueuePayload(item);
-        if (payload === null) continue; // Tidak bisa didekripsi: biarkan terenkripsi.
+        if (payload === null) throw new Error('Antrean terenkripsi belum dapat dibuka. PIN lama dipertahankan.');
         await saveOfflineQueueItemRaw(Object.assign({}, item, { payload }),owner);
         migrated += 1;
       }
