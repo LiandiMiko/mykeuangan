@@ -52,5 +52,5 @@ race "transaction vs transfer" "insert into public.transactions(user_id,tipe,kat
 psqlc -c "delete from public.transactions;"
 race "transfer vs transfer" "insert into public.transfers(user_id,kind,from_wallet,to_wallet,nominal) values('$uid','transfer','$src','$dst',60);" "insert into public.transfers(user_id,kind,from_wallet,to_wallet,nominal) values('$uid','transfer','$src','$dst',60);"
 [[ "$(psqlc -Atc "select count(*) from public.transfers")" == 1 ]]
-[[ "$(psqlc -Atc "select sum(nominal) from public.transfers")" == 60 ]]
+[[ "$(psqlc -Atc "select sum(nominal)=60 from public.transfers")" == t ]]
 echo "PASS: concurrent writes leave expected committed rows"
