@@ -23,6 +23,8 @@ function createStorage(initial) {
   const map = new Map(Object.entries(initial || {}));
   return {
     _map: map,
+    get length() { return map.size; },
+    key: i => [...map.keys()][i] ?? null,
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => map.set(k, String(v)),
     removeItem: (k) => map.delete(k)
@@ -615,14 +617,14 @@ function loadOfflineSandbox({ online = false, rawImpl } = {}) {
     if (fn === 'api_savePeriod') return args[0];
     return {};
   };
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   sandbox.__mkFeat.waitAndWrapCallServer();
   return { sandbox, storage, rawCalls };
 }
 
 function readQueue(storage) {
-  const raw = storage.getItem('mk_offline_tx_queue_v1');
-  return raw ? JSON.parse(raw) : [];
+  return [...storage._map.entries()].filter(([k])=>k.startsWith('mk_offline_owned_v2:fixture-owner:')).map(([,v])=>JSON.parse(v)).filter(r=>!r.deleted).map(r=>r.item).sort((a,b)=>(a.seq||0)-(b.seq||0));
 }
 
 test('S7: 5 op campuran di-flush sesuai urutan enqueue (bukan urutan getAll)', async () => {
