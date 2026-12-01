@@ -810,6 +810,7 @@ function loadOfflineConflictSandbox({ swalResponses = [] } = {}) {
   sandbox.window = sandbox;
   vm.runInNewContext(errorMessagesJs, sandbox);
   vm.runInNewContext(syncConflictJs, sandbox);
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   // callServer awal: tidak boleh sampai ke server saat offline.
   sandbox.callServer = async () => { throw new Error('must not reach server while offline'); };
@@ -869,8 +870,7 @@ function loadOfflineConflictSandbox({ swalResponses = [] } = {}) {
 }
 
 function readQueue(storage) {
-  const raw = storage.getItem('mk_offline_tx_queue_v1');
-  return raw ? JSON.parse(raw) : [];
+  return [...storage._map.entries()].filter(([k])=>k.startsWith('mk_offline_owned_v2:fixture-owner:')).map(([,v])=>JSON.parse(v)).filter(r=>!r.deleted).map(r=>r.item).sort((a,b)=>(a.seq||0)-(b.seq||0));
 }
 
 function readParked(storage) {
