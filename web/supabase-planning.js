@@ -87,9 +87,13 @@
       const amount = Number(d.amount);
       if (!Number.isFinite(amount) || amount <= 0) throw new Error('Nominal alokasi harus lebih dari nol.');
       const date = String(d.tanggal || ymd(new Date())).slice(0, 10);
-      const { data, error } = await sb.rpc('contribute_to_goal', {
+      const { data, error } = await (d && d.idempotencyKey
+        ? sb.rpc('execute_financial_request', { p_request_id: d.idempotencyKey, p_operation: 'contribute_to_goal', p_payload: {
         p_goal_id: d.goalId, p_amount: amount, p_wallet_id: d.walletId || null, p_date: date
-      });
+      } })
+        : sb.rpc('contribute_to_goal', {
+        p_goal_id: d.goalId, p_amount: amount, p_wallet_id: d.walletId || null, p_date: date
+      }));
       fail(error);
       const payload = { goal: data && data.goal };
       if (data && data.transaction) {
