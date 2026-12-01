@@ -66,16 +66,13 @@ test('A1/1 lebar pemilih bulan dijamin CSS eksplisit (bukan hanya Tailwind)', ()
   assert.match(dashHtml, /id="dash-total-aset"[^>]*mk-hero-value|mk-hero-value[^>]*id="dash-total-aset"/);
 });
 
-test('A1/1 grup kanan header membungkus: pil Offline ke baris kedua di HP', () => {
-  const rightGroup = indexHtml.match(/<div class="flex [^"]*justify-end[^"]*">\s*<div class="relative mk-month-picker/);
-  assert.ok(rightGroup, 'grup kanan header + pemilih bulan tidak ditemukan');
-  assert.match(rightGroup[0], /flex-wrap/, 'grup kanan harus flex-wrap (pil Offline membungkus)');
-  assert.match(rightGroup[0], /min-w-0/, 'grup kanan harus min-w-0 (boleh mengecil agar wrap terjadi)');
-  assert.doesNotMatch(rightGroup[0], /shrink-0/, 'shrink-0 di grup kanan mencegah wrap — harus dihapus');
-  // Pil harus membungkus DULUAN (bukan tombol mata/tema): order lewat
-  // aturan ID di styles.html, karena updateNetworkStatusPill() menimpa
-  // className pil setiap kali tampil — class di HTML akan hilang.
-  assert.match(styles, /@media \(max-width: 767px\) \{\s*#networkStatusPill \{\s*order: 99;\s*\}\s*\}/);
+test('A1/1 header mobile keeps touch actions on one row and sync on its own row', () => {
+  assert.match(indexHtml, /class="mk-header-controls flex flex-wrap/);
+  assert.match(styles, /grid-template-columns: minmax\(0, 1fr\) repeat\(4, 44px\);/);
+  assert.match(styles, /#networkStatusPill\s*\{\s*grid-column: 1 \/ -1;/);
+  assert.match(indexHtml, /<aside id="sidebar"[^>]*class="hidden lg:flex /);
+  assert.match(indexHtml, /id="sidebarToggleBtn"[^>]*class="hidden lg:flex /);
+  assert.doesNotMatch(indexHtml, /id="sidebarOverlay"|id="sidebarCloseBtn"/);
 });
 
 /* ============================================================

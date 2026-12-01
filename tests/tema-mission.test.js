@@ -486,11 +486,10 @@ test('tema-mission (8): tanpa overlay pemblokir / boot screen, tanpa backdrop-fi
   assert.doesNotMatch(missionBlock, /boot/i);
   assert.doesNotMatch(missionBlock, /position:\s*fixed/);
   assert.doesNotMatch(indexHtml, /id="mkMc/);
-  // backdrop-filter hanya dalam bentuk `none` (5×: tombol Pengeluaran
-  // hero, #mobileBottomNav, #appHeader, #mkCommandPalette,
-  // #sidebarOverlay) — §0.5/§3.1/§3.7. Tidak ada nilai aktif.
+  // backdrop-filter hanya dalam bentuk `none` (4×: tombol Pengeluaran
+  // hero, #mobileBottomNav, #appHeader, #mkCommandPalette) — §0.5/§3.1/§3.7. Tidak ada nilai aktif.
   const backdropValues = [...missionBlock.matchAll(/backdrop-filter:\s*([^;]+);/g)].map((m) => m[1].trim());
-  assert.equal(backdropValues.length, 5, `backdrop-filter harus tepat 5×, ketemu ${backdropValues.length}`);
+  assert.equal(backdropValues.length, 4, `backdrop-filter harus tepat 4×, ketemu ${backdropValues.length}`);
   for (const v of backdropValues) assert.equal(v, 'none', `backdrop-filter harus none, ketemu "${v}"`);
   // filter (di luar backdrop-filter): tidak ada sama sekali.
   const withoutBackdrop = missionBlock.replace(/backdrop-filter:[^;]+;/g, '');

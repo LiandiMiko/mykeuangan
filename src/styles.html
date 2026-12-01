@@ -1713,11 +1713,6 @@
     background-color: rgba(5, 11, 20, 0.65) !important;
   }
 
-  .theme-mission #sidebarOverlay {
-    background: rgba(5, 11, 20, 0.65);
-    backdrop-filter: none;
-  }
-
   /* Layar kunci PIN = panel "LOGIN KONSOL" (alur PIN tidak berubah;
     bukan layar pembuka — tidak ada animasi menyala dari garis). */
   .theme-mission #mkPinLockOverlay {
@@ -1989,14 +1984,27 @@
   @media (min-width: 400px) { .mk-month-picker { width: 148px; } }
   @media (min-width: 640px) { .mk-month-picker { width: 176px; } }
 
-  /* FASE A1 (saran 1, offline): pil jaringan harus membungkus ke baris
-     kedua header, bukan tombol mata/tema. updateNetworkStatusPill()
-     (web/ui-feat-offline.js) menimpa className pil setiap kali tampil,
-     jadi order TIDAK bisa dititipkan lewat class di HTML — aturan ID di
-     sini bertahan apa pun class-nya. Dibatasi ≤767px: di ≥768px ruang
-     header cukup sehingga wrap tidak pernah terjadi dan urutan DOM
-     semula (pil di antara cari dan lonceng) tetap berlaku. */
-  @media (max-width: 767px) { #networkStatusPill { order: 99; } }
+  @media (max-width: 1023px) {
+    .mk-header-controls {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) repeat(4, 44px);
+      width: 100%;
+      align-items: center;
+    }
+
+    .mk-header-controls .mk-month-picker {
+      width: 100%;
+      min-width: 0;
+    }
+
+    #networkStatusPill {
+      grid-column: 1 / -1;
+      justify-self: start;
+      min-height: 44px;
+      max-width: 100%;
+      text-align: left;
+    }
+  }
 
   /* FASE A1 (saran 1, efek samping akar yang sama): angka net worth
      min-[400px]:text-[28px] juga hilang dari tailwind.min.css
@@ -4435,7 +4443,6 @@
     }
 
     #mkCommandPalette,
-    #sidebarOverlay,
     .swal2-container.swal2-backdrop-show {
       background-color: rgba(15, 23, 42, 0.78) !important;
     }

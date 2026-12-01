@@ -1,4 +1,4 @@
-/* global Swal, closeCommandPalette, toggleSidebar, switchView */
+/* global Swal, closeCommandPalette, switchView */
 /* ============================================================
    NATIVE CAPACITOR BRIDGE (ANDROID / WEB FALLBACK)
    ============================================================ */
@@ -429,11 +429,6 @@
         return;
       }
       Swal.close();
-      return;
-    }
-    const sb = document.getElementById('sidebar');
-    if (sb && root.innerWidth < 1024 && !sb.classList.contains('-translate-x-full') && typeof toggleSidebar === 'function') {
-      toggleSidebar();
       return;
     }
     const activeView = document.querySelector('.view-section:not(.hide)');
