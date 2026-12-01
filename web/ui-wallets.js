@@ -89,40 +89,30 @@
   }
 
   function buildWalletRowHtml(w, bal) {
+    const isBank = w.kind === 'bank';
     const isCash = w.kind === 'cash';
-    const isEwallet = w.kind === 'ewallet';
-    const isBank = !isCash && !isEwallet;
     const isPrimary = isBank && (DB.primaryBankWalletId || '') === w.id;
-    const iconBoxClass = isCash
-      ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-      : isEwallet
-        ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-        : 'bg-brand/10 text-brand dark:text-brand-ink';
-    const safeName = escapeHtmlJS(w.name);
-    const idAttr = escapeAttrJS(w.id);
+    const safeName = escapeAttrJS(w.name);
+    const starLabel = escapeAttrJS(t(isPrimary ? 'wallet.primary_badge' : 'wallet.set_primary'));
+    const icon = isBank ? 'bank' : isCash ? 'money' : 'device-mobile';
     return `
-      <div class="px-3.5 py-2.5 sm:px-4 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex items-center justify-between gap-2">
-        <button type="button" data-wallet-detail="${idAttr}" ${mkActionAttrs('openWalletDetailModal', [w.id])}
-                aria-label="Lihat rincian dompet ${safeName}"
-                class="flex-1 min-w-0 min-h-11 py-1 px-1 rounded-xl flex items-center justify-between gap-3 text-left">
-          <span class="flex items-center gap-3 min-w-0">
-            <span class="w-10 h-10 rounded-2xl ${iconBoxClass} flex items-center justify-center shrink-0">
-              <i class="ph ph-${isCash ? 'money' : isEwallet ? 'device-mobile' : 'bank'} text-xl" aria-hidden="true"></i>
-            </span>
-            <span class="min-w-0">
-              <span class="block text-slate-800 dark:text-white text-sm font-bold truncate" title="${safeName}">${safeName}</span>
-              <span class="mt-0.5 flex items-center gap-1.5 min-w-0">
-                <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${walletKindLabel(w.kind)}</span>
-                ${isPrimary ? '<span class="shrink-0 px-1.5 py-px rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-black uppercase tracking-wide">' + escapeHtmlJS(t('wallet.primary_badge')) + '</span>' : ''}
-              </span>
-            </span>
-          </span>
-          <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
-        </button>
-        ${isBank && !isPrimary ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])} aria-label="Jadikan ${safeName} dompet utama" title="Jadikan dompet utama (acuan Cashflow Runway)"
-          class="min-h-11 px-2.5 rounded-full border border-brand/30 bg-brand/5 text-brand dark:text-brand-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors hover:bg-brand/10">
-          <i class="ph ph-star" aria-hidden="true"></i> ${escapeHtmlJS(t('wallet.set_primary'))}
-        </button>` : ''}
+      <div class="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+        <span class="w-10 h-10 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+          <i class="ph ph-${icon} text-xl" aria-hidden="true"></i>
+        </span>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1">
+            <button type="button" data-wallet-detail="${escapeAttrJS(w.id)}" ${mkActionAttrs('openWalletDetailModal', [w.id])}
+                    class="min-w-0 text-left text-sm font-bold truncate" title="${safeName}">${escapeHtmlJS(w.name)}</button>
+            ${isBank ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])}
+                    aria-pressed="${isPrimary}" aria-label="${starLabel}: ${safeName}" title="${starLabel}"
+                    class="mk-wallet-primary">
+              <i class="ph ph-star" aria-hidden="true"></i>
+            </button>` : ''}
+          </div>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate">${walletKindLabel(w.kind)}</span>
+        </div>
+        <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
         <button type="button" ${mkActionAttrs('editWallet', [w.id])} aria-label="Edit dompet ${safeName}" title="Edit saldo"
           class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-brand dark:hover:text-brand-ink flex items-center justify-center shrink-0 transition-colors">
           <i class="ph ph-pencil-simple text-base" aria-hidden="true"></i>
@@ -257,6 +247,10 @@
   }
 
   async function deleteWalletUI(id, name) {
+    if ((DB.wallets || []).length < 2) {
+      await Swal.fire({ icon: 'info', title: t('wallet.last_wallet'), customClass: { popup: getSwalClass() } });
+      return;
+    }
     const conf = await Swal.fire({
       icon: 'warning',
       title: t('wallet.delete_title').replace('{name}', name),
@@ -279,6 +273,7 @@
         if (!sc) throw e;
         const r = await sc.handleOnlineConflict(e, callServer, refreshFromServer);
         if (!r.handled) throw e;
+        if (!r.result) return;
         data = r.result;
       }
       await refreshFromServer(data);

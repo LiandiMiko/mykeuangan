@@ -695,27 +695,17 @@
     catch (_) {
       pill.classList.remove('hide');
       pill.textContent='Antrean perlu pemulihan';
+      pill.setAttribute('aria-label', pill.textContent);
       pill.title='Data tetap disimpan; jangan hapus storage browser.';
       return;
     }
     const pendingCount = queue.filter((x) => !x.failed).length;
     const failedCount = queue.filter((x) => x.failed).length;
     const offline = !navigator.onLine;
-    // Sprint 1 UX (v3.20.34) Fase 1 — pill TIDAK lagi hilang saat
-    // tersinkron penuh: tampilkan "✓ Tersinkron" persisten (nada
-    // sukses) supaya pengguna selalu tahu status sinkronisasi.
-    // Dulu: hide() bila online + 0 pending + 0 failed.
     if (!offline && pendingCount === 0 && failedCount === 0) {
-      pill.classList.remove('hide');
+      pill.classList.add('hide');
       pill.textContent = '';
-      const icon = document.createElement('i');
-      icon.className = 'ph-bold ph-check-circle text-sm';
-      icon.setAttribute('aria-hidden', 'true');
-      const txt = document.createElement('span');
-      txt.textContent = t('offline.synced');
-      pill.className = 'inline-flex items-center gap-1 h-11 px-2.5 rounded-xl border text-xs font-bold transition-colors shrink-0 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300';
-      pill.title = t('offline.synced');
-      pill.append(icon, txt);
+      pill.removeAttribute('title');
       return;
     }
     pill.classList.remove('hide');
@@ -743,6 +733,7 @@
     pill.title = offline
       ? 'Mode offline aktif — transaksi baru tersimpan lokal'
       : (failedCount > 0 ? 'Ada transaksi offline gagal sinkronisasi — klik untuk kelola' : 'Klik untuk menyinkronkan antrean offline');
+    pill.setAttribute('aria-label', txt.textContent);
     pill.append(icon, txt);
   }
 

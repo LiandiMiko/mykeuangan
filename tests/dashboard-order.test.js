@@ -133,16 +133,16 @@ test('net worth = hero: label Kekayaan Bersih + rumus Saldo Aktif + Aset + Piuta
    2 — Seksi non-target: posisi relatif dipertahankan
    ============================================================ */
 
-test('non-target: quickAdd tepat di bawah hero; budget/startHere/tren di antara runway dan dompet', () => {
+test('non-target: quickAdd tepat di bawah hero; tren di dalam hero dan budget/startHere di antara runway dan dompet', () => {
   const pos = (id) => docPos.get(byId(id));
   assert.ok(pos('dash-total-aset') < pos('quickAddCard') && pos('quickAddCard') < pos('cashflowRunwayStrip'),
     'Catat Kilat tetap tepat di bawah hero, sebelum runway');
-  for (const id of ['budgetStrip', 'startHereCard', 'dashTrendCard']) {
+  for (const id of ['budgetStrip', 'startHereCard']) {
     assert.ok(pos('cashflowRunwayStrip') < pos(id) && pos(id) < pos('wallet-panel'),
       `#${id} harus tetap di antara runway dan dompet`);
   }
-  assert.ok(pos('budgetStrip') < pos('startHereCard') && pos('startHereCard') < pos('dashTrendCard'),
-    'urutan budget → mulai-di-sini → tren tidak berubah');
+  assert.ok(pos('budgetStrip') < pos('startHereCard'));
+  assert.ok(pos('dash-total-aset') < pos('dashTrendCard') && pos('dashTrendCard') < pos('quickAddCard'));
 });
 
 test('non-target: Transaksi Terakhir di bawah kalender; Utang & Piutang sesudah kalender', () => {

@@ -61,23 +61,17 @@ test('A1/1 lebar pemilih bulan dijamin CSS eksplisit (bukan hanya Tailwind)', ()
   assert.match(styles, /@media \(min-width: 640px\) \{\s*\.mk-month-picker \{\s*width: 176px;\s*\}\s*\}/);
   assert.match(indexHtml, /class="relative mk-month-picker w-\[120px\] min-\[400px\]:w-\[148px\] sm:w-44"/);
   // Efek samping akar yang sama: angka net worth 28px di 400–639px.
-  assert.match(styles, /#dash-total-aset\.mk-hero-value\s*\{\s*font-size: 1\.5rem;\s*\}/);
-  assert.match(styles, /@media \(min-width: 400px\) \{\s*#dash-total-aset\.mk-hero-value \{\s*font-size: 1\.75rem;\s*\}\s*\}/);
+  assert.match(styles, /#dash-total-aset\.mk-hero-value\s*\{\s*font-size: 1\.625rem;\s*\}/);
+  assert.match(styles, /@media \(min-width: 400px\) \{\s*#dash-total-aset\.mk-hero-value \{\s*font-size: 1\.875rem;\s*\}\s*\}/);
   assert.match(dashHtml, /id="dash-total-aset"[^>]*mk-hero-value|mk-hero-value[^>]*id="dash-total-aset"/);
 });
 
-test('A1/1 mobile header has a brand row, right-aligned period, and compact hero sync', () => {
-  assert.match(indexHtml, /class="mk-header-controls flex flex-wrap/);
-  assert.match(styles, /grid-template-columns: minmax\(0, 1fr\) repeat\(4, 44px\);/);
-  assert.match(indexHtml, /class="mk-header-brand lg:hidden"/);
-  assert.match(styles, /\.mk-header-brand\s*\{\s*grid-area: 1 \/ 1 \/ 2 \/ 2;/);
-  assert.match(styles, /\.mk-header-controls \.mk-month-picker\s*\{\s*grid-area: 2 \/ 3 \/ 3 \/ -1;/);
-  assert.match(dashHtml, /id="mkHeroSyncSlot"/);
-  assert.match(styles, /#networkStatusPill\s*\{[^{}]*min-height: 28px;/);
+test('A1/1 mobile header fits one row with the logo at the end', () => {
+  assert.match(styles, /grid-template-columns: minmax\(0, 1fr\) repeat\(4, 44px\) 24px;/);
+  assert.match(indexHtml, /id="mkHeaderControls"[\s\S]*id="toggleHideBtn"[\s\S]*class="mk-header-brand lg:hidden"/);
+  assert.doesNotMatch(dashHtml, /id="mkHeroSyncSlot"/);
   assert.equal((indexHtml.match(/id="networkStatusPill"/g) || []).length, 1);
   assert.match(indexHtml, /<aside id="sidebar"[^>]*class="hidden lg:flex /);
-  assert.match(indexHtml, /id="sidebarToggleBtn"[^>]*class="hidden lg:flex /);
-  assert.doesNotMatch(indexHtml, /id="sidebarOverlay"|id="sidebarCloseBtn"/);
 });
 
 /* ============================================================

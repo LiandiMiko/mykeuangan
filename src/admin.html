@@ -20,6 +20,16 @@
     </div>
   </div>
 
+  <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 mk-card-surface p-4">
+    <h3 class="font-bold text-slate-900 dark:text-white">Tema aplikasi</h3>
+    <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Sembunyikan tema untuk semua pengguna. Forest dan Pink selalu tersedia.</p>
+    <p id="mkThemeCatalogStatus" class="text-sm mt-2" role="status"></p>
+    <div id="mkThemeCatalogControls" class="hide flex flex-wrap gap-2 mt-2">
+      <button type="button" data-action="toggleCatalogTheme" data-args='["theme-blue"]' class="min-h-11 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink"></button>
+      <button type="button" data-action="toggleCatalogTheme" data-args='["theme-pixel"]' class="min-h-11 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink"></button>
+    </div>
+  </section>
+
   <!-- METRIC STATS -->
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
     <div class="p-4 sm:p-5 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface flex items-center gap-3 sm:gap-4">

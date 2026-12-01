@@ -47,3 +47,6 @@ jobs:
           for file in tests/sql/restore-integrity-fixture.sql supabase/migrations/20261201140000_restore_integrity.sql tests/sql/restore-integrity-regression.sql; do
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
           done
+          for file in tests/sql/theme-catalog-fixture.sql supabase/migrations/20261202001000_theme_catalog.sql tests/sql/theme-catalog-regression.sql; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
+          done
