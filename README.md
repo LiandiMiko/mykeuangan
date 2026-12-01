@@ -146,7 +146,8 @@ mykeuangan/
 │       ├── 20261130120000_sprint1_db_hardening.sql           # Sprint 1 Tim A: cabut INSERT history, serialisasi hash-chain, validasi actor audit
 │       ├── 20261130180000_sprint1_wallet_balance_checks.sql  # Sprint 1: cek saldo + lock FOR UPDATE di RPC aset/goal
 │       ├── 20261130200000_sprint1_security_definer_reapply.sql # Sprint 1 integrasi: 4 RPC penulis history kembali SECURITY DEFINER
-│       └── 20261201020000_sprint1_rpc_notfound_hardening.sql # Sprint 1 tindak lanjut run 8: 2 RPC kategori raise bila target bukan milik caller
+│       ├── 20261201020000_sprint1_rpc_notfound_hardening.sql # Sprint 1 tindak lanjut run 8: 2 RPC kategori raise bila target bukan milik caller
+│       └── 20261201030000_pin_default_wallet_search_path.sql # Default wallet trigger search path
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -511,6 +512,13 @@ Migrasi susulan integrasi Tim A + Tim B: karena migrasi Tim B (`20261130180000`,
 ```
 
 Tindak lanjut matriks isolasi run 8 (1 Des 2026): akun B memanggil `delete_category` dan `rename_category_with_transactions` dengan kategori milik akun A dan mendapat HTTP 204 — data A tidak berubah (bukan kebocoran), tapi sinyal API menyesatkan karena kedua fungsi `security invoker` dengan semua DML `user_id = auth.uid()` (0 baris terpengaruh → void → 204). Migrasi ini menambahkan pemeriksaan keberadaan di awal kedua fungsi (pola `delete_wallet`: `perform 1 ... for update; if not found then raise exception`) — `delete_category` raise `'Kategori tidak ditemukan.'`, `rename_category_with_transactions` raise `'Kategori lama tidak ditemukan.'` — sebelum DML apa pun. Keduanya tetap `SECURITY INVOKER`, grant tidak berubah, perilaku untuk kategori milik sendiri tidak berubah. Guard DO-block gagal keras bila raise tidak ada di badan live atau fungsi berubah jadi definer. Sudah diterapkan ke produksi sebelum merge (verifikasi live via `pg_get_functiondef`).
+
+#### Step 37 — Default Wallet Trigger Hardening
+```sql
+-- Jalankan isi file: supabase/migrations/20261201030000_pin_default_wallet_search_path.sql
+```
+
+Migrasi mengunci search path fungsi tanpa mengubah perilaku atau data. Terapkan sesudah review dan verifikasi.
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.
