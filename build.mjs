@@ -568,7 +568,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.writeFileSync(path.join(OUT, 'version.json'), `${JSON.stringify(versionManifest, null, 2)}\n`);
-const buildId = crypto.createHash('sha256').update(html).digest('hex').slice(0, 12);
+
 
 // Gelombang 7b / T12: tulis modul app yang dikumpulkan buildHtmlBundle
 // ke dist/app/*.js (config.js verbatim, sisanya hasil minifikasi).
@@ -624,6 +624,17 @@ if (fs.existsSync(plusJakartaRoot)) {
 if (fs.existsSync(path.join(WEB, 'manifest.webmanifest'))) {
   fs.copyFileSync(path.join(WEB, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 }
+// Hash the actual executable modules and vendor bytes, not just HTML.
+const buildHash = crypto.createHash('sha256').update(html);
+for (const rel of [...appAssets, ...vendorAssets].sort()) {
+  buildHash.update(rel).update('\0').update(fs.readFileSync(path.join(OUT, rel))).update('\0');
+}
+for (const name of ['sw.js', 'manifest.webmanifest']) {
+  const file = path.join(WEB,name);
+  if (fs.existsSync(file)) buildHash.update(name).update(fs.readFileSync(file));
+}
+const buildId = buildHash.digest('hex').slice(0, 12);
+fs.writeFileSync(path.join(OUT,'version.json'), JSON.stringify({ ...versionManifest, buildId },null,2)+'\n');
 if (fs.existsSync(path.join(WEB, 'sw.js'))) {
   const vendorReplacement = vendorAssets.length ? ',\n  ' + vendorAssets.map((p) => JSON.stringify(p)).join(',\n  ') : '';
   const appReplacement = appAssets.length ? ',\n  ' + appAssets.map((p) => JSON.stringify(p)).join(',\n  ') : '';
