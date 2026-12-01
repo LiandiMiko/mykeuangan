@@ -19,10 +19,12 @@
     };
   }
 
-  const OFFLINE_QUEUE_KEY = 'mk_offline_tx_queue_v1';
+  const LEGACY_QUEUE_KEY = 'mk_offline_tx_queue_v1';
+  const OWNED_QUEUE_PREFIX = 'mk_offline_owned_v2:';
   const IDB_NAME = 'mykeuangan_offline_db';
-  const IDB_VERSION = 3;
-  const IDB_STORE = 'pending_transactions';
+  const IDB_VERSION = 4;
+  const LEGACY_IDB_STORE = 'pending_transactions';
+  const IDB_STORE = 'owned_pending_transactions';
   const IDB_SNAPSHOT_STORE = 'offline_snapshot';
   // Store baru (v3) untuk state cooldown/lockout PIN (T2). Sebelumnya state ini hanya
   // di localStorage (`mk_pin_lock_state_v1`) sehingga bisa dihapus dari DevTools dan
@@ -144,22 +146,57 @@
   let isFlushingOffline = false;
   let offlineDbPromise = null;
 
-  function readLocalQueue() {
-    try {
-      const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (_) {
-      return [];
-    }
+  // Owner comes from the verified login flow, never the last-used account in storage.
+  function queueOwner() {
+    return typeof root.__mkAuthUserId === 'string' ? root.__mkAuthUserId : '';
   }
-
-  function writeLocalQueue(items) {
-    try {
-      localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(items || []));
-    } catch (_) {
-      /* ignore */
+  function requireQueueOwner(expected = queueOwner()) {
+    if (!expected || queueOwner() !== expected) throw new Error('Sesi antrean offline tidak tersedia atau berubah. Data tidak dikirim.');
+    return expected;
+  }
+  function queueKey(owner, localId) {
+    return OWNED_QUEUE_PREFIX + encodeURIComponent(owner) + ':' + encodeURIComponent(localId);
+  }
+  function validEnvelope(row, owner) {
+    return row && row.ownerId === owner && typeof row.localId === 'string' &&
+      row.key === queueKey(owner,row.localId) && Number.isSafeInteger(row.revision) &&
+      (row.deleted === true || (row.item && row.item.ownerId === owner && row.item.localId === row.localId));
+  }
+  function readJournal(owner) {
+    if (!owner) return [];
+    const prefix = OWNED_QUEUE_PREFIX + encodeURIComponent(owner) + ':';
+    const rows = [];
+    for (let i=0; i<localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix)) continue;
+      const row = JSON.parse(localStorage.getItem(key));
+      if (!validEnvelope(row,owner) || row.key !== key) throw new Error('Antrean offline rusak; data dipertahankan untuk pemulihan.');
+      rows.push(row);
     }
+    return rows;
+  }
+  function persistJournal(row) {
+    const value = JSON.stringify(row);
+    localStorage.setItem(row.key,value);
+    if (localStorage.getItem(row.key) !== value) throw new Error('Penyimpanan antrean offline gagal.');
+  }
+  function mergeQueueRecords(a,b) {
+    const rows = new Map();
+    for (const row of [...a,...b]) {
+      const prev = rows.get(row.key);
+      if (!prev || row.revision > prev.revision) rows.set(row.key,row);
+      else if (row.revision === prev.revision && JSON.stringify(prev) !== JSON.stringify(row)) {
+        // Do not select a financial payload arbitrarily.
+        throw new Error('Konflik penyimpanan antrean offline. Data dipertahankan untuk pemulihan.');
+      }
+    }
+    return [...rows.values()];
+  }
+  function activeQueue(rows) {
+    return sortOfflineQueue(rows.filter(x=>!x.deleted).map(x=>x.item));
+  }
+  function readLocalQueue() {
+    try { return activeQueue(readJournal(queueOwner())); } catch (_) { return []; }
   }
 
   function openOfflineDb() {
@@ -170,9 +207,8 @@
         const req = root.indexedDB.open(IDB_NAME, IDB_VERSION);
         req.onupgradeneeded = () => {
           const db = req.result;
-          if (!db.objectStoreNames.contains(IDB_STORE)) {
-            db.createObjectStore(IDB_STORE, { keyPath: 'localId' });
-          }
+          if (!db.objectStoreNames.contains(LEGACY_IDB_STORE)) db.createObjectStore(LEGACY_IDB_STORE, { keyPath: 'localId' });
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE, { keyPath: 'key' });
           if (!db.objectStoreNames.contains(IDB_SNAPSHOT_STORE)) {
             db.createObjectStore(IDB_SNAPSHOT_STORE, { keyPath: 'key' });
           }
@@ -193,6 +229,7 @@
           offlineDbPromise = null;
           resolve(null);
         };
+        req.onblocked = () => { offlineDbPromise = null; resolve(null); };
       } catch (_) {
         offlineDbPromise = null;
         resolve(null);
@@ -442,53 +479,109 @@
     }
   }
 
-  async function saveOfflineQueueItemRaw(item) {
-    writeLocalQueue(readLocalQueue().filter((x) => x.localId !== item.localId).concat([item]));
-    const db = await openOfflineDb();
-    if (!db) return;
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).put(item);
-    } catch (_) {
-      /* ignore */
-    }
-  }
-
-  async function saveOfflineQueueItem(item) {
-    const stored = ensureOfflineSeq(Object.assign({}, item));
-    if (stored.payload) stored.payload = await encryptQueuePayload(stored.payload);
-    await saveOfflineQueueItemRaw(stored);
-  }
-
-  async function removeOfflineQueueItem(localId) {
-    writeLocalQueue(readLocalQueue().filter((x) => x.localId !== localId));
-    const db = await openOfflineDb();
-    if (!db) return;
-    try {
-      const tx = db.transaction(IDB_STORE, 'readwrite');
-      tx.objectStore(IDB_STORE).delete(localId);
-    } catch (_) {
-      /* ignore */
-    }
-  }
-
-  async function getOfflineQueueItems() {
-    const db = await openOfflineDb();
-    if (!db) return sortOfflineQueue(readLocalQueue());
-    return new Promise((resolve) => {
+  // The per-item local journal is written and verified first. IDB is a
+  // second durable copy; never acknowledge a write before its transaction settles.
+  // A failed IDB transaction leaves the verified journal intact.
+  async function putQueueRecord(db,row) {
+    if (!db) return false;
+    return new Promise(resolve=>{
       try {
-        const tx = db.transaction(IDB_STORE, 'readonly');
-        const req = tx.objectStore(IDB_STORE).getAll();
-        req.onsuccess = () => {
-          const idbItems = Array.isArray(req.result) ? req.result : [];
-          if (idbItems.length) writeLocalQueue(idbItems);
-          resolve(sortOfflineQueue(idbItems.length ? idbItems : readLocalQueue()));
-        };
-        req.onerror = () => resolve(sortOfflineQueue(readLocalQueue()));
-      } catch (_) {
-        resolve(sortOfflineQueue(readLocalQueue()));
-      }
+        const tx=db.transaction(IDB_STORE,'readwrite');
+        tx.oncomplete=()=>resolve(true);
+        tx.onabort=tx.onerror=()=>resolve(false);
+        tx.objectStore(IDB_STORE).put(row);
+      } catch (_) { resolve(false); }
     });
+  }
+  async function readIdbQueue(db,owner) {
+    if (!db) return [];
+    return new Promise((resolve,reject)=>{
+      try {
+        const tx=db.transaction(IDB_STORE,'readonly');
+        const req=tx.objectStore(IDB_STORE).getAll();
+        req.onsuccess=()=>{
+          const rows=(req.result||[]).filter(x=>x?.ownerId===owner);
+          if (rows.some(x=>!validEnvelope(x,owner))) reject(new Error('Antrean IndexedDB rusak; data dipertahankan.'));
+          else resolve(rows);
+        };
+        req.onerror=()=>reject(new Error('Antrean IndexedDB tidak dapat dibaca.'));
+      } catch (e) { reject(e); }
+    });
+  }
+  async function queueStoreLock(owner,fn) {
+    if (navigator.locks?.request) return navigator.locks.request('mykeuangan-queue-store:'+owner,fn);
+    return fn();
+  }
+  async function writeQueueRecord(owner,localId,item,deleted) {
+    return queueStoreLock(owner,async()=>{
+      requireQueueOwner(owner);
+      const db=await openOfflineDb();
+      requireQueueOwner(owner);
+      const key=queueKey(owner,localId);
+      const local=readJournal(owner);
+      const remote=await readIdbQueue(db,owner);
+      requireQueueOwner(owner);
+      const prior=mergeQueueRecords(local,remote).find(x=>x.key===key);
+      // A tombstone is retained in both stores. No stale copy can revive it.
+      const row={key,ownerId:owner,localId,revision:Math.max(Date.now(),(prior?.revision||0)+1),deleted:!!deleted,item:deleted?null:item};
+      persistJournal(row);
+      await putQueueRecord(db,row);
+      return row;
+    });
+  }
+  async function saveOfflineQueueItemRaw(item,owner=queueOwner()) {
+    requireQueueOwner(owner);
+    if (item.ownerId && item.ownerId!==owner) throw new Error('Pemilik antrean tidak cocok.');
+    return writeQueueRecord(owner,item.localId,{...item,ownerId:owner},false);
+  }
+  async function saveOfflineQueueItem(item,owner=queueOwner()) {
+    requireQueueOwner(owner);
+    const stored=ensureOfflineSeq({...item,ownerId:owner});
+    if (item.ownerId && item.ownerId!==owner) throw new Error('Pemilik antrean tidak cocok.');
+    if (stored.payload) stored.payload=await encryptQueuePayload(stored.payload);
+    requireQueueOwner(owner);
+    await saveOfflineQueueItemRaw(stored,owner);
+  }
+  async function removeOfflineQueueItem(localId,owner=queueOwner()) {
+    requireQueueOwner(owner);
+    await writeQueueRecord(owner,localId,null,true);
+  }
+  async function getOfflineQueueItems(owner=queueOwner()) {
+    if (!owner) return [];
+    return queueStoreLock(owner,async()=>{
+      requireQueueOwner(owner);
+      const db=await openOfflineDb();
+      const rows=mergeQueueRecords(readJournal(owner),await readIdbQueue(db,owner));
+      requireQueueOwner(owner);
+      // Reconcile in both directions. Retain tombstones and do not overwrite
+      // unrelated accounts or unowned legacy queues.
+      for (const row of rows) {
+        persistJournal(row);
+        await putQueueRecord(db,row);
+      }
+      requireQueueOwner(owner);
+      return activeQueue(rows);
+    });
+  }
+  async function getLegacyQueueCount() {
+    const ids=new Set();
+    try {
+      const local=JSON.parse(localStorage.getItem(LEGACY_QUEUE_KEY)||'[]');
+      if (Array.isArray(local)) for (const item of local) if (item?.localId) ids.add(item.localId);
+    } catch (_) { return null; }
+    const db=await openOfflineDb();
+    if (db) {
+      const items=await new Promise(resolve=>{
+        try {
+          const req=db.transaction(LEGACY_IDB_STORE,'readonly').objectStore(LEGACY_IDB_STORE).getAll();
+          req.onsuccess=()=>resolve(req.result||[]);
+          req.onerror=()=>resolve(null);
+        } catch (_) { resolve(null); }
+      });
+      if (!items) return null;
+      for (const item of items) if (item?.localId) ids.add(item.localId);
+    }
+    return ids.size;
   }
 
   // Expired or missing session is recoverable; preserve queued items and retry budget.
@@ -697,7 +790,9 @@
   }
 
   async function flushOfflineQueueLocked(silent, deferPrompt) {
-    const queue = await getOfflineQueueItems();
+    const owner=queueOwner();
+    if (!owner) return 0;
+    const queue = await getOfflineQueueItems(owner);
     if (!queue.length) return 0;
     const pendingItems = queue.filter((x) => !x.failed);
     const prevFailed = queue.filter((x) => x.failed);
@@ -726,6 +821,7 @@
     const blockedTargets = new Set(prevFailed.map(offlineTargetKey));
     try {
       for (const item of pendingItems) {
+        if (queueOwner()!==owner) break;
         const op = item.op || 'api_addTransaction';
         if (blockedTargets.has(offlineTargetKey(item))) continue;
         // Dekripsi payload sebelum dikirim (K2). Bila dekripsi gagal,
@@ -748,6 +844,12 @@
           }
         }
         try {
+          // Recheck the live Supabase session immediately before dispatch.
+          if (root.__mkSb?.sb?.auth?.getSession) {
+            const {data,error}=await root.__mkSb.sb.auth.getSession();
+            if (error || data?.session?.user?.id!==owner) break;
+          }
+          if (queueOwner()!==owner) break;
           let res = null;
           if (op === 'api_updateTransaction' || op === 'api_deleteTransaction' ||
               op === 'api_saveBudget' || op === 'api_saveGoal' || op === 'api_saveRecurring') {
@@ -767,6 +869,7 @@
           }
           else res = await root._rawCallServer(op, Object.assign({}, payload));
 
+          if (queueOwner()!==owner) break;
           if (res && res.transaction) addedTransactions.push(res.transaction);
           if (res && res.deletedTransactionId) deletedTransactionIds.push(res.deletedTransactionId);
           if (res && res.transfers) latestTransfers = res.transfers;
@@ -783,7 +886,7 @@
           }
           synced += 1;
         } catch (err) {
-          if (isNetworkOfflineError(err) || isSessionUnavailable(err)) break;
+          if (queueOwner()!==owner || isNetworkOfflineError(err) || isSessionUnavailable(err)) break;
           // Konflik optimistic locking (Gelombang 7c) BUKAN kegagalan
           // transient: jangan habiskan retry (MAX_OFFLINE_RETRIES)
           // dan jangan masuk daftar "Gagal". Hapus item dari antrean
@@ -811,7 +914,7 @@
           }
         }
       }
-      if (synced > 0 && typeof refreshFromServer === 'function') {
+      if (queueOwner()===owner && synced > 0 && typeof refreshFromServer === 'function') {
         await refreshFromServer({
           addedTransactions,
           deletedTransactionIds,
@@ -964,7 +1067,8 @@
     return Object.assign({}, item, { idempotencyKey: key, payload });
   }
 
-  async function queueOfflineMutation(op, args) {
+  async function queueOfflineMutation(op, args, owner=queueOwner()) {
+    requireQueueOwner(owner);
     const stamp = () => 'offline-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     if (op === 'api_addTransaction') {
       const payload = Object.assign({}, args[0] || {});
@@ -977,6 +1081,7 @@
       const id = String(args[0] || '');
       const payload = Object.assign({}, args[1] || {});
       const queued = id.startsWith('offline-') ? readLocalQueue().find((x) => x.localId === id && (x.op || 'api_addTransaction') === 'api_addTransaction') : null;
+      if (id.startsWith('offline-') && !queued) throw new Error('Item offline tidak ditemukan untuk akun ini.');
       const itemId = queued ? id : ('offline-upd-' + id);
       const nextItem = queued
         ? attachIdempotencyKey(Object.assign({}, queued, { payload }))
@@ -999,7 +1104,8 @@
     if (op === 'api_deleteTransaction') {
       const id = String(args[0] || '');
       if (id.startsWith('offline-')) {
-        await removeOfflineQueueItem(id);
+        if (!readLocalQueue().some(x=>x.localId===id)) throw new Error('Item offline tidak ditemukan untuk akun ini.');
+        await removeOfflineQueueItem(id,owner);
         bumpOfflineBadgeRefresh();
         return { _offlineQueued: true, deletedTransactionId: id };
       }
@@ -1061,13 +1167,15 @@
 
   async function hydrateInitialOfflineData(res) {
     if (typeof DB !== 'undefined') DB.debtDueDates = res.debtDueDates || {};
-    const pending = readLocalQueue();
+    const owner=queueOwner();
+    const pending = await getOfflineQueueItems(owner);
     if (!pending.length) return;
     for (const item of pending) {
       // Payload antrean mungkin terenkripsi (K2): dekripsi dulu; bila belum
       // bisa didekripsi (masih terkunci), lewati item itu — jangan bocorkan
       // atau merusak data dengan payload terenkripsi mentah.
       const payload = item.payload ? await decryptQueuePayload(item) : null;
+      if (queueOwner()!==owner) return;
       if (item.payload && payload === null) continue;
       const op = item.op || 'api_addTransaction';
       if (op === 'api_addTransaction' && Array.isArray(res.transactions) && !res.transactions.some((x) => x.id === item.localId)) {
@@ -1087,6 +1195,7 @@
     if (typeof root.callServer !== 'function' || root._rawCallServer) return;
     root._rawCallServer = root.callServer;
     root.callServer = async function (fn, ...args) {
+      const owner=queueOwner();
       // Assign before the first network attempt, not only after a lost response.
       // The same key is then preserved if the request falls back to the queue.
       if ((fn === 'api_addTransaction' || fn === 'api_addTransfer') && args[0] && typeof args[0] === 'object') {
@@ -1101,16 +1210,16 @@
         args[financialIndex] = { ...d, idempotencyKey: d.idempotencyKey || generateIdempotencyKey(),
           tanggal: d.tanggal || localToday() };
       }
-      if (OFFLINE_MUTATIONS.has(fn) && !navigator.onLine) return queueOfflineMutation(fn, args);
+      if (OFFLINE_MUTATIONS.has(fn) && !navigator.onLine) return queueOfflineMutation(fn, args, owner);
       try {
         const res = await root._rawCallServer(fn, ...args);
         if (fn === 'getInitialData' && res && typeof res === 'object') await hydrateInitialOfflineData(res);
         return res;
       } catch (err) {
-        if (OFFLINE_MUTATIONS.has(fn) && isNetworkOfflineError(err)) return queueOfflineMutation(fn, args);
+        if (OFFLINE_MUTATIONS.has(fn) && isNetworkOfflineError(err)) return queueOfflineMutation(fn, args, owner);
         // Non-queued financial mutations: retry a lost response once
         // with exactly the same key and payload; never retry a business error.
-        if (financialIndex >= 0 && navigator.onLine && isNetworkOfflineError(err)) {
+        if (financialIndex >= 0 && owner && queueOwner()===owner && navigator.onLine && isNetworkOfflineError(err)) {
           return root._rawCallServer(fn, ...args);
         }
         // Wave 3.5 §7e: api_savePeriod TIDAK BOLEH lagi berpura-pura
@@ -1201,6 +1310,8 @@
   root.__mkFeat = root.__mkFeat || {};
   root.__mkFeat.showOfflineToastOnce = showOfflineToastOnce;
   root.__mkFeat.readLocalQueue = readLocalQueue;
+  root.__mkFeat.getOwnedOfflineQueueItems = getOfflineQueueItems;
+  root.__mkFeat.getLegacyOfflineQueueCount = getLegacyQueueCount;
   root.__mkFeat.openOfflineDb = openOfflineDb;
   root.__mkFeat.IDB_SNAPSHOT_STORE = IDB_SNAPSHOT_STORE;
   root.__mkFeat.IDB_VERSION = IDB_VERSION;
