@@ -259,6 +259,13 @@
       await showAuthNotice('Pemulihan Antrean', 'Penyimpanan lokal belum dapat dipulihkan. Data dipertahankan; muat ulang aplikasi.');
       return;
     }
+    // Report legacy queue existence only, never reveal or claim its payload.
+    const legacyCount = window.__mkFeat?.getLegacyOfflineQueueCount;
+    if (typeof legacyCount==='function') {
+      legacyCount().then(count=>{
+        if (count>0 && window.__mkAuthUserId===user.id) showAuthNotice('Antrean Lama Dipertahankan', 'Ada '+count+' item offline lama tanpa identitas akun. Item tidak dikirim otomatis. Jangan hapus data browser; pemulihan perlu verifikasi pemilik.');
+      }).catch(()=>{});
+    }
     // Setelah login/session restore berhasil: catat aktivitas
     // sendiri (best-effort, fire-and-forget — jangan tahan resolveReady).
     try { touchOwnActivity(); } catch (_) { /* abaikan */ }
