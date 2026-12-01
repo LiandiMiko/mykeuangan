@@ -504,3 +504,28 @@ test('T13: kunci dibuat sekali saat enqueue (bukan saat flush) dan dikirim lewat
     assert.match(src, /\.eq\('idempotency_key', idempotencyKey\)\.maybeSingle\(\)/);
   }
 });
+
+test('FIN-008: first online attempt and fallback queue share the same key for transaction and transfer', async () => {
+  for (const [op, payload] of [
+    ['api_addTransaction', TX_PAYLOAD],
+    ['api_addTransfer', { tanggal: '2026-11-28', kind: 'transfer', fromWallet: 'w1', toWallet: 'w2', nominal: 10000, fee: 0 }]
+  ]) {
+    const { sandbox, storage } = loadOfflineSandbox();
+    sandbox.navigator.onLine = true;
+    let sent;
+    sandbox.callServer = async (fn, d) => {
+      assert.equal(fn, op);
+      sent = d.idempotencyKey;
+      // Server may have committed, but the network response is lost.
+      throw new Error('failed to fetch');
+    };
+    sandbox.__mkFeat.waitAndWrapCallServer();
+    await sandbox.callServer(op, payload);
+    assert.match(sent, UUID_RE);
+    const queue = readQueue(storage);
+    assert.equal(queue.length, 1);
+    assert.equal(queue[0].payload.idempotencyKey, sent);
+    assert.equal(queue[0].idempotencyKey, sent);
+    assert.equal(payload.idempotencyKey, undefined, 'caller payload not mutated');
+  }
+});
