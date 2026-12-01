@@ -467,6 +467,7 @@
   // terenkripsi tapi DEK tidak tersedia / dekripsi gagal. Payload plaintext
   // lama dikembalikan apa adanya.
   async function decryptQueuePayload(item) {
+    if (item?.ownerId && item.ownerId!==queueOwner()) return null;
     const p = item && item.payload;
     if (!p) return null;
     if (!isEncryptedPayload(p)) return p;
@@ -538,7 +539,11 @@
     requireQueueOwner(owner);
     const stored=ensureOfflineSeq({...item,ownerId:owner});
     if (item.ownerId && item.ownerId!==owner) throw new Error('Pemilik antrean tidak cocok.');
-    if (stored.payload) stored.payload=await encryptQueuePayload(stored.payload);
+    if (stored.payload) {
+      const protectedPayload=await encryptQueuePayload(stored.payload);
+      if (isPinSet() && !isEncryptedPayload(protectedPayload)) throw new Error('Buka PIN sebelum menyimpan perubahan offline.');
+      stored.payload=protectedPayload;
+    }
     requireQueueOwner(owner);
     await saveOfflineQueueItemRaw(stored,owner);
   }
@@ -742,20 +747,22 @@
   }
 
   async function retryFailedOfflineItems() {
-    const queue = await getOfflineQueueItems();
+    const owner=queueOwner();
+    const queue = await getOfflineQueueItems(owner);
     const failed = queue.filter((x) => x.failed);
     for (const item of failed) {
-      await saveOfflineQueueItem(Object.assign({}, item, { retryCount: 0, failed: false, lastError: '' }));
+      await saveOfflineQueueItem(Object.assign({}, item, { retryCount: 0, failed: false, lastError: '' }),owner);
     }
     updateNetworkStatusPill();
     return flushOfflineQueue(false);
   }
 
   async function discardFailedOfflineItems() {
-    const queue = await getOfflineQueueItems();
+    const owner=queueOwner();
+    const queue = await getOfflineQueueItems(owner);
     const failed = queue.filter((x) => x.failed);
     for (const item of failed) {
-      await removeOfflineQueueItem(item.localId);
+      await removeOfflineQueueItem(item.localId,owner);
       if (typeof DB !== 'undefined' && Array.isArray(DB.transactions)) {
         DB.transactions = DB.transactions.filter((tx) => tx.id !== item.localId);
       }
@@ -880,7 +887,10 @@
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
           }
-          await removeOfflineQueueItem(item.localId);
+          try { await removeOfflineQueueItem(item.localId,owner); } catch (storageError) {
+            console.warn('Offline queue acknowledgement failed; retained for recovery.');
+            break;
+          }
           if (typeof DB !== 'undefined' && Array.isArray(DB.transactions) && op === 'api_addTransaction') {
             DB.transactions = DB.transactions.filter((tx) => tx.id !== item.localId);
           }
@@ -901,7 +911,7 @@
             if (!conflict.args) conflict.args = queueCallArgs(op, item, payload);
             sc.parkSyncConflict(conflict);
             newlyConflicted += 1;
-            await removeOfflineQueueItem(item.localId);
+            await removeOfflineQueueItem(item.localId,owner);
             continue;
           }
           const recorded = await recordOfflineFailure(item, err);
@@ -1073,7 +1083,7 @@
     if (op === 'api_addTransaction') {
       const payload = Object.assign({}, args[0] || {});
       const localId = stamp();
-      await saveOfflineQueueItem(attachIdempotencyKey({ localId, op, payload, createdAt: new Date().toISOString() }));
+      await saveOfflineQueueItem(attachIdempotencyKey({ localId, op, payload, createdAt: new Date().toISOString() }),owner);
       bumpOfflineBadgeRefresh();
       return buildOfflineTransactionResponse(localId, payload);
     }
@@ -1091,7 +1101,7 @@
           { localId: itemId, op, targetId: id, payload, createdAt: new Date().toISOString() },
           captureBase('transaction', id)
         ));
-      await saveOfflineQueueItem(nextItem);
+      await saveOfflineQueueItem(nextItem,owner);
       bumpOfflineBadgeRefresh();
       return {
         _offlineQueued: true,
@@ -1116,18 +1126,18 @@
       const delBase = (prevUpd && (prevUpd.baseVersion !== undefined || prevUpd.base))
         ? { baseVersion: prevUpd.baseVersion, base: prevUpd.base }
         : captureBase('transaction', id);
-      await removeOfflineQueueItem('offline-upd-' + id);
       await saveOfflineQueueItem(Object.assign(
         { localId: 'offline-del-' + id, op, targetId: id, createdAt: new Date().toISOString() },
         delBase
-      ));
+      ),owner);
+      if (prevUpd) await removeOfflineQueueItem('offline-upd-' + id,owner);
       bumpOfflineBadgeRefresh();
       return { _offlineQueued: true, deletedTransactionId: id };
     }
     if (op === 'api_addTransfer') {
       const trPayload = Object.assign({}, args[0] || {});
       const localId = stamp();
-      await saveOfflineQueueItem(attachIdempotencyKey({ localId, op: 'api_addTransfer', payload: trPayload, createdAt: new Date().toISOString() }));
+      await saveOfflineQueueItem(attachIdempotencyKey({ localId, op: 'api_addTransfer', payload: trPayload, createdAt: new Date().toISOString() }),owner);
       const optimistic = {
         // Gelombang 5.3 (Q10): tanggal antrean memakai localToday()
         // bersama (lokal), bukan toISOString() (UTC, geser hari di WIB).
@@ -1160,7 +1170,7 @@
       },
       genericBase
     );
-    await saveOfflineQueueItem(genericIdempotent ? attachIdempotencyKey(genericItem) : genericItem);
+    await saveOfflineQueueItem(genericIdempotent ? attachIdempotencyKey(genericItem) : genericItem,owner);
     bumpOfflineBadgeRefresh();
     return { _offlineQueued: true, queuedOp: op };
   }
@@ -1246,7 +1256,7 @@
        ui-feat-account.js saat PIN dibuat/diubah/dihapus.
      ============================================================ */
   function getOfflineQueueSummary() {
-    const queue = readLocalQueue();
+    const queue = activeQueue(readJournal(queueOwner()));
     return {
       pending: queue.filter((x) => !x.failed).length,
       failed: queue.filter((x) => Boolean(x.failed)).length,
@@ -1255,26 +1265,28 @@
   }
 
   async function exportOfflineQueuePlaintext() {
-    const items = await getOfflineQueueItems();
+    const owner=queueOwner();
+    const items = await getOfflineQueueItems(owner);
     if (isPinSet() && !getPinDataKey()) return null;
     const out = [];
     for (const item of items) {
       if (!item.payload) { out.push(Object.assign({}, item)); continue; }
       const payload = await decryptQueuePayload(item);
-      if (payload === null) return null;
+      if (payload === null || queueOwner()!==owner) return null;
       out.push(Object.assign({}, item, { payload }));
     }
     return out;
   }
 
   async function migrateQueueToEncrypted() {
+    const owner=queueOwner();
     const dek = getPinDataKey();
     if (!dek) return 0;
     const items = await getOfflineQueueItems();
     let migrated = 0;
     for (const item of items) {
       if (item.payload && !isEncryptedPayload(item.payload)) {
-        await saveOfflineQueueItem(item);
+        await saveOfflineQueueItem(item,owner);
         migrated += 1;
       }
     }
@@ -1282,13 +1294,14 @@
   }
 
   async function migrateQueueToPlaintext() {
+    const owner=queueOwner();
     const items = await getOfflineQueueItems();
     let migrated = 0;
     for (const item of items) {
       if (item.payload && isEncryptedPayload(item.payload)) {
         const payload = await decryptQueuePayload(item);
         if (payload === null) continue; // Tidak bisa didekripsi: biarkan terenkripsi.
-        await saveOfflineQueueItemRaw(Object.assign({}, item, { payload }));
+        await saveOfflineQueueItemRaw(Object.assign({}, item, { payload }),owner);
         migrated += 1;
       }
     }
