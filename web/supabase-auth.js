@@ -160,10 +160,19 @@
     if (saved.mk_pin_data_key_wrap) {
       const key=queuePinArchiveKey(uid);
       const raw=JSON.stringify(saved);
+      const prior=localStorage.getItem(key);
+      if(prior && prior!==raw) {
+        // Keep previous wrap versions; old ciphertext may still need them.
+        const historyKey=key+':history:'+Date.now();
+        localStorage.setItem(historyKey,prior);
+        if(localStorage.getItem(historyKey)!==prior) throw new Error('Kunci lama belum terarsip.');
+      }
       localStorage.setItem(key,raw);
       if (localStorage.getItem(key)!==raw) throw new Error('Tidak dapat menyimpan kunci pemulihan antrean.');
     }
   }
+  window.__mkFeat=window.__mkFeat||{};
+  window.__mkFeat.archiveQueuePin=archiveQueuePin;
   async function switchQueueIdentity(uid) {
     const prev=localStorage.getItem('mk_last_user_id');
     if (prev && prev!==uid) {
@@ -176,7 +185,7 @@
       for (const k of [...QUEUE_PIN_KEYS,'mk_session_pin_bound','mk_biometric_pin_enabled','mk_biometric_cred_id','mk_biometric_lock_state_v1','mk_pin_lock_state_v1']) localStorage.removeItem(k);
       sessionStorage.removeItem('mk_pin_unlocked');
     }
-    if (!localStorage.getItem('mk_pin_data_key_wrap')) {
+    if (!localStorage.getItem('mk_pin_data_key_wrap') && localStorage.getItem('mk_offline_pin_disabled_v2:'+encodeURIComponent(uid))!=='1') {
       const raw=localStorage.getItem(queuePinArchiveKey(uid));
       if (raw) {
         const saved=JSON.parse(raw);
