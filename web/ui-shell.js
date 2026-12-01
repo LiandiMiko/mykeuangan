@@ -147,48 +147,14 @@
     renderAll();
   }
 
-  let lastFocusBeforeSidebar = null;
-
   function toggleSidebar() {
-    const sb = document.getElementById('sidebar');
-    const ov = document.getElementById('sidebarOverlay');
-    if (!sb || !ov) return;
-    if (window.innerWidth >= 1024) {
-      sb.classList.toggle('lg:-ml-60');
-      sb.classList.toggle('lg:translate-x-0');
-    } else if (sb.classList.contains('-translate-x-full')) {
-      lastFocusBeforeSidebar = document.activeElement;
-      sb.classList.remove('-translate-x-full');
-      sb.setAttribute('aria-hidden', 'false');
-      ov.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-      ov.classList.add('opacity-100');
-      const closeBtn = document.getElementById('sidebarCloseBtn');
-      if (closeBtn && typeof closeBtn.focus === 'function') {
-        setTimeout(() => closeBtn.focus(), 50);
-      }
-    } else {
-      sb.classList.add('-translate-x-full');
-      sb.setAttribute('aria-hidden', 'true');
-      ov.classList.remove('opacity-100');
-      ov.classList.add('opacity-0', 'pointer-events-none');
-      setTimeout(() => ov.classList.add('hidden'), 280);
-      const restoreTarget = (lastFocusBeforeSidebar && document.contains(lastFocusBeforeSidebar))
-        ? lastFocusBeforeSidebar
-        : document.getElementById('sidebarToggleBtn');
-      lastFocusBeforeSidebar = null;
-      if (restoreTarget && typeof restoreTarget.focus === 'function') {
-        restoreTarget.focus();
-      }
-    }
+    if (window.innerWidth < 1024) return;
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+    const collapsed = sidebar.classList.toggle('lg:-ml-60');
+    sidebar.inert = collapsed;
+    document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || window.innerWidth >= 1024) return;
-    const sb = document.getElementById('sidebar');
-    if (sb && !sb.classList.contains('-translate-x-full')) {
-      toggleSidebar();
-    }
-  });
 
   function switchView(id) {
     document.querySelectorAll('.view-section').forEach((el) => el.classList.add('hide'));
@@ -227,11 +193,6 @@
     }
     if (id === 'admin') loadAdminData();
     if (id === 'updates' && typeof markLatestReleaseSeen === 'function') markLatestReleaseSeen();
-
-    if (window.innerWidth < 1024) {
-      const sb = document.getElementById('sidebar');
-      if (sb && !sb.classList.contains('-translate-x-full')) toggleSidebar();
-    }
   }
 
   function renderAll() {
@@ -433,14 +394,17 @@
   // yang tombolnya disembunyikan di HP — lihat refreshUpdatesBadge).
   function openMoreSheet() {
     if (typeof Swal === 'undefined') return;
-    const hasUpdate = !document.getElementById('navUpdatesDot')?.classList.contains('hide');
+    const updateDot = document.getElementById('navUpdatesDot');
+    const hasUpdate = Boolean(updateDot && !updateDot.classList.contains('hide'));
     const rows = [
+      { view: 'aset', icon: 'piggy-bank', label: t('nav.aset') },
       { view: 'laporan', icon: 'file-pdf', label: t('nav.laporan') },
       { view: 'utang', icon: 'hand-coins', label: t('nav.utang') },
       { view: 'ai', icon: 'sparkle', label: t('nav.ai') },
       { view: 'updates', icon: 'megaphone-simple', label: t('nav.updates') },
       { view: 'settings', icon: 'gear-six', label: t('nav.settings') }
     ];
+    if (root.sessionRole === 'admin') rows.push({ view: 'admin', icon: 'shield-check', label: t('nav.admin') });
     const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) =>
       `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`
     ).join('') + '</div>';
@@ -455,7 +419,7 @@
         rows.forEach((r) => {
           document.getElementById('more-' + r.view)?.addEventListener('click', () => {
             Swal.close();
-            switchView(r.view);
+            root.switchView(r.view);
           });
         });
       }

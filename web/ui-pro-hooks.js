@@ -11,10 +11,11 @@
   function renderMobileBottomNavState(viewId) {
     const nav = document.getElementById('mobileBottomNav');
     if (nav) nav.classList.toggle('hide', viewId === 'form-transaction');
+    const section = ['dashboard', 'histori', 'budgeting'].includes(viewId) ? viewId : 'more';
     document.querySelectorAll('#mobileBottomNav [data-mobile-nav]').forEach((btn) => {
-      const active = btn.getAttribute('data-mobile-nav') === viewId;
+      const active = btn.getAttribute('data-mobile-nav') === section;
       btn.classList.toggle('mobile-nav-active', active);
-      if (active) btn.setAttribute('aria-current', 'page');
+      if (active && section !== 'more') btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
   }
