@@ -38,12 +38,11 @@ const ASSETS_TO_CACHE = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS_TO_CACHE).catch(() => {});
+      return cache.addAll(ASSETS_TO_CACHE);
+    }).then(() => {
+      if (!self.registration || !self.registration.active) return self.skipWaiting();
     })
   );
-  if (!self.registration || !self.registration.active) {
-    self.skipWaiting();
-  }
 });
 
 self.addEventListener('message', (event) => {
@@ -56,7 +55,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+        keys.filter((key) => /^mykeuangan-[0-9a-f]{12}$/.test(key) && key !== CACHE_NAME).map((key) => caches.delete(key))
       ))
       .then(() => self.clients.claim())
   );
@@ -67,6 +66,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  // Never store cross-origin responses or credential-bearing requests.
+  const scope = self.registration?.scope;
+  if (scope && !url.href.startsWith(scope)) return;
+  if (event.request.headers.get('authorization') || event.request.headers.get('apikey')) return;
 
   if (url.hostname.includes('supabase.co') ||
       url.hostname === 'generativelanguage.googleapis.com' ||
@@ -103,13 +106,13 @@ self.addEventListener('fetch', (event) => {
           }
           return networkRes;
         })
-        .catch(() => caches.match(targetCacheKey).then((hit) => hit || (isMainAppHtml ? caches.match('./') : caches.match(htmlCacheKey))))
+        .catch(() => caches.open(CACHE_NAME).then(async cache => (await cache.match(targetCacheKey)) || (isMainAppHtml ? await cache.match('./') : null) || new Response('Offline', {status:503})))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.open(CACHE_NAME).then(cache => cache.match(event.request)).then((cached) => {
       const fetchPromise = fetch(event.request)
         .then((networkRes) => {
           if (networkRes && networkRes.status === 200 && event.request.method === 'GET') {
@@ -122,6 +125,9 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => cached || new Response('', { status: 503, statusText: 'Offline' }));
 
+      // Network-first for executable modules avoids indefinitely stale JS
+      // when HTML already references a newer deployment.
+      if (url.pathname.includes('/app/')) return fetchPromise;
       if (cached) event.waitUntil(fetchPromise);
       return cached || fetchPromise;
     })
