@@ -183,7 +183,10 @@
     Swal.close();
     try {
       const todayStr = localToday();
-      const data = await callServer('api_postRecurringOccurrence', item.id, todayStr, todayStr,
+      const due = typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.getDueRecurringBills === 'function'
+        ? FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay) : null;
+      const occurrence = due?.dueBills?.find(b => String(b.id) === String(item.id))?.dueDate || todayStr;
+      const data = await callServer('api_postRecurringOccurrence', item.id, occurrence, todayStr,
         (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '');
       await refreshFromServer(data);
       Swal.fire({ icon: 'success', title: 'Jadwal rutin dicatat!', timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
