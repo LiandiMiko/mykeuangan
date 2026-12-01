@@ -232,13 +232,12 @@ async function runRecurring() {
   const day = Number(dayStr);
   const lastDay = new Date(Number(yearStr), Number(monthStr), 0).getDate();
   const q = sb.from('recurring').select('*').eq('active', true);
-  const { data, error } = day === lastDay ? await q.gte('day_of_month', day) : await q.eq('day_of_month', day);
+  const { data, error } = day === lastDay ? await q.lte('day_of_month', 31) : await q.lte('day_of_month', day);
   if (error) throw error;
   const activeIds = await getActiveUserIds();
   const byUser = new Map<string, string[]>();
   let created = 0;
   let skipped = 0;
-  const defaultWalletCache = new Map<string, string | null>();
   for (const r of data ?? []) {
     if (!activeIds.has(r.user_id)) continue;
     // Batas per-run (T9): begitu `created` mencapai batas, baris jatuh
@@ -247,20 +246,12 @@ async function runRecurring() {
     // last_run baris yang dilewati tetap lama dan run berikutnya
     // mengambilnya. Baris yang dilewati dihitung sebagai `skipped`.
     if (created >= MAX_RECURRING_CREATED_PER_RUN) { skipped++; continue; }
-    const claim = await sb.from('recurring').update({ last_run: t }).eq('id', r.id).or(`last_run.is.null,last_run.neq.${t}`).select('id');
-    if (claim.error) throw claim.error;
-    if (!claim.data || claim.data.length === 0) continue;
-    if (!defaultWalletCache.has(r.user_id)) {
-      const ws = await getWallets(r.user_id);
-      defaultWalletCache.set(r.user_id, ws[0]?.id ?? null);
-    }
-    const cleanNote = String(r.keterangan || '').trim();
-    const ins = await sb.from('transactions').insert({
-      user_id: r.user_id, tanggal: t, tipe: r.tipe, kategori: r.kategori, nominal: r.nominal,
-      keterangan: cleanNote ? `${cleanNote} (recurring)` : 'Recurring', source: 'recurring',
-      wallet_id: defaultWalletCache.get(r.user_id) ?? null,
+    const dueDate = yearStr + '-' + monthStr + '-' + String(Math.min(Number(r.day_of_month), lastDay)).padStart(2, '0');
+    const result = await sb.rpc('post_recurring_occurrence', {
+      p_rule_id: r.id, p_occurrence_date: dueDate, p_post_date: t, p_wallet_id: null
     });
-    if (ins.error) { await sb.from('recurring').update({ last_run: r.last_run }).eq('id', r.id); console.error('recurring insert', ins.error); continue; }
+    if (result.error) { console.error('recurring occurrence', result.error); continue; }
+    if (!result.data?.created) continue;
     await syncPeriod(r.user_id, t);
     created++;
     byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), `• ${esc(r.kategori)}: ${rp(Number(r.nominal))}`]);
