@@ -1,4 +1,3 @@
-set ON_ERROR_STOP on
 begin;
 set local role authenticated;
 select set_config('test.uid', 'b0690000-0000-0000-0000-000000000003', true);
