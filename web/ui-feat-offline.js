@@ -838,6 +838,7 @@
         let payload = null;
         if (op !== 'api_deleteTransaction' && item.payload) {
           payload = await decryptQueuePayload(item);
+          if (queueOwner()!==owner) break;
           if (payload === null) {
             const recorded = await recordOfflineFailure(item, new Error('Gagal mendekripsi antrean offline (kunci PIN tidak tersedia atau data rusak). Item dipertahankan.'));
             // Sekali ditolak di flush ini, item lain untuk target yang
@@ -858,6 +859,8 @@
           }
           if (queueOwner()!==owner) break;
           let res = null;
+          root.__mkQueueDispatchOwner=owner;
+          try {
           if (op === 'api_updateTransaction' || op === 'api_deleteTransaction' ||
               op === 'api_saveBudget' || op === 'api_saveGoal' || op === 'api_saveRecurring') {
             // Jalur berversi (Gelombang 7c): kirim baseVersion dari
@@ -875,6 +878,7 @@
             res = await root._rawCallServer(op, ...args);
           }
           else res = await root._rawCallServer(op, Object.assign({}, payload));
+          } finally { root.__mkQueueDispatchOwner=''; }
 
           if (queueOwner()!==owner) break;
           if (res && res.transaction) addedTransactions.push(res.transaction);
@@ -896,7 +900,7 @@
           }
           synced += 1;
         } catch (err) {
-          if (queueOwner()!==owner || isNetworkOfflineError(err) || isSessionUnavailable(err)) break;
+          if (queueOwner()!==owner || isNetworkOfflineError(err) || isSessionUnavailable(err) || /Sesi berubah saat sinkronisasi/.test(String(err?.message||''))) break;
           // Konflik optimistic locking (Gelombang 7c) BUKAN kegagalan
           // transient: jangan habiskan retry (MAX_OFFLINE_RETRIES)
           // dan jangan masuk daftar "Gagal". Hapus item dari antrean
