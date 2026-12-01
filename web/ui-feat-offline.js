@@ -731,7 +731,13 @@
           }
           else if (op === 'api_addTransfer') res = await root._rawCallServer('api_addTransfer', Object.assign({}, payload));
           else if (op === 'api_addTransaction') res = await root._rawCallServer('api_addTransaction', Object.assign({}, payload));
-          else if (payload && Array.isArray(payload.args)) res = await root._rawCallServer(op, ...payload.args);
+          else if (payload && Array.isArray(payload.args)) {
+            const args = payload.args.slice();
+            if (op === 'api_addAssetV2' && args[0]?.walletId && !args[0].idempotencyKey && item.idempotencyKey) {
+              args[0] = { ...args[0], idempotencyKey: item.idempotencyKey, tanggal: args[0].tanggal || item.createdAt.slice(0, 10) };
+            }
+            res = await root._rawCallServer(op, ...args);
+          }
           else res = await root._rawCallServer(op, Object.assign({}, payload));
 
           if (res && res.transaction) addedTransactions.push(res.transaction);
@@ -1062,6 +1068,13 @@
         const key = typeof payload.idempotencyKey === 'string' ? payload.idempotencyKey.trim() : '';
         args[0] = { ...payload, idempotencyKey: key || generateIdempotencyKey() };
       }
+      const financialIndex = fn === 'api_topUpAsset' || fn === 'api_withdrawAsset' ? 1
+        : fn === 'api_contributeGoal' || (fn === 'api_addAssetV2' && args[0]?.walletId) ? 0 : -1;
+      if (financialIndex >= 0 && args[financialIndex] && typeof args[financialIndex] === 'object') {
+        const d = args[financialIndex];
+        args[financialIndex] = { ...d, idempotencyKey: d.idempotencyKey || generateIdempotencyKey(),
+          tanggal: d.tanggal || localToday() };
+      }
       if (OFFLINE_MUTATIONS.has(fn) && !navigator.onLine) return queueOfflineMutation(fn, args);
       try {
         const res = await root._rawCallServer(fn, ...args);
@@ -1069,6 +1082,11 @@
         return res;
       } catch (err) {
         if (OFFLINE_MUTATIONS.has(fn) && isNetworkOfflineError(err)) return queueOfflineMutation(fn, args);
+        // Non-queued financial mutations: retry a lost response once
+        // with exactly the same key and payload; never retry a business error.
+        if (financialIndex >= 0 && navigator.onLine && isNetworkOfflineError(err)) {
+          return root._rawCallServer(fn, ...args);
+        }
         // Wave 3.5 §7e: api_savePeriod TIDAK BOLEH lagi berpura-pura
         // sukses saat offline — dulu `return args[0]` membuat UI
         // percaya periode tersimpan padahal hilang. Sekarang periode
