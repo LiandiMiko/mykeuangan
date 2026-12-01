@@ -6,8 +6,8 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 rule=40000000-0000-0000-0000-000000000005
 uid=a0000000-0000-0000-0000-000000000001
-month="$(psqlc -Atc \"select to_char(now() at time zone 'Asia/Jakarta','YYYY-MM')\")"
-today="$(psqlc -Atc \"select (now() at time zone 'Asia/Jakarta')::date\")"
+month="$(psqlc -Atc "select to_char(now() at time zone 'Asia/Jakarta','YYYY-MM')")"
+today="$(psqlc -Atc "select (now() at time zone 'Asia/Jakarta')::date")"
 psqlc >"$work/a" 2>&1 <<SQL &
 set application_name='mk_rec_a';
 begin;
