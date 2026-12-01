@@ -38,7 +38,8 @@ alter table public.transactions
 create or replace function public.set_default_wallet()
 returns trigger
 language plpgsql
-as $$
+set search_path = ''
+as $
 begin
   if new.wallet_id is null then
     select w.id into new.wallet_id
