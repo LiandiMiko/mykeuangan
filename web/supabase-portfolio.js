@@ -31,6 +31,9 @@
     const wallets = (state && Array.isArray(state.wallets)) ? state.wallets : [];
     const wallet = wallets.find((w) => String(w.id) === String(walletId));
     if (!wallet) return null;
+    if (window.FinanceAnalysisCore?.computeWalletBalances) {
+      return window.FinanceAnalysisCore.computeWalletBalances(wallets, state.transactions || [], state.transfers || [])[wallet.id];
+    }
     const defaultWalletId = wallets.length ? wallets[0].id : null;
     let balance = Number(wallet.openingBalance) || 0;
     const cashDelta = (t) => {
