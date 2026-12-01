@@ -1073,3 +1073,15 @@ test('S1: pesan error server dibaca dari FunctionsHttpError; fallback tetap rama
   assert.match(mod.sandbox.formatBiometricFailureReason({ name: 'FunctionsHttpError', message: 'Edge Function returned a non-2xx status code' }), /Verifikasi server gagal/);
   assert.match(mod.sandbox.formatBiometricFailureReason({ name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' }), /Periksa koneksi internet/);
 });
+
+test('REL-007: online profile query failure cannot mark the app ready', async () => {
+ const mod=loadAuthModule({online:true,profileResult:{data:null,error:new Error('failed to fetch')}});
+ await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
+ assert.equal(mod.readyCalls,0);
+ assert.equal(mod.navAdmin.style.display,'none');
+});
+test('REL-007: offline without a verified active cached profile cannot start', async () => {
+ const mod=loadAuthModule({online:false,profileResult:{data:null,error:new Error('offline')}});
+ await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
+ assert.equal(mod.readyCalls,0);
+});
