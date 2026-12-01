@@ -151,7 +151,8 @@ mykeuangan/
 │       ├── 20261201040000_wallet_ownership_and_privileges.sql # Wallet referential integrity and grants
 │       ├── 20261201070000_financial_rpc_active_account.sql # Active account guard and trigger grants
 │       ├── 20261201100000_financial_insert_locking.sql # Wallet locks and transfer insert validation
-│       └── 20261201110000_atomic_recurring.sql # Atomic monthly recurring occurrence
+│       ├── 20261201110000_atomic_recurring.sql # Atomic monthly recurring occurrence
+│       └── 20261201120000_financial_rpc_idempotency.sql # Financial request registry
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -551,6 +552,13 @@ INSERT transaksi mengunci dompet yang dipakai setelah default wallet terisi. INS
 ```
 
 Terapkan migration sebelum deploy web dan ulang deploy Edge Function telegram-bot. RPC mengunci rule, membuat transaksi berkunci per rule/bulan dan memperbarui last_run dalam satu transaksi. last_run merepresentasikan bulan kejadian; tanggal transaksi tetap tanggal pencatatan. Cron mengejar jadwal lewat dalam bulan berjalan. Client lama masih dapat menulis langsung sampai diperbarui; tidak ada backfill transaksi historis.
+
+#### Step 42 — Financial RPC Idempotency
+```sql
+-- Jalankan isi file: supabase/migrations/20261201120000_financial_rpc_idempotency.sql
+```
+
+Jalankan migration sebelum web release. Gateway execute_financial_request memakai registry privat per user/request UUID, menolak payload berbeda dengan key sama, dan menyimpan hasil dalam transaksi mutasi yang sama. RPC lama tetap kompatibel tetapi tidak terlindungi bila dipanggil tanpa key. Registry ikut terhapus ketika akun dihapus; jangan purge key sembarangan karena retry lama dapat mengulang mutasi. Restore dan lifecycle registry perlu pengujian lanjutan.
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.
