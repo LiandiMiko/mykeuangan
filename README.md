@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.37** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.38** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.37-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.38-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -679,6 +679,11 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 
 ## 📝 Changelog — What's New in v2.0
 
+### 1 Desember 2026: Update v3.20.38 (Menu HP Tidak Lagi Dobel dengan "Lainnya")
+- **Drawer HP tidak lagi menduplikasi sheet "Lainnya" (PR #43)**: entri Laporan, Utang & Piutang, Analisis AI, Pengaturan, dan Pembaruan di sidebar kini `hidden lg:flex` — di HP hanya tampil di sheet "Lainnya" (tab di kanan Budgeting); di desktop sidebar tetap lengkap. Grup "Lainnya" di drawer beserta pembatasnya ikut `hidden lg:block` di HP (isinya kosong untuk non-admin; Admin tetap tampil untuk admin). Drawer HP kini hanya berisi yang tidak ada di bottom nav + More: Dashboard, Catat, Histori, Aset, Budgeting, Target Keuangan, Tagihan Rutin (+ Panel Admin).
+- **Titik merah Pembaruan pindah**: tombol Pembaruan di sidebar disembunyikan di HP, jadi penanda rilis baru ikut pindah — `refreshUpdatesBadge()` (`web/ui-feat-updates.js`) kini men-toggle `#navMoreDot` di ikon tab "Lainnya" bersama `#navUpdatesDot`; `openMoreSheet()` (`web/ui-shell.js`) menampilkan dot di baris Pembaruan bila ada rilis yang belum dibaca (dibaca dari class `hide` `#navUpdatesDot`, sumber kebenaran yang sama).
+- **Tes**: `tests/sidebar-mobile-settings.test.js` bertambah 3 tes (total 8) — entri More hidden di mobile, entri drawer-only tetap tampil, dot pindah ke tab Lainnya + baris sheet. Suite penuh **895 tes** (892 + 3); CI hijau.
+- **Catatan versi**: update ke v3.20.38 menimpa v3.20.37 tanpa uninstall (`versionCode 3020038` > `3020037` — monoton).
 ### 1 Desember 2026: Update v3.20.37 (Menu HP Tidak Lagi Dobel Pengaturan)
 - **Sidebar mobile tidak lagi menduplikasi halaman Pengaturan (PR #42)**: blok-blok kontrol pengaturan di footer sidebar — Bahasa, Tema Warna, "Atur tanggal gajian", Install PWA, Hubungkan Telegram — kini `hidden lg:block`, jadi hanya tampil di desktop sebagai akses cepat; di HP drawer hanya berisi navigasi + Pembaruan. Tombol "Atur tanggal gajian" khusus mobile (`sm:hidden`) DIHAPUS dari sidebar — atur gajian lewat Pengaturan → Tanggal Gajian (tombol gear di header tetap ada mulai tablet/desktop). Pengecualian teknis: Install PWA dibungkus `<div class="hidden lg:block">` karena `#pwaInstallWrap` di dalamnya tetap dikendalikan JS (`classList hidden`, `web/ui-feat-hooks.js`) — pembungkus mengatur breakpoint, div dalam mengatur ketersediaan install.
 - **Tes**: tes baru `tests/sidebar-mobile-settings.test.js` (5) — blok footer tersembunyi di mobile, tombol gajian mobile hilang (settingPayrollDay tinggal 1x di Index.html: tombol header), PWA terbungkus + JS tetap, Pengaturan tetap lengkap (Bahasa 2, Tema 8, Gajian, Telegram, PWA), drawer tetap berisi navigasi + Pembaruan + sheet Lainnya tetap berisi Pengaturan. Suite penuh **892 tes** (887 + 5); CI hijau.

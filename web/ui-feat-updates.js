@@ -36,8 +36,14 @@
     const meta = getLatestReleaseMeta();
     const verEl = document.getElementById('navUpdatesVersion');
     if (verEl && meta.version) verEl.textContent = meta.version;
+    const unread = hasUnreadRelease();
     const dotEl = document.getElementById('navUpdatesDot');
-    if (dotEl) dotEl.classList.toggle('hide', !hasUnreadRelease());
+    if (dotEl) dotEl.classList.toggle('hide', !unread);
+    // Titik merah juga di tab "Lainnya" (bottom nav mobile) — tombol
+    // Pembaruan di sidebar disembunyikan di HP (sudah ada di sheet
+    // Lainnya), jadi tanpa ini HP kehilangan penanda rilis baru.
+    const moreDotEl = document.getElementById('navMoreDot');
+    if (moreDotEl) moreDotEl.classList.toggle('hide', !unread);
   }
 
   function markLatestReleaseSeen() {

@@ -428,9 +428,12 @@
   // Laporan, Utang & Piutang, Analisis AI, Pembaruan, Pengaturan.
   // Pola yang sama dengan openQuickAddMenu (web/ui-feat-account.js):
   // satu Swal berisi daftar tombol; ketuk menutup sheet lalu
-  // switchView ke tujuannya.
+  // switchView ke tujuannya. Baris Pembaruan membawa titik merah
+  // bila ada rilis yang belum dibaca (sumber kebenaran: #navUpdatesDot,
+  // yang tombolnya disembunyikan di HP — lihat refreshUpdatesBadge).
   function openMoreSheet() {
     if (typeof Swal === 'undefined') return;
+    const hasUpdate = !document.getElementById('navUpdatesDot')?.classList.contains('hide');
     const rows = [
       { view: 'laporan', icon: 'file-pdf', label: t('nav.laporan') },
       { view: 'utang', icon: 'hand-coins', label: t('nav.utang') },
@@ -439,7 +442,7 @@
       { view: 'settings', icon: 'gear-six', label: t('nav.settings') }
     ];
     const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) =>
-      `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span></button>`
+      `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`
     ).join('') + '</div>';
     Swal.fire({
       title: t('nav.more'),
