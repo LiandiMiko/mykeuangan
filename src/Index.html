@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.20.37">
+  <meta name="app-version" content="3.20.38">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -78,7 +78,14 @@
     Kelola / Lainnya. Baru: "Catat Transaksi" (aksi inti, membuka menu
     Catat Kilat 4 kartu), "Pengaturan" (view sungguhan). "Pembaruan"
     pindah ke footer sidebar (di bawah). Label nav disamakan dengan
-    judul halaman: "Semua Transaksi & Laporan", "Aset & Investasi". -->
+    judul halaman: "Semua Transaksi & Laporan", "Aset & Investasi".
+    Aturan mobile (<lg): entri yang SUDAH ADA di sheet "Lainnya"
+    (Laporan, Utang, AI, Pengaturan, Pembaruan) disembunyikan dari
+    drawer (hidden lg:flex) supaya tidak dobel — drawer HP hanya
+    berisi yang tidak ada di bottom nav + More: Dashboard, Catat,
+    Histori, Aset, Budgeting, Target, Tagihan (+ Admin). Titik merah
+    Pembaruan pindah ke tab Lainnya (navMoreDot) + baris Pembaruan
+    di dalam sheet. -->
   <p class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 px-4 uppercase tracking-widest" data-i18n="nav.utama">Menu Utama</p>
   <button type="button" data-action="switchView" data-args='["dashboard"]' id="nav-dashboard" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-squares-four text-xl" aria-hidden="true"></i> <span data-i18n="nav.dashboard">Dashboard</span>
@@ -89,7 +96,7 @@
   <button type="button" data-action="switchView" data-args='["histori"]' id="nav-histori" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-list-bullets text-xl" aria-hidden="true"></i> <span data-i18n="nav.histori">Histori (Siklus Ini)</span>
   </button>
-  <button type="button" data-action="switchView" data-args='["laporan"]' id="nav-laporan" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
+  <button type="button" data-action="switchView" data-args='["laporan"]' id="nav-laporan" class="w-full min-h-12 hidden lg:flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-file-pdf text-xl" aria-hidden="true"></i> <span data-i18n="nav.laporan">Semua Transaksi &amp; Laporan</span>
   </button>
   <div class="my-2 border-t border-slate-100 dark:border-slate-800"></div>
@@ -106,15 +113,15 @@
   <button type="button" data-action="openBudgetingSection" data-args='["recurringTitle"]' id="nav-recurring" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-arrows-clockwise text-xl" aria-hidden="true"></i> <span data-i18n="rec.title">Tagihan &amp; Transaksi Rutin</span>
   </button>
-  <button type="button" data-action="switchView" data-args='["utang"]' id="nav-utang" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
+  <button type="button" data-action="switchView" data-args='["utang"]' id="nav-utang" class="w-full min-h-12 hidden lg:flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-hand-coins text-xl" aria-hidden="true"></i> <span data-i18n="nav.utang">Utang &amp; Piutang</span>
   </button>
-  <div class="my-2 border-t border-slate-100 dark:border-slate-800"></div>
-  <p class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 px-4 uppercase tracking-widest" data-i18n="nav.lainnya">Lainnya</p>
-  <button type="button" data-action="switchView" data-args='["ai"]' id="nav-ai" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
+  <div class="my-2 border-t border-slate-100 dark:border-slate-800 hidden lg:block"></div>
+  <p class="text-xs font-bold text-slate-600 dark:text-slate-400 mb-2 px-4 uppercase tracking-widest hidden lg:block" data-i18n="nav.lainnya">Lainnya</p>
+  <button type="button" data-action="switchView" data-args='["ai"]' id="nav-ai" class="w-full min-h-12 hidden lg:flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-sparkle text-xl" aria-hidden="true"></i> <span data-i18n="nav.ai">Analisis AI</span>
   </button>
-  <button type="button" data-action="switchView" data-args='["settings"]' id="nav-settings" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
+  <button type="button" data-action="switchView" data-args='["settings"]' id="nav-settings" class="w-full min-h-12 hidden lg:flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
     <i class="ph ph-gear-six text-xl" aria-hidden="true"></i> <span data-i18n="nav.settings">Pengaturan</span>
   </button>
   <button type="button" data-action="switchView" data-args='["admin"]' id="nav-admin" style="display:none;" class="w-full min-h-12 flex items-center gap-3 px-4 py-3 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50">
@@ -133,13 +140,13 @@
         baris 2 pil versi + dot — semua info tetap ada, tidak ada
         yang terpotong di ID maupun EN ("What's New"). -->
       <div class="mb-3 px-2">
-        <button type="button" data-action="switchView" data-args='["updates"]' id="nav-updates" class="w-full min-h-12 flex flex-col items-start justify-center gap-1 px-3 py-2.5 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 rounded-2xl">
+        <button type="button" data-action="switchView" data-args='["updates"]' id="nav-updates" class="w-full min-h-12 hidden lg:flex flex-col items-start justify-center gap-1 px-3 py-2.5 text-sm font-semibold transition-colors nav-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100/70 dark:hover:bg-slate-800/50 rounded-2xl">
           <span class="flex items-center gap-3 min-w-0">
             <i class="ph ph-megaphone-simple text-xl shrink-0" aria-hidden="true"></i>
             <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
           <span class="flex items-center gap-1.5 pl-8 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.37</span>
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.20.38</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>
@@ -339,8 +346,9 @@
       <span class="leading-none truncate max-w-full" data-i18n="nav.budgeting">Budgeting</span>
     </button>
     <button type="button" data-action="openMoreSheet" aria-label="Menu lainnya" data-i18n-aria-label="nav.more" class="mobile-nav-tab min-h-[56px] flex flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 transition-colors">
-      <span class="mobile-nav-icon w-14 h-8 rounded-full flex items-center justify-center">
+      <span class="mobile-nav-icon relative w-14 h-8 rounded-full flex items-center justify-center">
         <i class="ph ph-dots-three text-[21px]" aria-hidden="true"></i>
+        <span id="navMoreDot" role="img" class="hide absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
       </span>
       <span class="leading-none truncate max-w-full" data-i18n="nav.more">Lainnya</span>
     </button>
