@@ -18,3 +18,7 @@
 ## Publikasi web lebih dulu
 
 - Pengguna meminta mencoba pembaruan di web terlebih dahulu. Push ke main biasanya membangun dan menerbitkan APK otomatis. Job Android kini melewati push ke main jika pesan commit memuat `[web-only]`. Deploy Pages, build dengan tag, dan dispatch manual tetap berlaku. Merge rilis ini memakai penanda tersebut.
+
+## Rilis web dan Android
+
+- Setelah web v3.20.44 tersedia dan diverifikasi di build `0c4fcb8eb805`, pengguna meminta rilis web dan Android bersama. Rilis lanjutan menggunakan versi v3.20.44 dan source aplikasi yang sudah tayang, melalui push main reguler. Verifikasi workflow penerbitan dan aset APK pada tag rilis.
