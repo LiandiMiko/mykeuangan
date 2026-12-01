@@ -25,7 +25,7 @@ test('2.3 cron: runRecurring dibatasi per-run dan sisa baris dihitung sebagai sk
   // Pengecekan batas HARUS terjadi sebelum klaim last_run, supaya
   // baris yang dilewati tidak diklaim dan diambil run berikutnya.
   const capIdx = jobsTs.indexOf('if (created >= MAX_RECURRING_CREATED_PER_RUN)');
-  const claimIdx = jobsTs.indexOf("update({ last_run: t })");
+  const claimIdx = jobsTs.indexOf("sb.rpc('post_recurring_occurrence'");
   assert.ok(capIdx > 0 && claimIdx > 0, 'cap check dan claim last_run harus ada');
   assert.ok(capIdx < claimIdx, 'cek batas harus mendahului update last_run (klaim)');
 
