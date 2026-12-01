@@ -22,7 +22,9 @@
 (function (root) {
   'use strict';
 
-  const PARK_KEY = 'mk_sync_conflicts_v1';
+  const PARK_KEY = 'mk_sync_conflicts_v1'; // legacy, never auto-claimed
+  const parkOwner=()=>String(root.__mkAuthUserId||'');
+  const scopedParkKey=owner=>'mk_sync_conflicts_v2:'+encodeURIComponent(owner);
 
   // String baku Bahasa Indonesia bila t() belum tersedia (mis. tes vm
   // yang memuat modul ini sendiri). Di aplikasi, t() dari src/i18n.html
@@ -266,20 +268,22 @@
   }
 
   // --- Parkir konflik (localStorage, bentuk JSON polos) -------------
-  function readParked() {
+  function readParked(owner=parkOwner()) {
+    if (!owner || parkOwner()!==owner) return [];
     try {
-      const raw = root.localStorage.getItem(PARK_KEY);
+      const raw = root.localStorage.getItem(scopedParkKey(owner));
       const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.filter(x=>x?.ownerId===owner) : [];
     } catch (_) {
       return [];
     }
   }
 
-  function writeParked(items) {
-    try {
-      root.localStorage.setItem(PARK_KEY, JSON.stringify(items || []));
-    } catch (_) { /* ignore */ }
+  function writeParked(items,owner=parkOwner()) {
+    if (!owner || parkOwner()!==owner) throw new Error('Sesi konflik berubah. Data dipertahankan.');
+    const key=scopedParkKey(owner),raw=JSON.stringify(items||[]);
+    root.localStorage.setItem(key,raw);
+    if(root.localStorage.getItem(key)!==raw) throw new Error('Konflik belum tersimpan.');
   }
 
   function conflictKey(conflict) {
@@ -288,7 +292,9 @@
   }
 
   function parkSyncConflict(conflict) {
-    const c = Object.assign({}, conflict || {});
+    const owner=parkOwner();
+    if (!owner || (conflict?.ownerId && conflict.ownerId!==owner)) throw new Error('Pemilik konflik tidak cocok.');
+    const c = Object.assign({}, conflict || {},{ownerId:owner});
     if (!c.key) c.key = conflictKey(c);
     c.parkedAt = new Date().toISOString();
     const items = readParked().filter((x) => x.key !== c.key);
@@ -426,6 +432,8 @@
   // dan mengembalikan payload refresh (atau null). Mengembalikan
   // jumlah konflik yang diputuskan.
   async function promptParkedSyncConflicts(resolver) {
+    const owner=parkOwner();
+    if (!owner) return 0;
     const parked = getParkedSyncConflicts();
     if (!parked.length) return 0;
     const wantReview = await showConflictSummaryDialog(parked);
@@ -438,7 +446,9 @@
       Object.keys(payload).forEach((k) => { refreshPayload[k] = payload[k]; });
     };
     for (const conflict of getParkedSyncConflicts()) {
+      if(parkOwner()!==owner) break;
       const choice = await showSyncConflictDialog(conflict);
+      if(parkOwner()!==owner) break;
       if (choice === 'cancel') continue;
       try {
         if (typeof resolver === 'function') mergeRefresh(await resolver(conflict, choice));
@@ -451,10 +461,11 @@
         }
         continue;
       }
+      if(parkOwner()!==owner) break;
       clearParkedSyncConflict(conflict.key);
       resolved += 1;
     }
-    if (refreshPayload && typeof root.refreshFromServer === 'function') {
+    if (parkOwner()===owner && refreshPayload && typeof root.refreshFromServer === 'function') {
       try { await root.refreshFromServer(refreshPayload); } catch (_) { /* ignore */ }
     }
     return resolved;
