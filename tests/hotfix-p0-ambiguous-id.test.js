@@ -173,7 +173,7 @@ test('§1 guard SQL: tiga fungsi yang diperbaiki hotfix P0 efektif dari migrasi 
   const expectedFile = {
     transfer_between_wallets: hotfixFile,
     save_budget_checked: hotfixFile,
-    create_asset_with_expense: '20261130180000_sprint1_wallet_balance_checks.sql'
+    create_asset_with_expense: '20261201070000_financial_rpc_active_account.sql'
   };
   for (const name of ['transfer_between_wallets', 'create_asset_with_expense', 'save_budget_checked']) {
     const fn = effective.get(name);

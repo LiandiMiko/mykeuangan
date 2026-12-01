@@ -137,7 +137,7 @@ test('§1 helper: rumus saldo IDENTIK dengan transfer_between_wallets (satu sumb
    ============================================================ */
 
 test('§2 beli aset: kunci + cek saldo SEBELUM insert aset/transaksi; tanpa FOR KEY SHARE', () => {
-  assert.strictEqual(eff('create_asset_with_expense').file, NEW_MIG, 'definisi efektif beli aset harus dari migrasi baru');
+  assert.strictEqual(eff('create_asset_with_expense').file, '20261201070000_financial_rpc_active_account.sql', 'definisi efektif beli aset harus dari migrasi baru');
   const code = codeOf('create_asset_with_expense');
   assert.ok(code.includes('select public.wallet_balance_locked(p_wallet_id) into v_balance'),
     'beli aset harus memanggil helper lock+saldo');
@@ -159,7 +159,7 @@ test('§2 beli aset: kunci + cek saldo SEBELUM insert aset/transaksi; tanpa FOR 
    ============================================================ */
 
 test('§3 top-up: kunci + cek saldo SEBELUM update aset; tanpa FOR KEY SHARE', () => {
-  assert.strictEqual(eff('top_up_asset').file, NEW_MIG, 'definisi efektif top-up harus dari migrasi baru');
+  assert.strictEqual(eff('top_up_asset').file, '20261201070000_financial_rpc_active_account.sql', 'definisi efektif top-up harus dari migrasi baru');
   const code = codeOf('top_up_asset');
   assert.ok(code.includes('select public.wallet_balance_locked(p_wallet_id) into v_balance'),
     'top-up harus memanggil helper lock+saldo');
@@ -180,7 +180,7 @@ test('§3 top-up: kunci + cek saldo SEBELUM update aset; tanpa FOR KEY SHARE', (
    ============================================================ */
 
 test('§4 cair aset: dompet tujuan FOR UPDATE (bukan KEY SHARE), tanpa cek saldo', () => {
-  assert.strictEqual(eff('liquidate_asset').file, NEW_MIG, 'definisi efektif pencairan harus dari migrasi baru');
+  assert.strictEqual(eff('liquidate_asset').file, '20261201070000_financial_rpc_active_account.sql', 'definisi efektif pencairan harus dari migrasi baru');
   const code = codeOf('liquidate_asset');
   assert.ok(!/for key share/i.test(code), 'pencairan masih memakai FOR KEY SHARE pada dompet');
   assert.ok(/where public\.wallets\.id = p_wallet_id and user_id = auth\.uid\(\)\s+for update/i.test(code),
@@ -198,7 +198,7 @@ test('§4 cair aset: dompet tujuan FOR UPDATE (bukan KEY SHARE), tanpa cek saldo
    ============================================================ */
 
 test('§5 alokasi goal: kunci + cek saldo SEBELUM update goal; tanpa FOR KEY SHARE', () => {
-  assert.strictEqual(eff('contribute_to_goal').file, NEW_MIG, 'definisi efektif alokasi goal harus dari migrasi baru');
+  assert.strictEqual(eff('contribute_to_goal').file, '20261201070000_financial_rpc_active_account.sql', 'definisi efektif alokasi goal harus dari migrasi baru');
   const code = codeOf('contribute_to_goal');
   assert.ok(code.includes('select public.wallet_balance_locked(p_wallet_id) into v_balance'),
     'alokasi goal harus memanggil helper lock+saldo');

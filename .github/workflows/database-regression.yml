@@ -26,7 +26,7 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          for file in tests/sql/wallet-ownership-fixture.sql supabase/migrations/20261201030000_pin_default_wallet_search_path.sql supabase/migrations/20261201040000_wallet_ownership_and_privileges.sql supabase/migrations/20261201040000_wallet_ownership_and_privileges.sql tests/sql/wallet-ownership-regression.sql; do
+          for file in tests/sql/wallet-ownership-fixture.sql supabase/migrations/20261201030000_pin_default_wallet_search_path.sql supabase/migrations/20261201040000_wallet_ownership_and_privileges.sql supabase/migrations/20261201040000_wallet_ownership_and_privileges.sql tests/sql/wallet-ownership-regression.sql tests/sql/financial-rpc-fixture.sql supabase/migrations/20261201070000_financial_rpc_active_account.sql tests/sql/financial-rpc-regression.sql; do
             echo "Testing $file"
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
           done

@@ -116,8 +116,8 @@ test('§2 empat RPC penulis history efektif SECURITY DEFINER via ALTER', () => {
     const eff = effective.get(rpc.name);
     assert.ok(eff, `${rpc.name}: tidak ada pernyataan security di migrasi mana pun`);
     assert.equal(eff.security, 'definer', `${rpc.name}: efektif ${eff.security} (di ${eff.file}), harus definer`);
-    assert.ok([MIG, REAPPLY_MIG].includes(eff.file),
-      `${rpc.name}: perubahan definer terakhir harus di ${MIG} atau ${REAPPLY_MIG}, bukan ${eff.file}`);
+    assert.ok([MIG, REAPPLY_MIG, '20261201070000_financial_rpc_active_account.sql'].includes(eff.file),
+      `${rpc.name}: perubahan definer terakhir harus di migrasi yang telah direview, bukan ${eff.file}`);
   }
 });
 
