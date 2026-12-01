@@ -376,3 +376,18 @@ test('5.2f lockfile ada dan versi npm ter-pin eksak (tanpa caret/tilde)', () => 
   }
   assert.equal(pkg.devDependencies.esbuild, '0.28.2', 'esbuild harus ter-pin sebagai devDependency');
 });
+
+test('REL-004: JS-only changes alter build identity without requiring an app version bump',(t)=>{
+ const dir=buildOk(t,{SOURCE_DATE_EPOCH});
+ const readManifest=()=>JSON.parse(fs.readFileSync(path.join(dir,'dist','version.json'),'utf8'));
+ const before=readManifest();
+ assert.match(before.buildId,/^[0-9a-f]{12}$/);
+ const modulePath=path.join(dir,'web','error-messages.js');
+ fs.appendFileSync(modulePath,"\nwindow.__reliabilityFixture = 'changed';\n");
+ const result=runBuild(dir,{SOURCE_DATE_EPOCH});
+ assert.equal(result.status,0,combinedOutput(result));
+ const after=readManifest();
+ assert.equal(after.version,before.version);
+ assert.notEqual(after.buildId,before.buildId);
+ assert.ok(fs.readFileSync(path.join(dir,'dist','sw.js'),'utf8').includes(after.buildId));
+});
