@@ -520,6 +520,8 @@ Migrasi susulan integrasi Tim A + Tim B: karena migrasi Tim B (`20261130180000`,
 
 Tindak lanjut matriks isolasi run 8 (1 Des 2026): akun B memanggil `delete_category` dan `rename_category_with_transactions` dengan kategori milik akun A dan mendapat HTTP 204 — data A tidak berubah (bukan kebocoran), tapi sinyal API menyesatkan karena kedua fungsi `security invoker` dengan semua DML `user_id = auth.uid()` (0 baris terpengaruh → void → 204). Migrasi ini menambahkan pemeriksaan keberadaan di awal kedua fungsi (pola `delete_wallet`: `perform 1 ... for update; if not found then raise exception`) — `delete_category` raise `'Kategori tidak ditemukan.'`, `rename_category_with_transactions` raise `'Kategori lama tidak ditemukan.'` — sebelum DML apa pun. Keduanya tetap `SECURITY INVOKER`, grant tidak berubah, perilaku untuk kategori milik sendiri tidak berubah. Guard DO-block gagal keras bila raise tidak ada di badan live atau fungsi berubah jadi definer. Sudah diterapkan ke produksi sebelum merge (verifikasi live via `pg_get_functiondef`).
 
+> **Status production MyKeu (1 Des 2026):** Step 37–44 sudah tercatat dengan isi SQL identik di Supabase. Timestamp remote berbeda dari nama file lokal; lihat [pemetaan audit-063](./anti-slop/audit-063-release-reconciliation-2026-12-01.md). Jangan jalankan ulang migration ini pada project tersebut. Step 1–36 sebelumnya diterapkan manual; jangan menjalankan `supabase db push` tanpa rekonsiliasi baseline yang terverifikasi.
+
 #### Step 37 — Default Wallet Trigger Hardening
 ```sql
 -- Jalankan isi file: supabase/migrations/20261201030000_pin_default_wallet_search_path.sql
@@ -697,14 +699,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.30-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.39-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.30-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.30-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.30-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.39-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.39-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.39-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
