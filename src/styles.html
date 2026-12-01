@@ -1984,25 +1984,115 @@
   @media (min-width: 400px) { .mk-month-picker { width: 148px; } }
   @media (min-width: 640px) { .mk-month-picker { width: 176px; } }
 
+  .mk-header-brand,
+  .mk-hero-sync-slot:empty {
+    display: none;
+  }
+
+  @media (min-width: 1024px) {
+    #networkStatusPill {
+      order: 1;
+    }
+  }
+
   @media (max-width: 1023px) {
     .mk-header-controls {
       display: grid;
       grid-template-columns: minmax(0, 1fr) repeat(4, 44px);
       width: 100%;
       align-items: center;
+      row-gap: 8px;
+    }
+
+    .mk-header-controls > button:not(#networkStatusPill) {
+      grid-row: 1;
+    }
+
+    .mk-header-brand {
+      grid-area: 1 / 1 / 2 / 2;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .mk-header-logo {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--mk-control-radius);
+      background: var(--color-brand);
+      color: #fff;
+      font-size: 23px;
+      box-shadow: var(--mk-card-shadow);
+    }
+
+    .theme-pixel .mk-header-logo {
+      box-shadow: var(--px-shadow-sm);
+    }
+
+    .theme-mission .mk-header-logo {
+      border: 1px solid var(--mc-line-strong);
+    }
+
+    .mk-header-wordmark {
+      min-width: 0;
+      color: var(--mk-text);
+      font: 800 clamp(.875rem, 4vw, 1.35rem)/1.1 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
+      letter-spacing: -.04em;
+      overflow-wrap: anywhere;
+    }
+
+    .mk-header-wordmark > span {
+      color: var(--color-brand-ink);
     }
 
     .mk-header-controls .mk-month-picker {
+      grid-area: 2 / 3 / 3 / -1;
+      justify-self: end;
+      max-width: 176px;
       width: 100%;
       min-width: 0;
     }
 
-    #networkStatusPill {
-      grid-column: 1 / -1;
+    #appHeader .mk-header-controls > button:not(#networkStatusPill),
+    #appHeader .mk-header-controls #dashMonthPicker {
+      border-radius: var(--mk-control-radius);
+      border-color: var(--mk-outline-subtle);
+      background-color: var(--mk-surface-elevated);
+      color: var(--mk-text);
+    }
+
+    #appHeader .mk-month-picker > i {
+      color: var(--color-brand-ink);
+      pointer-events: none;
+    }
+
+    #mkHeaderControls > #networkStatusPill {
+      grid-area: 2 / 1 / 3 / 3;
       justify-self: start;
-      min-height: 44px;
+    }
+
+    .mk-hero-sync-slot {
+      flex: 0 1 auto;
+      min-width: 0;
+      margin-inline-start: auto;
+      max-width: 6rem;
+    }
+
+    #networkStatusPill {
+      min-width: 0;
+      height: auto;
+      min-height: 28px;
       max-width: 100%;
+      padding: 4px 6px;
+      border-radius: var(--mk-control-radius);
+      font-size: .625rem;
+      line-height: 1.25;
       text-align: left;
+      overflow-wrap: anywhere;
     }
   }
 

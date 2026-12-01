@@ -66,10 +66,15 @@ test('A1/1 lebar pemilih bulan dijamin CSS eksplisit (bukan hanya Tailwind)', ()
   assert.match(dashHtml, /id="dash-total-aset"[^>]*mk-hero-value|mk-hero-value[^>]*id="dash-total-aset"/);
 });
 
-test('A1/1 header mobile keeps touch actions on one row and sync on its own row', () => {
+test('A1/1 mobile header has a brand row, right-aligned period, and compact hero sync', () => {
   assert.match(indexHtml, /class="mk-header-controls flex flex-wrap/);
   assert.match(styles, /grid-template-columns: minmax\(0, 1fr\) repeat\(4, 44px\);/);
-  assert.match(styles, /#networkStatusPill\s*\{\s*grid-column: 1 \/ -1;/);
+  assert.match(indexHtml, /class="mk-header-brand lg:hidden"/);
+  assert.match(styles, /\.mk-header-brand\s*\{\s*grid-area: 1 \/ 1 \/ 2 \/ 2;/);
+  assert.match(styles, /\.mk-header-controls \.mk-month-picker\s*\{\s*grid-area: 2 \/ 3 \/ 3 \/ -1;/);
+  assert.match(dashHtml, /id="mkHeroSyncSlot"/);
+  assert.match(styles, /#networkStatusPill\s*\{[^{}]*min-height: 28px;/);
+  assert.equal((indexHtml.match(/id="networkStatusPill"/g) || []).length, 1);
   assert.match(indexHtml, /<aside id="sidebar"[^>]*class="hidden lg:flex /);
   assert.match(indexHtml, /id="sidebarToggleBtn"[^>]*class="hidden lg:flex /);
   assert.doesNotMatch(indexHtml, /id="sidebarOverlay"|id="sidebarCloseBtn"/);

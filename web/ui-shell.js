@@ -156,10 +156,23 @@
     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
 
+  function placeNetworkStatus() {
+    const pill = document.getElementById('networkStatusPill');
+    const dashboard = document.getElementById('view-dashboard');
+    const inHero = window.innerWidth < 1024 && dashboard && !dashboard.classList.contains('hide');
+    const slot = document.getElementById(inHero ? 'mkHeroSyncSlot' : 'mkHeaderControls');
+    if (pill && slot && pill.parentElement !== slot) slot.appendChild(pill);
+  }
+
+  if (typeof root.matchMedia === 'function') {
+    root.matchMedia('(min-width: 1024px)').addEventListener?.('change', placeNetworkStatus);
+  }
+
   function switchView(id) {
     document.querySelectorAll('.view-section').forEach((el) => el.classList.add('hide'));
     const target = document.getElementById('view-' + id);
     if (target) target.classList.remove('hide');
+    placeNetworkStatus();
 
     if (id === 'dashboard') {
       setTimeout(() => {
@@ -441,6 +454,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
+    placeNetworkStatus();
     if (localStorage.getItem('mode') === 'dark') {
       document.documentElement.classList.add('dark');
     }
