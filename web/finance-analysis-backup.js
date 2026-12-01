@@ -29,8 +29,8 @@
     // benar-benar identik (hari, dompet, nominal, catatan sama) tanpa
     // id tetap bisa bertabrakan — jalur berbasis id yang menutupnya.
     const walletNameOf = (walletId) => resolveBackupWalletName(walletId, walletNameByOldId, existingWallets);
-    const txSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.tipe || '').trim()}|${String(t.kategori || '').trim().toLowerCase()}|${Math.round(Number(t.nominal) || 0)}|${String(t.keterangan || '').trim().toLowerCase()}|${String(t.walletName || t.walletId || '').trim().toLowerCase()}`;
-    const seenIds = new Set((existingTxList || []).map((t) => String(t.id || t.legacyId || '')).filter(Boolean));
+    const txSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.tipe || '').trim()}|${String(t.kategori || '').trim().toLowerCase()}|${(Number(t.nominal) || 0).toFixed(2)}|${String(t.keterangan || '').trim().toLowerCase()}|${String(t.walletName || t.walletId || '').trim().toLowerCase()}`;
+    const seenIds = new Set((existingTxList || []).flatMap((t) => [t.id,t.legacyId,t.legacy_id].map(v => String(v || '')).filter(Boolean)));
     const seen = new Set((existingTxList || []).map((t) => txSig({
       ...t,
       walletName: t.walletName || walletNameOf(t.walletId)
@@ -48,8 +48,8 @@
         skipped += 1;
         return;
       }
-      const stableId = String(t.id || t.legacyId || t.legacy_id || '').trim();
-      if (stableId && seenIds.has(stableId)) { skipped += 1; return; }
+      const stableId = String(t.legacyId || t.legacy_id || t.id || '').trim();
+      if (stableId && (seenIds.has(stableId) || seenIds.has(String(t.id || '')))) { skipped += 1; return; }
       const item = {
         id: stableId, legacyId: stableId,
         tanggal, tipe, kategori, nominal,
@@ -83,8 +83,8 @@
       const w = (Array.isArray(existingWallets) ? existingWallets : []).find((x) => String(x.id) === String(walletId || ''));
       return w ? String(w.name || '').trim() : String(walletId || '');
     };
-    const trSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.kind || 'transfer')}|${String(t.fromWalletName || '').trim().toLowerCase()}|${String(t.toWalletName || '').trim().toLowerCase()}|${Math.round(Number(t.nominal) || 0)}|${Math.round(Number(t.fee) || 0)}|${String(t.keterangan || '').trim().toLowerCase()}`;
-    const seenIds = new Set((existingTransfers || []).map((t) => String(t.id || t.legacyId || '')).filter(Boolean));
+    const trSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.kind || 'transfer')}|${String(t.fromWalletName || '').trim().toLowerCase()}|${String(t.toWalletName || '').trim().toLowerCase()}|${(Number(t.nominal) || 0).toFixed(2)}|${(Number(t.fee) || 0).toFixed(2)}|${String(t.keterangan || '').trim().toLowerCase()}`;
+    const seenIds = new Set((existingTransfers || []).flatMap((t) => [t.id,t.legacyId,t.legacy_id].map(v => String(v || '')).filter(Boolean)));
     const seen = new Set((existingTransfers || []).map((t) => trSig({
       ...t,
       fromWalletName: t.fromWalletName || nameOfExisting(t.fromWallet),
@@ -106,8 +106,8 @@
         skipped += 1;
         return;
       }
-      const stableId = String(x.id || x.legacyId || x.legacy_id || '').trim();
-      if (stableId && seenIds.has(stableId)) { skipped += 1; return; }
+      const stableId = String(x.legacyId || x.legacy_id || x.id || '').trim();
+      if (stableId && (seenIds.has(stableId) || seenIds.has(String(x.id || '')))) { skipped += 1; return; }
       const fromWalletName = walletNameOf(x.fromWallet);
       const toWalletName = kind === 'investasi' ? '' : walletNameOf(x.toWallet);
       if (!fromWalletName || (kind !== 'investasi' && !toWalletName)) {
@@ -199,7 +199,7 @@
   }
 
   function filterNewBackupGoals(rawGoals, existingGoals) {
-    const goalSig = (g) => `${String(g.name || '').trim().toLowerCase()}|${Math.round(Number(g.targetAmount) || 0)}`;
+    const goalSig = (g) => `${String(g.name || '').trim().toLowerCase()}|${(Number(g.targetAmount) || 0).toFixed(2)}`;
     const seen = new Set((Array.isArray(existingGoals) ? existingGoals : []).map(goalSig));
     const added = [];
     let skipped = 0;
@@ -263,7 +263,7 @@
   }
 
   function filterNewBackupRecurring(rawRecurring, existingRecurring) {
-    const sigFn = (r) => `${String(r.tipe || '').trim()}|${String(r.kategori || '').trim().toLowerCase()}|${Math.round(Number(r.nominal) || 0)}|${Math.trunc(Number(r.dayOfMonth ?? r.day_of_month) || 0)}|${String(r.keterangan || '').trim().toLowerCase()}`;
+    const sigFn = (r) => `${String(r.tipe || '').trim()}|${String(r.kategori || '').trim().toLowerCase()}|${(Number(r.nominal) || 0).toFixed(2)}|${Math.trunc(Number(r.dayOfMonth ?? r.day_of_month) || 0)}|${String(r.keterangan || '').trim().toLowerCase()}`;
     const seen = new Set((Array.isArray(existingRecurring) ? existingRecurring : []).map(sigFn));
     const added = [];
     let skipped = 0;
@@ -276,7 +276,7 @@
       if ((tipe !== 'Pemasukan' && tipe !== 'Pengeluaran') || !kategori || !Number.isFinite(nominal) || nominal <= 0 || !Number.isFinite(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31) {
         skipped += 1; return;
       }
-      const item = { tipe, kategori, nominal, dayOfMonth, keterangan: String(r.keterangan || '').trim(), active: r.active === undefined ? true : Boolean(r.active) };
+      const item = { tipe, kategori, nominal, dayOfMonth, keterangan: String(r.keterangan || '').trim(), active: r.active === undefined ? true : r.active === true || r.active === 'true', lastRun: String(r.lastRun ?? r.last_run ?? '') };
       const sig = sigFn(item);
       if (seen.has(sig)) { skipped += 1; return; }
       seen.add(sig);
@@ -357,6 +357,8 @@
     const rawEntities = src.entities ? src.entities : null;
     if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities) return empty;
 
+    // Do not turn an unsupported legacy opening balance into zero.
+    if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
     const existing = existingData && typeof existingData === 'object' ? existingData : {};
     const existingTxList = Array.isArray(existing.transactions)
       ? existing.transactions
