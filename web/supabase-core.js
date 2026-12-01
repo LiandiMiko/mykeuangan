@@ -188,9 +188,32 @@
       try { localStorage.removeItem(key); } catch (_) { /* ignore */ }
     }
   };
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { storage: pinAwareStorage } });
+  // The SDK may refresh/switch its session between handler dispatch and fetch.
+  // During queue replay every data request must carry the original owner's JWT.
+  function guardedQueueFetch(input,init) {
+    const owner=window.__mkQueueDispatchOwner;
+    if (owner) {
+      const url=new URL(typeof input==='string' || input instanceof URL ? input : input.url);
+      if (url.origin===new URL(cfg.SUPABASE_URL).origin && !url.pathname.startsWith('/auth/v1/')) {
+        const headers=new Headers(init?.headers || (typeof input==='object' && input.headers) || {});
+        let sub='';
+        try {
+          const token=(headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
+          const base=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
+          sub=JSON.parse(atob(base.padEnd(Math.ceil(base.length/4)*4,'='))).sub;
+        } catch (_) { /* no verifiable identity */ }
+        if (sub!==owner || window.__mkAuthUserId!==owner) {
+          const error=new Error('Sesi berubah saat sinkronisasi. Antrean dipertahankan.');
+          error.code='session_not_found';
+          return Promise.reject(error);
+        }
+      }
+    }
+    return window.fetch(input,init);
+  }
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { storage: pinAwareStorage }, global:{fetch:guardedQueueFetch} });
 
-  const fail = (error) => { if (error) throw new Error(error.message || String(error)); };
+  const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), {code:error.code,status:error.status}); };
   const num = (v) => Number(v) || 0;
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());

@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.38** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.39** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.38-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.39-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -520,6 +520,8 @@ Migrasi susulan integrasi Tim A + Tim B: karena migrasi Tim B (`20261130180000`,
 
 Tindak lanjut matriks isolasi run 8 (1 Des 2026): akun B memanggil `delete_category` dan `rename_category_with_transactions` dengan kategori milik akun A dan mendapat HTTP 204 — data A tidak berubah (bukan kebocoran), tapi sinyal API menyesatkan karena kedua fungsi `security invoker` dengan semua DML `user_id = auth.uid()` (0 baris terpengaruh → void → 204). Migrasi ini menambahkan pemeriksaan keberadaan di awal kedua fungsi (pola `delete_wallet`: `perform 1 ... for update; if not found then raise exception`) — `delete_category` raise `'Kategori tidak ditemukan.'`, `rename_category_with_transactions` raise `'Kategori lama tidak ditemukan.'` — sebelum DML apa pun. Keduanya tetap `SECURITY INVOKER`, grant tidak berubah, perilaku untuk kategori milik sendiri tidak berubah. Guard DO-block gagal keras bila raise tidak ada di badan live atau fungsi berubah jadi definer. Sudah diterapkan ke produksi sebelum merge (verifikasi live via `pg_get_functiondef`).
 
+> **Status production MyKeu (1 Des 2026):** Step 37–44 sudah tercatat dengan isi SQL identik di Supabase. Timestamp remote berbeda dari nama file lokal; lihat [pemetaan audit-063](./anti-slop/audit-063-release-reconciliation-2026-12-01.md). Jangan jalankan ulang migration ini pada project tersebut. Step 1–36 sebelumnya diterapkan manual; jangan menjalankan `supabase db push` tanpa rekonsiliasi baseline yang terverifikasi.
+
 #### Step 37 — Default Wallet Trigger Hardening
 ```sql
 -- Jalankan isi file: supabase/migrations/20261201030000_pin_default_wallet_search_path.sql
@@ -697,14 +699,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.30-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.39-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.30-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.30-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.30-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.39-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.39-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.39-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -743,6 +745,12 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 
 ## 📝 Changelog — What's New in v2.0
 
+### 1 Desember 2026: Update v3.20.39 (Keamanan, Integritas Keuangan & Pemulihan Offline)
+- **Rilis konsolidasi PR #44–#53**: delapan migration database (Step 37–44) sudah tercatat di production; tidak diterapkan ulang. Pemetaan versi remote dan pembuktian SQL identik ada di [audit-063](./anti-slop/audit-063-release-reconciliation-2026-12-01.md).
+- **Financial integrity**: ownership FK, active-account guard, locking INSERT, recurring atomik, idempotency RPC, saldo bersama, presisi quantity/nominal dan restore atomik. Semantik utang historis dipertahankan; UPDATE/DELETE concurrency, realized P/L, dan disaster recovery tetap terbuka.
+- **Reliability**: single-flight sync, pemeriksaan profil, cache worker, identitas build, jurnal offline per akun, tombstone, preservasi PIN dan konflik. Antrean legacy tanpa pemilik tidak diklaim atau dikirim otomatis. Tidak ada rewrite histori production pada PR rilis ini.
+- **Tes dan bukti**: lihat audit-063 dan CI pada commit release PR #53; status publikasi Pages harus dibuktikan terpisah. Pemulihan legacy manual, browser/Android fisik dan backup penuh belum terverifikasi.
+- **Catatan versi**: v3.20.39 menggunakan versionCode 3020039 (lebih besar dari 3020038). Tidak ada perubahan dependency atau syarat versi minimum.
 ### 1 Desember 2026: Update v3.20.38 (Menu HP Tidak Lagi Dobel dengan "Lainnya")
 - **Drawer HP tidak lagi menduplikasi sheet "Lainnya" (PR #43)**: entri Laporan, Utang & Piutang, Analisis AI, Pengaturan, dan Pembaruan di sidebar kini `hidden lg:flex` — di HP hanya tampil di sheet "Lainnya" (tab di kanan Budgeting); di desktop sidebar tetap lengkap. Grup "Lainnya" di drawer beserta pembatasnya ikut `hidden lg:block` di HP (isinya kosong untuk non-admin; Admin tetap tampil untuk admin). Drawer HP kini hanya berisi yang tidak ada di bottom nav + More: Dashboard, Catat, Histori, Aset, Budgeting, Target Keuangan, Tagihan Rutin (+ Panel Admin).
 - **Titik merah Pembaruan pindah**: tombol Pembaruan di sidebar disembunyikan di HP, jadi penanda rilis baru ikut pindah — `refreshUpdatesBadge()` (`web/ui-feat-updates.js`) kini men-toggle `#navMoreDot` di ikon tab "Lainnya" bersama `#navUpdatesDot`; `openMoreSheet()` (`web/ui-shell.js`) menampilkan dot di baris Pembaruan bila ada rilis yang belum dibaca (dibaca dari class `hide` `#navUpdatesDot`, sumber kebenaran yang sama).

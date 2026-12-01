@@ -261,7 +261,7 @@ test('standalone §3: Google-only + sesi segar → kolom password disembunyikan,
   ]);
   assert.deepEqual(ctx.signInCalls, []);
   assert.deepEqual(ctx.oauthCalls, []);
-  assert.equal(ctx.statusText(), 'Akun dan seluruh data finansial Anda telah dihapus secara permanen.');
+  assert.equal(ctx.statusText(), 'Akun dan data di server telah dihapus. Antrean lokal dipertahankan untuk pemulihan.');
   assert.equal(ctx.signOutCalls.length, 1);
 });
 
@@ -364,7 +364,7 @@ test('standalone §4: akun ber-password (regresi) → kolom password tampil + wa
   ]);
   assert.deepEqual(ctx.oauthCalls, []);
   assert.deepEqual(ctx.signInCalls, [], 'sesi aktif: tidak perlu signInWithPassword lagi');
-  assert.equal(ctx.statusText(), 'Akun dan seluruh data finansial Anda telah dihapus secara permanen.');
+  assert.equal(ctx.statusText(), 'Akun dan data di server telah dihapus. Antrean lokal dipertahankan untuk pemulihan.');
 });
 
 test('standalone §4: tanpa sesi + jalur password lama → signInWithPassword dulu, lalu invoke password', async () => {

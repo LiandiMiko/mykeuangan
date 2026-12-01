@@ -58,7 +58,6 @@
     // GoTrue di bawah, karena envelope menempati kunci itu).
     'mk_session_pin_bound',
     'mk_cached_profile_v1',
-    'mk_offline_tx_queue_v1',
     'mk_ai_analysis_cache_v1',
     'mk_ai_chat_history_v1',
     'mk_quick_templates_v1',
@@ -150,7 +149,55 @@
     if (admNav) admNav.style.display = window.sessionRole === 'admin' ? 'flex' : 'none';
   }
 
+  const QUEUE_PIN_KEYS = ['mk_app_pin_hash','mk_app_pin_salt','mk_pin_data_key_wrap'];
+  const queuePinArchiveKey = (uid) => 'mk_offline_pin_archive_v2:' + encodeURIComponent(uid || 'legacy');
+  function archiveQueuePin(uid) {
+    const saved = {};
+    for (const k of QUEUE_PIN_KEYS) {
+      const v=localStorage.getItem(k);
+      if (v) saved[k]=v;
+    }
+    if (saved.mk_pin_data_key_wrap) {
+      const key=queuePinArchiveKey(uid);
+      const raw=JSON.stringify(saved);
+      const prior=localStorage.getItem(key);
+      if(prior && prior!==raw) {
+        // Keep previous wrap versions; old ciphertext may still need them.
+        const historyKey=key+':history:'+Date.now();
+        localStorage.setItem(historyKey,prior);
+        if(localStorage.getItem(historyKey)!==prior) throw new Error('Kunci lama belum terarsip.');
+      }
+      localStorage.setItem(key,raw);
+      if (localStorage.getItem(key)!==raw) throw new Error('Tidak dapat menyimpan kunci pemulihan antrean.');
+    }
+  }
+  window.__mkFeat=window.__mkFeat||{};
+  window.__mkFeat.archiveQueuePin=archiveQueuePin;
+  async function switchQueueIdentity(uid) {
+    const prev=localStorage.getItem('mk_last_user_id');
+    if (prev && prev!==uid) {
+      // Keep encrypted old queue recoverable with its original PIN; never
+      // use its key for the next account.
+      archiveQueuePin(prev);
+      const feat=window.__mkFeat||{};
+      if (typeof feat.clearPinDataKey==='function') await feat.clearPinDataKey();
+      if (typeof feat.clearPinSessionKey==='function') feat.clearPinSessionKey();
+      for (const k of [...QUEUE_PIN_KEYS,'mk_session_pin_bound','mk_biometric_pin_enabled','mk_biometric_cred_id','mk_biometric_lock_state_v1','mk_pin_lock_state_v1']) localStorage.removeItem(k);
+      sessionStorage.removeItem('mk_pin_unlocked');
+    }
+    if (!localStorage.getItem('mk_pin_data_key_wrap') && localStorage.getItem('mk_offline_pin_disabled_v2:'+encodeURIComponent(uid))!=='1') {
+      const raw=localStorage.getItem(queuePinArchiveKey(uid));
+      if (raw) {
+        const saved=JSON.parse(raw);
+        for (const k of QUEUE_PIN_KEYS) if (typeof saved[k]==='string') localStorage.setItem(k,saved[k]);
+        sessionStorage.removeItem('mk_pin_unlocked');
+      }
+    }
+    localStorage.setItem('mk_last_user_id',uid);
+  }
+
   async function finishLogin(session) {
+    window.__mkAuthUserId = '';
     const user = session && session.user;
     if (!user || !user.id) {
       await showAuthNotice('Sesi Tidak Tersedia', 'Sesi tidak dapat dipulihkan. Muat ulang aplikasi dan masuk kembali.');
@@ -159,20 +206,6 @@
     const email = (user && user.email) || '';
     const meta = (user && user.user_metadata) || {};
     const fallbackName = String(meta.full_name || meta.name || email.split('@')[0] || 'User').slice(0, 60);
-    // Wave 3.5 / S30: bila akun berganti tanpa logout bersih, hapus
-    // snapshot offline milik akun sebelumnya agar tidak tertinggal di
-    // perangkat (best-effort — jangan pernah gagalkan login).
-    try {
-      const prevUserId = localStorage.getItem('mk_last_user_id');
-      if (user && user.id) {
-        if (prevUserId && prevUserId !== user.id) {
-          const clearSnap = window.clearOfflineSnapshot
-            || (window.__mkFeat && window.__mkFeat.clearOfflineSnapshot);
-          if (typeof clearSnap === 'function') await clearSnap();
-        }
-        localStorage.setItem('mk_last_user_id', user.id);
-      }
-    } catch (_) { /* abaikan — snapshot hanyalah cache */ }
     // S3: set when the server explicitly answered "no profile row".
     // That is different from a network/query error, and it is fail-closed.
     let profileMissing = false;
@@ -222,6 +255,26 @@
         return;
       }
     }
+    try {
+      const prev=localStorage.getItem('mk_last_user_id');
+      if (prev && prev!==user.id) {
+        const clearSnap=window.clearOfflineSnapshot || window.__mkFeat?.clearOfflineSnapshot;
+        if (typeof clearSnap==='function') await clearSnap();
+      }
+      await switchQueueIdentity(user.id);
+      window.__mkAuthUserId=user.id;
+    } catch (error) {
+      applySessionIdentity(fallbackName,'user');
+      await showAuthNotice('Pemulihan Antrean', 'Penyimpanan lokal belum dapat dipulihkan. Data dipertahankan; muat ulang aplikasi.');
+      return;
+    }
+    // Report legacy queue existence only, never reveal or claim its payload.
+    const legacyCount = window.__mkFeat?.getLegacyOfflineQueueCount;
+    if (typeof legacyCount==='function') {
+      legacyCount().then(count=>{
+        if (count>0 && window.__mkAuthUserId===user.id) showAuthNotice('Antrean Lama Dipertahankan', 'Ada '+count+' item offline lama tanpa identitas akun. Item tidak dikirim otomatis. Jangan hapus data browser; pemulihan perlu verifikasi pemilik.');
+      }).catch(()=>{});
+    }
     // Setelah login/session restore berhasil: catat aktivitas
     // sendiri (best-effort, fire-and-forget — jangan tahan resolveReady).
     try { touchOwnActivity(); } catch (_) { /* abaikan */ }
@@ -234,7 +287,11 @@
     activeCheckPromise = (async () => {
       const { data: authData, error: authError } = await sb.auth.getUser();
       fail(authError);
-      if (!authData.user) return;
+      if (!authData.user || (window.__mkAuthUserId && authData.user.id!==window.__mkAuthUserId)) {
+        window.__mkAuthUserId='';
+        location.reload();
+        return;
+      }
       const { data: profile, error } = await sb.from('profiles').select('status').eq('id', authData.user.id).maybeSingle();
       fail(error);
       if (!profile || profile.status !== 'active') {
@@ -508,6 +565,7 @@
 
   async function readOfflineQueueItems() {
     const feat = window.__mkFeat || {};
+    if (typeof feat.getOwnedOfflineQueueItems==='function') return feat.getOwnedOfflineQueueItems();
     let idbItems = [];
     try {
       if (typeof feat.openOfflineDb === 'function' && 'indexedDB' in window) {
@@ -548,6 +606,7 @@
 
   async function getOfflineQueueStatus() {
     const feat = window.__mkFeat || {};
+    if (typeof feat.getOwnedOfflineQueueItems==='function') return summarizeOfflineQueue(await feat.getOwnedOfflineQueueItems());
     if (typeof feat.getOfflineQueueSummary === 'function') {
       try {
         const summary = await feat.getOfflineQueueSummary();
@@ -569,9 +628,11 @@
       try {
         const items = await feat.exportOfflineQueuePlaintext();
         if (Array.isArray(items)) return items;
-        // null means the queue is locked (PIN): fall through to the raw queue
-        // so the user still gets an export of whatever is readable.
-      } catch (_) { /* fall through to the raw queue */ }
+        // A locked queue cannot be exported as plaintext. Keep it intact.
+        if (typeof feat.getOwnedOfflineQueueItems==='function') throw new Error('Buka PIN untuk ekspor antrean.');
+      } catch (err) {
+        if (typeof feat.getOwnedOfflineQueueItems==='function') throw err;
+      }
     }
     return readOfflineQueueItems();
   }
@@ -624,17 +685,17 @@
     }
     if (typeof Swal === 'undefined') {
       return confirmNative(en
-        ? 'Emergency export downloaded. Continue logging out and delete the local queue?'
-        : 'Ekspor darurat sudah diunduh. Lanjutkan logout dan hapus antrean lokal?');
+        ? 'Emergency export downloaded. Continue logging out and keep the local queue for this account?'
+        : 'Ekspor darurat sudah diunduh. Lanjutkan logout dan simpan antrean lokal untuk akun ini?');
     }
     const res = await Swal.fire({
       icon: 'question',
       title: en ? 'Export created' : 'Ekspor dibuat',
       text: en
-        ? 'The emergency export was downloaded. Continue logging out and delete the local queue?'
-        : 'Ekspor darurat sudah diunduh. Lanjutkan logout dan hapus antrean lokal?',
+        ? 'The emergency export was downloaded. Continue logging out and keep the local queue for this account?'
+        : 'Ekspor darurat sudah diunduh. Lanjutkan logout dan simpan antrean lokal untuk akun ini?',
       showCancelButton: true,
-      confirmButtonText: en ? 'Log Out & Delete Queue' : 'Lanjutkan Logout & Hapus Antrean',
+      confirmButtonText: en ? 'Log Out & Keep Queue' : 'Logout & Simpan Antrean',
       cancelButtonText: en ? 'Cancel' : 'Batal',
       customClass: { popup: swalPopupClass() }
     });
@@ -649,15 +710,15 @@
     // menyebut jumlah antrean yang belum tersinkronisasi.
     if (typeof Swal === 'undefined') {
       return confirmNative(en
-        ? `Sync did not finish: ${status.total} transaction(s) still unsynced. Logging out will permanently delete them. Continue?`
-        : `Sinkronisasi belum selesai: ${status.total} transaksi masih belum tersinkronisasi. Logout akan menghapusnya secara permanen. Lanjutkan?`);
+        ? `Sync did not finish: ${status.total} transaction(s) still unsynced. Logging out will keep them for this account. Continue?`
+        : `Sinkronisasi belum selesai: ${status.total} transaksi masih belum tersinkronisasi. Logout akan mempertahankannya untuk akun ini. Lanjutkan?`);
     }
     const res = await Swal.fire({
       icon: 'warning',
       title: en ? `${status.total} transaction(s) still unsynced` : `${status.total} transaksi masih belum tersinkronisasi`,
       text: (en ? `Sync did not finish (${status.pending} pending, ${status.failed} failed). ` : `Sinkronisasi belum selesai (${status.pending} menunggu, ${status.failed} gagal). `)
 
-        + (en ? 'Logging out now will also delete the remaining items.' : 'Logout sekarang juga akan menghapus item yang tersisa.'),
+        + (en ? 'Remaining items will be kept for this account.' : 'Item yang tersisa tetap disimpan untuk akun ini.'),
       showCancelButton: true,
       showDenyButton: true,
       confirmButtonText: en ? 'Emergency Export' : 'Ekspor Darurat',
@@ -684,15 +745,15 @@
     const en = isAuthEn();
     if (typeof Swal === 'undefined') {
       return confirmNative(en
-        ? `You have ${status.total} unsynced offline transaction(s) (${status.pending} pending, ${status.failed} failed). Logging out will permanently delete them. Continue logging out?`
-        : `Ada ${status.total} transaksi offline yang belum tersinkronisasi (${status.pending} menunggu, ${status.failed} gagal). Logout akan menghapusnya secara permanen. Lanjutkan logout?`);
+        ? `You have ${status.total} unsynced offline transaction(s) (${status.pending} pending, ${status.failed} failed). Logging out will keep them for this account. Continue logging out?`
+        : `Ada ${status.total} transaksi offline yang belum tersinkronisasi (${status.pending} menunggu, ${status.failed} gagal). Logout akan mempertahankannya untuk akun ini. Lanjutkan logout?`);
     }
     const res = await Swal.fire({
       icon: 'warning',
       title: en ? `${status.total} unsynced offline transaction(s)` : `${status.total} transaksi offline belum tersinkronisasi`,
       text: en
-        ? 'Logging out will permanently delete these offline transactions before they reach the server. Sync them now, export them first, or cancel.'
-        : 'Logout akan menghapus transaksi offline ini secara permanen sebelum sempat tersinkronisasi ke server. Sinkronkan sekarang, ekspor dulu, atau batalkan.',
+        ? 'Logging out will preserve these offline transactions for this account. Sync them now, export them first, or cancel.'
+        : 'Logout akan mempertahankan transaksi offline ini untuk akun ini. Sinkronkan sekarang, ekspor dulu, atau batalkan.',
       showCancelButton: true,
       showDenyButton: true,
       confirmButtonText: en ? 'Sync Now' : 'Sinkronkan Sekarang',
@@ -728,6 +789,13 @@
       }
       if (!mayProceed) return;
     }
+    try {
+      archiveQueuePin(window.__mkAuthUserId || localStorage.getItem('mk_last_user_id'));
+    } catch (error) {
+      await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
+      return;
+    }
+    window.__mkAuthUserId='';
     try {
       await sb.auth.signOut();
     } catch (_) {
@@ -765,20 +833,16 @@
       const feat = window.__mkFeat || {};
       if (typeof feat.clearPinSessionKey === 'function') feat.clearPinSessionKey();
     } catch (_) { /* ignore */ }
-    if ('indexedDB' in window) {
-      try {
-        await new Promise((resolve) => {
-          const req = window.indexedDB.deleteDatabase(OFFLINE_IDB_NAME);
-          req.onsuccess = () => resolve();
-          req.onerror = () => resolve();
-          req.onblocked = () => resolve();
-        });
-      } catch (_) { /* ignore */ }
-    }
+    // Clear only disposable snapshots. Queue journals, tombstones, legacy
+    // rows and wrapped recovery keys are retained across logout.
+    try {
+      const clearSnap=window.clearOfflineSnapshot || window.__mkFeat?.clearOfflineSnapshot;
+      if (typeof clearSnap==='function') await clearSnap();
+    } catch (_) { /* snapshot remains owner-checked */ }
     if ('caches' in window) {
       try {
         const keys = await caches.keys();
-        await Promise.all(keys.map((key) => caches.delete(key)));
+        await Promise.all(keys.filter(key=>/^mykeuangan-[0-9a-f]{12}$/.test(key)).map(key=>caches.delete(key)));
       } catch (cacheErr) {
         console.warn('Gagal membersihkan cache logout:', cacheErr);
       }
@@ -789,7 +853,12 @@
   core.bootAuth = function () {
     const authUi = window.__mkAuthUi || {};
     if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') {
-      sb.auth.onAuthStateChange((event) => {
+      sb.auth.onAuthStateChange((event,session) => {
+        if (event==='SIGNED_OUT' || (window.__mkAuthUserId && session?.user?.id && session.user.id!==window.__mkAuthUserId)) {
+          const wasActive=Boolean(window.__mkAuthUserId);
+          window.__mkAuthUserId='';
+          if (wasActive) setTimeout(()=>location.reload(),0);
+        }
         if (event === 'PASSWORD_RECOVERY' && typeof authUi.showPasswordRecoveryModal === 'function') {
           authUi.showPasswordRecoveryModal(sb, isAuthEn, showAuthNotice);
         }

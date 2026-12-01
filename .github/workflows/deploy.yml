@@ -40,7 +40,14 @@ jobs:
         # Tailwind ikut dipindah ke sebelum check.
         run: node scripts/fetch-vendors.mjs
       - run: npx --yes tailwindcss@3.4.17 -c tailwind.config.js -i web/tailwind-input.css -o web/vendor/tailwind.min.css --minify
-      - run: npm run check
+      - name: Syntax and full regression (UTC)
+        env:
+          TZ: UTC
+        run: npm run check
+      - name: Full regression (WIB)
+        env:
+          TZ: Asia/Jakarta
+        run: npm test
       - name: Siapkan config fallback (jika belum ada)
         env:
           # Gelombang 4: nilai ini pindah dari GitHub Variables ke

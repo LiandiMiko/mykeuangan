@@ -1085,3 +1085,65 @@ test('REL-007: offline without a verified active cached profile cannot start', a
  await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
  assert.equal(mod.readyCalls,0);
 });
+
+test('REL-001: account switch archives old PIN wrap and restores it only for original owner',async()=>{
+ const mod=loadAuthModule({online:true,profileResult:{data:{status:'active',role:'user',display_name:'Fixture'},error:null}});
+ const {sandbox,storage}=mod;
+ storage.setItem('mk_last_user_id','u1');
+ storage.setItem('mk_app_pin_hash','hash-a');
+ storage.setItem('mk_pin_data_key_wrap','wrapped-a');
+ let clears=0;
+ sandbox.__mkFeat.clearPinDataKey=()=>{clears++;};
+ await sandbox.__mkAuthTest.finishLogin({user:{id:'u2',email:'b@example.com'}});
+ assert.equal(sandbox.__mkAuthUserId,'u2');
+ assert.equal(storage.getItem('mk_pin_data_key_wrap'),null);
+ assert.equal(JSON.parse(storage.getItem('mk_offline_pin_archive_v2:u1')).mk_pin_data_key_wrap,'wrapped-a');
+ assert.equal(clears,1);
+ await sandbox.__mkAuthTest.finishLogin(SESSION);
+ assert.equal(sandbox.__mkAuthUserId,'u1');
+ assert.equal(storage.getItem('mk_pin_data_key_wrap'),'wrapped-a');
+});
+test('REL-001: explicitly disabled PIN does not restore archived wrap',async()=>{
+ const mod=loadAuthModule({online:true,profileResult:{data:{status:'active',role:'user',display_name:'Fixture'},error:null}});
+ mod.storage.setItem('mk_offline_pin_archive_v2:u1',JSON.stringify({mk_pin_data_key_wrap:'old-wrap',mk_app_pin_hash:'old-hash'}));
+ mod.storage.setItem('mk_offline_pin_disabled_v2:u1','1');
+ await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
+ assert.equal(mod.sandbox.__mkAuthUserId,'u1');
+ assert.equal(mod.storage.getItem('mk_pin_data_key_wrap'),null);
+ assert.ok(mod.storage.getItem('mk_offline_pin_archive_v2:u1'));
+});
+
+test('REL-001: legacy PIN reset archives wrap before clearing active keys; quota failure preserves originals',async()=>{
+ for(const quotaFail of [false,true]){
+  const mod=loadAccountModule({appVersion:'3.20.7',swalImpl:opts=>opts.input==='password'?{isConfirmed:true,value:'pw-benar'}:{}});
+  mod.sandbox.__mkAuthUserId='u1';
+  mod.sandbox.__mkSb={sb:{auth:{getUser:async()=>({data:{user:{id:'u1',email:'user@example.com'}},error:null}),signInWithPassword:async()=>({data:{user:{id:'u1'}},error:null})}}};
+  const old=await sha256Hex('mkpin:1234');
+  mod.storage.setItem('mk_app_pin_hash',old);
+  mod.storage.setItem('mk_app_pin_salt','legacy-salt');
+  mod.storage.setItem('mk_pin_data_key_wrap','legacy-wrap');
+  mod.storage.setItem('mk_offline_tx_queue_v1','[{"localId":"legacy"}]');
+  if(quotaFail){const set=mod.storage.setItem;mod.storage.setItem=(k,v)=>{if(k.startsWith('mk_offline_pin_retired_v2:'))throw Error('quota');set(k,v);};}
+  assert.equal(await mod.sandbox.__mkFeat.verifyAppPinIfEnabled(),!quotaFail);
+  assert.equal(mod.storage.getItem('mk_offline_tx_queue_v1'),'[{"localId":"legacy"}]');
+  if(quotaFail){
+   assert.equal(mod.storage.getItem('mk_app_pin_hash'),old);
+   assert.equal(mod.storage.getItem('mk_pin_data_key_wrap'),'legacy-wrap');
+  }else{
+   const key=[...mod.storage._map.keys()].find(k=>k.startsWith('mk_offline_pin_retired_v2:u1:'));
+   assert.ok(key);assert.deepEqual(JSON.parse(mod.storage.getItem(key)),{mk_app_pin_hash:old,mk_app_pin_salt:'legacy-salt',mk_pin_data_key_wrap:'legacy-wrap'});
+   assert.equal(mod.storage.getItem('mk_pin_data_key_wrap'),null);
+   assert.equal(mod.storage.getItem('mk_offline_pin_disabled_v2:u1'),'1');
+  }
+ }
+});
+test('REL-001: reset before verified login retains material under unowned quarantine',async()=>{
+ const mod=loadAccountModule({appVersion:'3.20.7',swalImpl:opts=>opts.input==='password'?{isConfirmed:true,value:'pw-benar'}:{}});
+ mod.sandbox.__mkSb={sb:{auth:{getUser:async()=>({data:{user:{email:'user@example.com'}}}),signInWithPassword:async()=>({error:null})}}};
+ mod.storage.setItem('mk_last_user_id','previous');
+ mod.storage.setItem('mk_app_pin_hash',await sha256Hex('mkpin:1234'));
+ mod.storage.setItem('mk_pin_data_key_wrap','legacy-wrap');
+ assert.equal(await mod.sandbox.__mkFeat.verifyAppPinIfEnabled(),true);
+ assert.ok([...mod.storage._map.keys()].some(k=>k.startsWith('mk_offline_pin_retired_v2:legacy:')));
+ assert.equal(mod.storage.getItem('mk_offline_pin_disabled_v2:previous'),null);
+});

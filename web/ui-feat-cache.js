@@ -236,7 +236,7 @@
     // dirender). Record lama tanpa userId tidak bisa diverifikasi —
     // diizinkan apa adanya dan akan tertimpa UID saat simpan berikut.
     const currentUid = expectedUserId || await getCurrentAuthUid();
-    if (record.userId && currentUid && String(record.userId) !== String(currentUid)) return null;
+    if (!currentUid || (record.userId && String(record.userId) !== String(currentUid))) return null;
     // §5b: TTL 7 hari — hanya untuk record format baru (membawa
     // userId). Record lama tanpa userId tidak bisa dibedakan dari
     // fixture/darurat, dan memblokirnya akan mematikan snapshot

@@ -244,6 +244,7 @@ function makeGeminiSandbox() {
     __mkFeat: {}
   };
   sandbox.window = sandbox;
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   vm.runInNewContext(aiJs, sandbox);
   return { sandbox, storage };

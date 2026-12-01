@@ -140,7 +140,7 @@ test('K3: logout with an empty offline queue purges immediately without promptin
   assert.equal(t.signOutCalled, true);
   assert.equal(t.reloaded, true);
   assert.equal(t.swalCalls.length, 0);
-  assert.equal(t.keyRemoved('mk_offline_tx_queue_v1'), true);
+  assert.equal(t.keyKept('mk_offline_tx_queue_v1'), true);
   assert.equal(t.keyRemoved('mk_gemini_api_key'), true);
 });
 
@@ -260,7 +260,7 @@ test('K3: without Swal the guard falls back to a native confirm and still blocks
   assert.equal(t.reloaded, false);
 });
 
-test('K3: logout source checks the queue first, awaits the IDB wipe, and clears the PIN key', () => {
+test('K3: logout checks the queue, preserves the database, archives wrapped PIN and clears in-memory keys', () => {
   assert.match(authJs, /window\.logout = async function \(opts\)/);
   assert.match(authJs, /opts\.force/);
   assert.match(authJs, /getOfflineQueueSummary/);
@@ -269,7 +269,8 @@ test('K3: logout source checks the queue first, awaits the IDB wipe, and clears 
   assert.match(authJs, /flushOfflineQueue\(false\)/);
   assert.match(authJs, /discardFailedOfflineItems/);
   assert.match(authJs, /guardOfflineQueueBeforeLogout/);
-  assert.match(authJs, /await new Promise\([\s\S]*?deleteDatabase\(OFFLINE_IDB_NAME\)/);
+  assert.doesNotMatch(authJs, /deleteDatabase\(OFFLINE_IDB_NAME\)/);
+  assert.match(authJs, /archiveQueuePin/);
   assert.match(authJs, /Sinkronkan Sekarang/);
   assert.match(authJs, /Ekspor Darurat/);
   assert.match(authJs, /Buang Item Gagal & Lanjutkan Logout/);
@@ -279,13 +280,13 @@ test('K3: delete-account page offers an emergency export before wiping local dat
   assert.match(deleteAccountHtml, /readLocalOfflineQueue/);
   assert.match(deleteAccountHtml, /downloadOfflineQueueExport/);
   assert.match(deleteAccountHtml, /Ekspor Darurat/);
-  assert.match(deleteAccountHtml, /deleteDatabase\('mykeuangan_offline_db'\)/);
-  assert.match(deleteAccountHtml, /await new Promise\([\s\S]*?deleteDatabase/);
+  assert.doesNotMatch(deleteAccountHtml, /deleteDatabase\('mykeuangan_offline_db'\)/);
+  assert.doesNotMatch(deleteAccountHtml, /localStorage\.clear\(\)/);
   // The export offer must run after the server deletion succeeds and before
   // the local wipe (signOut / localStorage.clear).
-  const guardAt = deleteAccountHtml.indexOf('readLocalOfflineQueue()');
+  const guardAt = deleteAccountHtml.indexOf('await readLocalOfflineQueue(deletedUid)');
   const signOutAt = deleteAccountHtml.indexOf('await sb.auth.signOut()', guardAt);
-  const clearAt = deleteAccountHtml.indexOf('localStorage.clear()', guardAt);
+  const clearAt = deleteAccountHtml.indexOf('sessionStorage.clear()', guardAt);
   assert.ok(guardAt > 0 && signOutAt > guardAt && clearAt > signOutAt,
-    'expected queue guard -> signOut -> localStorage.clear order');
+    'expected queue guard -> signOut -> session cleanup order');
 });

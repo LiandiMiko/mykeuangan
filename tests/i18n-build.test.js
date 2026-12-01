@@ -51,7 +51,6 @@ test('service worker targets AI endpoint specifically, caches icons, and returns
   [
     'mk_gemini_api_key',
     'mk_app_pin_hash',
-    'mk_offline_tx_queue_v1',
     'mk_quick_templates_v1',
     'mk_autocat_rules_v1',
     'mk_rebalance_targets_v1',
