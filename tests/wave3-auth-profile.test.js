@@ -1085,3 +1085,30 @@ test('REL-007: offline without a verified active cached profile cannot start', a
  await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
  assert.equal(mod.readyCalls,0);
 });
+
+test('REL-001: account switch archives old PIN wrap and restores it only for original owner',async()=>{
+ const mod=loadAuthModule({online:true,profileResult:{data:{status:'active',role:'user',display_name:'Fixture'},error:null}});
+ const {sandbox,storage}=mod;
+ storage.setItem('mk_last_user_id','u1');
+ storage.setItem('mk_app_pin_hash','hash-a');
+ storage.setItem('mk_pin_data_key_wrap','wrapped-a');
+ let clears=0;
+ sandbox.__mkFeat.clearPinDataKey=()=>{clears++;};
+ await sandbox.__mkAuthTest.finishLogin({user:{id:'u2',email:'b@example.com'}});
+ assert.equal(sandbox.__mkAuthUserId,'u2');
+ assert.equal(storage.getItem('mk_pin_data_key_wrap'),null);
+ assert.equal(JSON.parse(storage.getItem('mk_offline_pin_archive_v2:u1')).mk_pin_data_key_wrap,'wrapped-a');
+ assert.equal(clears,1);
+ await sandbox.__mkAuthTest.finishLogin(SESSION);
+ assert.equal(sandbox.__mkAuthUserId,'u1');
+ assert.equal(storage.getItem('mk_pin_data_key_wrap'),'wrapped-a');
+});
+test('REL-001: explicitly disabled PIN does not restore archived wrap',async()=>{
+ const mod=loadAuthModule({online:true,profileResult:{data:{status:'active',role:'user',display_name:'Fixture'},error:null}});
+ mod.storage.setItem('mk_offline_pin_archive_v2:u1',JSON.stringify({mk_pin_data_key_wrap:'old-wrap',mk_app_pin_hash:'old-hash'}));
+ mod.storage.setItem('mk_offline_pin_disabled_v2:u1','1');
+ await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
+ assert.equal(mod.sandbox.__mkAuthUserId,'u1');
+ assert.equal(mod.storage.getItem('mk_pin_data_key_wrap'),null);
+ assert.ok(mod.storage.getItem('mk_offline_pin_archive_v2:u1'));
+});
