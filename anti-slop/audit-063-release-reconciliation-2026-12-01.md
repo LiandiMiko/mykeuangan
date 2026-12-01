@@ -168,6 +168,13 @@ Snapshot compare API `2424e3a...92b3918`: 84 file, +4057/−602, 173 commit terl
 | `web/ui-wallets.js` | +4/−2 | modified |
 | `anti-slop/audit-063-release-reconciliation-2026-12-01.md` | dokumen ini | baru |
 
+## Catatan verifikasi integrasi (susulan)
+
+- Kandidat a3902a9: Application CI #239 ([46617369915](https://github.com/LiandiMiko/mykeuangan/actions/runs/46617369915)) UTC 937/938; gagal pada tes release-reconciliation baru yang menghitung hanya 5 kartu ber-ID, padahal 60 kartu tersedia (55 kartu historis tidak punya ID). Database #50 ([46617369894](https://github.com/LiandiMiko/mykeuangan/actions/runs/46617369894)) PASS, termasuk semua skenario concurrency dan restore. WIB dan build belum dijalankan pada run gagal itu.
+- Tes diperbaiki menghitung elemen article/details dengan atribut data-release-card, bukan mengubah kartu historis. CI ulang wajib.
+- Pemeriksaan production read-only: 343 transaksi, 17 dompet, 8 transfer, 1 aset, 1 recurring, 1 target, 40 asset_value_history; 0 tabel public tanpa RLS, 0 mismatch owner transaksi/transfer. Ini snapshot saat audit, bukan checksum before/after; perubahan riwayat aset sejak sprint sebelumnya tidak diatribusikan pada perubahan kode. Tidak ada write production dalam sprint ini.
+- Build publication: konektor workflow hanya menampilkan run pull_request. Verifikasi langsung version.json dan halaman Pages belum berhasil. Jangan menyatakan publish berhasil sebelum bukti live tersedia.
+
 ## Yang masih terbuka / batas jujur
 
 FIN-003/004 UPDATE/DELETE, FIN-008 legacy client, FIN-009 saldo awal negatif, FIN-010 pokok/bunga, FIN-012 disaster recovery; REL-001 manual legacy recovery, REL-003 retention tombstone dan browser nyata, REL-008 publikasi, REL-009 session recovery penuh. Audit keamanan leaked-password setting dan performance advisor belum selesai. Jangan menganggap seluruh roadmap selesai atau rilis production terverifikasi hanya karena merge.
