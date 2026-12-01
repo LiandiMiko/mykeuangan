@@ -31,3 +31,7 @@ jobs:
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
           done
           bash tests/sql/financial-insert-concurrency.sh
+          for file in tests/sql/atomic-recurring-fixture.sql supabase/migrations/20261201110000_atomic_recurring.sql tests/sql/atomic-recurring-regression.sql; do
+            docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
+          done
+          bash tests/sql/atomic-recurring-concurrency.sh
