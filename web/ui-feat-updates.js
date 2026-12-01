@@ -183,19 +183,9 @@
     Swal.close();
     try {
       const todayStr = localToday();
-      const data = await callServer('api_addTransaction', {
-        tanggal: todayStr,
-        tipe: item.tipe,
-        kategori: item.kategori,
-        nominal: Number(item.nominal) || 0,
-        keterangan: (item.keterangan ? item.keterangan + ' ' : '') + '(rutin)',
-        walletId: (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || ''
-      });
-      let recData = null;
-      if (item.id) {
-        try { recData = await callServer('api_markRecurringRun', [item.id], todayStr); } catch (_) { /* ignore */ }
-      }
-      await refreshFromServer({ ...data, ...recData });
+      const data = await callServer('api_postRecurringOccurrence', item.id, todayStr, todayStr,
+        (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '');
+      await refreshFromServer(data);
       Swal.fire({ icon: 'success', title: 'Jadwal rutin dicatat!', timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
