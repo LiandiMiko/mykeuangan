@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.38** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.39** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.38-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.39-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -743,6 +743,12 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 
 ## 📝 Changelog — What's New in v2.0
 
+### 1 Desember 2026: Update v3.20.39 (Keamanan, Integritas Keuangan & Pemulihan Offline)
+- **Rilis konsolidasi PR #44–#53**: delapan migration database (Step 37–44) sudah tercatat di production; tidak diterapkan ulang. Pemetaan versi remote dan pembuktian SQL identik ada di [audit-063](./anti-slop/audit-063-release-reconciliation-2026-12-01.md).
+- **Financial integrity**: ownership FK, active-account guard, locking INSERT, recurring atomik, idempotency RPC, saldo bersama, presisi quantity/nominal dan restore atomik. Semantik utang historis dipertahankan; UPDATE/DELETE concurrency, realized P/L, dan disaster recovery tetap terbuka.
+- **Reliability**: single-flight sync, pemeriksaan profil, cache worker, identitas build, jurnal offline per akun, tombstone, preservasi PIN dan konflik. Antrean legacy tanpa pemilik tidak diklaim atau dikirim otomatis. Tidak ada rewrite histori production pada PR rilis ini.
+- **Tes dan bukti**: lihat audit-063 dan CI pada commit release PR #53; status publikasi Pages harus dibuktikan terpisah. Pemulihan legacy manual, browser/Android fisik dan backup penuh belum terverifikasi.
+- **Catatan versi**: v3.20.39 menggunakan versionCode 3020039 (lebih besar dari 3020038). Tidak ada perubahan dependency atau syarat versi minimum.
 ### 1 Desember 2026: Update v3.20.38 (Menu HP Tidak Lagi Dobel dengan "Lainnya")
 - **Drawer HP tidak lagi menduplikasi sheet "Lainnya" (PR #43)**: entri Laporan, Utang & Piutang, Analisis AI, Pengaturan, dan Pembaruan di sidebar kini `hidden lg:flex` — di HP hanya tampil di sheet "Lainnya" (tab di kanan Budgeting); di desktop sidebar tetap lengkap. Grup "Lainnya" di drawer beserta pembatasnya ikut `hidden lg:block` di HP (isinya kosong untuk non-admin; Admin tetap tampil untuk admin). Drawer HP kini hanya berisi yang tidak ada di bottom nav + More: Dashboard, Catat, Histori, Aset, Budgeting, Target Keuangan, Tagihan Rutin (+ Panel Admin).
 - **Titik merah Pembaruan pindah**: tombol Pembaruan di sidebar disembunyikan di HP, jadi penanda rilis baru ikut pindah — `refreshUpdatesBadge()` (`web/ui-feat-updates.js`) kini men-toggle `#navMoreDot` di ikon tab "Lainnya" bersama `#navUpdatesDot`; `openMoreSheet()` (`web/ui-shell.js`) menampilkan dot di baris Pembaruan bila ada rilis yang belum dibaca (dibaca dari class `hide` `#navUpdatesDot`, sumber kebenaran yang sama).
