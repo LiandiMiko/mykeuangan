@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION public.contribute_to_goal(p_goal_id uuid, p_amount nu
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+as $$
 declare
   goal_row public.financial_goals%rowtype;
   tx_row public.transactions%rowtype;
@@ -109,14 +109,14 @@ begin
     end
   );
 end;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.create_asset_with_expense(p_name text, p_type text, p_symbol text, p_quantity numeric, p_buy_price numeric, p_amount numeric, p_wallet_id uuid, p_date date DEFAULT NULL::date)
  RETURNS TABLE(id uuid, tanggal date, tipe text, kategori text, nominal numeric, keterangan text, wallet_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+as $$
 declare
   asset_name text := nullif(btrim(p_name), '');
   asset_symbol text := upper(btrim(coalesce(p_symbol, '')));
@@ -232,14 +232,14 @@ begin
       inserted_transaction.nominal, inserted_transaction.keterangan,
       inserted_transaction.wallet_id;
 end;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.liquidate_asset(p_asset_id uuid, p_amount numeric, p_quantity numeric DEFAULT NULL::numeric, p_wallet_id uuid DEFAULT NULL::uuid, p_date date DEFAULT NULL::date)
  RETURNS TABLE(id uuid, tanggal date, tipe text, kategori text, nominal numeric, keterangan text, wallet_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+as $$
 declare
   asset_row public.assets%rowtype;
   asset_after public.assets%rowtype;
@@ -374,14 +374,14 @@ begin
         inserted_tx.wallet_id;
   end if;
 end;
-$function$;
+$$;
 
 CREATE OR REPLACE FUNCTION public.top_up_asset(p_asset_id uuid, p_amount numeric, p_price numeric DEFAULT NULL::numeric, p_quantity numeric DEFAULT NULL::numeric, p_wallet_id uuid DEFAULT NULL::uuid, p_date date DEFAULT NULL::date)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public'
-AS $function$
+as $$
 declare
   asset_row public.assets%rowtype;
   type_lower text;
@@ -508,7 +508,7 @@ begin
        'Top-up ' || asset_row.name);
   end if;
 end;
-$function$;
+$$;
 
 -- Existing trigger bindings remain valid; clients cannot create new bindings.
 revoke execute on function public.chain_admin_audit_log_entry() from public, anon, authenticated;
