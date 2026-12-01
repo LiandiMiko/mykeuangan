@@ -653,6 +653,13 @@ async function main() {
   try {
     A = await makeDemoAccount('a');
     B = await makeDemoAccount('b');
+    // Token A dibuat sebelum B — signup B bisa makan ~60 menit retry (429),
+    // sementara JWT Supabase kedaluwarsa 3600 dtk. Tanpa segarkan token,
+    // seed A + hapus A gagal 401 (run 7, 30 Nov 23:51 WIB) walau B lolos.
+    // Segarkan kedua token tepat sebelum seed; seed + matriks + cleanup
+    // sesudahnya hanya butuh hitungan menit.
+    A = await signInExisting('a', A.email, A.password);
+    B = await signInExisting('b', B.email, B.password);
     s = await seedA(A);
     await probeTables(A, B, s);
     await probeRpcs(A, B, s);
