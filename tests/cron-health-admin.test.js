@@ -374,8 +374,19 @@ test('badge: hanya warn + never yang dihitung sebagai masalah', () => {
 });
 
 test('loadCronHealth: sukses render + badge; gagal RPC fail-soft (return false)', async () => {
+  // Baris 'recurring' relatif terhadap jam nyata (bukan NOW yang tetap):
+  // loadCronHealth memakai new Date() di dalam, jadi fixture 30 Nov 01:05
+  // WIB jadi basi (>25 jam) begitu jam nyata melewati 1 Des 02:05 WIB dan
+  // badge berubah 1 -> 2. Baris 'never' tetap tanpa waktu (deterministik).
+  const fresh = () => {
+    const t = Date.now();
+    return {
+      last_started_at: new Date(t - 60 * 60 * 1000).toISOString(),
+      last_finished_at: new Date(t - 60 * 60 * 1000 + 5000).toISOString()
+    };
+  };
   const rows = [
-    row('recurring'),
+    row('recurring', fresh()),
     row('webauthn-purge', { last_status: null, last_started_at: null, last_finished_at: null })
   ];
   const ok = loadCronUi('id', { rows });
@@ -385,7 +396,7 @@ test('loadCronHealth: sukses render + badge; gagal RPC fail-soft (return false)'
   assert.equal(ok.elements['adm-cron-health-badge'].textContent, '1');
   assert.equal(ok.elements['adm-cron-health-badge'].classList.contains('hidden'), false);
 
-  const allOk = loadCronUi('id', { rows: [row('recurring')] });
+  const allOk = loadCronUi('id', { rows: [row('recurring', fresh())] });
   assert.equal(await allOk.cron.loadCronHealth(), true);
   assert.equal(allOk.elements['adm-cron-health-badge'].textContent, '0');
   assert.equal(allOk.elements['adm-cron-health-badge'].classList.contains('hidden'), true);
