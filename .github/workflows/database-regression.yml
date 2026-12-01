@@ -42,3 +42,5 @@ jobs:
           for file in tests/sql/financial-precision-fixture.sql supabase/migrations/20261201130000_financial_balance_precision.sql tests/sql/financial-precision-regression.sql; do
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
           done
+          # Recheck locks after centralizing the balance calculation.
+          bash tests/sql/financial-insert-concurrency.sh
