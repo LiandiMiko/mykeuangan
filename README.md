@@ -145,7 +145,8 @@ mykeuangan/
 │       ├── 20261130010000_cron_health_admin.sql              # Fondasi: RPC get_cron_job_health (panel admin)
 │       ├── 20261130120000_sprint1_db_hardening.sql           # Sprint 1 Tim A: cabut INSERT history, serialisasi hash-chain, validasi actor audit
 │       ├── 20261130180000_sprint1_wallet_balance_checks.sql  # Sprint 1: cek saldo + lock FOR UPDATE di RPC aset/goal
-│       └── 20261130200000_sprint1_security_definer_reapply.sql # Sprint 1 integrasi: 4 RPC penulis history kembali SECURITY DEFINER
+│       ├── 20261130200000_sprint1_security_definer_reapply.sql # Sprint 1 integrasi: 4 RPC penulis history kembali SECURITY DEFINER
+│       └── 20261201020000_sprint1_rpc_notfound_hardening.sql # Sprint 1 tindak lanjut run 8: 2 RPC kategori raise bila target bukan milik caller
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -503,6 +504,13 @@ Empat RPC penulis riwayat (`create_asset_with_expense`, `top_up_asset`, `liquida
 ```
 
 Migrasi susulan integrasi Tim A + Tim B: karena migrasi Tim B (`20261130180000`, timestamp lebih besar) mendefinisikan ulang keempat RPC penulis history sebagai `security invoker`, deploy segar dari repo akan mengakhiri keempatnya sebagai invoker — padahal policy INSERT history sudah dicabut di Step 34, sehingga RPC pembelian/top-up/pencairan/goal gagal menulis history. Migrasi ini menerapkan ulang 4 baris `ALTER FUNCTION ... SECURITY DEFINER` yang sama dengan Step 34 (idempotent; di produksi tidak mengubah apa pun karena keempat RPC sudah definer) + guard yang gagal keras bila salah satunya bukan definer.
+
+#### Step 36 — Sprint 1 Tindak Lanjut Run 8: 2 RPC Kategori Raise bila Target Bukan Milik Caller
+```sql
+-- Jalankan isi file: supabase/migrations/20261201020000_sprint1_rpc_notfound_hardening.sql
+```
+
+Tindak lanjut matriks isolasi run 8 (1 Des 2026): akun B memanggil `delete_category` dan `rename_category_with_transactions` dengan kategori milik akun A dan mendapat HTTP 204 — data A tidak berubah (bukan kebocoran), tapi sinyal API menyesatkan karena kedua fungsi `security invoker` dengan semua DML `user_id = auth.uid()` (0 baris terpengaruh → void → 204). Migrasi ini menambahkan pemeriksaan keberadaan di awal kedua fungsi (pola `delete_wallet`: `perform 1 ... for update; if not found then raise exception`) — `delete_category` raise `'Kategori tidak ditemukan.'`, `rename_category_with_transactions` raise `'Kategori lama tidak ditemukan.'` — sebelum DML apa pun. Keduanya tetap `SECURITY INVOKER`, grant tidak berubah, perilaku untuk kategori milik sendiri tidak berubah. Guard DO-block gagal keras bila raise tidak ada di badan live atau fungsi berubah jadi definer. Sudah diterapkan ke produksi sebelum merge (verifikasi live via `pg_get_functiondef`).
 
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.
