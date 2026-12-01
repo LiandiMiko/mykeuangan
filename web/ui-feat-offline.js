@@ -1055,6 +1055,13 @@
     if (typeof root.callServer !== 'function' || root._rawCallServer) return;
     root._rawCallServer = root.callServer;
     root.callServer = async function (fn, ...args) {
+      // Assign before the first network attempt, not only after a lost response.
+      // The same key is then preserved if the request falls back to the queue.
+      if ((fn === 'api_addTransaction' || fn === 'api_addTransfer') && args[0] && typeof args[0] === 'object') {
+        const payload = args[0];
+        const key = typeof payload.idempotencyKey === 'string' ? payload.idempotencyKey.trim() : '';
+        args[0] = { ...payload, idempotencyKey: key || generateIdempotencyKey() };
+      }
       if (OFFLINE_MUTATIONS.has(fn) && !navigator.onLine) return queueOfflineMutation(fn, args);
       try {
         const res = await root._rawCallServer(fn, ...args);
