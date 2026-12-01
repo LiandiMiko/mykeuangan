@@ -529,3 +529,38 @@ test('FIN-008: first online attempt and fallback queue share the same key for tr
     assert.equal(payload.idempotencyKey, undefined, 'caller payload not mutated');
   }
 });
+
+test('FIN-008: financial requests reuse the same key and date on automatic network retry', async () => {
+  for (const [op, args, index] of [
+    ['api_topUpAsset', ['asset-1', { amount: 100 }], 1],
+    ['api_withdrawAsset', ['asset-1', { amount: 100 }], 1],
+    ['api_contributeGoal', [{ goalId: 'goal-1', amount: 100 }], 0]
+  ]) {
+    const { sandbox } = loadOfflineSandbox();
+    sandbox.navigator.onLine = true;
+    sandbox.localToday = () => '2026-12-01';
+    const calls = [];
+    sandbox.callServer = async (fn, ...sent) => {
+      calls.push(plain(sent));
+      if (calls.length === 1) throw new Error('failed to fetch');
+      return { ok: true };
+    };
+    sandbox.__mkFeat.waitAndWrapCallServer();
+    await sandbox.callServer(op, ...args);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(calls[0], calls[1]);
+    assert.match(calls[0][index].idempotencyKey, UUID_RE);
+    assert.equal(calls[0][index].tanggal, '2026-12-01');
+  }
+});
+test('FIN-008: queued asset purchase retains the first online request key', async () => {
+  const { sandbox, storage } = loadOfflineSandbox();
+  sandbox.navigator.onLine = true;
+  sandbox.localToday = () => '2026-12-01';
+  let sent;
+  sandbox.callServer = async (fn, payload) => { sent = plain(payload); throw new Error('failed to fetch'); };
+  sandbox.__mkFeat.waitAndWrapCallServer();
+  await sandbox.callServer('api_addAssetV2', { walletId: 'w1', name: 'Asset', value: 100 });
+  assert.match(sent.idempotencyKey, UUID_RE);
+  assert.deepEqual(readQueue(storage)[0].payload.args[0], sent);
+});
