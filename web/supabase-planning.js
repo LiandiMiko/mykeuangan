@@ -4,7 +4,7 @@
   'use strict';
   const core = window.__mkSb;
   if (!core) return;
-  const { sb, fail, num, ymd, fetchAll, fetchCategoriesOnly, fetchBudgetsOnly, fetchRecurringOnly, goalFromRow, createConflictError, loadVersionedRow, resolveExpectedVersion } = core;
+  const { sb, fail, num, ymd, fetchAll, fetchCategoriesOnly, fetchBudgetsOnly, fetchRecurringOnly, trxFromRow, syncPeriod, goalFromRow, createConflictError, loadVersionedRow, resolveExpectedVersion } = core;
 
   // Kolom versi yang dibaca bersama baris (untuk konflik + fetch-first).
   const goalVersionColumns = 'id,name,target_amount,current_amount,target_date,created_at,version';
@@ -294,6 +294,19 @@
         });
       }
       return fetchRecurringOnly();
+    },
+
+    // Online-only: server commits occurrence + last_run together.
+    async api_postRecurringOccurrence(id, occurrenceDate, postDate, walletId) {
+      const { data, error } = await sb.rpc('post_recurring_occurrence', {
+        p_rule_id: id, p_occurrence_date: occurrenceDate, p_post_date: postDate, p_wallet_id: walletId || null
+      });
+      fail(error);
+      const result = await fetchRecurringOnly();
+      if (!data || !data.transaction) return result;
+      const transaction = trxFromRow(data.transaction);
+      const currentPeriod = await syncPeriod(transaction.tanggal);
+      return { ...result, transaction, created: data.created, ...(currentPeriod ? { currentPeriod } : {}) };
     },
 
     async api_markRecurringRun(ids, dateStr) {
