@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 
-const styles = readFileSync('src/styles.html', 'utf8');
+const styles = readFileSync('src/styles.html', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 function tokens(selector) {
   const start = styles.indexOf('  ' + selector);
@@ -28,6 +28,7 @@ function luminance(hex) {
 }
 
 test('each theme has distinct page surfaces and readable titles in light and dark', () => {
+  assert.match(styles, /<style>\s*:root\s*\{/);
   const base = tokens(':root {');
   const dark = tokens('.dark {');
   const themes = ['forest', 'indigo', 'pink', 'violet', 'blue', 'emerald', 'pixel', 'mission'];
