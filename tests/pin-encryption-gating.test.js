@@ -14,6 +14,8 @@ function createStorage(initial) {
   const map = new Map(Object.entries(initial || {}));
   return {
     _map: map,
+    get length() { return map.size; },
+    key: i => [...map.keys()][i] ?? null,
     getItem: (k) => (map.has(k) ? map.get(k) : null),
     setItem: (k, v) => map.set(k, String(v)),
     removeItem: (k) => map.delete(k)
@@ -140,6 +142,7 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
 
 test('K2: DEK wrap/unwrap PBKDF2 600k + AES-GCM round-trip, PIN salah ditolak', async () => {
   const sandbox = makeSandbox();
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   const pc = sandbox.__mkFeat.pinCrypto;
   assert.ok(pc, 'pinCrypto harus diekspor di __mkFeat');
@@ -162,6 +165,7 @@ test('K2: DEK wrap/unwrap PBKDF2 600k + AES-GCM round-trip, PIN salah ditolak', 
 
 test('K2: payload antrean offline terenkripsi, envelope tetap plaintext, export null saat terkunci', async () => {
   const sandbox = makeSandbox();
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   const feat = sandbox.__mkFeat;
   const dek = await makeDek(sandbox);
@@ -170,7 +174,7 @@ test('K2: payload antrean offline terenkripsi, envelope tetap plaintext, export 
   const payload = { tanggal: '2026-11-28', tipe: 'Pengeluaran', kategori: 'Makan', nominal: 50000, keterangan: 'nasi padang rahasia', walletId: 'w1' };
   await feat.saveOfflineQueueItem({ localId: 'offline-1', op: 'api_addTransaction', payload, createdAt: '2026-11-28T00:00:00.000Z' });
 
-  const raw = JSON.parse(sandbox.localStorage.getItem('mk_offline_tx_queue_v1'));
+  const raw = plain(feat.readLocalQueue());
   assert.equal(raw.length, 1);
   assert.equal(raw[0].localId, 'offline-1');
   assert.equal(raw[0].op, 'api_addTransaction');
@@ -204,6 +208,7 @@ test('K2: payload antrean offline terenkripsi, envelope tetap plaintext, export 
 
 test('K2: snapshot IndexedDB terenkripsi, dekripsi gagal dianggap tidak ada', async () => {
   const sandbox = makeSandbox();
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   vm.runInNewContext(cacheJs, sandbox);
   const feat = sandbox.__mkFeat;
@@ -232,6 +237,7 @@ test('K2: snapshot IndexedDB terenkripsi, dekripsi gagal dianggap tidak ada', as
 
 test('K2: snapshot plaintext lama dimigrasi ke terenkripsi saat load dengan DEK', async () => {
   const sandbox = makeSandbox();
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   vm.runInNewContext(cacheJs, sandbox);
   const feat = sandbox.__mkFeat;
@@ -257,6 +263,7 @@ test('K2: snapshot plaintext lama dimigrasi ke terenkripsi saat load dengan DEK'
 
 test('K2: snapshot tidak ditulis plaintext saat PIN diset tapi terkunci', async () => {
   const sandbox = makeSandbox();
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   vm.runInNewContext(cacheJs, sandbox);
   sandbox.localStorage.setItem('mk_app_pin_hash', 'pbkdf2$x');
@@ -272,6 +279,7 @@ test('T2: cooldown PIN tinggal di IndexedDB v3, backoff bertingkat, hapus localS
   const fakeIdb = createFakeIndexedDB();
   const storage = createStorage();
   const sandbox = makeSandbox({ fakeIdb, storage });
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   vm.runInNewContext(accountJs, sandbox);
   const pinLock = sandbox.__mkFeat.pinLock;
@@ -285,7 +293,7 @@ test('T2: cooldown PIN tinggal di IndexedDB v3, backoff bertingkat, hapus localS
 
   const db = await sandbox.__mkFeat.openOfflineDb();
   assert.equal(db.objectStoreNames.contains('pin_lock_state'), true);
-  assert.equal(sandbox.__mkFeat.IDB_VERSION, 3);
+  assert.equal(sandbox.__mkFeat.IDB_VERSION, 4);
 
   for (let i = 0; i < 5; i++) await pinLock.recordFailedPinAttempt();
   let st = await pinLock.readPinLockState();
@@ -303,6 +311,7 @@ test('T2: cooldown PIN tinggal di IndexedDB v3, backoff bertingkat, hapus localS
   // konteks: state lockout harus tetap terbaca dari IndexedDB.
   storage.removeItem('mk_pin_lock_state_v1');
   const sandbox2 = makeSandbox({ fakeIdb, storage: createStorage() });
+  sandbox2.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox2);
   vm.runInNewContext(accountJs, sandbox2);
   const pinLock2 = sandbox2.__mkFeat.pinLock;
@@ -450,6 +459,7 @@ function loadAccountSandbox({ storage, fakeIdb } = {}) {
   // checkPinPolicy memanggil getPasswordPolicy() bila ada; tanpa policy
   // file, kembalikan null supaya fallback regex 4-6 digit dipakai.
   sandbox.getPasswordPolicy = () => null;
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   vm.runInNewContext(accountJs, sandbox);
   return sandbox;
@@ -594,6 +604,7 @@ test('7b (f): wrap rusak tetap ditangani seperti semula — DEK baru, tanpa cras
 
 test('7b: wrap tanpa field iterations dibuka dengan 100rb (fallback legacy)', async () => {
   const sandbox = makeSandbox();
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
   const pc = sandbox.__mkFeat.pinCrypto;
   const dek = await makeDek(sandbox);
