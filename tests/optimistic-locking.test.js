@@ -530,6 +530,7 @@ function loadConflictSandbox({ swalResponses = [], lang = 'id' } = {}) {
   };
   sandbox.window = sandbox;
   vm.runInNewContext(errorMessagesJs, sandbox);
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(syncConflictJs, sandbox);
   return { sandbox, sc: sandbox.__mkFeat.syncConflict, storage, swalCalls, i18n };
 }
@@ -809,6 +810,7 @@ function loadOfflineConflictSandbox({ swalResponses = [] } = {}) {
   };
   sandbox.window = sandbox;
   vm.runInNewContext(errorMessagesJs, sandbox);
+  sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(syncConflictJs, sandbox);
   sandbox.__mkAuthUserId = 'fixture-owner';
   vm.runInNewContext(offlineJs, sandbox);
@@ -874,7 +876,7 @@ function readQueue(storage) {
 }
 
 function readParked(storage) {
-  const raw = storage.getItem('mk_sync_conflicts_v1');
+  const raw = storage.getItem('mk_sync_conflicts_v2:fixture-owner');
   return raw ? JSON.parse(raw) : [];
 }
 
