@@ -156,51 +156,14 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-test('tema-mission (1): tombol Mission ada di palet, ke-8 sesudah Pixel, swatch kotak radar', () => {
-  const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
-  assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
-  const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
-  const missionBtn = themeBtns[7];
-  assert.match(missionBtn, /data-action="setTheme"/);
-  assert.match(missionBtn, /data-args='\["theme-mission"\]'/);
-  assert.match(missionBtn, /aria-label="Tema warna Mission Control"/);
-  assert.match(missionBtn, /title="Mission Control"/);
-  assert.match(missionBtn, /aria-pressed="false"/);
-  // Label/tipe lewat kamus (di-rewrite applier i18n saat ganti bahasa).
-  assert.match(missionBtn, /data-i18n-aria-label="theme\.mission_label"/);
-  assert.match(missionBtn, /data-i18n-title="theme\.mission_title"/);
-  // Swatch Mission: KOTAK (bukan rounded-full) navy + radar — titik
-  // cyan + cincin radar di atas navy; ::after = sapuan radar.
-  assert.match(stylesHtml, /\[data-theme-btn="theme-mission"\] \.theme-swatch \{\s*position: relative;\s*border-radius: 0;\s*border: 2px solid #22D3EE;\s*background-color: #050B14;/);
-  assert.match(stylesHtml, /\[data-theme-btn="theme-mission"\] \.theme-swatch::after \{\s*content: "";\s*position: absolute;\s*inset: 0;\s*background: conic-gradient\(from 0deg, rgba\(34, 211, 238, 0\.55\) 0deg, transparent 90deg\);/);
-});
-
-test('tema-mission (2): setTheme() menambah theme-mission + persist + aria-pressed; pindah tema me-remove', () => {
-  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
-  const { sandbox, classSet, store, buttons } = makeThemeSandbox();
-  const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
+test('retired Mission is absent from both theme pickers and falls back to Forest', () => {
+  assert.doesNotMatch(indexHtml, /data-theme-btn="theme-mission"/);
+  assert.doesNotMatch(fs.readFileSync('src/settings.html', 'utf8'), /data-theme-btn="theme-mission"/);
+  const { sandbox, classSet, store } = makeThemeSandbox();
+  classSet.add('theme-mission');
   sandbox.setTheme('theme-mission');
-  assert.equal(classSet.has('theme-mission'), true, 'class theme-mission harus ada di documentElement');
-  assert.equal(store.get('theme'), 'theme-mission', 'localStorage theme harus theme-mission');
-  assert.equal(byName('theme-mission').getAttribute('aria-pressed'), 'true');
-  assert.equal(byName('theme-mission').classList.contains('active-theme'), true);
-  // Tema lain tidak ikut aktif.
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
-    assert.equal(classSet.has(name), false, `class ${name} tidak boleh ikut aktif`);
-    assert.equal(byName(name).getAttribute('aria-pressed'), 'false');
-  }
-  // Pindah ke tema lain: theme-mission hilang, aria-pressed kembali false.
-  sandbox.setTheme('theme-pixel');
-  assert.equal(classSet.has('theme-mission'), false, 'class theme-mission harus hilang setelah pindah tema');
-  assert.equal(byName('theme-mission').getAttribute('aria-pressed'), 'false');
-  assert.equal(byName('theme-mission').classList.contains('active-theme'), false);
-  assert.equal(classSet.has('theme-pixel'), true);
-  // Kembali ke default: tidak ada class tema yang tersisa.
-  sandbox.setTheme('');
   assert.equal(classSet.has('theme-mission'), false);
-  assert.equal(classSet.has('theme-pixel'), false);
+  assert.equal(store.get('theme'), '');
 });
 
 test('tema-mission (3): 13 kunci i18n baru ada ID+EN dengan nilai ter-pin', () => {

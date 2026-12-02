@@ -177,12 +177,12 @@ test('ux-forest (3): migrasi preferensi tema lama — sekali, hanya untuk penggu
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
-test('ux-forest (4): 8 swatch tema urut — Forest pertama, Indigo kedua', () => {
+test('ux-forest (4): 4 swatch tema urut — Forest pertama', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel']);
   // Forest: swatch inline #176B4D (bukan class Tailwind) — gayanya ada
   // di <span> dalam tombol, jadi periksa elemen tombol utuh.
   const forestBtn = indexHtml.match(/<button[^>]*data-theme-btn=""[^>]*>([\s\S]*?)<\/button>/);
@@ -224,13 +224,13 @@ test('ux-forest (7): Pengaturan adalah view sungguhan dengan baris yang diharapk
   assert.match(indexHtml, /include\('settings'\)/, 'Index.html harus include settings');
   assert.match(indexHtml, /data-action="switchView" data-args='\["settings"\]'/, 'sidebar harus punya entri Pengaturan');
   for (const marker of ['settingsPrimaryWalletName', 'openPrimaryWalletPicker', 'openAccountSettingsModal',
-    'settingPayrollDay', 'openTelegramPairingModal', 'openOnboardingWizard', 'deleteOwnAccountFlow',
+    'settingPayrollDay', 'openTelegramPairingModal', 'deleteOwnAccountFlow',
     'installPwaApp', 'openPrimaryWalletPicker']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }
   // 8 swatch juga di Pengaturan (bukan hanya sidebar).
   const swatches = settingsHtml.match(/data-theme-btn/g) || [];
-  assert.equal(swatches.length, 8, `Pengaturan harus punya 8 swatch tema, ketemu ${swatches.length}`);
+  assert.equal(swatches.length, 4, `Pengaturan harus punya 4 swatch tema, ketemu ${swatches.length}`);
 });
 
 test('ux-forest (8): B3 — flag wizard HANYA ditulis setelah langkah 3 selesai', () => {
@@ -344,10 +344,8 @@ test('ux-forest (13): elemen Fase 1 + Fase 4 ada dan terhubung', () => {
   // Scan Struk jadi tautan teks kecil (bukan tombol gradien).
   assert.doesNotMatch(formHtml, /id="btnScanReceipt"[^>]*brand-gradient/, 'Scan Struk tidak boleh lagi tombol gradien');
   assert.match(formHtml, /id="btnScanReceipt"[^>]*text-brand/, 'Scan Struk harus tautan teks');
-  // Offline pill: "Tersinkron" persisten, tidak lagi hide().
-  assert.match(uiOfflineJs, /t\('offline\.synced'\)/, 'pill harus menampilkan Tersinkron');
-  assert.match(uiOfflineJs, /ph-check-circle/, 'pill tersinkron memakai ikon check-circle');
-  assert.doesNotMatch(uiOfflineJs, /pill\.classList\.add\('hide'\)/, 'pill tidak boleh lagi di-hide saat tersinkron');
+  assert.match(uiOfflineJs, /if \(!offline && pendingCount === 0 && failedCount === 0\) \{\s*pill\.classList\.add\('hide'\)/);
+  assert.match(uiOfflineJs, /ph-wifi-slash/);
 });
 
 test('ux-forest (14): Plus Jakarta Sans self-host (bukan hotlink)', () => {

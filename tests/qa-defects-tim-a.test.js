@@ -121,7 +121,7 @@ test('QA-2 tombol set-primary memakai interpolasi ${...} (bukan teks literal)', 
     /' \+ escapeHtmlJS\(t\('wallet\.set_primary'\)\) \+ '/,
     "ui-wallets.js masih berisi teks literal '+ escapeHtmlJS(t('wallet.set_primary')) +'"
   );
-  assert.match(uiWalletsJs, /\$\{escapeHtmlJS\(t\('wallet\.set_primary'\)\)\}/);
+  assert.match(uiWalletsJs, /aria-pressed="\$\{isPrimary\}" aria-label="\$\{starLabel\}/);
   // Kunci i18n sumbernya ada di kedua bahasa.
   assert.match(i18nHtml, /'wallet\.set_primary': 'Jadikan Utama'/);
   assert.match(i18nHtml, /'wallet\.set_primary': 'Set as Primary'/);

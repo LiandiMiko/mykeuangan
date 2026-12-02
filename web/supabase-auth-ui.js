@@ -23,7 +23,8 @@
 
   function createAuthTheme() {
     const isDark = localStorage.getItem('mode') === 'dark' || document.documentElement.classList.contains('dark');
-    const savedTheme = localStorage.getItem('theme') || '';
+    const saved = localStorage.getItem('theme');
+    const savedTheme = ['theme-pink', 'theme-blue', 'theme-pixel'].includes(saved) ? saved : '';
     const cardBg = isDark ? '#0f172a' : '#ffffff';
     const textMain = isDark ? '#f8fafc' : '#0f172a';
     const textMuted = isDark ? '#94a3b8' : '#64748b';

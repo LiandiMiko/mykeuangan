@@ -1984,75 +1984,57 @@
   @media (min-width: 400px) { .mk-month-picker { width: 148px; } }
   @media (min-width: 640px) { .mk-month-picker { width: 176px; } }
 
-  .mk-header-brand,
-  .mk-hero-sync-slot:empty {
+  .mk-header-brand {
     display: none;
   }
 
   @media (min-width: 1024px) {
-    #networkStatusPill {
-      order: 1;
-    }
+    #networkStatusPill { order: 1; }
   }
 
   @media (max-width: 1023px) {
     .mk-header-controls {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) repeat(4, 44px);
+      grid-template-columns: minmax(0, 1fr) repeat(4, 44px) 24px;
       width: 100%;
       align-items: center;
-      row-gap: 8px;
-    }
-
-    .mk-header-controls > button:not(#networkStatusPill) {
-      grid-row: 1;
     }
 
     .mk-header-brand {
-      grid-area: 1 / 1 / 2 / 2;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-width: 0;
+      display: grid;
+      place-items: center;
     }
 
     .mk-header-logo {
       display: grid;
       place-items: center;
-      flex: none;
-      width: 40px;
-      height: 40px;
+      width: 24px;
+      height: 24px;
       border-radius: var(--mk-control-radius);
       background: var(--color-brand);
-      color: #fff;
-      font-size: 23px;
-      box-shadow: var(--mk-card-shadow);
+      color: white;
+      font-size: 15px;
     }
 
     .theme-pixel .mk-header-logo {
+      border-radius: 0;
+      border: 2px solid var(--px-ink);
+      background: var(--px-paper);
       box-shadow: var(--px-shadow-sm);
     }
 
-    .theme-mission .mk-header-logo {
-      border: 1px solid var(--mc-line-strong);
-    }
+    .theme-pixel .mk-header-logo i { display: none; }
 
-    .mk-header-wordmark {
-      min-width: 0;
-      color: var(--mk-text);
-      font: 800 clamp(.875rem, 4vw, 1.35rem)/1.1 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
-      letter-spacing: -.04em;
-      overflow-wrap: anywhere;
-    }
-
-    .mk-header-wordmark > span {
-      color: var(--color-brand-ink);
+    .theme-pixel .mk-header-logo::before {
+      content: "";
+      display: block;
+      width: 16px;
+      height: 13px;
+      background: var(--px-ink);
+      clip-path: polygon(0 22%, 22% 22%, 22% 0, 82% 0, 82% 22%, 100% 22%, 100% 100%, 0 100%);
     }
 
     .mk-header-controls .mk-month-picker {
-      grid-area: 2 / 3 / 3 / -1;
-      justify-self: end;
-      max-width: 176px;
       width: 100%;
       min-width: 0;
     }
@@ -2070,38 +2052,28 @@
       pointer-events: none;
     }
 
-    #mkHeaderControls > #networkStatusPill {
-      grid-area: 2 / 1 / 3 / 3;
-      justify-self: start;
-    }
-
-    .mk-hero-sync-slot {
-      flex: 0 1 auto;
-      min-width: 0;
-      margin-inline-start: auto;
-      max-width: 6rem;
-    }
-
     #networkStatusPill {
-      min-width: 0;
+      grid-area: 2 / 1 / 3 / -1;
+      justify-self: start;
       height: auto;
       min-height: 28px;
       max-width: 100%;
       padding: 4px 6px;
-      border-radius: var(--mk-control-radius);
       font-size: .625rem;
-      line-height: 1.25;
-      text-align: left;
-      overflow-wrap: anywhere;
     }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mk-header-logo { animation: var(--mk-enter) var(--mk-enter-time) var(--mk-interaction-ease); }
+    .theme-pixel .mk-header-logo { animation: mk-px-crt-on 700ms steps(6, end); }
   }
 
   /* FASE A1 (saran 1, efek samping akar yang sama): angka net worth
      min-[400px]:text-[28px] juga hilang dari tailwind.min.css
      (tetap 24px di 400–639px). Selektor ID agar menang atas
      .text-2xl apa pun urutan <style>/<link> di build. */
-  #dash-total-aset.mk-hero-value { font-size: 1.5rem; }
-  @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.75rem; } }
+  #dash-total-aset.mk-hero-value { font-size: 1.625rem; }
+  @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.875rem; } }
   @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
 
   /* FASE A1 (saran 3): alas gelap strip bawah hero — rgba slate-950
@@ -4906,5 +4878,24 @@
     .mk-auth-tour-content {
       animation: var(--mk-enter) var(--mk-enter-time) var(--mk-interaction-ease);
     }
+  }
+
+  .mk-wallet-primary {
+    flex: none;
+    display: grid;
+    place-items: center;
+    min-width: 28px;
+    min-height: 28px;
+    border-radius: var(--mk-control-radius);
+    color: var(--mk-warning);
+  }
+
+  .mk-wallet-primary[aria-pressed="true"] {
+    background: var(--mk-warning-soft);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mk-wallet-primary[aria-pressed="true"] i { animation: mk-theme-nav-select 200ms var(--mk-interaction-ease); }
+    .theme-pixel .mk-wallet-primary[aria-pressed="true"] i { animation-timing-function: steps(4, end); }
   }
 </style>

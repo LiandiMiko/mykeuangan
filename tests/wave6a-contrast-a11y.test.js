@@ -113,12 +113,12 @@ test('U4: status budget + total Net kalender memakai warna teks yang lolos AA', 
   assert.doesNotMatch(uiCalendarJs, /text-emerald-600 dark:text-emerald-500/);
 });
 
-test('U5: kedelapan tombol tema tidak lagi memakai focus:outline-none', () => {
+test('U5: keempat tombol tema tidak lagi memakai focus:outline-none', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
   // Forest tombol pertama (default), Indigo ke-2, Pixel ke-7, Mission ke-8
   // (lihat tests/tema-pixel.test.js dan tests/tema-mission.test.js).
-  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
   themeBtns.forEach((btn) => assert.doesNotMatch(btn, /focus:outline-none/));
   assert.doesNotMatch(indexHtml, /data-theme-btn[^>]*focus:outline-none/);
 });

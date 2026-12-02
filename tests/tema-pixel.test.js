@@ -127,13 +127,13 @@ function makeThemeSandbox() {
   return { sandbox, classSet, store, buttons };
 }
 
-test('tema-pixel (1): tombol Pixel ada di palet, ke-7 sesudah Emerald, swatch kotak', () => {
+test('tema-pixel (1): tombol Pixel ada di palet, sesudah Blue, swatch kotak', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
-  const pixelBtn = themeBtns[6];
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel']);
+  const pixelBtn = themeBtns[3];
   assert.match(pixelBtn, /data-action="setTheme"/);
   assert.match(pixelBtn, /data-args='\["theme-pixel"\]'/);
   assert.match(pixelBtn, /aria-label="Tema warna Pixel \(Game Boy\)"/);
@@ -170,14 +170,14 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
     assert.equal(byName(name).classList.contains('active-theme'), false);
   }
 
-  // Pindah ke Emerald: Pixel hilang, Emerald aktif, persist berubah.
-  sandbox.setTheme('theme-emerald');
+  // Pindah ke Blue: Pixel hilang, Blue aktif, persist berubah.
+  sandbox.setTheme('theme-blue');
   assert.equal(classSet.has('theme-pixel'), false, 'class theme-pixel harus hilang setelah pindah tema');
-  assert.equal(classSet.has('theme-emerald'), true);
-  assert.equal(store.get('theme'), 'theme-emerald');
+  assert.equal(classSet.has('theme-blue'), true);
+  assert.equal(store.get('theme'), 'theme-blue');
   assert.equal(byName('theme-pixel').getAttribute('aria-pressed'), 'false');
   assert.equal(byName('theme-pixel').classList.contains('active-theme'), false);
-  assert.equal(byName('theme-emerald').getAttribute('aria-pressed'), 'true');
+  assert.equal(byName('theme-blue').getAttribute('aria-pressed'), 'true');
 
   // Kembali ke Default (string kosong = Forest v3.20.34): tidak ada
   // class tema tersisa.
@@ -482,7 +482,7 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   // ketukan/tombol menutup lebih cepat, hanya bila tema Pixel aktif,
   // TIDAK dibuat bila prefers-reduced-motion: reduce; dibuat dengan
   // createElement + textContent (tanpa innerHTML — tanpa injeksi).
-  assert.match(uiShellJs, /const PX_BOOT_MS = 1100;/);
+  assert.match(uiShellJs, /const PX_BOOT_MS = 2100;/);
   assert.match(uiShellJs, /function showPixelBootScreen\(\) \{/);
   assert.match(uiShellJs, /if \(!document\.documentElement\.classList\.contains\('theme-pixel'\)\) return;/);
   assert.match(uiShellJs, /matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches/);

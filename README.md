@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.44** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.45** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.44-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.45-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -154,7 +154,9 @@ mykeuangan/
 │       ├── 20261201110000_atomic_recurring.sql # Atomic monthly recurring occurrence
 │       ├── 20261201120000_financial_rpc_idempotency.sql # Financial request registry
 │       ├── 20261201130000_financial_balance_precision.sql # Central wallet balance and asset precision
-│       └── 20261201140000_restore_integrity.sql # Atomic restore replay and recurring markers
+│       ├── 20261201140000_restore_integrity.sql # Atomic restore replay and recurring markers
+│       ├── 20261202001000_theme_catalog.sql # Admin-managed theme availability
+│       └── 20261202013613_wallet_delete_preserve_transfer_fees.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -581,6 +583,22 @@ Restore merge atomik memakai ID stabil sebelum fallback fingerprint dan cek sald
 > Untuk project yang sudah berjalan, jangan jalankan ulang `db/002_wallets.sql`. Pastikan tabel dasarnya sudah tersedia, lalu jalankan migrasi baru setelah migrasi hardening.
 > **Rotasi Rahasia Cron**: Bila sebelumnya menggunakan nilai contoh di `supabase/schedule.sql`, wajib rotasi `CRON_SECRET` di Supabase Edge Function Secrets dan perbarui job `pg_cron` memakai placeholder `<PROJECT_REF>` serta secret acak minimal 32 karakter.
 
+#### Step 45 — Katalog tema
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261202001000_theme_catalog.sql
+```
+
+Jalankan sebelum mengaktifkan kontrol tema admin. Pengguna masuk dapat membaca pilihan. Hanya admin aktif yang dapat mengubah visibilitas Blue dan Pixel.
+
+#### Step 46 — Biaya transfer saat menghapus dompet
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261202013613_wallet_delete_preserve_transfer_fees.sql
+```
+
+Saldo awal kedua dompet dijumlahkan. Biaya transfer di antara keduanya dicatat sebagai pengeluaran pada tanggal asli, dengan referensi transfer sumber. Transfer yang melibatkan dompet lain dipindahkan ke dompet pengganti.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -699,14 +717,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.44-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.45-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.44-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.44-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.44-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.45-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.45-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.45-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -744,6 +762,14 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 2 Desember 2026: Update v3.20.45 (Dashboard dan Tema)
+
+- Top bar HP satu baris. Tren enam siklus ada di Net Worth dan indikator sinkronisasi hanya tampil jika ada status yang perlu dilihat.
+- Pilihan tema terdiri dari Forest, Pink, Blue, dan Pixel. Admin dapat mengatur visibilitas Blue dan Pixel setelah migrasi.
+- Bintang di samping nama rekening menandai dompet utama. Startup menjalankan kembali seluruh alur render Dashboard.
+- Penghapusan dompet mempertahankan saldo dan mencatat biaya transfer lama pada tanggal aslinya.
+- [Audit 069](./anti-slop/audit-069-dashboard-platform-review-2026-12-02.md).
 
 ### 1 Desember 2026: Update v3.20.44 (Top Bar Mobile)
 
