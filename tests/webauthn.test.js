@@ -105,6 +105,7 @@ function loadWebAuthnModule(db, env = {}) {
     SUPABASE_URL: 'https://example.supabase.co',
     SUPABASE_ANON_KEY: 'anon-key',
     SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+    ALLOWED_ORIGIN: ORIGIN,
     ...env,
   }));
   const registry = {};
@@ -536,7 +537,8 @@ test('7c §2: OPTIONS menjawab CORS; env Supabase hilang -> 500 yang jelas', asy
   const optReq = new Request('https://example.supabase.co/functions/v1/webauthn', { method: 'OPTIONS', headers: { Origin: ORIGIN } });
   const optRes = await handler(optReq);
   assert.equal(optRes.status, 200);
-  assert.equal(optRes.headers.get('Access-Control-Allow-Origin'), '*');
+  assert.equal(optRes.headers.get('Access-Control-Allow-Origin'), ORIGIN);
+  assert.equal(optRes.headers.get('Vary'), 'Origin');
   const noEnv = loadWebAuthnModule(createFakeDb(), { SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined });
   const res = await postReq(noEnv.handler, { token: 'user-token', body: { action: 'begin', purpose: 'assertion' } });
   assert.equal(res.status, 500);
@@ -822,4 +824,41 @@ test('7c §3: edge function tidak lagi berlabel DRAFT; klien mengaktifkan jalur 
   assert.match(ux, /extractWebAuthnServerError/);
   assert.match(ux, /Tidak dapat terhubung ke server\. Periksa koneksi internet/);
   assert.match(ux, /Verifikasi server gagal\. Coba lagi atau gunakan PIN/);
+});
+
+test('Konoha Wave 1 P1: webauthn fail-closed CORS menolak origin tak terdaftar, *, dan malformed Origin', async () => {
+  const db = createFakeDb();
+  const { handler } = loadWebAuthnModule(db);
+
+  // Origin tak terdaftar -> 403 tanpa Access-Control-Allow-Origin.
+  const evilRes = await postReq(handler, {
+    token: 'user-token',
+    origin: 'https://evil.example',
+    body: { action: 'begin', purpose: 'assertion' },
+  });
+  assert.equal(evilRes.status, 403);
+  assert.equal(evilRes.headers.get('Access-Control-Allow-Origin'), null);
+  assert.match(evilRes.body.error, /Origin tidak diizinkan/);
+
+  // Malformed Origin -> 403 (tidak melempar TypeError dari new URL).
+  const badRes = await postReq(handler, {
+    token: 'user-token',
+    origin: 'not a valid url',
+    body: { action: 'begin', purpose: 'assertion' },
+  });
+  assert.equal(badRes.status, 403);
+
+  // ALLOWED_ORIGIN='*' harus diabaikan (fail-closed, tidak pernah memantulkan '*').
+  const starMod = loadWebAuthnModule(createFakeDb(), { ALLOWED_ORIGIN: '*' });
+  const optStar = await starMod.handler(new Request('https://example.supabase.co/functions/v1/webauthn', {
+    method: 'OPTIONS',
+    headers: { Origin: 'https://evil.example' },
+  }));
+  assert.equal(optStar.headers.get('Access-Control-Allow-Origin'), null);
+  const starPost = await postReq(starMod.handler, {
+    token: 'user-token',
+    origin: 'https://evil.example',
+    body: { action: 'begin', purpose: 'assertion' },
+  });
+  assert.equal(starPost.status, 403);
 });

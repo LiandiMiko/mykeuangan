@@ -427,3 +427,53 @@ test('B1: kunci pengaman statis — baris bypass lama hilang, jalur baru ada', (
   assert.match(offline, /mk-data-key:/, 'KEK data harus tetap berdomain sendiri');
   assert.match(offline, /derivePinSessionKek/, 'turunan KEK sesi harus ada di pinCrypto');
 });
+
+test('Konoha Wave 1 P0: bootAuth pada defer interactive menunggu DOMContentLoaded lalu memulihkan sesi via __mkFeat.pinSession', async () => {
+  // Langkah 1: simpan PIN awal & envelope sesi di localStorage seperti sesi login sebelumnya.
+  const setupBox = loadPinStack(makeSandbox());
+  assert.equal(await setupBox.__mkFeat.saveInitialAppPin('4829'), true);
+  assert.equal(setupBox.__mkFeat.hasPinBoundSession, undefined, 'pinSession berada di __mkFeat.pinSession, bukan root __mkFeat');
+
+  // Langkah 2: simulasi reload penuh dengan storage yang sama, Supabase client segar (sesi memori null),
+  // dan document.readyState === 'interactive' saat supabase-api.js memanggil bootAuth() sebelum ui-feat-account.js dimuat.
+  const listeners = {};
+  const freshSb = makeFakeSb(null);
+  freshSb.from = () => ({
+    select: () => ({
+      eq: () => ({ maybeSingle: async () => ({ data: { display_name: 'Demo', role: 'user', status: 'active' }, error: null }) })
+    })
+  });
+  const sandbox = makeSandbox({ storage: setupBox.localStorage, fakeSb: freshSb });
+  sandbox.document.readyState = 'interactive';
+  sandbox.document.addEventListener = (evt, fn) => {
+    (listeners[evt] = listeners[evt] || []).push(fn);
+  };
+  sandbox.history = { replaceState: () => {} };
+  sandbox.location = { pathname: '/', search: '', hash: '', reload: () => {} };
+  sandbox.navigator = { onLine: true };
+  sandbox.setInterval = () => 0;
+  sandbox.clearInterval = () => {};
+  sandbox.isAuthEn = () => false;
+
+  vm.runInNewContext(offlineJs, sandbox);
+  vm.runInNewContext(coreJs, sandbox);
+  let readyCalls = 0;
+  sandbox.__mkSb.resolveReady = () => { readyCalls += 1; };
+  sandbox.__mkSb.fail = (e) => { if (e) throw e; };
+  vm.runInNewContext(authJs, sandbox);
+
+  const beforeCount = (listeners.DOMContentLoaded || []).length;
+  sandbox.__mkSb.bootAuth();
+  assert.equal((listeners.DOMContentLoaded || []).length, beforeCount + 1, 'bootAuth pada interactive sebelum pinSession ada harus menunggu DOMContentLoaded');
+
+  // Script defer berikutnya selesai memuat __mkFeat.pinSession lalu DOMContentLoaded terpicu.
+  vm.runInNewContext(accountJs, sandbox);
+  sandbox.Swal._queue.push({ value: '4829' });
+  for (const fn of listeners.DOMContentLoaded) await fn();
+  for (let i = 0; i < 100 && readyCalls === 0; i += 1) await tick(25);
+
+  const cur = await freshSb.auth.getSession();
+  assert.ok(cur.data.session && cur.data.session.access_token === 'at-rahasia-123',
+    'sesi terikat PIN harus dipulihkan via __mkFeat.pinSession saat bootAuth');
+  assert.equal(readyCalls, 1, 'resolveReady harus dipanggil setelah restorePinBoundSession berhasil');
+});

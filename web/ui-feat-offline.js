@@ -929,6 +929,9 @@
           if (typeof DB !== 'undefined' && Array.isArray(DB.transactions) && op === 'api_addTransaction') {
             DB.transactions = DB.transactions.filter((tx) => tx.id !== item.localId);
           }
+          if (typeof DB !== 'undefined' && Array.isArray(DB.transfers) && op === 'api_addTransfer') {
+            DB.transfers = DB.transfers.filter((tr) => tr.id !== item.localId);
+          }
           synced += 1;
         } catch (err) {
           if (queueOwner()!==owner || isNetworkOfflineError(err) || isSessionUnavailable(err) || /Sesi berubah saat sinkronisasi/.test(String(err?.message||''))) break;
@@ -1141,23 +1144,27 @@
       const queued = id.startsWith('offline-') ? readLocalQueue().find((x) => x.localId === id && (x.op || 'api_addTransaction') === 'api_addTransaction') : null;
       if (id.startsWith('offline-') && !queued) throw new Error('Item offline tidak ditemukan untuk akun ini.');
       const itemId = queued ? id : ('offline-upd-' + id);
+      const prevUpd = !queued ? readLocalQueue().find((x) => x.localId === itemId) : null;
+      const updBase = (prevUpd && (prevUpd.baseVersion !== undefined || prevUpd.base))
+        ? { baseVersion: prevUpd.baseVersion, base: prevUpd.base }
+        : captureBase('transaction', id);
       const nextItem = queued
         ? attachIdempotencyKey(Object.assign({}, queued, { payload }))
         // Edit atas record server: tangkap versi + snapshot saat ini
-        // (Gelombang 7c) — inilah yang dicek handler saat flush.
+        // (Gelombang 7c) — inilah yang dicek handler saat flush, dan
+        // pertahankan base asli bila sudah ada edit antrean sebelumnya.
         : attachIdempotencyKey(Object.assign(
           { localId: itemId, op, targetId: id, payload, createdAt: new Date().toISOString() },
-          captureBase('transaction', id)
+          updBase
         ));
       await saveOfflineQueueItem(nextItem,owner);
       bumpOfflineBadgeRefresh();
-      return {
-        _offlineQueued: true,
-        transaction: {
-          id, tanggal: payload.tanggal, tipe: payload.tipe, kategori: payload.kategori,
-          nominal: Number(payload.nominal) || 0, keterangan: payload.keterangan || '', walletId: payload.walletId || ''
-        }
+      const txResp = {
+        id, tanggal: payload.tanggal, tipe: payload.tipe, kategori: payload.kategori,
+        nominal: Number(payload.nominal) || 0, keterangan: payload.keterangan || '', walletId: payload.walletId || ''
       };
+      if (!queued && updBase.baseVersion !== undefined) txResp.version = updBase.baseVersion;
+      return { _offlineQueued: true, transaction: txResp };
     }
     if (op === 'api_deleteTransaction') {
       const id = String(args[0] || '');

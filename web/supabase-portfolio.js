@@ -57,6 +57,10 @@
   }
 
   function checkTransferBalancePrecondition(d, nominal, fee) {
+    // Saat replay dari antrean offline, transfer optimistik sudah
+    // memotong DB lokal; RPC transfer_between_wallets di server tetap
+    // menjadi kontrol saldo otoritatif.
+    if (typeof window !== 'undefined' && window.__mkQueueDispatchOwner) return;
     // Hanya bila state global DB tersedia (browser). Tanpa DB (mis.
     // konteks tes / worker), lewati — RPC tetap menegakkan saldo.
     if (typeof DB === 'undefined' || !DB || typeof DB !== 'object') return;
@@ -415,7 +419,7 @@
         if (!current) {
           const [wt0, trx0] = await Promise.all([
             fetchWalletsAndTransfers(),
-            fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id', ['tanggal', 'id'])
+            fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id'])
           ]);
           return { ...wt0, transactions: trx0.map(trxFromRow) };
         }
@@ -447,7 +451,7 @@
       }
       const [wt, trx] = await Promise.all([
         fetchWalletsAndTransfers(),
-        fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id', ['tanggal', 'id'])
+        fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id'])
       ]);
       return { ...wt, transactions: trx.map(trxFromRow) };
     },

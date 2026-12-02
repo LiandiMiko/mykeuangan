@@ -310,6 +310,8 @@
     const w = (DB.wallets || []).find((x) => x.id === id);
     if (!w) return;
     const bal = walletBalances()[id] || 0;
+    const roundedBal = Math.round(bal);
+    const balDisplay = (roundedBal < 0 ? '-' : '') + (formatNominalInputValue(Math.abs(roundedBal)) || '0');
     const res = await Swal.fire({
       title: t('wallet.edit_title').replace('{name}', w.name),
       html: `
@@ -329,7 +331,7 @@
             </div>
             <div>
               <label for="wl-bal" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.balance_now'))}</label>
-              <input id="wl-bal" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="${escapeHtmlJS(formatNominalInputValue(Math.round(Math.abs(bal))) || '0')}" placeholder="Saldo sekarang (Rp)">
+              <input id="wl-bal" type="text" inputmode="text" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="${escapeHtmlJS(balDisplay)}" placeholder="Saldo sekarang (Rp)">
             </div>
           </div>
           <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">${escapeHtmlJS(t('wallet.balance_hint'))}</p>
@@ -341,11 +343,26 @@
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => bindNominalInputs(['wl-bal']),
+      didOpen: () => {
+        const balEl = document.getElementById('wl-bal');
+        if (balEl && balEl.dataset && balEl.dataset.fmtBound !== '1') {
+          balEl.dataset.fmtBound = '1';
+          balEl.addEventListener('input', () => {
+            const raw = String(balEl.value || '');
+            const neg = raw.trimStart().startsWith('-');
+            const absFormatted = formatNominalInputValue(neg ? raw.slice(raw.indexOf('-') + 1) : raw);
+            balEl.value = neg ? ('-' + absFormatted) : absFormatted;
+          });
+        }
+        bindNominalInputs(['wl-bal']);
+      },
       preConfirm: () => {
         const name = document.getElementById('wl-name').value.trim();
         const kind = document.getElementById('wl-kind').value;
-        const b = parseFormattedNominal(document.getElementById('wl-bal').value);
+        const rawBal = String(document.getElementById('wl-bal').value || '').trim();
+        const isNeg = rawBal.startsWith('-');
+        const absVal = parseFormattedNominal(isNeg ? rawBal.slice(1) : rawBal);
+        const b = isNeg ? -absVal : absVal;
         if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
         if (!isFinite(b)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
         return { name, kind, balance: b };

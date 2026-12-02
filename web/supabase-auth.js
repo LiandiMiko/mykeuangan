@@ -894,13 +894,14 @@
       // Hash hilang + envelope ada = pemulihan lewat password: alur
       // normal di bawah (showLogin) yang menanganinya.
       try {
-        if (typeof feat.hasPinBoundSession === 'function' && feat.hasPinBoundSession()
-          && typeof feat.restorePinBoundSession === 'function'
+        const ps = (feat && feat.pinSession) || feat;
+        if (typeof ps.hasPinBoundSession === 'function' && ps.hasPinBoundSession()
+          && typeof ps.restorePinBoundSession === 'function'
           && typeof feat.verifyAppPinIfEnabled === 'function'
           && localStorage.getItem('mk_app_pin_hash')) {
           const unlocked = await feat.verifyAppPinIfEnabled();
           if (unlocked) {
-            const restored = await feat.restorePinBoundSession();
+            const restored = await ps.restorePinBoundSession();
             if (restored && restored.session) { finishLogin(restored.session); return; }
             // Gagal pulih (mis. token kedaluwarsa + offline): jatuh ke
             // layar login — pengguna masuk dengan password akun.
@@ -918,7 +919,19 @@
         showLogin();
       }
     };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-    else start();
+    let started = false;
+    const runStart = () => {
+      if (started) return;
+      started = true;
+      return start();
+    };
+    const waitingForDefer = document.readyState === 'interactive'
+      && typeof document.addEventListener === 'function'
+      && !(window.__mkFeat && window.__mkFeat.pinSession);
+    if (document.readyState === 'loading' || waitingForDefer) {
+      document.addEventListener('DOMContentLoaded', runStart, { once: true });
+    } else {
+      runStart();
+    }
   };
 })();

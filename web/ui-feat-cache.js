@@ -264,9 +264,16 @@
     const feat = root.__mkFeat || {};
     const queue = typeof feat.readLocalQueue === 'function' ? feat.readLocalQueue() : [];
     const base = data && typeof data === 'object' ? Object.assign({}, data) : {};
-    const list = Array.isArray(base.transactions) ? base.transactions.slice() : [];
+    let list = Array.isArray(base.transactions) ? base.transactions.slice() : [];
     for (const item of queue) {
-      if (!item || item.failed || list.some((tx) => tx.id === item.localId)) continue;
+      if (!item || item.failed) continue;
+      const op = item.op || 'api_addTransaction';
+      if (op === 'api_deleteTransaction') {
+        const targetId = String(item.targetId || '');
+        if (targetId) list = list.filter((tx) => String(tx.id) !== targetId);
+        continue;
+      }
+      if (op !== 'api_addTransaction' && op !== 'api_updateTransaction') continue;
       // Payload antrean mungkin terenkripsi (K2): dekripsi dulu; bila belum
       // bisa didekripsi, lewati item itu.
       let payload = null;
@@ -275,9 +282,28 @@
         else payload = item.payload;
         if (payload === null) continue;
       }
+      if (!payload) continue;
+      if (op === 'api_updateTransaction') {
+        const targetId = String(item.targetId || '');
+        const idx = targetId ? list.findIndex((tx) => String(tx.id) === targetId) : -1;
+        if (idx >= 0) {
+          const cur = list[idx];
+          list[idx] = Object.assign({}, cur, {
+            id: cur.id,
+            tanggal: payload.tanggal !== undefined ? payload.tanggal : cur.tanggal,
+            tipe: payload.tipe !== undefined ? payload.tipe : cur.tipe,
+            kategori: payload.kategori !== undefined ? payload.kategori : cur.kategori,
+            nominal: payload.nominal !== undefined ? (Number(payload.nominal) || 0) : cur.nominal,
+            keterangan: payload.keterangan !== undefined ? (payload.keterangan || '') : cur.keterangan,
+            walletId: payload.walletId !== undefined ? (payload.walletId || '') : cur.walletId
+          });
+        }
+        continue;
+      }
+      if (list.some((tx) => tx.id === item.localId)) continue;
       if (typeof feat.buildOfflineTransactionResponse === 'function') {
         list.push(feat.buildOfflineTransactionResponse(item.localId, payload).transaction);
-      } else if (payload) {
+      } else {
         const p = payload;
         list.push({
           id: item.localId,

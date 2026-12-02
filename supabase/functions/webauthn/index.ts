@@ -50,23 +50,26 @@
 // membaca/menulis tabel WebAuthn. Kunci privat tidak pernah menyentuh
 // server — hanya JWK publik hasil parse attestation yang disimpan.
 
-function resolveAllowedOrigin(req: Request): string {
-  const raw = Deno.env.get('ALLOWED_ORIGIN') || '*';
-  const list = raw.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
-  if (!list.length || list.includes('*')) return '*';
+const DEFAULT_ALLOWED_ORIGIN = 'https://liandimiko.github.io';
+const NATIVE_WEBVIEW_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);
+
+function resolveAllowedOrigin(req: Request): string | null {
   const reqOrigin = (req.headers.get('origin') || '').trim().replace(/\/+$/, '');
-  if (reqOrigin && list.includes(reqOrigin)) return reqOrigin;
-  return list[0];
+  if (reqOrigin && NATIVE_WEBVIEW_ORIGINS.has(reqOrigin)) return reqOrigin;
+  const raw = Deno.env.get('ALLOWED_ORIGIN') ?? '';
+  const list = raw.split(',').map((s) => s.trim().replace(/\/+$/, '')).filter((s) => s && s !== '*');
+  if (reqOrigin) return list.includes(reqOrigin) ? reqOrigin : null;
+  return list[0] ?? DEFAULT_ALLOWED_ORIGIN;
 }
 
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = resolveAllowedOrigin(req);
   const headers: Record<string, string> = {
-    'Access-Control-Allow-Origin': origin,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary': 'Origin',
   };
-  if (origin !== '*') headers['Vary'] = 'Origin';
+  if (origin) headers['Access-Control-Allow-Origin'] = origin;
   return headers;
 }
 
@@ -356,10 +359,19 @@ async function handleRequest(req: Request): Promise<Response> {
   if (authError || !authData.user) return jsonResponse(req, { error: 'Sesi login tidak valid.' }, 401);
   const userId = authData.user.id as string;
 
-  const origin = (req.headers.get('origin') || '').trim().replace(/\/+$/, '');
-  const rpId = Deno.env.get('WEBAUTHN_RP_ID')
-    || (origin ? new URL(origin).hostname : '')
-    || '';
+  const reqOrigin = (req.headers.get('origin') || '').trim().replace(/\/+$/, '');
+  const allowedOrigin = resolveAllowedOrigin(req);
+  if (!reqOrigin || !allowedOrigin || reqOrigin !== allowedOrigin) {
+    return jsonResponse(req, { error: 'Origin tidak diizinkan.' }, 403);
+  }
+  let rpId = Deno.env.get('WEBAUTHN_RP_ID') || '';
+  if (!rpId) {
+    try {
+      rpId = new URL(allowedOrigin).hostname;
+    } catch {
+      return jsonResponse(req, { error: 'Origin tidak valid.' }, 400);
+    }
+  }
   if (!rpId) return jsonResponse(req, { error: 'Origin tidak valid.' }, 400);
 
   const action = body.action;
@@ -431,7 +443,7 @@ async function handleRequest(req: Request): Promise<Response> {
     if (!challenge || !(await consumeChallenge(challenge, 'enrollment'))) {
       return jsonResponse(req, { error: 'Challenge tidak valid atau sudah dipakai.' }, 400);
     }
-    if (!verifyClientDataFields(clientData, 'webauthn.create', challenge, origin)) {
+    if (!verifyClientDataFields(clientData, 'webauthn.create', challenge, allowedOrigin)) {
       return jsonResponse(req, { error: 'clientData tidak valid.' }, 400);
     }
     if (!(await verifyRpIdHash(parsed.authData, rpId))) {
@@ -494,7 +506,7 @@ async function handleRequest(req: Request): Promise<Response> {
     if (!challenge || !(await consumeChallenge(challenge, 'assertion'))) {
       return jsonResponse(req, { error: 'Challenge tidak valid atau sudah dipakai.' }, 400);
     }
-    if (!verifyClientDataFields(clientData, 'webauthn.get', challenge, origin)) {
+    if (!verifyClientDataFields(clientData, 'webauthn.get', challenge, allowedOrigin)) {
       return jsonResponse(req, { error: 'clientData tidak valid.' }, 400);
     }
     if (!(await verifyRpIdHash(authDataBytes, rpId))) {
