@@ -1,6 +1,7 @@
 /* tests/tema-mission.test.js — Tema Mission Control untuk MyKeuGuech.
-   (1) Mission tidak lagi tersedia di palet; (2) preferensi Mission lama
-   dinormalisasi ke Forest; (3) 13 kunci i18n ID+EN (nilai ter-pin);
+   (1) tombol theme-mission ada di palet, ke-7 sesudah Pixel, swatch
+   kotak radar; (2) setTheme() menambah class + persist localStorage +
+   aria-pressed benar; (3) 13 kunci i18n baru ID+EN (nilai ter-pin);
    (4) file font ada + magic bytes wOF2 + ukuran/hash ter-pin + SRI
    jangkar + wiring fetch-vendors/build; (5) rasio kontras palet
    >= 4,5:1 (WCAG AA) — 91 pasangan spec ter-pin (toleransi 0,05),
@@ -104,7 +105,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-pixel'];
+  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };

@@ -25,17 +25,18 @@
     const isDark = localStorage.getItem('mode') === 'dark' || document.documentElement.classList.contains('dark');
     const saved = localStorage.getItem('theme');
     const savedTheme = ['theme-pink', 'theme-blue', 'theme-pixel'].includes(saved) ? saved : '';
-    const cardBg = isDark ? '#0f172a' : '#ffffff';
-    const textMain = isDark ? '#f8fafc' : '#0f172a';
-    const textMuted = isDark ? '#94a3b8' : '#64748b';
-    const inputBg = isDark ? '#020617' : '#f8fafc';
-    const inputBorder = isDark ? '#1e293b' : '#e2e8f0';
-    const field = `width:100%;box-sizing:border-box;min-height:48px;padding:12px 14px;border:1px solid ${inputBorder};border-radius:14px;font-size:16px;background:${inputBg};color:${textMain};outline:none`;
-    const passField = `width:100%;box-sizing:border-box;min-height:48px;padding:12px 44px 12px 14px;border:1px solid ${inputBorder};border-radius:14px;font-size:16px;background:${inputBg};color:${textMain};outline:none`;
-    const fieldLabel = `display:block;font-size:11.5px;font-weight:700;color:${isDark ? '#cbd5e1' : '#334155'};margin-top:2px`;
-    const toggleBtnStyle = `position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;border:0;border-radius:12px;background:transparent;color:${textMuted};display:inline-flex;align-items:center;justify-content:center;cursor:pointer`;
-    const primaryBtn = 'width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--color-brand,#4f46e5) 0%,var(--color-brand-accent,#6366f1) 100%);color:#fff;font-weight:700;font-size:14.5px;cursor:pointer;margin-top:6px;box-shadow:0 12px 28px -12px rgb(var(--color-brand-rgb,79 70 229)/0.55)';
-    const googleBtn = `width:100%;min-height:48px;padding:11px 14px;border:1px solid ${inputBorder};border-radius:16px;background:${inputBg};color:${textMain};font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px`;
+    const cardBg = 'var(--mk-surface-card, #ffffff)';
+    const textMain = 'var(--mk-text, #0f172a)';
+    const textMuted = 'var(--mk-text-muted, #64748b)';
+    const inputBg = 'var(--mk-surface-elevated, #f8fafc)';
+    const inputBorder = 'var(--mk-border, #e2e8f0)';
+    const controlBorder = 'var(--color-brand-ink, var(--mk-border, #e2e8f0))';
+    const field = `width:100%;box-sizing:border-box;min-height:48px;padding:12px 14px;border:1px solid ${controlBorder};border-radius:14px;font-size:16px;background:${inputBg};color:${textMain}`;
+    const passField = `width:100%;box-sizing:border-box;min-height:48px;padding:12px 44px 12px 14px;border:1px solid ${controlBorder};border-radius:14px;font-size:16px;background:${inputBg};color:${textMain}`;
+    const fieldLabel = 'display:block;font-size:11.5px;font-weight:700;color:var(--mk-text-secondary, #334155);margin-top:2px';
+    const toggleBtnStyle = `position:absolute;right:4px;top:50%;transform:translateY(-50%);width:var(--mk-touch,44px);height:var(--mk-touch,44px);border:0;border-radius:12px;background:transparent;color:${textMuted};display:inline-flex;align-items:center;justify-content:center;cursor:pointer`;
+    const primaryBtn = 'width:100%;min-height:48px;padding:12px 16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--color-brand,#4f46e5) 0%,var(--color-brand-hover,#4338ca) 100%);color:#fff;font-weight:700;font-size:14.5px;cursor:pointer;margin-top:6px;box-shadow:0 12px 28px -12px rgb(var(--color-brand-rgb,79 70 229)/0.55)';
+    const googleBtn = `width:100%;min-height:48px;padding:11px 14px;border:1px solid ${controlBorder};border-radius:16px;background:${inputBg};color:${textMain};font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px`;
     const linkStyle = 'color:var(--color-brand-ink,#4f46e5);text-decoration:none';
     const passInputGroup = (id, placeholder, autocomplete, minLen, enterHint) => `
       <div style="position:relative">
@@ -171,7 +172,7 @@
         <p id="mkPassStrength" style="margin:-2px 0 2px;font-size:11px;min-height:14px;font-weight:700"></p>
         <label for="mkPassConfirm" style="${fieldLabel}">${tAuth('Ulangi Kata Sandi', 'Confirm Password')}</label>
         ${passInputGroup('mkPassConfirm', tAuth('Ulangi kata sandi', 'Repeat password'), 'new-password', 8, 'done')}
-        <button type="submit" id="mkSubmitBtn" style="${primaryBtn};background:linear-gradient(135deg,#059669 0%,#14b8a6 100%)">${tAuth('Daftar Akun', 'Create Account')}</button>
+        <button type="submit" id="mkSubmitBtn" style="${primaryBtn}">${tAuth('Daftar Akun', 'Create Account')}</button>
         <button type="button" id="mkTourOptions" class="mk-auth-tour-text-button">${tAuth('Kembali ke pilihan daftar', 'Back to sign-up options')}</button>
         <p style="margin:8px 0 0;font-size:12.5px;color:${textMuted};text-align:center">
           ${tAuth('Sudah punya akun?', 'Already have an account?')} <a href="#" id="mkLoginLink" style="${linkStyle};font-weight:700">${tAuth('Masuk di sini', 'Sign in')}</a>

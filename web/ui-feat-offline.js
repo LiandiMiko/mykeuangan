@@ -694,7 +694,6 @@
     try { queue=activeQueue(readJournal(queueOwner())); }
     catch (_) {
       pill.classList.remove('hide');
-      pill.removeAttribute('aria-hidden');
       pill.textContent='Antrean perlu pemulihan';
       pill.setAttribute('aria-label', pill.textContent);
       pill.title='Data tetap disimpan; jangan hapus storage browser.';
@@ -703,16 +702,13 @@
     const pendingCount = queue.filter((x) => !x.failed).length;
     const failedCount = queue.filter((x) => x.failed).length;
     const offline = !navigator.onLine;
-    // Keep the header clear when there is nothing the user needs to act on.
     if (!offline && pendingCount === 0 && failedCount === 0) {
       pill.classList.add('hide');
-      pill.setAttribute('aria-hidden', 'true');
       pill.textContent = '';
       pill.removeAttribute('title');
       return;
     }
     pill.classList.remove('hide');
-    pill.removeAttribute('aria-hidden');
     pill.textContent = '';
     const icon = document.createElement('i');
     icon.className = offline

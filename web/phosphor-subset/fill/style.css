@@ -1,5 +1,5 @@
 /* Subset Phosphor (fill) — dibuat oleh scripts/subset-phosphor.mjs
-   dari @phosphor-icons/web 2.1.1. HANYA 8 ikon yang dipakai
+   dari @phosphor-icons/web 2.1.1. HANYA 7 ikon yang dipakai
    aplikasi (lihat DYNAMIC_ICONS + pemindaian src/ + web/ di skrip itu).
    JANGAN edit manual — jalankan ulang: node scripts/subset-phosphor.mjs.
    font-display: swap (dulu block — ikon sempat hilang sampai font tiba). */
@@ -50,9 +50,6 @@ font-weight: normal;
 }
 .ph-fill.ph-scales:before {
   content: "\e750";
-}
-.ph-fill.ph-star:before {
-  content: "\e46a";
 }
 .ph-fill.ph-warning-circle:before {
   content: "\e4e2";

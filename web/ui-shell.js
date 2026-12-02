@@ -94,7 +94,10 @@
 
   function syncThemeColorMeta() {
     const isDark = document.documentElement.classList.contains('dark');
-    const color = isDark ? '#0f172a' : '#ffffff';
+    const canvasColor = typeof root.getComputedStyle === 'function'
+      ? root.getComputedStyle(document.documentElement).getPropertyValue('--mk-surface-canvas').trim()
+      : '';
+    const color = canvasColor || (isDark ? '#0C1512' : '#F5F7F5');
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', color);
     });
@@ -169,7 +172,7 @@
   }
 
   function setTheme(t) {
-    const theme = availableThemes.has(t) ? t : ''; 
+    const theme = availableThemes.has(t) ? t : '';
     const rootCls = document.documentElement.classList;
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
@@ -188,7 +191,6 @@
 
     if (root.isDataReady) {
       try { renderPortfolioChart(); } catch (_) { /* ignore */ }
-      try { renderNetWorthChart(); } catch (e) { console.error('renderNetWorthChart err:', e); }
     }
   }
 

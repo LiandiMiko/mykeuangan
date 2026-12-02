@@ -13,7 +13,6 @@ const FinanceAnalysis = require('../web/finance-analysis.js');
 // di TZ=Asia/Jakarta DAN TZ=UTC.
 
 const dashboardHtml = fs.readFileSync('src/dashboard.html', 'utf8');
-const assetsHtml = fs.readFileSync('src/aset.html', 'utf8');
 const uiDashboardJs = fs.readFileSync('web/ui-dashboard.js', 'utf8');
 const uiChartsJs = fs.readFileSync('web/ui-feat-charts.js', 'utf8');
 const uiBudgetJs = fs.readFileSync('web/ui-budget.js', 'utf8');
@@ -184,19 +183,6 @@ test('A2/9 urutan mobile: DICABUT v3.20.29 — urutan global menggantikan order-
    SARAN 6 — widget "Transaksi Terakhir"
    ============================================================ */
 
-test('A2 net worth: grafik 6 bulan ada di dashboard tepat setelah hero', () => {
-  const heroPos = dashboardHtml.indexOf('id="dash-total-aset"');
-  const chartPos = dashboardHtml.indexOf('id="netWorthChart"');
-  const quickAddPos = dashboardHtml.indexOf('id="quickAddCard"');
-  assert.ok(heroPos >= 0 && chartPos > heroPos && chartPos < quickAddPos,
-    'grafik net worth harus tampil di dekat hero dashboard');
-  assert.doesNotMatch(assetsHtml, /id="netWorthChart"/, 'grafik net worth tidak lagi berada di halaman Aset');
-  assert.match(dashboardHtml, /data-i18n="dash\.months_6"/);
-  assert.match(uiChartsJs, /computeNetWorthSeries\(DB, DB\.currentPeriod, 1, 6\)/,
-    'grafik harus memakai 6 periode kalender, bukan siklus gajian');
-  assert.match(uiDashboardJs, /renderNetWorthChart\(\)/, 'grafik harus dirender bersama dashboard');
-});
-
 test('A2/6 wadah widget ada di bawah kalender, di kolom yang sama', () => {
   assert.match(dashboardHtml, /id="dashRecentList"/);
   assert.match(dashboardHtml, /data-i18n="dash\.recent_title"/);
@@ -236,14 +222,6 @@ test('A2/6 render: 5 terakhir, terbaru dulu, nominal bertanda +/−, tanpa load 
   assert.match(html, /−Rp\s75\.000/, 'pengeluaran bertanda − (U+2212)');
   // Histori memakai render yang sama: ikut bertanda.
   assert.match(elements.listViewIn.innerHTML, /\+Rp\s8\.000\.000/);
-});
-
-test('A2/6 render: kategori null tidak menggagalkan dashboard', () => {
-  const { sandbox, elements } = loadDashA2();
-  const row = tx('empty-category', '2026-11-12', 'Pemasukan', null, 125000, 'bonus');
-  sandbox.DB = makeDB({ transactions: [row] });
-  assert.doesNotThrow(() => sandbox.renderDashboard());
-  assert.match(elements.listViewIn.innerHTML, /bonus/);
 });
 
 test('A2/6 empty state memakai ulang placeholder + pesan campuran, dan Utang/Piutang dikecualikan', () => {

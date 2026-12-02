@@ -358,9 +358,9 @@
     }
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.computeNetWorthSeries !== 'function') return;
 
-    const series = FinanceAnalysis.computeNetWorthSeries(DB, DB.currentPeriod, 1, 6);
+    const series = FinanceAnalysis.computeNetWorthSeries(DB, DB.currentPeriod, DB.payrollDay, 6);
     if (!series || !series.length) {
-      canvas.setAttribute('aria-label', 'Grafik tren kekayaan bersih 6 bulan kalender. Belum ada data.');
+      canvas.setAttribute('aria-label', 'Grafik tren kekayaan bersih 6 siklus. Belum ada data.');
       return;
     }
     if (root._netWorthChartInstance) {
@@ -381,7 +381,7 @@
     const lastNW = Number(series[series.length - 1].estimatedNetWorth) || 0;
     const pctNW = firstNW !== 0 ? Math.round(((lastNW - firstNW) / Math.abs(firstNW)) * 100) : 0;
     const dirNW = lastNW > firstNW ? 'naik' : (lastNW < firstNW ? 'turun' : 'tetap');
-    canvas.setAttribute('aria-label', 'Grafik tren kekayaan bersih 6 bulan kalender. Kekayaan bersih ' +
+    canvas.setAttribute('aria-label', 'Grafik tren kekayaan bersih 6 siklus. Kekayaan bersih ' +
       formatRupiah(firstNW).replace(',00', '') + ' menjadi ' + formatRupiah(lastNW).replace(',00', '') +
       ', ' + dirNW + ' ' + Math.abs(pctNW) + '%.');
 

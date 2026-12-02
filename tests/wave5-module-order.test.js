@@ -303,6 +303,63 @@ test('5.3/Q10 rantai delegasi escape bekerja dalam urutan build (error-messages 
     'escapeAuthAttr harus sampai ke escapeHtml() kanonis lewat escapeHtmlJS');
 });
 
+test('auth UI mengambil warna surface dan CTA dari tema aktif', () => {
+  const classes = new Set();
+  const storage = {
+    mode: null,
+    theme: null,
+    getItem: (key) => (key === 'mode' ? storage.mode : (key === 'theme' ? storage.theme : null))
+  };
+  const sandbox = {
+    console,
+    localStorage: storage,
+    escapeHtmlJS: (value) => String(value),
+    document: { documentElement: { classList: { contains: (name) => classes.has(name) } } }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('web/supabase-auth-ui.js', 'utf8'), sandbox);
+
+  const theme = sandbox.__mkAuthUi.createAuthTheme();
+  const stylesHtml = fs.readFileSync('src/styles.html', 'utf8');
+  const authJs = fs.readFileSync('web/supabase-auth.js', 'utf8');
+  assert.equal(theme.isDark, false);
+  assert.match(theme.cardBg, /var\(--mk-surface-card/);
+  assert.match(theme.textMain, /var\(--mk-text,/);
+  assert.match(theme.field, /var\(--mk-surface-elevated/);
+  assert.match(theme.field, /border:1px solid var\(--color-brand-ink/);
+  assert.doesNotMatch(theme.field, /outline:\s*none/);
+  const passwordGroup = theme.passInputGroup('password', 'Password', 'new-password', 8, 'done');
+  assert.match(passwordGroup, /border:1px solid var\(--color-brand-ink/);
+  assert.doesNotMatch(passwordGroup, /outline:\s*none/);
+  assert.match(passwordGroup, /width:var\(--mk-touch,44px\);height:var\(--mk-touch,44px\)/);
+  assert.match(theme.googleBtn, /border:1px solid var\(--color-brand-ink/);
+  assert.match(stylesHtml, /:where\(\.mk-auth-entry\) :is\(input, select, textarea\):focus-visible/);
+  assert.match(authJs, /background:radial-gradient\(circle at top,var\(--color-brand-light\),transparent 70%\),var\(--mk-surface-canvas\)/);
+  assert.doesNotMatch(authJs, /#eef2ff|#f1f5f9|#1e293b|#020617/);
+  assert.match(theme.inputBorder, /var\(--mk-border,/);
+  const html = sandbox.__mkAuthUi.buildAuthModeFields('register', theme, '', false);
+  assert.match(html, /background:linear-gradient\(135deg,var\(--color-brand/);
+  assert.match(html, /var\(--color-brand-hover/);
+  assert.doesNotMatch(theme.primaryBtn, /--color-brand-accent/,
+    'CTA auth tidak boleh memakai accent yang gagal kontras dengan teks putih');
+  assert.doesNotMatch(html, /#059669|#14b8a6/);
+
+  for (const allowed of ['theme-pink', 'theme-blue', 'theme-pixel']) {
+    storage.theme = allowed;
+    assert.equal(sandbox.__mkAuthUi.createAuthTheme().savedTheme, allowed);
+  }
+  for (const removed of ['theme-indigo', 'theme-violet', 'theme-emerald', 'theme-mission', '']) {
+    storage.theme = removed;
+    assert.equal(sandbox.__mkAuthUi.createAuthTheme().savedTheme, '');
+  }
+  storage.mode = 'dark';
+  assert.equal(sandbox.__mkAuthUi.createAuthTheme().isDark, true);
+  storage.mode = null;
+  classes.add('dark');
+  assert.equal(sandbox.__mkAuthUi.createAuthTheme().isDark, true);
+});
+
 test('5.3/Q10 ui-state.js mandiri: fallback escapeHtmlJS tetap jalan tanpa error-messages.js', () => {
   const sandbox = {
     console,

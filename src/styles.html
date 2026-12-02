@@ -1984,10 +1984,6 @@
   @media (min-width: 400px) { .mk-month-picker { width: 148px; } }
   @media (min-width: 640px) { .mk-month-picker { width: 176px; } }
 
-  /* The network pill moves to a second row on mobile when a sync state
-     needs attention. updateNetworkStatusPill() replaces className. */
-  @media (max-width: 767px) { #networkStatusPill { order: 99; } }
-
   .mk-header-brand {
     display: none;
   }
@@ -2623,26 +2619,11 @@
     padding: 7px 12px;
   }
 
-  .theme-pixel .brand-mark {
-    border: 2px solid #0f380f;
-    border-radius: 0.45rem !important;
-    background: #9bbc0f !important;
-    box-shadow: 2px 2px 0 #0f380f !important;
-  }
-
-  .theme-pixel .brand-mark .ph-wallet {
-    color: #0f380f !important;
-  }
-
-  .theme-pixel #appHeader .brand-mark {
-    border-radius: 0 !important;
-  }
-
-  .theme-pixel #sidebar .brand-mark {
+  .theme-pixel #sidebar .brand-gradient {
     position: relative;
   }
 
-  .theme-pixel #sidebar .brand-mark::after {
+  .theme-pixel #sidebar .brand-gradient::after {
     content: "";
     position: absolute;
     top: -4px;
@@ -3700,9 +3681,8 @@
     tiap DOMContentLoaded bila tema Pixel aktif (dan bukan reduce):
     kanvas kertas + dither + scanlines sendiri, judul MYKEUGUECH +
     "▶ PRESS START" berkedip, mengembang dari satu garis
-    (mk-px-crt-on 420ms), lalu menghapus diri ≤ 1,9 detik — atau
-    langsung saat diketuk/ditekan tombol. Pointer menembus overlay agar
-    ketukan tetap menjalankan kontrol di bawahnya. z-1050: di atas layar login
+    (mk-px-crt-on 380ms), lalu menghapus diri ≤ 1,1 detik — atau
+    langsung saat diketuk/ditekan tombol. z-1050: di atas layar login
     (z-1000) dan loader (z-100) — jadi boot benar-benar menutupi
     layar saat menyala — tapi di bawah Swal (z-1060) sehingga prompt
     PIN yang sudah muncul tidak pernah tertutup boot. aria-hidden:
@@ -3723,7 +3703,7 @@
       repeating-linear-gradient(0deg, var(--px-scan) 0 2px, transparent 2px 4px),
       radial-gradient(var(--px-dither) 1px, transparent 1.5px);
     background-size: auto, 8px 8px;
-    animation: mk-px-crt-on 420ms steps(6, end) both;
+    animation: mk-px-crt-on 380ms steps(6, end) both;
   }
 
   html.theme-pixel #mkPxBootOverlay .mk-px-boot-title {
@@ -4896,6 +4876,11 @@
     min-height: 44px;
     padding-inline: 6px;
     cursor: pointer;
+  }
+
+  :where(.mk-auth-entry) :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: 2px;
   }
 
   .mk-auth-entry button:focus-visible,

@@ -3,7 +3,7 @@
    (1) token Forest di :root + Indigo pindah ke .theme-indigo (snapshot);
    (2) kontras putih vs brand/hover >= 4,5:1 di SEMUA 8 tema (terburuk
    Pink 4,60:1); (3) migrasi preferensi tema lama ('' -> theme-indigo,
-   sekali, tidak untuk pengguna baru);    (4) 4 swatch urut, Forest pertama;
+   sekali, tidak untuk pengguna baru); (4) 8 swatch urut, Forest pertama;
    (5) layout desktop: sidebar 240px + konten maks 1440px; (6) bottom nav
    Budget + Lainnya; (7) view Pengaturan sungguhan; (8) B3: flag wizard
    hanya setelah langkah 3; (9) B6: lang dokumen dinamis; (10) role="img"
@@ -228,9 +228,7 @@ test('ux-forest (7): Pengaturan adalah view sungguhan dengan baris yang diharapk
     'installPwaApp', 'openPrimaryWalletPicker']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }
-  assert.doesNotMatch(settingsHtml, /data-action="openOnboardingWizard"/,
-    'panduan awal tidak lagi dapat dijalankan dari Pengaturan');
-  // 4 swatch juga di Pengaturan (bukan hanya sidebar).
+  // 8 swatch juga di Pengaturan (bukan hanya sidebar).
   const swatches = settingsHtml.match(/data-theme-btn/g) || [];
   assert.equal(swatches.length, 4, `Pengaturan harus punya 4 swatch tema, ketemu ${swatches.length}`);
 });
@@ -346,11 +344,6 @@ test('ux-forest (13): elemen Fase 1 + Fase 4 ada dan terhubung', () => {
   // Scan Struk jadi tautan teks kecil (bukan tombol gradien).
   assert.doesNotMatch(formHtml, /id="btnScanReceipt"[^>]*brand-gradient/, 'Scan Struk tidak boleh lagi tombol gradien');
   assert.match(formHtml, /id="btnScanReceipt"[^>]*text-brand/, 'Scan Struk harus tautan teks');
-  // Hide normal sync status and expose only states that need attention.
-  assert.match(uiOfflineJs, /pill\.classList\.add\('hide'\)/, 'pill harus disembunyikan saat tersinkron');
-  assert.match(uiOfflineJs, /pill\.setAttribute\('aria-hidden', 'true'\)/);
-  assert.match(uiOfflineJs, /pill\.removeAttribute\('aria-hidden'\)/, 'status penting harus kembali terbaca');
-  assert.doesNotMatch(uiOfflineJs, /t\('offline\.synced'\)/, 'pill tidak lagi menampilkan status sinkron rutin');
   assert.match(uiOfflineJs, /if \(!offline && pendingCount === 0 && failedCount === 0\) \{\s*pill\.classList\.add\('hide'\)/);
   assert.match(uiOfflineJs, /ph-wifi-slash/);
 });
@@ -382,7 +375,7 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
     'ob.step3_first_tx', 'ob.step3_dashboard',
     'ob.no_wallet_title', 'ob.no_wallet_text', 'ob.create_wallet',
     'quick.help',
-    'dash.investasi', 'dash.vs_prev_cycle', 'dash.hero_expand', 'dash.hero_collapse', 'dash.months_6',
+    'dash.investasi', 'dash.vs_prev_cycle', 'dash.hero_expand', 'dash.hero_collapse',
     'dash.show_all', 'dash.showing_all',
     'insight.title', 'insight.source', 'insight.dismiss',
     'insight.spending_up', 'insight.spending_down', 'insight.income_up', 'insight.income_down',
@@ -390,7 +383,7 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
     'offline.synced',
     'form.type', 'form.advanced', 'form.notes_tags', 'form.nominal_invalid',
     'form.duplicate_title', 'form.duplicate_text', 'form.duplicate_save',
-    'wallet.primary_badge', 'wallet.set_primary', 'wallet.primary_clear_failed', 'wallet.add_title',
+    'wallet.primary_badge', 'wallet.set_primary', 'wallet.add_title',
     'settings.title', 'settings.theme', 'settings.delete'
   ];
   for (const key of keys) {
@@ -399,4 +392,55 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
   }
   // B6: setLang mengatur lang dokumen (kunci 9 mengunci implementasinya).
   assert.match(i18nHtml, /document\.documentElement\.lang = lang/);
+});
+
+test('ux-forest (16): syncThemeColorMeta membaca token --mk-surface-canvas dengan fallback aman', () => {
+  assert.match(uiShellJs, /getPropertyValue\('--mk-surface-canvas'\)/);
+  const metas = [{ attr: '', setAttribute(k, v) { if (k === 'content') this.attr = v; } }];
+  const classes = new Set();
+  const storage = new Map();
+  let canvasToken = '#FFF1F5';
+  const sandbox = {
+    console,
+    document: {
+      documentElement: {
+        classList: {
+          add: (...items) => items.forEach((cls) => classes.add(cls)),
+          remove: (...items) => items.forEach((cls) => classes.delete(cls)),
+          toggle: (cls, force) => {
+            const next = force === undefined ? !classes.has(cls) : Boolean(force);
+            if (next) classes.add(cls);
+            else classes.delete(cls);
+            return next;
+          },
+          contains: (cls) => classes.has(cls)
+        }
+      },
+      querySelectorAll: (sel) => (sel === 'meta[name="theme-color"]' ? metas : []),
+      addEventListener: () => {}
+    },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    getComputedStyle: () => ({ getPropertyValue: (prop) => (prop === '--mk-surface-canvas' ? canvasToken : '') })
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(uiShellJs, sandbox);
+
+  sandbox.setTheme('theme-pink');
+  assert.equal(metas[0].attr, '#FFF1F5');
+
+  canvasToken = '';
+  sandbox.setTheme('');
+  assert.equal(metas[0].attr, '#F5F7F5');
+
+  storage.set('mode', 'dark');
+  canvasToken = '#140F1C';
+  sandbox.setTheme('theme-pixel');
+  assert.equal(metas[0].attr, '#140F1C');
+
+  canvasToken = '';
+  sandbox.setTheme('');
+  assert.equal(metas[0].attr, '#0C1512');
 });

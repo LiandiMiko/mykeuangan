@@ -121,7 +121,6 @@ test('QA-2 tombol set-primary memakai interpolasi ${...} (bukan teks literal)', 
     /' \+ escapeHtmlJS\(t\('wallet\.set_primary'\)\) \+ '/,
     "ui-wallets.js masih berisi teks literal '+ escapeHtmlJS(t('wallet.set_primary')) +'"
   );
-  assert.match(uiWalletsJs, /escapeAttrJS\(t\('wallet\.set_primary'\)\)/);
   assert.match(uiWalletsJs, /aria-pressed="\$\{isPrimary\}" aria-label="\$\{starLabel\}/);
   // Kunci i18n sumbernya ada di kedua bahasa.
   assert.match(i18nHtml, /'wallet\.set_primary': 'Jadikan Utama'/);
@@ -173,14 +172,13 @@ test('QA-2 baris dompet bank non-utama me-render "Jadikan Utama" (bukan kode men
   assert.doesNotMatch(panel.innerHTML, /\+ escapeHtml/, 'tidak boleh ada sisa operator konkatenasi di HTML hasil render');
 });
 
-test('QA-2 dompet utama menampilkan bintang, bukan tombol set-primary', () => {
+test('QA-2 dompet utama menampilkan badge, bukan tombol set-primary', () => {
   const { sandbox, panel } = loadWalletsSandbox([
     { id: 'bca', name: 'BCA (m-banking)', kind: 'bank', openingBalance: 999999499999 },
     { id: 'cash', name: 'Cash', kind: 'cash', openingBalance: 0 }
   ], 'bca');
   sandbox.renderWallets();
-  assert.match(panel.innerHTML, /ph-fill ph-star/, 'dompet utama harus menampilkan ikon bintang');
-  assert.match(panel.innerHTML, /text-amber-400/, 'bintang dompet utama harus berwarna kuning');
+  assert.match(panel.innerHTML, /Dompet Utama/, 'dompet utama harus menampilkan badge');
   assert.doesNotMatch(panel.innerHTML, /Jadikan Utama/, 'dompet utama tidak boleh menampilkan tombol set-primary');
 });
 

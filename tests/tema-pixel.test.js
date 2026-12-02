@@ -1,5 +1,5 @@
 /* tests/tema-pixel.test.js — Tema Pixel (Game Boy) untuk MyKeuGuech.
-   (1) empat tema tersedia dan Pixel sesudah Pink; (2) setTheme()
+   (1) tombol theme-pixel ada di palet sesudah emerald; (2) setTheme()
    menambah class + persist localStorage + aria-pressed benar; (3) pindah
    tema lain me-remove class theme-pixel; (4) file font ada + magic bytes
    wOF2 + ukuran/hash ter-pin; (5) rasio kontras palet >= 4,5:1 (WCAG AA);
@@ -10,7 +10,7 @@
    kontras strip hero + tanpa inline style/script baru.
    (9) LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker halus
    (mati di reduce), boot screen power-on tiap buka (JS ui-shell.js,
-   1,9 dtk, bisa di-skip tanpa menelan input, tanpa inline script), phosphor glow +
+   ≤1,1 dtk, bisa di-skip, tanpa inline script), phosphor glow +
    chromatic aberration khusus judul besar, layar kunci menyala dari
    satu garis (CSS-only, tanpa ubah alur PIN), kontras tepi layar
    di bawah vignette + piksel teks di bawah scanline tetap ≥ 4,5:1.
@@ -90,7 +90,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-pixel'];
+  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -148,7 +148,6 @@ test('tema-pixel (1): tombol Pixel ada di palet, sesudah Blue, swatch kotak', ()
   assert.match(swatch[1], /theme-swatch/);
   assert.doesNotMatch(swatch[1], /rounded-full/);
   assert.doesNotMatch(swatch[1], /bg-(indigo|pink|violet|blue|emerald)-600/);
-  assert.match(stylesHtml, /\.theme-pixel \.brand-mark \{[\s\S]*?background: #9bbc0f !important;/);
   // CSS swatch kotak catur Game Boy ada di styles.html.
   assert.match(stylesHtml, /\[data-theme-btn="theme-pixel"\] \.theme-swatch \{/);
   assert.match(stylesHtml, /background-size: 8px 8px;/);
@@ -166,7 +165,7 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
   assert.equal(store.get('theme'), 'theme-pixel', 'localStorage theme harus theme-pixel');
   assert.equal(byName('theme-pixel').getAttribute('aria-pressed'), 'true');
   assert.equal(byName('theme-pixel').classList.contains('active-theme'), true);
-  for (const name of ['', 'theme-indigo', 'theme-pink']) {
+  for (const name of ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
     assert.equal(byName(name).getAttribute('aria-pressed'), 'false', `tombol ${name || 'default'} harus aria-pressed=false`);
     assert.equal(byName(name).classList.contains('active-theme'), false);
   }
@@ -479,8 +478,8 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   // v3.4 — boot screen: overlay dibuat JS di ui-shell.js (bukan inline
   // script — styles.html tetap 4 tag <script> seperti dikunci tes 8),
   // id mkPxBootOverlay, z-1050 (di atas login z-1000, di bawah Swal
-  // z-1060), animasi menyala dari garis, auto-hapus ≤ 1,9 dtk,
-  // aksi pertama menutupnya tanpa ditelan, hanya bila tema Pixel aktif,
+  // z-1060), animasi menyala dari garis, auto-hapus ≤ 1,1 dtk,
+  // ketukan/tombol menutup lebih cepat, hanya bila tema Pixel aktif,
   // TIDAK dibuat bila prefers-reduced-motion: reduce; dibuat dengan
   // createElement + textContent (tanpa innerHTML — tanpa injeksi).
   assert.match(uiShellJs, /const PX_BOOT_MS = 2100;/);
@@ -493,10 +492,8 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   assert.match(uiShellJs, /start\.textContent = '▶ PRESS START';/);
   assert.match(uiShellJs, /document\.addEventListener\('pointerdown', dismiss, \{ once: true \}\);/);
   assert.match(uiShellJs, /document\.addEventListener\('keydown', dismiss, \{ once: true \}\);/);
-  assert.doesNotMatch(uiShellJs, /ov\.addEventListener\('pointerdown', dismiss/);
-  assert.match(uiShellJs, /setTimeout\(dismiss, PX_BOOT_MS\);/);
-  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?pointer-events: none;/);
-  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \.mk-px-boot-title \{\s*animation: mk-px-boot-title-in 360ms steps\(5, end\) 300ms both;/);
+  assert.match(uiShellJs, /clearTimeout\(bootTimer\)/);
+  assert.match(uiShellJs, /bootTimer = setTimeout\(dismiss, PX_BOOT_MS\);/);
   assert.match(uiShellJs, /ov\.parentNode\) ov\.parentNode\.removeChild\(ov\);/);
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}innerHTML/);
   // Penguatan pekerja 2: boot overlay TANPA inline style (semua gaya
@@ -509,6 +506,7 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   // SEBELUM setTheme pertama — pengguna lama (theme '') tetap Indigo.
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?z-index: 1050;/);
+  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?pointer-events: none;/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?animation: mk-px-crt-on 380ms steps\(6, end\) both;/);
   assert.match(stylesHtml, /@keyframes mk-px-crt-on \{\s*from \{ clip-path: inset\(49\.5% 0 49\.5% 0\); \}\s*to \{ clip-path: inset\(0 0 0 0\); \}/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \.mk-px-boot-title \{[\s\S]*?font-family: 'Press Start 2P'/);

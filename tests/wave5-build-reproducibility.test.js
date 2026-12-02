@@ -44,6 +44,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP_TOP_DIRS = new Set(['.git', 'node_modules', 'dist', 'android', 'supabase']);
 const SOURCE_DATE_EPOCH = '1795000000'; // 2026-11-18T11:06:40.000Z
+const ESBUILD_PKGS = ['esbuild', `@esbuild/${process.platform}-${process.arch}`];
 
 function makeTempRepo(t, { withEsbuild = true } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wave5-build-'));
@@ -58,7 +59,7 @@ function makeTempRepo(t, { withEsbuild = true } = {}) {
   });
   if (withEsbuild) {
     // esbuild + binari platformnya saja (bukan seluruh node_modules).
-    for (const pkg of ['esbuild', '@esbuild/linux-x64']) {
+    for (const pkg of ESBUILD_PKGS) {
       const src = path.join(REPO_ROOT, 'node_modules', pkg);
       assert.ok(fs.existsSync(src), `node_modules/${pkg} harus ada di repo (jalankan npm install)`);
       fs.cpSync(src, path.join(dir, 'node_modules', pkg), { recursive: true });
@@ -206,7 +207,7 @@ test('5.2d minifikasi: dist/app/*.js lebih kecil, sintaks valid, global utuh, co
   const plainHtml = fs.readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8');
 
   // Build DENGAN esbuild (minifikasi).
-  for (const pkg of ['esbuild', '@esbuild/linux-x64']) {
+  for (const pkg of ESBUILD_PKGS) {
     fs.cpSync(path.join(REPO_ROOT, 'node_modules', pkg), path.join(dir, 'node_modules', pkg), { recursive: true });
   }
   const mini = runBuild(dir, { SOURCE_DATE_EPOCH });
