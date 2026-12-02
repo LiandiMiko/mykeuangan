@@ -694,6 +694,7 @@
     try { queue=activeQueue(readJournal(queueOwner())); }
     catch (_) {
       pill.classList.remove('hide');
+      pill.removeAttribute('aria-hidden');
       pill.textContent='Antrean perlu pemulihan';
       pill.title='Data tetap disimpan; jangan hapus storage browser.';
       return;
@@ -701,24 +702,16 @@
     const pendingCount = queue.filter((x) => !x.failed).length;
     const failedCount = queue.filter((x) => x.failed).length;
     const offline = !navigator.onLine;
-    // Sprint 1 UX (v3.20.34) Fase 1 — pill TIDAK lagi hilang saat
-    // tersinkron penuh: tampilkan "✓ Tersinkron" persisten (nada
-    // sukses) supaya pengguna selalu tahu status sinkronisasi.
-    // Dulu: hide() bila online + 0 pending + 0 failed.
+    // Keep the header clear when there is nothing the user needs to act on.
     if (!offline && pendingCount === 0 && failedCount === 0) {
-      pill.classList.remove('hide');
+      pill.classList.add('hide');
+      pill.setAttribute('aria-hidden', 'true');
       pill.textContent = '';
-      const icon = document.createElement('i');
-      icon.className = 'ph-bold ph-check-circle text-sm';
-      icon.setAttribute('aria-hidden', 'true');
-      const txt = document.createElement('span');
-      txt.textContent = t('offline.synced');
-      pill.className = 'inline-flex items-center gap-1 h-11 px-2.5 rounded-xl border text-xs font-bold transition-colors shrink-0 border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300';
-      pill.title = t('offline.synced');
-      pill.append(icon, txt);
+      pill.title = '';
       return;
     }
     pill.classList.remove('hide');
+    pill.removeAttribute('aria-hidden');
     pill.textContent = '';
     const icon = document.createElement('i');
     icon.className = offline

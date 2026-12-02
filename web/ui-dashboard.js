@@ -414,7 +414,8 @@
     let monthIn = 0;
     let monthOut = 0;
     txs.forEach((tx) => {
-      if (tx.kategori.startsWith('Utang') || tx.kategori.startsWith('Piutang')) return;
+      const kategori = String(tx.kategori || '');
+      if (kategori.startsWith('Utang') || kategori.startsWith('Piutang')) return;
       if (tx.tipe === 'Pemasukan') monthIn += tx.nominal;
       else monthOut += tx.nominal;
     });
@@ -467,14 +468,20 @@
     const listOut = document.getElementById('listViewOut');
     const hLimit = historiLimitFor(period);
     if (listIn) {
-      const inData = txs.filter((tx) => tx.tipe === 'Pemasukan' && !tx.kategori.startsWith('Utang') && !tx.kategori.startsWith('Piutang'));
+      const inData = txs.filter((tx) => {
+        const kategori = String(tx.kategori || '');
+        return tx.tipe === 'Pemasukan' && !kategori.startsWith('Utang') && !kategori.startsWith('Piutang');
+      });
       const shown = inData.slice(0, hLimit);
       renderHtml(listIn, shown.map((tx) => buildDashTxItemHtml(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') ||
         buildEmptyTxPlaceholder('Pemasukan'));
       if (inData.length > shown.length) listIn.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(inData.length));
     }
     if (listOut) {
-      const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !tx.kategori.startsWith('Utang') && !tx.kategori.startsWith('Piutang'));
+      const outData = txs.filter((tx) => {
+        const kategori = String(tx.kategori || '');
+        return tx.tipe === 'Pengeluaran' && !kategori.startsWith('Utang') && !kategori.startsWith('Piutang');
+      });
       const shown = outData.slice(0, hLimit);
       renderHtml(listOut, shown.map((tx) => buildDashTxItemHtml(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
         buildEmptyTxPlaceholder('Pengeluaran'));
@@ -489,6 +496,7 @@
     try { renderMoneyInsights(monthIn, monthOut, prevIn, prevOut, totals); } catch (e) { console.error('renderMoneyInsights err:', e); }
     try { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); } catch (e) { console.error('renderDashTrendSparkline err:', e); }
     try { if (typeof renderStartHereCard === 'function') renderStartHereCard(); } catch (e) { console.error('renderStartHereCard err:', e); }
+    try { if (typeof renderNetWorthChart === 'function') renderNetWorthChart(); } catch (e) { console.error('renderNetWorthChart err:', e); }
 
     renderAssets();
     renderFinancialGoals();

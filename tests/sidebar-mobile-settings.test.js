@@ -67,11 +67,14 @@ test('sidebar-mobile (3): Install PWA di sidebar hanya desktop; JS tetap mengend
 });
 
 test('sidebar-mobile (4): halaman Pengaturan tetap lengkap — satu-satunya tempat pengaturan di HP', () => {
-  // Bahasa 2 tombol + Tema 8 swatch + Gajian + Telegram + PWA.
+  // Bahasa 2 tombol + Tema 4 swatch + Gajian + Telegram + PWA.
   const langBtns = settingsHtml.match(/<button[^>]*data-lang-btn[^>]*>/g) || [];
   assert.equal(langBtns.length, 2, `Pengaturan harus punya 2 tombol bahasa, ketemu ${langBtns.length}`);
   const themeBtns = settingsHtml.match(/<button[^>]*data-theme-btn[^>]*>/g) || [];
-  assert.equal(themeBtns.length, 8, `Pengaturan harus punya 8 swatch tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 4, `Pengaturan harus punya 4 swatch tema, ketemu ${themeBtns.length}`);
+  assert.doesNotMatch(settingsHtml, /data-theme-btn="theme-mission"/);
+  assert.doesNotMatch(settingsHtml, /data-action="openOnboardingWizard"/,
+    'panduan awal hanya tersedia di dashboard');
   for (const marker of ['settingPayrollDay', 'openTelegramPairingModal', 'installPwaApp']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }

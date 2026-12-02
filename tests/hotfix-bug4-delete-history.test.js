@@ -208,7 +208,7 @@ test('§3 FK ke auth.users: semua definisi di repo adalah CASCADE atau SET NULL 
   // NULL) — tidak memblokir karena SET NULL, bukan NO ACTION.
   const setNull = found.filter((f) => f.action.startsWith('on delete set null'));
   assert.deepEqual(
-    setNull.map((f) => f.file),
+    setNull.map((f) => f.file.replace(/\\/g, '/')),
     ['supabase/migrations/20261125120000_admin_audit_and_telegram_unlink.sql'],
     'SET NULL ke auth.users yang terlihat di repo harus tepat 1 (admin_audit_logs.actor_user_id)',
   );

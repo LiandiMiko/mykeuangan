@@ -121,7 +121,7 @@ test('ub-3-lock item 3 DITOLAK: blok gaya tema tetap inline di dist/index.html (
   // SEMUA varian yang dicoba (+92 s.d. +708 ms LCP). Sampai ada pendekatan
   // baru yang TERUKUR tidak memburuk, style tetap inline di sini.
   const dir = buildTempRepo(t);
-  const html = fs.readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8');
+  const html = fs.readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8').replace(/\r\n/g, '\n');
   const realStyle = html.match(/\n<style>\n([\s\S]*?)\n<\/style>/);
   assert.ok(realStyle, 'dist/index.html harus memuat blok <style> tema inline');
   assert.ok(realStyle[1].length > 10000, `isi blok <style> terlalu kecil (${realStyle[1].length} byte) — tema hilang?`);

@@ -197,6 +197,7 @@
   }
 
   async function finishLogin(session) {
+    const wasDataReady = window.isDataReady === true;
     window.__mkAuthUserId = '';
     const user = session && session.user;
     if (!user || !user.id) {
@@ -279,6 +280,7 @@
     // sendiri (best-effort, fire-and-forget — jangan tahan resolveReady).
     try { touchOwnActivity(); } catch (_) { /* abaikan */ }
     resolveReady();
+    if (wasDataReady) location.reload();
   }
 
   let activeCheckPromise = null;

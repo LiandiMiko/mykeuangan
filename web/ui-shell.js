@@ -119,7 +119,7 @@
   }
 
   function setTheme(t) {
-    const theme = t || '';
+    const theme = ['', 'theme-indigo', 'theme-pink', 'theme-pixel'].includes(t) ? t : '';
     const rootCls = document.documentElement.classList;
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
@@ -136,6 +136,7 @@
 
     if (root.isDataReady) {
       try { renderPortfolioChart(); } catch (_) { /* ignore */ }
+      try { renderNetWorthChart(); } catch (e) { console.error('renderNetWorthChart err:', e); }
     }
   }
 
@@ -384,18 +385,9 @@
     }
   }
 
-  /* Tema Pixel v3 — CRT TOTAL: boot screen power-on tiap buka
-    aplikasi. Hanya bila tema Pixel aktif dan pengguna tidak meminta
-    reduced motion (bila reduce, tidak ada overlay sama sekali — tanpa
-    kedip, tanpa ketukan ekstra). Overlay dekoratif (aria-hidden,
-    dibuat dengan createElement — tanpa inline script/style, tanpa
-    mengubah DOM yang ada): judul MYKEUGUECH + "▶ PRESS START", lalu
-    menghapus dirinya sendiri sesudah ≤ 1,1 detik. Ketukan di overlay
-    atau tombol apa pun menutupnya lebih cepat. Tidak menambah ketukan
-    login: overlay berada di bawah Swal (z-1060) dan sesudah hilang
-    tombol login tetap 1 ketukan seperti biasa; bila prompt PIN sudah
-    muncul lebih dulu, prompt itu tetap di atas boot (z-1060). */
-  const PX_BOOT_MS = 1100;
+  /* Pixel power-on sequence sits above the app without blocking the
+     user's first pointer or keyboard action. SweetAlert remains above it. */
+  const PX_BOOT_MS = 1900;
   function showPixelBootScreen() {
     if (typeof document === 'undefined' || !document.body) return;
     if (!document.documentElement.classList.contains('theme-pixel')) return;
@@ -413,14 +405,18 @@
     ov.appendChild(title);
     ov.appendChild(start);
     let done = false;
+    let bootTimer = null;
     const dismiss = () => {
       if (done) return;
       done = true;
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', dismiss);
+      if (bootTimer !== null) clearTimeout(bootTimer);
       if (ov.parentNode) ov.parentNode.removeChild(ov);
     };
-    ov.addEventListener('pointerdown', dismiss);
+    document.addEventListener('pointerdown', dismiss, { once: true });
     document.addEventListener('keydown', dismiss, { once: true });
-    setTimeout(dismiss, PX_BOOT_MS);
+    bootTimer = setTimeout(dismiss, PX_BOOT_MS);
     document.body.appendChild(ov);
   }
 

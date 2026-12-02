@@ -33,11 +33,11 @@ test('wave v3.20 preserves native Android classes across setTheme() and fixes na
   sandbox.window = sandbox;
   vm.runInNewContext(uiShellJs, sandbox);
 
-  sandbox.setTheme('theme-emerald');
+  sandbox.setTheme('theme-pixel');
   assert.equal(classSet.has('mk-native-app'), true);
   assert.equal(classSet.has('mk-platform-android'), true);
   assert.equal(classSet.has('dark'), true);
-  assert.equal(classSet.has('theme-emerald'), true);
+  assert.equal(classSet.has('theme-pixel'), true);
   assert.equal(classSet.has('theme-pink'), false);
 
   const proHooksJs = fs.readFileSync('web/ui-pro-hooks.js', 'utf8');
@@ -132,7 +132,7 @@ test('wave v3.20 wires native plugins, expanded offline mutations, onboarding, a
   const adminJs = fs.readFileSync('web/ui-admin.js', 'utf8');
   const buildMjs = fs.readFileSync('build.mjs', 'utf8');
 
-  assert.equal(pkg.version, '3.20.39');
+  assert.equal(pkg.version, '3.20.40');
   assert.ok(pkg.dependencies['@capacitor/camera'] && pkg.dependencies['@capacitor/haptics'] && pkg.dependencies['@capacitor/local-notifications']);
   assert.ok(pkg.scripts['cap:keystore'] && fs.existsSync('scripts/setup-android-keystore.mjs'));
 

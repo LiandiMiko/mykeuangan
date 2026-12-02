@@ -1,7 +1,6 @@
 /* tests/tema-mission.test.js — Tema Mission Control untuk MyKeuGuech.
-   (1) tombol theme-mission ada di palet, ke-7 sesudah Pixel, swatch
-   kotak radar; (2) setTheme() menambah class + persist localStorage +
-   aria-pressed benar; (3) 13 kunci i18n baru ID+EN (nilai ter-pin);
+   (1) Mission tidak lagi tersedia di palet; (2) preferensi Mission lama
+   dinormalisasi ke Forest; (3) 13 kunci i18n ID+EN (nilai ter-pin);
    (4) file font ada + magic bytes wOF2 + ukuran/hash ter-pin + SRI
    jangkar + wiring fetch-vendors/build; (5) rasio kontras palet
    >= 4,5:1 (WCAG AA) — 91 pasangan spec ter-pin (toleransi 0,05),
@@ -26,7 +25,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const stylesHtml = fs.readFileSync('src/styles.html', 'utf8');
+const stylesHtml = fs.readFileSync('src/styles.html', 'utf8').replace(/\r\n/g, '\n');
 const indexHtml = fs.readFileSync('src/Index.html', 'utf8');
 const uiShellJs = fs.readFileSync('web/ui-shell.js', 'utf8');
 const buildMjs = fs.readFileSync('build.mjs', 'utf8');
@@ -105,7 +104,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
+  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-pixel'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -156,51 +155,36 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-test('tema-mission (1): tombol Mission ada di palet, ke-8 sesudah Pixel, swatch kotak radar', () => {
+test('tema-mission (1): Mission dihapus dari palet dan hanya empat tema tersisa', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
-  const missionBtn = themeBtns[7];
-  assert.match(missionBtn, /data-action="setTheme"/);
-  assert.match(missionBtn, /data-args='\["theme-mission"\]'/);
-  assert.match(missionBtn, /aria-label="Tema warna Mission Control"/);
-  assert.match(missionBtn, /title="Mission Control"/);
-  assert.match(missionBtn, /aria-pressed="false"/);
-  // Label/tipe lewat kamus (di-rewrite applier i18n saat ganti bahasa).
-  assert.match(missionBtn, /data-i18n-aria-label="theme\.mission_label"/);
-  assert.match(missionBtn, /data-i18n-title="theme\.mission_title"/);
+  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-pixel']);
+  assert.doesNotMatch(indexHtml, /data-theme-btn="theme-mission"/);
   // Swatch Mission: KOTAK (bukan rounded-full) navy + radar — titik
   // cyan + cincin radar di atas navy; ::after = sapuan radar.
   assert.match(stylesHtml, /\[data-theme-btn="theme-mission"\] \.theme-swatch \{\s*position: relative;\s*border-radius: 0;\s*border: 2px solid #22D3EE;\s*background-color: #050B14;/);
   assert.match(stylesHtml, /\[data-theme-btn="theme-mission"\] \.theme-swatch::after \{\s*content: "";\s*position: absolute;\s*inset: 0;\s*background: conic-gradient\(from 0deg, rgba\(34, 211, 238, 0\.55\) 0deg, transparent 90deg\);/);
 });
 
-test('tema-mission (2): setTheme() menambah theme-mission + persist + aria-pressed; pindah tema me-remove', () => {
+test('tema-mission (2): preferensi Mission lama dinormalisasi ke Forest', () => {
   assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
   sandbox.setTheme('theme-mission');
-  assert.equal(classSet.has('theme-mission'), true, 'class theme-mission harus ada di documentElement');
-  assert.equal(store.get('theme'), 'theme-mission', 'localStorage theme harus theme-mission');
-  assert.equal(byName('theme-mission').getAttribute('aria-pressed'), 'true');
-  assert.equal(byName('theme-mission').classList.contains('active-theme'), true);
-  // Tema lain tidak ikut aktif.
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel']) {
-    assert.equal(classSet.has(name), false, `class ${name} tidak boleh ikut aktif`);
+  assert.equal(classSet.has('theme-mission'), false, 'tema yang dihapus tidak boleh aktif');
+  assert.equal(store.get('theme'), '', 'tema lama harus tersimpan sebagai Forest');
+  assert.equal(byName('').getAttribute('aria-pressed'), 'true');
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-pixel']) {
+    assert.equal(classSet.has(name), false);
     assert.equal(byName(name).getAttribute('aria-pressed'), 'false');
   }
-  // Pindah ke tema lain: theme-mission hilang, aria-pressed kembali false.
   sandbox.setTheme('theme-pixel');
-  assert.equal(classSet.has('theme-mission'), false, 'class theme-mission harus hilang setelah pindah tema');
-  assert.equal(byName('theme-mission').getAttribute('aria-pressed'), 'false');
-  assert.equal(byName('theme-mission').classList.contains('active-theme'), false);
   assert.equal(classSet.has('theme-pixel'), true);
-  // Kembali ke default: tidak ada class tema yang tersisa.
   sandbox.setTheme('');
-  assert.equal(classSet.has('theme-mission'), false);
   assert.equal(classSet.has('theme-pixel'), false);
+  assert.equal(byName('').getAttribute('aria-pressed'), 'true');
 });
 
 test('tema-mission (3): 13 kunci i18n baru ada ID+EN dengan nilai ter-pin', () => {

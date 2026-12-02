@@ -60,9 +60,9 @@ test('A1/1 lebar pemilih bulan dijamin CSS eksplisit (bukan hanya Tailwind)', ()
   assert.match(styles, /@media \(min-width: 400px\) \{\s*\.mk-month-picker \{\s*width: 148px;\s*\}\s*\}/);
   assert.match(styles, /@media \(min-width: 640px\) \{\s*\.mk-month-picker \{\s*width: 176px;\s*\}\s*\}/);
   assert.match(indexHtml, /class="relative mk-month-picker w-\[120px\] min-\[400px\]:w-\[148px\] sm:w-44"/);
-  // Efek samping akar yang sama: angka net worth 28px di 400–639px.
-  assert.match(styles, /#dash-total-aset\.mk-hero-value\s*\{\s*font-size: 1\.5rem;\s*\}/);
-  assert.match(styles, /@media \(min-width: 400px\) \{\s*#dash-total-aset\.mk-hero-value \{\s*font-size: 1\.75rem;\s*\}\s*\}/);
+  // Nominal net worth diperbesar sedikit agar lebih mudah dibaca.
+  assert.match(styles, /#dash-total-aset\.mk-hero-value\s*\{\s*font-size: 1\.625rem;\s*\}/);
+  assert.match(styles, /@media \(min-width: 400px\) \{\s*#dash-total-aset\.mk-hero-value \{\s*font-size: 1\.875rem;\s*\}\s*\}/);
   assert.match(dashHtml, /id="dash-total-aset"[^>]*mk-hero-value|mk-hero-value[^>]*id="dash-total-aset"/);
 });
 

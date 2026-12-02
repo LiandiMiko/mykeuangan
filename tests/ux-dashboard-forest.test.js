@@ -3,7 +3,7 @@
    (1) token Forest di :root + Indigo pindah ke .theme-indigo (snapshot);
    (2) kontras putih vs brand/hover >= 4,5:1 di SEMUA 8 tema (terburuk
    Pink 4,60:1); (3) migrasi preferensi tema lama ('' -> theme-indigo,
-   sekali, tidak untuk pengguna baru); (4) 8 swatch urut, Forest pertama;
+   sekali, tidak untuk pengguna baru);    (4) 4 swatch urut, Forest pertama;
    (5) layout desktop: sidebar 240px + konten maks 1440px; (6) bottom nav
    Budget + Lainnya; (7) view Pengaturan sungguhan; (8) B3: flag wizard
    hanya setelah langkah 3; (9) B6: lang dokumen dinamis; (10) role="img"
@@ -177,12 +177,12 @@ test('ux-forest (3): migrasi preferensi tema lama — sekali, hanya untuk penggu
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
-test('ux-forest (4): 8 swatch tema urut — Forest pertama, Indigo kedua', () => {
+test('ux-forest (4): 4 tema urut — Forest pertama, Indigo kedua', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 8, `harus ada 8 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']);
+  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-pixel']);
   // Forest: swatch inline #176B4D (bukan class Tailwind) — gayanya ada
   // di <span> dalam tombol, jadi periksa elemen tombol utuh.
   const forestBtn = indexHtml.match(/<button[^>]*data-theme-btn=""[^>]*>([\s\S]*?)<\/button>/);
@@ -224,13 +224,15 @@ test('ux-forest (7): Pengaturan adalah view sungguhan dengan baris yang diharapk
   assert.match(indexHtml, /include\('settings'\)/, 'Index.html harus include settings');
   assert.match(indexHtml, /data-action="switchView" data-args='\["settings"\]'/, 'sidebar harus punya entri Pengaturan');
   for (const marker of ['settingsPrimaryWalletName', 'openPrimaryWalletPicker', 'openAccountSettingsModal',
-    'settingPayrollDay', 'openTelegramPairingModal', 'openOnboardingWizard', 'deleteOwnAccountFlow',
+    'settingPayrollDay', 'openTelegramPairingModal', 'deleteOwnAccountFlow',
     'installPwaApp', 'openPrimaryWalletPicker']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }
-  // 8 swatch juga di Pengaturan (bukan hanya sidebar).
+  assert.doesNotMatch(settingsHtml, /data-action="openOnboardingWizard"/,
+    'panduan awal tidak lagi dapat dijalankan dari Pengaturan');
+  // 4 swatch juga di Pengaturan (bukan hanya sidebar).
   const swatches = settingsHtml.match(/data-theme-btn/g) || [];
-  assert.equal(swatches.length, 8, `Pengaturan harus punya 8 swatch tema, ketemu ${swatches.length}`);
+  assert.equal(swatches.length, 4, `Pengaturan harus punya 4 swatch tema, ketemu ${swatches.length}`);
 });
 
 test('ux-forest (8): B3 — flag wizard HANYA ditulis setelah langkah 3 selesai', () => {
@@ -344,10 +346,11 @@ test('ux-forest (13): elemen Fase 1 + Fase 4 ada dan terhubung', () => {
   // Scan Struk jadi tautan teks kecil (bukan tombol gradien).
   assert.doesNotMatch(formHtml, /id="btnScanReceipt"[^>]*brand-gradient/, 'Scan Struk tidak boleh lagi tombol gradien');
   assert.match(formHtml, /id="btnScanReceipt"[^>]*text-brand/, 'Scan Struk harus tautan teks');
-  // Offline pill: "Tersinkron" persisten, tidak lagi hide().
-  assert.match(uiOfflineJs, /t\('offline\.synced'\)/, 'pill harus menampilkan Tersinkron');
-  assert.match(uiOfflineJs, /ph-check-circle/, 'pill tersinkron memakai ikon check-circle');
-  assert.doesNotMatch(uiOfflineJs, /pill\.classList\.add\('hide'\)/, 'pill tidak boleh lagi di-hide saat tersinkron');
+  // Hide normal sync status and expose only states that need attention.
+  assert.match(uiOfflineJs, /pill\.classList\.add\('hide'\)/, 'pill harus disembunyikan saat tersinkron');
+  assert.match(uiOfflineJs, /pill\.setAttribute\('aria-hidden', 'true'\)/);
+  assert.match(uiOfflineJs, /pill\.removeAttribute\('aria-hidden'\)/, 'status penting harus kembali terbaca');
+  assert.doesNotMatch(uiOfflineJs, /t\('offline\.synced'\)/, 'pill tidak lagi menampilkan status sinkron rutin');
 });
 
 test('ux-forest (14): Plus Jakarta Sans self-host (bukan hotlink)', () => {
@@ -377,7 +380,7 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
     'ob.step3_first_tx', 'ob.step3_dashboard',
     'ob.no_wallet_title', 'ob.no_wallet_text', 'ob.create_wallet',
     'quick.help',
-    'dash.investasi', 'dash.vs_prev_cycle', 'dash.hero_expand', 'dash.hero_collapse',
+    'dash.investasi', 'dash.vs_prev_cycle', 'dash.hero_expand', 'dash.hero_collapse', 'dash.months_6',
     'dash.show_all', 'dash.showing_all',
     'insight.title', 'insight.source', 'insight.dismiss',
     'insight.spending_up', 'insight.spending_down', 'insight.income_up', 'insight.income_down',
@@ -385,7 +388,7 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
     'offline.synced',
     'form.type', 'form.advanced', 'form.notes_tags', 'form.nominal_invalid',
     'form.duplicate_title', 'form.duplicate_text', 'form.duplicate_save',
-    'wallet.primary_badge', 'wallet.set_primary', 'wallet.add_title',
+    'wallet.primary_badge', 'wallet.set_primary', 'wallet.primary_clear_failed', 'wallet.add_title',
     'settings.title', 'settings.theme', 'settings.delete'
   ];
   for (const key of keys) {

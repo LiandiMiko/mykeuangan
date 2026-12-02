@@ -1,13 +1,13 @@
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.39** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.40** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.39-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.40-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -40,12 +40,13 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 
 | Kategori | Fitur |
 |---|---|
-| **Keuangan** | Transaksi + Scan Struk AI, header mobile satu baris, kalender interaktif, pencarian/filter dompet/paginasi laporan, impor CSV & e-statement bank, ekspor CSV/Excel/PDF, kelola kategori & dompet, transaksi rutin, jatuh tempo utang/piutang |
+| **Keuangan** | Transaksi + Scan Struk AI, header mobile satu baris, kalender interaktif, grafik net worth enam bulan, pencarian/filter dompet/paginasi laporan, impor CSV & e-statement bank, ekspor CSV/Excel/PDF, kelola kategori & dompet, transaksi rutin, jatuh tempo utang/piutang |
 | **Target** | Target tabungan dengan kalkulator rekomendasi setoran bulanan otomatis, alokasi langsung dari dompet, nominal terkumpul, tenggat opsional |
 | **Aset** | Portofolio Crypto, Emas (gram), Valas USD, Saham/Reksa Dana dengan auto refresh harga, beli/top-up dari dompet, dan cairkan/jual ke dompet |
 | **Multi-User** | Registrasi mandiri (min. 8 karakter), Google Sign-In OAuth, login/register dark mode, lupa password via email, hapus akun mandiri |
 | **Admin Panel** | Statistik global platform, cari & filter user, suspend/aktifkan akun, atur password, putus Telegram, hapus akun user & log audit |
 | **PWA & Android** | Web PWA offline + antrean mutasi penuh + backup AES-GCM; Capacitor 8 (API 36), Camera OCR, Haptics, Local Notifications, Pull-to-Refresh, Biometrik & popup update |
+| **Tampilan** | Tema Forest, Indigo, Pink, dan Pixel; marka Pixel khusus; status sinkron normal disembunyikan; penanda bintang untuk dompet utama |
 | **Telegram** | Notifikasi, query saldo, dan baca foto struk + voice note AI via Gemini 4 Hydrogen (Interactions API); pairing via OTP mandiri + tombol salin perintah |
 | **AI** | Analisis arus keuangan mendalam, Scan Struk Vision, & Tanya Jawab / Simulasi Keuangan on-demand dengan Google Gemini 4 Hydrogen |
 | **Keamanan** | XSS sanitization, RLS Supabase, constant-time secret verification, purge cache saat logout |
@@ -60,7 +61,7 @@ mykeuangan/
 │   ├── Index.html          # App shell: layout, nav, modals
 │   ├── admin.html          # Admin panel UI (di-include ke Index)
 │   ├── updates.html        # Halaman Riwayat Pembaruan publik (di-include ke Index)
-│   ├── dashboard.html      # View: ringkasan utama (Arus Kas, Dompet, Utang/Piutang, Kalender)
+│   ├── dashboard.html      # View: ringkasan, net worth enam bulan, Arus Kas, Dompet, Utang/Piutang, Kalender
 │   ├── aset.html           # View: Tabungan & Investasi (aset, grafik 30 hari & riwayat transfer)
 │   ├── histori.html        # View: histori transaksi pemasukan & pengeluaran per siklus
 │   ├── ai.html             # View: analisis arus keuangan AI Gemini (on-demand)
@@ -85,7 +86,7 @@ mykeuangan/
 │   ├── finance-pro.js       # Quick-Add parser, #tag, auto-kategori, rekap tahunan & simulator
 │   ├── transaction-import.js# Parser dan validasi impor CSV
 │   ├── supabase-*.js        # Core, Auth UI (i18n), Records, Planning, Portfolio, Admin & callServer
-│   ├── ui-*.js              # 15 modul UI inti hasil modularisasi script.html
+│   ├── ui-*.js              # Modul UI inti, termasuk dashboard, tema, dan dompet
 │   ├── ui-feat-*.js         # 13 modul fitur PWA/offline/native-ux/onboarding/backup hasil modularisasi
 │   ├── ui-pro-*.js          # 5 modul pro hasil modularisasi features-v35 (quick, palette, reports, insights, hooks)
 │   └── icons/               # PWA icons (192px, 512px, maskable)
@@ -699,14 +700,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.39-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.40-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.39-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.39-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.39-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.40-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.40-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.40-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -744,6 +745,13 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 2 Desember 2026: Update v3.20.40: Dashboard, Tema & Login Ulang
+- **Dashboard**: grafik kekayaan bersih enam bulan kalender kini berada di bawah nominal net worth, nominal utama sedikit diperbesar, dan kategori transaksi kosong tidak lagi menghentikan render.
+- **Tema dan header mobile**: pilihan tema tinggal Forest, Indigo, Pink, dan Pixel. Mission Control dihapus dari pilihan, logo Pixel memakai gaya khusus, dan status sinkron normal tidak lagi memakai ruang header.
+- **Dompet dan login**: aksi dompet utama memakai bintang di samping nama. Bila dompet berhasil dihapus tetapi pengaturan dompet utama gagal diperbarui, aplikasi memberi peringatan terpisah. Login ulang saat aplikasi sudah berjalan memuat data dengan identitas terbaru.
+- **Pengaturan**: panduan awal di Pengaturan dihapus karena sudah tersedia di dashboard. Animasi pembuka Pixel berlangsung 1,9 detik dan tidak menelan input pertama.
+- **Batas verifikasi**: penghapusan dompet di Supabase, sesi akun nyata, tampilan perangkat fisik, dan seluruh permukaan keamanan belum diverifikasi langsung. Catatan temuan serta hasil cek ada di [audit-064](./anti-slop/audit-064-dashboard-theme-login-2026-12-02.md).
 
 ### 1 Desember 2026: Update v3.20.39 (Keamanan, Integritas Keuangan & Pemulihan Offline)
 - **Rilis konsolidasi PR #44–#53**: delapan migration database (Step 37–44) sudah tercatat di production; tidak diterapkan ulang. Pemetaan versi remote dan pembuktian SQL identik ada di [audit-063](./anti-slop/audit-063-release-reconciliation-2026-12-01.md).

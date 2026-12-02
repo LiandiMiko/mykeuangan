@@ -161,8 +161,8 @@ function collectNumbers(node, key, out = []) {
   return out;
 }
 
-test('pixel-8bit (0): versi 3.20.39 ter-pin (satu sumber package.json)', () => {
-  assert.equal(pkg.version, '3.20.39');
+test('pixel-8bit (0): versi 3.20.40 ter-pin (satu sumber package.json)', () => {
+  assert.equal(pkg.version, '3.20.40');
 });
 
 test('pixel-8bit (1): helper diekspor + isPixelTheme hanya true bila class theme-pixel ada', () => {
@@ -532,6 +532,7 @@ test('pixel-8bit (16): rasio/dana darurat BUKAN grafik — tidak diubah', () => 
    config normal bila Pixel nonaktif. */
 function loadRenderSandbox({ pixel = true, dark = false } = {}) {
   const captured = [];
+  const netWorthParams = [];
   class ChartStub {
     constructor(_ctx, cfg) { captured.push(cfg); }
     destroy() {}
@@ -568,7 +569,10 @@ function loadRenderSandbox({ pixel = true, dark = false } = {}) {
       ] }),
       monthlyCashflowSeries: () => series6,
       monthlyTrend: () => series6.map(() => ({ budgetTotal: 800 })),
-      computeNetWorthSeries: () => series6.map((s, i) => ({ period: s.period, estimatedNetWorth: 100 + i * 10 }))
+      computeNetWorthSeries: (...args) => {
+        netWorthParams.push(args);
+        return series6.map((s, i) => ({ period: s.period, estimatedNetWorth: 100 + i * 10 }));
+      }
     },
     getMonthShort: (m) => ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'][m],
     formatRupiah: (n) => 'Rp' + n,
@@ -585,7 +589,7 @@ function loadRenderSandbox({ pixel = true, dark = false } = {}) {
   sandbox.document.getElementById = (id) => els[id] || null;
   vm.runInNewContext(chartsJs, sandbox);
   vm.runInNewContext(assetsJs, sandbox);
-  return { sandbox, captured };
+  return { sandbox, captured, netWorthParams };
 }
 
 test('pixel-8bit (17): render nyata → Chart menerima config 8-bit (Pixel) / normal (tema lain)', async () => {
@@ -597,6 +601,7 @@ test('pixel-8bit (17): render nyata → Chart menerima config 8-bit (Pixel) / no
   await new Promise((r) => setImmediate(r));
   await new Promise((r) => setImmediate(r));
   assert.equal(px.captured.length, 5, 'harus ada 5 grafik: donat, bar, net worth, sparkline, portfolio');
+  assert.deepEqual(px.netWorthParams[0].slice(1), ['2026-06', 1, 6], 'net worth memakai 6 bulan kalender');
   const [donut, bar, netWorth, spark, portfolio] = px.captured;
   assert.equal(donut.type, 'doughnut');
   assert.deepEqual(plain(donut.data.datasets[0].backgroundColor), ['#0f380f', '#306230']);

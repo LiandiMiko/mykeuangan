@@ -102,27 +102,27 @@
     const idAttr = escapeAttrJS(w.id);
     return `
       <div class="px-3.5 py-2.5 sm:px-4 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex items-center justify-between gap-2">
-        <button type="button" data-wallet-detail="${idAttr}" ${mkActionAttrs('openWalletDetailModal', [w.id])}
-                aria-label="Lihat rincian dompet ${safeName}"
-                class="flex-1 min-w-0 min-h-11 py-1 px-1 rounded-xl flex items-center justify-between gap-3 text-left">
-          <span class="flex items-center gap-3 min-w-0">
+        <span class="flex-1 min-w-0 flex items-center gap-1">
+          <button type="button" data-wallet-detail="${idAttr}" ${mkActionAttrs('openWalletDetailModal', [w.id])}
+                  aria-label="Lihat rincian dompet ${safeName}"
+                  class="flex-1 min-w-0 min-h-11 py-1 px-1 rounded-xl flex items-center gap-3 text-left">
             <span class="w-10 h-10 rounded-2xl ${iconBoxClass} flex items-center justify-center shrink-0">
               <i class="ph ph-${isCash ? 'money' : isEwallet ? 'device-mobile' : 'bank'} text-xl" aria-hidden="true"></i>
             </span>
             <span class="min-w-0">
               <span class="block text-slate-800 dark:text-white text-sm font-bold truncate" title="${safeName}">${safeName}</span>
-              <span class="mt-0.5 flex items-center gap-1.5 min-w-0">
-                <span class="text-xs text-slate-500 dark:text-slate-400 truncate">${walletKindLabel(w.kind)}</span>
-                ${isPrimary ? '<span class="shrink-0 px-1.5 py-px rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-black uppercase tracking-wide">' + escapeHtmlJS(t('wallet.primary_badge')) + '</span>' : ''}
-              </span>
+              <span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400 truncate">${walletKindLabel(w.kind)}</span>
+              <span class="block text-sm sm:text-base font-extrabold tabular-nums truncate ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
             </span>
-          </span>
-          <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
-        </button>
-        ${isBank && !isPrimary ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])} aria-label="Jadikan ${safeName} dompet utama" title="Jadikan dompet utama (acuan Cashflow Runway)"
-          class="min-h-11 px-2.5 rounded-full border border-brand/30 bg-brand/5 text-brand dark:text-brand-ink text-xs font-bold whitespace-nowrap shrink-0 transition-colors hover:bg-brand/10">
-          <i class="ph ph-star" aria-hidden="true"></i> ${escapeHtmlJS(t('wallet.set_primary'))}
-        </button>` : ''}
+          </button>
+          ${isPrimary ? `<span class="w-8 h-11 flex items-start justify-center pt-2 text-amber-400 shrink-0" role="img" aria-label="${escapeAttrJS(t('wallet.primary_badge') + ': ' + w.name)}" title="${escapeAttrJS(t('wallet.primary_badge'))}">
+            <i class="ph-fill ph-star text-lg" aria-hidden="true"></i>
+          </span>` : isBank ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])}
+            aria-label="${escapeAttrJS(t('wallet.set_primary') + ': ' + w.name)}" title="${escapeAttrJS(t('wallet.set_primary'))}"
+            class="w-11 h-11 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-500/20 flex items-center justify-center shrink-0 transition-colors">
+            <i class="ph ph-star text-lg" aria-hidden="true"></i>
+          </button>` : ''}
+        </span>
         <button type="button" ${mkActionAttrs('editWallet', [w.id])} aria-label="Edit dompet ${safeName}" title="Edit saldo"
           class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-brand dark:hover:text-brand-ink flex items-center justify-center shrink-0 transition-colors">
           <i class="ph ph-pencil-simple text-base" aria-hidden="true"></i>
@@ -152,7 +152,7 @@
   // Menghapus pengaturan dompet utama bila dompet yang dihapus adalah dompet
   // utama, sehingga runway kembali memakai total semua dompet.
   async function clearPrimaryBankWalletSetting() {
-    try { await callServer('api_savePrimaryBankWallet', ''); } catch (_) { /* tetap bersihkan lokal */ }
+    await callServer('api_savePrimaryBankWallet', '');
     DB.primaryBankWalletId = '';
     renderWallets();
     if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
@@ -282,8 +282,26 @@
         data = r.result;
       }
       await refreshFromServer(data);
-      if ((DB.primaryBankWalletId || '') === id) await clearPrimaryBankWalletSetting();
-      Swal.fire({ icon: 'success', title: t('wallet.deleted'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      let primarySettingError = null;
+      if (String(DB.primaryBankWalletId || '') === String(id)) {
+        try {
+          await clearPrimaryBankWalletSetting();
+        } catch (e) {
+          primarySettingError = e;
+          console.error('clearPrimaryBankWalletSetting', e);
+          DB.primaryBankWalletId = '';
+          renderWallets();
+          if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
+        }
+      }
+      Swal.fire({
+        icon: primarySettingError ? 'warning' : 'success',
+        title: t('wallet.deleted'),
+        text: primarySettingError ? t('wallet.primary_clear_failed') : '',
+        timer: primarySettingError ? undefined : 1200,
+        showConfirmButton: Boolean(primarySettingError),
+        customClass: { popup: getSwalClass() }
+      });
     } catch (e) {
       showActionError(e);
     }
