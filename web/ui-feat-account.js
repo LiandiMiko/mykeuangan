@@ -1121,8 +1121,8 @@
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, null, accessToken);
       await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
-      // tersinkronisasi, jadi lewati penjaga antrean logout (K3) di sini.
-      if (typeof root.logout === 'function') await root.logout({ force: true });
+      // tersinkronisasi, jadi lewati penjaga antrean & bersihkan sisa lokal.
+      if (typeof root.logout === 'function') await root.logout({ force: true, purgeDeletedAccount: true });
       return true;
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
@@ -1312,8 +1312,8 @@
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, confirmRes.value.password);
       await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
-      // tersinkronisasi, jadi lewati penjaga antrean logout (K3) di sini.
-      if (typeof root.logout === 'function') await root.logout({ force: true });
+      // tersinkronisasi, jadi lewati penjaga antrean & bersihkan sisa lokal.
+      if (typeof root.logout === 'function') await root.logout({ force: true, purgeDeletedAccount: true });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
       else Swal.fire({ icon: 'error', title: t('akun.delete_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });

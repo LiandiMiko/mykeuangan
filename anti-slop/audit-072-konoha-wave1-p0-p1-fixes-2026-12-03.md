@@ -1,4 +1,4 @@
-# Audit 072: Perbaikan Konoha Gelombang 1 (P0 & P1 Kritis) — `v3.20.47`
+# Audit 072: Perbaikan Konoha Gelombang 1 & 2 (P0, P1 & P2 Keamanan/UI) — `v3.20.47`
 
 - **Tanggal:** 3 Desember 2026 (WIB)
 - **Branch / Worktree:** `fix/konoha-audit-wave1` di `C:/Users/Acer/Documents/GitHub/mykeuangan-reconcile`
@@ -23,11 +23,25 @@
 7. **P1 Keamanan — CORS fail-closed & validasi origin/RP-ID `webauthn` (`supabase/functions/webauthn/index.ts`, `tests/webauthn.test.js`)**:
    - Mengganti `ALLOWED_ORIGIN || '*'` dengan `resolveAllowedOrigin()` fail-closed (menolak `*` dan origin asing `403`, mengizinkan `ALLOWED_ORIGIN` serta origin WebView native yang terdokumentasi), membungkus parsing URL `rpId` dengan `try/catch`, dan memeriksa `clientData.origin` terhadap `allowedOrigin`.
 
+## Perbaikan yang Diterapkan (Gelombang 2)
+
+8. **P1 UI/Mobile & Aksesibilitas (`src/form.html`, `src/dashboard.html`, `src/Index.html`, `src/settings.html`, `src/i18n.html`, `web/ui-delegated-actions.js`)**:
+   - Mengangkat sticky wrapper tombol **Simpan Transaksi** (`bottom-[calc(3.5rem+var(--safe-area-inset-bottom,...))]`) agar tidak tertutup `#mobileBottomNav` di HP.
+   - Mengganti `role="grid"` tanpa `row`/`gridcell` pada `#kalenderGrid` menjadi `role="region"`.
+   - Menambahkan `dark:text-slate-300` pada tombol bahasa `ID`/`EN` serta menyinkronkan `document.documentElement.lang = currentLang` saat `DOMContentLoaded`.
+   - Menambahkan dukungan `keydown` (`Enter` / `Space`) untuk elemen `role="button"` non-native di `ui-delegated-actions.js` dan `BLOCKED_ACTIONS` + pemeriksaan `hasOwnProperty` untuk memblokir panggilan global berbahaya (`callServer`, `_rawCallServer`, `fetch`, `eval`, dll.).
+9. **P2 — Pembersihan Data Lokal Saat Hapus Akun Permanen (`web/ui-feat-account.js`, `web/supabase-auth.js`)**:
+   - Mengirim `{ force: true, purgeDeletedAccount: true }` saat logout pasca hapus akun permanen; melewati `archiveQueuePin()`, menghapus `mk_last_user_id`, `mk_widget_show_balance`, seluruh kunci `mk_offline_pin_*` dan jurnal/tombstone milik `deletingUid`, menyaring `mk_offline_tx_queue_v1`, serta membersihkan store IDB `pending_transactions` (milik `deletingUid`) & `pin_lock_state`.
+10. **P2 — Kuota Parsing Teks & Isolasi Tenant Bot Telegram (`supabase/functions/telegram-bot/{ai,commands,index,jobs}.ts`)**:
+   - Menambahkan `GEMINI_PARSE_LIMIT_PER_HOUR = 30` di `consumeGeminiQuota(uid, 'parse')` dan menegakkannya sebelum `parseWithAI()` di `handleFreeText()`.
+   - Mengisolasi webhook bot pribadi (`if (knownUid && reg.user_id !== knownUid)`) serta mengganti `send()` menjadi `sendWithToken(requestToken, ...)` pada handler pesan/error di `index.ts`, dan menghapus import `getWallets` yang tidak terpakai di `jobs.ts`.
+
 ## Sinkronisasi Rilis
 - Memperbarui versi ke `3.20.47` (`versionCode: 3020047`) di `package.json`, `package-lock.json`, `src/Index.html`, `src/updates.html` (`Menampilkan 68 rilis`), `README.md`, dan suite uji ter-pin.
 
 ## Hasil Verifikasi
-- `npm run check:syntax`: **lulus** (`147` JS/MJS, `14` TypeScript, `3` skrip inline HTML).
-- `node --test --test-concurrency=1`: **954/954 lulus** (`0` gagal, `0` dilewati).
-- `node build.mjs`: **lulus** (`dist/version.json`: `v3.20.47`, `versionCode: 3020047`, `buildId: 86f6cc58accb`, `dist/index.html` `604 KB`, `dist/sw.js` `35` vendor + `59` app assets).
+- `npm run build:css`: **lulus** (`Done in 3157ms`).
+- `npm run check:syntax`: **lulus** (`148` JS/MJS, `14` TypeScript, `3` skrip inline HTML).
+- `node --test --test-concurrency=1`: **958/958 lulus** (`0` gagal, `0` dilewati).
+- `node build.mjs`: **lulus** (`dist/version.json`: `v3.20.47`, `versionCode: 3020047`, `buildId: 010c1f4510c6`, `dist/index.html` `605 KB`, `dist/sw.js` `35` vendor + `59` app assets).
 - `git diff --check`: exit `0`. Worktree terpisah (`mykeuangan-ui-themes`, `mykeuangan-audit-064`) tidak tersentuh.

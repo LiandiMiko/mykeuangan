@@ -1501,7 +1501,8 @@ function updateLangUI() {
     btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     btn.classList.toggle('bg-brand', isActive);
     btn.classList.toggle('text-white', isActive);
-    btn.classList.toggle('text-slate-500', !isActive);
+    btn.classList.toggle('text-slate-600', !isActive);
+    btn.classList.toggle('dark:text-slate-300', !isActive);
   });
 }
 
@@ -1540,6 +1541,7 @@ function applyTranslations() {
    INIT — Auto-apply saat halaman load
    ============================================================ */
 document.addEventListener('DOMContentLoaded', function() {
+  document.documentElement.lang = currentLang;
   setTimeout(function() {
     applyTranslations();
     updateLangUI();

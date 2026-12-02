@@ -5,7 +5,7 @@ import {
   send, mainKb, kategoriKb, statusKb,
 } from './core.ts';
 import { getWallets, matchWalletFromText, loadMoney } from './wallets.ts';
-import { parseWithAI, confirmPreview } from './ai.ts';
+import { parseWithAI, confirmPreview, consumeGeminiQuota, GEMINI_QUOTA_MESSAGE, GEMINI_PARSE_LIMIT_PER_HOUR } from './ai.ts';
 import { checkBudgetAlert } from './planning.ts';
 
 export async function handleStatus(c: Ctx) {
@@ -84,6 +84,10 @@ export async function handleTambah(c: Ctx, arg: string) {
 }
 
 export async function handleFreeText(c: Ctx, text: string) {
+  if (!consumeGeminiQuota(c.uid, 'parse')) {
+    await send(c.chat, `${GEMINI_QUOTA_MESSAGE}\n\nBatas: ${GEMINI_PARSE_LIMIT_PER_HOUR} parsing teks per jam.`, mainKb());
+    return;
+  }
   try {
     const p = await parseWithAI(c, text);
     const w = matchWalletFromText(await getWallets(c.uid), text);

@@ -568,7 +568,7 @@ test('ui: Google-only + sesi sudah segar → dialog akhir, kirim oauth_token, ta
   assert.deepEqual(ctx.callServerCalls, [
     { fn: 'api_deleteOwnAccount', args: ['HAPUS', null, freshToken] },
   ]);
-  assert.deepEqual(ctx.logoutCalls, [{ force: true }]);
+  assert.deepEqual(ctx.logoutCalls, [{ force: true, purgeDeletedAccount: true }]);
   // Dialog akhir tidak menampilkan kolom password.
   const firstDialog = ctx.swalCalls[0];
   assert.match(firstDialog.html, /login ulang Google/);
@@ -598,7 +598,7 @@ test('ui: akun ber-password → dialog lama (password), tanpa OAuth', async () =
   assert.deepEqual(ctx.callServerCalls, [
     { fn: 'api_deleteOwnAccount', args: ['HAPUS', 'KataSandi#1'] },
   ]);
-  assert.deepEqual(ctx.logoutCalls, [{ force: true }]);
+  assert.deepEqual(ctx.logoutCalls, [{ force: true, purgeDeletedAccount: true }]);
   assert.match(ctx.swalCalls[0].html, /del-acc-password/);
 });
 
@@ -615,7 +615,7 @@ test('ui: resume setelah kembali dari Google → dialog akhir + kirim token sega
   assert.deepEqual(ctx.callServerCalls, [
     { fn: 'api_deleteOwnAccount', args: ['HAPUS', null, freshToken] },
   ]);
-  assert.deepEqual(ctx.logoutCalls, [{ force: true }]);
+  assert.deepEqual(ctx.logoutCalls, [{ force: true, purgeDeletedAccount: true }]);
   assert.equal(ctx.sessionStorage.getItem('mk_delete_account_google_pending_v1'), null);
 });
 

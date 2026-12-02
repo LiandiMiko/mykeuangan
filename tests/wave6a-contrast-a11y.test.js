@@ -184,11 +184,11 @@ test('U20: keempat canvas punya role img + aria-label, diperbarui tiap render', 
   assert.match(uiChartsJs, /dirNW/);
 });
 
-test('U33: sel kalender ber-aria-label tanggal lokal + grid ber-role grid', () => {
+test('U33: sel kalender ber-aria-label tanggal lokal + grid ber-role region', () => {
   assert.match(uiCalendarJs, /Intl\.DateTimeFormat\(dayLocale, \{ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' \}\)/);
   assert.match(uiCalendarJs, /setAttribute\('aria-label', dayLabel \+/);
   assert.doesNotMatch(uiCalendarJs, /setAttribute\('aria-label', dateStr \+/);
-  assert.match(dashboardHtml, /id="kalenderGrid"[^>]*role="grid"[^>]*aria-label="Kalender transaksi bulanan"/);
+  assert.match(dashboardHtml, /id="kalenderGrid"[^>]*role="region"[^>]*aria-label="Kalender transaksi bulanan"/);
 });
 
 test('U34: label nav bawah + angka sel kalender minimal 12px', () => {

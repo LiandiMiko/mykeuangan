@@ -16,6 +16,7 @@ import { getWallets, matchWalletFromText } from './wallets.ts';
 // Edge Function; ini pembatas biaya/kuota, bukan penegakan keras
 // lintas-instance (kuota keras tetap di sisi Google AI).
 export const GEMINI_OCR_LIMIT_PER_HOUR = 10;
+export const GEMINI_PARSE_LIMIT_PER_HOUR = 30;
 export const GEMINI_INSIGHT_LIMIT_PER_HOUR = 3;
 export const GEMINI_QUOTA_WINDOW_MS = 60 * 60 * 1000;
 // Maksimal model yang dicoba per satu request (primer + fallback).
@@ -27,8 +28,12 @@ const geminiQuota = new Map<string, { count: number; windowStart: number }>();
 
 /** Konsumsi 1 kuota untuk uid+kind. true = masih boleh (kuota terpakai),
  *  false = kuota habis — jangan panggil Gemini. */
-export function consumeGeminiQuota(uid: string, kind: 'ocr' | 'insight'): boolean {
-  const limit = kind === 'ocr' ? GEMINI_OCR_LIMIT_PER_HOUR : GEMINI_INSIGHT_LIMIT_PER_HOUR;
+export function consumeGeminiQuota(uid: string, kind: 'ocr' | 'insight' | 'parse'): boolean {
+  const limit = kind === 'ocr'
+    ? GEMINI_OCR_LIMIT_PER_HOUR
+    : kind === 'parse'
+      ? GEMINI_PARSE_LIMIT_PER_HOUR
+      : GEMINI_INSIGHT_LIMIT_PER_HOUR;
   const now = Date.now();
   const key = `${uid}:${kind}`;
   const rec = geminiQuota.get(key);

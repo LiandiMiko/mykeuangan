@@ -3,7 +3,6 @@ import {
   isActiveUser, isFlow, normalizeCatKey, syncPeriod, streak, streakEmoji, send, mainKb,
   clearBotTokenCache,
 } from './core.ts';
-import { getWallets } from './wallets.ts';
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing

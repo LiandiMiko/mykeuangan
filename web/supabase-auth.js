@@ -791,13 +791,97 @@
     return handleRemainingQueueAfterSync(after);
   }
 
-  // K3: logout(opts) with opts = { force: false }.
+  async function purgeDeletedAccountLocalData(deletingUid) {
+    try { localStorage.removeItem('mk_last_user_id'); } catch (_) { /* ignore */ }
+    try { localStorage.removeItem('mk_widget_show_balance'); } catch (_) { /* ignore */ }
+    if (deletingUid) {
+      const encUid = encodeURIComponent(deletingUid);
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+          const k = localStorage.key(i);
+          if (typeof k !== 'string') continue;
+          if (k === 'mk_offline_pin_archive_v2:' + encUid
+            || k.startsWith('mk_offline_pin_archive_v2:' + encUid + ':')
+            || k.startsWith('mk_offline_pin_retired_v2:' + encUid + ':')
+            || k === 'mk_offline_pin_disabled_v2:' + encUid
+            || k === 'mk_offline_tx_journal_v1_' + encUid
+            || k === 'mk_offline_tx_tombstones_v1_' + encUid) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch (_) { /* ignore */ }
+      try {
+        const rawQueue = localStorage.getItem('mk_offline_tx_queue_v1');
+        if (rawQueue) {
+          const parsed = JSON.parse(rawQueue);
+          if (Array.isArray(parsed)) {
+            const kept = parsed.filter((it) => it && it.ownerId !== deletingUid);
+            if (kept.length) localStorage.setItem('mk_offline_tx_queue_v1', JSON.stringify(kept));
+            else localStorage.removeItem('mk_offline_tx_queue_v1');
+          }
+        }
+      } catch (_) { /* ignore */ }
+    }
+    try {
+      const feat = window.__mkFeat || {};
+      if (typeof feat.openOfflineDb === 'function') {
+        const db = await feat.openOfflineDb();
+        if (db && typeof db.transaction === 'function') {
+          const storeNames = Array.from(db.objectStoreNames || []);
+          if (deletingUid && storeNames.includes('pending_transactions')) {
+            await new Promise((resolve) => {
+              try {
+                const tx = db.transaction('pending_transactions', 'readwrite');
+                const store = tx.objectStore('pending_transactions');
+                const req = store.getAll();
+                req.onsuccess = () => {
+                  const rows = Array.isArray(req.result) ? req.result : [];
+                  rows.forEach((row) => {
+                    if (row && row.ownerId === deletingUid && row.localId != null) store.delete(row.localId);
+                  });
+                  resolve();
+                };
+                req.onerror = () => resolve();
+              } catch (_) { resolve(); }
+            });
+          }
+          if (storeNames.includes('pin_lock_state')) {
+            await new Promise((resolve) => {
+              try {
+                const tx = db.transaction('pin_lock_state', 'readwrite');
+                const store = tx.objectStore('pin_lock_state');
+                if (typeof store.clear === 'function') {
+                  const req = store.clear();
+                  req.onsuccess = () => resolve();
+                  req.onerror = () => resolve();
+                } else {
+                  const req = store.getAll();
+                  req.onsuccess = () => {
+                    const rows = Array.isArray(req.result) ? req.result : [];
+                    rows.forEach((row) => {
+                      if (row && row.key != null) store.delete(row.key);
+                    });
+                    resolve();
+                  };
+                  req.onerror = () => resolve();
+                }
+              } catch (_) { resolve(); }
+            });
+          }
+        }
+      }
+    } catch (_) { /* best-effort cleanup */ }
+  }
+
+  // K3: logout(opts) with opts = { force: false, purgeDeletedAccount: false }.
   // force: true skips the offline-queue guard and runs the legacy purge as-is.
   // Use it only after the server account is already gone (e.g. from
   // deleteOwnAccountFlow after api_deleteOwnAccount succeeds), where the
   // queue can never sync again. Normal logouts must go through the guard.
   window.logout = async function (opts) {
     const force = !!(opts && opts.force);
+    const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
+    const deletingUid = window.__mkAuthUserId || localStorage.getItem('mk_last_user_id') || '';
     if (!force) {
       let mayProceed = false;
       try {
@@ -809,11 +893,15 @@
       }
       if (!mayProceed) return;
     }
-    try {
-      archiveQueuePin(window.__mkAuthUserId || localStorage.getItem('mk_last_user_id'));
-    } catch (error) {
-      await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
-      return;
+    if (purgeDeleted) {
+      await purgeDeletedAccountLocalData(deletingUid);
+    } else {
+      try {
+        archiveQueuePin(deletingUid);
+      } catch (error) {
+        await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
+        return;
+      }
     }
     window.__mkAuthUserId='';
     try {

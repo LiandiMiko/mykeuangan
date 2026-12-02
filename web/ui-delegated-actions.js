@@ -120,13 +120,46 @@
     });
   }
 
+  var BLOCKED_ACTIONS = {
+    callServer: true,
+    _rawCallServer: true,
+    eval: true,
+    Function: true,
+    fetch: true,
+    open: true,
+    close: true,
+    alert: true,
+    confirm: true,
+    prompt: true,
+    postMessage: true,
+    setTimeout: true,
+    setInterval: true,
+    execScript: true,
+    print: true
+  };
+
+  var NATIVE_INTERACTIVE_TAGS = {
+    BUTTON: true,
+    A: true,
+    INPUT: true,
+    SELECT: true,
+    TEXTAREA: true
+  };
+
+  function isCallableAction(name) {
+    if (!name) return false;
+    if (Object.prototype.hasOwnProperty.call(BUILTIN_ACTIONS, name)) return true;
+    if (Object.prototype.hasOwnProperty.call(BLOCKED_ACTIONS, name)) return false;
+    if (!Object.prototype.hasOwnProperty.call(root, name)) return false;
+    return typeof root[name] === 'function';
+  }
+
   function callAction(name, args) {
     if (Object.prototype.hasOwnProperty.call(BUILTIN_ACTIONS, name)) {
       return BUILTIN_ACTIONS[name]();
     }
-    var fn = root[name];
-    if (typeof fn !== 'function') return undefined;
-    return fn.apply(null, args);
+    if (!isCallableAction(name)) return undefined;
+    return root[name].apply(null, args);
   }
 
   function dispatchDelegatedAction(el, event) {
@@ -140,9 +173,7 @@
     var called = false;
     for (var i = 0; i < names.length; i++) {
       try {
-        var fn = root[names[i]];
-        var isBuiltin = Object.prototype.hasOwnProperty.call(BUILTIN_ACTIONS, names[i]);
-        if (!isBuiltin && typeof fn !== 'function') continue;
+        if (!isCallableAction(names[i])) continue;
         result = callAction(names[i], args);
         called = true;
       } catch (err) {
@@ -153,7 +184,7 @@
     }
     if (!called) {
       var fallback = readAttr(el, 'data-fallback-action');
-      if (fallback) {
+      if (fallback && isCallableAction(String(fallback).trim())) {
         try {
           result = callAction(String(fallback).trim(), args);
         } catch (err) {
@@ -173,6 +204,15 @@
     var el = event.target.closest('[data-action]');
     if (!el) return;
     var on = readAttr(el, 'data-action-on') || 'click';
+    if (event.type === 'keydown') {
+      if (on !== 'click' || readAttr(el, 'role') !== 'button') return;
+      var tag = String(el.tagName || '').toUpperCase();
+      if (NATIVE_INTERACTIVE_TAGS[tag]) return;
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      dispatchDelegatedAction(el, event);
+      return;
+    }
     if (on !== event.type) return;
     if (event.type === 'submit' && typeof event.preventDefault === 'function') {
       event.preventDefault();
@@ -185,7 +225,7 @@
     if (!doc || typeof doc.addEventListener !== 'function') return false;
     if (root.__mkDelegatedActionsInstalled) return true;
     root.__mkDelegatedActionsInstalled = true;
-    var types = ['click', 'change', 'input', 'submit'];
+    var types = ['click', 'change', 'input', 'submit', 'keydown'];
     for (var i = 0; i < types.length; i++) {
       doc.addEventListener(types[i], handleDelegatedEvent);
     }

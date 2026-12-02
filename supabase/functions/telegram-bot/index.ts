@@ -238,14 +238,15 @@ Deno.serve(async (req) => {
 
     const { data: reg, error: regErr } = await sb.from('telegram_chats').select('user_id').eq('chat_id', chat).maybeSingle();
     if (regErr) throw regErr;
-    if (!reg) { await send(chat, `🔒 Chat belum terhubung. <code>chat_id: ${chat}</code>`); return new Response('ok'); }
-    if (!await isActiveUser(reg.user_id)) { await send(chat, 'Akun ini sedang dinonaktifkan.'); return new Response('ok'); }
+    if (!reg) { await sendWithToken(requestToken, chat, `🔒 Chat belum terhubung. <code>chat_id: ${chat}</code>`); return new Response('ok'); }
+    if (knownUid && reg.user_id !== knownUid) { await sendWithToken(requestToken, chat, '🔒 Bot pribadi ini terhubung ke akun lain.'); return new Response('ok'); }
+    if (!await isActiveUser(reg.user_id)) { await sendWithToken(requestToken, chat, 'Akun ini sedang dinonaktifkan.'); return new Response('ok'); }
 
     const c: Ctx = { chat, uid: reg.user_id, name: from.first_name || 'User', token: requestToken };
     try {
       if (update.callback_query) await handleCallback(c, update.callback_query);
       else await handleMessage(c, update.message);
-    } catch (e) { console.error('handler error', e); await send(chat, `❌ Gagal: <code>${esc((e as Error).message || e)}</code>`); }
+    } catch (e) { console.error('handler error', e); await sendWithToken(requestToken, chat, `❌ Gagal: <code>${esc((e as Error).message || e)}</code>`); }
   } catch (e) {
     console.error('webhook error', e);
   }

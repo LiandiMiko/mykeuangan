@@ -774,10 +774,11 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 
 ## 📝 Changelog — What's New in v2.0
 
-### 3 Desember 2026: Update v3.20.47 (Audit Konoha Gelombang 1 — Sesi PIN, Antrean Offline, Dompet & CORS WebAuthn)
+### 3 Desember 2026: Update v3.20.47 (Audit Konoha Gelombang 1 & 2 — Sesi PIN, Offline, Keamanan & UI/A11y Mobile)
 
-- **Pemulihan Sesi PIN & Keamanan WebAuthn (`web/supabase-auth.js`, `supabase/functions/webauthn/index.ts`)**: Memperbaiki pembacaan `window.__mkFeat.pinSession` pada `bootAuth()` dan menunggu `DOMContentLoaded` saat `<script defer>` berjalan sebelum modul fitur dimuat, serta menutup CORS fail-open dan memvalidasi origin/`rpId` pada Edge Function `webauthn`.
+- **Pemulihan Sesi PIN, Hapus Akun Bersih & Keamanan Server (`web/supabase-auth.js`, `web/ui-feat-account.js`, `web/ui-delegated-actions.js`, `supabase/functions/webauthn/index.ts`, `supabase/functions/telegram-bot/*.ts`)**: Memperbaiki pembacaan `window.__mkFeat.pinSession` pada `bootAuth()` saat `<script defer>` berjalan sebelum modul fitur dimuat; menutup CORS fail-open dan validasi origin/`rpId` di `webauthn`; memblokir aksi global berbahaya di `ui-delegated-actions`; membersihkan arsip PIN, antrean lokal, dan store IndexedDB akun terhapus lewat `purgeDeletedAccount`; serta menambah kuota `consumeGeminiQuota(uid, 'parse')` (30/jam), isolasi tenant webhook bot personal, dan menghapus import tak terpakai di `jobs.ts`.
 - **Ketahanan Offline & Dompet (`web/ui-feat-cache.js`, `web/ui-feat-offline.js`, `web/supabase-portfolio.js`, `web/ui-wallets.js`)**: Memfilter operasi di `mergeQueuedOfflineTx()` (menangani delete/update tanpa crash), melewati pre-check saldo saat replay transfer offline agar transfer > 50% saldo tidak menolak dirinya sendiri, mempertahankan `baseVersion`/`base` saat edit offline kedua, menyertakan `version,legacy_id` sesudah `api_deleteWallet`, dan mempertahankan saldo negatif saat mengedit dompet minus.
+- **UI Mobile & Aksesibilitas (`src/form.html`, `src/dashboard.html`, `src/Index.html`, `src/settings.html`, `src/i18n.html`, `web/ui-delegated-actions.js`)**: Menaikkan bilah sticky simpan form transaksi agar tidak tertutup `#mobileBottomNav`, menambah aktivasi Enter/Space pada `role="button"`, memperbaiki role `#kalenderGrid` ke `region`, menyinkronkan `<html lang>` pada `DOMContentLoaded`, dan menaikkan kontras tombol bahasa `ID`/`EN` pada dark mode.
 - [Audit 072](./anti-slop/audit-072-konoha-wave1-p0-p1-fixes-2026-12-03.md).
 
 ### 2 Desember 2026: Update v3.20.46 (Rekonsiliasi Tema Auth, Relogin Bersih & Error Dompet Utama)

@@ -34,7 +34,7 @@ test('wave v3.19 enforces Android Material Design 3 surfaces, bottom sheets, and
   assert.match(dashboardHtml, /grid-cols-3 w-full sm:w-auto/);
   assert.doesNotMatch(dashboardHtml, /bg-white\/12\b/);
 
-  assert.match(formHtml, /sticky bottom-0/);
+  assert.match(formHtml, /sticky bottom-\[calc\(3\.5rem\+var\(--safe-area-inset-bottom,env\(safe-area-inset-bottom,0px\)\)\)\]/);
   assert.match(formHtml, /appearance-none/);
   assert.match(formHtml, /ph-caret-down/);
   assert.match(budgetingHtml, /grid-cols-2 w-full sm:w-auto/);
