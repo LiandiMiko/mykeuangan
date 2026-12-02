@@ -155,7 +155,8 @@ mykeuangan/
 │       ├── 20261201120000_financial_rpc_idempotency.sql # Financial request registry
 │       ├── 20261201130000_financial_balance_precision.sql # Central wallet balance and asset precision
 │       ├── 20261201140000_restore_integrity.sql # Atomic restore replay and recurring markers
-│       └── 20261202001000_theme_catalog.sql # Admin-managed theme availability
+│       ├── 20261202001000_theme_catalog.sql # Admin-managed theme availability
+│       └── 20261202013613_wallet_delete_preserve_transfer_fees.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
