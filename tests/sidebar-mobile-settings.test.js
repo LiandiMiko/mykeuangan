@@ -1,15 +1,4 @@
-/* tests/sidebar-mobile-settings.test.js — Sidebar mobile dobel:
-   (a) blok-blok kontrol pengaturan di footer sidebar (Bahasa, Tema
-   Warna, Atur tanggal gajian, Install PWA, Hubungkan Telegram)
-   menduplikasi isi halaman Pengaturan (src/settings.html) — di drawer
-   HP, pengguna melihat "halaman setting" kedua sebelum masuk ke
-   Pengaturan yang asli. (b) Entri nav di drawer yang SUDAH ADA di
-   sheet "Lainnya" bottom nav (Laporan, Utang, AI, Pengaturan,
-   Pembaruan) menduplikasi sheet itu — drawer HP hanya berisi yang
-   tidak ada di bottom nav + More. Titik merah Pembaruan pindah ke
-   tab Lainnya + baris Pembaruan di dalam sheet.
-   Semua fixture ada di dalam repo (baca source); tidak ada logika tanggal
-   host. Tes lolos di TZ=Asia/Jakarta dan TZ=UTC. */
+/* Navigasi desktop serta jalur Lainnya dan Pengaturan pada HP. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -51,11 +40,11 @@ test('sidebar-mobile (2): tombol "Atur tanggal gajian" khusus mobile dihapus dar
   assert.doesNotMatch(indexHtml, /class="sm:hidden[^"]*"\s*>\s*<button[^>]*settingPayrollDay/,
     'blok gajian sm:hidden di sidebar harus sudah dihapus');
   // settingPayrollDay tinggal 1x di Index.html: tombol gear di header
-  // (hidden sm:flex — tampil mulai tablet/desktop, bukan di HP kecil).
+  // (hidden lg:flex — tampil mulai tablet/desktop, bukan di HP kecil).
   const occurrences = indexHtml.match(/settingPayrollDay/g) || [];
   assert.equal(occurrences.length, 1, `settingPayrollDay di Index.html harus tinggal 1 (header), ketemu ${occurrences.length}`);
-  assert.match(indexHtml, /data-action="settingPayrollDay"[^>]*class="hidden sm:flex/,
-    'satu-satunya settingPayrollDay di Index.html harus tombol header (hidden sm:flex)');
+  assert.match(indexHtml, /data-action="settingPayrollDay"[^>]*class="hidden lg:flex/,
+    'satu-satunya settingPayrollDay di Index.html harus tombol header (hidden lg:flex)');
 });
 
 test('sidebar-mobile (3): Install PWA di sidebar hanya desktop; JS tetap mengendalikan #pwaInstallWrap', () => {
@@ -75,7 +64,7 @@ test('sidebar-mobile (4): halaman Pengaturan tetap lengkap — satu-satunya temp
   assert.doesNotMatch(settingsHtml, /data-theme-btn="theme-mission"/);
   assert.doesNotMatch(settingsHtml, /data-action="openOnboardingWizard"/,
     'panduan awal hanya tersedia di dashboard');
-  for (const marker of ['settingPayrollDay', 'openTelegramPairingModal', 'installPwaApp']) {
+  for (const marker of ['settingPayrollDay', 'openTelegramPairingModal', 'installPwaApp', 'logout']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }
 });
@@ -123,18 +112,15 @@ test('sidebar-mobile (6): entri drawer yang sudah ada di sheet Lainnya disembuny
   assert.match(dividers[dividers.length - 1], /hidden lg:block/, 'pembatas grup Lainnya harus hidden di mobile');
 });
 
-test('sidebar-mobile (7): entri yang HANYA ada di drawer tetap tampil di mobile', () => {
-  // Dashboard, Catat, Histori, Aset, Budgeting, Target, Tagihan tidak
-  // ada di bottom nav + More (kecuali Dashboard/Histori/Budgeting yang
-  // memang tab bawah — drawer tetap menampilkannya sebagai menu lengkap).
-  for (const id of ['nav-dashboard', 'nav-record', 'nav-histori', 'nav-aset', 'nav-budgeting', 'nav-goals', 'nav-recurring']) {
-    assert.doesNotMatch(buttonTag(indexHtml, id), /hidden lg:flex/,
-      `#${id} harus tetap tampil di mobile (tidak ada di sheet Lainnya)`);
-  }
-  // Panel Admin tetap bisa dibuka admin dari HP (display:none bawaan
-  // untuk non-admin, bukan hidden lg:flex).
-  assert.doesNotMatch(buttonTag(indexHtml, 'nav-admin'), /hidden lg:flex/,
-    '#nav-admin harus tetap bisa tampil di mobile untuk admin');
+test('sidebar-mobile (7): Aset dan Admin masuk Lainnya, Target dan Tagihan ada di Budgeting', () => {
+  assert.match(indexHtml, /<aside id="sidebar"[^>]*class="hidden lg:flex /);
+  const shellJs = fs.readFileSync('web/ui-shell.js', 'utf8');
+  assert.match(shellJs, /view: 'aset', icon: 'piggy-bank'/);
+  assert.match(shellJs, /if \(root\.sessionRole === 'admin'\) rows\.push\(\{ view: 'admin'/);
+  assert.match(indexHtml, /data-mobile-nav="budgeting"/);
+  const budgeting = fs.readFileSync('src/budgeting.html', 'utf8');
+  assert.match(budgeting, /id="financialGoalsTitle"/);
+  assert.match(budgeting, /id="recurringTitle"/);
 });
 
 test('sidebar-mobile (8): titik merah Pembaruan pindah ke tab Lainnya + baris sheet', () => {
@@ -151,7 +137,7 @@ test('sidebar-mobile (8): titik merah Pembaruan pindah ke tab Lainnya + baris sh
     '#navMoreDot harus di-toggle dengan status rilis yang sama');
   // Sheet Lainnya menampilkan dot di baris Pembaruan bila ada rilis baru.
   const shellJs = fs.readFileSync('web/ui-shell.js', 'utf8');
-  assert.match(shellJs, /hasUpdate = !document\.getElementById\('navUpdatesDot'\)\?\.classList\.contains\('hide'\)/,
+  assert.match(shellJs, /const updateDot = document\.getElementById\('navUpdatesDot'\);\s*const hasUpdate = Boolean\(updateDot && !updateDot\.classList\.contains\('hide'\)\)/,
     'openMoreSheet harus membaca status rilis dari #navUpdatesDot');
   assert.match(shellJs, /r\.view === 'updates' && hasUpdate/,
     'baris Pembaruan di sheet harus membawa dot bila ada rilis baru');

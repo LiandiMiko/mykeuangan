@@ -575,6 +575,7 @@
         plugins: {
           legend: { display: false },
           tooltip: {
+            enabled: !root.hideNominal,
             callbacks: {
               label: (ctx) => ' ' + ctx.dataset.label + ': ' + formatRupiah(ctx.parsed.y).replace(',00', '')
             }

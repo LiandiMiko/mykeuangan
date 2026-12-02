@@ -436,7 +436,9 @@
         version: num(r.version) || 1
       })),
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
-      currentPeriod: settings.currentPeriod || cycleFor(ymd(new Date()), payrollDay),
+      currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
+        ? settings.currentPeriod
+        : cycleFor(ymd(new Date()), payrollDay),
       primaryBankWalletId: settings.primaryBankWalletId || '',
       payrollDay
     };

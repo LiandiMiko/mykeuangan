@@ -60,22 +60,18 @@ test('A1/1 lebar pemilih bulan dijamin CSS eksplisit (bukan hanya Tailwind)', ()
   assert.match(styles, /@media \(min-width: 400px\) \{\s*\.mk-month-picker \{\s*width: 148px;\s*\}\s*\}/);
   assert.match(styles, /@media \(min-width: 640px\) \{\s*\.mk-month-picker \{\s*width: 176px;\s*\}\s*\}/);
   assert.match(indexHtml, /class="relative mk-month-picker w-\[120px\] min-\[400px\]:w-\[148px\] sm:w-44"/);
-  // Nominal net worth diperbesar sedikit agar lebih mudah dibaca.
+  // Efek samping akar yang sama: angka net worth 28px di 400–639px.
   assert.match(styles, /#dash-total-aset\.mk-hero-value\s*\{\s*font-size: 1\.625rem;\s*\}/);
   assert.match(styles, /@media \(min-width: 400px\) \{\s*#dash-total-aset\.mk-hero-value \{\s*font-size: 1\.875rem;\s*\}\s*\}/);
   assert.match(dashHtml, /id="dash-total-aset"[^>]*mk-hero-value|mk-hero-value[^>]*id="dash-total-aset"/);
 });
 
-test('A1/1 grup kanan header membungkus: pil Offline ke baris kedua di HP', () => {
-  const rightGroup = indexHtml.match(/<div class="flex [^"]*justify-end[^"]*">\s*<div class="relative mk-month-picker/);
-  assert.ok(rightGroup, 'grup kanan header + pemilih bulan tidak ditemukan');
-  assert.match(rightGroup[0], /flex-wrap/, 'grup kanan harus flex-wrap (pil Offline membungkus)');
-  assert.match(rightGroup[0], /min-w-0/, 'grup kanan harus min-w-0 (boleh mengecil agar wrap terjadi)');
-  assert.doesNotMatch(rightGroup[0], /shrink-0/, 'shrink-0 di grup kanan mencegah wrap — harus dihapus');
-  // Pil harus membungkus DULUAN (bukan tombol mata/tema): order lewat
-  // aturan ID di styles.html, karena updateNetworkStatusPill() menimpa
-  // className pil setiap kali tampil — class di HTML akan hilang.
-  assert.match(styles, /@media \(max-width: 767px\) \{\s*#networkStatusPill \{\s*order: 99;\s*\}\s*\}/);
+test('A1/1 mobile header fits one row with the logo at the end', () => {
+  assert.match(styles, /grid-template-columns: minmax\(0, 1fr\) repeat\(4, 44px\) 24px;/);
+  assert.match(indexHtml, /id="mkHeaderControls"[\s\S]*id="toggleHideBtn"[\s\S]*class="mk-header-brand lg:hidden"/);
+  assert.doesNotMatch(dashHtml, /id="mkHeroSyncSlot"/);
+  assert.equal((indexHtml.match(/id="networkStatusPill"/g) || []).length, 1);
+  assert.match(indexHtml, /<aside id="sidebar"[^>]*class="hidden lg:flex /);
 });
 
 /* ============================================================

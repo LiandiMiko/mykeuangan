@@ -34,17 +34,19 @@
             <i class="ph ph-info text-base" aria-hidden="true"></i>
           </button>
         </p>
-        <div class="flex items-center gap-2 min-w-0">
-          <!-- Sprint 1 UX (v3.20.34) Fase 1 — B1: nilai penuh tidak
-            boleh terpotong tanpa jalan keluar. Bila nominal panjang,
-            hero menampilkan bentuk singkat (formatShortIDR) + title
-            nilai penuh; ketuk angka untuk beralih penuh/singkat
-            (toggleHeroNominal, web/ui-dashboard.js). -->
-          <p class="text-2xl min-[400px]:text-[28px] sm:text-5xl font-black tracking-tight leading-tight drop-shadow-sm tabular-nums whitespace-nowrap overflow-hidden min-w-0 mk-privacy-target mk-hero-value cursor-pointer" id="dash-total-aset" data-action="toggleHeroNominal" role="button" tabindex="0" aria-label="Kekayaan bersih — ketuk untuk melihat nilai penuh" data-i18n-aria-label="dash.hero_expand" title="Ketuk untuk melihat nilai penuh">Rp 0</p>
-          <button id="heroHideNominalBtn" type="button" data-action="toggleHideNominal" aria-label="Sembunyikan nominal" aria-pressed="false" title="Sembunyikan Nominal"
-                  class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0">
-            <i id="heroEyeIcon" class="ph ph-eye text-lg" aria-hidden="true"></i>
-          </button>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <div class="flex items-center gap-2 min-w-0 max-w-full">
+            <!-- Sprint 1 UX (v3.20.34) Fase 1 — B1: nilai penuh tidak
+              boleh terpotong tanpa jalan keluar. Bila nominal panjang,
+              hero menampilkan bentuk singkat (formatShortIDR) + title
+              nilai penuh; ketuk angka untuk beralih penuh/singkat
+              (toggleHeroNominal, web/ui-dashboard.js). -->
+            <p class="text-2xl min-[400px]:text-[28px] sm:text-5xl font-black tracking-tight leading-tight drop-shadow-sm tabular-nums whitespace-nowrap overflow-hidden min-w-0 mk-privacy-target mk-hero-value cursor-pointer" id="dash-total-aset" data-action="toggleHeroNominal" role="button" tabindex="0" aria-label="Kekayaan bersih — ketuk untuk melihat nilai penuh" data-i18n-aria-label="dash.hero_expand" title="Ketuk untuk melihat nilai penuh">Rp 0</p>
+            <button id="heroHideNominalBtn" type="button" data-action="toggleHideNominal" aria-label="Sembunyikan nominal" aria-pressed="false" title="Sembunyikan Nominal"
+                    class="w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white inline-flex items-center justify-center transition-colors shrink-0">
+              <i id="heroEyeIcon" class="ph ph-eye text-lg" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -86,6 +88,37 @@
         <p class="text-xs font-semibold text-white truncate" data-i18n="dash.total_pengeluaran">Total Pengeluaran</p>
         <p class="text-xs sm:text-base lg:text-lg font-extrabold text-white truncate tabular-nums mt-0.5 mk-privacy-target" id="dash-cash-out">-Rp 0</p>
         <p class="text-[11px] font-semibold text-white truncate tabular-nums" id="dash-out-delta" aria-live="polite"></p>
+      </div>
+    </div>
+    <div id="dashTrendCard" class="relative z-10 mt-4 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5">
+      <div class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+          <i class="ph ph-trend-up text-lg" aria-hidden="true"></i>
+        </span>
+        <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight truncate" data-i18n="dash.trend_title">Tren 6 Siklus</h3>
+      </div>
+      <!-- Kalimat tren di baris sendiri (bukan di samping judul) supaya
+        judul tidak terpotong di HP 360px; judul + kalimat sama-sama muat. -->
+      <p id="dashTrendSentence" class="mt-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400" aria-live="polite"></p>
+      <div class="mt-2 flex items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400" aria-hidden="true">
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span data-i18n="dash.pemasukan">Pemasukan</span></span>
+        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span><span data-i18n="dash.pengeluaran">Pengeluaran</span></span>
+      </div>
+      <!-- Tinggi chart 90px via inline style: class arbitrary untuk
+        tinggi 90px TIDAK ada di web/vendor/tailwind.min.css (build purge
+        statis — akar yang sama dengan temuan audit saran 1), jadi class
+        itu tidak akan berpengaruh. -->
+      <div class="relative mt-1" style="height:90px">
+        <p id="dashTrendLoading" class="hide absolute inset-0 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">
+          <span class="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 animate-spin inline-block" style="border-top-color:var(--color-brand)" aria-hidden="true"></span>
+          <span data-i18n="dash.trend_loading">Memuat grafik…</span>
+        </p>
+        <p id="dashTrendNoData" class="hide absolute inset-0 flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-slate-400 text-center px-4" data-i18n="dash.trend_no_data">Belum ada data arus kas 6 siklus terakhir.</p>
+        <div id="dashTrendError" class="hide absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-4" role="alert">
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300" data-i18n="dash.trend_error">Grafik gagal dimuat. Ketuk untuk coba lagi.</p>
+          <button type="button" id="dashTrendRetry" class="min-h-9 px-3.5 py-1.5 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors" data-i18n="dash.trend_retry">Coba lagi</button>
+        </div>
+        <canvas id="dashTrendChart" class="w-full h-full" role="img" data-i18n-aria-label="dash.trend_title" aria-label="Tren 6 Siklus"></canvas>
       </div>
     </div>
   </div>
@@ -182,41 +215,6 @@
         <span class="flex-1 min-w-0 text-sm font-semibold text-slate-700 dark:text-slate-200 truncate" data-i18n="start.step_payroll">Atur tanggal gajian</span>
         <i class="ph ph-arrow-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
-    </div>
-  </div>
-
-  <!-- FASE A2 (saran 7): SPARKLINE TREN 6 SIKLUS — strip tipis di bawah
-    hero; digambar renderDashTrendSparkline (web/ui-feat-charts.js)
-    memakai ensureChart() + Chart.js lazy-load yang sudah ada. -->
-  <div id="dashTrendCard" class="mb-4 sm:mb-5 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5">
-    <div class="flex items-center gap-2.5">
-      <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
-        <i class="ph ph-trend-up text-lg" aria-hidden="true"></i>
-      </span>
-      <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight truncate" data-i18n="dash.trend_title">Tren 6 Siklus</h3>
-    </div>
-    <!-- Kalimat tren di baris sendiri (bukan di samping judul) supaya
-      judul tidak terpotong di HP 360px; judul + kalimat sama-sama muat. -->
-    <p id="dashTrendSentence" class="mt-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400" aria-live="polite"></p>
-    <div class="mt-2 flex items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400" aria-hidden="true">
-      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span data-i18n="dash.pemasukan">Pemasukan</span></span>
-      <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span><span data-i18n="dash.pengeluaran">Pengeluaran</span></span>
-    </div>
-    <!-- Tinggi chart 90px via inline style: class arbitrary untuk
-      tinggi 90px TIDAK ada di web/vendor/tailwind.min.css (build purge
-      statis — akar yang sama dengan temuan audit saran 1), jadi class
-      itu tidak akan berpengaruh. -->
-    <div class="relative mt-1" style="height:90px">
-      <p id="dashTrendLoading" class="hide absolute inset-0 flex items-center justify-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">
-        <span class="w-4 h-4 rounded-full border-2 border-slate-300 dark:border-slate-600 animate-spin inline-block" style="border-top-color:var(--color-brand)" aria-hidden="true"></span>
-        <span data-i18n="dash.trend_loading">Memuat grafik…</span>
-      </p>
-      <p id="dashTrendNoData" class="hide absolute inset-0 flex items-center justify-center text-xs font-semibold text-slate-500 dark:text-slate-400 text-center px-4" data-i18n="dash.trend_no_data">Belum ada data arus kas 6 siklus terakhir.</p>
-      <div id="dashTrendError" class="hide absolute inset-0 flex flex-col items-center justify-center gap-2 text-center px-4" role="alert">
-        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300" data-i18n="dash.trend_error">Grafik gagal dimuat. Ketuk untuk coba lagi.</p>
-        <button type="button" id="dashTrendRetry" class="min-h-9 px-3.5 py-1.5 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors" data-i18n="dash.trend_retry">Coba lagi</button>
-      </div>
-      <canvas id="dashTrendChart" class="w-full h-full" role="img" data-i18n-aria-label="dash.trend_title" aria-label="Tren 6 Siklus"></canvas>
     </div>
   </div>
 

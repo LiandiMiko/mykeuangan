@@ -155,36 +155,14 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-test('tema-mission (1): Mission dihapus dari palet dan hanya empat tema tersisa', () => {
-  const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
-  assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
-  const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-pixel']);
+test('retired Mission is absent from both theme pickers and falls back to Forest', () => {
   assert.doesNotMatch(indexHtml, /data-theme-btn="theme-mission"/);
-  // Swatch Mission: KOTAK (bukan rounded-full) navy + radar — titik
-  // cyan + cincin radar di atas navy; ::after = sapuan radar.
-  assert.match(stylesHtml, /\[data-theme-btn="theme-mission"\] \.theme-swatch \{\s*position: relative;\s*border-radius: 0;\s*border: 2px solid #22D3EE;\s*background-color: #050B14;/);
-  assert.match(stylesHtml, /\[data-theme-btn="theme-mission"\] \.theme-swatch::after \{\s*content: "";\s*position: absolute;\s*inset: 0;\s*background: conic-gradient\(from 0deg, rgba\(34, 211, 238, 0\.55\) 0deg, transparent 90deg\);/);
-});
-
-test('tema-mission (2): preferensi Mission lama dinormalisasi ke Forest', () => {
-  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
-  const { sandbox, classSet, store, buttons } = makeThemeSandbox();
-  const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
+  assert.doesNotMatch(fs.readFileSync('src/settings.html', 'utf8'), /data-theme-btn="theme-mission"/);
+  const { sandbox, classSet, store } = makeThemeSandbox();
+  classSet.add('theme-mission');
   sandbox.setTheme('theme-mission');
-  assert.equal(classSet.has('theme-mission'), false, 'tema yang dihapus tidak boleh aktif');
-  assert.equal(store.get('theme'), '', 'tema lama harus tersimpan sebagai Forest');
-  assert.equal(byName('').getAttribute('aria-pressed'), 'true');
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-pixel']) {
-    assert.equal(classSet.has(name), false);
-    assert.equal(byName(name).getAttribute('aria-pressed'), 'false');
-  }
-  sandbox.setTheme('theme-pixel');
-  assert.equal(classSet.has('theme-pixel'), true);
-  sandbox.setTheme('');
-  assert.equal(classSet.has('theme-pixel'), false);
-  assert.equal(byName('').getAttribute('aria-pressed'), 'true');
+  assert.equal(classSet.has('theme-mission'), false);
+  assert.equal(store.get('theme'), '');
 });
 
 test('tema-mission (3): 13 kunci i18n baru ada ID+EN dengan nilai ter-pin', () => {
@@ -470,11 +448,10 @@ test('tema-mission (8): tanpa overlay pemblokir / boot screen, tanpa backdrop-fi
   assert.doesNotMatch(missionBlock, /boot/i);
   assert.doesNotMatch(missionBlock, /position:\s*fixed/);
   assert.doesNotMatch(indexHtml, /id="mkMc/);
-  // backdrop-filter hanya dalam bentuk `none` (5×: tombol Pengeluaran
-  // hero, #mobileBottomNav, #appHeader, #mkCommandPalette,
-  // #sidebarOverlay) — §0.5/§3.1/§3.7. Tidak ada nilai aktif.
+  // backdrop-filter hanya dalam bentuk `none` (4×: tombol Pengeluaran
+  // hero, #mobileBottomNav, #appHeader, #mkCommandPalette) — §0.5/§3.1/§3.7. Tidak ada nilai aktif.
   const backdropValues = [...missionBlock.matchAll(/backdrop-filter:\s*([^;]+);/g)].map((m) => m[1].trim());
-  assert.equal(backdropValues.length, 5, `backdrop-filter harus tepat 5×, ketemu ${backdropValues.length}`);
+  assert.equal(backdropValues.length, 4, `backdrop-filter harus tepat 4×, ketemu ${backdropValues.length}`);
   for (const v of backdropValues) assert.equal(v, 'none', `backdrop-filter harus none, ketemu "${v}"`);
   // filter (di luar backdrop-filter): tidak ada sama sekali.
   const withoutBackdrop = missionBlock.replace(/backdrop-filter:[^;]+;/g, '');

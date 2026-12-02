@@ -5,8 +5,8 @@
   renderSettingsPrimaryWallet di web/ui-feat-settings.js yang
   menampilkan nama dompet utama saat ini). -->
 <section id="view-settings" class="view-section hide fade-in">
-  <div class="mb-4 sm:mb-5 flex items-center gap-2.5 sm:gap-3">
-    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+  <div class="mb-4 sm:mb-5 flex items-center gap-2.5 sm:gap-3 mk-page-header">
+    <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0 mk-page-icon">
       <i class="ph ph-gear-six text-lg sm:text-2xl" aria-hidden="true"></i>
     </div>
     <div class="min-w-0">
@@ -43,6 +43,10 @@
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
+      <button type="button" data-action="logout" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-sign-out text-lg" aria-hidden="true"></i></span>
+        <span class="text-sm font-bold text-slate-800 dark:text-white" data-i18n="nav.logout">Keluar (Logout)</span>
+      </button>
     </div>
 
     <!-- PREFERENSI -->
@@ -68,8 +72,8 @@
         </span>
         <span class="flex flex-wrap gap-1 items-center" role="group" aria-label="Pilih tema warna">
           <button type="button" data-theme-btn="" data-action="setTheme" data-args='[""]' aria-pressed="false" aria-label="Tema warna Forest (Default)" title="Forest (Default)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#176B4D"></span></button>
-          <button type="button" data-theme-btn="theme-indigo" data-action="setTheme" data-args='["theme-indigo"]' aria-pressed="false" aria-label="Tema warna Indigo" title="Indigo" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-indigo-600 block"></span></button>
           <button type="button" data-theme-btn="theme-pink" data-action="setTheme" data-args='["theme-pink"]' aria-pressed="false" aria-label="Tema warna Pink" title="Pink" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-pink-600 block"></span></button>
+          <button type="button" data-theme-btn="theme-blue" data-action="setTheme" data-args='["theme-blue"]' aria-pressed="false" aria-label="Tema warna Biru" title="Biru" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-blue-600 block"></span></button>
           <button type="button" data-theme-btn="theme-pixel" data-action="setTheme" data-args='["theme-pixel"]' aria-pressed="false" aria-label="Tema warna Pixel (Game Boy)" title="Pixel (Game Boy)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 block"></span></button>
         </span>
       </div>

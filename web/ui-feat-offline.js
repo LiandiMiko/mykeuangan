@@ -696,6 +696,7 @@
       pill.classList.remove('hide');
       pill.removeAttribute('aria-hidden');
       pill.textContent='Antrean perlu pemulihan';
+      pill.setAttribute('aria-label', pill.textContent);
       pill.title='Data tetap disimpan; jangan hapus storage browser.';
       return;
     }
@@ -707,7 +708,7 @@
       pill.classList.add('hide');
       pill.setAttribute('aria-hidden', 'true');
       pill.textContent = '';
-      pill.title = '';
+      pill.removeAttribute('title');
       return;
     }
     pill.classList.remove('hide');
@@ -736,6 +737,7 @@
     pill.title = offline
       ? 'Mode offline aktif — transaksi baru tersimpan lokal'
       : (failedCount > 0 ? 'Ada transaksi offline gagal sinkronisasi — klik untuk kelola' : 'Klik untuk menyinkronkan antrean offline');
+    pill.setAttribute('aria-label', txt.textContent);
     pill.append(icon, txt);
   }
 

@@ -422,27 +422,38 @@
 
   let activeLoginEl = null;
 
-  function showLogin() {
+  function showLogin(initialMode = 'login') {
     const authUi = window.__mkAuthUi || {};
     const theme = authUi.createAuthTheme();
+    if (activeLoginEl) return;
     const el = document.createElement('div');
     activeLoginEl = el;
-    if (theme.savedTheme) el.className = theme.savedTheme;
+    el.classList.add('mk-auth-entry');
+    if (theme.savedTheme) el.classList.add(theme.savedTheme);
+    el.classList.toggle('dark', theme.isDark);
     el.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(20px,var(--safe-area-inset-top,env(safe-area-inset-top,20px))) 16px max(24px,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,24px)));font-family:Inter,system-ui,sans-serif;overflow-y:auto;' +
       (theme.isDark ? 'background:radial-gradient(circle at top,#1e293b 0%,#020617 70%)' : 'background:radial-gradient(circle at top,#eef2ff 0%,#f1f5f9 75%)');
-    let mode = 'login';
+    let mode = initialMode;
+    let tourStep = 0;
     let isSubmitting = false;
     let lastEmail = '';
 
     const bindFormEvents = () => {
-      authUi.bindPassControls(el, isAuthEn, 'mkPass');
-      [['#mkRegisterLink', 'register'], ['#mkLoginLink', 'login'], ['#mkForgotLink', 'forgot']].forEach(([sel, nextMode]) => {
+      if (mode !== 'tour') authUi.bindPassControls(el, isAuthEn, 'mkPass');
+      const next = el.querySelector('#mkTourNext');
+      const back = el.querySelector('#mkTourBack');
+      if (next) next.onclick = () => { tourStep += 1; renderForm(); };
+      if (back) back.onclick = () => { if (!isSubmitting) { tourStep -= 1; renderForm(); } };
+      [['#mkRegisterLink', 'tour'], ['#mkLoginLink', 'login'], ['#mkForgotLink', 'forgot'],
+        ['#mkTourEmail', 'register'], ['#mkTourOptions', 'tour']].forEach(([sel, nextMode]) => {
         const node = el.querySelector(sel);
         if (node) {
           node.onclick = (ev) => {
             ev.preventDefault();
             if (isSubmitting) return;
             lastEmail = (el.querySelector('#mkEmail') || {}).value || lastEmail;
+            if (sel === '#mkRegisterLink') tourStep = 0;
+            if (sel === '#mkTourOptions') tourStep = authUi.authTourLength - 1;
             mode = nextMode;
             renderForm();
           };
@@ -473,7 +484,9 @@
           }
         };
       }
-      el.querySelector('#mkAuthForm').onsubmit = async (e) => {
+      const form = el.querySelector('#mkAuthForm');
+      if (!form) return;
+      form.onsubmit = async (e) => {
         e.preventDefault();
         if (isSubmitting) return;
         isSubmitting = true;
@@ -499,9 +512,14 @@
     };
 
     function renderForm() {
-      const content = authUi.buildAuthModeFields(mode, theme, lastEmail, isAuthEn());
+      const tour = mode === 'tour';
+      const en = isAuthEn();
+      const content = tour ? authUi.buildAuthTour(tourStep, theme, en) : authUi.buildAuthModeFields(mode, theme, lastEmail, en);
+      const fieldsTag = tour ? 'div' : 'form';
+      el.classList.toggle('mk-auth-tour-overlay', tour);
+      el.scrollTop = 0;
       const markup = `
-        <div style="background:${theme.cardBg};padding:26px 24px;border-radius:28px;width:min(92vw,400px);box-shadow:0 25px 60px -15px rgba(15,23,42,${theme.isDark ? '0.65' : '0.18'});border:1px solid ${theme.inputBorder}">
+        <div ${tour ? 'class="mk-auth-tour-card"' : ''} style="background:${theme.cardBg};padding:26px 24px;border-radius:28px;width:min(92vw,400px);box-shadow:0 25px 60px -15px rgba(15,23,42,${theme.isDark ? '0.65' : '0.18'});border:1px solid ${theme.inputBorder}">
           <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid ${theme.inputBorder}">
             <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,var(--color-brand,#4f46e5) 0%,var(--color-brand-accent,#6366f1) 100%);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 10px 24px -10px rgb(var(--color-brand-rgb,79 70 229)/0.6)">
               <i class="ph ph-wallet" aria-hidden="true" style="font-size:22px"></i>
@@ -511,13 +529,14 @@
               <p style="margin:3px 0 0;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:${theme.textMuted}">Personal Finance</p>
             </div>
           </div>
-          <form id="mkAuthForm" style="display:grid;gap:9px">
+          <${fieldsTag} id="${tour ? 'mkAuthTour' : 'mkAuthForm'}" style="display:grid;gap:9px">
             ${content}
             <p id="mkErr" role="status" aria-live="polite" style="margin:2px 0 0;color:#ef4444;font-size:12px;min-height:1em;text-align:center"></p>
-          </form>
+          </${fieldsTag}>
         </div>`;
       authUi.safeReplaceHtml(el, markup);
       bindFormEvents();
+      el.querySelector(tour ? '#mkTourTitle' : '#mkEmail')?.focus({ preventScroll: true });
     }
 
     document.body.appendChild(el);
@@ -894,7 +913,7 @@
       try {
         const { data, error } = await sb.auth.getSession();
         fail(error);
-        if (data && data.session) await finishLogin(data.session); else showLogin();
+        if (data && data.session) await finishLogin(data.session); else showLogin('tour');
       } catch (error) {
         await showAuthNotice('Gagal Memulihkan Sesi', 'Sesi belum dapat dipulihkan. Coba masuk kembali ketika jaringan tersedia.');
         showLogin();

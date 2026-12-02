@@ -177,12 +177,12 @@ test('ux-forest (3): migrasi preferensi tema lama — sekali, hanya untuk penggu
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
-test('ux-forest (4): 4 tema urut — Forest pertama, Indigo kedua', () => {
+test('ux-forest (4): 4 swatch tema urut — Forest pertama', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
   assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-pixel']);
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel']);
   // Forest: swatch inline #176B4D (bukan class Tailwind) — gayanya ada
   // di <span> dalam tombol, jadi periksa elemen tombol utuh.
   const forestBtn = indexHtml.match(/<button[^>]*data-theme-btn=""[^>]*>([\s\S]*?)<\/button>/);
@@ -351,6 +351,8 @@ test('ux-forest (13): elemen Fase 1 + Fase 4 ada dan terhubung', () => {
   assert.match(uiOfflineJs, /pill\.setAttribute\('aria-hidden', 'true'\)/);
   assert.match(uiOfflineJs, /pill\.removeAttribute\('aria-hidden'\)/, 'status penting harus kembali terbaca');
   assert.doesNotMatch(uiOfflineJs, /t\('offline\.synced'\)/, 'pill tidak lagi menampilkan status sinkron rutin');
+  assert.match(uiOfflineJs, /if \(!offline && pendingCount === 0 && failedCount === 0\) \{\s*pill\.classList\.add\('hide'\)/);
+  assert.match(uiOfflineJs, /ph-wifi-slash/);
 });
 
 test('ux-forest (14): Plus Jakarta Sans self-host (bukan hotlink)', () => {

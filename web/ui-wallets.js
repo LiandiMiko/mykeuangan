@@ -89,17 +89,12 @@
   }
 
   function buildWalletRowHtml(w, bal) {
+    const isBank = w.kind === 'bank';
     const isCash = w.kind === 'cash';
-    const isEwallet = w.kind === 'ewallet';
-    const isBank = !isCash && !isEwallet;
     const isPrimary = isBank && (DB.primaryBankWalletId || '') === w.id;
-    const iconBoxClass = isCash
-      ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
-      : isEwallet
-        ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400'
-        : 'bg-brand/10 text-brand dark:text-brand-ink';
-    const safeName = escapeHtmlJS(w.name);
-    const idAttr = escapeAttrJS(w.id);
+    const safeName = escapeAttrJS(w.name);
+    const starLabel = escapeAttrJS(t(isPrimary ? 'wallet.primary_badge' : 'wallet.set_primary'));
+    const icon = isBank ? 'bank' : isCash ? 'money' : 'device-mobile';
     return `
       <div class="px-3.5 py-2.5 sm:px-4 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors flex items-center justify-between gap-2">
         <span class="flex-1 min-w-0 flex items-center gap-1">
@@ -118,7 +113,7 @@
           ${isPrimary ? `<span class="w-8 h-11 flex items-start justify-center pt-2 text-amber-400 shrink-0" role="img" aria-label="${escapeAttrJS(t('wallet.primary_badge') + ': ' + w.name)}" title="${escapeAttrJS(t('wallet.primary_badge'))}">
             <i class="ph-fill ph-star text-lg" aria-hidden="true"></i>
           </span>` : isBank ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])}
-            aria-label="${escapeAttrJS(t('wallet.set_primary') + ': ' + w.name)}" title="${escapeAttrJS(t('wallet.set_primary'))}"
+            aria-pressed="false" aria-label="${starLabel}: ${safeName}" title="${starLabel}"
             class="w-11 h-11 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-500/20 flex items-center justify-center shrink-0 transition-colors">
             <i class="ph ph-star text-lg" aria-hidden="true"></i>
           </button>` : ''}
@@ -257,6 +252,10 @@
   }
 
   async function deleteWalletUI(id, name) {
+    if ((DB.wallets || []).length < 2) {
+      await Swal.fire({ icon: 'info', title: t('wallet.last_wallet'), customClass: { popup: getSwalClass() } });
+      return;
+    }
     const conf = await Swal.fire({
       icon: 'warning',
       title: t('wallet.delete_title').replace('{name}', name),
@@ -279,6 +278,7 @@
         if (!sc) throw e;
         const r = await sc.handleOnlineConflict(e, callServer, refreshFromServer);
         if (!r.handled) throw e;
+        if (!r.result) return;
         data = r.result;
       }
       await refreshFromServer(data);

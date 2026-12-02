@@ -26,7 +26,7 @@
         if (!updated) return;
         if (updated.assets) DB.assets = updated.assets;
         if (updated.snapshots) DB.snapshots = updated.snapshots;
-        renderAll();
+        root.renderAll();
       })
       .catch((err) => {
         console.warn('[INIT] Auto-refresh harga latar gagal:', err);
@@ -118,8 +118,58 @@
     } catch (_) { /* abaikan */ }
   }
 
+  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel'];
+  const OPTIONAL_THEMES = { 'theme-blue': 'Blue', 'theme-pixel': 'Pixel' };
+  let availableThemes = new Set(DEFAULT_THEMES);
+  let savingTheme = false;
+
+  function applyThemeCatalog(rows) {
+    availableThemes = new Set(DEFAULT_THEMES);
+    for (const { theme, enabled } of rows) {
+      if (Object.hasOwn(OPTIONAL_THEMES, theme) && !enabled) availableThemes.delete(theme);
+    }
+    setTheme(localStorage.getItem('theme'));
+    const controls = document.getElementById('mkThemeCatalogControls');
+    if (!controls) return;
+    controls.classList.toggle('hide', root.sessionRole !== 'admin');
+    const buttons = controls.querySelectorAll('button');
+    Object.keys(OPTIONAL_THEMES).forEach((theme, index) => {
+      buttons[index].textContent = (availableThemes.has(theme) ? 'Sembunyikan ' : 'Tampilkan ') + OPTIONAL_THEMES[theme];
+    });
+  }
+
+  async function loadThemeCatalog() {
+    const client = root.__mkSb?.sb;
+    if (!client) return;
+    const status = document.getElementById('mkThemeCatalogStatus');
+    try {
+      const { data, error } = await client.from('theme_catalog').select('theme,enabled');
+      if (error) throw error;
+      applyThemeCatalog(data || []);
+      if (status) status.textContent = '';
+    } catch (_) {
+      if (status) status.textContent = 'Pengaturan tema belum dapat dimuat.';
+    }
+  }
+
+  async function toggleCatalogTheme(theme) {
+    if (root.sessionRole !== 'admin' || !Object.hasOwn(OPTIONAL_THEMES, theme) || savingTheme) return;
+    const status = document.getElementById('mkThemeCatalogStatus');
+    savingTheme = true;
+    try {
+      const { data, error } = await root.__mkSb.sb.from('theme_catalog')
+        .update({ enabled: !availableThemes.has(theme) }).eq('theme', theme).select('theme,enabled').single();
+      if (error || !data) throw error || new Error('Theme update failed');
+      await loadThemeCatalog();
+    } catch (_) {
+      if (status) status.textContent = 'Perubahan tema gagal disimpan.';
+    } finally {
+      savingTheme = false;
+    }
+  }
+
   function setTheme(t) {
-    const theme = ['', 'theme-indigo', 'theme-pink', 'theme-pixel'].includes(t) ? t : '';
+    const theme = availableThemes.has(t) ? t : ''; 
     const rootCls = document.documentElement.classList;
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
@@ -127,7 +177,9 @@
     localStorage.setItem('theme', theme);
 
     document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
-      const isActive = (btn.getAttribute('data-theme-btn') || '') === theme;
+      const option = btn.getAttribute('data-theme-btn') || '';
+      const isActive = option === theme;
+      btn.classList.toggle('hide', !availableThemes.has(option));
       btn.classList.toggle('active-theme', isActive);
       btn.setAttribute('aria-pressed', String(isActive));
     });
@@ -148,48 +200,14 @@
     renderAll();
   }
 
-  let lastFocusBeforeSidebar = null;
-
   function toggleSidebar() {
-    const sb = document.getElementById('sidebar');
-    const ov = document.getElementById('sidebarOverlay');
-    if (!sb || !ov) return;
-    if (window.innerWidth >= 1024) {
-      sb.classList.toggle('lg:-ml-60');
-      sb.classList.toggle('lg:translate-x-0');
-    } else if (sb.classList.contains('-translate-x-full')) {
-      lastFocusBeforeSidebar = document.activeElement;
-      sb.classList.remove('-translate-x-full');
-      sb.setAttribute('aria-hidden', 'false');
-      ov.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
-      ov.classList.add('opacity-100');
-      const closeBtn = document.getElementById('sidebarCloseBtn');
-      if (closeBtn && typeof closeBtn.focus === 'function') {
-        setTimeout(() => closeBtn.focus(), 50);
-      }
-    } else {
-      sb.classList.add('-translate-x-full');
-      sb.setAttribute('aria-hidden', 'true');
-      ov.classList.remove('opacity-100');
-      ov.classList.add('opacity-0', 'pointer-events-none');
-      setTimeout(() => ov.classList.add('hidden'), 280);
-      const restoreTarget = (lastFocusBeforeSidebar && document.contains(lastFocusBeforeSidebar))
-        ? lastFocusBeforeSidebar
-        : document.getElementById('sidebarToggleBtn');
-      lastFocusBeforeSidebar = null;
-      if (restoreTarget && typeof restoreTarget.focus === 'function') {
-        restoreTarget.focus();
-      }
-    }
+    if (window.innerWidth < 1024) return;
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+    const collapsed = sidebar.classList.toggle('lg:-ml-60');
+    sidebar.inert = collapsed;
+    document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
-
-  document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || window.innerWidth >= 1024) return;
-    const sb = document.getElementById('sidebar');
-    if (sb && !sb.classList.contains('-translate-x-full')) {
-      toggleSidebar();
-    }
-  });
 
   function switchView(id) {
     document.querySelectorAll('.view-section').forEach((el) => el.classList.add('hide'));
@@ -226,13 +244,11 @@
         try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
       }, 60);
     }
-    if (id === 'admin') loadAdminData();
-    if (id === 'updates' && typeof markLatestReleaseSeen === 'function') markLatestReleaseSeen();
-
-    if (window.innerWidth < 1024) {
-      const sb = document.getElementById('sidebar');
-      if (sb && !sb.classList.contains('-translate-x-full')) toggleSidebar();
+    if (id === 'admin') {
+      loadAdminData();
+      loadThemeCatalog();
     }
+    if (id === 'updates' && typeof markLatestReleaseSeen === 'function') markLatestReleaseSeen();
   }
 
   function renderAll() {
@@ -323,8 +339,18 @@
       initPickersAndControls();
       controlsInitialized = true;
     }
-    switchView('dashboard');
-    renderAll();
+    const period = DB.currentPeriod;
+    const monthInput = document.getElementById('dashMonthPicker');
+    if (root.fpMonth) {
+      root.fpMonth.setDate(period, false);
+    } else if (monthInput && /^\d{4}-(0[1-9]|1[0-2])$/.test(period)) {
+      const [year, month] = period.split('-').map(Number);
+      const locale = localStorage.getItem('lang') === 'en' ? 'en' : 'id';
+      monthInput.value = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' })
+        .format(new Date(year, month - 1, 1));
+    }
+    root.switchView('dashboard');
+    root.renderAll();
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
 
@@ -352,6 +378,7 @@
         banner.textContent = '';
       }
       finishReadyUiState();
+      loadThemeCatalog();
       refreshMarketPricesInBackground();
     } catch (e) {
       // Jalur snapshot offline juga tunduk pada gate PIN (T1): bila PIN diset
@@ -385,9 +412,18 @@
     }
   }
 
-  /* Pixel power-on sequence sits above the app without blocking the
-     user's first pointer or keyboard action. SweetAlert remains above it. */
-  const PX_BOOT_MS = 1900;
+  /* Tema Pixel v3 — CRT TOTAL: boot screen power-on tiap buka
+    aplikasi. Hanya bila tema Pixel aktif dan pengguna tidak meminta
+    reduced motion (bila reduce, tidak ada overlay sama sekali — tanpa
+    kedip, tanpa ketukan ekstra). Overlay dekoratif (aria-hidden,
+    dibuat dengan createElement — tanpa inline script/style, tanpa
+    mengubah DOM yang ada): judul MYKEUGUECH + "▶ PRESS START", lalu
+    menghapus dirinya sendiri sesudah ≤ 2,1 detik. Ketukan di overlay
+    atau tombol apa pun menutupnya lebih cepat. Tidak menambah ketukan
+    login: overlay berada di bawah Swal (z-1060) dan sesudah hilang
+    tombol login tetap 1 ketukan seperti biasa; bila prompt PIN sudah
+    muncul lebih dulu, prompt itu tetap di atas boot (z-1060). */
+  const PX_BOOT_MS = 2100;
   function showPixelBootScreen() {
     if (typeof document === 'undefined' || !document.body) return;
     if (!document.documentElement.classList.contains('theme-pixel')) return;
@@ -429,14 +465,17 @@
   // yang tombolnya disembunyikan di HP — lihat refreshUpdatesBadge).
   function openMoreSheet() {
     if (typeof Swal === 'undefined') return;
-    const hasUpdate = !document.getElementById('navUpdatesDot')?.classList.contains('hide');
+    const updateDot = document.getElementById('navUpdatesDot');
+    const hasUpdate = Boolean(updateDot && !updateDot.classList.contains('hide'));
     const rows = [
+      { view: 'aset', icon: 'piggy-bank', label: t('nav.aset') },
       { view: 'laporan', icon: 'file-pdf', label: t('nav.laporan') },
       { view: 'utang', icon: 'hand-coins', label: t('nav.utang') },
       { view: 'ai', icon: 'sparkle', label: t('nav.ai') },
       { view: 'updates', icon: 'megaphone-simple', label: t('nav.updates') },
       { view: 'settings', icon: 'gear-six', label: t('nav.settings') }
     ];
+    if (root.sessionRole === 'admin') rows.push({ view: 'admin', icon: 'shield-check', label: t('nav.admin') });
     const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) =>
       `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`
     ).join('') + '</div>';
@@ -451,7 +490,7 @@
         rows.forEach((r) => {
           document.getElementById('more-' + r.view)?.addEventListener('click', () => {
             Swal.close();
-            switchView(r.view);
+            root.switchView(r.view);
           });
         });
       }
@@ -491,6 +530,7 @@
 
   Object.assign(root, {
     setTheme,
+    toggleCatalogTheme,
     migrateLegacyThemePreference,
     toggleDarkMode,
     toggleSidebar,

@@ -23,7 +23,8 @@
 
   function createAuthTheme() {
     const isDark = localStorage.getItem('mode') === 'dark' || document.documentElement.classList.contains('dark');
-    const savedTheme = localStorage.getItem('theme') || '';
+    const saved = localStorage.getItem('theme');
+    const savedTheme = ['theme-pink', 'theme-blue', 'theme-pixel'].includes(saved) ? saved : '';
     const cardBg = isDark ? '#0f172a' : '#ffffff';
     const textMain = isDark ? '#f8fafc' : '#0f172a';
     const textMuted = isDark ? '#94a3b8' : '#64748b';
@@ -46,6 +47,75 @@
     return { isDark, savedTheme, cardBg, textMain, textMuted, inputBorder, field, fieldLabel, passInputGroup, primaryBtn, googleBtn, linkStyle };
   }
 
+  const AUTH_TOUR = [
+    {
+      icon: 'wallet',
+      title: ['Mulai dari dompet', 'Start with your wallets'],
+      description: [
+        'Pisahkan uang tunai, rekening, dan e-wallet. Tambahkan dompet di Dashboard dengan saldo awal masing-masing.',
+        'Keep cash, bank accounts, and e-wallets separate. Add each wallet and its opening balance from the Dashboard.'
+      ],
+      example: ['Contoh dompet: Tunai · Bank · E-wallet', 'Example wallets: Cash · Bank · E-wallet']
+    },
+    {
+      icon: 'receipt',
+      title: ['Catat uang masuk dan keluar', 'Record money in and out'],
+      description: [
+        'Pilih Catat Transaksi, lalu tentukan jenis, nominal, kategori, dan dompet. Gunakan Transfer Dompet saat memindahkan uang antar dompet sendiri.',
+        'Choose Add Transaction, then select a type, amount, category, and wallet. Use Wallet Transfer when moving money between your own wallets.'
+      ],
+      example: ['Contoh pengeluaran: Makan siang · Rp25.000', 'Example expense: Lunch · Rp25,000']
+    },
+    {
+      icon: 'chart-pie-slice',
+      title: ['Pantau pengeluaran dan anggaran', 'Track spending and budgets'],
+      description: [
+        'Lihat ringkasan di Dashboard, cari transaksi di Histori, dan atur batas pengeluaran per kategori di Budgeting.',
+        'Check the Dashboard summary, find transactions in History, and set spending limits by category in Budgeting.'
+      ],
+      example: ['Contoh anggaran: Makanan · Rp1.000.000 per bulan', 'Example budget: Food · Rp1,000,000 per month']
+    },
+    {
+      icon: 'user-plus',
+      title: ['Siap mulai?', 'Ready to start?'],
+      description: [
+        'Buat akun dengan Google atau daftar menggunakan email dan kata sandi.',
+        'Create an account with Google, or sign up using your email and a password.'
+      ]
+    }
+  ];
+
+  function buildAuthTour(step, theme, en) {
+    const { icon, title, description, example } = AUTH_TOUR[step];
+    const last = step === AUTH_TOUR.length - 1;
+    const lang = en ? 1 : 0;
+    return `
+      <div class="mk-auth-tour-content">
+        <p class="mk-auth-tour-progress">${en ? 'Quick guide' : 'Panduan singkat'} · ${step + 1}/${AUTH_TOUR.length}</p>
+        <div class="mk-auth-tour-icon"><i class="ph ph-${icon}" aria-hidden="true"></i></div>
+        <h2 id="mkTourTitle" tabindex="-1">${title[lang]}</h2>
+        <p class="mk-auth-tour-description">${description[lang]}</p>
+        ${example ? `<p class="mk-auth-tour-example">${example[lang]}</p>` : ''}
+      </div>
+      <div class="mk-auth-tour-actions">
+        ${last ? `${buildGoogleButton(theme, en ? 'Sign up with Google' : 'Daftar dengan Google')}
+          <button type="button" id="mkTourEmail" style="${theme.primaryBtn}">${en ? 'Sign up with email' : 'Daftar dengan email'}</button>`
+          : `<button type="button" id="mkTourNext" style="${theme.primaryBtn}">${en ? 'Next' : 'Lanjut'}</button>`}
+        <div class="mk-auth-tour-links">
+          ${step > 0 ? `<button type="button" id="mkTourBack">${en ? 'Back' : 'Kembali'}</button>` : ''}
+          <button type="button" id="mkLoginLink">${en ? 'Already have an account? Sign in' : 'Sudah punya akun? Masuk'}</button>
+        </div>
+      </div>
+      ${last ? buildLegalFooter(theme, en) : ''}`;
+  }
+
+  function buildGoogleButton(theme, label) {
+    return `<button type="button" id="mkGoogleBtn" style="${theme.googleBtn}">
+      ${GOOGLE_SVG}
+      <span>${label}</span>
+    </button>`;
+  }
+
   function buildGoogleBlock(theme, en) {
     return `
       <div style="display:flex;align-items:center;gap:10px;margin:6px 0 2px">
@@ -53,10 +123,7 @@
         <span style="font-size:11px;font-weight:600;color:${theme.textMuted};text-transform:uppercase">${en ? 'or' : 'atau'}</span>
         <span style="flex:1;height:1px;background:${theme.inputBorder}"></span>
       </div>
-      <button type="button" id="mkGoogleBtn" style="${theme.googleBtn}">
-        ${GOOGLE_SVG}
-        <span>${en ? 'Continue with Google' : 'Lanjutkan dengan Google'}</span>
-      </button>`;
+      ${buildGoogleButton(theme, en ? 'Continue with Google' : 'Lanjutkan dengan Google')}`;
   }
 
   function buildLegalFooter(theme, en) {
@@ -105,7 +172,7 @@
         <label for="mkPassConfirm" style="${fieldLabel}">${tAuth('Ulangi Kata Sandi', 'Confirm Password')}</label>
         ${passInputGroup('mkPassConfirm', tAuth('Ulangi kata sandi', 'Repeat password'), 'new-password', 8, 'done')}
         <button type="submit" id="mkSubmitBtn" style="${primaryBtn};background:linear-gradient(135deg,#059669 0%,#14b8a6 100%)">${tAuth('Daftar Akun', 'Create Account')}</button>
-        ${buildGoogleBlock(theme, en)}
+        <button type="button" id="mkTourOptions" class="mk-auth-tour-text-button">${tAuth('Kembali ke pilihan daftar', 'Back to sign-up options')}</button>
         <p style="margin:8px 0 0;font-size:12.5px;color:${textMuted};text-align:center">
           ${tAuth('Sudah punya akun?', 'Already have an account?')} <a href="#" id="mkLoginLink" style="${linkStyle};font-weight:700">${tAuth('Masuk di sini', 'Sign in')}</a>
         </p>${legalFooter}`;
@@ -269,6 +336,8 @@
     safeReplaceHtml,
     createAuthTheme,
     buildAuthModeFields,
+    buildAuthTour,
+    authTourLength: AUTH_TOUR.length,
     bindPassControls,
     focusAuthErrorField,
     showPasswordRecoveryModal,
