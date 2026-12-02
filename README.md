@@ -590,6 +590,14 @@ Restore merge atomik memakai ID stabil sebelum fallback fingerprint dan cek sald
 
 Jalankan sebelum mengaktifkan kontrol tema admin. Pengguna masuk dapat membaca pilihan. Hanya admin aktif yang dapat mengubah visibilitas Blue dan Pixel.
 
+#### Step 46 — Biaya transfer saat menghapus dompet
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261202013613_wallet_delete_preserve_transfer_fees.sql
+```
+
+Saldo awal kedua dompet dijumlahkan. Biaya transfer di antara keduanya dicatat sebagai pengeluaran pada tanggal asli, dengan referensi transfer sumber. Transfer yang melibatkan dompet lain dipindahkan ke dompet pengganti.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -759,6 +767,7 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 - Top bar HP satu baris. Tren enam siklus ada di Net Worth dan indikator sinkronisasi hanya tampil jika ada status yang perlu dilihat.
 - Pilihan tema terdiri dari Forest, Pink, Blue, dan Pixel. Admin dapat mengatur visibilitas Blue dan Pixel setelah migrasi.
 - Bintang di samping nama rekening menandai dompet utama. Startup menjalankan kembali seluruh alur render Dashboard.
+- Penghapusan dompet mempertahankan saldo dan mencatat biaya transfer lama pada tanggal aslinya.
 - [Audit 069](./anti-slop/audit-069-dashboard-platform-review-2026-12-02.md).
 
 ### 1 Desember 2026: Update v3.20.44 (Top Bar Mobile)

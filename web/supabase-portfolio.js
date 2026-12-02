@@ -428,7 +428,7 @@
           throw new Error('Fitur hapus dompet belum tersedia: migrasi delete_wallet_checked belum diterapkan di server.');
         }
         if (error.code === '23514' && msg.includes('wallets_opening_balance_nonnegative')) {
-          throw new Error('Dompet belum bisa dihapus. Biaya transfer lama akan membuat saldo awal dompet pengganti negatif. Data tetap utuh.');
+          throw new Error('Dompet belum bisa dihapus karena saldo awal setelah penggabungan akan negatif. Data tetap utuh.');
         }
         fail(error);
       }
