@@ -145,7 +145,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 688, 'Tambahkan pesan untuk dompet terakhir');
+  assert.equal(idKeys.length, 689, 'Tambahkan pesan gagal hapus penanda dompet utama (wallet.primary_clear_failed)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -227,7 +227,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
     'wallet.name', 'wallet.name_required', 'wallet.need_two',
     'wallet.need_two_text', 'wallet.no_bank', 'wallet.nominal_above_zero',
     'wallet.note_optional', 'wallet.opening', 'wallet.pick_primary',
-    'wallet.pick_primary_text', 'wallet.primary_badge', 'wallet.recorded',
+    'wallet.pick_primary_text', 'wallet.primary_badge', 'wallet.primary_clear_failed', 'wallet.recorded',
     'wallet.same_wallet', 'wallet.set_primary', 'wallet.transfer_date',
     'wallet.transfer_from', 'wallet.transfer_to'
   ]) {

@@ -142,10 +142,23 @@
   // Menghapus pengaturan dompet utama bila dompet yang dihapus adalah dompet
   // utama, sehingga runway kembali memakai total semua dompet.
   async function clearPrimaryBankWalletSetting() {
-    try { await callServer('api_savePrimaryBankWallet', ''); } catch (_) { /* tetap bersihkan lokal */ }
+    await callServer('api_savePrimaryBankWallet', '');
     DB.primaryBankWalletId = '';
     renderWallets();
     if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
+  }
+
+  async function clearPrimaryBankWalletSafely() {
+    try {
+      await clearPrimaryBankWalletSetting();
+      return null;
+    } catch (e) {
+      console.error('clearPrimaryBankWalletSetting', e);
+      DB.primaryBankWalletId = '';
+      renderWallets();
+      if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
+      return e;
+    }
   }
 
   function buildTransferRowHtml(x) {
@@ -277,8 +290,17 @@
         data = r.result;
       }
       await refreshFromServer(data);
-      if ((DB.primaryBankWalletId || '') === id) await clearPrimaryBankWalletSetting();
-      Swal.fire({ icon: 'success', title: t('wallet.deleted'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      const primarySettingError = String(DB.primaryBankWalletId || '') === String(id)
+        ? await clearPrimaryBankWalletSafely()
+        : null;
+      Swal.fire({
+        icon: primarySettingError ? 'warning' : 'success',
+        title: t('wallet.deleted'),
+        text: primarySettingError ? t('wallet.primary_clear_failed') : '',
+        timer: primarySettingError ? undefined : 1200,
+        showConfirmButton: Boolean(primarySettingError),
+        customClass: { popup: getSwalClass() }
+      });
     } catch (e) {
       showActionError(e);
     }
@@ -350,12 +372,17 @@
       }
       if (!data) return;
       await refreshFromServer(data);
-      if ((DB.primaryBankWalletId || '') === id && res.value.kind !== 'bank') {
-        await clearPrimaryBankWalletSetting();
+      if (String(DB.primaryBankWalletId || '') === String(id) && res.value.kind !== 'bank') {
+        const primarySettingError = await clearPrimaryBankWalletSafely();
         Swal.fire({
-          icon: 'info', title: 'Dompet utama dihapus',
-          text: 'Jenis dompet diubah dari bank, jadi Cashflow Runway kembali memakai total semua dompet.',
-          timer: 2400, showConfirmButton: false, customClass: { popup: getSwalClass() }
+          icon: primarySettingError ? 'warning' : 'info',
+          title: 'Dompet utama dihapus',
+          text: primarySettingError
+            ? t('wallet.primary_clear_failed')
+            : 'Jenis dompet diubah dari bank, jadi Cashflow Runway kembali memakai total semua dompet.',
+          timer: primarySettingError ? undefined : 2400,
+          showConfirmButton: Boolean(primarySettingError),
+          customClass: { popup: getSwalClass() }
         });
       }
     } catch (e) {

@@ -393,3 +393,54 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
   // B6: setLang mengatur lang dokumen (kunci 9 mengunci implementasinya).
   assert.match(i18nHtml, /document\.documentElement\.lang = lang/);
 });
+
+test('ux-forest (16): syncThemeColorMeta membaca token --mk-surface-canvas dengan fallback aman', () => {
+  assert.match(uiShellJs, /getPropertyValue\('--mk-surface-canvas'\)/);
+  const metas = [{ attr: '', setAttribute(k, v) { if (k === 'content') this.attr = v; } }];
+  const classes = new Set();
+  const storage = new Map();
+  let canvasToken = '#FFF1F5';
+  const sandbox = {
+    console,
+    document: {
+      documentElement: {
+        classList: {
+          add: (...items) => items.forEach((cls) => classes.add(cls)),
+          remove: (...items) => items.forEach((cls) => classes.delete(cls)),
+          toggle: (cls, force) => {
+            const next = force === undefined ? !classes.has(cls) : Boolean(force);
+            if (next) classes.add(cls);
+            else classes.delete(cls);
+            return next;
+          },
+          contains: (cls) => classes.has(cls)
+        }
+      },
+      querySelectorAll: (sel) => (sel === 'meta[name="theme-color"]' ? metas : []),
+      addEventListener: () => {}
+    },
+    localStorage: {
+      getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v))
+    },
+    getComputedStyle: () => ({ getPropertyValue: (prop) => (prop === '--mk-surface-canvas' ? canvasToken : '') })
+  };
+  sandbox.window = sandbox;
+  vm.runInNewContext(uiShellJs, sandbox);
+
+  sandbox.setTheme('theme-pink');
+  assert.equal(metas[0].attr, '#FFF1F5');
+
+  canvasToken = '';
+  sandbox.setTheme('');
+  assert.equal(metas[0].attr, '#F5F7F5');
+
+  storage.set('mode', 'dark');
+  canvasToken = '#140F1C';
+  sandbox.setTheme('theme-pixel');
+  assert.equal(metas[0].attr, '#140F1C');
+
+  canvasToken = '';
+  sandbox.setTheme('');
+  assert.equal(metas[0].attr, '#0C1512');
+});

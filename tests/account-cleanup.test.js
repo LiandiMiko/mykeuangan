@@ -426,7 +426,7 @@ test('cleanup: schedule.sql menambah mk-webauthn-purge harian 03:00 WIB (panggil
   // bisa menampilkan statusnya. Tetap panggil SQL langsung.
   assert.ok(scheduleSql.includes("cron.unschedule('mk-webauthn-purge')"), 'job lama di-unschedule dulu (terjaga)');
   assert.match(
-    scheduleSql,
+    scheduleSql.replace(/\r\n/g, '\n'),
     /cron\.schedule\('mk-webauthn-purge', '0 20 \* \* \*', \$\$\n\s*select public\.run_webauthn_purge_logged\(\);/,
     'job harian 03:00 WIB memanggil wrapper purge ber-log',
   );

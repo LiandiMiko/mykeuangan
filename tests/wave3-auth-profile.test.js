@@ -293,7 +293,7 @@ test('S2: state kedaluwarsa (>10 menit) ditolak', async () => {
    S3 — profil hilang / cache (web/supabase-auth.js)
    ============================================================ */
 
-function loadAuthModule({ online, profileResult, cachedProfile }) {
+function loadAuthModule({ online, profileResult, cachedProfile, isDataReady = false }) {
   const storage = createStorage();
   const session = createStorage();
   if (cachedProfile) storage.setItem('mk_cached_profile_v1', JSON.stringify(cachedProfile));
@@ -320,7 +320,8 @@ function loadAuthModule({ online, profileResult, cachedProfile }) {
     setInterval: () => 0,
     clearInterval: () => {},
     location: { reload: () => { reloaded = true; } },
-    navigator: { onLine: online }
+    navigator: { onLine: online },
+    isDataReady
   });
   const core = {
     sb: {
@@ -405,6 +406,17 @@ test('S3: online + profil admin aktif -> role admin, nav tampil, ready', async (
   assert.equal(mod.sandbox.sessionRole, 'admin');
   assert.equal(mod.navAdmin.style.display, 'flex');
   assert.equal(mod.readyCalls, 1);
+});
+
+test('S3: login ulang setelah data siap memuat ulang aplikasi untuk mengambil data akun baru', async () => {
+  const mod = loadAuthModule({
+    online: true,
+    profileResult: { data: { display_name: 'Liandi', role: 'user', status: 'active' }, error: null },
+    isDataReady: true
+  });
+  await mod.sandbox.__mkAuthTest.finishLogin(SESSION);
+  assert.equal(mod.readyCalls, 1);
+  assert.equal(mod.reloaded, true, 'login ulang harus memulai ulang pemuatan data dengan identitas terbaru');
 });
 
 test('S3: listener online terdaftar untuk re-validasi saat koneksi kembali', () => {

@@ -94,7 +94,10 @@
 
   function syncThemeColorMeta() {
     const isDark = document.documentElement.classList.contains('dark');
-    const color = isDark ? '#0f172a' : '#ffffff';
+    const canvasColor = typeof root.getComputedStyle === 'function'
+      ? root.getComputedStyle(document.documentElement).getPropertyValue('--mk-surface-canvas').trim()
+      : '';
+    const color = canvasColor || (isDark ? '#0C1512' : '#F5F7F5');
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', color);
     });
@@ -440,15 +443,18 @@
     ov.appendChild(title);
     ov.appendChild(start);
     let done = false;
+    let bootTimer = null;
     const dismiss = () => {
       if (done) return;
       done = true;
+      document.removeEventListener('pointerdown', dismiss);
       document.removeEventListener('keydown', dismiss);
+      if (bootTimer !== null) clearTimeout(bootTimer);
       if (ov.parentNode) ov.parentNode.removeChild(ov);
     };
-    ov.addEventListener('pointerdown', dismiss);
+    document.addEventListener('pointerdown', dismiss, { once: true });
     document.addEventListener('keydown', dismiss, { once: true });
-    setTimeout(dismiss, PX_BOOT_MS);
+    bootTimer = setTimeout(dismiss, PX_BOOT_MS);
     document.body.appendChild(ov);
   }
 

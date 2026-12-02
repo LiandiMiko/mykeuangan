@@ -3697,6 +3697,7 @@
     justify-content: center;
     gap: 16px;
     padding: 24px;
+    pointer-events: none;
     background-color: var(--px-paper);
     background-image:
       repeating-linear-gradient(0deg, var(--px-scan) 0 2px, transparent 2px 4px),
@@ -3724,8 +3725,17 @@
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    @keyframes mk-px-boot-title-in {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    html.theme-pixel #mkPxBootOverlay .mk-px-boot-title {
+      animation: mk-px-boot-title-in 360ms steps(5, end) 300ms both;
+    }
+
     html.theme-pixel #mkPxBootOverlay .mk-px-boot-start {
-      animation: mk-px-blink 1.1s steps(1, end) infinite;
+      animation: mk-px-blink 1.1s steps(1, end) 850ms infinite;
     }
   }
 
@@ -4866,6 +4876,11 @@
     min-height: 44px;
     padding-inline: 6px;
     cursor: pointer;
+  }
+
+  :where(.mk-auth-entry) :is(input, select, textarea):focus-visible {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: 2px;
   }
 
   .mk-auth-entry button:focus-visible,

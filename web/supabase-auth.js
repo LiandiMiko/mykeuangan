@@ -197,6 +197,7 @@
   }
 
   async function finishLogin(session) {
+    const wasDataReady = window.isDataReady === true;
     window.__mkAuthUserId = '';
     const user = session && session.user;
     if (!user || !user.id) {
@@ -279,6 +280,7 @@
     // sendiri (best-effort, fire-and-forget — jangan tahan resolveReady).
     try { touchOwnActivity(); } catch (_) { /* abaikan */ }
     resolveReady();
+    if (wasDataReady) location.reload();
   }
 
   let activeCheckPromise = null;
@@ -429,8 +431,7 @@
     el.classList.add('mk-auth-entry');
     if (theme.savedTheme) el.classList.add(theme.savedTheme);
     el.classList.toggle('dark', theme.isDark);
-    el.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(20px,var(--safe-area-inset-top,env(safe-area-inset-top,20px))) 16px max(24px,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,24px)));font-family:Inter,system-ui,sans-serif;overflow-y:auto;' +
-      (theme.isDark ? 'background:radial-gradient(circle at top,#1e293b 0%,#020617 70%)' : 'background:radial-gradient(circle at top,#eef2ff 0%,#f1f5f9 75%)');
+    el.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:max(20px,var(--safe-area-inset-top,env(safe-area-inset-top,20px))) 16px max(24px,var(--safe-area-inset-bottom,env(safe-area-inset-bottom,24px)));font-family:Inter,system-ui,sans-serif;overflow-y:auto;background:radial-gradient(circle at top,var(--color-brand-light),transparent 70%),var(--mk-surface-canvas);';
     let mode = initialMode;
     let tourStep = 0;
     let isSubmitting = false;

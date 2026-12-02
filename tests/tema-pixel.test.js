@@ -490,9 +490,10 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   assert.match(uiShellJs, /ov\.setAttribute\('aria-hidden', 'true'\);/);
   assert.match(uiShellJs, /title\.textContent = 'MYKEUGUECH';/);
   assert.match(uiShellJs, /start\.textContent = '▶ PRESS START';/);
-  assert.match(uiShellJs, /ov\.addEventListener\('pointerdown', dismiss\);/);
+  assert.match(uiShellJs, /document\.addEventListener\('pointerdown', dismiss, \{ once: true \}\);/);
   assert.match(uiShellJs, /document\.addEventListener\('keydown', dismiss, \{ once: true \}\);/);
-  assert.match(uiShellJs, /setTimeout\(dismiss, PX_BOOT_MS\);/);
+  assert.match(uiShellJs, /clearTimeout\(bootTimer\)/);
+  assert.match(uiShellJs, /bootTimer = setTimeout\(dismiss, PX_BOOT_MS\);/);
   assert.match(uiShellJs, /ov\.parentNode\) ov\.parentNode\.removeChild\(ov\);/);
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}innerHTML/);
   // Penguatan pekerja 2: boot overlay TANPA inline style (semua gaya
@@ -505,6 +506,7 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   // SEBELUM setTheme pertama — pengguna lama (theme '') tetap Indigo.
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?z-index: 1050;/);
+  assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?pointer-events: none;/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?animation: mk-px-crt-on 380ms steps\(6, end\) both;/);
   assert.match(stylesHtml, /@keyframes mk-px-crt-on \{\s*from \{ clip-path: inset\(49\.5% 0 49\.5% 0\); \}\s*to \{ clip-path: inset\(0 0 0 0\); \}/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \.mk-px-boot-title \{[\s\S]*?font-family: 'Press Start 2P'/);

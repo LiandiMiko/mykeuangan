@@ -26,7 +26,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-const stylesHtml = fs.readFileSync('src/styles.html', 'utf8');
+const stylesHtml = fs.readFileSync('src/styles.html', 'utf8').replace(/\r\n/g, '\n');
 const indexHtml = fs.readFileSync('src/Index.html', 'utf8');
 const uiShellJs = fs.readFileSync('web/ui-shell.js', 'utf8');
 const buildMjs = fs.readFileSync('build.mjs', 'utf8');
