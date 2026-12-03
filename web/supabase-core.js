@@ -190,30 +190,30 @@
   };
   // The SDK may refresh/switch its session between handler dispatch and fetch.
   // During queue replay every data request must carry the original owner's JWT.
-  function guardedQueueFetch(input,init) {
-    const owner=window.__mkQueueDispatchOwner;
+  function guardedQueueFetch(input, init) {
+    const owner = window.__mkQueueDispatchOwner;
     if (owner) {
-      const url=new URL(typeof input==='string' || input instanceof URL ? input : input.url);
-      if (url.origin===new URL(cfg.SUPABASE_URL).origin && !url.pathname.startsWith('/auth/v1/')) {
-        const headers=new Headers(init?.headers || (typeof input==='object' && input.headers) || {});
-        let sub='';
+      const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+      if (url.origin === new URL(cfg.SUPABASE_URL).origin && !url.pathname.startsWith('/auth/v1/')) {
+        const headers = new Headers(init?.headers || (typeof input === 'object' && input.headers) || {});
+        let sub = '';
         try {
-          const token=(headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
-          const base=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-          sub=JSON.parse(atob(base.padEnd(Math.ceil(base.length/4)*4,'='))).sub;
+          const token = (headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+          const base = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+          sub = JSON.parse(atob(base.padEnd(Math.ceil(base.length / 4) * 4, '='))).sub;
         } catch (_) { /* no verifiable identity */ }
-        if (sub!==owner || window.__mkAuthUserId!==owner) {
-          const error=new Error('Sesi berubah saat sinkronisasi. Antrean dipertahankan.');
-          error.code='session_not_found';
+        if (sub !== owner || window.__mkAuthUserId !== owner) {
+          const error = new Error('Sesi berubah saat sinkronisasi. Antrean dipertahankan.');
+          error.code = 'session_not_found';
           return Promise.reject(error);
         }
       }
     }
-    return window.fetch(input,init);
+    return window.fetch(input, init);
   }
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { storage: pinAwareStorage }, global:{fetch:guardedQueueFetch} });
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { storage: pinAwareStorage }, global: { fetch: guardedQueueFetch } });
 
-  const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), {code:error.code,status:error.status}); };
+  const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code, status: error.status }); };
   const num = (v) => Number(v) || 0;
   const pad = (n) => String(n).padStart(2, '0');
   const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
@@ -397,11 +397,28 @@
     return { budgets: budgets.map(budgetFromRow) };
   };
 
+  const toOptDayInt = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Math.trunc(Number(v)) : null;
+
+  const walletFromRow = (w) => ({
+    id: w.id,
+    name: w.name,
+    kind: w.kind,
+    openingBalance: num(w.opening_balance),
+    creditLimit: (w.credit_limit !== null && w.credit_limit !== undefined && w.credit_limit !== '') ? num(w.credit_limit) : null,
+    billingDay: toOptDayInt(w.billing_day),
+    dueDay: toOptDayInt(w.due_day),
+    sort: w.sort,
+    version: num(w.version) || 1
+  });
+
   const fetchWalletsOnly = async () => {
-    const wallets = await fetchAll('wallets', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']);
-    return {
-      wallets: wallets.map((w) => ({ id: w.id, name: w.name, kind: w.kind, openingBalance: num(w.opening_balance), sort: w.sort, version: num(w.version) || 1 }))
-    };
+    const wallets = await fetchAllOptionalCols(
+      'wallets',
+      'id,name,kind,opening_balance,credit_limit,billing_day,due_day,sort,version',
+      'id,name,kind,opening_balance,sort,version',
+      ['sort', 'name']
+    );
+    return { wallets: wallets.map(walletFromRow) };
   };
 
   const fetchWalletsAndTransfers = async () => {
@@ -478,7 +495,7 @@
     const { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData, wallets, transfers, goalRows, goalHistory } = raw;
     return {
       ...(includeTransactions ? { transactions: trx.map(trxFromRow) } : {}),
-      wallets: wallets.map((w) => ({ id: w.id, name: w.name, kind: w.kind, openingBalance: num(w.opening_balance), sort: w.sort, version: num(w.version) || 1 })),
+      wallets: wallets.map(walletFromRow),
       transfers: transfers.map((x) => ({
         id: x.id, ...(x.legacy_id ? { legacyId: x.legacy_id } : {}), tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
         toWallet: x.to_wallet || '', nominal: num(x.nominal), fee: num(x.fee), keterangan: x.keterangan || ''
@@ -528,7 +545,7 @@
       fetchAllOptionalCols('recurring', 'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version', 'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version', ['id']),
       getSettings(),
       sb.from('portfolio_snapshots').select('tanggal,total_value,crypto_value,cash_value,other_value').gte('tanggal', ymd(cutoff)).order('tanggal', { ascending: true }),
-      fetchAll('wallets', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']),
+      fetchAllOptionalCols('wallets', 'id,name,kind,opening_balance,credit_limit,billing_day,due_day,sort,version', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']),
       fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id']),
       fetchAll('financial_goals', 'id,name,target_amount,current_amount,target_date,created_at,version', ['created_at', 'id']),
       fetchAssetHistorySafe(),

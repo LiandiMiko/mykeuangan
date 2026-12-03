@@ -71,6 +71,7 @@ const EXPECTED_MIGRATIONS = [
   '20261202013613_wallet_delete_preserve_transfer_fees.sql',
   '20261202015528_wallet_delete_choose_compatible_replacement.sql',
   '20261203090000_sprint2_pnl_split_recurring_rollover.sql',
+  '20261203120000_sprint3_credit_wallets_and_workspaces.sql',
 ];
 
 const TABLES_26 = [

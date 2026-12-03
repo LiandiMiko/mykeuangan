@@ -379,6 +379,181 @@
         }
       }
       return fetchRecurringOnly();
+    },
+
+    // ============================================================
+    // Shared Workspaces Multi-Member (Sprint 3 Fitur #8)
+    // ============================================================
+    async api_getWorkspaces() {
+      const isSchemaMissing = (err) => err && /workspaces|workspace_members|relation|does not exist|schema cache|PGRST/i.test(String(err.message || err));
+      const { data: memberships, error: memErr } = await sb.from('workspace_members')
+        .select('workspace_id,role,joined_at')
+        .order('joined_at', { ascending: true });
+      if (memErr) {
+        if (isSchemaMissing(memErr)) return { workspaces: [], migrationNeeded: true };
+        fail(memErr);
+      }
+      const memRows = Array.isArray(memberships) ? memberships : [];
+      if (!memRows.length) return { workspaces: [], migrationNeeded: false };
+      const ids = memRows.map((m) => m.workspace_id).filter(Boolean);
+      const { data: wsRows, error: wsErr } = await sb.from('workspaces')
+        .select('id,name,owner_id,created_at')
+        .in('id', ids)
+        .order('created_at', { ascending: true });
+      fail(wsErr);
+      const roleById = new Map(memRows.map((m) => [String(m.workspace_id), m.role]));
+      const workspaces = (wsRows || []).map((w) => ({
+        id: w.id,
+        name: w.name,
+        ownerId: w.owner_id,
+        role: roleById.get(String(w.id)) || 'viewer',
+        createdAt: w.created_at || ''
+      }));
+      return { workspaces, migrationNeeded: false };
+    },
+
+    async api_createWorkspace(name) {
+      const cleanName = String(name || '').trim();
+      if (!cleanName || cleanName.length > 80) throw new Error('Nama workspace wajib 1-80 karakter.');
+      const { data, error } = await sb.rpc('create_shared_workspace', { p_name: cleanName });
+      if (error && /could not find the function|PGRST202|404/i.test(String(error.message || ''))) {
+        throw new Error('Fitur Shared Workspace memerlukan migrasi SQL Step 49 di Supabase.');
+      }
+      fail(error);
+      const row = Array.isArray(data) ? data[0] : data;
+      return { workspace: row || null };
+    },
+
+    async api_createWorkspaceInvite(workspaceId, role) {
+      const targetRole = String(role || '').toLowerCase() === 'viewer' ? 'viewer' : 'editor';
+      const { data, error } = await sb.rpc('create_workspace_invite', {
+        p_workspace_id: workspaceId,
+        p_role: targetRole
+      });
+      if (error && /could not find the function|PGRST202|404/i.test(String(error.message || ''))) {
+        throw new Error('Fitur Shared Workspace memerlukan migrasi SQL Step 49 di Supabase.');
+      }
+      fail(error);
+      const row = Array.isArray(data) ? data[0] : data;
+      return {
+        inviteCode: (row && (row.invite_code || row.inviteCode)) || '',
+        role: (row && row.role) || targetRole,
+        expiresAt: (row && (row.expires_at || row.expiresAt)) || ''
+      };
+    },
+
+    async api_joinWorkspaceByCode(inviteCode) {
+      const code = String(inviteCode || '').trim().toUpperCase();
+      if (!code) throw new Error('Kode undangan wajib diisi.');
+      const { data, error } = await sb.rpc('join_workspace_by_code', { p_invite_code: code });
+      if (error && /could not find the function|PGRST202|404/i.test(String(error.message || ''))) {
+        throw new Error('Fitur Shared Workspace memerlukan migrasi SQL Step 49 di Supabase.');
+      }
+      fail(error);
+      const row = Array.isArray(data) ? data[0] : data;
+      return {
+        workspaceId: (row && (row.workspace_id || row.workspaceId)) || '',
+        name: (row && row.name) || 'Workspace',
+        role: (row && row.role) || 'editor'
+      };
+    },
+
+    async api_getWorkspaceLedger(workspaceId) {
+      if (!workspaceId) throw new Error('Workspace tidak valid.');
+      const [txRes, memRes, invRes] = await Promise.all([
+        sb.from('workspace_transactions')
+          .select('id,workspace_id,created_by,tanggal,tipe,kategori,nominal,keterangan,created_at')
+          .eq('workspace_id', workspaceId)
+          .order('tanggal', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(100),
+        sb.rpc('get_workspace_members_info', { p_workspace_id: workspaceId }),
+        sb.from('workspace_invites')
+          .select('id,invite_code,role,expires_at,used_at')
+          .eq('workspace_id', workspaceId)
+          .is('used_by', null)
+          .order('created_at', { ascending: false })
+          .limit(5)
+      ]);
+      fail(txRes.error);
+      fail(memRes.error);
+      const transactions = (txRes.data || []).map((t) => ({
+        id: t.id,
+        workspaceId: t.workspace_id,
+        createdBy: t.created_by,
+        tanggal: String(t.tanggal || '').slice(0, 10),
+        tipe: t.tipe,
+        kategori: t.kategori,
+        nominal: num(t.nominal),
+        keterangan: t.keterangan || '',
+        createdAt: t.created_at || ''
+      }));
+      const members = (memRes.data || []).map((m) => ({
+        userId: m.user_id,
+        role: m.role,
+        joinedAt: m.joined_at || '',
+        displayName: m.display_name || 'Anggota',
+        email: m.email || ''
+      }));
+      const invites = (!invRes.error && Array.isArray(invRes.data))
+        ? invRes.data.map((inv) => ({
+          id: inv.id,
+          inviteCode: inv.invite_code,
+          role: inv.role,
+          expiresAt: inv.expires_at
+        }))
+        : [];
+      return { transactions, members, invites };
+    },
+
+    async api_addWorkspaceTransaction(workspaceId, tx) {
+      if (!workspaceId || !tx || typeof tx !== 'object') throw new Error('Data transaksi workspace tidak valid.');
+      const tanggal = String(tx.tanggal || '').slice(0, 10);
+      const tipe = String(tx.tipe || '');
+      const kategori = String(tx.kategori || '').trim();
+      const nominal = Number(tx.nominal);
+      const keterangan = String(tx.keterangan || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(tanggal)) throw new Error('Tanggal transaksi tidak valid.');
+      if (tipe !== 'Pemasukan' && tipe !== 'Pengeluaran') throw new Error('Tipe transaksi tidak valid.');
+      if (!kategori || kategori.length > 80) throw new Error('Kategori wajib diisi.');
+      if (!Number.isFinite(nominal) || nominal <= 0) throw new Error('Nominal harus lebih dari 0.');
+      const { error } = await sb.from('workspace_transactions').insert({
+        workspace_id: workspaceId,
+        tanggal,
+        tipe,
+        kategori,
+        nominal,
+        keterangan
+      });
+      fail(error);
+      return { ok: true };
+    },
+
+    async api_deleteWorkspaceTransaction(workspaceId, txId) {
+      if (!workspaceId || !txId) throw new Error('Transaksi workspace tidak valid.');
+      const { error } = await sb.from('workspace_transactions')
+        .delete()
+        .eq('workspace_id', workspaceId)
+        .eq('id', txId);
+      fail(error);
+      return { ok: true };
+    },
+
+    async api_removeWorkspaceMember(workspaceId, userId) {
+      if (!workspaceId || !userId) throw new Error('Anggota tidak valid.');
+      const { error } = await sb.from('workspace_members')
+        .delete()
+        .eq('workspace_id', workspaceId)
+        .eq('user_id', userId);
+      fail(error);
+      return { ok: true };
+    },
+
+    async api_deleteWorkspace(workspaceId) {
+      if (!workspaceId) throw new Error('Workspace tidak valid.');
+      const { error } = await sb.from('workspaces').delete().eq('id', workspaceId);
+      fail(error);
+      return { ok: true };
     }
   });
 })();

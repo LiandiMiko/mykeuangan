@@ -60,7 +60,69 @@
   };
   // Sprint 1 UX (v3.20.34) Fase 5: label jenis dompet lewat kamus
   // (dulu hardcode ID) — t() sudah tersedia di modul ini.
-  const walletKindLabel = (kind) => kind === 'cash' ? t('wallet.kind_cash') : kind === 'ewallet' ? t('wallet.kind_ewallet') : t('wallet.kind_bank');
+  const isCreditWalletKind = (kind) => kind === 'credit_card' || kind === 'paylater';
+
+  const walletKindLabel = (kind) => {
+    if (kind === 'cash') return t('wallet.kind_cash');
+    if (kind === 'ewallet') return t('wallet.kind_ewallet');
+    if (kind === 'credit_card') return 'Kartu Kredit';
+    if (kind === 'paylater') return 'PayLater';
+    return t('wallet.kind_bank');
+  };
+
+  function buildCreditFieldsHtml(w) {
+    const curKind = (w && w.kind) || 'bank';
+    const show = isCreditWalletKind(curKind);
+    const limitVal = (w && w.creditLimit !== null && w.creditLimit !== undefined) ? formatNominalInputValue(w.creditLimit) : '';
+    const billDay = (w && w.billingDay) ? String(w.billingDay) : '';
+    const dueDay = (w && w.dueDay) ? String(w.dueDay) : '';
+    return `
+      <div id="wl-credit-fields" class="${show ? '' : 'hide'} pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+        <div>
+          <label for="wl-credit-limit" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Limit Kredit / Plafon (Rp)</label>
+          <input id="wl-credit-limit" type="text" inputmode="numeric" value="${escapeHtmlJS(limitVal)}" placeholder="Contoh: 10.000.000" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="wl-billing-day" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tgl Cetak (1-31)</label>
+            <input id="wl-billing-day" type="number" min="1" max="31" value="${escapeHtmlJS(billDay)}" placeholder="Mis: 20" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+          </div>
+          <div>
+            <label for="wl-due-day" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Jatuh Tempo (1-31)</label>
+            <input id="wl-due-day" type="number" min="1" max="31" value="${escapeHtmlJS(dueDay)}" placeholder="Mis: 5" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function wireCreditFields(kindSelectId) {
+    bindNominalInputs(['wl-credit-limit']);
+    const sel = document.getElementById(kindSelectId);
+    const wrap = document.getElementById('wl-credit-fields');
+    if (sel && wrap) {
+      sel.addEventListener('change', () => wrap.classList.toggle('hide', !isCreditWalletKind(sel.value)));
+    }
+  }
+
+  function readCreditFields(kind) {
+    if (!isCreditWalletKind(kind)) return { creditLimit: null, billingDay: null, dueDay: null };
+    const rawLimit = String((document.getElementById('wl-credit-limit') || {}).value || '').trim();
+    const creditLimit = rawLimit ? Math.round(parseFormattedNominal(rawLimit)) : null;
+    if (rawLimit && (!Number.isFinite(creditLimit) || creditLimit < 0)) {
+      return { error: 'Limit kredit tidak valid.' };
+    }
+    const rawBill = String((document.getElementById('wl-billing-day') || {}).value || '').trim();
+    const billingDay = rawBill ? parseInt(rawBill, 10) : null;
+    if (rawBill && (!Number.isFinite(billingDay) || billingDay < 1 || billingDay > 31)) {
+      return { error: 'Tanggal cetak harus antara 1 dan 31.' };
+    }
+    const rawDue = String((document.getElementById('wl-due-day') || {}).value || '').trim();
+    const dueDay = rawDue ? parseInt(rawDue, 10) : null;
+    if (rawDue && (!Number.isFinite(dueDay) || dueDay < 1 || dueDay > 31)) {
+      return { error: 'Tanggal jatuh tempo harus antara 1 dan 31.' };
+    }
+    return { creditLimit, billingDay, dueDay };
+  }
   // Gelombang 6 (U11): opsi transfer boleh menampilkan saldo berjalan
   // (dari walletBalances() — data yang sudah dimuat, tanpa fetch baru).
   // Default mati: pemakaian lain (bayar utang, top-up aset, dsb.) tetap
@@ -91,10 +153,18 @@
   function buildWalletRowHtml(w, bal) {
     const isBank = w.kind === 'bank';
     const isCash = w.kind === 'cash';
+    const isPaylater = w.kind === 'paylater';
+    const isCredit = isCreditWalletKind(w.kind);
     const isPrimary = isBank && (DB.primaryBankWalletId || '') === w.id;
     const safeName = escapeAttrJS(w.name);
     const starLabel = escapeAttrJS(t(isPrimary ? 'wallet.primary_badge' : 'wallet.set_primary'));
-    const icon = isBank ? 'bank' : isCash ? 'money' : 'device-mobile';
+    const icon = isBank ? 'bank' : isCash ? 'money' : isPaylater ? 'hand-coins' : isCredit ? 'wallet' : 'device-mobile';
+    let subLabel = walletKindLabel(w.kind);
+    if (isCredit && root.FinanceAnalysisCore?.computeCreditWalletSummary) {
+      const cs = root.FinanceAnalysisCore.computeCreditWalletSummary(w, bal, localToday());
+      if (cs.creditLimit > 0) subLabel += ' · Sisa ' + formatRupiah(cs.availableLimit).replace(',00', '');
+      if (cs.dueDay) subLabel += ' · JT Tgl ' + cs.dueDay;
+    }
     return `
       <div class="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
         <span class="w-10 h-10 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
@@ -110,7 +180,7 @@
               <i class="ph ph-star" aria-hidden="true"></i>
             </button>` : ''}
           </div>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate">${walletKindLabel(w.kind)}</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeAttrJS(subLabel)}">${escapeHtmlJS(subLabel)}</span>
         </div>
         <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
         <button type="button" ${mkActionAttrs('editWallet', [w.id])} aria-label="Edit dompet ${safeName}" title="Edit saldo"
@@ -225,6 +295,8 @@
                 <option value="bank">${escapeHtmlJS(t('wallet.kind_bank'))}</option>
                 <option value="ewallet">${escapeHtmlJS(t('wallet.kind_ewallet'))}</option>
                 <option value="cash">${escapeHtmlJS(t('wallet.kind_cash'))}</option>
+                <option value="credit_card">Kartu Kredit</option>
+                <option value="paylater">PayLater</option>
               </select>
             </div>
             <div>
@@ -232,14 +304,16 @@
               <input id="wl-new-balance" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="0">
             </div>
           </div>
+          ${buildCreditFieldsHtml(null)}
         </div>`,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => bindNominalInputs(['wl-new-balance']),
+      didOpen: () => { bindNominalInputs(['wl-new-balance']); wireCreditFields('wl-new-kind'); },
       preConfirm: () => {
         const name = document.getElementById('wl-new-name').value.trim();
+        const kind = document.getElementById('wl-new-kind').value;
         const rawBal = document.getElementById('wl-new-balance').value;
         const openingBalance = String(rawBal || '').trim() === '' ? 0 : parseFormattedNominal(rawBal);
         if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
@@ -247,7 +321,9 @@
           Swal.showValidationMessage(t('wallet.balance_invalid'));
           return false;
         }
-        return { name, kind: document.getElementById('wl-new-kind').value, openingBalance };
+        const cf = readCreditFields(kind);
+        if (cf.error) { Swal.showValidationMessage(cf.error); return false; }
+        return { name, kind, openingBalance, creditLimit: cf.creditLimit, billingDay: cf.billingDay, dueDay: cf.dueDay };
       }
     });
     if (!res.isConfirmed || !res.value) return;
@@ -451,6 +527,8 @@
                 <option value="bank" ${w.kind === 'bank' ? 'selected' : ''}>${escapeHtmlJS(t('wallet.kind_bank'))}</option>
                 <option value="ewallet" ${w.kind === 'ewallet' ? 'selected' : ''}>${escapeHtmlJS(t('wallet.kind_ewallet'))}</option>
                 <option value="cash" ${w.kind === 'cash' ? 'selected' : ''}>${escapeHtmlJS(t('wallet.kind_cash'))}</option>
+                <option value="credit_card" ${w.kind === 'credit_card' ? 'selected' : ''}>Kartu Kredit</option>
+                <option value="paylater" ${w.kind === 'paylater' ? 'selected' : ''}>PayLater</option>
               </select>
             </div>
             <div>
@@ -458,6 +536,7 @@
               <input id="wl-bal" type="text" inputmode="text" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="${escapeHtmlJS(balDisplay)}" placeholder="Saldo sekarang (Rp)">
             </div>
           </div>
+          ${buildCreditFieldsHtml(w)}
           <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">${escapeHtmlJS(t('wallet.balance_hint'))}</p>
         </div>`,
       showCancelButton: true,
@@ -467,14 +546,16 @@
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => bindSignedNominalField(document.getElementById('wl-bal')),
+      didOpen: () => { bindSignedNominalField(document.getElementById('wl-bal')); wireCreditFields('wl-kind'); },
       preConfirm: () => {
         const name = document.getElementById('wl-name').value.trim();
         const kind = document.getElementById('wl-kind').value;
         const b = parseSignedNominalField(document.getElementById('wl-bal').value);
         if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
         if (!isFinite(b)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
-        return { name, kind, balance: b };
+        const cf = readCreditFields(kind);
+        if (cf.error) { Swal.showValidationMessage(cf.error); return false; }
+        return { name, kind, balance: b, creditLimit: cf.creditLimit, billingDay: cf.billingDay, dueDay: cf.dueDay };
       }
     });
     if (res.isDenied) { await deleteWalletUI(id, w.name); return; }
@@ -488,7 +569,15 @@
       let data;
       try {
         data = await callServer('api_updateWallet', id,
-          { name: res.value.name, kind: res.value.kind, openingBalance: newOpening, __base: wBase },
+          {
+            name: res.value.name,
+            kind: res.value.kind,
+            openingBalance: newOpening,
+            creditLimit: res.value.creditLimit,
+            billingDay: res.value.billingDay,
+            dueDay: res.value.dueDay,
+            __base: wBase
+          },
           w.version);
       } catch (e) {
         if (!sc) throw e;
@@ -516,19 +605,27 @@
     }
   }
 
-  async function openTransferModal(kind) {
+  async function openTransferModal(kind, presetToId, presetAmount) {
     const ws = DB.wallets || [];
     if (ws.length < 2) {
       Swal.fire({ icon: 'info', title: t('wallet.need_two'), text: t('wallet.need_two_text'), customClass: { popup: getSwalClass() } });
       return;
     }
-    const fromWallet = kind === 'tarik_tunai' ? (ws.find((w) => w.kind === 'bank') || ws[0]) : ws[0];
-    const toWallet = kind === 'tarik_tunai'
-      ? (ws.find((w) => w.kind === 'cash' && w.id !== fromWallet.id) || ws.find((w) => w.id !== fromWallet.id))
-      : ws.find((w) => w.id !== fromWallet.id);
+    const isPayCredit = kind === 'pay_credit' && presetToId && ws.some((w) => w.id === presetToId);
+    const primaryBank = (DB.primaryBankWalletId && ws.find((w) => w.id === DB.primaryBankWalletId && w.id !== presetToId)) || null;
+    const fromWallet = isPayCredit
+      ? (primaryBank || ws.find((w) => !isCreditWalletKind(w.kind) && w.id !== presetToId) || ws.find((w) => w.id !== presetToId) || ws[0])
+      : (kind === 'tarik_tunai' ? (ws.find((w) => w.kind === 'bank') || ws[0]) : ws[0]);
+    const toWallet = isPayCredit
+      ? ws.find((w) => w.id === presetToId)
+      : (kind === 'tarik_tunai'
+        ? (ws.find((w) => w.kind === 'cash' && w.id !== fromWallet.id) || ws.find((w) => w.id !== fromWallet.id))
+        : ws.find((w) => w.id !== fromWallet.id));
+    const initNom = (isPayCredit && Number(presetAmount) > 0) ? formatNominalInputValue(Math.round(Number(presetAmount))) : '';
+    const initKet = isPayCredit ? ('Bayar tagihan ' + walletName(presetToId)) : '';
 
     const res = await Swal.fire({
-      title: kind === 'tarik_tunai' ? 'Tarik Tunai' : 'Transfer Antar Dompet',
+      title: isPayCredit ? 'Bayar Tagihan Kartu / PayLater' : (kind === 'tarik_tunai' ? 'Tarik Tunai' : 'Transfer Antar Dompet'),
       html: `
         <div class="text-left space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -544,7 +641,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="tf-nom" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.amount'))}</label>
-              <input id="tf-nom" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Contoh: 500.000">
+              <input id="tf-nom" type="text" inputmode="numeric" value="${escapeHtmlJS(initNom)}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Contoh: 500.000">
             </div>
             <div>
               <label for="tf-fee" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.fee'))}</label>
@@ -558,7 +655,7 @@
           </div>
           <div>
             <label for="tf-ket" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.note_optional'))}</label>
-            <input id="tf-ket" type="text" class="swal2-input" style="margin-top:0.35rem" placeholder="Mis. Tarik tunai ATM">
+            <input id="tf-ket" type="text" value="${escapeHtmlJS(initKet)}" class="swal2-input" style="margin-top:0.35rem" placeholder="Mis. Tarik tunai ATM">
           </div>
         </div>`,
       showCancelButton: true,

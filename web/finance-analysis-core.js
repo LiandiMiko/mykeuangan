@@ -483,10 +483,66 @@
     return { period: activePeriod, totalRollover, byCategoryKey };
   }
 
+  function computeCreditWalletSummary(wallet, balance, todayStr) {
+    const kind = String((wallet && wallet.kind) || '');
+    const isCredit = kind === 'credit_card' || kind === 'paylater';
+    const rawBal = Number(balance) || 0;
+    const toDay = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 1 && n <= 31 ? Math.trunc(n) : null;
+    };
+    const billingDay = isCredit ? toDay(wallet.billingDay ?? wallet.billing_day) : null;
+    const dueDay = isCredit ? toDay(wallet.dueDay ?? wallet.due_day) : null;
+    const creditLimit = isCredit ? Math.max(0, Number(wallet.creditLimit ?? wallet.credit_limit) || 0) : 0;
+    const usedAmount = isCredit ? Math.max(0, -rawBal) : 0;
+    const availableLimit = isCredit
+      ? (creditLimit > 0 ? Math.max(0, creditLimit - usedAmount + Math.max(0, rawBal)) : 0)
+      : Math.max(0, rawBal);
+    const utilizationPct = (isCredit && creditLimit > 0)
+      ? Math.min(999, Math.round((usedAmount / creditLimit) * 1000) / 10)
+      : 0;
+    let status = 'standard';
+    if (isCredit) {
+      if (creditLimit > 0 && usedAmount > creditLimit) status = 'over';
+      else if (creditLimit > 0 && utilizationPct >= 80) status = 'warning';
+      else status = usedAmount > 0 ? 'active' : 'clear';
+    }
+    let nextDueDate = '';
+    let daysUntilDue = null;
+    if (isCredit && dueDay) {
+      const curStr = /^\d{4}-\d{2}-\d{2}$/.test(String(todayStr || '')) ? String(todayStr).slice(0, 10) : formatDate(new Date());
+      const [cy, cm, cd] = curStr.split('-').map(Number);
+      const clampDate = (yr, mo, d) => {
+        const dim = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+        return `${yr}-${String(mo).padStart(2, '0')}-${String(Math.min(d, dim)).padStart(2, '0')}`;
+      };
+      nextDueDate = clampDate(cy, cm, dueDay);
+      if (nextDueDate < curStr) {
+        const ny = cm === 12 ? cy + 1 : cy;
+        const nm = cm === 12 ? 1 : cm + 1;
+        nextDueDate = clampDate(ny, nm, dueDay);
+      }
+      const [dy, dm, dd] = nextDueDate.split('-').map(Number);
+      daysUntilDue = Math.round((Date.UTC(dy, dm - 1, dd) - Date.UTC(cy, cm - 1, cd)) / 86400000);
+    }
+    return {
+      isCredit,
+      creditLimit,
+      usedAmount,
+      availableLimit,
+      utilizationPct,
+      status,
+      billingDay,
+      dueDay,
+      nextDueDate,
+      daysUntilDue
+    };
+  }
+
   const coreApi = {
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
-    summarizePeriod, computeBudgetRollovers, monthlyTrend, periodInsights, goalProgress,
+    summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload
   };
   root.FinanceAnalysisCore = coreApi;

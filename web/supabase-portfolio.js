@@ -333,29 +333,63 @@
 
     async api_addWallet(d) {
       if (!d || typeof d !== 'object') throw new Error('Data dompet tidak valid.');
+      const ALLOWED_KINDS = ['bank', 'cash', 'ewallet', 'credit_card', 'paylater'];
       const name = String(d.name || '').trim();
       const kind = String(d.kind || '');
       const openingBalance = Number(d.openingBalance);
       if (!name || name.length > 80) throw new Error('Nama dompet wajib diisi maksimal 80 karakter.');
-      if (!['bank', 'cash', 'ewallet'].includes(kind)) throw new Error('Jenis dompet tidak valid.');
+      if (!ALLOWED_KINDS.includes(kind)) throw new Error('Jenis dompet tidak valid.');
       if (!Number.isFinite(openingBalance) || openingBalance < 0) throw new Error('Saldo awal harus berupa angka nol atau lebih.');
+      const parseCreditFields = () => {
+        const out = {};
+        if (d.creditLimit !== undefined) {
+          if (d.creditLimit === null || d.creditLimit === '') out.credit_limit = null;
+          else {
+            const cl = Number(d.creditLimit);
+            if (!Number.isFinite(cl) || cl < 0 || cl > MAX_NOMINAL) throw new Error('Limit kredit tidak valid.');
+            out.credit_limit = cl;
+          }
+        }
+        ['billingDay', 'dueDay'].forEach((jsKey) => {
+          const dbKey = jsKey === 'billingDay' ? 'billing_day' : 'due_day';
+          if (d[jsKey] !== undefined) {
+            if (d[jsKey] === null || d[jsKey] === '') out[dbKey] = null;
+            else {
+              const day = Math.trunc(Number(d[jsKey]));
+              if (!Number.isFinite(day) || day < 1 || day > 31) throw new Error('Tanggal cetak/jatuh tempo harus antara 1 dan 31.');
+              out[dbKey] = day;
+            }
+          }
+        });
+        return out;
+      };
+      const extCredit = parseCreditFields();
       const { data: lastWallet, error: sortError } = await sb.from('wallets').select('sort').order('sort', { ascending: false }).limit(1).maybeSingle();
       fail(sortError);
       const sort = (lastWallet && Number(lastWallet.sort) || 0) + 1;
-      const { error } = await sb.from('wallets').insert({ name, kind, opening_balance: openingBalance, sort });
+      const baseRow = { name, kind, opening_balance: openingBalance, sort };
+      const fullRow = Object.assign({}, baseRow, extCredit);
+      let { error } = await sb.from('wallets').insert(fullRow);
+      if (error && /credit_limit|billing_day|due_day|column|schema cache|PGRST/i.test(String(error.message || error))) {
+        ({ error } = await sb.from('wallets').insert(baseRow));
+      }
+      if (error && /wallets_kind_check/i.test(String(error.message || error))) {
+        throw new Error('Dompet Kartu Kredit/PayLater memerlukan migrasi SQL Step 49 di Supabase.');
+      }
       fail(error);
       return fetchWalletsOnly();
     },
 
     async api_updateWallet(id, d, expectedVersion) {
       if (!d || typeof d !== 'object') throw new Error('Data dompet tidak valid.');
+      const ALLOWED_KINDS = ['bank', 'cash', 'ewallet', 'credit_card', 'paylater'];
       const patch = {};
       if (d.name !== undefined && d.name !== null) {
         if (!String(d.name).trim() || String(d.name).trim().length > 80) throw new Error('Nama dompet wajib diisi maksimal 80 karakter.');
         patch.name = String(d.name).trim();
       }
       if (d.kind !== undefined && d.kind !== null) {
-        if (!['bank', 'cash', 'ewallet'].includes(String(d.kind))) throw new Error('Jenis dompet tidak valid.');
+        if (!ALLOWED_KINDS.includes(String(d.kind))) throw new Error('Jenis dompet tidak valid.');
         patch.kind = String(d.kind);
       }
       if (d.openingBalance !== undefined && d.openingBalance !== null) {
@@ -363,9 +397,34 @@
         if (!Number.isFinite(opening) || opening < 0 || opening > MAX_NOMINAL) throw new Error('Saldo awal dompet tidak valid.');
         patch.opening_balance = opening;
       }
+      const extPatch = {};
+      if (d.creditLimit !== undefined) {
+        if (d.creditLimit === null || d.creditLimit === '') extPatch.credit_limit = null;
+        else {
+          const cl = Number(d.creditLimit);
+          if (!Number.isFinite(cl) || cl < 0 || cl > MAX_NOMINAL) throw new Error('Limit kredit tidak valid.');
+          extPatch.credit_limit = cl;
+        }
+      }
+      if (d.billingDay !== undefined) {
+        if (d.billingDay === null || d.billingDay === '') extPatch.billing_day = null;
+        else {
+          const bd = Math.trunc(Number(d.billingDay));
+          if (!Number.isFinite(bd) || bd < 1 || bd > 31) throw new Error('Tanggal cetak harus antara 1 dan 31.');
+          extPatch.billing_day = bd;
+        }
+      }
+      if (d.dueDay !== undefined) {
+        if (d.dueDay === null || d.dueDay === '') extPatch.due_day = null;
+        else {
+          const dd = Math.trunc(Number(d.dueDay));
+          if (!Number.isFinite(dd) || dd < 1 || dd > 31) throw new Error('Tanggal jatuh tempo harus antara 1 dan 31.');
+          extPatch.due_day = dd;
+        }
+      }
       // Dulu: field tidak valid diam-diam dibuang dan update KOSONG tetap
       // dikirim lalu dilaporkan sukses — no-op yang menyamar sebagai sukses.
-      if (!Object.keys(patch).length) throw new Error('Tidak ada perubahan dompet yang valid untuk disimpan.');
+      if (!Object.keys(patch).length && !Object.keys(extPatch).length) throw new Error('Tidak ada perubahan dompet yang valid untuk disimpan.');
       // Optimistic locking (Gelombang 7c): update bersyarat versi
       // (pola yang sama dengan api_updateTransaction). `mine` untuk
       // dialog dibangun dari base + patch — field yang tidak di-patch
@@ -376,6 +435,9 @@
       if (patch.name !== undefined) patchClient.name = patch.name;
       if (patch.kind !== undefined) patchClient.kind = patch.kind;
       if (patch.opening_balance !== undefined) patchClient.openingBalance = patch.opening_balance;
+      if (extPatch.credit_limit !== undefined) patchClient.creditLimit = extPatch.credit_limit;
+      if (extPatch.billing_day !== undefined) patchClient.billingDay = extPatch.billing_day;
+      if (extPatch.due_day !== undefined) patchClient.dueDay = extPatch.due_day;
       const mine = Object.assign({ id }, base || {}, patchClient);
       const resolved = await resolveExpectedVersion('wallets', id, walletVersionColumns, expectedVersion);
       if (resolved.expected === null) {
@@ -384,7 +446,14 @@
           op: 'api_updateWallet', args: [id, Object.assign({}, d)]
         });
       }
-      const { data, error } = await sb.from('wallets').update(patch).eq('id', id).eq('version', resolved.expected).select('id').maybeSingle();
+      const fullPatch = Object.assign({}, patch, extPatch);
+      let { data, error } = await sb.from('wallets').update(fullPatch).eq('id', id).eq('version', resolved.expected).select('id').maybeSingle();
+      if (error && /credit_limit|billing_day|due_day|column|schema cache|PGRST/i.test(String(error.message || error)) && Object.keys(patch).length) {
+        ({ data, error } = await sb.from('wallets').update(patch).eq('id', id).eq('version', resolved.expected).select('id').maybeSingle());
+      }
+      if (error && /wallets_kind_check/i.test(String(error.message || error))) {
+        throw new Error('Dompet Kartu Kredit/PayLater memerlukan migrasi SQL Step 49 di Supabase.');
+      }
       fail(error);
       if (!data) {
         const current = await loadVersionedRow('wallets', id, walletVersionColumns);

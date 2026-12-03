@@ -219,6 +219,37 @@
     const w = (DB.wallets || []).find((x) => String(x.id) === String(walletId));
     if (!w) return;
     const st = computeWalletDetailStats(w, walletId);
+    const credit = (root.FinanceAnalysisCore && typeof root.FinanceAnalysisCore.computeCreditWalletSummary === 'function')
+      ? root.FinanceAnalysisCore.computeCreditWalletSummary(w, st.currentBal, localToday())
+      : null;
+    const creditHtml = (credit && credit.isCredit)
+      ? (() => {
+          const pct = Math.min(100, Math.max(0, credit.utilizationPct));
+          const barCls = credit.status === 'over' ? 'bg-rose-600' : credit.status === 'warning' ? 'bg-amber-500' : 'bg-brand';
+          const dueInfo = credit.nextDueDate
+            ? `Jatuh tempo berikutnya: <strong>${escapeHtmlJS(credit.nextDueDate)}</strong> (${credit.daysUntilDue} hari lagi)`
+            : (credit.dueDay ? `Jatuh tempo tgl ${credit.dueDay}` : 'Jatuh tempo belum diatur');
+          const payBtn = credit.usedAmount > 0
+            ? `<button type="button" data-action="swalClose|openTransferModal" data-args='${escapeHtmlJS(JSON.stringify(['pay_credit', w.id, Math.round(credit.usedAmount)]))}' class="mt-2.5 w-full min-h-10 px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors">Bayar Tagihan Sekarang</button>`
+            : '';
+          return `
+            <div class="p-3 rounded-2xl border border-brand/25 bg-brand/5 space-y-2 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-700 dark:text-slate-200">Pemakaian Limit Kredit</span>
+                <span class="font-black tabular-nums text-slate-800 dark:text-white">${credit.utilizationPct.toFixed(0)}%</span>
+              </div>
+              <div class="h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                <div class="${barCls} h-full rounded-full" style="width:${pct.toFixed(1)}%"></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-0.5 tabular-nums">
+                <div><p class="text-slate-500 dark:text-slate-400">Tagihan Berjalan</p><p class="font-black text-rose-600 dark:text-rose-400">${formatRupiah(credit.usedAmount).replace(',00', '')}</p></div>
+                <div><p class="text-slate-500 dark:text-slate-400">Sisa Limit</p><p class="font-black text-emerald-700 dark:text-emerald-400">${credit.creditLimit > 0 ? formatRupiah(credit.availableLimit).replace(',00', '') : 'Belum diatur'}</p></div>
+              </div>
+              <p class="text-slate-600 dark:text-slate-300">${credit.billingDay ? 'Cetak tgl ' + credit.billingDay + ' · ' : ''}${dueInfo}</p>
+              ${payBtn}
+            </div>`;
+        })()
+      : '';
     const recent = [...st.walletTxs].sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal))).slice(0, 10);
     const recentHtml = recent.length
       ? recent.map((tx) => `
@@ -235,6 +266,7 @@
       title: escapeHtmlJS(w.name) + ' (' + escapeHtmlJS(typeof walletKindLabel === 'function' ? walletKindLabel(w.kind) : w.kind) + ')',
       html: `
         <div class="text-left space-y-3">
+          ${creditHtml}
           <div class="grid grid-cols-2 gap-2 text-xs">
             <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70"><p class="text-xs text-slate-500 dark:text-slate-400 uppercase font-bold">Saldo Awal</p><p class="font-bold tabular-nums text-slate-800 dark:text-slate-200">${formatRupiah(st.opening).replace(',00', '')}</p></div>
             <div class="p-2.5 rounded-xl bg-brand/10"><p class="text-xs text-brand dark:text-brand-ink uppercase font-bold">Saldo Saat Ini</p><p class="font-black tabular-nums text-brand dark:text-brand-ink">${formatRupiah(st.currentBal).replace(',00', '')}</p></div>
