@@ -162,7 +162,7 @@
   }
 
   function monthlyTrend(budgets, transactions, endPeriod, payrollDay, count) {
-    const total = Math.max(1, Math.min(24, Math.trunc(Number(count) || 6)));
+    const total = Math.max(1, Math.min(60, Math.trunc(Number(count) || 6)));
     parsePeriod(endPeriod);
     return Array.from({ length: total }, (_, index) => {
       const period = shiftPeriod(endPeriod, index - total + 1);
@@ -278,7 +278,7 @@
   }
 
   function monthlyCashflowSeries(transactions, endPeriod, payrollDay, count) {
-    const total = Math.max(1, Math.min(24, Math.trunc(Number(count) || 6)));
+    const total = Math.max(1, Math.min(60, Math.trunc(Number(count) || 6)));
     parsePeriod(endPeriod);
     const list = Array.isArray(transactions) ? transactions : [];
     return Array.from({ length: total }, (_, index) => {
@@ -539,10 +539,38 @@
     };
   }
 
+  function resolveChartCycleCount(transactions, endPeriod, payrollDay, rangeKey) {
+    const rk = String(rangeKey || '6m').toLowerCase();
+    if (rk === '3m') return 3;
+    if (rk === '6m') return 6;
+    if (rk === '12m') return 12;
+    if (rk !== 'all') return 6;
+    const { year: ey, month: em } = parsePeriod(endPeriod);
+    const endIdx = ey * 12 + (em - 1);
+    const pd = Math.max(1, Math.min(28, Math.trunc(Number(payrollDay) || 1)));
+    let minIdx = endIdx;
+    let found = false;
+    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+      const ds = String((tx && tx.tanggal) || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(ds)) return;
+      let y = Number(ds.slice(0, 4));
+      let m = Number(ds.slice(5, 7));
+      const d = Number(ds.slice(8, 10));
+      if (pd > 1 && d >= pd) { m += 1; if (m > 12) { m = 1; y += 1; } }
+      const idx = y * 12 + (m - 1);
+      if (idx <= endIdx && idx < minIdx) {
+        minIdx = idx;
+        found = true;
+      }
+    });
+    if (!found) return 6;
+    return Math.max(3, Math.min(60, (endIdx - minIdx) + 1));
+  }
+
   const coreApi = {
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
-    summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, monthlyTrend, periodInsights, goalProgress,
+    summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload
   };
   root.FinanceAnalysisCore = coreApi;

@@ -438,11 +438,44 @@
     let lastEmail = '';
 
     const bindFormEvents = () => {
+      const langToggle = el.querySelector('#mkAuthLangToggle');
+      if (langToggle) {
+        langToggle.onclick = () => {
+          if (isSubmitting) return;
+          try {
+            localStorage.setItem('lang', isAuthEn() ? 'id' : 'en');
+          } catch (_) { /* ignore */ }
+          renderForm();
+        };
+      }
+      if (mode === 'tour' && typeof authUi.bindTourInteractiveDemos === 'function') {
+        authUi.bindTourInteractiveDemos(el, tourStep, isAuthEn());
+      }
       if (mode !== 'tour') authUi.bindPassControls(el, isAuthEn, 'mkPass');
       const next = el.querySelector('#mkTourNext');
       const back = el.querySelector('#mkTourBack');
-      if (next) next.onclick = () => { tourStep += 1; renderForm(); };
-      if (back) back.onclick = () => { if (!isSubmitting) { tourStep -= 1; renderForm(); } };
+      if (next) next.onclick = () => { tourStep = Math.min((authUi.authTourLength || 4) - 1, tourStep + 1); renderForm(); };
+      if (back) back.onclick = () => { if (!isSubmitting && tourStep > 0) { tourStep -= 1; renderForm(); } };
+      if (typeof el.querySelectorAll === 'function') {
+        el.querySelectorAll('[data-tour-step]').forEach((pill) => {
+          pill.onclick = () => {
+            if (isSubmitting) return;
+            const targetStep = Number(pill.dataset.tourStep);
+            if (Number.isFinite(targetStep) && targetStep >= 0 && targetStep < (authUi.authTourLength || 4) && targetStep !== tourStep) {
+              tourStep = targetStep;
+              renderForm();
+            }
+          };
+        });
+      }
+      const demoBtn = el.querySelector('#mkDemoBtn');
+      if (demoBtn) {
+        demoBtn.onclick = (ev) => {
+          ev.preventDefault();
+          if (isSubmitting || typeof window.startDemoMode !== 'function') return;
+          window.startDemoMode();
+        };
+      }
       [['#mkRegisterLink', 'tour'], ['#mkLoginLink', 'login'], ['#mkForgotLink', 'forgot'],
         ['#mkTourEmail', 'register'], ['#mkTourOptions', 'tour']].forEach(([sel, nextMode]) => {
         const node = el.querySelector(sel);
@@ -510,6 +543,42 @@
       };
     };
 
+    let swipeStartX = null;
+    let swipeStartY = null;
+    if (typeof el.addEventListener === 'function') {
+      el.addEventListener('touchstart', (ev) => {
+        if (mode !== 'tour' || !ev.touches || !ev.touches[0]) return;
+        swipeStartX = ev.touches[0].clientX;
+        swipeStartY = ev.touches[0].clientY;
+      }, { passive: true });
+      el.addEventListener('touchend', (ev) => {
+        if (mode !== 'tour' || swipeStartX === null || !ev.changedTouches || !ev.changedTouches[0]) return;
+        const dx = ev.changedTouches[0].clientX - swipeStartX;
+        const dy = ev.changedTouches[0].clientY - swipeStartY;
+        swipeStartX = null;
+        swipeStartY = null;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.4 || isSubmitting) return;
+        const maxStep = (authUi.authTourLength || 4) - 1;
+        if (dx < 0 && tourStep < maxStep) { tourStep += 1; renderForm(); }
+        else if (dx > 0 && tourStep > 0) { tourStep -= 1; renderForm(); }
+      }, { passive: true });
+      el.addEventListener('keydown', (ev) => {
+        if (mode !== 'tour' || isSubmitting) return;
+        const tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        const maxStep = (authUi.authTourLength || 4) - 1;
+        if (ev.key === 'ArrowRight' && tourStep < maxStep) {
+          ev.preventDefault();
+          tourStep += 1;
+          renderForm();
+        } else if (ev.key === 'ArrowLeft' && tourStep > 0) {
+          ev.preventDefault();
+          tourStep -= 1;
+          renderForm();
+        }
+      });
+    }
+
     function renderForm() {
       const tour = mode === 'tour';
       const en = isAuthEn();
@@ -518,15 +587,18 @@
       el.classList.toggle('mk-auth-tour-overlay', tour);
       el.scrollTop = 0;
       const markup = `
-        <div ${tour ? 'class="mk-auth-tour-card"' : ''} style="background:${theme.cardBg};padding:26px 24px;border-radius:28px;width:min(92vw,400px);box-shadow:0 25px 60px -15px rgba(15,23,42,${theme.isDark ? '0.65' : '0.18'});border:1px solid ${theme.inputBorder}">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid ${theme.inputBorder}">
-            <div style="width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,var(--color-brand,#4f46e5) 0%,var(--color-brand-accent,#6366f1) 100%);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 10px 24px -10px rgb(var(--color-brand-rgb,79 70 229)/0.6)">
-              <i class="ph ph-wallet" aria-hidden="true" style="font-size:22px"></i>
+        <div ${tour ? 'class="mk-auth-tour-card"' : ''} style="background:${theme.cardBg};padding:24px 22px;border-radius:28px;width:min(92vw,410px);box-shadow:0 25px 60px -15px rgba(15,23,42,${theme.isDark ? '0.65' : '0.18'});border:1px solid ${theme.inputBorder}">
+          <div class="mk-auth-header-row">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--color-brand,#4f46e5) 0%,var(--color-brand-accent,#6366f1) 100%);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 10px 24px -10px rgb(var(--color-brand-rgb,79 70 229)/0.6)">
+                <i class="ph ph-wallet" aria-hidden="true" style="font-size:21px"></i>
+              </div>
+              <div>
+                <h1 style="margin:0;font-size:18px;line-height:1.1;color:${theme.textMain};font-weight:800;letter-spacing:-0.02em">MyKeu<span style="color:var(--color-brand-ink,#4f46e5)">Guech</span></h1>
+                <p style="margin:3px 0 0;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:${theme.textMuted}">Personal Finance</p>
+              </div>
             </div>
-            <div>
-              <h1 style="margin:0;font-size:19px;line-height:1.1;color:${theme.textMain};font-weight:800;letter-spacing:-0.02em">MyKeu<span style="color:var(--color-brand-ink,#4f46e5)">Guech</span></h1>
-              <p style="margin:3px 0 0;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.12em;color:${theme.textMuted}">Personal Finance</p>
-            </div>
+            <button type="button" id="mkAuthLangToggle" class="mk-tour-lang" aria-label="${en ? 'Switch language to Indonesian' : 'Ganti bahasa ke Inggris'}">${en ? 'EN | ID' : 'ID | EN'}</button>
           </div>
           <${fieldsTag} id="${tour ? 'mkAuthTour' : 'mkAuthForm'}" style="display:grid;gap:9px">
             ${content}
@@ -543,11 +615,17 @@
     if (typeof window.hideNativeSplash === 'function') window.hideNativeSplash();
   }
 
-  window.__mkHandleNativeAuthSession = function (session) {
+  window.__mkCloseAuthEntry = function () {
     if (activeLoginEl) {
       activeLoginEl.remove();
       activeLoginEl = null;
     }
+  };
+
+  window.__mkApplySessionIdentity = applySessionIdentity;
+
+  window.__mkHandleNativeAuthSession = function (session) {
+    window.__mkCloseAuthEntry();
     finishLogin(session);
   };
 
@@ -879,6 +957,10 @@
   // deleteOwnAccountFlow after api_deleteOwnAccount succeeds), where the
   // queue can never sync again. Normal logouts must go through the guard.
   window.logout = async function (opts) {
+    if (window.__mkDemoMode && typeof window.exitDemoMode === 'function') {
+      await window.exitDemoMode('login');
+      return;
+    }
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
     const deletingUid = window.__mkAuthUserId || localStorage.getItem('mk_last_user_id') || '';
@@ -1001,7 +1083,19 @@
       try {
         const { data, error } = await sb.auth.getSession();
         fail(error);
-        if (data && data.session) await finishLogin(data.session); else showLogin('tour');
+        if (data && data.session) {
+          await finishLogin(data.session);
+        } else {
+          let initialGuestMode = 'tour';
+          try {
+            const flag = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('mk_post_demo_auth') : '';
+            if (flag === 'login' || flag === 'register') {
+              initialGuestMode = flag;
+              sessionStorage.removeItem('mk_post_demo_auth');
+            }
+          } catch (_) { /* ignore */ }
+          showLogin(initialGuestMode);
+        }
       } catch (error) {
         await showAuthNotice('Gagal Memulihkan Sesi', 'Sesi belum dapat dipulihkan. Coba masuk kembali ketika jaringan tersedia.');
         showLogin();

@@ -1260,6 +1260,7 @@
     if (typeof root.callServer !== 'function' || root._rawCallServer) return;
     root._rawCallServer = root.callServer;
     root.callServer = async function (fn, ...args) {
+      if (root.__mkDemoMode) return root._rawCallServer(fn, ...args);
       const owner=queueOwner();
       // Assign before the first network attempt, not only after a lost response.
       // The same key is then preserved if the request falls back to the queue.

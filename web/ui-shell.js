@@ -211,7 +211,61 @@
     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
 
+  const DEMO_ALLOWED_VIEWS = new Set(['dashboard', 'form', 'laporan', 'histori', 'budgeting', 'updates']);
+
+  function renderDemoModeBanner() {
+    const main = document.getElementById('mainContent');
+    if (!main) return;
+    let banner = document.getElementById('mkDemoBanner');
+    if (!root.__mkDemoMode) {
+      if (banner) banner.remove();
+      return;
+    }
+    if (!banner) {
+      banner = document.createElement('div');
+      banner.id = 'mkDemoBanner';
+      banner.className = 'sticky top-0 z-30 px-3 sm:px-6 pt-2.5';
+      main.prepend(banner);
+    }
+    const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+    renderHtml(banner, `
+      <div class="rounded-2xl border border-brand/30 bg-brand/10 dark:bg-slate-900/95 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="px-2 py-0.5 rounded-full bg-brand text-white font-extrabold uppercase tracking-wider shrink-0">Demo</span>
+          <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtmlJS(en ? 'Core Features Sandbox · Data is not saved to cloud' : 'Mode Demo (Fitur Inti) · Data sementara & tidak tersimpan ke server')}</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-action="resetDemoMode" class="min-h-9 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold hover:border-brand">${escapeHtmlJS(en ? 'Reset' : 'Reset Demo')}</button>
+          <button type="button" data-action="exitDemoMode" data-args='["register"]' class="min-h-9 px-3 py-1 rounded-xl bg-brand text-white font-bold hover:bg-brand-hover">${escapeHtmlJS(en ? 'Sign Up Free' : 'Daftar Gratis')}</button>
+        </div>
+      </div>`);
+  }
+
+  function showDemoFeatureGateDialog() {
+    const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+    if (typeof Swal === 'undefined' || typeof Swal.fire !== 'function') return;
+    Swal.fire({
+      icon: 'info',
+      title: en ? 'Available After Sign Up' : 'Tersedia Setelah Mendaftar',
+      text: en
+        ? 'Live Investments, Debt Tracking, Gemini AI, Telegram Bot, Shared Workspace, and Cloud Sync unlock for free when you sign up.'
+        : 'Investasi Live, Utang/Piutang, Analisis AI Gemini, Bot Telegram, Workspace Bersama, dan Pengaturan Akun aktif penuh dan gratis setelah mendaftar.',
+      showCancelButton: true,
+      confirmButtonText: en ? 'Sign Up Free' : 'Daftar Gratis',
+      cancelButtonText: en ? 'Keep Exploring Demo' : 'Lanjut Demo',
+      customClass: { popup: typeof root.getSwalClass === 'function' ? root.getSwalClass() : '' }
+    }).then((res) => {
+      if (res && res.isConfirmed && typeof root.exitDemoMode === 'function') {
+        root.exitDemoMode('register');
+      }
+    });
+  }
+
   function switchView(id) {
+    if (root.__mkDemoMode && !DEMO_ALLOWED_VIEWS.has(id)) {
+      showDemoFeatureGateDialog();
+      return;
+    }
     document.querySelectorAll('.view-section').forEach((el) => el.classList.add('hide'));
     const target = document.getElementById('view-' + id);
     if (target) target.classList.remove('hide');
@@ -360,6 +414,8 @@
 
   async function loadInitialAppData() {
     const banner = document.getElementById('appLoadErrorBanner');
+    if (root.__mkInitialLoadInFlight) return;
+    root.__mkInitialLoadInFlight = true;
     try {
       // T1: tampilkan layar kunci DULU — verifikasi PIN SEBELUM data dimuat ke
       // memori, diterapkan, atau dirender. Ini mencakup jalur snapshot offline
@@ -367,7 +423,7 @@
       // verifyAppPinIfEnabled langsung return true dan alur tidak berubah.
       // Bila pengguna memilih keluar saat terkunci, batalkan pemuatan.
       const feat = root.__mkFeat || {};
-      if (typeof feat.verifyAppPinIfEnabled === 'function') {
+      if (!root.__mkDemoMode && typeof feat.verifyAppPinIfEnabled === 'function') {
         const unlocked = await feat.verifyAppPinIfEnabled();
         if (!unlocked) {
           root.isDataReady = false;
@@ -376,14 +432,17 @@
       }
       const data = await callServer('getInitialData');
       applyLoadedInitialData(data);
-      if (typeof root.saveOfflineSnapshot === 'function') root.saveOfflineSnapshot(data);
+      if (!root.__mkDemoMode && typeof root.saveOfflineSnapshot === 'function') root.saveOfflineSnapshot(data);
       if (banner) {
         banner.classList.add('hide');
         banner.textContent = '';
       }
+      renderDemoModeBanner();
       finishReadyUiState();
-      loadThemeCatalog();
-      refreshMarketPricesInBackground();
+      if (!root.__mkDemoMode) {
+        loadThemeCatalog();
+        refreshMarketPricesInBackground();
+      }
     } catch (e) {
       // Jalur snapshot offline juga tunduk pada gate PIN (T1): bila PIN diset
       // tapi sesi belum unlocked (mis. verifikasi di atas gagal/throw),
@@ -411,6 +470,7 @@
         showLoadFailureBanner(e);
       }
     } finally {
+      root.__mkInitialLoadInFlight = false;
       const loader = document.getElementById('appLoader');
       if (loader) loader.classList.add('hide');
     }

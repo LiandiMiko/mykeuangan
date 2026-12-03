@@ -1,11 +1,347 @@
-/* supabase-api.js — exposes window.callServer over modular Supabase handlers and boots auth */
-(function () {
+/* supabase-api.js — exposes window.callServer over modular Supabase handlers, Core Demo Mode sandbox & boots auth */
+(function (root) {
   'use strict';
-  const core = window.__mkSb;
-  if (!core) return;
+  const core = root.__mkSb || {};
 
-  window.callServer = async function (fn, ...args) {
+  function demoTodayIso() {
+    if (typeof root.localToday === 'function') return root.localToday();
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function shiftIsoMonths(basePeriod, delta) {
+    const [y, m] = String(basePeriod).split('-').map(Number);
+    const total = y * 12 + (m - 1) + delta;
+    const ny = Math.floor(total / 12);
+    const nm = ((total % 12) + 12) % 12 + 1;
+    return ny + '-' + String(nm).padStart(2, '0');
+  }
+
+  function cloneVal(v) {
+    return JSON.parse(JSON.stringify(v));
+  }
+
+  function createDemoSeed() {
+    const today = demoTodayIso();
+    const curPeriod = today.slice(0, 7);
+    const wallets = [
+      { id: 'demo-w-bca', name: 'BCA (m-banking)', kind: 'bank', openingBalance: 8500000, creditLimit: null, billingDay: null, dueDay: null, sort: 1, version: 1 },
+      { id: 'demo-w-gopay', name: 'GoPay', kind: 'ewallet', openingBalance: 950000, creditLimit: null, billingDay: null, dueDay: null, sort: 2, version: 1 },
+      { id: 'demo-w-cash', name: 'Tunai', kind: 'cash', openingBalance: 450000, creditLimit: null, billingDay: null, dueDay: null, sort: 3, version: 1 },
+      { id: 'demo-w-cc', name: 'Kartu Kredit BCA', kind: 'credit_card', openingBalance: 0, creditLimit: 10000000, billingDay: 20, dueDay: 5, sort: 4, version: 1 }
+    ];
+    const transactions = [];
+    for (let i = 11; i >= 1; i -= 1) {
+      const p = shiftIsoMonths(curPeriod, -i);
+      transactions.push(
+        { id: `demo-tx-in-${i}`, tanggal: `${p}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 9200000 + ((i % 3) * 350000), keterangan: 'Gaji Bulanan (Contoh)', walletId: 'demo-w-bca', version: 1 },
+        { id: `demo-tx-out1-${i}`, tanggal: `${p}-10`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 1450000 + ((i % 4) * 180000), keterangan: 'Makan & Belanja Harian', walletId: 'demo-w-gopay', version: 1 },
+        { id: `demo-tx-out2-${i}`, tanggal: `${p}-18`, tipe: 'Pengeluaran', kategori: 'Transport', nominal: 520000 + ((i % 3) * 90000), keterangan: 'BBM & Commuter', walletId: 'demo-w-cash', version: 1 }
+      );
+    }
+    transactions.push(
+      { id: 'demo-tx-cur-1', tanggal: `${curPeriod}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 10500000, keterangan: 'Gaji Bulan Ini (Demo)', walletId: 'demo-w-bca', version: 1 },
+      { id: 'demo-tx-cur-2', tanggal: `${curPeriod}-02`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 680000, keterangan: 'Belanja Groceries Mingguan', walletId: 'demo-w-gopay', version: 1 },
+      { id: 'demo-tx-cur-3', tanggal: `${curPeriod}-03`, tipe: 'Pengeluaran', kategori: 'Tagihan', nominal: 420000, keterangan: 'Listrik & Internet', walletId: 'demo-w-bca', version: 1 },
+      { id: 'demo-tx-cur-4', tanggal: today, tipe: 'Pengeluaran', kategori: 'Belanja', nominal: 1250000, keterangan: 'Kebutuhan Kerja (Kartu Kredit)', walletId: 'demo-w-cc', version: 1 }
+    );
+    const prevP = shiftIsoMonths(curPeriod, -1);
+    const budgets = [
+      { id: 'demo-b-makan', kategori: 'Makanan', bulan: curPeriod, jumlah: 2000000, rolloverEnabled: false, rolloverCap: null, version: 1 },
+      { id: 'demo-b-trans', kategori: 'Transport', bulan: curPeriod, jumlah: 850000, rolloverEnabled: false, rolloverCap: null, version: 1 },
+      { id: 'demo-b-servis-prev', kategori: 'Servis & Darurat', bulan: prevP, jumlah: 600000, rolloverEnabled: true, rolloverCap: 1500000, version: 1 },
+      { id: 'demo-b-servis-cur', kategori: 'Servis & Darurat', bulan: curPeriod, jumlah: 600000, rolloverEnabled: true, rolloverCap: 1500000, version: 1 }
+    ];
+    return {
+      seq: 100,
+      transactions,
+      wallets,
+      transfers: [
+        { id: 'demo-tf-1', tanggal: `${curPeriod}-02`, kind: 'transfer', fromWallet: 'demo-w-bca', toWallet: 'demo-w-gopay', nominal: 500000, fee: 0, keterangan: 'Top-up Saldo GoPay' }
+      ],
+      categories: {
+        pemasukan: ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Penyesuaian Saldo', 'Lainnya'],
+        pengeluaran: ['Makanan', 'Transport', 'Tagihan', 'Belanja', 'Servis & Darurat', 'Hiburan', 'Penyesuaian Saldo', 'Lainnya']
+      },
+      entities: { UtangApp: [], UtangPerson: [], Piutang: [] },
+      assets: [],
+      budgets,
+      goals: [],
+      assetHistory: [],
+      goalHistory: [],
+      snapshots: [],
+      recurring: [],
+      debtDueDates: {},
+      currentPeriod: curPeriod,
+      primaryBankWalletId: 'demo-w-bca',
+      payrollDay: 1
+    };
+  }
+
+  let demoState = null;
+  function ensureDemoState() {
+    if (!demoState) demoState = createDemoSeed();
+    return demoState;
+  }
+
+  function demoFeatureLockedError() {
+    const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+    const err = new Error(en ? 'Demo limit' : 'Fitur demo terbatas');
+    err.userMessage = en
+      ? 'This feature unlocks for free once you create an account.'
+      : 'Fitur ini hanya tersedia untuk akun terdaftar (gratis).';
+    return err;
+  }
+
+  function formatDemoPayload() {
+    const s = ensureDemoState();
+    return cloneVal({
+      transactions: s.transactions,
+      wallets: s.wallets,
+      transfers: s.transfers,
+      categories: s.categories,
+      entities: s.entities,
+      assets: s.assets,
+      budgets: s.budgets,
+      goals: s.goals,
+      assetHistory: s.assetHistory,
+      goalHistory: s.goalHistory,
+      snapshots: s.snapshots,
+      recurring: s.recurring,
+      debtDueDates: s.debtDueDates,
+      currentPeriod: s.currentPeriod,
+      primaryBankWalletId: s.primaryBankWalletId,
+      payrollDay: s.payrollDay
+    });
+  }
+
+  const demoHandlers = {
+    getInitialData: () => formatDemoPayload(),
+    api_addTransaction: (d) => {
+      const s = ensureDemoState();
+      const id = 'demo-tx-' + (++s.seq);
+      const tx = {
+        id,
+        tanggal: String((d && d.tanggal) || demoTodayIso()).slice(0, 10),
+        tipe: d.tipe === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+        kategori: String(d.kategori || 'Lainnya').trim(),
+        nominal: Number(d.nominal) || 0,
+        keterangan: String(d.keterangan || '').trim(),
+        walletId: d.walletId || (s.wallets[0] && s.wallets[0].id) || '',
+        ...(d.splitGroupId ? { splitGroupId: d.splitGroupId } : {}),
+        version: 1
+      };
+      s.transactions.push(tx);
+      return cloneVal({ transaction: tx, transactions: s.transactions, currentPeriod: s.currentPeriod });
+    },
+    api_updateTransaction: (id, d) => {
+      const s = ensureDemoState();
+      const idx = s.transactions.findIndex((t) => String(t.id) === String(id));
+      if (idx >= 0) {
+        s.transactions[idx] = Object.assign({}, s.transactions[idx], {
+          tanggal: String(d.tanggal || s.transactions[idx].tanggal).slice(0, 10),
+          tipe: d.tipe || s.transactions[idx].tipe,
+          kategori: d.kategori || s.transactions[idx].kategori,
+          nominal: Number(d.nominal) || s.transactions[idx].nominal,
+          keterangan: String(d.keterangan ?? s.transactions[idx].keterangan),
+          walletId: d.walletId || s.transactions[idx].walletId,
+          version: (Number(s.transactions[idx].version) || 1) + 1
+        });
+      }
+      return cloneVal({ transactions: s.transactions });
+    },
+    api_deleteTransaction: (id) => {
+      const s = ensureDemoState();
+      s.transactions = s.transactions.filter((t) => String(t.id) !== String(id));
+      return cloneVal({ transactions: s.transactions });
+    },
+    api_addWallet: (d) => {
+      const s = ensureDemoState();
+      s.wallets.push({
+        id: 'demo-w-' + (++s.seq),
+        name: String(d.name || 'Dompet Baru').trim(),
+        kind: String(d.kind || 'bank'),
+        openingBalance: Number(d.openingBalance) || 0,
+        creditLimit: d.creditLimit ?? null,
+        billingDay: d.billingDay ?? null,
+        dueDay: d.dueDay ?? null,
+        sort: s.wallets.length + 1,
+        version: 1
+      });
+      return cloneVal({ wallets: s.wallets });
+    },
+    api_updateWallet: (id, d) => {
+      const s = ensureDemoState();
+      const w = s.wallets.find((x) => String(x.id) === String(id));
+      if (w) {
+        if (d.name !== undefined) w.name = String(d.name).trim();
+        if (d.kind !== undefined) w.kind = String(d.kind);
+        if (d.openingBalance !== undefined) w.openingBalance = Number(d.openingBalance) || 0;
+        if (d.creditLimit !== undefined) w.creditLimit = d.creditLimit;
+        if (d.billingDay !== undefined) w.billingDay = d.billingDay;
+        if (d.dueDay !== undefined) w.dueDay = d.dueDay;
+        w.version = (Number(w.version) || 1) + 1;
+      }
+      return cloneVal({ wallets: s.wallets });
+    },
+    api_deleteWallet: (id) => {
+      const s = ensureDemoState();
+      if (s.wallets.length < 2) throw new Error('Minimal sisakan 1 dompet.');
+      const fallbackId = (s.wallets.find((w) => String(w.id) !== String(id)) || {}).id || '';
+      s.wallets = s.wallets.filter((w) => String(w.id) !== String(id));
+      s.transactions.forEach((t) => { if (String(t.walletId) === String(id)) t.walletId = fallbackId; });
+      if (s.primaryBankWalletId === id) s.primaryBankWalletId = '';
+      return cloneVal({ wallets: s.wallets, transactions: s.transactions, transfers: s.transfers });
+    },
+    api_savePrimaryBankWallet: (id) => {
+      const s = ensureDemoState();
+      s.primaryBankWalletId = String(id || '');
+      return { primaryBankWalletId: s.primaryBankWalletId };
+    },
+    api_addTransfer: (d) => {
+      const s = ensureDemoState();
+      s.transfers.push({
+        id: 'demo-tf-' + (++s.seq),
+        tanggal: String(d.tanggal || demoTodayIso()).slice(0, 10),
+        kind: d.kind || 'transfer',
+        fromWallet: d.fromWallet,
+        toWallet: d.toWallet || '',
+        nominal: Number(d.nominal) || 0,
+        fee: Number(d.fee) || 0,
+        keterangan: String(d.keterangan || '').trim()
+      });
+      return cloneVal({ wallets: s.wallets, transfers: s.transfers });
+    },
+    api_deleteTransfer: (id) => {
+      const s = ensureDemoState();
+      s.transfers = s.transfers.filter((x) => String(x.id) !== String(id));
+      return cloneVal({ wallets: s.wallets, transfers: s.transfers });
+    },
+    api_saveBudget: (kategori, bulan, jumlah, _expected, _base, opts) => {
+      const s = ensureDemoState();
+      const kat = String(kategori || '').trim();
+      const ym = String(bulan || '').slice(0, 7);
+      const existing = s.budgets.find((b) => String(b.kategori).toLowerCase() === kat.toLowerCase() && String(b.bulan).slice(0, 7) === ym);
+      const patchOpts = (opts && typeof opts === 'object') ? opts : {};
+      if (existing) {
+        existing.jumlah = Number(jumlah) || 0;
+        if ('rolloverEnabled' in patchOpts) existing.rolloverEnabled = Boolean(patchOpts.rolloverEnabled);
+        if ('rolloverCap' in patchOpts) existing.rolloverCap = patchOpts.rolloverCap ?? null;
+        existing.version = (Number(existing.version) || 1) + 1;
+      } else {
+        s.budgets.push({
+          id: 'demo-b-' + (++s.seq),
+          kategori: kat,
+          bulan: ym,
+          jumlah: Number(jumlah) || 0,
+          rolloverEnabled: Boolean(patchOpts.rolloverEnabled),
+          rolloverCap: patchOpts.rolloverCap ?? null,
+          version: 1
+        });
+      }
+      return cloneVal({ budgets: s.budgets });
+    },
+    api_deleteBudget: (id) => {
+      const s = ensureDemoState();
+      s.budgets = s.budgets.filter((b) => String(b.id) !== String(id));
+      return cloneVal({ budgets: s.budgets });
+    },
+    api_copyBudget: (fromBulan, toBulan) => {
+      const s = ensureDemoState();
+      const have = new Set(s.budgets.filter((b) => b.bulan === toBulan).map((b) => b.kategori.toLowerCase()));
+      s.budgets
+        .filter((b) => b.bulan === fromBulan && !have.has(b.kategori.toLowerCase()))
+        .forEach((b) => s.budgets.push(Object.assign({}, b, { id: 'demo-b-' + (++s.seq), bulan: toBulan, version: 1 })));
+      return cloneVal({ budgets: s.budgets });
+    },
+    api_savePeriod: (p) => {
+      const s = ensureDemoState();
+      s.currentPeriod = String(p || s.currentPeriod).slice(0, 7);
+      return { currentPeriod: s.currentPeriod };
+    },
+    api_savePayrollDay: (d) => {
+      const s = ensureDemoState();
+      s.payrollDay = Math.max(1, Math.min(28, Math.trunc(Number(d) || 1)));
+      return { payrollDay: s.payrollDay };
+    },
+    api_addCategory: (tipe, name) => {
+      const s = ensureDemoState();
+      const list = tipe === 'pemasukan' ? s.categories.pemasukan : s.categories.pengeluaran;
+      const clean = String(name || '').trim();
+      if (clean && !list.some((c) => c.toLowerCase() === clean.toLowerCase())) list.push(clean);
+      return cloneVal({ categories: s.categories });
+    },
+    api_deleteCategory: (tipe, name) => {
+      const s = ensureDemoState();
+      const key = tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran';
+      s.categories[key] = s.categories[key].filter((c) => c !== name);
+      return cloneVal({ categories: s.categories });
+    },
+    api_getWorkspaces: () => ({ workspaces: [], migrationNeeded: false })
+  };
+
+  root.__mkDemo = {
+    CORE_VIEWS: ['dashboard', 'form', 'laporan', 'histori', 'budgeting', 'updates'],
+    createSeedState: createDemoSeed,
+    resetState: () => { demoState = createDemoSeed(); return formatDemoPayload(); },
+    handleCall: async (fn, args) => {
+      const handler = demoHandlers[fn];
+      if (!handler) throw demoFeatureLockedError();
+      return handler(...(Array.isArray(args) ? args : []));
+    }
+  };
+
+  root.startDemoMode = async function () {
+    root.__mkDemoMode = true;
+    root.__mkDemo.resetState();
+    if (typeof root.__mkApplySessionIdentity === 'function') {
+      root.__mkApplySessionIdentity('Mode Demo', 'user');
+    } else {
+      root.sessionUser = 'Mode Demo';
+      root.sessionRole = 'user';
+    }
+    if (typeof root.__mkCloseAuthEntry === 'function') root.__mkCloseAuthEntry();
+    if (typeof core.resolveReady === 'function') core.resolveReady();
+    if (root.isDataReady === true && typeof root.refreshFromServer === 'function') {
+      await root.refreshFromServer(root.__mkDemo.resetState());
+    } else if (!root.__mkInitialLoadInFlight && typeof root.retryInitialAppLoad === 'function') {
+      await root.retryInitialAppLoad();
+    }
+  };
+
+  root.resetDemoMode = async function () {
+    if (!root.__mkDemoMode) return;
+    const fresh = root.__mkDemo.resetState();
+    if (typeof root.refreshFromServer === 'function') await root.refreshFromServer(fresh);
+    if (typeof root.Swal !== 'undefined' && typeof root.Swal.fire === 'function') {
+      const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+      root.Swal.fire({
+        icon: 'success',
+        title: en ? 'Demo data reset' : 'Data demo direset',
+        timer: 1200,
+        showConfirmButton: false,
+        customClass: { popup: typeof root.getSwalClass === 'function' ? root.getSwalClass() : '' }
+      });
+    }
+  };
+
+  root.exitDemoMode = async function (authMode) {
+    root.__mkDemoMode = false;
+    demoState = null;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        sessionStorage.setItem('mk_post_demo_auth', authMode === 'login' ? 'login' : 'register');
+      }
+    } catch (_) { /* ignore */ }
+    if (typeof root.location !== 'undefined' && typeof root.location.reload === 'function') {
+      root.location.reload();
+    }
+  };
+
+  root.callServer = async function (fn, ...args) {
+    if (root.__mkDemoMode) return root.__mkDemo.handleCall(fn, args);
     await core.ready;
+    if (root.__mkDemoMode) return root.__mkDemo.handleCall(fn, args);
     const h = core.handlers[fn];
     if (!h) throw new Error('Fungsi server belum tersedia: ' + fn);
     return h.apply(core.handlers, args);
@@ -14,4 +350,4 @@
   if (typeof core.bootAuth === 'function') {
     core.bootAuth();
   }
-})();
+})(typeof window !== 'undefined' ? window : globalThis);

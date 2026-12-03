@@ -535,7 +535,7 @@
   async function getInitialData(options) {
     const includeTransactions = !options || options.includeTransactions !== false;
     const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - 30);
+    cutoff.setFullYear(cutoff.getFullYear() - 5);
     const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory] = await Promise.all([
       includeTransactions ? fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
       fetchAll('categories', 'tipe,name', ['tipe', 'name']),

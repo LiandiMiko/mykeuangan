@@ -7,6 +7,63 @@
 
   let budgetCategoryChartInstance = null;
   let budgetCashflowChartInstance = null;
+  const chartRanges = root.__mkChartRanges = Object.assign({ dash: '6m', cashflow: '6m', portfolio: '3m' }, root.__mkChartRanges || {});
+
+  function getCycleCountForRange(rangeKey) {
+    const rk = String(rangeKey || '6m').toLowerCase();
+    if (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.resolveChartCycleCount === 'function') {
+      return FinanceAnalysis.resolveChartCycleCount(DB.transactions, DB.currentPeriod, DB.payrollDay, rk);
+    }
+    return rk === '3m' ? 3 : rk === '12m' ? 12 : rk === 'all' ? 24 : 6;
+  }
+
+  function updateRangeTitle(chartKey, rangeKey) {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const isEn = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+    if (chartKey === 'dash') {
+      const el = document.getElementById('dashTrendTitle');
+      if (!el) return;
+      if (rangeKey === '6m') {
+        el.textContent = t('dash.trend_title');
+      } else if (rangeKey === 'all') {
+        el.textContent = isEn ? 'All Cycles Trend' : 'Tren Semua Siklus';
+      } else {
+        const n = rangeKey === '3m' ? 3 : 12;
+        el.textContent = isEn ? `${n}-Cycle Trend` : `Tren ${n} Siklus`;
+      }
+    } else if (chartKey === 'portfolio') {
+      const el = document.getElementById('portfolioChartRangeSubtitle');
+      if (!el) return;
+      if (rangeKey === 'all') el.textContent = isEn ? 'All recorded portfolio snapshots' : 'Semua snapshot portfolio tersimpan';
+      else {
+        const months = rangeKey === '6m' ? 6 : rangeKey === '12m' ? 12 : 3;
+        el.textContent = isEn ? `Portfolio trend for last ${months} months` : `Tren nilai portfolio ${months} bulan terakhir`;
+      }
+    }
+  }
+
+  function setChartRange(chartKey, rangeKey) {
+    const key = (chartKey === 'dash' || chartKey === 'cashflow' || chartKey === 'portfolio') ? chartKey : '';
+    const rk = (rangeKey === '3m' || rangeKey === '6m' || rangeKey === '12m' || rangeKey === 'all') ? rangeKey : '6m';
+    if (!key) return;
+    chartRanges[key] = rk;
+    if (typeof document !== 'undefined' && typeof document.querySelectorAll === 'function') {
+      document.querySelectorAll(`[data-chart-range-btn^="${key}:"]`).forEach((btn) => {
+        const active = btn.dataset.chartRangeBtn === `${key}:${rk}`;
+        btn.setAttribute('aria-pressed', String(active));
+        if (btn.classList) {
+          btn.classList.toggle('bg-brand', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('text-slate-600', !active);
+          btn.classList.toggle('dark:text-slate-300', !active);
+        }
+      });
+    }
+    updateRangeTitle(key, rk);
+    if (key === 'dash') renderDashTrendSparkline();
+    else if (key === 'cashflow') renderBudgetCharts();
+    else if (key === 'portfolio' && typeof root.renderPortfolioChart === 'function') root.renderPortfolioChart();
+  }
 
   /* ============================================================
      TEMA PIXEL 8-BIT — GRAFIK (v3.20.32)
@@ -258,8 +315,9 @@
     const cfEmpty = document.getElementById('budgetCashflowChartEmpty');
     if (!cfCanvas) return;
 
-    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, 6);
-    const trend = FinanceAnalysis.monthlyTrend(DB.budgets, DB.transactions, DB.currentPeriod, DB.payrollDay, 6);
+    const cfCount = getCycleCountForRange(chartRanges.cashflow);
+    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, cfCount);
+    const trend = FinanceAnalysis.monthlyTrend(DB.budgets, DB.transactions, DB.currentPeriod, DB.payrollDay, cfCount);
     const hasAny = series.some((s) => s.incomeTotal > 0 || s.expenseTotal > 0) || trend.some((m) => m.budgetTotal > 0);
 
     if (budgetCashflowChartInstance) {
@@ -492,7 +550,8 @@
         typeof FinanceAnalysis.monthlyCashflowSeries !== 'function') {
       return;
     }
-    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, 6);
+    const dashCount = getCycleCountForRange(chartRanges.dash);
+    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, dashCount);
     const hasAny = series.some((s) => s.incomeTotal > 0 || s.expenseTotal > 0);
     if (!hasAny) {
       if (dashTrendChartInstance) {
@@ -594,5 +653,5 @@
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, isPixelTheme, pixelChartColors, pixelizeChartConfig });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, setChartRange, isPixelTheme, pixelChartColors, pixelizeChartConfig });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -51,63 +51,230 @@
   const AUTH_TOUR = [
     {
       icon: 'wallet',
-      title: ['Mulai dari dompet', 'Start with your wallets'],
+      title: ['Atur dompet tanpa campur aduk', 'Keep every wallet separated'],
       description: [
-        'Pisahkan uang tunai, rekening, dan e-wallet. Tambahkan dompet di Dashboard dengan saldo awal masing-masing.',
-        'Keep cash, bank accounts, and e-wallets separate. Add each wallet and its opening balance from the Dashboard.'
-      ],
-      example: ['Contoh dompet: Tunai · Bank · E-wallet', 'Example wallets: Cash · Bank · E-wallet']
+        'Pantau bank, e-wallet, dan uang tunai dalam satu layar. Ketuk kartu di bawah untuk coba pratinjau.',
+        'Track bank accounts, e-wallets, and cash in one place. Tap a card below to preview.'
+      ]
     },
     {
       icon: 'receipt',
-      title: ['Catat uang masuk dan keluar', 'Record money in and out'],
+      title: ['Catat transaksi secepat ketik pesan', 'Log expenses in one tap'],
       description: [
-        'Pilih Catat Transaksi, lalu tentukan jenis, nominal, kategori, dan dompet. Gunakan Transfer Dompet saat memindahkan uang antar dompet sendiri.',
-        'Choose Add Transaction, then select a type, amount, category, and wallet. Use Wallet Transfer when moving money between your own wallets.'
-      ],
-      example: ['Contoh pengeluaran: Makan siang · Rp25.000', 'Example expense: Lunch · Rp25,000']
+        'Pilih cepat dari Catat Kilat atau Split Kategori. Coba ketuk chip di bawah untuk melihat saldo bergerak.',
+        'Use Quick Add or Split Category. Tap any sample chip below to watch the live balance update.'
+      ]
     },
     {
       icon: 'chart-pie-slice',
-      title: ['Pantau pengeluaran dan anggaran', 'Track spending and budgets'],
+      title: ['Kontrol budget sebelum jebol', 'Control budgets before overspending'],
       description: [
-        'Lihat ringkasan di Dashboard, cari transaksi di Histori, dan atur batas pengeluaran per kategori di Budgeting.',
-        'Check the Dashboard summary, find transactions in History, and set spending limits by category in Budgeting.'
-      ],
-      example: ['Contoh anggaran: Makanan · Rp1.000.000 per bulan', 'Example budget: Food · Rp1,000,000 per month']
+        'Bandingkan anggaran vs pengeluaran nyata dengan rollover bulanan. Uji simulasi kategori di bawah.',
+        'Compare planned budgets vs real spend with monthly rollover. Test the live simulation below.'
+      ]
     },
     {
-      icon: 'user-plus',
-      title: ['Siap mulai?', 'Ready to start?'],
+      icon: 'sparkle',
+      title: ['Siap coba atau buat akun?', 'Ready to explore or sign up?'],
       description: [
-        'Buat akun dengan Google atau daftar menggunakan email dan kata sandi.',
-        'Create an account with Google, or sign up using your email and a password.'
+        'Coba Mode Demo fitur inti sekarang tanpa daftar, atau buat akun gratis dengan data privat terenkripsi.',
+        'Try the core-features Demo Mode right away, or create a free private account.'
       ]
     }
   ];
 
+  function buildTourPreviewHtml(step, en) {
+    if (step === 0) {
+      const wallets = [
+        { key: 'bca', label: 'BCA', sub: 'Bank', amt: 'Rp 4.250.000', icon: 'bank', active: true },
+        { key: 'gopay', label: 'GoPay', sub: 'E-Wallet', amt: 'Rp 680.000', icon: 'device-mobile', active: false },
+        { key: 'cash', label: en ? 'Cash' : 'Tunai', sub: en ? 'Wallet' : 'Fisik', amt: 'Rp 320.000', icon: 'money', active: false }
+      ];
+      return `
+        <div class="mk-tour-stage" data-tour-widget="wallets">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--mk-text-muted)">${en ? 'Interactive Wallets · Rp 5.250.000' : 'Dompet Interaktif · Rp 5.250.000'}</span>
+            <button type="button" data-tour-mask="false" class="mk-tour-chip" style="min-height:30px;padding:4px 9px;font-size:11px;display:inline-flex;align-items:center;gap:4px">
+              <i class="ph ph-eye" aria-hidden="true"></i><span>${en ? 'Hide' : 'Sembunyi'}</span>
+            </button>
+          </div>
+          <div class="mk-tour-wallet-grid">
+            ${wallets.map((w) => `
+              <button type="button" class="mk-tour-wallet-tile" data-tour-wallet="${w.key}" data-amt="${w.amt}" aria-pressed="${w.active}">
+                <div style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--color-brand-ink)">
+                  <i class="ph ph-${w.icon}" aria-hidden="true"></i><span>${w.label}</span>
+                </div>
+                <div class="mk-tour-w-amt" style="margin-top:4px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums">${w.amt}</div>
+                <div style="font-size:10px;color:var(--mk-text-muted)">${w.sub}</div>
+              </button>`).join('')}
+          </div>
+        </div>`;
+    }
+    if (step === 1) {
+      return `
+        <div class="mk-tour-stage" data-tour-widget="quick">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+            <span style="font-size:11px;font-weight:800;color:var(--mk-text-muted);text-transform:uppercase">${en ? 'Simulated Balance' : 'Saldo Simulasi'}</span>
+            <strong id="mkTourQuickBal" style="font-size:14px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--color-brand-ink)">Rp 2.450.000</strong>
+          </div>
+          <div class="mk-tour-chips-row">
+            <button type="button" class="mk-tour-chip" data-tour-delta="-25000" data-label="${en ? 'Coffee · -Rp25k' : 'Kopi · -Rp25rb'}">${en ? 'Coffee -25k' : 'Kopi -25rb'}</button>
+            <button type="button" class="mk-tour-chip" data-tour-delta="-45000" data-label="${en ? 'Lunch · -Rp45k' : 'Makan · -Rp45rb'}">${en ? 'Lunch -45k' : 'Makan -45rb'}</button>
+            <button type="button" class="mk-tour-chip" data-tour-delta="500000" data-label="${en ? 'Bonus · +Rp500k' : 'Bonus · +Rp500rb'}">+Bonus 500rb</button>
+          </div>
+          <p id="mkTourQuickLog" style="margin:0;font-size:12px;color:var(--mk-text-muted)">${en ? 'Tap any chip above to test Quick Add.' : 'Ketuk chip di atas untuk coba Catat Kilat.'}</p>
+        </div>`;
+    }
+    if (step === 2) {
+      return `
+        <div class="mk-tour-stage" data-tour-widget="budget">
+          <div class="mk-tour-chips-row" style="justify-content:space-between;align-items:center">
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button type="button" class="mk-tour-chip" data-tour-bcat="makan" data-plan="1000000" data-spent="450000" aria-pressed="true">${en ? 'Food' : 'Makanan'}</button>
+              <button type="button" class="mk-tour-chip" data-tour-bcat="transport" data-plan="600000" data-spent="480000" aria-pressed="false">Transport</button>
+            </div>
+            <button type="button" id="mkTourBudgetAdd" class="mk-tour-chip" style="font-weight:800">+Rp150rb</button>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-variant-numeric:tabular-nums">
+            <span id="mkTourBudgetLabel" style="font-weight:700">${en ? 'Food · Rp 450rb / 1jt' : 'Makanan · Rp 450rb / 1jt'}</span>
+            <strong id="mkTourBudgetPct" style="color:#059669">45% · ${en ? 'Safe' : 'Aman'}</strong>
+          </div>
+          <div class="mk-tour-bar-track"><div id="mkTourBudgetFill" class="mk-tour-bar-fill" style="width:45%"></div></div>
+        </div>`;
+    }
+    return `
+      <div class="mk-tour-stage">
+        <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center;font-size:11px;font-weight:700">
+          <div style="padding:8px 4px;border-radius:12px;background:var(--mk-surface-card);border:1px solid var(--mk-outline-subtle)">
+            <i class="ph ph-shield-check" aria-hidden="true" style="font-size:18px;color:var(--color-brand-ink);display:block;margin-bottom:4px"></i>
+            <span>${en ? 'Private RLS' : 'Data Privat'}</span>
+          </div>
+          <div style="padding:8px 4px;border-radius:12px;background:var(--mk-surface-card);border:1px solid var(--mk-outline-subtle)">
+            <i class="ph ph-arrows-clockwise" aria-hidden="true" style="font-size:18px;color:var(--color-brand-ink);display:block;margin-bottom:4px"></i>
+            <span>Offline Sync</span>
+          </div>
+          <div style="padding:8px 4px;border-radius:12px;background:var(--mk-surface-card);border:1px solid var(--mk-outline-subtle)">
+            <i class="ph ph-play" aria-hidden="true" style="font-size:18px;color:var(--color-brand-ink);display:block;margin-bottom:4px"></i>
+            <span>${en ? 'Core Demo' : 'Demo Cepat'}</span>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function formatIdrShort(n) {
+    const abs = Math.abs(Math.round(n || 0));
+    if (abs >= 1000000) return 'Rp ' + (abs / 1000000).toFixed(abs % 1000000 === 0 ? 0 : 1).replace('.', ',') + 'jt';
+    if (abs >= 1000) return 'Rp ' + Math.round(abs / 1000) + 'rb';
+    return 'Rp ' + abs;
+  }
+
+  function formatIdrDots(n) {
+    const sign = n < 0 ? '-' : '';
+    return sign + 'Rp ' + Math.abs(Math.round(n || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+
+  function bindTourInteractiveDemos(el, step, en) {
+    if (!el || typeof el.querySelector !== 'function') return;
+    if (step === 0) {
+      let masked = false;
+      const maskBtn = el.querySelector('[data-tour-mask]');
+      const tiles = Array.from(el.querySelectorAll('[data-tour-wallet]'));
+      tiles.forEach((btn) => {
+        btn.onclick = () => {
+          tiles.forEach((t) => t.setAttribute('aria-pressed', String(t === btn)));
+        };
+      });
+      if (maskBtn) {
+        maskBtn.onclick = () => {
+          masked = !masked;
+          maskBtn.setAttribute('data-tour-mask', String(masked));
+          tiles.forEach((t) => {
+            const amtEl = t.querySelector('.mk-tour-w-amt');
+            if (amtEl) amtEl.textContent = masked ? 'Rp ••••' : (t.dataset.amt || '');
+          });
+          const icon = maskBtn.querySelector('i');
+          const lbl = maskBtn.querySelector('span');
+          if (icon) icon.className = `ph ph-${masked ? 'eye-slash' : 'eye'}`;
+          if (lbl) lbl.textContent = masked ? (en ? 'Show' : 'Tampil') : (en ? 'Hide' : 'Sembunyi');
+        };
+      }
+    } else if (step === 1) {
+      let bal = 2450000;
+      const balEl = el.querySelector('#mkTourQuickBal');
+      const logEl = el.querySelector('#mkTourQuickLog');
+      el.querySelectorAll('[data-tour-delta]').forEach((btn) => {
+        btn.onclick = () => {
+          const delta = Number(btn.dataset.tourDelta) || 0;
+          bal += delta;
+          if (balEl) balEl.textContent = formatIdrDots(bal);
+          if (logEl) logEl.textContent = (en ? 'Recorded: ' : 'Tercatat: ') + (btn.dataset.label || '');
+        };
+      });
+    } else if (step === 2) {
+      const state = { name: en ? 'Food' : 'Makanan', plan: 1000000, spent: 450000 };
+      const labelEl = el.querySelector('#mkTourBudgetLabel');
+      const pctEl = el.querySelector('#mkTourBudgetPct');
+      const fillEl = el.querySelector('#mkTourBudgetFill');
+      const updateBar = () => {
+        const pct = state.plan > 0 ? Math.round((state.spent / state.plan) * 100) : 0;
+        const status = pct > 100 ? (en ? 'Over' : 'Over') : pct >= 80 ? (en ? 'Near limit' : 'Mendekati') : (en ? 'Safe' : 'Aman');
+        const color = pct > 100 ? '#e11d48' : pct >= 80 ? '#d97706' : '#059669';
+        if (labelEl) labelEl.textContent = `${state.name} · ${formatIdrShort(state.spent)} / ${formatIdrShort(state.plan).replace('Rp ', '')}`;
+        if (pctEl) { pctEl.textContent = `${pct}% · ${status}`; pctEl.style.color = color; }
+        if (fillEl) { fillEl.style.width = `${Math.min(100, Math.max(0, pct))}%`; fillEl.style.background = color; }
+      };
+      const catBtns = Array.from(el.querySelectorAll('[data-tour-bcat]'));
+      catBtns.forEach((btn) => {
+        btn.onclick = () => {
+          catBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+          state.name = btn.textContent.trim();
+          state.plan = Number(btn.dataset.plan) || 1000000;
+          state.spent = Number(btn.dataset.spent) || 0;
+          updateBar();
+        };
+      });
+      const addBtn = el.querySelector('#mkTourBudgetAdd');
+      if (addBtn) {
+        addBtn.onclick = () => {
+          state.spent += 150000;
+          updateBar();
+        };
+      }
+    }
+  }
+
   function buildAuthTour(step, theme, en) {
-    const { icon, title, description, example } = AUTH_TOUR[step];
+    const safeTheme = theme || {};
+    const { icon, title, description } = AUTH_TOUR[step];
     const last = step === AUTH_TOUR.length - 1;
     const lang = en ? 1 : 0;
+    const pills = AUTH_TOUR.map((_, idx) => `
+      <button type="button" class="mk-tour-step-pill" data-tour-step="${idx}" data-tour-active="${idx <= step}" ${idx === step ? 'aria-current="step"' : ''} aria-label="${en ? 'Step' : 'Langkah'} ${idx + 1}"></button>`).join('');
     return `
       <div class="mk-auth-tour-content">
-        <p class="mk-auth-tour-progress">${en ? 'Quick guide' : 'Panduan singkat'} · ${step + 1}/${AUTH_TOUR.length}</p>
-        <div class="mk-auth-tour-icon"><i class="ph ph-${icon}" aria-hidden="true"></i></div>
-        <h2 id="mkTourTitle" tabindex="-1">${title[lang]}</h2>
+        <div class="mk-tour-steps" role="tablist" aria-label="${en ? 'Welcome steps' : 'Langkah panduan'}">${pills}</div>
+        <div class="mk-auth-tour-head">
+          <div class="mk-auth-tour-icon"><i class="ph ph-${icon}" aria-hidden="true"></i></div>
+          <div>
+            <p class="mk-auth-tour-progress">${en ? 'Quick guide' : 'Panduan interaktif'} · ${step + 1}/${AUTH_TOUR.length}</p>
+            <h2 id="mkTourTitle" tabindex="-1">${title[lang]}</h2>
+          </div>
+        </div>
         <p class="mk-auth-tour-description">${description[lang]}</p>
-        ${example ? `<p class="mk-auth-tour-example">${example[lang]}</p>` : ''}
+        ${buildTourPreviewHtml(step, en)}
       </div>
       <div class="mk-auth-tour-actions">
-        ${last ? `${buildGoogleButton(theme, en ? 'Sign up with Google' : 'Daftar dengan Google')}
-          <button type="button" id="mkTourEmail" style="${theme.primaryBtn}">${en ? 'Sign up with email' : 'Daftar dengan email'}</button>`
-          : `<button type="button" id="mkTourNext" style="${theme.primaryBtn}">${en ? 'Next' : 'Lanjut'}</button>`}
+        ${last ? `${buildGoogleButton(safeTheme, en ? 'Sign up with Google' : 'Daftar dengan Google')}
+          <button type="button" id="mkTourEmail" style="${safeTheme.primaryBtn || ''}">${en ? 'Sign up with email' : 'Daftar dengan email'}</button>
+          <button type="button" id="mkDemoBtn" class="mk-demo-cta"><i class="ph ph-play" aria-hidden="true"></i><span>${en ? 'Try Interactive Demo (Core Features)' : 'Coba Demo Langsung (Fitur Inti)'}</span></button>`
+          : `<button type="button" id="mkTourNext" style="${safeTheme.primaryBtn || ''}">${en ? 'Next' : 'Lanjut'}</button>`}
         <div class="mk-auth-tour-links">
           ${step > 0 ? `<button type="button" id="mkTourBack">${en ? 'Back' : 'Kembali'}</button>` : ''}
+          ${!last ? `<button type="button" id="mkDemoBtn">${en ? 'Try Demo' : 'Coba Demo'}</button>` : ''}
           <button type="button" id="mkLoginLink">${en ? 'Already have an account? Sign in' : 'Sudah punya akun? Masuk'}</button>
         </div>
       </div>
-      ${last ? buildLegalFooter(theme, en) : ''}`;
+      ${last ? buildLegalFooter(safeTheme, en) : ''}`;
   }
 
   function buildGoogleButton(theme, label) {
@@ -159,6 +326,7 @@
         ${buildGoogleBlock(theme, en)}
         <p style="margin:8px 0 0;font-size:12.5px;color:${textMuted};text-align:center">
           ${tAuth('Belum punya akun?', "Don't have an account?")} <a href="#" id="mkRegisterLink" style="${linkStyle};font-weight:700">${tAuth('Daftar gratis', 'Sign up free')}</a>
+          · <a href="#" id="mkDemoBtn" style="${linkStyle};font-weight:700">${tAuth('Coba Demo', 'Try Demo')}</a>
         </p>${legalFooter}`;
     }
     if (mode === 'register') {
@@ -338,6 +506,7 @@
     createAuthTheme,
     buildAuthModeFields,
     buildAuthTour,
+    bindTourInteractiveDemos,
     authTourLength: AUTH_TOUR.length,
     bindPassControls,
     focusAuthErrorField,

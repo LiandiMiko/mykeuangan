@@ -111,15 +111,30 @@
   // Gelombang 7d (P2): Chart.js dimuat malas — grafik baru digambar
   // setelah ensureChart() selesai (lihat web/lazy-vendors.js). Pemanggil
   // (ui-shell.js) sudah membungkus pemanggilan ini dalam try/catch.
+  function filterSnapshotsByRange(snapshots, rangeKey) {
+    const list = Array.isArray(snapshots) ? snapshots : [];
+    const rk = String(rangeKey || '3m').toLowerCase();
+    if (rk === 'all' || list.length < 2) return list;
+    const days = rk === '12m' ? 365 : (rk === '6m' ? 180 : 90);
+    const lastStr = String((list[list.length - 1] && list[list.length - 1].tanggal) || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(lastStr)) return list;
+    const [y, m, d] = lastStr.split('-').map(Number);
+    const cutoffStr = new Date(Date.UTC(y, m - 1, d - days)).toISOString().slice(0, 10);
+    const filtered = list.filter((s) => String((s && s.tanggal) || '').slice(0, 10) >= cutoffStr);
+    return filtered.length >= 2 ? filtered : list;
+  }
+
   function renderPortfolioChart() {
     const canvas = document.getElementById('portfolioChart');
     if (!canvas) return;
-    const snapshots = DB.snapshots || [];
+    const allSnapshots = DB.snapshots || [];
+    const rangeKey = (root.__mkChartRanges && root.__mkChartRanges.portfolio) || '3m';
+    const snapshots = filterSnapshotsByRange(allSnapshots, rangeKey);
     const placeholder = document.getElementById('portfolioChartPlaceholder');
 
     if (snapshots.length < 2) {
       canvas.style.display = 'none';
-      canvas.setAttribute('aria-label', 'Grafik tren nilai portfolio 30 hari terakhir. Belum ada cukup data (butuh minimal 2 hari).');
+      canvas.setAttribute('aria-label', 'Grafik tren nilai portfolio. Belum ada cukup data (butuh minimal 2 hari).');
       if (placeholder) placeholder.style.display = 'flex';
       return;
     }
@@ -147,7 +162,7 @@
       const lastTotal = Number(snapshots[snapshots.length - 1].total) || 0;
       const totalPct = firstTotal > 0 ? Math.round(((lastTotal - firstTotal) / firstTotal) * 100) : 0;
       const totalDir = lastTotal > firstTotal ? 'naik' : (lastTotal < firstTotal ? 'turun' : 'tetap');
-      canvas.setAttribute('aria-label', 'Grafik tren nilai portfolio 30 hari terakhir. Total ' +
+      canvas.setAttribute('aria-label', 'Grafik tren nilai portfolio. Total ' +
         formatRupiah(firstTotal).replace(',00', '') + ' menjadi ' + formatRupiah(lastTotal).replace(',00', '') +
         ', ' + totalDir + ' ' + Math.abs(totalPct) + '%.');
     };

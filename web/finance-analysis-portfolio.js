@@ -219,7 +219,7 @@
   }
 
   function computeNetWorthSeries(data, currentPeriod, payrollDay, count = 6) {
-    const numCycles = Math.max(2, Math.min(12, Math.trunc(Number(count) || 6)));
+    const numCycles = Math.max(2, Math.min(60, Math.trunc(Number(count) || 6)));
     core.parsePeriod(currentPeriod);
     const src = data && typeof data === 'object' ? data : {};
     const endRange = core.getPeriodRange(currentPeriod, payrollDay);

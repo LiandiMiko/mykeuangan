@@ -171,7 +171,7 @@ test('U19: input kunci 16px di HP (cegah auto-zoom iOS)', () => {
 });
 
 test('U20: keempat canvas punya role img + aria-label, diperbarui tiap render', () => {
-  for (const [html, id] of [[asetHtml, 'portfolioChart'], [asetHtml, 'netWorthChart'],
+  for (const [html, id] of [[asetHtml, 'portfolioChart'],
     [budgetingHtml, 'budgetCategoryChart'], [budgetingHtml, 'budgetCashflowChart']]) {
     assert.match(html, new RegExp(`<canvas id="${id}" role="img" aria-label="[^"]+">`));
   }
