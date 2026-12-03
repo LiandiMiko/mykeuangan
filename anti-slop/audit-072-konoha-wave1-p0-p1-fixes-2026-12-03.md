@@ -1,4 +1,4 @@
-# Audit 072: Perbaikan Konoha Gelombang 1 & 2 (P0, P1 & P2 Keamanan/UI) — `v3.20.47`
+# Audit 072: Perbaikan Konoha Gelombang 1, 2 & 3 (P0, P1 & P2 Keamanan/UI/CI) — `v3.20.47`
 
 - **Tanggal:** 3 Desember 2026 (WIB)
 - **Branch / Worktree:** `fix/konoha-audit-wave1` di `C:/Users/Acer/Documents/GitHub/mykeuangan-reconcile`
@@ -36,12 +36,25 @@
    - Menambahkan `GEMINI_PARSE_LIMIT_PER_HOUR = 30` di `consumeGeminiQuota(uid, 'parse')` dan menegakkannya sebelum `parseWithAI()` di `handleFreeText()`.
    - Mengisolasi webhook bot pribadi (`if (knownUid && reg.user_id !== knownUid)`) serta mengganti `send()` menjadi `sendWithToken(requestToken, ...)` pada handler pesan/error di `index.ts`, dan menghapus import `getWallets` yang tidak terpakai di `jobs.ts`.
 
+## Perbaikan yang Diterapkan (Gelombang 3)
+
+11. **P1/P2 CI/CD Hardening & Android Widget Thread-Safety (`.github/workflows/android-build.yml`, `.github/workflows/deploy.yml`, `scripts/android-widget/java/WidgetSnapshotPlugin.java`)**:
+    - Membatasi `permissions:` top-level ke `contents: read` pada kedua workflow dan memindahkan `contents: write` ke job `build-android`; menyesuaikan `concurrency.cancel-in-progress` agar tidak membatalkan build branch `main` atau tag `v*`.
+    - Memindahkan seluruh ekspresi `${{ ... }}` dari blok `run:` ke `env:`, mengganti `npm install` dengan `npm ci`, dan menambahkan `--stacktrace --no-daemon` pada `./gradlew assembleDebug` / `assembleRelease` / `bundleRelease`.
+    - Menambahkan `volatile` pada `pendingAction` di `WidgetSnapshotPlugin.java`.
+12. **P2 — Service Worker, Money Insights & Race Periode (`web/ui-feat-updates.js`, `web/ui-dashboard.js`, `web/ui-state.js`)**:
+    - Menunggu `controllerchange` (dengan timeout fallback 1500ms + cleanup listener/timer) setelah `SKIP_WAITING` pada `applyUpdateAction()` sebelum memanggil `location.reload()`.
+    - Menyimpan argumen render terakhir di `renderMoneyInsights()` sehingga `dismissInsight()` tetap me-render insight lain yang belum ditutup.
+    - Menambahkan penjaga sequence monotonik `savePeriodSeq` di `saveCurrentPeriod()` agar penolakan out-of-order tidak me-rollback pilihan periode yang lebih baru.
+13. **Catatan Keputusan Scope CSS**:
+    - Selector `.theme-mission` di `src/styles.html` sengaja dipertahankan karena terikat kontrak penuh pada suite `tests/tema-mission.test.js`.
+
 ## Sinkronisasi Rilis
 - Memperbarui versi ke `3.20.47` (`versionCode: 3020047`) di `package.json`, `package-lock.json`, `src/Index.html`, `src/updates.html` (`Menampilkan 68 rilis`), `README.md`, dan suite uji ter-pin.
 
 ## Hasil Verifikasi
 - `npm run build:css`: **lulus** (`Done in 3157ms`).
-- `npm run check:syntax`: **lulus** (`148` JS/MJS, `14` TypeScript, `3` skrip inline HTML).
-- `node --test --test-concurrency=1`: **958/958 lulus** (`0` gagal, `0` dilewati).
-- `node build.mjs`: **lulus** (`dist/version.json`: `v3.20.47`, `versionCode: 3020047`, `buildId: 010c1f4510c6`, `dist/index.html` `605 KB`, `dist/sw.js` `35` vendor + `59` app assets).
+- `npm run check:syntax`: **lulus** (`149` JS/MJS, `14` TypeScript, `3` skrip inline HTML).
+- `node --test --test-concurrency=1`: **964/964 lulus** (`0` gagal, `0` dilewati).
+- `node build.mjs`: **lulus** (`dist/version.json`: `v3.20.47`, `versionCode: 3020047`, `buildId: 01f67f52a5a1`, `dist/index.html` `605 KB`, `dist/sw.js` `35` vendor + `59` app assets).
 - `git diff --check`: exit `0`. Worktree terpisah (`mykeuangan-ui-themes`, `mykeuangan-audit-064`) tidak tersentuh.

@@ -509,7 +509,9 @@
     return FinanceAnalysis.isInPeriod(tanggal, periodStr, root.DB.payrollDay);
   }
 
+  let savePeriodSeq = 0;
   async function saveCurrentPeriod(period) {
+    const reqSeq = ++savePeriodSeq;
     const previousPeriod = root.DB.currentPeriod;
     const prevCalYear = typeof root.kalenderYear !== 'undefined' ? root.kalenderYear : null;
     const prevCalMonth = typeof root.kalenderMonth !== 'undefined' ? root.kalenderMonth : null;
@@ -523,6 +525,7 @@
     try {
       await root.callServer('api_savePeriod', period);
     } catch (error) {
+      if (reqSeq !== savePeriodSeq) return;
       root.DB.currentPeriod = previousPeriod;
       if (prevCalYear !== null) root.kalenderYear = prevCalYear;
       if (prevCalMonth !== null) root.kalenderMonth = prevCalMonth;

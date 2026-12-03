@@ -26,11 +26,11 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: android-build
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   keepalive-keystore-cache:
@@ -50,6 +50,8 @@ jobs:
       !(github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       contains(github.event.head_commit.message, '[web-only]'))
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -66,8 +68,10 @@ jobs:
 
       - name: Resolve build config
         id: cfg
+        env:
+          INPUT_BUILD_TYPE: ${{ inputs.build_type }}
         run: |
-          node -e "const fs=require('fs'); const pkg=JSON.parse(fs.readFileSync('package.json','utf8')); const bt='${{ inputs.build_type }}' || 'all'; fs.appendFileSync(process.env.GITHUB_OUTPUT, 'build_type=' + bt + '\nversion=' + pkg.version + '\n');"
+          node -e "const fs=require('fs'); const pkg=JSON.parse(fs.readFileSync('package.json','utf8')); const bt=process.env.INPUT_BUILD_TYPE || 'all'; fs.appendFileSync(process.env.GITHUB_OUTPUT, 'build_type=' + bt + '\nversion=' + pkg.version + '\n');"
 
       - name: Setup Android 16 (API 36) SDK & Build-Tools
         run: |
@@ -86,7 +90,7 @@ jobs:
           { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install npm dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Siapkan web/config.js (fallback env vars)
         env:
@@ -161,6 +165,8 @@ jobs:
 
       - name: Build Debug APK (untuk test langsung di HP)
         if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'all'
+        env:
+          APP_VERSION: ${{ steps.cfg.outputs.version }}
         run: |
           cp "$HOME/.android/debug.keystore" android/ci-debug.keystore
           printf '%s\n' \
@@ -171,7 +177,7 @@ jobs:
             > android/debug-keystore.properties
           EXPECTED_SHA256="$({ keytool -list -v -keystore android/ci-debug.keystore -alias androiddebugkey -storepass android 2>/dev/null | awk '/^[[:space:]]*SHA-?256:/ {print $2; exit}'; } || true)"
           EXPECTED_NORM="$(printf '%s' "$EXPECTED_SHA256" | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
-          (cd android && ./gradlew assembleDebug)
+          (cd android && ./gradlew assembleDebug --stacktrace --no-daemon)
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk > /tmp/debug-certs.txt
           ACTUAL_HEX="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' /tmp/debug-certs.txt | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
@@ -181,7 +187,7 @@ jobs:
           fi
           echo "DEBUG_CERT_SHA256=${EXPECTED_SHA256}" >> "$GITHUB_ENV"
           mkdir -p release
-          cp android/app/build/outputs/apk/debug/app-debug.apk "release/MyKeuGuech-v${{ steps.cfg.outputs.version }}-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "release/MyKeuGuech-v${APP_VERSION}-debug.apk"
 
       - name: Upload Debug APK artifact
         if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'all'
@@ -221,7 +227,7 @@ jobs:
           HAS_AAB=false
           mkdir -p release
           if [ "$BUILD_TYPE" = "release-apk" ] || [ "$BUILD_TYPE" = "all" ]; then
-            (cd android && ./gradlew assembleRelease)
+            (cd android && ./gradlew assembleRelease --stacktrace --no-daemon)
             APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
             "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > /tmp/release-certs.txt
             ACTUAL_REL_HEX="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' /tmp/release-certs.txt | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
@@ -233,7 +239,7 @@ jobs:
             HAS_APK=true
           fi
           if [ "$BUILD_TYPE" = "release-aab" ] || [ "$BUILD_TYPE" = "all" ]; then
-            (cd android && ./gradlew bundleRelease)
+            (cd android && ./gradlew bundleRelease --stacktrace --no-daemon)
             cp android/app/build/outputs/bundle/release/app-release.aab "release/MyKeuGuech-v${APP_VERSION}-release.aab"
             HAS_AAB=true
           fi
@@ -317,6 +323,7 @@ jobs:
         if: success()
         env:
           HAS_RELEASE_APK: ${{ steps.release_pkg.outputs.has_release_apk }}
+          APP_VERSION: ${{ steps.cfg.outputs.version }}
         run: |
           if [ "$HAS_RELEASE_APK" = "true" ]; then
             SIGN_TRACK="Signed Release Keystore (Permanen, apksigner verified)"
@@ -326,7 +333,7 @@ jobs:
             CERT_SHA256="${DEBUG_CERT_SHA256:-unavailable}"
           fi
           {
-            echo "## Android Build Summary (v${{ steps.cfg.outputs.version }})"
+            echo "## Android Build Summary (v${APP_VERSION})"
             echo ""
             echo "- **Signing Track**: ${SIGN_TRACK}"
             echo "- **Signing Cert SHA-256**: \`${CERT_SHA256}\`"

@@ -7,8 +7,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.head_ref) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -128,8 +126,10 @@ jobs:
           NODE
       - id: artifact_meta
         if: github.event_name != 'pull_request'
+        env:
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
-          echo "name=github-pages-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+          echo "name=github-pages-${RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           node -e "console.log('build_id='+require('./dist/version.json').buildId)" >> "$GITHUB_OUTPUT"
       - name: Setup Pages
         if: github.event_name != 'pull_request'

@@ -108,19 +108,19 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.47: Audit Konoha Gelombang 1 &amp; 2 — Sesi PIN, Offline, Keamanan &amp; UI/A11y Mobile</h3>
+          <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.47: Audit Konoha Gelombang 1–3 — Sesi PIN, Offline, Keamanan, UI/A11y &amp; CI</h3>
           <dl class="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
             <div class="grid gap-1 py-2 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
               <dt class="font-semibold text-slate-700 dark:text-slate-200">Sesi, Keamanan &amp; Bot</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Memperbaiki pemulihan sesi terikat PIN saat cold boot (<code>__mkFeat.pinSession</code> + tunggu modul <code>defer</code>), mengunci CORS fail-closed <code>webauthn</code>, membatasi aksi delegasi global, membersihkan arsip PIN/antrean lokal saat hapus akun permanen, serta menambah kuota parsing teks Gemini (30/jam) dan isolasi tenant bot pribadi di Telegram.</dd>
+              <dd class="text-slate-600 dark:text-slate-300">Memperbaiki pemulihan sesi terikat PIN saat cold boot (<code>__mkFeat.pinSession</code> + tunggu modul <code>defer</code>), mengunci CORS fail-closed <code>webauthn</code>, membatasi aksi delegasi global, membersihkan arsip PIN/antrean lokal saat hapus akun permanen, menambah kuota parsing teks Gemini (30/jam) &amp; isolasi tenant bot pribadi di Telegram, serta hardening workflow GitHub Actions &amp; <code>volatile pendingAction</code> di plugin widget Android.</dd>
             </div>
             <div class="grid gap-1 py-2 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
               <dt class="font-semibold text-slate-700 dark:text-slate-200">Antrean Offline &amp; Dompet</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Mencegah crash <code>mergeQueuedOfflineTx()</code> pada antrean hapus serta memfilter operasi non-transaksi, meloloskan flush transfer offline &gt; 50% saldo, mempertahankan <code>baseVersion</code> pada edit offline berulang, menyertakan <code>version,legacy_id</code> setelah hapus dompet, dan mempertahankan tanda negatif saat mengedit dompet minus.</dd>
+              <dd class="text-slate-600 dark:text-slate-300">Mencegah crash <code>mergeQueuedOfflineTx()</code> pada antrean hapus serta memfilter operasi non-transaksi, meloloskan flush transfer offline &gt; 50% saldo, mempertahankan <code>baseVersion</code> pada edit offline berulang, menyertakan <code>version,legacy_id</code> setelah hapus dompet, mempertahankan tanda negatif saat mengedit dompet minus, dan mencegah rollback basi saat ganti periode cepat.</dd>
             </div>
             <div class="grid gap-1 py-2 last:pb-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
-              <dt class="font-semibold text-slate-700 dark:text-slate-200">UI Mobile &amp; Aksesibilitas</dt>
-              <dd class="text-slate-600 dark:text-slate-300">Mengangkat bilah sticky tombol simpan form transaksi di atas bottom nav mobile, menambah dukungan Enter/Space pada elemen <code>role="button"</code> (seperti toggle Hero), memperbaiki <code>role</code> kalender bulanan, menyinkronkan atribut <code>lang</code> dokumen saat muat ulang, dan menaikkan kontras tombol bahasa mode gelap.</dd>
+              <dt class="font-semibold text-slate-700 dark:text-slate-200">UI Mobile, SW &amp; A11y</dt>
+              <dd class="text-slate-600 dark:text-slate-300">Mengangkat bilah sticky tombol simpan form transaksi di atas bottom nav mobile, menunggu event <code>controllerchange</code> sebelum reload pembaruan SW, mempertahankan insight tersisa saat satu kartu ditutup, menambah dukungan Enter/Space pada <code>role="button"</code>, memperbaiki <code>role</code> kalender bulanan, menyinkronkan <code>lang</code> dokumen, dan menaikkan kontras tombol bahasa mode gelap.</dd>
             </div>
           </dl>
         </div>

@@ -263,6 +263,7 @@
   // TIDAK ADA bila data belum cukup (butuh siklus lalu / pengeluaran /
   // budget). BUKAN rekomendasi AI dan tanpa kalimat menghakimi.
   const INSIGHTS_DISMISSED_KEY = 'mk_insights_dismissed_v1';
+  let lastInsightsArgs = null;
   function readDismissedInsights() {
     try {
       const raw = JSON.parse(localStorage.getItem(INSIGHTS_DISMISSED_KEY) || 'null');
@@ -367,6 +368,12 @@
   }
 
   function renderMoneyInsights(monthIn, monthOut, prevIn, prevOut, totals) {
+    if (arguments.length === 0) {
+      if (!lastInsightsArgs) return;
+      [monthIn, monthOut, prevIn, prevOut, totals] = lastInsightsArgs;
+    } else if (arguments.length >= 5 || totals !== undefined) {
+      lastInsightsArgs = [monthIn, monthOut, prevIn, prevOut, totals];
+    }
     const box = document.getElementById('moneyInsights');
     if (!box) return;
     const dismissed = readDismissedInsights();

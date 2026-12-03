@@ -296,9 +296,43 @@
     }
     try {
       if (root.navigator && 'serviceWorker' in root.navigator) {
-        const reg = await root.navigator.serviceWorker.getRegistration();
-        if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        else if (reg && typeof reg.update === 'function') await reg.update();
+        const sw = root.navigator.serviceWorker;
+        const reg = await sw.getRegistration();
+        if (reg && reg.waiting) {
+          let waitCtrl = null;
+          let cleanup = null;
+          if (typeof sw.addEventListener === 'function') {
+            let timerId = null;
+            let onCtrl = null;
+            waitCtrl = new Promise((resolve) => {
+              let settled = false;
+              const done = () => {
+                if (settled) return;
+                settled = true;
+                if (timerId !== null) clearTimeout(timerId);
+                if (onCtrl && typeof sw.removeEventListener === 'function') {
+                  try { sw.removeEventListener('controllerchange', onCtrl); } catch (_) { /* ignore */ }
+                }
+                resolve();
+              };
+              onCtrl = done;
+              sw.addEventListener('controllerchange', onCtrl, { once: true });
+              timerId = setTimeout(done, 1500);
+            });
+            cleanup = () => {
+              if (timerId !== null) clearTimeout(timerId);
+              if (onCtrl && typeof sw.removeEventListener === 'function') {
+                try { sw.removeEventListener('controllerchange', onCtrl); } catch (_) { /* ignore */ }
+              }
+            };
+          }
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+          if (waitCtrl) {
+            try { await waitCtrl; } finally { if (cleanup) cleanup(); }
+          }
+        } else if (reg && typeof reg.update === 'function') {
+          await reg.update();
+        }
       }
     } catch (_) { /* ignore SW fallback */ }
     if (root.location && typeof root.location.reload === 'function') root.location.reload();

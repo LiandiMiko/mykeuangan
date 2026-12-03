@@ -41,7 +41,7 @@ public class WidgetSnapshotPlugin extends Plugin {
     public static final String KEY_UPDATED_AT = "mk_widget_updated_at_ms";
     public static final String EXTRA_WIDGET_ACTION = "mk_widget_action";
 
-    private String pendingAction = null;
+    private volatile String pendingAction = null;
 
     @PluginMethod
     public void pushSnapshot(PluginCall call) {
