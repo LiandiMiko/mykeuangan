@@ -62,7 +62,7 @@ function makeTempRepo(t, { withEsbuild = true } = {}) {
     for (const pkg of ESBUILD_PKGS) {
       const src = path.join(REPO_ROOT, 'node_modules', pkg);
       assert.ok(fs.existsSync(src), `node_modules/${pkg} harus ada di repo (jalankan npm install)`);
-      fs.cpSync(src, path.join(dir, 'node_modules', pkg), { recursive: true });
+      fs.cpSync(src, path.join(dir, 'node_modules', pkg), { recursive: true, dereference: true });
     }
   }
   return dir;
@@ -208,7 +208,7 @@ test('5.2d minifikasi: dist/app/*.js lebih kecil, sintaks valid, global utuh, co
 
   // Build DENGAN esbuild (minifikasi).
   for (const pkg of ESBUILD_PKGS) {
-    fs.cpSync(path.join(REPO_ROOT, 'node_modules', pkg), path.join(dir, 'node_modules', pkg), { recursive: true });
+    fs.cpSync(path.join(REPO_ROOT, 'node_modules', pkg), path.join(dir, 'node_modules', pkg), { recursive: true, dereference: true });
   }
   const mini = runBuild(dir, { SOURCE_DATE_EPOCH });
   assert.equal(mini.status, 0, `build dengan esbuild gagal:\n${combinedOutput(mini)}`);

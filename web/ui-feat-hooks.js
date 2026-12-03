@@ -277,6 +277,9 @@
         refreshNotificationBell();
         if (typeof root.filterUpdatesList === 'function') root.filterUpdatesList();
         if (typeof feat.handlePwaShortcutAction === 'function') feat.handlePwaShortcutAction();
+        if (root.__mkWidgetSnapshot && typeof root.__mkWidgetSnapshot.consumeWidgetLaunchAction === 'function') {
+          root.__mkWidgetSnapshot.consumeWidgetLaunchAction();
+        }
         if (root.isDataReady && typeof root.checkRemoteAppUpdate === 'function') {
           setTimeout(() => { root.checkRemoteAppUpdate({ manual: false }); }, 2200);
         }

@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.47** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.48** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.47-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.48-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -728,14 +728,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.47-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.48-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.47-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.47-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.47-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.48-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.48-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.48-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -773,6 +773,13 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 3 Desember 2026: Update v3.20.48 (Rekonsiliasi Saldo Dompet, Input Suara & Perbaikan Audit Fitur)
+
+- **Rekonsiliasi Saldo Dompet & Input Suara (`web/ui-wallets.js`, `web/ui-feat-modals.js`, `web/ui-pro-quick.js`, `src/dashboard.html`, `src/form.html`, `src/i18n.html`)**: Menambahkan aksi **Sesuaikan Saldo** di modal detail dompet (`reconcileWalletBalance`) untuk mencatat selisih saldo aktual lewat transaksi berkategori `Penyesuaian Saldo` tanpa mengubah `openingBalance`/Net Worth historis; serta menambahkan tombol mikrofon **Input Suara** (`startVoiceQuickAdd`, `Web Speech API`) pada Catat Kilat dan Form Transaksi.
+- **Deep-Link Widget & Keamanan Shortcut (`web/widget-snapshot.js`, `web/ui-feat-account.js`, `web/ui-feat-hooks.js`)**: Memastikan `consumeWidgetLaunchAction()` dan `handlePwaShortcutAction()` memeriksa `isDataReady` dan status kunci PIN **sebelum** mengonsumsi aksi peluncuran native/PWA, lalu memicu ulang aksi deep-link tepat sesudah PIN dibuka.
+- **Validasi Bot, Budget, Recurring, Impor CSV & Ekspor (`supabase/functions/telegram-bot/*.ts`, `web/ui-budget.js`, `web/supabase-planning.js`, `web/ui-feat-recurring.js`, `web/ui-feat-updates.js`, `web/ui-reports.js`, `web/ui-assets.js`, `web/ui-feat-backup.js`)**: Menegakkan `validateNominal` pada `handleTarik` (nominal + fee) & `/budget set`, menghormati `primaryBankWalletId` pada `handleTarik` dan tagihan rutin, menyelaraskan validasi budget `> 0` & alert over `> 100%`, melakukan satu `refreshFromServer()` di akhir batch recurring, memicu `input.click()` impor CSV sinkron sebelum dialog dompet, menambah `truncate` baris aset, dan mengganti ekspor Excel ke format SpreadsheetML `.xml`.
+- [Audit 073](./anti-slop/audit-073-feature-audit-and-quickwins-2026-12-03.md).
 
 ### 3 Desember 2026: Update v3.20.47 (Audit Konoha Gelombang 1–3 — Sesi PIN, Offline, Keamanan, UI/A11y & CI)
 

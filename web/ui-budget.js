@@ -146,7 +146,7 @@
       didOpen: () => bindNominalInputs(['swal-budget-nom']),
       preConfirm: () => {
         const parsed = Math.round(parseFormattedNominal(document.getElementById('swal-budget-nom').value));
-        if (isNaN(parsed) || parsed < 0) { Swal.showValidationMessage('Masukkan jumlah budget yang valid.'); return false; }
+        if (isNaN(parsed) || parsed <= 0) { Swal.showValidationMessage('Masukkan jumlah budget lebih dari Rp 0.'); return false; }
         return parsed;
       }
     });

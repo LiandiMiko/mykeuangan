@@ -180,9 +180,6 @@ font-weight: normal;
 .ph.ph-gear-six:before {
   content: "\e272";
 }
-.ph.ph-graduation-cap:before {
-  content: "\e62c";
-}
 .ph.ph-hand-coins:before {
   content: "\ea8c";
 }
@@ -215,6 +212,9 @@ font-weight: normal;
 }
 .ph.ph-megaphone-simple:before {
   content: "\e642";
+}
+.ph.ph-microphone:before {
+  content: "\e326";
 }
 .ph.ph-minus-circle:before {
   content: "\e32c";

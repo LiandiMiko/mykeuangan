@@ -127,7 +127,7 @@
     async api_saveBudget(kategori, bulan, jumlah, expectedVersion, base) {
       const amount = Number(jumlah);
       if (typeof kategori !== 'string' || !kategori.trim() || typeof bulan !== 'string' ||
-          !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan) || !Number.isFinite(amount) || amount < 0) {
+          !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan) || !Number.isFinite(amount) || amount <= 0) {
         throw new Error('Kategori, periode, atau nominal budget tidak valid.');
       }
       const kat = kategori.trim();

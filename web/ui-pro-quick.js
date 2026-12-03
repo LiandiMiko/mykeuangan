@@ -17,6 +17,127 @@
   };
 
   let cachedQuickTemplates = [];
+  let activeVoiceRecognition = null;
+
+  function applyVoiceTranscriptToForm(transcript) {
+    const clean = String(transcript || '').trim();
+    if (!clean) return;
+    const ketEl = document.getElementById('tr_keterangan');
+    if (typeof FinancePro === 'undefined' || typeof DB === 'undefined') {
+      if (ketEl) ketEl.value = clean;
+      return;
+    }
+    const parsed = FinancePro.parseQuickTxInput(clean, DB.categories, DB.wallets, getAutoCategoryRules(), localToday());
+    if (parsed && parsed.valid) {
+      if (typeof root.setFormType === 'function') root.setFormType(parsed.tipe);
+      const nomEl = document.getElementById('tr_nominal');
+      if (nomEl) nomEl.value = formatNominalInputValue(parsed.nominal);
+      const catEl = document.getElementById('tr_kategori');
+      if (catEl && parsed.kategori) {
+        const hasOpt = Array.from(catEl.options || []).some((o) => o.value === parsed.kategori);
+        if (hasOpt) catEl.value = parsed.kategori;
+      }
+      const walEl = document.getElementById('tr_wallet');
+      if (walEl && parsed.walletId) walEl.value = parsed.walletId;
+      if (ketEl) ketEl.value = parsed.keterangan || clean;
+    } else if (ketEl) {
+      ketEl.value = clean;
+    }
+  }
+
+  function setVoiceBtnListening(listening) {
+    if (typeof document === 'undefined') return;
+    ['btnVoiceQuickAdd', 'btnVoiceForm'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', listening ? 'true' : 'false');
+      btn.classList.toggle('animate-pulse', listening);
+      btn.classList.toggle('text-rose-600', listening);
+    });
+  }
+
+  function startVoiceQuickAdd(targetId) {
+    if (activeVoiceRecognition) {
+      try { activeVoiceRecognition.abort(); } catch (_) { /* ignore */ }
+      activeVoiceRecognition = null;
+      setVoiceBtnListening(false);
+      return Promise.resolve(null);
+    }
+    const SpeechRec = root.SpeechRecognition || root.webkitSpeechRecognition;
+    if (typeof SpeechRec !== 'function') {
+      Swal.fire(swalOpt({
+        icon: 'info',
+        title: typeof t === 'function' ? t('voice.unsupported_title') : 'Input suara belum didukung',
+        text: typeof t === 'function' ? t('voice.unsupported_text') : 'Gunakan browser berbasis Chrome/Edge atau ketik langsung di Catat Kilat.'
+      }));
+      return Promise.resolve(null);
+    }
+    if (root.navigator && root.navigator.onLine === false) {
+      Swal.fire(swalOpt({
+        icon: 'warning',
+        title: typeof t === 'function' ? t('voice.offline_title') : 'Perlu koneksi internet',
+        text: typeof t === 'function' ? t('voice.offline_text') : 'Pengenalan suara memerlukan koneksi internet.'
+      }));
+      return Promise.resolve(null);
+    }
+    const rec = new SpeechRec();
+    activeVoiceRecognition = rec;
+    const langPref = (() => { try { return localStorage.getItem('lang'); } catch (_) { return 'id'; } })();
+    rec.lang = langPref === 'en' ? 'en-US' : 'id-ID';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    setVoiceBtnListening(true);
+    if (typeof root.triggerHaptic === 'function') {
+      try { root.triggerHaptic('light'); } catch (_) { /* ignore */ }
+    }
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (val) => {
+        if (settled) return;
+        settled = true;
+        if (activeVoiceRecognition === rec) activeVoiceRecognition = null;
+        setVoiceBtnListening(false);
+        resolve(val);
+      };
+      rec.onresult = (ev) => {
+        const transcript = (ev && ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript) || '';
+        const clean = String(transcript).trim();
+        if (clean) {
+          if (typeof root.triggerHaptic === 'function') {
+            try { root.triggerHaptic('success'); } catch (_) { /* ignore */ }
+          }
+          if (targetId === 'form') {
+            applyVoiceTranscriptToForm(clean);
+          } else {
+            const inp = document.getElementById(targetId || 'quickAddInput');
+            if (inp) {
+              inp.value = clean;
+              if (inp.id === 'quickAddInput') previewQuickAdd();
+              if (typeof inp.focus === 'function') inp.focus();
+            }
+          }
+        }
+        finish(clean || null);
+      };
+      rec.onerror = (ev) => {
+        const err = ev && ev.error ? String(ev.error) : '';
+        if (err === 'not-allowed' || err === 'service-not-allowed') {
+          Swal.fire(swalOpt({
+            icon: 'warning',
+            title: typeof t === 'function' ? t('voice.denied_title') : 'Izin mikrofon ditolak',
+            text: typeof t === 'function' ? t('voice.denied_text') : 'Izinkan akses mikrofon di pengaturan browser/aplikasi untuk memakai input suara.'
+          }));
+        }
+        finish(null);
+      };
+      rec.onend = () => finish(null);
+      try {
+        rec.start();
+      } catch (_) {
+        finish(null);
+      }
+    });
+  }
 
   function safeReadJson(key, fallback) {
     try {
@@ -331,6 +452,7 @@
     getAutoCategoryRules,
     previewQuickAdd,
     submitQuickAdd,
+    startVoiceQuickAdd,
     renderQuickTemplates,
     applyQuickTemplate,
     openQuickTemplatesModal,

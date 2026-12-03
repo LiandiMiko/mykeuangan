@@ -201,17 +201,17 @@
     const idAttr = escapeAttrJS(a.id);
 
     return `
-      <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center group hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl ${ui.iconBG} ${ui.iconColor} flex items-center justify-center">
+      <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center gap-2 group hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <div class="w-10 h-10 rounded-xl shrink-0 ${ui.iconBG} ${ui.iconColor} flex items-center justify-center">
             <i class="ph ph-${ui.iconName} text-lg" aria-hidden="true"></i>
           </div>
-          <div>
-            <p class="font-bold text-slate-800 dark:text-white text-sm">${safeName}</p>
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-slate-800 dark:text-white text-sm truncate" title="${safeName}">${safeName}</p>
             ${ui.meta}
           </div>
         </div>
-        <div class="flex items-center gap-2 text-right">
+        <div class="flex items-center gap-2 text-right shrink-0">
           <div>
             <p class="font-black tabular-nums ${ui.iconColor}">${formatRupiah(value)}</p>
             ${pnlHtml}

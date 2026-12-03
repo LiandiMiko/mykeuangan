@@ -227,21 +227,24 @@
     const importButton = document.getElementById('lapImportBtn');
     const input = document.getElementById('lapCsvInput');
     if (importButton && input) {
-      // Gelombang 7c Item 4: pemilih dompet tampil SEBELUM file
-      // dipilih/diimpor — pengguna memilih dompet tujuan dulu, baru
-      // pemilih file dibuka. Batal di dialog = tidak ada impor.
-      importButton.addEventListener('click', async () => {
-        const walletId = await promptImportWallet();
-        if (!walletId) return;
-        pendingImportWalletId = walletId;
+      // Tetap panggil input.click() sinkron dalam gesture klik pengguna agar
+      // tidak diblokir iOS Safari / WebView, lalu pilih dompet sebelum parse.
+      importButton.addEventListener('click', () => {
+        if (!(DB.wallets || []).length) {
+          showActionError(new Error(t('lap.import_no_wallet')));
+          return;
+        }
         input.click();
       });
       input.addEventListener('change', async () => {
         const file = input.files && input.files[0];
-        const walletId = pendingImportWalletId;
-        pendingImportWalletId = '';
-        if (file) await importTransactionsCsv(file, walletId);
         input.value = '';
+        if (!file) return;
+        const walletId = await promptImportWallet();
+        if (!walletId) return;
+        pendingImportWalletId = walletId;
+        await importTransactionsCsv(file, walletId);
+        pendingImportWalletId = '';
       });
     }
   }

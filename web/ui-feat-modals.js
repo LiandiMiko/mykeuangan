@@ -245,10 +245,16 @@
           <div><p class="text-xs font-bold text-slate-500 mb-1">10 Transaksi Terakhir</p><div class="max-h-52 overflow-y-auto pr-1">${recentHtml}</div></div>
         </div>`,
       showCancelButton: true,
+      showDenyButton: true,
+      denyButtonText: t('wallet.reconcile_btn'),
       confirmButtonText: 'Filter di Laporan',
       cancelButtonText: t('btn.tutup'),
       customClass: { popup: getSwalClass() }
     });
+    if (res.isDenied && typeof root.reconcileWalletBalance === 'function') {
+      await root.reconcileWalletBalance(walletId);
+      return;
+    }
     if (res.isConfirmed) {
       const lapW = document.getElementById('lapWallet');
       if (lapW) lapW.value = walletId;

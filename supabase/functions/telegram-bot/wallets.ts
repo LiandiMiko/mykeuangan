@@ -79,8 +79,17 @@ export async function handleTarik(c: Ctx, arg: string) {
   if (parsedAmt <= 0) {
     return send(c.chat, '❌ Format: <code>/tarik 500rb</code>\natau dengan biaya admin: <code>/tarik 500rb 6500</code>', mainKb());
   }
-  const ws = await getWallets(c.uid);
-  const bank = ws.find((w) => w.kind === 'bank'), cash = ws.find((w) => w.kind === 'cash');
+  const amtCheck = validateNominal(parsedAmt);
+  if (!amtCheck.ok) return send(c.chat, `❌ ${amtCheck.error}`, mainKb());
+  if (parts[1] && fee < 0) return send(c.chat, '❌ Biaya admin tidak boleh negatif.', mainKb());
+  if (fee > 0) {
+    const feeCheck = validateNominal(fee);
+    if (!feeCheck.ok) return send(c.chat, `❌ Biaya admin: ${feeCheck.error}`, mainKb());
+  }
+  const [ws, st] = await Promise.all([getWallets(c.uid), getSettings(c.uid)]);
+  const primaryId = String(st.primaryBankWalletId || '').trim();
+  const bank = (primaryId ? ws.find((w) => w.id === primaryId && w.kind === 'bank') : undefined) || ws.find((w) => w.kind === 'bank');
+  const cash = ws.find((w) => w.kind === 'cash');
   if (!bank || !cash) return send(c.chat, '❌ Dompet BCA dan Cash belum ada. Buka website sekali agar dibuat otomatis.', mainKb());
   const { error } = await sb.from('transfers').insert({
     user_id: c.uid, tanggal: today(), kind: 'tarik_tunai', from_wallet: bank.id, to_wallet: cash.id,

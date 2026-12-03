@@ -66,8 +66,8 @@ test('6C/U9 tidak ada pesan error mentah (String(e.message…)) di Swal error we
 
 test('6C/U9 sanitasi dipakai: toUserErrorMessage / showActionError di situs lama', () => {
   const wallets = read('web/ui-wallets.js');
-  assert.equal((wallets.match(/showActionError\(e\);/g) || []).length, 6,
-    'ui-wallets.js: 4 situs Swal mentah diganti showActionError + 2 yang sudah ada');
+  assert.equal((wallets.match(/showActionError\(e\);/g) || []).length, 7,
+    'ui-wallets.js: 4 situs Swal mentah diganti showActionError + 2 yang sudah ada + 1 reconcileWalletBalance');
   assert.match(read('web/ui-budget.js'), /showActionError\(e\);/);
   assert.match(read('web/ui-recurring.js'), /showActionError\(e\);/);
   assert.match(read('web/ui-feat-modals.js'), /showActionError\(e\);/);
@@ -145,7 +145,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 689, 'Tambahkan pesan gagal hapus penanda dompet utama (wallet.primary_clear_failed)');
+  assert.equal(idKeys.length, 707, 'Tambahkan kunci rekonsiliasi saldo & input suara (paritas ID/EN)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [

@@ -306,6 +306,130 @@
     }
   }
 
+  function bindSignedNominalField(el, onUpdate) {
+    if (!el) return;
+    if (el.dataset && el.dataset.fmtBound !== '1') {
+      el.dataset.fmtBound = '1';
+      el.addEventListener('input', () => {
+        const raw = String(el.value || '');
+        const neg = raw.trimStart().startsWith('-');
+        const absFormatted = formatNominalInputValue(neg ? raw.slice(raw.indexOf('-') + 1) : raw);
+        el.value = neg ? ('-' + absFormatted) : absFormatted;
+        if (typeof onUpdate === 'function') onUpdate();
+      });
+    }
+    bindNominalInputs([el.id]);
+  }
+
+  function parseSignedNominalField(rawStr) {
+    const raw = String(rawStr || '').trim();
+    const isNeg = raw.startsWith('-');
+    const absVal = parseFormattedNominal(isNeg ? raw.slice(1) : raw);
+    if (!Number.isFinite(absVal)) return NaN;
+    return isNeg ? -absVal : absVal;
+  }
+
+  function countPendingOfflineForWallet(walletId) {
+    try {
+      const raw = localStorage.getItem('mk_offline_tx_queue_v1');
+      if (!raw) return 0;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) return 0;
+      const wid = String(walletId || '');
+      return list.filter((it) => {
+        const p = (it && it.payload) || {};
+        return String(p.walletId || '') === wid || String(p.fromWallet || '') === wid || String(p.toWallet || '') === wid;
+      }).length;
+    } catch (_) { return 0; }
+  }
+
+  async function reconcileWalletBalance(id) {
+    const w = (DB.wallets || []).find((x) => String(x.id) === String(id));
+    if (!w) return;
+    const recorded = walletBalances()[w.id] || 0;
+    const roundedRec = Math.round(recorded);
+    const balDisplay = (roundedRec < 0 ? '-' : '') + (formatNominalInputValue(Math.abs(roundedRec)) || '0');
+    const pendingCount = countPendingOfflineForWallet(w.id);
+    const offlineBanner = (pendingCount > 0 || (typeof navigator !== 'undefined' && navigator.onLine === false))
+      ? `<p class="text-xs leading-relaxed text-amber-700 dark:text-amber-300 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-700/60">${escapeHtmlJS(t('wallet.reconcile_offline_warn'))}</p>`
+      : '';
+
+    const updateDiffPreview = () => {
+      const el = document.getElementById('rw-actual');
+      const prev = document.getElementById('rw-diff-preview');
+      if (!el || !prev) return;
+      const actual = parseSignedNominalField(el.value);
+      if (!Number.isFinite(actual)) {
+        prev.textContent = t('wallet.balance_number');
+        prev.className = 'text-xs font-semibold text-rose-600 dark:text-rose-400';
+        return;
+      }
+      const delta = Math.round((actual - recorded) * 100) / 100;
+      if (delta === 0) {
+        prev.textContent = t('wallet.reconcile_match');
+        prev.className = 'text-xs font-semibold text-slate-500 dark:text-slate-400';
+      } else if (delta > 0) {
+        prev.textContent = `+${formatRupiah(delta).replace(',00', '')} · ${t('wallet.reconcile_in_preview')}`;
+        prev.className = 'text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums';
+      } else {
+        prev.textContent = `-${formatRupiah(Math.abs(delta)).replace(',00', '')} · ${t('wallet.reconcile_out_preview')}`;
+        prev.className = 'text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums';
+      }
+    };
+
+    const res = await Swal.fire({
+      title: t('wallet.reconcile_title').replace('{name}', w.name),
+      html: `
+        <div class="text-left space-y-3">
+          <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('wallet.reconcile_recorded'))}</span>
+            <strong class="tabular-nums text-sm text-slate-800 dark:text-white">${escapeHtmlJS(formatRupiah(recorded))}</strong>
+          </div>
+          <div>
+            <label for="rw-actual" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.reconcile_actual'))}</label>
+            <input id="rw-actual" type="text" inputmode="text" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="${escapeHtmlJS(balDisplay)}">
+          </div>
+          <p id="rw-diff-preview" aria-live="polite" class="text-xs font-semibold text-slate-500 dark:text-slate-400"></p>
+          ${offlineBanner}
+          <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('wallet.reconcile_hint'))}</p>
+        </div>`,
+      showCancelButton: true,
+      confirmButtonText: t('btn.simpan'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() },
+      didOpen: () => {
+        bindSignedNominalField(document.getElementById('rw-actual'), updateDiffPreview);
+        updateDiffPreview();
+      },
+      preConfirm: () => {
+        const el = document.getElementById('rw-actual');
+        const actual = parseSignedNominalField(el ? el.value : '');
+        if (!Number.isFinite(actual)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
+        const delta = Math.round((actual - recorded) * 100) / 100;
+        if (delta === 0) { Swal.showValidationMessage(t('wallet.reconcile_no_diff')); return false; }
+        return { actual, delta };
+      }
+    });
+    if (!res.isConfirmed || !res.value) return;
+    const { actual, delta } = res.value;
+    const tipe = delta > 0 ? 'Pemasukan' : 'Pengeluaran';
+    const note = `Rekonsiliasi saldo ${w.name}: ${formatRupiah(recorded).replace(',00', '')} -> ${formatRupiah(actual).replace(',00', '')}`;
+    try {
+      const data = await callServer('api_addTransaction', {
+        tanggal: localToday(),
+        tipe,
+        kategori: 'Penyesuaian Saldo',
+        nominal: Math.abs(delta),
+        keterangan: note,
+        walletId: w.id
+      });
+      await refreshFromServer(data);
+      Swal.fire({ icon: 'success', title: t('wallet.recorded'), text: note, timer: 1800, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+    } catch (e) {
+      showActionError(e);
+    }
+  }
+
   async function editWallet(id) {
     const w = (DB.wallets || []).find((x) => x.id === id);
     if (!w) return;
@@ -343,26 +467,11 @@
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => {
-        const balEl = document.getElementById('wl-bal');
-        if (balEl && balEl.dataset && balEl.dataset.fmtBound !== '1') {
-          balEl.dataset.fmtBound = '1';
-          balEl.addEventListener('input', () => {
-            const raw = String(balEl.value || '');
-            const neg = raw.trimStart().startsWith('-');
-            const absFormatted = formatNominalInputValue(neg ? raw.slice(raw.indexOf('-') + 1) : raw);
-            balEl.value = neg ? ('-' + absFormatted) : absFormatted;
-          });
-        }
-        bindNominalInputs(['wl-bal']);
-      },
+      didOpen: () => bindSignedNominalField(document.getElementById('wl-bal')),
       preConfirm: () => {
         const name = document.getElementById('wl-name').value.trim();
         const kind = document.getElementById('wl-kind').value;
-        const rawBal = String(document.getElementById('wl-bal').value || '').trim();
-        const isNeg = rawBal.startsWith('-');
-        const absVal = parseFormattedNominal(isNeg ? rawBal.slice(1) : rawBal);
-        const b = isNeg ? -absVal : absVal;
+        const b = parseSignedNominalField(document.getElementById('wl-bal').value);
         if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
         if (!isFinite(b)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
         return { name, kind, balance: b };
@@ -575,6 +684,7 @@
     renderWallets,
     addWallet,
     editWallet,
+    reconcileWalletBalance,
     setPrimaryBankWallet,
     openPrimaryWalletPicker,
     deleteWalletUI,

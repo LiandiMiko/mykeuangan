@@ -34,27 +34,35 @@
       Swal.fire({ icon: 'warning', title: 'Kosong', text: 'Tidak ada data untuk diekspor', customClass: { popup: getSwalClass() } });
       return;
     }
-    const rowsHtml = txs.map((r) => `
-      <tr>
-        <td>${safeExcelCell(r.tanggal)}</td>
-        <td>${safeExcelCell(r.tipe)}</td>
-        <td>${safeExcelCell(r.kategori)}</td>
-        <td>${Number(r.nominal) || 0}</td>
-        <td>${safeExcelCell(r.keterangan || '')}</td>
-        <td>${safeExcelCell(walletName(r.walletId))}</td>
-      </tr>`).join('');
+    const rowsXml = txs.map((r) => `
+      <Row>
+        <Cell><Data ss:Type="String">${safeExcelCell(r.tanggal)}</Data></Cell>
+        <Cell><Data ss:Type="String">${safeExcelCell(r.tipe)}</Data></Cell>
+        <Cell><Data ss:Type="String">${safeExcelCell(r.kategori)}</Data></Cell>
+        <Cell><Data ss:Type="Number">${Number(r.nominal) || 0}</Data></Cell>
+        <Cell><Data ss:Type="String">${safeExcelCell(r.keterangan || '')}</Data></Cell>
+        <Cell><Data ss:Type="String">${safeExcelCell(walletName(r.walletId))}</Data></Cell>
+      </Row>`).join('');
 
-    const tableDoc = `
-      <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
-      <head><meta charset="UTF-8"></head>
-      <body>
-        <table border="1">
-          <thead><tr><th>Tanggal</th><th>Tipe</th><th>Kategori</th><th>Nominal (IDR)</th><th>Catatan</th><th>Dompet</th></tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      </body></html>`;
+    const xmlDoc = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Worksheet ss:Name="Laporan">
+    <Table>
+      <Row>
+        <Cell><Data ss:Type="String">Tanggal</Data></Cell>
+        <Cell><Data ss:Type="String">Tipe</Data></Cell>
+        <Cell><Data ss:Type="String">Kategori</Data></Cell>
+        <Cell><Data ss:Type="String">Nominal (IDR)</Data></Cell>
+        <Cell><Data ss:Type="String">Catatan</Data></Cell>
+        <Cell><Data ss:Type="String">Dompet</Data></Cell>
+      </Row>${rowsXml}
+    </Table>
+  </Worksheet>
+</Workbook>`;
 
-    downloadOrShareText('\ufeff' + tableDoc, `Laporan_Keuangan_${sessionUser}_${period || 'All'}.xls`, 'application/vnd.ms-excel;charset=utf-8');
+    downloadOrShareText('\ufeff' + xmlDoc, `Laporan_Keuangan_${sessionUser}_${period || 'All'}.xml`, 'application/xml;charset=utf-8');
   }
 
   const ENCRYPTED_BACKUP_FORMAT = 'mykeuguech-encrypted-backup-v1';

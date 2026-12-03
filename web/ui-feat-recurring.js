@@ -120,13 +120,20 @@
     maybeAutoPostDueRecurring();
   }
 
+  function resolveDefaultRecurringWalletId() {
+    const ws = DB.wallets || [];
+    const primary = String(DB.primaryBankWalletId || '').trim();
+    if (primary && ws.some((w) => String(w.id) === primary)) return primary;
+    return (ws[0] && ws[0].id) || '';
+  }
+
   async function postRecurringBillsBatch(bills, targetWalletId, todayStr) {
-    // Refresh each committed occurrence; a retry uses the same month key.
+    let lastResult = null;
     for (const bill of bills) {
-      const result = await callServer('api_postRecurringOccurrence',
+      lastResult = await callServer('api_postRecurringOccurrence',
         bill.id, bill.dueDate || todayStr, todayStr, targetWalletId);
-      await refreshFromServer(result);
     }
+    if (lastResult) await refreshFromServer(lastResult);
   }
 
   function toggleAutoPostRecurring() {
@@ -151,7 +158,7 @@
     const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay);
     if (!due || !due.count) return;
     autoPostInFlight = true;
-    const walletId = (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
+    const walletId = resolveDefaultRecurringWalletId();
     try {
       await postRecurringBillsBatch(due.dueBills, walletId, todayStr);
       localStorage.setItem(AUTO_POST_DATE_KEY, todayStr);
@@ -175,8 +182,9 @@
         <span class="font-black tabular-nums ${isInc ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} shrink-0">${isInc ? '+' : '-'}${formatRupiah(b.nominal).replace(',00', '')}</span>
       </div>`;
     }).join('');
+    const defaultWalletId = resolveDefaultRecurringWalletId();
     const walletSelectHtml = (typeof walletOptions === 'function' && (DB.wallets || []).length)
-      ? `<div class="mt-3 text-left"><label for="batch-rec-wallet" class="block text-xs font-bold text-slate-500 mb-1">Dompet pencatatan</label><select id="batch-rec-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions('')}</select></div>`
+      ? `<div class="mt-3 text-left"><label for="batch-rec-wallet" class="block text-xs font-bold text-slate-500 mb-1">Dompet pencatatan</label><select id="batch-rec-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions(defaultWalletId)}</select></div>`
       : '';
 
     const res = await Swal.fire({
@@ -188,13 +196,13 @@
       cancelButtonText: t('btn.batal'),
       confirmButtonColor: '#d97706',
       customClass: { popup: getSwalClass() },
-      preConfirm: () => ({ walletId: (document.getElementById('batch-rec-wallet') || {}).value || (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '' })
+      preConfirm: () => ({ walletId: (document.getElementById('batch-rec-wallet') || {}).value || resolveDefaultRecurringWalletId() })
     });
     if (!res.isConfirmed) return;
 
     Swal.fire({ title: 'Mencatat Jadwal Rutin...', text: 'Menyimpan transaksi ke database', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     try {
-      const targetWalletId = (res.value && res.value.walletId) || (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
+      const targetWalletId = (res.value && res.value.walletId) || resolveDefaultRecurringWalletId();
       await postRecurringBillsBatch(due.dueBills, targetWalletId, todayStr);
       Swal.fire({ icon: 'success', title: 'Berhasil Dicatat!', text: `${due.count} tagihan rutin berhasil dicatat ke siklus ini.`, timer: 1500, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (err) {

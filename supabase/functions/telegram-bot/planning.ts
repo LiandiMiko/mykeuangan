@@ -114,7 +114,9 @@ export async function handleBudget(c: Ctx, arg: string) {
   if (['set', 'tambah', 'add'].includes(action)) {
     const jumlah = parts.length >= 3 ? parseNominal(parts[parts.length - 1]) : 0;
     if (parts.length < 3 || jumlah <= 0) return send(c.chat, '❌ Format: <code>/budget set Makanan 1500000</code>', mainKb());
-    return setBudget(c, parts.slice(1, -1).join(' '), jumlah);
+    const nomCheck = validateNominal(jumlah);
+    if (!nomCheck.ok) return send(c.chat, `❌ ${nomCheck.error}`, mainKb());
+    return setBudget(c, parts.slice(1, -1).join(' '), nomCheck.value);
   }
   if (['hapus', 'delete', 'remove'].includes(action)) {
     if (parts.length < 2) return send(c.chat, '❌ Format: <code>/budget hapus [Kategori]</code>', mainKb());
@@ -139,8 +141,9 @@ export async function checkBudgetAlert(c: Ctx, kategori: string) {
     const pct = plan > 0 ? (actual / plan) * 100 : 0;
     if (pct < 80) return;
     const sisa = plan - actual;
+    const isOver = pct > 100;
     await send(c.chat,
-      `${pct >= 100 ? '🚨' : '⚠️'} <b>${pct >= 100 ? 'BUDGET OVER!' : 'BUDGET WARNING'}</b>\n\n` +
+      `${isOver ? '🚨' : '⚠️'} <b>${isOver ? 'BUDGET OVER!' : 'BUDGET WARNING'}</b>\n\n` +
       `📌 <b>${esc(b.kategori)}</b> · Terpakai <b>${pct.toFixed(0)}%</b> (${rp(actual)} / ${rp(plan)})\n` +
       (sisa >= 0 ? `💵 Sisa: ${rp(sisa)}` : `💸 Over: ${rp(Math.abs(sisa))}`));
   } catch (e) { console.error('budgetAlert', e); }

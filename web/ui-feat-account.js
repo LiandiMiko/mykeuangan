@@ -1625,8 +1625,15 @@
     });
   }
 
+  function isPinLockedForShortcut() {
+    try {
+      const hasPin = Boolean(localStorage.getItem('mk_app_pin_hash') || hasPinBoundSession());
+      return hasPin && sessionStorage.getItem('mk_pin_unlocked') !== '1';
+    } catch (_) { return false; }
+  }
+
   function handlePwaShortcutAction() {
-    if (root._pwaShortcutHandled || !root.isDataReady) return;
+    if (root._pwaShortcutHandled || !root.isDataReady || isPinLockedForShortcut()) return;
     const action = (new URLSearchParams(root.location.search || '').get('action') || '').toLowerCase();
     if (!action) return;
     root._pwaShortcutHandled = true;

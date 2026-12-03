@@ -287,13 +287,15 @@
   async function consumeWidgetLaunchAction() {
     try {
       if (!isNativeApp()) return false;
+      if (!root.isDataReady || isPinLocked()) return false;
       var plugin = getWidgetPlugin();
       if (!plugin || typeof plugin.getLaunchAction !== 'function') return false;
       var res = await plugin.getLaunchAction();
       var action = res && res.action ? String(res.action) : '';
       if (!action) return false;
-      if (!root.isDataReady) return false;
-      setTimeout(function () { dispatchWidgetAction(action); }, 120);
+      setTimeout(function () {
+        if (root.isDataReady && !isPinLocked()) dispatchWidgetAction(action);
+      }, 120);
       return true;
     } catch (_) {
       return false;
