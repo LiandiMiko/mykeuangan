@@ -136,24 +136,66 @@
   }
 
   async function editBudgetInline(id, kategori, currentJumlah) {
-    const { value: val } = await Swal.fire({
+    const base = findBudgetBase(kategori, DB.currentPeriod);
+    const curRollover = Boolean(base && base.rolloverEnabled);
+    const curCap = (base && base.rolloverCap !== null && base.rolloverCap !== undefined) ? formatNominalInputValue(base.rolloverCap) : '';
+    const { value: formVal } = await Swal.fire({
       title: escapeHtmlJS(kategori),
-      html: `<div class="text-left"><label for="swal-budget-nom" class="block text-xs font-semibold mb-1.5">Jumlah Budget (Rp)</label><input id="swal-budget-nom" type="text" inputmode="numeric" value="${escapeHtmlJS(formatNominalInputValue(currentJumlah))}" class="swal2-input tabular-nums" style="margin:0;width:100%"></div>`,
+      html: `
+        <div class="text-left space-y-3">
+          <div>
+            <label for="swal-budget-nom" class="block text-xs font-semibold mb-1.5">Jumlah Budget (Rp)</label>
+            <input id="swal-budget-nom" type="text" inputmode="numeric" value="${escapeHtmlJS(formatNominalInputValue(currentJumlah))}" class="swal2-input tabular-nums" style="margin:0;width:100%">
+          </div>
+          <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input id="swal-budget-rollover" type="checkbox" ${curRollover ? 'checked' : ''} class="w-4 h-4 rounded accent-brand">
+            <span>Aktifkan Rollover / Sinking Fund (bawa sisa bulan lalu)</span>
+          </label>
+          <div id="swal-budget-cap-wrap" class="${curRollover ? '' : 'hide'}">
+            <label for="swal-budget-cap" class="block text-xs font-semibold mb-1">Batas Maksimal Rollover (Rp, opsional)</label>
+            <input id="swal-budget-cap" type="text" inputmode="numeric" value="${escapeHtmlJS(curCap)}" placeholder="Tanpa batas" class="swal2-input tabular-nums" style="margin:0;width:100%">
+          </div>
+        </div>`,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => bindNominalInputs(['swal-budget-nom']),
+      didOpen: () => {
+        bindNominalInputs(['swal-budget-nom', 'swal-budget-cap']);
+        const cb = document.getElementById('swal-budget-rollover');
+        const wrap = document.getElementById('swal-budget-cap-wrap');
+        if (cb && wrap) {
+          cb.addEventListener('change', () => wrap.classList.toggle('hide', !cb.checked));
+        }
+      },
       preConfirm: () => {
         const parsed = Math.round(parseFormattedNominal(document.getElementById('swal-budget-nom').value));
         if (isNaN(parsed) || parsed <= 0) { Swal.showValidationMessage('Masukkan jumlah budget lebih dari Rp 0.'); return false; }
-        return parsed;
+        const rolloverEnabled = Boolean(document.getElementById('swal-budget-rollover').checked);
+        const capRaw = String(document.getElementById('swal-budget-cap').value || '').trim();
+        const capParsed = capRaw ? Math.round(parseFormattedNominal(capRaw)) : null;
+        if (capRaw && (isNaN(capParsed) || capParsed < 0)) {
+          Swal.showValidationMessage('Batas rollover tidak valid.');
+          return false;
+        }
+        return {
+          jumlah: parsed,
+          rolloverEnabled,
+          rolloverCap: rolloverEnabled ? capParsed : null
+        };
       }
     });
-    if (val === null || val === undefined) return;
+    if (!formVal) return;
     try {
-      const base = findBudgetBase(kategori, DB.currentPeriod);
-      const data = await callWithConflict('api_saveBudget', kategori, DB.currentPeriod, val, base ? base.version : undefined, base);
+      const data = await callWithConflict(
+        'api_saveBudget',
+        kategori,
+        DB.currentPeriod,
+        formVal.jumlah,
+        base ? base.version : undefined,
+        base,
+        { rolloverEnabled: formVal.rolloverEnabled, rolloverCap: formVal.rolloverCap }
+      );
       if (!data) return;
       await refreshFromServer(data);
     }
@@ -308,8 +350,11 @@
       </div>`;
   }
 
-  function buildBudgetItemHtml(b, actualByCat, txs) {
-    const plan = Number(b.jumlah) || 0;
+  function buildBudgetItemHtml(b, actualByCat, txs, rolloverInfo) {
+    const basePlan = Number(b.jumlah) || 0;
+    const rolloverAmount = rolloverInfo ? (Number(rolloverInfo.rolloverAmount) || 0) : 0;
+    const isRolloverOn = Boolean(b.rolloverEnabled || (rolloverInfo && rolloverInfo.rolloverEnabled));
+    const plan = basePlan + rolloverAmount;
     const catKey = normalizeBudgetCatKey(b.kategori);
     const actual = actualByCat[catKey] || 0;
     const selisih = plan - actual;
@@ -321,6 +366,9 @@
       .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && normalizeBudgetCatKey(tx.kategori) === catKey)
       .sort((a, bTx) => String(bTx.tanggal).localeCompare(String(a.tanggal)));
     const txnListHtml = isExpanded ? buildBudgetTxListHtml(catTxns, false) : '';
+    const rolloverBadge = rolloverAmount > 0
+      ? `<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 tabular-nums">+Rollover ${formatRupiah(rolloverAmount).replace(',00', '')}</span>`
+      : (isRolloverOn ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-brand/10 text-brand dark:text-brand-ink">Sinking Fund</span>' : '');
 
     return `
       <div class="transition-colors ${isExpanded ? 'bg-slate-50 dark:bg-slate-800/20' : ''}">
@@ -331,8 +379,9 @@
                 <i class="ph ph-${status.icon} text-lg" aria-hidden="true"></i>
               </span>
               <span class="min-w-0 flex-1">
-                <span class="flex items-center gap-1.5">
+                <span class="flex flex-wrap items-center gap-1.5">
                   <span class="font-bold text-slate-800 dark:text-white text-sm truncate" title="${escapeHtmlJS(b.kategori)}">${escapeHtmlJS(b.kategori)}</span>
+                  ${rolloverBadge}
                   <i class="ph ph-caret-${isExpanded ? 'up' : 'down'} text-xs text-slate-500" aria-hidden="true"></i>
                 </span>
                 <span class="block text-xs ${status.textClass} font-bold uppercase tracking-wider tabular-nums">
@@ -489,9 +538,13 @@
       return;
     }
 
+    const rollovers = (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.computeBudgetRollovers === 'function')
+      ? FinanceAnalysis.computeBudgetRollovers(DB.budgets, DB.transactions, period, DB.payrollDay)
+      : { byCategoryKey: new Map() };
     budgets.sort((a, b) => String(a.kategori).localeCompare(String(b.kategori)));
     renderHtml(container, '<div class="divide-y divide-slate-100 dark:divide-slate-800">' +
-      budgets.map((b) => buildBudgetItemHtml(b, actualByCat, txs)).join('') + unbudgetedHtml + '</div>');
+      budgets.map((b) => buildBudgetItemHtml(b, actualByCat, txs, rollovers.byCategoryKey.get(normalizeBudgetCatKey(b.kategori)))).join('') +
+      unbudgetedHtml + '</div>');
     bindBudgetListEvents(container, budgets);
   }
 

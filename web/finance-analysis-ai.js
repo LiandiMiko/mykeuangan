@@ -29,7 +29,19 @@
       tipe: { type: 'string', enum: ['Pemasukan', 'Pengeluaran'] },
       kategori: { type: 'string' },
       nominal: { type: 'integer' },
-      keterangan: { type: 'string' }
+      keterangan: { type: 'string' },
+      items: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            kategori: { type: 'string' },
+            nominal: { type: 'integer' },
+            keterangan: { type: 'string' }
+          },
+          required: ['kategori', 'nominal', 'keterangan']
+        }
+      }
     },
     required: ['tanggal', 'tipe', 'kategori', 'nominal', 'keterangan']
   };
@@ -348,7 +360,8 @@
         '- "tipe": "Pengeluaran" or "Pemasukan"',
         '- "kategori": choose the closest category from PENGELUARAN [' + pengeluaran.join(', ') + '] or PEMASUKAN [' + pemasukan.join(', ') + ']',
         '- "nominal": positive integer amount in IDR without dots/commas',
-        '- "keterangan": concise merchant name and main items'
+        '- "keterangan": concise merchant name and main items',
+        '- "items" (optional array): if the receipt mixes 2+ distinct spending categories, group into [{ "kategori", "nominal", "keterangan" }] whose nominals sum cleanly to "nominal"'
       ].join('\n');
     }
     return [
@@ -359,7 +372,8 @@
       '- "tipe": "Pengeluaran" atau "Pemasukan"',
       '- "kategori": pilih satu kategori paling cocok dari PENGELUARAN [' + pengeluaran.join(', ') + '] atau PEMASUKAN [' + pemasukan.join(', ') + ']',
       '- "nominal": angka bulat positif dalam Rupiah tanpa titik/koma',
-      '- "keterangan": ringkasan singkat nama merchant dan item utama'
+      '- "keterangan": ringkasan singkat nama merchant dan item utama',
+      '- "items" (opsional array): bila struk mencakup 2+ kategori berbeda, kelompokkan menjadi [{ "kategori", "nominal", "keterangan" }] yang jumlah nominalnya sama dengan "nominal"'
     ].join('\n');
   }
 
@@ -376,7 +390,24 @@
     if (!Number.isFinite(nominal) || nominal <= 0) {
       throw new Error('Nominal transaksi pada struk tidak terbaca.');
     }
-    return { tanggal, tipe, kategori: String(parsed.kategori || 'Lainnya').trim() || 'Lainnya', nominal, keterangan: String(parsed.keterangan || '').trim() };
+    const items = Array.isArray(parsed.items)
+      ? parsed.items
+        .map((it) => ({
+          kategori: String((it && it.kategori) || 'Lainnya').trim() || 'Lainnya',
+          nominal: Math.round(Number(it && it.nominal)),
+          keterangan: String((it && it.keterangan) || '').trim()
+        }))
+        .filter((it) => Number.isFinite(it.nominal) && it.nominal > 0)
+      : [];
+    const out = {
+      tanggal,
+      tipe,
+      kategori: String(parsed.kategori || 'Lainnya').trim() || 'Lainnya',
+      nominal,
+      keterangan: String(parsed.keterangan || '').trim()
+    };
+    if (items.length > 0) out.items = items;
+    return out;
   }
 
   function buildAiFinancialChatPrompt(payload, question, lang) {

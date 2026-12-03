@@ -56,24 +56,40 @@
     }
   }
 
+  const FREQ_LABELS = {
+    weekly: 'Mingguan',
+    biweekly: '2 Minggu',
+    monthly: 'Bulanan',
+    yearly: 'Tahunan'
+  };
+
   function buildRecurringCardHtml(r) {
     const isActive = String(r.active) !== 'false' && r.active !== false;
     const isIncome = r.tipe === 'Pemasukan';
+    const freq = FREQ_LABELS[r.frequency] ? r.frequency : 'monthly';
+    const isSub = Boolean(r.isSubscription);
     const badgeClass = isActive
       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
       : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
     const amountClass = isIncome ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
-    const idAttr = escapeAttrJS(r.id);
     const catHtml = escapeHtmlJS(r.kategori);
+    const scheduleLabel = (freq !== 'monthly' && r.anchorDate)
+      ? ('Acuan ' + escapeHtmlJS(r.anchorDate))
+      : (escapeHtmlJS(t('rec.day_prefix')) + ' ' + escapeHtmlJS(r.dayOfMonth));
+    const subBadge = isSub
+      ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Langganan</span>'
+      : '';
 
     return `
       <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
             <h4 class="font-bold text-slate-800 dark:text-white text-sm truncate" title="${catHtml}">${catHtml}</h4>
             <span class="px-2 py-0.5 rounded-full text-xs font-bold ${badgeClass}">${escapeHtmlJS(isActive ? t('rec.active') : t('rec.paused'))}</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">${escapeHtmlJS(FREQ_LABELS[freq])}</span>
+            ${subBadge}
           </div>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('rec.day_prefix'))} ${escapeHtmlJS(r.dayOfMonth)}${r.keterangan ? ' · ' + escapeHtmlJS(r.keterangan) : ''}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${scheduleLabel}${r.keterangan ? ' · ' + escapeHtmlJS(r.keterangan) : ''}</p>
           <p class="font-black text-sm mt-1 tabular-nums ${amountClass}">${isIncome ? '+' : '-'}${formatRupiah(r.nominal)}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
@@ -93,7 +109,54 @@
       </article>`;
   }
 
+  function renderSubscriptionRadar() {
+    const radarEl = document.getElementById('subscriptionRadarCard');
+    if (!radarEl) return;
+    if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.computeSubscriptionRadar !== 'function') {
+      radarEl.classList.add('hide');
+      return;
+    }
+    const radar = FinanceAnalysis.computeSubscriptionRadar(DB.recurring || []);
+    if (!radar.totalCount) {
+      radarEl.classList.add('hide');
+      renderHtml(radarEl, '');
+      return;
+    }
+    radarEl.classList.remove('hide');
+    const chips = radar.items.slice(0, 6).map((it) => {
+      const label = escapeHtmlJS(it.keterangan || it.kategori);
+      const statusCls = it.active ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-700/60 text-violet-900 dark:text-violet-200' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500';
+      return `<button type="button" ${mkActionAttrs('openRecurringForm', [it.id])} class="px-2.5 py-1 rounded-xl border text-xs font-bold tabular-nums transition-colors hover:border-brand ${statusCls}">${label} · ${formatRupiah(it.monthlyEquivalent).replace(',00', '')}/bln</button>`;
+    }).join('');
+    renderHtml(radarEl, `
+      <div class="rounded-2xl border border-violet-200/80 dark:border-violet-800/50 bg-gradient-to-br from-violet-50/80 to-white dark:from-violet-950/25 dark:to-slate-900 p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
+              <i class="ph ph-arrows-clockwise text-lg" aria-hidden="true"></i>
+            </span>
+            <div>
+              <h4 class="text-sm font-extrabold text-slate-800 dark:text-white">Radar Langganan Aktif (${radar.activeCount})</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Estimasi beban berulang dinormalisasi ke bulanan &amp; tahunan</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-4 text-right tabular-nums">
+            <div>
+              <p class="text-xs font-bold uppercase text-slate-500">Per Bulan</p>
+              <p class="text-sm font-black text-violet-700 dark:text-violet-300">${formatRupiah(radar.monthlyTotal).replace(',00', '')}</p>
+            </div>
+            <div>
+              <p class="text-xs font-bold uppercase text-slate-500">Per Tahun</p>
+              <p class="text-sm font-black text-slate-800 dark:text-white">${formatRupiah(radar.annualTotal).replace(',00', '')}</p>
+            </div>
+          </div>
+        </div>
+        ${chips ? `<div class="mt-3 flex flex-wrap gap-1.5">${chips}</div>` : ''}
+      </div>`);
+  }
+
   function renderRecurring() {
+    renderSubscriptionRadar();
     const container = document.getElementById('recurringList');
     if (!container) return;
     const list = (DB.recurring || []).slice().sort((a, b) => Number(a.dayOfMonth) - Number(b.dayOfMonth));
@@ -106,8 +169,9 @@
 
   async function openRecurringForm(id) {
     const item = (DB.recurring || []).find((x) => String(x.id) === String(id));
-    const cur = item || { tipe: 'Pengeluaran', kategori: '', nominal: '', dayOfMonth: 1, keterangan: '', active: true };
+    const cur = item || { tipe: 'Pengeluaran', kategori: '', nominal: '', dayOfMonth: 1, frequency: 'monthly', isSubscription: false, anchorDate: '', keterangan: '', active: true };
     const curKey = String(cur.kategori || '').trim().toLocaleLowerCase();
+    const curFreq = FREQ_LABELS[cur.frequency] ? cur.frequency : 'monthly';
     const getCatList = (tipe) => {
       const raw = tipe === 'Pemasukan' ? (DB.categories.pemasukan || []) : (DB.categories.pengeluaran || []);
       const list = raw.length ? raw.slice() : ['Lainnya'];
@@ -134,8 +198,23 @@
               </select>
             </div>
             <div>
+              <label for="rec-freq" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Frekuensi</label>
+              <select id="rec-freq" class="swal2-input" style="margin-top:0.35rem">
+                <option value="monthly" ${curFreq === 'monthly' ? 'selected' : ''}>Bulanan</option>
+                <option value="weekly" ${curFreq === 'weekly' ? 'selected' : ''}>Mingguan</option>
+                <option value="biweekly" ${curFreq === 'biweekly' ? 'selected' : ''}>Setiap 2 Minggu</option>
+                <option value="yearly" ${curFreq === 'yearly' ? 'selected' : ''}>Tahunan</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
               <label for="rec-day" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal Eksekusi (1-31)</label>
               <input id="rec-day" type="number" min="1" max="31" value="${escapeHtmlJS(cur.dayOfMonth || 1)}" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+            </div>
+            <div>
+              <label for="rec-anchor" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal Acuan (opsional)</label>
+              <input id="rec-anchor" type="date" value="${escapeHtmlJS(cur.anchorDate || '')}" class="swal2-input tabular-nums" style="margin-top:0.35rem">
             </div>
           </div>
           <div>
@@ -150,6 +229,10 @@
             <label for="rec-ket" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Catatan</label>
             <input id="rec-ket" type="text" value="${escapeHtmlJS(cur.keterangan)}" class="swal2-input" style="margin-top:0.35rem" placeholder="Contoh: Internet Rumah">
           </div>
+          <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <input id="rec-sub" type="checkbox" ${cur.isSubscription ? 'checked' : ''} class="w-4 h-4 rounded accent-brand">
+            <span>Tandai sebagai Langganan (tampil di Radar Langganan)</span>
+          </label>
         </div>`,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
@@ -159,6 +242,15 @@
         bindNominalInputs(['rec-nom']);
         const tipeSel = document.getElementById('rec-tipe');
         const katSel = document.getElementById('rec-kat');
+        const anchorEl = document.getElementById('rec-anchor');
+        const dayEl = document.getElementById('rec-day');
+        if (anchorEl && dayEl) {
+          anchorEl.addEventListener('change', () => {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(anchorEl.value)) {
+              dayEl.value = String(Number(anchorEl.value.slice(8, 10)));
+            }
+          });
+        }
         if (tipeSel && katSel) {
           tipeSel.addEventListener('change', () => {
             const list = getCatList(tipeSel.value);
@@ -172,6 +264,9 @@
         const kategori = document.getElementById('rec-kat').value;
         const nominal = Math.round(parseFormattedNominal(document.getElementById('rec-nom').value));
         const dayOfMonth = parseInt(document.getElementById('rec-day').value, 10);
+        const frequency = document.getElementById('rec-freq').value || 'monthly';
+        const anchorDate = document.getElementById('rec-anchor').value || '';
+        const isSubscription = Boolean(document.getElementById('rec-sub').checked);
         const keterangan = document.getElementById('rec-ket').value.trim();
         if (!kategori || !Number.isFinite(nominal) || nominal <= 0 || !dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31) {
           Swal.showValidationMessage('Periksa tipe, kategori, nominal, dan tanggal (1-31).');
@@ -179,7 +274,7 @@
         }
         return {
           id: item ? item.id : undefined,
-          tipe, kategori, nominal, dayOfMonth, keterangan,
+          tipe, kategori, nominal, dayOfMonth, frequency, anchorDate, isSubscription, keterangan,
           active: String(cur.active) !== 'false' && cur.active !== false
         };
       }

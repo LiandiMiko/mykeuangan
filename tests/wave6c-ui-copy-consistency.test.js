@@ -145,7 +145,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 707, 'Tambahkan kunci rekonsiliasi saldo & input suara (paritas ID/EN)');
+  assert.equal(idKeys.length, 712, 'Tambahkan kunci P/L aset, timeline & split category (paritas ID/EN)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [

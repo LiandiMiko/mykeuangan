@@ -35,8 +35,21 @@
       <p class="font-bold text-slate-600 dark:text-slate-300 text-xs sm:text-sm" data-i18n="dash.total_investasi">Total Nilai Investasi</p>
       <p class="font-black text-lg sm:text-xl text-brand dark:text-brand-ink tabular-nums mk-privacy-target" id="assets-total-investasi">Rp 0</p>
     </div>
+    <div id="assetPnlSummary" class="px-4 sm:px-5 py-2.5 bg-slate-50/60 dark:bg-slate-800/30 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs hide"></div>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-0" id="list-manual-assets"></div>
   </div>
+
+  <!-- TIMELINE AUDIT ASET & TARGET -->
+  <details id="assetGoalTimelineDetails" class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden mb-5 sm:mb-8 hide">
+    <summary class="p-4 sm:p-5 bg-slate-50 dark:bg-slate-800/50 cursor-pointer flex items-center justify-between gap-2 select-none">
+      <span class="font-bold text-slate-700 dark:text-slate-200 text-sm flex items-center gap-2">
+        <i class="ph ph-clock-counter-clockwise text-brand dark:text-brand-ink" aria-hidden="true"></i>
+        <span data-i18n="aset.timeline_title">Riwayat Nilai Aset &amp; Target</span>
+      </span>
+      <i class="ph ph-caret-down text-slate-400" aria-hidden="true"></i>
+    </summary>
+    <div id="assetGoalTimelineList" class="divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto"></div>
+  </details>
 
   <!-- GRAFIK PERTUMBUHAN PORTOFOLIO -->
   <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden mb-5 sm:mb-8">

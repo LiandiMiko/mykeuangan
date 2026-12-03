@@ -19,6 +19,8 @@
     transfers: [],
     goals: [],
     recurring: [],
+    assetHistory: [],
+    goalHistory: [],
     // Gelombang 5.3 (Q10): periode berjalan dari komponen LOKAL
     // (bukan toISOString/UTC — di WIB awal bulan bisa mundur
     // sebulan). IIFE lokal agar tetap jalan bila modul dimuat
@@ -613,6 +615,8 @@
       }
       if (payload.deletedGoalId) root.DB.goals = root.DB.goals.filter((goal) => goal.id !== payload.deletedGoalId);
       if (has('recurring')) root.DB.recurring = payload.recurring || [];
+      if (has('assetHistory')) root.DB.assetHistory = payload.assetHistory || [];
+      if (has('goalHistory')) root.DB.goalHistory = payload.goalHistory || [];
     }
     if (typeof updateDashboardTitle === 'function') updateDashboardTitle();
     renderAll();

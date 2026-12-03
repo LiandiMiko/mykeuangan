@@ -130,8 +130,22 @@
   async function postRecurringBillsBatch(bills, targetWalletId, todayStr) {
     let lastResult = null;
     for (const bill of bills) {
-      lastResult = await callServer('api_postRecurringOccurrence',
-        bill.id, bill.dueDate || todayStr, todayStr, targetWalletId);
+      const occDate = bill.dueDate || todayStr;
+      if (bill.frequency === 'weekly' || bill.frequency === 'biweekly') {
+        await callServer('api_addTransaction', {
+          tanggal: occDate,
+          tipe: bill.tipe,
+          kategori: bill.kategori,
+          nominal: bill.nominal,
+          keterangan: bill.keterangan || ('Otomatis: ' + bill.kategori),
+          walletId: targetWalletId,
+          idempotencyKey: 'rec:' + bill.id + ':' + occDate
+        });
+        lastResult = await callServer('api_markRecurringRun', [bill.id], occDate);
+      } else {
+        lastResult = await callServer('api_postRecurringOccurrence',
+          bill.id, occDate, todayStr, targetWalletId);
+      }
     }
     if (lastResult) await refreshFromServer(lastResult);
   }

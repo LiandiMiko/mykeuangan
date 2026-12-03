@@ -104,11 +104,18 @@
       // di klien saat enqueue, dikirim di dalam payload. trxRow() hanya
       // mengambil field yang dikenal, jadi kunci ditempel eksplisit di sini.
       const idempotencyKey = typeof d.idempotencyKey === 'string' ? d.idempotencyKey.trim() : '';
-      const { data, error } = await sb.from('transactions').insert({
+      const insertRow = {
         ...row, source: 'web',
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {})
-      })
+      };
+      let { data, error } = await sb.from('transactions').insert(insertRow)
         .select('id,tanggal,tipe,kategori,nominal,keterangan,wallet_id').single();
+      if (error && insertRow.split_group_id && /split_group_id/i.test(error.message || '')) {
+        const retryRow = Object.assign({}, insertRow);
+        delete retryRow.split_group_id;
+        ({ data, error } = await sb.from('transactions').insert(retryRow)
+          .select('id,tanggal,tipe,kategori,nominal,keterangan,wallet_id').single());
+      }
       if (error && error.code === '23505' && idempotencyKey) {
         // Insert pertama berhasil tapi responsnya hilang, lalu retry
         // meng-insert ulang: unique index (user_id, idempotency_key)

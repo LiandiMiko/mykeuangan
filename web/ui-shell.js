@@ -283,6 +283,8 @@
     DB.transfers = data.transfers || [];
     DB.goals = data.goals || [];
     DB.recurring = data.recurring || [];
+    DB.assetHistory = data.assetHistory || [];
+    DB.goalHistory = data.goalHistory || [];
     DB.debtDueDates = data.debtDueDates || DB.debtDueDates || {};
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');

@@ -142,6 +142,9 @@
     }
     document.getElementById('tr_nominal').value = formatNominalInputValue(parsed.nominal);
     document.getElementById('tr_keterangan').value = parsed.keterangan;
+    if (Array.isArray(parsed.items) && parsed.items.length >= 2 && typeof root.applySplitCategoryItems === 'function') {
+      root.applySplitCategoryItems(parsed.items);
+    }
   }
 
   async function handleReceiptOcrFile(event) {

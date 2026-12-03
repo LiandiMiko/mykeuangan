@@ -453,6 +453,55 @@
     return endYm + '-' + String(Math.min(recDay, endDays)).padStart(2, '0');
   }
 
+  function addDaysIso(isoDate, deltaDays) {
+    const [y, m, d] = String(isoDate).slice(0, 10).split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function normalizeRecFrequency(freq) {
+    const v = String(freq || 'monthly').toLowerCase();
+    return (v === 'weekly' || v === 'biweekly' || v === 'yearly') ? v : 'monthly';
+  }
+
+  function collectCycleDueDates(rec, recDay, payDay, range, startYm, endYm, startDays, endDays) {
+    const freq = normalizeRecFrequency(rec.frequency);
+    if (freq === 'monthly') {
+      const d = resolveDueDateInCycle(recDay, payDay, startYm, endYm, startDays, endDays);
+      return (d >= range.start && d <= range.end) ? [d] : [];
+    }
+    const rawAnchor = String(rec.anchorDate ?? rec.anchor_date ?? '').slice(0, 10);
+    if (freq === 'yearly') {
+      const anchorMonth = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Number(rawAnchor.slice(5, 7)) : 1;
+      const anchorDay = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Number(rawAnchor.slice(8, 10)) : recDay;
+      const years = Array.from(new Set([Number(range.start.slice(0, 4)), Number(range.end.slice(0, 4))]));
+      const out = [];
+      years.forEach((yr) => {
+        const dim = new Date(Date.UTC(yr, anchorMonth, 0)).getUTCDate();
+        const dd = `${yr}-${String(anchorMonth).padStart(2, '0')}-${String(Math.min(anchorDay, dim)).padStart(2, '0')}`;
+        if (dd >= range.start && dd <= range.end) out.push(dd);
+      });
+      return out;
+    }
+    const stepDays = freq === 'weekly' ? 7 : 14;
+    let cursor = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor)
+      ? rawAnchor
+      : `${startYm}-${String(Math.min(recDay, startDays)).padStart(2, '0')}`;
+    if (cursor > range.end) return [];
+    let guard = 0;
+    while (cursor < range.start && guard < 2000) {
+      cursor = addDaysIso(cursor, stepDays);
+      guard += 1;
+    }
+    const out = [];
+    while (cursor <= range.end && guard < 2050) {
+      out.push(cursor);
+      cursor = addDaysIso(cursor, stepDays);
+      guard += 1;
+    }
+    return out;
+  }
+
   function getDueRecurringBills(recurringList, transactions, todayStr, period, payrollDay) {
     const curDateStr = /^\d{4}-\d{2}-\d{2}$/.test(String(todayStr || ''))
       ? String(todayStr).slice(0, 10)
@@ -478,25 +527,90 @@
       const recNominal = Math.round(Number(rec.nominal) || 0);
       const recCat = String(rec.kategori || '').trim().toLowerCase();
       const recDay = Math.max(1, Math.min(31, Math.trunc(Number(rec.dayOfMonth ?? rec.day_of_month) || 1)));
+      const freq = normalizeRecFrequency(rec.frequency);
+      const isSubscription = Boolean(rec.isSubscription ?? rec.is_subscription);
       const lastRunDate = String(rec.lastRun ?? rec.last_run ?? '').slice(0, 10);
-      const lastRunInPeriod = lastRunDate && core.isInPeriod(lastRunDate, activePeriod, payDay);
-      const alreadyTransacted = lastRunInPeriod || txList.some((tx) =>
-        tx.tipe === rec.tipe &&
-        String(tx.kategori || '').trim().toLowerCase() === recCat &&
-        Math.abs((Number(tx.nominal) || 0) - recNominal) <= 1
-      );
+      const candidates = collectCycleDueDates(rec, recDay, payDay, range, startYm, endYm, startDays, endDays)
+        .filter((d) => d <= curDateStr);
 
-      const dueDate = resolveDueDateInCycle(recDay, payDay, startYm, endYm, startDays, endDays);
-      if (!alreadyTransacted && dueDate >= range.start && dueDate <= range.end && dueDate <= curDateStr) {
-        dueBills.push({
-          id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
-          keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate
-        });
-        totalDueAmount += recNominal;
+      if (freq === 'monthly' || freq === 'yearly') {
+        const lastRunInPeriod = lastRunDate && core.isInPeriod(lastRunDate, activePeriod, payDay);
+        const alreadyTransacted = lastRunInPeriod || txList.some((tx) =>
+          tx.tipe === rec.tipe &&
+          String(tx.kategori || '').trim().toLowerCase() === recCat &&
+          Math.abs((Number(tx.nominal) || 0) - recNominal) <= 1
+        );
+        const dueDate = candidates[0] || '';
+        if (!alreadyTransacted && dueDate) {
+          dueBills.push({
+            id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
+            keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate,
+            frequency: freq, isSubscription
+          });
+          totalDueAmount += recNominal;
+        }
+        return;
       }
+
+      candidates.forEach((dueDate) => {
+        if (lastRunDate && lastRunDate >= dueDate) return;
+        const matchedTx = txList.some((tx) =>
+          String(tx.tanggal || '').slice(0, 10) === dueDate &&
+          tx.tipe === rec.tipe &&
+          String(tx.kategori || '').trim().toLowerCase() === recCat &&
+          Math.abs((Number(tx.nominal) || 0) - recNominal) <= 1
+        );
+        if (!matchedTx) {
+          dueBills.push({
+            id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
+            keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate,
+            frequency: freq, isSubscription
+          });
+          totalDueAmount += recNominal;
+        }
+      });
     });
 
     return { dueBills, count: dueBills.length, totalDueAmount };
+  }
+
+  function computeSubscriptionRadar(recurringList) {
+    const ANNUAL_FACTOR = { weekly: 52, biweekly: 26, monthly: 12, yearly: 1 };
+    const items = (Array.isArray(recurringList) ? recurringList : [])
+      .filter((r) => r && Boolean(r.isSubscription ?? r.is_subscription))
+      .map((r) => {
+        const nominal = Math.max(0, Math.round(Number(r.nominal) || 0));
+        const frequency = normalizeRecFrequency(r.frequency);
+        const active = String(r.active) !== 'false' && r.active !== false;
+        const factor = ANNUAL_FACTOR[frequency] || 12;
+        const annualEstimate = nominal * factor;
+        const monthlyEquivalent = Math.round(annualEstimate / 12);
+        return {
+          id: r.id,
+          tipe: r.tipe || 'Pengeluaran',
+          kategori: r.kategori || '',
+          keterangan: r.keterangan || '',
+          nominal,
+          frequency,
+          active,
+          dayOfMonth: r.dayOfMonth ?? r.day_of_month ?? 1,
+          anchorDate: String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10),
+          monthlyEquivalent,
+          annualEstimate
+        };
+      })
+      .sort((a, b) => Number(b.active) - Number(a.active) || b.monthlyEquivalent - a.monthlyEquivalent);
+
+    const activeExpense = items.filter((it) => it.active && it.tipe !== 'Pemasukan');
+    const annualTotal = activeExpense.reduce((s, it) => s + it.annualEstimate, 0);
+    const monthlyTotal = Math.round(annualTotal / 12);
+    return {
+      items,
+      activeCount: activeExpense.length,
+      totalCount: items.length,
+      monthlyTotal,
+      annualTotal
+    };
   }
 
   function parseIsoDayMs(isoDate) {
@@ -546,7 +660,7 @@
   }
 
   const backupApi = {
-    prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeCycleForecast,
+    prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeSubscriptionRadar, computeCycleForecast,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
     filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL
   };

@@ -124,7 +124,7 @@
     // save_budget_checked (SELECT ... FOR UPDATE + bandingkan versi di
     // dalam transaksi). expectedVersion: angka / 'force' / undefined
     // (fetch-first dari server; null = baris belum ada → insert).
-    async api_saveBudget(kategori, bulan, jumlah, expectedVersion, base) {
+    async api_saveBudget(kategori, bulan, jumlah, expectedVersion, base, opts) {
       const amount = Number(jumlah);
       if (typeof kategori !== 'string' || !kategori.trim() || typeof bulan !== 'string' ||
           !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan) || !Number.isFinite(amount) || amount <= 0) {
@@ -159,6 +159,18 @@
           op: 'api_saveBudget', args: [kat, bulan, amount]
         });
       }
+      if (opts && typeof opts === 'object' && ('rolloverEnabled' in opts || 'rolloverCap' in opts) && row.id) {
+        const patch = {};
+        if ('rolloverEnabled' in opts) patch.rollover_enabled = Boolean(opts.rolloverEnabled);
+        if ('rolloverCap' in opts) {
+          const capNum = (opts.rolloverCap === null || opts.rolloverCap === '' || opts.rolloverCap === undefined) ? null : Number(opts.rolloverCap);
+          patch.rollover_cap = (capNum !== null && Number.isFinite(capNum) && capNum >= 0) ? capNum : null;
+        }
+        const { error: rErr } = await sb.from('budgets').update(patch).eq('id', row.id);
+        if (rErr && !/rollover_|column|does not exist|schema cache|PGRST/i.test(String(rErr.message || rErr))) {
+          fail(rErr);
+        }
+      }
       return fetchBudgetsOnly();
     },
 
@@ -186,11 +198,29 @@
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(fB) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(tB) || fB === tB) {
         throw new Error('Periode budget tidak valid.');
       }
-      const all = await fetchAll('budgets', 'kategori,bulan,jumlah', ['kategori']);
+      let all;
+      let hasRolloverCols = true;
+      try {
+        all = await fetchAll('budgets', 'kategori,bulan,jumlah,rollover_enabled,rollover_cap', ['kategori']);
+      } catch (colErr) {
+        if (colErr && /rollover_|column|does not exist|schema cache|PGRST/i.test(String(colErr.message || colErr))) {
+          hasRolloverCols = false;
+          all = await fetchAll('budgets', 'kategori,bulan,jumlah', ['kategori']);
+        } else {
+          throw colErr;
+        }
+      }
       const normCat = (v) => String(v || '').trim().toLocaleLowerCase();
       const have = new Set(all.filter((b) => b.bulan === tB).map((b) => normCat(b.kategori)));
       const rows = all.filter((b) => b.bulan === fB && !have.has(normCat(b.kategori)))
-        .map((b) => ({ kategori: String(b.kategori || '').trim(), bulan: tB, jumlah: num(b.jumlah) }));
+        .map((b) => {
+          const base = { kategori: String(b.kategori || '').trim(), bulan: tB, jumlah: num(b.jumlah) };
+          if (hasRolloverCols) {
+            base.rollover_enabled = Boolean(b.rollover_enabled);
+            base.rollover_cap = (b.rollover_cap !== null && b.rollover_cap !== undefined && b.rollover_cap !== '') ? num(b.rollover_cap) : null;
+          }
+          return base;
+        });
       if (rows.length) {
         const { error } = await sb.from('budgets').insert(rows);
         fail(error);
@@ -204,6 +234,11 @@
       const kategori = String(d.kategori || '').trim();
       const nominal = Number(d.nominal);
       const dayOfMonth = Math.trunc(Number(d.dayOfMonth));
+      const freqRaw = String(d.frequency || 'monthly').toLowerCase();
+      const frequency = (freqRaw === 'weekly' || freqRaw === 'biweekly' || freqRaw === 'yearly') ? freqRaw : 'monthly';
+      const isSubscription = Boolean(d.isSubscription);
+      const anchorRaw = String(d.anchorDate || '').slice(0, 10);
+      const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(anchorRaw) ? anchorRaw : null;
       if (tipe !== 'Pemasukan' && tipe !== 'Pengeluaran') throw new Error('Tipe transaksi rutin tidak valid.');
       if (!kategori) throw new Error('Kategori transaksi rutin wajib diisi.');
       if (!Number.isFinite(nominal) || nominal <= 0) throw new Error('Nominal harus lebih dari 0.');
@@ -216,17 +251,27 @@
         day_of_month: dayOfMonth,
         active: recurringActiveValue(d)
       };
+      const extRow = Object.assign({}, row, {
+        frequency,
+        is_subscription: isSubscription,
+        anchor_date: anchorDate
+      });
+      const isMissingExtCol = (err) => err && /frequency|is_subscription|anchor_date|column|schema cache|PGRST/i.test(String(err.message || err));
       // Optimistic locking (Gelombang 7c): insert tanpa cek; update
       // bersyarat versi (pola yang sama dengan api_saveGoal).
       if (!d.id) {
-        const { error } = await sb.from('recurring').insert(row);
+        let { error } = await sb.from('recurring').insert(extRow);
+        if (isMissingExtCol(error)) {
+          ({ error } = await sb.from('recurring').insert(row));
+        }
         fail(error);
         return fetchRecurringOnly();
       }
       const base = (d.__base && typeof d.__base === 'object') ? d.__base : null;
       const mine = {
         id: d.id, tipe: row.tipe, kategori: row.kategori, nominal: row.nominal,
-        keterangan: row.keterangan, dayOfMonth: row.day_of_month, active: row.active
+        keterangan: row.keterangan, dayOfMonth: row.day_of_month,
+        frequency, isSubscription, anchorDate: anchorDate || '', active: row.active
       };
       const resolved = await resolveExpectedVersion('recurring', d.id, recurringVersionColumns, expectedVersion);
       if (resolved.expected === null) {
@@ -235,7 +280,10 @@
           op: 'api_saveRecurring', args: [Object.assign({}, d)]
         });
       }
-      const { data, error } = await sb.from('recurring').update(row).eq('id', d.id).eq('version', resolved.expected).select('id').maybeSingle();
+      let { data, error } = await sb.from('recurring').update(extRow).eq('id', d.id).eq('version', resolved.expected).select('id').maybeSingle();
+      if (isMissingExtCol(error)) {
+        ({ data, error } = await sb.from('recurring').update(row).eq('id', d.id).eq('version', resolved.expected).select('id').maybeSingle());
+      }
       fail(error);
       if (!data) {
         const current = await loadVersionedRow('recurring', d.id, recurringVersionColumns);

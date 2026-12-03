@@ -389,10 +389,104 @@
     };
   }
 
+  function parseOptionalRolloverCap(raw) {
+    if (raw === null || raw === undefined || raw === '') return null;
+    const val = Number(raw);
+    return (Number.isFinite(val) && val >= 0) ? val : null;
+  }
+
+  function computeBudgetRollovers(budgets, transactions, period, payrollDay, maxLookback) {
+    const activePeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(period || '')) ? String(period) : '';
+    const byCategoryKey = new Map();
+    if (!activePeriod) return { period: activePeriod, totalRollover: 0, byCategoryKey };
+
+    const lookback = Math.max(1, Math.min(12, Math.trunc(Number(maxLookback) || 6)));
+    const budgetIndex = new Map();
+    (budgets || []).forEach((b) => {
+      if (!b) return;
+      const p = String(b.bulan || '').slice(0, 7);
+      const k = normalizeCategoryKey(b.kategori);
+      if (!p || !k) return;
+      budgetIndex.set(p + '|' + k, b);
+    });
+
+    const actualCache = new Map();
+    const getPeriodActual = (targetPeriod, catKey) => {
+      let map = actualCache.get(targetPeriod);
+      if (!map) {
+        map = new Map();
+        (transactions || []).forEach((tx) => {
+          if (!tx || tx.tipe !== 'Pengeluaran' || isDebtCategory(tx.kategori)) return;
+          if (!isInPeriod(tx.tanggal, targetPeriod, payrollDay)) return;
+          const k = normalizeCategoryKey(tx.kategori);
+          if (!k) return;
+          map.set(k, (map.get(k) || 0) + (Number(tx.nominal) || 0));
+        });
+        actualCache.set(targetPeriod, map);
+      }
+      return map.get(catKey) || 0;
+    };
+
+    const currentBudgets = (budgets || []).filter((b) => b && String(b.bulan || '').slice(0, 7) === activePeriod);
+    let totalRollover = 0;
+
+    currentBudgets.forEach((b) => {
+      const key = normalizeCategoryKey(b.kategori);
+      if (!key) return;
+      const basePlan = Number(b.jumlah) || 0;
+      const rolloverEnabled = Boolean(b.rolloverEnabled ?? b.rollover_enabled);
+      const rolloverCap = parseOptionalRolloverCap(b.rolloverCap ?? b.rollover_cap);
+
+      if (!rolloverEnabled) {
+        byCategoryKey.set(key, {
+          categoryKey: key,
+          basePlan,
+          rolloverAmount: 0,
+          effectivePlan: basePlan,
+          rolloverEnabled: false,
+          rolloverCap
+        });
+        return;
+      }
+
+      const chain = [];
+      for (let offset = 1; offset <= lookback; offset += 1) {
+        const prevPeriod = shiftPeriod(activePeriod, -offset);
+        const prevBudget = budgetIndex.get(prevPeriod + '|' + key);
+        if (!prevBudget) break;
+        chain.unshift({ period: prevPeriod, budget: prevBudget });
+      }
+
+      let carry = 0;
+      chain.forEach(({ period: prevP, budget: prevB }) => {
+        const prevPlan = Number(prevB.jumlah) || 0;
+        const prevActual = getPeriodActual(prevP, key);
+        const prevCap = parseOptionalRolloverCap(prevB.rolloverCap ?? prevB.rollover_cap);
+        carry = Math.max(0, (prevPlan + carry) - prevActual);
+        if (prevCap !== null) carry = Math.min(carry, prevCap);
+      });
+
+      if (rolloverCap !== null) carry = Math.min(carry, rolloverCap);
+      carry = Math.round(carry);
+      totalRollover += carry;
+
+      byCategoryKey.set(key, {
+        categoryKey: key,
+        basePlan,
+        rolloverAmount: carry,
+        effectivePlan: basePlan + carry,
+        rolloverEnabled: true,
+        rolloverCap
+      });
+    });
+
+    return { period: activePeriod, totalRollover, byCategoryKey };
+  }
+
   const coreApi = {
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
-    summarizePeriod, monthlyTrend, periodInsights, goalProgress,
+    summarizePeriod, computeBudgetRollovers, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload
   };
   root.FinanceAnalysisCore = coreApi;

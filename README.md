@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.48** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.49** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.48-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.49-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -160,7 +160,8 @@ mykeuangan/
 │       ├── 20261201140000_restore_integrity.sql # Atomic restore replay and recurring markers
 │       ├── 20261202001000_theme_catalog.sql # Admin-managed theme availability
 │       ├── 20261202013613_wallet_delete_preserve_transfer_fees.sql
-│       └── 20261202015528_wallet_delete_choose_compatible_replacement.sql
+│       ├── 20261202015528_wallet_delete_choose_compatible_replacement.sql
+│       └── 20261203090000_sprint2_pnl_split_recurring_rollover.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -610,6 +611,13 @@ Saldo awal kedua dompet dijumlahkan. Biaya transfer di antara keduanya dicatat s
 
 Penghapusan memilih dompet pertama yang menghasilkan saldo awal gabungan nonnegatif. Saat dompet bawaan dihapus, transaksi lama yang masih memakai referensi kosong mengikuti dompet pengganti.
 
+#### Step 48 — Sprint 2 Schema Additions (Realized P/L, Split Category, Recurring Frequency, Budget Rollover)
+```sql
+-- Jalankan isi file: supabase/migrations/20261203090000_sprint2_pnl_split_recurring_rollover.sql
+```
+
+Menambahkan kolom opsional non-destruktif untuk pencatatan P/L terealisasi di `asset_value_history`, pengelompokan `split_group_id` di `transactions`, frekuensi & penanda langganan di `recurring`, serta `rollover_enabled` / `rollover_cap` di `budgets`.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -728,14 +736,14 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.48-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.49-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.48-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.48-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.48-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.49-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.49-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.49-release.aab
   ```
 - **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
@@ -773,6 +781,14 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 3 Desember 2026: Update v3.20.49 (Sprint 2 — Realized P/L Aset, Split Category + OCR, Jadwal Rutin Fleksibel & Budget Rollover)
+
+- **Realized P/L & Timeline Aset/Target (`web/finance-analysis-portfolio.js`, `web/supabase-core.js`, `web/ui-assets.js`, `src/aset.html`, `supabase/migrations/20261203090000_sprint2_pnl_split_recurring_rollover.sql`)**: Menambahkan perhitungan `computePortfolioPnlAndTimeline()` untuk memisahkan untung/rugi belum terealisasi & terealisasi (likuidasi aset), menampilkan ringkasan modal vs nilai pasar, dan menyajikan riwayat perubahan aset & progres target dalam satu timeline terpadu.
+- **Split Category + Itemized Receipt OCR (`src/form.html`, `web/ui-form.js`, `web/ui-feat-hooks.js`, `web/ui-feat-ai.js`, `web/finance-analysis-ai.js`, `web/supabase-records.js`)**: Mendukung pemecahan 1 transaksi pengeluaran ke beberapa kategori sekaligus (`split_group_id`) dan memperkaya prompt/parser struk Gemini agar mengekstrak `items[]` per kategori secara opsional untuk mengisi form split secara otomatis.
+- **Jadwal Rutin Fleksibel + Radar Langganan (`web/finance-analysis-backup.js`, `web/ui-recurring.js`, `web/ui-feat-recurring.js`, `web/supabase-planning.js`, `src/budgeting.html`)**: Memperluas `getDueRecurringBills()` ke frekuensi `weekly`, `biweekly`, `monthly`, dan `yearly` berbasis `anchorDate` (batch catat mingguan/2-mingguan memakai idempotency key per occurrence), menambahkan `computeSubscriptionRadar()`, serta menampilkan kartu Radar Langganan Aktif (beban per bulan & tahun).
+- **Budget Rollover & Sinking Funds (`web/finance-analysis-core.js`, `web/ui-budget.js`, `web/supabase-planning.js`)**: Menambahkan `computeBudgetRollovers()` (carry-over saldo budget sisa dari siklus sebelumnya + opsi `rolloverCap`), mempertahankannya di `api_copyBudget()`, serta menampilkannya lewat toggle di modal edit budget dan badge `+Rollover` pada kartu kategori.
+- [Audit 074](./anti-slop/audit-074-sprint2-pnl-split-recurring-rollover-2026-12-03.md).
 
 ### 3 Desember 2026: Update v3.20.48 (Rekonsiliasi Saldo Dompet, Input Suara & Perbaikan Audit Fitur)
 

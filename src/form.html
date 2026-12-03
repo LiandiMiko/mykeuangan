@@ -88,6 +88,24 @@
         </div>
         <p id="tr_nominal_error" role="alert" class="hide mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
       </div>
+      <!-- Sprint 2 (Fitur #4) — Split Category (multi-kategori dalam satu transaksi) -->
+      <div id="splitCategoryBox" class="mb-4 sm:mb-6 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+        <label for="tr_split_cat_enable" class="flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+          <input type="checkbox" id="tr_split_cat_enable" data-action="toggleSplitCategoryFields" data-action-on="change" class="w-4 h-4 rounded accent-brand shrink-0">
+          <span data-i18n="form.split_category">Pecah Kategori / Split Category (alokasikan 1 total ke beberapa kategori)</span>
+        </label>
+        <div id="tr_split_cat_fields" class="hide mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2.5">
+          <div id="tr_split_cat_rows" class="space-y-2"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button type="button" data-action="addSplitCategoryRow" class="min-h-10 px-3 py-1.5 rounded-xl bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+              <i class="ph-bold ph-plus text-xs" aria-hidden="true"></i>
+              <span data-i18n="form.split_cat_add">Tambah Baris Kategori</span>
+            </button>
+            <p id="tr_split_cat_remaining" aria-live="polite" class="text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums"></p>
+          </div>
+          <p id="tr_split_cat_error" role="alert" class="hide text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
+        </div>
+      </div>
       <!-- Sprint 1 UX (v3.20.34) Fase 4 — "Lanjutan" sebagai disclosure:
         catatan/tag, Split Bill, dan kalkulator tersembunyi sampai
         dibutuhkan; chip nominal cepat (+25rb dst.) tetap terlihat di

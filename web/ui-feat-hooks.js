@@ -139,6 +139,89 @@
           await executeSplitBillSubmit(f);
           return;
         }
+        const splitCatChk = document.getElementById('tr_split_cat_enable');
+        if (!rowId && splitCatChk && splitCatChk.checked && typeof root.readSplitCategoryRows === 'function') {
+          e.preventDefault();
+          if (typeof root.clearFormErrors === 'function') root.clearFormErrors();
+          const setErr = typeof root.setFormFieldError === 'function' ? root.setFormFieldError : null;
+          const errBox = document.getElementById('tr_split_cat_error');
+          const setCatErr = (msg) => {
+            if (errBox) { errBox.textContent = msg || ''; errBox.classList.toggle('hide', !msg); }
+          };
+          setCatErr('');
+          const f = readSplitBillForm();
+          const splitData = root.readSplitCategoryRows();
+          if (!f.tanggal || !/^\d{4}-\d{2}-\d{2}/.test(f.tanggal)) {
+            if (setErr) setErr('tr_tanggal', 'tr_tanggal_error', 'Isi tanggal dengan format YYYY-MM-DD.');
+            document.getElementById('tr_tanggal')?.focus();
+            return;
+          }
+          if (!splitData.totalNominal || splitData.totalNominal <= 0) {
+            if (setErr) setErr('tr_nominal', 'tr_nominal_error', 'Masukkan nominal total lebih dari 0.');
+            document.getElementById('tr_nominal')?.focus();
+            return;
+          }
+          if (splitData.rows.length < 2 || splitData.rows.some((r) => !r.kategori || !r.nominal || r.nominal <= 0)) {
+            setCatErr('Isi minimal 2 baris kategori dengan nominal di atas Rp 0.');
+            return;
+          }
+          if (Math.round(splitData.allocatedTotal) !== Math.round(splitData.totalNominal)) {
+            setCatErr('Total pembagian kategori harus sama persis dengan nominal transaksi.');
+            return;
+          }
+          const splitGroupId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+            ? crypto.randomUUID()
+            : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+              const r = (Math.random() * 16) | 0;
+              return (c === 'x' ? r : ((r & 0x3) | 0x8)).toString(16);
+            });
+          const submitBtn = document.getElementById('btnSubmitTrans');
+          const savedNodes = submitBtn ? Array.from(submitBtn.childNodes) : [];
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.setAttribute('aria-busy', 'true');
+            submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+            renderHtml(submitBtn, '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true"></span><span>Menyimpan...</span>');
+          }
+          try {
+            const addedTransactions = [];
+            for (const row of splitData.rows) {
+              const ket = [f.note, row.note].filter(Boolean).join(' · ') || 'Split Kategori';
+              const res = await callServer('api_addTransaction', {
+                tanggal: f.tanggal, tipe, kategori: row.kategori, nominal: row.nominal,
+                keterangan: ket, walletId: f.walletId, splitGroupId
+              });
+              if (res && res.transaction) addedTransactions.push(Object.assign({}, res.transaction, { splitGroupId }));
+            }
+            const merged = { addedTransactions };
+            const txMonth = cycleOfDate(f.tanggal);
+            if (txMonth !== DB.currentPeriod) {
+              await callServer('api_savePeriod', txMonth);
+              merged.currentPeriod = txMonth;
+              if (root.fpMonth) { try { root.fpMonth.setDate(txMonth, false); } catch (_) { /* ignore */ } }
+            }
+            await refreshFromServer(merged);
+            Swal.fire({
+              icon: 'success',
+              title: 'Split Kategori Tersimpan!',
+              text: `${splitData.rows.length} kategori (${formatRupiah(splitData.totalNominal).replace(',00', '')}) dicatat.`,
+              timer: 1600,
+              showConfirmButton: false,
+              customClass: { popup: getSwalClass() }
+            });
+            switchView('dashboard');
+          } catch (err) {
+            if (typeof showActionError === 'function') showActionError(err);
+          } finally {
+            if (submitBtn) {
+              submitBtn.disabled = false;
+              submitBtn.removeAttribute('aria-busy');
+              submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+              submitBtn.replaceChildren(...savedNodes);
+            }
+          }
+          return;
+        }
         return root._origSubmitTransaction(e);
       };
     }

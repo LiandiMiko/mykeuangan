@@ -231,7 +231,76 @@
       </div>`;
   }
 
+  function formatSignedPnl(val) {
+    const n = Math.round(Number(val) || 0);
+    const sign = n > 0 ? '+' : (n < 0 ? '-' : '');
+    return sign + formatRupiah(Math.abs(n)).replace(',00', '');
+  }
+
+  function pnlToneClass(val) {
+    const n = Number(val) || 0;
+    if (n > 0) return 'text-emerald-700 dark:text-emerald-400';
+    if (n < 0) return 'text-rose-600 dark:text-rose-400';
+    return 'text-slate-600 dark:text-slate-300';
+  }
+
+  function renderAssetPnlAndTimeline() {
+    if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.computePortfolioPnlAndTimeline !== 'function') return;
+    const summaryEl = document.getElementById('assetPnlSummary');
+    const detailsEl = document.getElementById('assetGoalTimelineDetails');
+    const listEl = document.getElementById('assetGoalTimelineList');
+    const stats = FinanceAnalysis.computePortfolioPnlAndTimeline(DB.assets, DB.assetHistory, DB.goalHistory);
+
+    if (summaryEl) {
+      if ((DB.assets || []).length === 0 && !(DB.assetHistory || []).length) {
+        summaryEl.classList.add('hide');
+        summaryEl.textContent = '';
+      } else {
+        summaryEl.classList.remove('hide');
+        renderHtml(summaryEl, `
+          <span class="flex items-center gap-1.5">
+            <span class="font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(typeof t === 'function' ? t('aset.unrealized_pnl') : 'Unrealized P/L')}:</span>
+            <strong class="tabular-nums ${pnlToneClass(stats.totalUnrealizedPnl)}">${escapeHtmlJS(formatSignedPnl(stats.totalUnrealizedPnl))}</strong>
+          </span>
+          <span class="flex items-center gap-1.5">
+            <span class="font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(typeof t === 'function' ? t('aset.realized_pnl') : 'Realized P/L')}:</span>
+            <strong class="tabular-nums ${pnlToneClass(stats.totalRealizedPnl)}">${escapeHtmlJS(formatSignedPnl(stats.totalRealizedPnl))}</strong>
+          </span>
+        `);
+      }
+    }
+
+    if (detailsEl && listEl) {
+      if (!stats.timeline.length) {
+        detailsEl.classList.add('hide');
+        listEl.textContent = '';
+      } else {
+        detailsEl.classList.remove('hide');
+        const sourceLabels = {
+          purchase: 'Beli Aset', top_up: 'Top-up', liquidate: 'Cairkan',
+          price_refresh: 'Update Harga', manual: 'Manual', goal: 'Target'
+        };
+        renderHtml(listEl, stats.timeline.map((item) => {
+          const kindLabel = item.kind === 'goal' ? 'Target' : (sourceLabels[item.source] || item.source);
+          const dateLabel = item.createdAt ? String(item.createdAt).slice(0, 10) : '-';
+          const pnlBadge = item.realizedPnl !== null
+            ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-bold tabular-nums ${pnlToneClass(item.realizedPnl)}">P/L ${escapeHtmlJS(formatSignedPnl(item.realizedPnl))}</span>`
+            : '';
+          return `
+            <div class="px-4 sm:px-5 py-3 flex items-center justify-between gap-2 text-xs">
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-slate-800 dark:text-white truncate" title="${escapeAttrJS(item.name)}">${escapeHtmlJS(item.name)} <span class="font-semibold text-slate-500 dark:text-slate-400">· ${escapeHtmlJS(kindLabel)}</span>${pnlBadge}</p>
+                <p class="text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">${escapeHtmlJS(dateLabel)} · ${escapeHtmlJS(formatRupiah(item.oldValue).replace(',00', ''))} -> ${escapeHtmlJS(formatRupiah(item.newValue).replace(',00', ''))}</p>
+              </div>
+              <span class="font-black tabular-nums shrink-0 ${pnlToneClass(item.deltaValue)}">${escapeHtmlJS(formatSignedPnl(item.deltaValue))}</span>
+            </div>`;
+        }).join(''));
+      }
+    }
+  }
+
   function renderAssets() {
+    renderAssetPnlAndTimeline();
     const container = document.getElementById('list-manual-assets');
     if (!container) return;
     if (!DB.assets || DB.assets.length === 0) {

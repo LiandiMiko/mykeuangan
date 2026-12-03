@@ -234,6 +234,47 @@
     return out;
   }
 
+  async function fetchAllOptionalCols(table, extendedCols, baseCols, orderCols) {
+    try {
+      return await fetchAll(table, extendedCols, orderCols);
+    } catch (err) {
+      if (err && /column|does not exist|schema cache|PGRST/i.test(String(err.message || err))) {
+        return fetchAll(table, baseCols, orderCols);
+      }
+      throw err;
+    }
+  }
+
+  const budgetFromRow = (b) => ({
+    id: b.id,
+    kategori: b.kategori,
+    bulan: b.bulan,
+    jumlah: num(b.jumlah),
+    rolloverEnabled: Boolean(b.rollover_enabled),
+    rolloverCap: (b.rollover_cap !== null && b.rollover_cap !== undefined && b.rollover_cap !== '') ? num(b.rollover_cap) : null,
+    version: num(b.version) || 1
+  });
+
+  const normalizeRecurringFreq = (f) => {
+    const v = String(f || 'monthly').toLowerCase();
+    return (v === 'weekly' || v === 'biweekly' || v === 'yearly') ? v : 'monthly';
+  };
+
+  const recurringFromRow = (r) => ({
+    id: r.id,
+    tipe: r.tipe,
+    kategori: r.kategori,
+    nominal: num(r.nominal),
+    keterangan: r.keterangan || '',
+    dayOfMonth: r.day_of_month,
+    frequency: normalizeRecurringFreq(r.frequency),
+    isSubscription: Boolean(r.is_subscription),
+    anchorDate: r.anchor_date ? String(r.anchor_date).slice(0, 10) : '',
+    lastRun: r.last_run || '',
+    active: String(r.active),
+    version: num(r.version) || 1
+  });
+
   async function getSettings() {
     const rows = await fetchAll('settings', 'key,value', ['key']);
     const out = {};
@@ -302,12 +343,16 @@
     // jalur impor/restore, dan retry yang sama tidak duplikat.
     const stableId = String(d.legacyId || d.legacy_id || d.id || '').trim();
     if (stableId) row.legacy_id = stableId;
+    if (d.splitGroupId && /^[0-9a-f-]{36}$/i.test(String(d.splitGroupId))) {
+      row.split_group_id = String(d.splitGroupId);
+    }
     return row;
   };
 
   const trxFromRow = (row) => ({
     id: row.id,
     ...(row.legacy_id ? { legacyId: row.legacy_id } : {}),
+    ...(row.split_group_id ? { splitGroupId: row.split_group_id } : {}),
     tanggal: row.tanggal,
     tipe: row.tipe,
     kategori: row.kategori,
@@ -343,8 +388,13 @@
   };
 
   const fetchBudgetsOnly = async () => {
-    const budgets = await fetchAll('budgets', 'id,kategori,bulan,jumlah,version', ['bulan', 'kategori']);
-    return { budgets: budgets.map((b) => ({ id: b.id, kategori: b.kategori, bulan: b.bulan, jumlah: num(b.jumlah), version: num(b.version) || 1 })) };
+    const budgets = await fetchAllOptionalCols(
+      'budgets',
+      'id,kategori,bulan,jumlah,rollover_enabled,rollover_cap,version',
+      'id,kategori,bulan,jumlah,version',
+      ['bulan', 'kategori']
+    );
+    return { budgets: budgets.map(budgetFromRow) };
   };
 
   const fetchWalletsOnly = async () => {
@@ -368,27 +418,51 @@
     };
   };
 
+  async function fetchAssetHistorySafe() {
+    try {
+      const res = await sb.from('asset_value_history')
+        .select('id,asset_id,asset_name,source,old_quantity,new_quantity,old_buy_price,new_buy_price,old_value,new_value,wallet_id,created_at,realized_pnl,cost_basis,proceeds')
+        .order('created_at', { ascending: false }).limit(100);
+      if (res && !res.error && Array.isArray(res.data)) return res.data;
+      const fallback = await sb.from('asset_value_history')
+        .select('id,asset_id,asset_name,source,old_quantity,new_quantity,old_buy_price,new_buy_price,old_value,new_value,wallet_id,created_at')
+        .order('created_at', { ascending: false }).limit(100);
+      return (fallback && !fallback.error && Array.isArray(fallback.data)) ? fallback.data : [];
+    } catch (_) { return []; }
+  }
+
+  async function fetchGoalHistorySafe() {
+    try {
+      const res = await sb.from('financial_goal_history')
+        .select('id,goal_id,goal_name,source,old_target_amount,new_target_amount,old_current_amount,new_current_amount,created_at')
+        .order('created_at', { ascending: false }).limit(100);
+      return (res && !res.error && Array.isArray(res.data)) ? res.data : [];
+    } catch (_) { return []; }
+  }
+
   const fetchAssetsOnly = async () => {
-    const assets = await fetchAll('assets', 'id,name,type,symbol,quantity,buy_price,value,version', ['name', 'id']);
+    const [assets, assetHistory] = await Promise.all([
+      fetchAll('assets', 'id,name,type,symbol,quantity,buy_price,value,version', ['name', 'id']),
+      fetchAssetHistorySafe()
+    ]);
     return {
       assets: assets.map((a) => ({
         id: a.id, name: a.name, type: a.type, symbol: a.symbol,
         quantity: num(a.quantity), buyPrice: num(a.buy_price), value: num(a.value),
         version: num(a.version) || 1
-      }))
+      })),
+      assetHistory
     };
   };
 
   const fetchRecurringOnly = async () => {
-    const recurring = await fetchAll('recurring', 'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version', ['id']);
-    return {
-      recurring: recurring.map((r) => ({
-        id: r.id, tipe: r.tipe, kategori: r.kategori, nominal: num(r.nominal),
-        keterangan: r.keterangan || '', dayOfMonth: r.day_of_month,
-        lastRun: r.last_run || '', active: String(r.active),
-        version: num(r.version) || 1
-      }))
-    };
+    const recurring = await fetchAllOptionalCols(
+      'recurring',
+      'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version',
+      'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version',
+      ['id']
+    );
+    return { recurring: recurring.map(recurringFromRow) };
   };
 
   const goalFromRow = (goal) => ({
@@ -401,7 +475,7 @@
   });
 
   function formatInitialDataPayload(raw, includeTransactions, payrollDay) {
-    const { trx, cats, ents, assets, budgets, recurring, settings, snapData, wallets, transfers, goalRows } = raw;
+    const { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData, wallets, transfers, goalRows, goalHistory } = raw;
     return {
       ...(includeTransactions ? { transactions: trx.map(trxFromRow) } : {}),
       wallets: wallets.map((w) => ({ id: w.id, name: w.name, kind: w.kind, openingBalance: num(w.opening_balance), sort: w.sort, version: num(w.version) || 1 })),
@@ -423,18 +497,15 @@
         quantity: num(a.quantity), buyPrice: num(a.buy_price), value: num(a.value),
         version: num(a.version) || 1
       })),
-      budgets: budgets.map((b) => ({ id: b.id, kategori: b.kategori, bulan: b.bulan, jumlah: num(b.jumlah), version: num(b.version) || 1 })),
+      budgets: budgets.map(budgetFromRow),
       goals: goalRows.map(goalFromRow),
+      assetHistory: Array.isArray(assetHistory) ? assetHistory : [],
+      goalHistory: Array.isArray(goalHistory) ? goalHistory : [],
       snapshots: snapData.map((s) => ({
         tanggal: s.tanggal, total: num(s.total_value), crypto: num(s.crypto_value),
         cash: num(s.cash_value), other: num(s.other_value)
       })),
-      recurring: recurring.map((r) => ({
-        id: r.id, tipe: r.tipe, kategori: r.kategori, nominal: num(r.nominal),
-        keterangan: r.keterangan || '', dayOfMonth: r.day_of_month,
-        lastRun: r.last_run || '', active: String(r.active),
-        version: num(r.version) || 1
-      })),
+      recurring: recurring.map(recurringFromRow),
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
@@ -448,18 +519,20 @@
     const includeTransactions = !options || options.includeTransactions !== false;
     const cutoff = new Date();
     cutoff.setDate(cutoff.getDate() - 30);
-    const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows] = await Promise.all([
+    const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory] = await Promise.all([
       includeTransactions ? fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
       fetchAll('categories', 'tipe,name', ['tipe', 'name']),
       fetchAll('entities', 'grp,name', ['grp', 'name']),
       fetchAll('assets', 'id,name,type,symbol,quantity,buy_price,value,version', ['name', 'id']),
-      fetchAll('budgets', 'id,kategori,bulan,jumlah,version', ['bulan', 'kategori']),
-      fetchAll('recurring', 'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version', ['id']),
+      fetchAllOptionalCols('budgets', 'id,kategori,bulan,jumlah,rollover_enabled,rollover_cap,version', 'id,kategori,bulan,jumlah,version', ['bulan', 'kategori']),
+      fetchAllOptionalCols('recurring', 'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version', 'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version', ['id']),
       getSettings(),
       sb.from('portfolio_snapshots').select('tanggal,total_value,crypto_value,cash_value,other_value').gte('tanggal', ymd(cutoff)).order('tanggal', { ascending: true }),
       fetchAll('wallets', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']),
       fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id']),
-      fetchAll('financial_goals', 'id,name,target_amount,current_amount,target_date,created_at,version', ['created_at', 'id'])
+      fetchAll('financial_goals', 'id,name,target_amount,current_amount,target_date,created_at,version', ['created_at', 'id']),
+      fetchAssetHistorySafe(),
+      fetchGoalHistorySafe()
     ]);
     fail(snapRes.error);
 
@@ -475,7 +548,7 @@
 
     const payrollDay = Number(settings.payrollDay) || 1;
     return formatInitialDataPayload(
-      { trx, cats, ents, assets, budgets, recurring, settings, snapData: snapRes.data, wallets, transfers, goalRows },
+      { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData: snapRes.data, wallets, transfers, goalRows, goalHistory },
       includeTransactions,
       payrollDay
     );

@@ -366,11 +366,92 @@
     };
   }
 
+  function computePortfolioPnlAndTimeline(assets, assetHistory, goalHistory) {
+    const assetList = Array.isArray(assets) ? assets : [];
+    const aHist = Array.isArray(assetHistory) ? assetHistory : [];
+    const gHist = Array.isArray(goalHistory) ? goalHistory : [];
+
+    let totalUnrealizedPnl = 0;
+    let totalCostBasis = 0;
+    let totalMarketValue = 0;
+    assetList.forEach((a) => {
+      const val = Number(a && a.value) || 0;
+      const qty = Number(a && a.quantity) || 0;
+      const buy = Number(a && a.buyPrice) || 0;
+      totalMarketValue += val;
+      if (qty > 0 && buy > 0) {
+        const basis = qty * buy;
+        totalCostBasis += basis;
+        totalUnrealizedPnl += (val - basis);
+      }
+    });
+
+    let totalRealizedPnl = 0;
+    const timeline = [];
+    aHist.forEach((h) => {
+      if (!h) return;
+      const source = String(h.source || 'manual');
+      const oldQty = Number(h.oldQuantity ?? h.old_quantity) || 0;
+      const newQty = Number(h.newQuantity ?? h.new_quantity) || 0;
+      const oldBuy = Number(h.oldBuyPrice ?? h.old_buy_price) || 0;
+      const oldVal = Number(h.oldValue ?? h.old_value) || 0;
+      const newVal = Number(h.newValue ?? h.new_value) || 0;
+      let realized = h.realizedPnl ?? h.realized_pnl;
+      realized = (realized !== undefined && realized !== null && Number.isFinite(Number(realized))) ? Number(realized) : null;
+      if (source === 'liquidate') {
+        if (realized === null) {
+          const soldQty = Math.max(0, oldQty - newQty);
+          const proceeds = Math.max(0, oldVal - newVal);
+          const costBasis = soldQty > 0 && oldBuy > 0 ? soldQty * oldBuy : 0;
+          if (costBasis > 0) realized = proceeds - costBasis;
+        }
+        if (realized !== null && Number.isFinite(realized)) totalRealizedPnl += realized;
+      }
+      timeline.push({
+        kind: 'asset',
+        id: String(h.id || ''),
+        name: String(h.assetName ?? h.asset_name ?? 'Aset'),
+        source,
+        deltaValue: Math.round(newVal - oldVal),
+        oldValue: Math.round(oldVal),
+        newValue: Math.round(newVal),
+        realizedPnl: realized !== null && Number.isFinite(realized) ? Math.round(realized) : null,
+        createdAt: String(h.createdAt ?? h.created_at ?? '')
+      });
+    });
+
+    gHist.forEach((g) => {
+      if (!g) return;
+      const oldCur = Number(g.oldCurrentAmount ?? g.old_current_amount) || 0;
+      const newCur = Number(g.newCurrentAmount ?? g.new_current_amount) || 0;
+      timeline.push({
+        kind: 'goal',
+        id: String(g.id || ''),
+        name: String(g.goalName ?? g.goal_name ?? 'Target'),
+        source: String(g.source || 'goal'),
+        deltaValue: Math.round(newCur - oldCur),
+        oldValue: Math.round(oldCur),
+        newValue: Math.round(newCur),
+        realizedPnl: null,
+        createdAt: String(g.createdAt ?? g.created_at ?? '')
+      });
+    });
+
+    timeline.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return {
+      totalMarketValue: Math.round(totalMarketValue),
+      totalCostBasis: Math.round(totalCostBasis),
+      totalUnrealizedPnl: Math.round(totalUnrealizedPnl),
+      totalRealizedPnl: Math.round(totalRealizedPnl),
+      timeline: timeline.slice(0, 30)
+    };
+  }
+
   const portfolioApi = {
     computeFinancialHealthRatios, recommendCategoryBudgets,
     computeAssetAllocation, detectSpendingAnomalies,
     computeNetWorthSeries, compileOnePageFinancialStatement,
-    computeCashflowRunway
+    computeCashflowRunway, computePortfolioPnlAndTimeline
   };
   root.FinanceAnalysisPortfolio = portfolioApi;
   if (typeof module !== 'undefined' && module.exports) module.exports = portfolioApi;

@@ -101,6 +101,7 @@
     const wl = document.getElementById('tr_wallet_label');
     if (wl) wl.innerText = next === 'Pemasukan' ? t('form.wallet_in') : t('form.wallet_out');
     updateTypeSegmented(next);
+    refreshSplitCategorySelectOptions();
     renderCategoryChips();
   }
 
@@ -121,6 +122,11 @@
         el.addEventListener('input', () => setFormFieldError(inpId, errId, ''));
       }
     });
+    const splitNomTrigger = document.getElementById('tr_nominal');
+    if (splitNomTrigger && splitNomTrigger.dataset.splitBound !== '1') {
+      splitNomTrigger.dataset.splitBound = '1';
+      splitNomTrigger.addEventListener('input', updateSplitCategoryRemaining);
+    }
     // Sprint 1 UX (v3.20.34) Fase 4 — validasi nominal saat blur:
     // angka 0 / tidak valid langsung diberi pesan, bukan baru saat
     // tombol Simpan ditekan.
@@ -203,6 +209,15 @@
     if (root.fpTanggal) root.fpTanggal.setDate('today');
     updateTypeSegmented(tipe);
     renderCategoryChips();
+    const splitCatChk = document.getElementById('tr_split_cat_enable');
+    const splitCatFields = document.getElementById('tr_split_cat_fields');
+    const splitCatRows = document.getElementById('tr_split_cat_rows');
+    const splitCatBox = document.getElementById('splitCategoryBox');
+    if (splitCatChk) splitCatChk.checked = false;
+    if (splitCatFields) splitCatFields.classList.add('hide');
+    if (splitCatRows) splitCatRows.textContent = '';
+    if (splitCatBox) splitCatBox.classList.remove('hide');
+    updateSplitCategoryRemaining();
     // Fase 4: autofocus nominal — pengguna langsung mengetik angka
     // (target 5 → 3 ketukan + mengetik).
     setTimeout(() => {
@@ -472,10 +487,160 @@
     selectEl.value = raw;
   }
 
+  function getSplitCategoryOptions() {
+    const tipe = (document.getElementById('tr_tipe') || {}).value || 'Pengeluaran';
+    const raw = tipe === 'Pemasukan'
+      ? (DB && DB.categories && DB.categories.pemasukan)
+      : (DB && DB.categories && DB.categories.pengeluaran);
+    return Array.isArray(raw) && raw.length ? raw : ['Lainnya'];
+  }
+
+  function updateSplitCategoryRemaining() {
+    const remEl = document.getElementById('tr_split_cat_remaining');
+    const errEl = document.getElementById('tr_split_cat_error');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hide'); }
+    if (!remEl) return;
+    const total = parseFormattedNominal((document.getElementById('tr_nominal') || {}).value) || 0;
+    const rowsEl = document.getElementById('tr_split_cat_rows');
+    let allocated = 0;
+    if (rowsEl) {
+      rowsEl.querySelectorAll('.mk-split-cat-nominal').forEach((inp) => {
+        const v = parseFormattedNominal(inp.value);
+        if (Number.isFinite(v) && v > 0) allocated += v;
+      });
+    }
+    const diff = Math.round(total - allocated);
+    if (total <= 0) {
+      remEl.textContent = `Total teralokasi: ${formatRupiah(allocated).replace(',00', '')}`;
+      remEl.className = 'text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums';
+    } else if (diff === 0) {
+      remEl.textContent = 'Teralokasi lengkap 100%';
+      remEl.className = 'text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums';
+    } else if (diff > 0) {
+      remEl.textContent = `Sisa belum teralokasi: ${formatRupiah(diff).replace(',00', '')}`;
+      remEl.className = 'text-xs font-bold text-amber-700 dark:text-amber-300 tabular-nums';
+    } else {
+      remEl.textContent = `Melebihi total: ${formatRupiah(Math.abs(diff)).replace(',00', '')}`;
+      remEl.className = 'text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums';
+    }
+  }
+
+  function refreshSplitCategorySelectOptions() {
+    const rowsEl = document.getElementById('tr_split_cat_rows');
+    if (!rowsEl) return;
+    const opts = getSplitCategoryOptions();
+    rowsEl.querySelectorAll('.mk-split-cat-select').forEach((sel) => {
+      const prev = sel.value;
+      renderSelectOptions(sel, opts, null, opts.includes(prev) ? prev : opts[0]);
+    });
+  }
+
+  function addSplitCategoryRow(preset) {
+    const rowsEl = document.getElementById('tr_split_cat_rows');
+    if (!rowsEl) return null;
+    const opts = getSplitCategoryOptions();
+    const row = document.createElement('div');
+    row.className = 'mk-split-cat-row grid grid-cols-1 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-center';
+
+    const sel = document.createElement('select');
+    sel.className = 'mk-split-cat-select w-full min-h-10 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand';
+    sel.setAttribute('aria-label', 'Kategori baris split');
+    renderSelectOptions(sel, opts, null, opts[0]);
+    if (preset && preset.kategori) selectCategorySafely(sel, preset.kategori);
+
+    const nomInp = document.createElement('input');
+    nomInp.type = 'text';
+    nomInp.inputMode = 'numeric';
+    nomInp.autocomplete = 'off';
+    nomInp.placeholder = 'Nominal (Rp)';
+    nomInp.setAttribute('aria-label', 'Nominal baris split');
+    nomInp.className = 'mk-split-cat-nominal w-full min-h-10 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand tabular-nums';
+    if (preset && Number(preset.nominal) > 0) nomInp.value = formatNominalInputValue(Math.round(Number(preset.nominal)));
+    if (!nomInp.id) nomInp.id = 'mk_sc_nom_' + Math.random().toString(36).slice(2, 8);
+
+    const noteInp = document.createElement('input');
+    noteInp.type = 'text';
+    noteInp.placeholder = 'Catatan item (opsional)';
+    noteInp.setAttribute('aria-label', 'Catatan item split');
+    noteInp.className = 'mk-split-cat-note w-full min-h-10 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand';
+    if (preset && (preset.keterangan || preset.note)) noteInp.value = String(preset.keterangan || preset.note);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.setAttribute('aria-label', 'Hapus baris kategori');
+    delBtn.className = 'w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors shrink-0';
+    renderHtml(delBtn, '<i class="ph ph-trash text-sm" aria-hidden="true"></i>');
+    delBtn.addEventListener('click', () => {
+      row.remove();
+      updateSplitCategoryRemaining();
+    });
+
+    row.appendChild(sel);
+    row.appendChild(nomInp);
+    row.appendChild(noteInp);
+    row.appendChild(delBtn);
+    rowsEl.appendChild(row);
+    nomInp.addEventListener('input', updateSplitCategoryRemaining);
+    if (typeof bindNominalInputs === 'function') bindNominalInputs([nomInp.id]);
+    updateSplitCategoryRemaining();
+    return row;
+  }
+
+  function toggleSplitCategoryFields() {
+    const chk = document.getElementById('tr_split_cat_enable');
+    const fields = document.getElementById('tr_split_cat_fields');
+    const rowsEl = document.getElementById('tr_split_cat_rows');
+    const enabled = Boolean(chk && chk.checked);
+    if (fields) fields.classList.toggle('hide', !enabled);
+    if (enabled) {
+      const sbChk = document.getElementById('tr_split_enable');
+      if (sbChk && sbChk.checked) {
+        sbChk.checked = false;
+        document.getElementById('tr_split_fields')?.classList.add('hide');
+      }
+      if (rowsEl && rowsEl.querySelectorAll('.mk-split-cat-row').length < 2) {
+        while (rowsEl.querySelectorAll('.mk-split-cat-row').length < 2) addSplitCategoryRow();
+      }
+      updateSplitCategoryRemaining();
+    }
+  }
+
+  function applySplitCategoryItems(items) {
+    const chk = document.getElementById('tr_split_cat_enable');
+    const fields = document.getElementById('tr_split_cat_fields');
+    const rowsEl = document.getElementById('tr_split_cat_rows');
+    if (!chk || !rowsEl || !Array.isArray(items) || items.length < 2) return false;
+    rowsEl.textContent = '';
+    chk.checked = true;
+    if (fields) fields.classList.remove('hide');
+    const sbChk = document.getElementById('tr_split_enable');
+    if (sbChk) sbChk.checked = false;
+    document.getElementById('tr_split_fields')?.classList.add('hide');
+    items.forEach((it) => addSplitCategoryRow(it));
+    updateSplitCategoryRemaining();
+    return true;
+  }
+
+  function readSplitCategoryRows() {
+    const rowsEl = document.getElementById('tr_split_cat_rows');
+    const totalNominal = parseFormattedNominal((document.getElementById('tr_nominal') || {}).value) || 0;
+    const rows = rowsEl
+      ? Array.from(rowsEl.querySelectorAll('.mk-split-cat-row')).map((r) => ({
+        kategori: String((r.querySelector('.mk-split-cat-select') || {}).value || '').trim(),
+        nominal: Math.round(parseFormattedNominal((r.querySelector('.mk-split-cat-nominal') || {}).value) || 0),
+        note: String((r.querySelector('.mk-split-cat-note') || {}).value || '').trim()
+      }))
+      : [];
+    const allocatedTotal = rows.reduce((sum, r) => sum + (Number.isFinite(r.nominal) && r.nominal > 0 ? r.nominal : 0), 0);
+    return { totalNominal, allocatedTotal, rows };
+  }
+
   function editTransaction(id) {
     const tx = DB.transactions.find((x) => String(x.id) === String(id));
     if (!tx) return;
     openForm(tx.tipe);
+    const splitCatBox = document.getElementById('splitCategoryBox');
+    if (splitCatBox) splitCatBox.classList.add('hide');
     document.getElementById('formTitle').innerText = t('form.title_edit');
     document.getElementById('tr_action').value = 'Edit';
     document.getElementById('tr_row').value = tx.id;
@@ -614,6 +779,6 @@
   Object.assign(root, {
     openForm, setFormType, pickFormCategory, renderCategoryChips, setFormFieldError, clearFormErrors, addQuickNominalAmount, resetQuickNominalAmount,
     promptAddCategory, syncFormCategorySelect, openManageCategoriesModal, renameCategoryUI,
-    deleteCategoryUI, submitTransaction, editTransaction, deleteTransaction
+    deleteCategoryUI, toggleSplitCategoryFields, addSplitCategoryRow, updateSplitCategoryRemaining, readSplitCategoryRows, applySplitCategoryItems, submitTransaction, editTransaction, deleteTransaction
   });
 })(typeof window !== 'undefined' ? window : globalThis);
