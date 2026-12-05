@@ -188,6 +188,11 @@
       try { localStorage.removeItem(key); } catch (_) { /* ignore */ }
     }
   };
+  const authOptions = { storage: pinAwareStorage };
+  if (window.isNativeApp?.()) {
+    authOptions.flowType = 'pkce';
+    authOptions.detectSessionInUrl = false;
+  }
   // The SDK may refresh/switch its session between handler dispatch and fetch.
   // During queue replay every data request must carry the original owner's JWT.
   function guardedQueueFetch(input, init) {
@@ -211,7 +216,7 @@
     }
     return window.fetch(input, init);
   }
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { storage: pinAwareStorage }, global: { fetch: guardedQueueFetch } });
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: authOptions, global: { fetch: guardedQueueFetch } });
 
   const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code, status: error.status }); };
   const num = (v) => Number(v) || 0;

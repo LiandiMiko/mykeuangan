@@ -7,13 +7,11 @@
 
   const NATIVE_AUTH_REDIRECT_URL = 'com.mykeuguech.app://auth-callback';
   const HOSTED_WEB_ORIGIN = 'https://liandimiko.github.io/mykeuangan';
-  // Wave 3.1 / S2 — OAuth state: single-use, stored in sessionStorage
-  // before the browser opens, validated (constant-time) on callback.
-  // A callback without a matching state is rejected before any token
-  // exchange happens. Raw access_token/refresh_token URLs are NEVER
-  // accepted (code + PKCE exchange only).
-  const OAUTH_STATE_KEY = 'mk_oauth_state_v1';
-  const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
+  // The SDK binds the authorization code to its local PKCE verifier.
+  // This timestamp limits how long the app accepts a pending browser return.
+  const PENDING_LOGIN_KEY = 'mk_native_google_login_started';
+  const LOGIN_TTL_MS = 10 * 60 * 1000;
+  let openingLogin = false;
   const LEGAL_RELATIVE_PAGES = new Set(['privacy.html', 'terms.html', 'delete-account.html']);
   let lastBackPressedAt = 0;
   let lastHandledOAuthUrl = '';
@@ -252,87 +250,37 @@
     };
   }
 
-  function base64UrlEncodeBytes(bytes) {
-    let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-
-  function generateOAuthState() {
-    const bytes = new Uint8Array(32);
-    const nonceBytes = new Uint8Array(32);
-    root.crypto.getRandomValues(bytes);
-    root.crypto.getRandomValues(nonceBytes);
-    return { state: base64UrlEncodeBytes(bytes), nonce: base64UrlEncodeBytes(nonceBytes) };
-  }
-
-  function storeOAuthState() {
-    const pair = generateOAuthState();
-    try {
-      sessionStorage.setItem(OAUTH_STATE_KEY, JSON.stringify({
-        state: pair.state, nonce: pair.nonce, createdAt: Date.now()
-      }));
-    } catch (_) { /* storage unavailable: caller still must not proceed without state */ }
-    return pair;
-  }
-
-  // Constant-time string comparison (lengths leak, contents do not).
-  function timingSafeEqual(a, b) {
-    const x = String(a || '');
-    const y = String(b || '');
-    if (x.length !== y.length) return false;
-    let diff = 0;
-    for (let i = 0; i < x.length; i++) diff |= x.charCodeAt(i) ^ y.charCodeAt(i);
-    return diff === 0;
-  }
-
-  // Single-use: reads the stored state, deletes it immediately, then
-  // validates presence, freshness and equality. Returns
-  // { ok: true, nonce } or { ok: false, error }.
-  function consumeOAuthState(returnedState) {
-    let stored = null;
-    try {
-      const raw = sessionStorage.getItem(OAUTH_STATE_KEY);
-      stored = raw ? JSON.parse(raw) : null;
-    } catch (_) { stored = null; }
-    try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) { /* ignore */ }
-    if (!stored || typeof stored.state !== 'string') return { ok: false, error: 'missing_state' };
-    if (Date.now() - Number(stored.createdAt || 0) > OAUTH_STATE_TTL_MS) return { ok: false, error: 'expired_state' };
-    if (!returnedState || !timingSafeEqual(returnedState, stored.state)) return { ok: false, error: 'state_mismatch' };
-    return { ok: true, nonce: stored.nonce || '' };
-  }
-
   async function startNativeOAuth(sb, provider) {
     if (!sb || !sb.auth) return { error: new Error('Klien autentikasi belum siap.') };
-    // State (+nonce) is generated and stored BEFORE the auth URL opens,
-    // and is carried through the provider via queryParams so Google
-    // echoes it back to the redirect URL. If GoTrue ever stops echoing
-    // a custom state, callbacks will be rejected (fail-closed) until the
-    // flow is reworked — the raw-token fallback is gone either way.
-    const pair = storeOAuthState();
-    const { data, error } = await sb.auth.signInWithOAuth({
-      provider: provider || 'google',
-      options: {
-        redirectTo: NATIVE_AUTH_REDIRECT_URL,
-        skipBrowserRedirect: true,
-        queryParams: { state: pair.state, nonce: pair.nonce }
-      }
-    });
-    if (error) {
-      try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) { /* ignore */ }
+    if (openingLogin) return { error: new Error('Login Google sedang dibuka.') };
+    openingLogin = true;
+    try {
+      localStorage.setItem(PENDING_LOGIN_KEY, String(Date.now()));
+      const { data, error } = await sb.auth.signInWithOAuth({
+        provider: provider || 'google',
+        options: { redirectTo: NATIVE_AUTH_REDIRECT_URL, skipBrowserRedirect: true }
+      });
+      if (error) throw error;
+      if (!data || !data.url) throw new Error('Tautan autentikasi Google tidak tersedia.');
+      await openExternalUrl(data.url);
+      return { data };
+    } catch (error) {
+      try { localStorage.removeItem(PENDING_LOGIN_KEY); } catch (_) { /* storage unavailable */ }
       return { error };
+    } finally {
+      openingLogin = false;
     }
-    if (!data || !data.url) {
-      try { sessionStorage.removeItem(OAUTH_STATE_KEY); } catch (_) { /* ignore */ }
-      return { error: new Error('Tautan autentikasi Google tidak tersedia.') };
-    }
-    await openExternalUrl(data.url);
-    return { data };
   }
 
   async function handleNativeAppUrlOpen(rawUrl) {
     const url = String(rawUrl || '');
-    if (!url.startsWith(NATIVE_AUTH_REDIRECT_URL) || url === lastHandledOAuthUrl) return;
+    if (url.split(/[?#]/, 1)[0] !== NATIVE_AUTH_REDIRECT_URL || url === lastHandledOAuthUrl) return;
+    if (!root.__mkSb?.sb || typeof root.__mkHandleNativeAuthSession !== 'function') {
+      if (root.document && root.document.readyState !== 'complete') {
+        root.document.addEventListener('DOMContentLoaded', () => handleNativeAppUrlOpen(url), { once: true });
+      }
+      return;
+    }
     lastHandledOAuthUrl = url;
     const Browser = getCapPlugin('Browser');
     if (Browser && typeof Browser.close === 'function') {
@@ -344,17 +292,11 @@
       if (typeof notice === 'function') notice('Login Google Gagal', parsed.error, { closable: true });
       return;
     }
-    // S2: state is mandatory, single-use, constant-time compared.
-    // Any callback without a matching state is rejected here — before
-    // any exchange — so a crafted auth-callback URL cannot log anyone in.
-    const stateCheck = consumeOAuthState(parsed.state);
-    if (!stateCheck.ok) {
-      const notice = root.__mkSb && root.__mkSb.showCoreNotice;
-      if (typeof notice === 'function') {
-        notice('Login Google Gagal',
-          'Respons login tidak valid (state tidak cocok atau sudah kedaluwarsa). Silakan coba masuk lagi.',
-          { closable: true });
-      }
+    let started = 0;
+    try { started = Number(localStorage.getItem(PENDING_LOGIN_KEY)); } catch (_) { /* unavailable */ }
+    const age = Date.now() - started;
+    if (!started || !Number.isFinite(age) || age < 0 || age > LOGIN_TTL_MS) {
+      root.__mkSb.showCoreNotice?.('Login Google Gagal', 'Mulai kembali login Google dari aplikasi.', { closable: true });
       return;
     }
     const sb = root.__mkSb && root.__mkSb.sb;
@@ -363,7 +305,7 @@
       // Code + PKCE exchange ONLY. A URL carrying only raw
       // access_token/refresh_token is rejected: tokens in a URL can be
       // planted by any app that fires the custom scheme.
-      if (!parsed.code) {
+      if (!parsed.code || parsed.accessToken || parsed.refreshToken) {
         const notice = root.__mkSb && root.__mkSb.showCoreNotice;
         if (typeof notice === 'function') {
           notice('Login Google Gagal',
@@ -372,6 +314,7 @@
         }
         return;
       }
+      localStorage.removeItem(PENDING_LOGIN_KEY);
       const res = await sb.auth.exchangeCodeForSession(parsed.code);
       if (res && res.error) throw res.error;
       const session = res && res.data && res.data.session;
@@ -511,13 +454,4 @@
     checkNativeLaunchUrl,
     handleAndroidBackButton
   });
-  // Wave 3.1 / S2 — test/diagnostic surface for the OAuth state flow.
-  root.__mkNativeOAuth = {
-    OAUTH_STATE_KEY,
-    OAUTH_STATE_TTL_MS,
-    generateOAuthState,
-    storeOAuthState,
-    consumeOAuthState,
-    timingSafeEqual
-  };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-03-v3.20.51"
-  data-latest-version="v3.20.51">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-05-v3.20.52"
+  data-latest-version="v3.20.52">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.51</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.52</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 72 rilis</p>
+        aria-live="polite">Menampilkan 73 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,7 +91,7 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-03-v3.20.51" data-topics="assets reports ui"
+    <article data-release-card data-release-id="2026-12-05-v3.20.52" data-topics="security"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -100,15 +100,25 @@
               class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider"
               data-i18n="updates.badge_latest">Terbaru</span>
             <span
-              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.51</span>
+              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.52</span>
           </div>
-          <time datetime="2026-12-03" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">3</span>
+          <time datetime="2026-12-05" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">5</span>
             <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
           </time>
         </div>
         <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.20.52: Login Google Android</h3>
+          <p class="mt-3 text-sm">Login di APK memakai kode PKCE saat kembali dari browser, termasuk setelah aplikasi dibuka kembali.</p>
+        </div>
+      </div>
+    </article>
+
+    <details data-release-card data-release-details data-release-id="2026-12-03-v3.20.51" data-topics="assets reports ui" class="group rounded-2xl mk-card-surface">
+      <summary class="release-summary cursor-pointer p-4">
           <h3 class="text-base font-bold text-slate-800 dark:text-white">Update v3.20.51: Layar Awal Interaktif, Mode Demo Fitur Inti &amp; Filter Rentang Grafik 3B/6B/12B/All</h3>
+      </summary>
+      <div class="p-4">
           <dl class="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
             <div class="grid gap-1 py-2 first:pt-0 sm:grid-cols-[148px_minmax(0,1fr)] sm:gap-4">
               <dt class="font-semibold text-slate-700 dark:text-slate-200">Panduan Awal Interaktif</dt>
@@ -123,9 +133,8 @@
               <dd class="text-slate-600 dark:text-slate-300">Menghapus grafik <em>Net Worth Evolution</em> duplikat dari halaman Aset serta menambahkan pilihan rentang <strong>3B · 6B · 12B · All</strong> di grafik Tren Dashboard, Arus Kas Budget, dan Portofolio.</dd>
             </div>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
     <details data-release-card data-release-details data-release-id="2026-12-03-v3.20.50" data-topics="assets security"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
