@@ -190,8 +190,7 @@ test('S5: call-site register / recovery / admin memakai validator bersama', () =
    S2 — OAuth native state (web/native-bridge.js)
    ============================================================ */
 
-function loadBridge() {
-  const storage = createStorage();
+function loadBridge(storage = createStorage()) {
   const session = createStorage();
   const notices = [];
   const exchanges = [];
@@ -216,6 +215,8 @@ function loadBridge() {
     sb: {
       auth: {
         signInWithOAuth: async ({ options }) => {
+          assert.equal(options.redirectTo, 'com.mykeuguech.app://auth-callback');
+          assert.equal(options.queryParams, undefined);
           oauthUrl = 'https://accounts.google.com/o/oauth2/auth?client_id=x';
           return { data: { url: oauthUrl }, error: null };
         },
@@ -236,57 +237,31 @@ function loadBridge() {
   return { sandbox, storage, session, notices, exchanges, setSessions, handledSessions, get oauthUrl() { return oauthUrl; } };
 }
 
-test('S2: startNativeOAuth menyimpan state dan meneruskannya via queryParams', async () => {
-  const { sandbox, session } = loadBridge();
-  const res = await sandbox.startNativeOAuth(sandbox.__mkSb.sb, 'google');
+test('S2: code-only callback after Android restarts exchanges once', async () => {
+  const first = loadBridge();
+  const res = await first.sandbox.startNativeOAuth(first.sandbox.__mkSb.sb, 'google');
   assert.equal(res.error, undefined);
-  const stored = JSON.parse(session.getItem('mk_oauth_state_v1'));
-  assert.match(stored.state, /^[A-Za-z0-9_-]{43}$/, 'state harus 32 byte base64url');
-  assert.match(stored.nonce, /^[A-Za-z0-9_-]{43}$/, 'nonce harus 32 byte base64url');
-  assert.ok(Date.now() - stored.createdAt < 5000);
+  const resumed = loadBridge(first.storage);
+  const url = 'com.mykeuguech.app://auth-callback?code=CODE-1';
+  await Promise.all([resumed.sandbox.handleNativeAppUrlOpen(url), resumed.sandbox.handleNativeAppUrlOpen(url)]);
+  assert.deepEqual(resumed.exchanges, ['CODE-1']);
+  assert.equal(resumed.handledSessions.length, 1);
+  const replay = loadBridge(first.storage);
+  await replay.sandbox.handleNativeAppUrlOpen(url);
+  assert.deepEqual(replay.exchanges, []);
 });
 
-test('S2: callback dengan state cocok diterima sekali; replay ditolak', async () => {
-  const { sandbox, session, exchanges, handledSessions } = loadBridge();
+test('S2: pending login must be fresh and callback must carry only a code on the registered route', async () => {
+  const { sandbox, storage, exchanges, setSessions } = loadBridge();
+  const callback = 'com.mykeuguech.app://auth-callback';
+  await sandbox.handleNativeAppUrlOpen(callback + '?code=no-login');
   await sandbox.startNativeOAuth(sandbox.__mkSb.sb, 'google');
-  const state = JSON.parse(session.getItem('mk_oauth_state_v1')).state;
-  const url = `com.mykeuguech.app://auth-callback?code=CODE-1&state=${state}`;
-  await sandbox.handleNativeAppUrlOpen(url);
-  assert.deepEqual(exchanges, ['CODE-1'], 'exchangeCodeForSession dipanggil sekali');
-  assert.equal(handledSessions.length, 1, 'sesi diteruskan ke handler');
-  assert.equal(session.getItem('mk_oauth_state_v1'), null, 'state sekali pakai harus terhapus');
-  await sandbox.handleNativeAppUrlOpen(url);
-  assert.deepEqual(exchanges, ['CODE-1'], 'replay URL yang sama tidak boleh exchange lagi');
-});
-
-test('S2: state salah / hilang ditolak; exchangeCodeForSession tidak pernah dipanggil', async () => {
-  const { sandbox, session, exchanges, notices } = loadBridge();
-  await sandbox.startNativeOAuth(sandbox.__mkSb.sb, 'google');
-  await sandbox.handleNativeAppUrlOpen('com.mykeuguech.app://auth-callback?code=CODE-X&state=state-salah');
-  await sandbox.handleNativeAppUrlOpen('com.mykeuguech.app://auth-callback?code=CODE-Y');
-  assert.deepEqual(exchanges, [], 'tidak ada exchange tanpa state yang cocok');
-  assert.ok(notices.length >= 2, 'pengguna diberi tahu penolakan');
-});
-
-test('S2: URL hanya berisi access_token+refresh_token ditolak; setSession tidak pernah dipanggil', async () => {
-  const { sandbox, session, exchanges, setSessions } = loadBridge();
-  await sandbox.startNativeOAuth(sandbox.__mkSb.sb, 'google');
-  const state = JSON.parse(session.getItem('mk_oauth_state_v1')).state;
-  await sandbox.handleNativeAppUrlOpen(
-    `com.mykeuguech.app://auth-callback?state=${state}#access_token=TOKEN-TANAM&refresh_token=REFRESH-TANAM`
-  );
-  assert.deepEqual(exchanges, [], 'tanpa code tidak ada exchange');
-  assert.deepEqual(setSessions, [], 'setSession tidak boleh dipanggil untuk token mentah dari URL');
-  assert.doesNotMatch(bridgeJs, /setSession\(\{\s*access_token/);
-});
-
-test('S2: state kedaluwarsa (>10 menit) ditolak', async () => {
-  const { sandbox, session, exchanges } = loadBridge();
-  const pair = sandbox.__mkNativeOAuth.storeOAuthState();
-  const stored = JSON.parse(session.getItem('mk_oauth_state_v1'));
-  session.setItem('mk_oauth_state_v1', JSON.stringify({ ...stored, createdAt: Date.now() - 11 * 60 * 1000 }));
-  await sandbox.handleNativeAppUrlOpen(`com.mykeuguech.app://auth-callback?code=CODE-Z&state=${pair.state}`);
-  assert.deepEqual(exchanges, [], 'state kedaluwarsa tidak boleh exchange');
+  await sandbox.handleNativeAppUrlOpen(callback + '/other?code=wrong-route');
+  await sandbox.handleNativeAppUrlOpen(callback + '#access_token=OLD&refresh_token=OLD');
+  storage.setItem('mk_native_google_login_started', String(Date.now() - 11 * 60 * 1000));
+  await sandbox.handleNativeAppUrlOpen(callback + '?code=expired');
+  assert.deepEqual(exchanges, []);
+  assert.deepEqual(setSessions, []);
 });
 
 /* ============================================================
@@ -1158,4 +1133,37 @@ test('REL-001: reset before verified login retains material under unowned quaran
  assert.equal(await mod.sandbox.__mkFeat.verifyAppPinIfEnabled(),true);
  assert.ok([...mod.storage._map.keys()].some(k=>k.startsWith('mk_offline_pin_retired_v2:legacy:')));
  assert.equal(mod.storage.getItem('mk_offline_pin_disabled_v2:previous'),null);
+});
+
+test('Android uses the bundled SDK to send S256 and recover its verifier after restart', async () => {
+  const { createHash } = require('node:crypto');
+  const sdk = vm.runInThisContext(fs.readFileSync('web/vendor/supabase.js', 'utf8') + '\nsupabase');
+  const core = fs.readFileSync('web/supabase-core.js', 'utf8');
+  const storage = createStorage();
+  let opened;
+  let exchanged;
+  function nativeClient() {
+    const { sandbox } = loadBridge(storage);
+    Object.assign(sandbox, {
+      URL, Headers, Request, Response,
+      isNativeApp: () => true,
+      APP_CONFIG: { SUPABASE_URL: 'https://auth-test.example', SUPABASE_ANON_KEY: 'test-key' },
+      supabase: sdk,
+      open: url => { opened = new URL(url); },
+      fetch: async (input, init) => {
+        exchanged = JSON.parse(init.body);
+        return Response.json({ error: 'invalid_grant', message: 'Simulated response' }, { status: 400 });
+      }
+    });
+    vm.runInNewContext(core, sandbox);
+    sandbox.__mkSb.showCoreNotice = () => {};
+    return sandbox;
+  }
+  const start = nativeClient();
+  assert.equal((await start.startNativeOAuth(start.__mkSb.sb, 'google')).error, undefined);
+  assert.equal(opened.searchParams.get('code_challenge_method').toLowerCase(), 's256');
+  const resumed = nativeClient();
+  await resumed.handleNativeAppUrlOpen('com.mykeuguech.app://auth-callback?code=sample-code');
+  assert.equal(exchanged.auth_code, 'sample-code');
+  assert.equal(createHash('sha256').update(exchanged.code_verifier).digest('base64url'), opened.searchParams.get('code_challenge'));
 });

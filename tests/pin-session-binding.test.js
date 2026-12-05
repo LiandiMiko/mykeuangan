@@ -417,7 +417,7 @@ test('B1: kunci pengaman statis — baris bypass lama hilang, jalur baru ada', (
   assert.match(accountJs, /hasPinBoundSession\(\)/, 'gerbang baru harus memeriksa ikatan sesi');
   assert.match(accountJs, /restorePinBoundSession/, 'pemulihan sesi terikat harus ada');
   assert.match(accountJs, /mk-pin-session-v1:/, 'format envelope sesi harus ada');
-  assert.match(coreJs, /auth: \{ storage: pinAwareStorage \}/, 'klien Supabase harus memakai adapter terikat PIN');
+  assert.match(coreJs, /const authOptions = \{ storage: pinAwareStorage \}/, 'klien Supabase harus memakai adapter terikat PIN');
   assert.match(coreJs, /PIN_SESSION_ENVELOPE_PREFIX/, 'adapter harus mengenal envelope sesi');
   assert.match(authJs, /restorePinBoundSession/, 'bootAuth harus mendahulukan prompt PIN untuk sesi terikat');
   assert.match(authJs, /hasPinBoundSession/, 'bootAuth harus memeriksa ikatan sesi');
