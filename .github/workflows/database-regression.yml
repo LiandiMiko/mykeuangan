@@ -53,3 +53,29 @@ jobs:
           for file in supabase/migrations/20261202013613_wallet_delete_preserve_transfer_fees.sql supabase/migrations/20261202015528_wallet_delete_choose_compatible_replacement.sql tests/sql/wallet-delete-regression.sql tests/sql/wallet-delete-legacy-regression.sql; do
             docker exec -i "$PG_CONTAINER" psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$file"
           done
+
+  release-migration-regression:
+    name: Release migrations (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [fresh-feature, upgrade-v32052]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply repository migrations and run feature regression
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          UPGRADE_MODE: ${{ matrix.mode }}
+        run: bash tests/sql/ci-run-release-migrations.sh

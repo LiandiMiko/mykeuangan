@@ -211,7 +211,7 @@
     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
 
-  const DEMO_ALLOWED_VIEWS = new Set(['dashboard', 'form', 'laporan', 'histori', 'budgeting', 'updates']);
+  const DEMO_ALLOWED_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);
 
   function renderDemoModeBanner() {
     const main = document.getElementById('mainContent');

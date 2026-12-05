@@ -225,39 +225,51 @@ async function refreshPrices(uid: string) {
 // diambil oleh run hari berikutnya.
 const MAX_RECURRING_CREATED_PER_RUN = 200;
 
+class RecurringPartialRun extends Error {
+  counts: JobRunCounts;
+  constructor(failed: number, counts: JobRunCounts) {
+    super(`Recurring: ${failed} belum dikonfirmasi; ${counts.created} sudah disimpan.`);
+    this.counts = counts;
+  }
+}
+
 async function runRecurring() {
   const t = today();
-  const [yearStr, monthStr, dayStr] = t.split('-');
-  const day = Number(dayStr);
-  const lastDay = new Date(Number(yearStr), Number(monthStr), 0).getDate();
-  const q = sb.from('recurring').select('*').eq('active', true);
-  const { data, error } = day === lastDay ? await q.lte('day_of_month', 31) : await q.lte('day_of_month', day);
+  // PostgreSQL owns due dates and Asia/Jakarta cutover; no browser/bot
+  // recalculation of frequency or unbounded table walk at the edge.
+  const { data, error } = await sb.rpc('list_due_recurring_occurrences', {
+    p_limit: MAX_RECURRING_CREATED_PER_RUN + 1
+  });
   if (error) throw error;
-  const activeIds = await getActiveUserIds();
   const byUser = new Map<string, string[]>();
   let created = 0;
   let skipped = 0;
+  let failed = 0;
+  const failedRules = new Set<string>();
   for (const r of data ?? []) {
-    if (!activeIds.has(r.user_id)) continue;
-    // Batas per-run (T9): begitu `created` mencapai batas, baris jatuh
-    // tempo yang tersisa TIDAK diproses dan TIDAK diklaim — pengecekan
-    // ini harus terjadi SEBELUM update last_run di bawah, supaya
-    // last_run baris yang dilewati tetap lama dan run berikutnya
-    // mengambilnya. Baris yang dilewati dihitung sebagai `skipped`.
     if (created >= MAX_RECURRING_CREATED_PER_RUN) { skipped++; continue; }
-    const dueDate = yearStr + '-' + monthStr + '-' + String(Math.min(Number(r.day_of_month), lastDay)).padStart(2, '0');
-    const result = await sb.rpc('post_recurring_occurrence', {
-      p_rule_id: r.id, p_occurrence_date: dueDate, p_post_date: t, p_wallet_id: null
+    // Do not advance last_run past a failed earlier occurrence of the
+    // same rule. Apply successful, independent rules and surface failures.
+    if (failedRules.has(r.rule_id)) { skipped++; continue; }
+    const result = await sb.rpc('post_recurring_occurrence_v2', {
+      p_rule_id: r.rule_id, p_occurrence_date: r.due_date, p_post_date: t, p_wallet_id: null
     });
-    if (result.error) { console.error('recurring occurrence', result.error); continue; }
+    if (result.error) {
+      console.error('recurring occurrence', result.error.code || 'unknown');
+      failedRules.add(r.rule_id);
+      failed++;
+      continue;
+    }
     if (!result.data?.created) continue;
-    await syncPeriod(r.user_id, t);
     created++;
+    try { await syncPeriod(r.user_id, t); }
+    catch { console.error('recurring period refresh failed after commit'); }
     byUser.set(r.user_id, [...(byUser.get(r.user_id) ?? []), `• ${esc(r.kategori)}: ${rp(Number(r.nominal))}`]);
   }
   for (const [uid, lines] of byUser) {
     for (const ch of await chatsOf(uid)) await send(ch.chat_id, `🔄 <b>Recurring hari ini</b>\n\n${lines.length} transaksi:\n\n${lines.join('\n')}`);
   }
+  if (failed) throw new RecurringPartialRun(failed, { created, skipped, notified: byUser.size });
   return { created, skipped, notified: byUser.size };
 }
 
@@ -475,8 +487,9 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
     return json(req, { ...result, ...counts, run_id: runId });
   } catch (e) {
     const msg = String((e as Error).message || e);
-    await logJobRunFinish(runId, 'error', {}, msg);
+    const counts = e instanceof RecurringPartialRun ? e.counts : {};
+    await logJobRunFinish(runId, 'error', counts, msg);
     console.error('job', job, e);
-    return json(req, { error: msg }, 500);
+    return json(req, { error: msg, ...counts }, 500);
   }
 }

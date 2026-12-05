@@ -38,23 +38,33 @@
       <ul>
         <li><strong>Identitas Akun:</strong> Alamat email serta nama tampilan (*display name*) saat mendaftar lewat email atau Google Sign-In.</li>
         <li><strong>Catatan Keuangan Pribadi:</strong> Data yang Anda masukkan sendiri berupa transaksi, kategori, dompet &amp; transfer, anggaran bulanan, jadwal rutin, target keuangan, aset portofolio, serta catatan utang/piutang.</li>
-        <li><strong>Integrasi Opsional:</strong> ID chat Telegram (hanya jika Anda menautkan akun via kode OTP pairing).</li>
+        <li><strong>Workspace Bersama:</strong> peran dan nama tampilan anggota, serta transaksi dan catatan yang sengaja dimasukkan ke workspace. Anggota tidak diberi alamat email akun anggota lain oleh daftar anggota.</li>
+        <li><strong>Integrasi Opsional:</strong> ID chat Telegram dan pengaturan terkait jika Anda menautkan akun via kode OTP pairing.</li>
       </ul>
 
       <h2>2. Penyimpanan Lokal &amp; Offline Cache</h2>
-      <p>Aplikasi menyimpan salinan lokal sementara di perangkat Anda (<code>IndexedDB</code>, <code>localStorage</code>, dan <code>Service Worker</code> cache) untuk antrean transaksi offline, cache bacaan terakhir saat tanpa internet, preferensi tema/bahasa, serta PIN kunci lokal opsional. Jika Anda mengisi API Key Gemini secara opsional, key disimpan lokal di perangkat Anda dan hanya dikirim ke <code>generativelanguage.googleapis.com</code> saat Anda menekan fitur Analisis/Chat AI atau Scan Struk.</p>
+      <p>Aplikasi menyimpan salinan lokal sementara di perangkat Anda (<code>IndexedDB</code>, <code>localStorage</code>, dan <code>Service Worker</code> cache) untuk antrean transaksi offline, cache bacaan terakhir saat tanpa internet, preferensi tema/bahasa, serta PIN kunci lokal opsional. Jika Anda mengisi API Key Gemini secara opsional, key disimpan lokal di perangkat Anda dan hanya dikirim ke <code>generativelanguage.googleapis.com</code> saat aplikasi memanggil Gemini untuk fitur yang Anda jalankan.</p>
 
       <h2>3. Isolasi Data &amp; Tidak Ada Penjualan Data</h2>
-      <p>Seluruh data tersimpan pada database Supabase yang dilindungi <em>Row Level Security (RLS)</em> per pengguna melalui koneksi HTTPS terenkripsi. MyKeuGuech <strong>tidak menjual, menyewakan, atau membagikan</strong> data transaksi Anda ke pengiklan ataupun pihak ketiga komersial.</p>
+      <p>Data yang disinkronkan di Supabase dilindungi <em>Row Level Security (RLS)</em> dan dikirim melalui HTTPS. Data pribadi dibatasi per akun; catatan yang Anda masukkan ke workspace bersama dapat dibaca anggota yang berizin. MyKeuGuech tidak menjual data transaksi atau membagikannya untuk periklanan. Fitur opsional di bawah melibatkan penyedia layanan eksternal.</p>
 
-      <h2>4. Hak Ekspor &amp; Penghapusan Akun Permanen</h2>
+      <h2>4. Pemrosesan Opsional oleh Telegram, Google Gemini, dan Layanan Suara</h2>
       <ul>
-        <li>Anda dapat mengekspor data kapan saja lewat menu <strong>Laporan &amp; Ekspor</strong> (CSV, Excel, PDF, dan Backup JSON).</li>
-        <li>Anda dapat menghapus akun beserta seluruh data finansial secara permanen lewat menu <strong>Pengaturan Akun &amp; PIN &rarr; Hapus Akun Permanen</strong> di dalam aplikasi, atau melalui halaman web <a href="./delete-account.html">Hapus Akun MyKeuGuech</a>.</li>
+        <li><strong>Gemini di web/aplikasi:</strong> Saat memakai Analisis atau Chat AI, perangkat mengirim pertanyaan dan ringkasan keuangan yang dibutuhkan ke Google Gemini. Saat memindai struk dengan Gemini, perangkat mengirim gambar yang Anda pilih serta konteks terkait. Anda bisa memakai pencatatan manual tanpa Gemini, atau menghapus API key melalui pengaturan AI.</li>
+        <li><strong>Bot Telegram:</strong> Pesan, foto, voice note, serta balasan atau notifikasi melewati layanan Telegram. Saat meminta ekstraksi transaksi atau insight AI, server dapat meneruskan teks, gambar, suara, caption, daftar kategori, atau ringkasan ke Gemini sesuai fitur yang dipakai. Draf hasil pemrosesan dapat disimpan sementara untuk konfirmasi. Transaksi yang dikonfirmasi menjadi catatan keuangan. Jika tidak ingin pemrosesan ini, jangan gunakan fitur AI di bot; hentikan pemakaian atau minta admin memutus tautan bot untuk menghentikan integrasi.</li>
+        <li><strong>Dikte dalam aplikasi:</strong> Catat Kilat suara memakai pengenalan suara perangkat atau browser bila didukung. Penyedia perangkat/browser dapat memproses suara sesuai pengaturannya. Ketik manual untuk menghindarinya.</li>
+      </ul>
+      <p>Aplikasi meminta Gemini untuk tidak menyimpan interaksi melalui opsi <code>store: false</code>. Ini tidak menjamin tidak ada retensi oleh Google atau Telegram. Penyimpanan dan penggunaan data oleh penyedia mengikuti kebijakan, konfigurasi, dan jenis layanan penyedia. Memutus tautan atau menghapus API key tidak menghapus salinan yang sudah berada di layanan lain; kelola riwayat dan pengaturannya langsung pada layanan tersebut. Hindari memasukkan kata sandi, nomor kartu, atau data pribadi lain yang tidak diperlukan.</p>
+
+      <h2>5. Hak Ekspor &amp; Penghapusan Akun Permanen</h2>
+      <ul>
+        <li>Anda dapat mengekspor data pribadi lewat menu <strong>Laporan &amp; Ekspor</strong>. Backup JSON pribadi tidak mencakup workspace bersama.</li>
+        <li>Anda dapat menghapus akun dan data finansial pribadinya secara permanen lewat menu <strong>Pengaturan Akun &amp; PIN &rarr; Hapus Akun Permanen</strong> di dalam aplikasi, atau melalui halaman web <a href="./delete-account.html">Hapus Akun MyKeuGuech</a>.</li>
+        <li><strong>Workspace bersama:</strong> Hapus akun mencabut akses dan menghapus tautan akun dari entri bersama, tetapi histori transaksi tetap ada bagi anggota yang masih berizin. Jika pemilik menghapus akun tanpa mengalihkan kepemilikan, workspace menjadi hanya-baca untuk anggota yang tersisa. Nama atau rincian pribadi yang diketik dalam catatan bebas tidak otomatis dihapus; jangan masukkan data identitas yang tidak perlu ke catatan bersama.</li>
       </ul>
 
-      <h2>5. Summary in English</h2>
-      <p><strong>MyKeuGuech</strong> collects your email, display name, and user-entered personal finance records solely to sync your budget, wallets, assets, and optional Telegram bot across devices using encrypted HTTPS and per-user Row Level Security. We never sell user data. You may export your data or permanently delete your account and all associated records at any time from Account Settings or <a href="./delete-account.html">the Account Deletion page</a>.</p>
+      <h2>6. Summary in English</h2>
+      <p><strong>MyKeuGuech</strong> collects your email, display name, and user-entered personal finance records to sync personal finance data using HTTPS and access controls. We do not sell data. Optional Gemini and Telegram features send selected inputs through those providers, whose retention policies apply. You may export personal data or delete your account via <a href="./delete-account.html">the Account Deletion page</a>. Shared transaction history is retained for remaining authorized members without a link to a deleted account; an ownerless workspace becomes read-only.</p>
 
       <p style="margin-top:22px"><a href="./terms.html">Baca Syarat &amp; Ketentuan &rarr;</a></p>
     </article>

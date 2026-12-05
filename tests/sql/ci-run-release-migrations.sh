@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# This runner is only for the throwaway PostgreSQL service in Actions.
+# It intentionally accepts a container ID, not a URL or credentials.
+set -euo pipefail
+export LC_ALL=C
+: "${PG_CONTAINER:?Set the disposable CI service container ID}"
+: "${UPGRADE_MODE:?Set the synthetic release test mode}"
+case "$UPGRADE_MODE" in fresh-feature|upgrade-v32052) ;; *) exit 2 ;; esac
+
+apply() {
+  printf 'Applying %s\n' "$1"
+  docker exec -i -e 'PGOPTIONS=-c search_path=public,extensions' "$PG_CONTAINER" \
+    psql -X -v ON_ERROR_STOP=1 -U postgres -d fixture < "$1"
+}
+apply tests/sql/ci-supabase-bootstrap.sql
+apply db/schema.sql
+apply db/002_wallets.sql
+seeded_upgrade=false
+
+# The real migrations are applied in ordering used by the repository.
+# Required test scripts are explicit; a missing file fails the job.
+for migration in supabase/migrations/*.sql; do
+  case "${migration##*/}" in
+    20261130120000_*) apply tests/sql/ci-historical-audit-seed.sql ;;
+  esac
+  apply "$migration"
+  if [[ "$UPGRADE_MODE" == upgrade-v32052 && "${migration##*/}" == 20261203120000_* ]]; then
+    apply tests/sql/ci-release-upgrade-seed.sql
+    seeded_upgrade=true
+  fi
+done
+
+if [[ "$UPGRADE_MODE" == upgrade-v32052 ]]; then
+  [[ "$seeded_upgrade" == true ]]
+  apply tests/sql/ci-release-upgrade-verify.sql
+fi
+apply tests/sql/restore-feature-metadata-regression.sql
+apply tests/sql/recurring-frequency-regression.sql
+apply tests/sql/atomic-split-regression.sql
+apply tests/sql/workspace-ledger-regression.sql

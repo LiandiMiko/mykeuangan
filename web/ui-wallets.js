@@ -323,7 +323,7 @@
         }
         const cf = readCreditFields(kind);
         if (cf.error) { Swal.showValidationMessage(cf.error); return false; }
-        return { name, kind, openingBalance, creditLimit: cf.creditLimit, billingDay: cf.billingDay, dueDay: cf.dueDay };
+        return { name, kind, openingBalance, ...(isCreditWalletKind(kind) ? cf : {}) };
       }
     });
     if (!res.isConfirmed || !res.value) return;
@@ -555,7 +555,7 @@
         if (!isFinite(b)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
         const cf = readCreditFields(kind);
         if (cf.error) { Swal.showValidationMessage(cf.error); return false; }
-        return { name, kind, balance: b, creditLimit: cf.creditLimit, billingDay: cf.billingDay, dueDay: cf.dueDay };
+        return { name, kind, balance: b, ...(isCreditWalletKind(kind) || isCreditWalletKind(w.kind) ? cf : {}) };
       }
     });
     if (res.isDenied) { await deleteWalletUI(id, w.name); return; }
@@ -573,9 +573,11 @@
             name: res.value.name,
             kind: res.value.kind,
             openingBalance: newOpening,
-            creditLimit: res.value.creditLimit,
-            billingDay: res.value.billingDay,
-            dueDay: res.value.dueDay,
+            ...('creditLimit' in res.value ? {
+              creditLimit: res.value.creditLimit,
+              billingDay: res.value.billingDay,
+              dueDay: res.value.dueDay
+            } : {}),
             __base: wBase
           },
           w.version);

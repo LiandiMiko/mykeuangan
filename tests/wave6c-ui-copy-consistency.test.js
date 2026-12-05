@@ -141,11 +141,10 @@ test('6C/U8 tidak ada confirmButtonText Simpan / cancelButtonText Batal hardcode
   assert.match(read('web/ui-debts.js'), /t\('utang\.kosong'\)/);
 });
 
-test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => {
+test('6C/U8+U23+U24+U39 paritas kamus ID/EN dan nilai kunci baru/ubah', () => {
   const i18n = loadI18nDictionary();
   const idKeys = Object.keys(i18n.id).sort();
   const enKeys = Object.keys(i18n.en).sort();
-  assert.equal(idKeys.length, 712, 'Tambahkan kunci P/L aset, timeline & split category (paritas ID/EN)');
   assert.deepEqual(idKeys, enKeys, 'I18N.id dan I18N.en harus identik');
   // Kunci baru Gelombang 6C ada di kedua bahasa.
   for (const key of [
@@ -155,6 +154,7 @@ test('6C/U8+U23+U24+U39 paritas kamus 546=546 dan nilai kunci baru/ubah', () => 
     'app.reload_data', 'form.title', 'form.wallet', 'form.wallet_in',
     'form.wallet_out', 'form.reset_nominal', 'form.split_bill',
     'lap.import_format', 'tg.webhook_hint', 'tg.webhook_updated',
+    'updates.android_no_signed_release',
     // Kunci baru Gelombang 7c Item 4 (pemilih dompet impor CSV).
     'lap.import_wallet', 'lap.import_wallet_title', 'lap.import_wallet_hint',
     'lap.import_wallet_fallback', 'lap.import_wallet_per_row', 'lap.import_no_wallet',

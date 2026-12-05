@@ -236,9 +236,11 @@
       const dayOfMonth = Math.trunc(Number(d.dayOfMonth));
       const freqRaw = String(d.frequency || 'monthly').toLowerCase();
       const frequency = (freqRaw === 'weekly' || freqRaw === 'biweekly' || freqRaw === 'yearly') ? freqRaw : 'monthly';
-      const isSubscription = Boolean(d.isSubscription);
+      const isSubscription = d.isSubscription === true || d.isSubscription === 'true';
       const anchorRaw = String(d.anchorDate || '').slice(0, 10);
-      const anchorDate = /^\d{4}-\d{2}-\d{2}$/.test(anchorRaw) ? anchorRaw : null;
+      const anchorMs = /^\d{4}-\d{2}-\d{2}$/.test(anchorRaw) ? Date.parse(anchorRaw + 'T00:00:00Z') : NaN;
+      const anchorDate = Number.isFinite(anchorMs) && new Date(anchorMs).toISOString().slice(0, 10) === anchorRaw ? anchorRaw : null;
+      if (frequency !== 'monthly' && !anchorDate) throw new Error('Isi tanggal acuan untuk jadwal rutin nonbulanan.');
       if (tipe !== 'Pemasukan' && tipe !== 'Pengeluaran') throw new Error('Tipe transaksi rutin tidak valid.');
       if (!kategori) throw new Error('Kategori transaksi rutin wajib diisi.');
       if (!Number.isFinite(nominal) || nominal <= 0) throw new Error('Nominal harus lebih dari 0.');
@@ -256,12 +258,16 @@
         is_subscription: isSubscription,
         anchor_date: anchorDate
       });
-      const isMissingExtCol = (err) => err && /frequency|is_subscription|anchor_date|column|schema cache|PGRST/i.test(String(err.message || err));
+      const isMissingExtCol = (err) => err && ['PGRST204', '42703'].includes(err.code) && /frequency|is_subscription|anchor_date/i.test(String(err.message || err));
+      const assertLegacyRecurringCompatible = () => {
+        if (frequency !== 'monthly' || isSubscription || anchorDate) throw new Error('Database belum mendukung pengaturan jadwal ini. Pengaturan tidak disimpan.');
+      };
       // Optimistic locking (Gelombang 7c): insert tanpa cek; update
       // bersyarat versi (pola yang sama dengan api_saveGoal).
       if (!d.id) {
         let { error } = await sb.from('recurring').insert(extRow);
         if (isMissingExtCol(error)) {
+          assertLegacyRecurringCompatible();
           ({ error } = await sb.from('recurring').insert(row));
         }
         fail(error);
@@ -282,6 +288,7 @@
       }
       let { data, error } = await sb.from('recurring').update(extRow).eq('id', d.id).eq('version', resolved.expected).select('id').maybeSingle();
       if (isMissingExtCol(error)) {
+        assertLegacyRecurringCompatible();
         ({ data, error } = await sb.from('recurring').update(row).eq('id', d.id).eq('version', resolved.expected).select('id').maybeSingle());
       }
       fail(error);
@@ -350,15 +357,26 @@
 
     // Online-only: server commits occurrence + last_run together.
     async api_postRecurringOccurrence(id, occurrenceDate, postDate, walletId) {
-      const { data, error } = await sb.rpc('post_recurring_occurrence', {
+      const { data, error } = await sb.rpc('post_recurring_occurrence_v2', {
         p_rule_id: id, p_occurrence_date: occurrenceDate, p_post_date: postDate, p_wallet_id: walletId || null
       });
+      if (error && error.code === 'PGRST202') throw new Error('Pencatatan rutin belum tersedia sampai migrasi database selesai.');
       fail(error);
-      const result = await fetchRecurringOnly();
-      if (!data || !data.transaction) return result;
-      const transaction = trxFromRow(data.transaction);
-      const currentPeriod = await syncPeriod(transaction.tanggal);
-      return { ...result, transaction, created: data.created, ...(currentPeriod ? { currentPeriod } : {}) };
+      if (!data || typeof data.created !== 'boolean') throw new Error('Status pencatatan rutin belum dapat dipastikan.');
+      const outcome = {
+        transaction: data.transaction ? trxFromRow(data.transaction) : null,
+        created: data.created,
+        recurringPostStatus: data.status
+      };
+      try { Object.assign(outcome, await fetchRecurringOnly()); }
+      catch (_) { outcome.recurringRefreshPending = true; }
+      if (outcome.transaction && data.created) {
+        try {
+          const currentPeriod = await syncPeriod(outcome.transaction.tanggal);
+          if (currentPeriod) outcome.currentPeriod = currentPeriod;
+        } catch (_) { outcome.recurringRefreshPending = true; }
+      }
+      return outcome;
     },
 
     async api_markRecurringRun(ids, dateStr) {
@@ -385,31 +403,17 @@
     // Shared Workspaces Multi-Member (Sprint 3 Fitur #8)
     // ============================================================
     async api_getWorkspaces() {
-      const isSchemaMissing = (err) => err && /workspaces|workspace_members|relation|does not exist|schema cache|PGRST/i.test(String(err.message || err));
-      const { data: memberships, error: memErr } = await sb.from('workspace_members')
-        .select('workspace_id,role,joined_at')
-        .order('joined_at', { ascending: true });
-      if (memErr) {
-        if (isSchemaMissing(memErr)) return { workspaces: [], migrationNeeded: true };
-        fail(memErr);
+      const { data, error } = await sb.rpc('get_my_workspaces');
+      if (error && (error.code === 'PGRST202' || error.code === '42883')) {
+        return { workspaces: [], migrationNeeded: true };
       }
-      const memRows = Array.isArray(memberships) ? memberships : [];
-      if (!memRows.length) return { workspaces: [], migrationNeeded: false };
-      const ids = memRows.map((m) => m.workspace_id).filter(Boolean);
-      const { data: wsRows, error: wsErr } = await sb.from('workspaces')
-        .select('id,name,owner_id,created_at')
-        .in('id', ids)
-        .order('created_at', { ascending: true });
-      fail(wsErr);
-      const roleById = new Map(memRows.map((m) => [String(m.workspace_id), m.role]));
-      const workspaces = (wsRows || []).map((w) => ({
-        id: w.id,
-        name: w.name,
-        ownerId: w.owner_id,
-        role: roleById.get(String(w.id)) || 'viewer',
-        createdAt: w.created_at || ''
-      }));
-      return { workspaces, migrationNeeded: false };
+      fail(error);
+      return {
+        workspaces: (data || []).map((w) => ({
+          id: w.id, name: w.name, role: w.role, createdAt: w.created_at || '', archived: w.archived === true
+        })),
+        migrationNeeded: false
+      };
     },
 
     async api_createWorkspace(name) {
@@ -458,52 +462,50 @@
       };
     },
 
-    async api_getWorkspaceLedger(workspaceId) {
+    async api_getWorkspaceLedger(workspaceId, cursor = null) {
       if (!workspaceId) throw new Error('Workspace tidak valid.');
-      const [txRes, memRes, invRes] = await Promise.all([
-        sb.from('workspace_transactions')
-          .select('id,workspace_id,created_by,tanggal,tipe,kategori,nominal,keterangan,created_at')
-          .eq('workspace_id', workspaceId)
-          .order('tanggal', { ascending: false })
-          .order('created_at', { ascending: false })
-          .limit(100),
-        sb.rpc('get_workspace_members_info', { p_workspace_id: workspaceId }),
-        sb.from('workspace_invites')
-          .select('id,invite_code,role,expires_at,used_at')
-          .eq('workspace_id', workspaceId)
-          .is('used_by', null)
-          .order('created_at', { ascending: false })
-          .limit(5)
+      const arg = { p_workspace_id: workspaceId };
+      if (cursor) {
+        arg.p_before_date = cursor.date;
+        arg.p_before_created_at = cursor.createdAt;
+        arg.p_before_id = cursor.id;
+      }
+      const [ledgerRes, memRes] = await Promise.all([
+        sb.rpc('get_workspace_ledger_page', arg),
+        sb.rpc('get_workspace_members_info', { p_workspace_id: workspaceId })
       ]);
-      fail(txRes.error);
+      fail(ledgerRes.error);
       fail(memRes.error);
-      const transactions = (txRes.data || []).map((t) => ({
-        id: t.id,
-        workspaceId: t.workspace_id,
-        createdBy: t.created_by,
-        tanggal: String(t.tanggal || '').slice(0, 10),
-        tipe: t.tipe,
-        kategori: t.kategori,
-        nominal: num(t.nominal),
-        keterangan: t.keterangan || '',
-        createdAt: t.created_at || ''
+      const ledger = ledgerRes.data;
+      if (!ledger || !ledger.summary) throw new Error('Ringkasan semua transaksi tidak tersedia.');
+      const transactions = (ledger.transactions || []).map((x) => ({
+        id: x.id, tanggal: String(x.tanggal || '').slice(0, 10), createdAt: x.created_at,
+        tipe: x.tipe, kategori: x.kategori, nominal: x.nominal, keterangan: x.keterangan || ''
       }));
       const members = (memRes.data || []).map((m) => ({
-        userId: m.user_id,
-        role: m.role,
-        joinedAt: m.joined_at || '',
-        displayName: m.display_name || 'Anggota',
-        email: m.email || ''
+        userId: m.user_id, role: m.role, joinedAt: m.joined_at || '', displayName: m.display_name || 'Anggota'
       }));
-      const invites = (!invRes.error && Array.isArray(invRes.data))
-        ? invRes.data.map((inv) => ({
-          id: inv.id,
-          inviteCode: inv.invite_code,
-          role: inv.role,
-          expiresAt: inv.expires_at
-        }))
-        : [];
-      return { transactions, members, invites };
+      let invites = [];
+      if (ledger.role === 'owner' && !ledger.archived) {
+        const invRes = await sb.from('workspace_invites')
+          .select('id,invite_code,role,expires_at')
+          .eq('workspace_id', workspaceId)
+          .is('used_at', null)
+          .is('used_by', null)
+          .gt('expires_at', new Date().toISOString())
+          .order('created_at', { ascending: false })
+          .limit(5);
+        fail(invRes.error);
+        invites = (invRes.data || []).map((i) => ({
+          id: i.id, inviteCode: i.invite_code, role: i.role, expiresAt: i.expires_at
+        }));
+      }
+      const last = transactions.at(-1);
+      return {
+        transactions, members, invites, summary: ledger.summary,
+        archived: ledger.archived === true, role: ledger.role,
+        nextCursor: ledger.has_more && last ? { date: last.tanggal, createdAt: last.createdAt, id: last.id } : null
+      };
     },
 
     async api_addWorkspaceTransaction(workspaceId, tx) {
@@ -549,11 +551,23 @@
       return { ok: true };
     },
 
-    async api_deleteWorkspace(workspaceId) {
+    async api_archiveWorkspace(workspaceId) {
       if (!workspaceId) throw new Error('Workspace tidak valid.');
-      const { error } = await sb.from('workspaces').delete().eq('id', workspaceId);
+      const { data, error } = await sb.rpc('archive_shared_workspace', { p_workspace_id: workspaceId });
       fail(error);
+      if (data !== true) throw new Error('Workspace tidak ditutup.');
+      return { ok: true };
+    },
+
+    async api_transferWorkspaceOwner(workspaceId, memberId) {
+      if (!workspaceId || !memberId) throw new Error('Anggota tidak valid.');
+      const { data, error } = await sb.rpc('transfer_workspace_ownership', {
+        p_workspace_id: workspaceId, p_member_id: memberId
+      });
+      fail(error);
+      if (data !== true) throw new Error('Kepemilikan workspace tidak dialihkan.');
       return { ok: true };
     }
+
   });
 })();

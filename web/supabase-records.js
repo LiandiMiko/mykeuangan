@@ -108,14 +108,8 @@
         ...row, source: 'web',
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {})
       };
-      let { data, error } = await sb.from('transactions').insert(insertRow)
+      const { data, error } = await sb.from('transactions').insert(insertRow)
         .select('id,tanggal,tipe,kategori,nominal,keterangan,wallet_id').single();
-      if (error && insertRow.split_group_id && /split_group_id/i.test(error.message || '')) {
-        const retryRow = Object.assign({}, insertRow);
-        delete retryRow.split_group_id;
-        ({ data, error } = await sb.from('transactions').insert(retryRow)
-          .select('id,tanggal,tipe,kategori,nominal,keterangan,wallet_id').single());
-      }
       if (error && error.code === '23505' && idempotencyKey) {
         // Insert pertama berhasil tapi responsnya hilang, lalu retry
         // meng-insert ulang: unique index (user_id, idempotency_key)
@@ -140,6 +134,22 @@
       fail(error);
       const currentPeriod = await syncPeriod(row.tanggal);
       return { transaction: trxFromRow(data), ...(currentPeriod ? { currentPeriod } : {}) };
+    },
+
+    async api_addSplitTransaction(d) {
+      if (!d || typeof d !== 'object' || !Array.isArray(d.rows)) throw new Error('Data split kategori tidak valid.');
+      const { data, error } = await sb.rpc('add_split_transaction', {
+        p_operation_id: d.splitGroupId,
+        p_tanggal: d.tanggal,
+        p_tipe: d.tipe,
+        p_wallet_id: d.walletId || null,
+        p_total: d.totalNominal,
+        p_rows: d.rows
+      });
+      fail(error);
+      if (!data || !Array.isArray(data.transactions)) throw new Error('Respons split tidak valid. Ulangi dengan data yang sama.');
+      // Commit is complete. Do not reclassify it as failed if the display refresh fails.
+      return { addedTransactions: data.transactions.map(trxFromRow) };
     },
 
     // Optimistic locking (Gelombang 7c): update BERSYARAT versi.
@@ -333,11 +343,18 @@
     // Wave 3.5 §3: restore atomik — SATU panggilan RPC, bukan N
     // insert terpisah. Server memvalidasi + meng-insert 10 koleksi
     // dalam satu transaksi; gagal di tengah = rollback semua.
-    // Klien lama (fallback sekuensial) ada di ui-feat-backup.js dan
-    // hanya dipakai bila RPC belum ada di server.
+    // Payload v2 wajib menggunakan RPC v2: endpoint lama mengabaikan
+    // metadata baru dan tidak aman sebagai fallback.
     async api_restoreBackup(payload) {
-      if (!payload || typeof payload !== 'object') throw new Error('Payload restore tidak valid.');
-      const { data, error } = await sb.rpc('restore_backup', { p_payload: payload });
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Payload restore tidak valid.');
+      if (payload.schemaVersion !== undefined && payload.schemaVersion !== 2) {
+        throw new Error('Versi skema restore tidak didukung.');
+      }
+      const v2 = payload.schemaVersion === 2;
+      const { data, error } = await sb.rpc(v2 ? 'restore_backup_v2' : 'restore_backup', { p_payload: payload });
+      if (v2 && ['PGRST202', '42883'].includes(error?.code)) {
+        throw new Error('Server belum mendukung restore backup versi ini. Tidak ada restore yang dijalankan.');
+      }
       fail(error);
       return { restored: data };
     },

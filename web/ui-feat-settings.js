@@ -173,28 +173,65 @@
     }
   }
 
-  async function openWorkspaceLedgerModal(ws) {
+  function formatWorkspaceMoney(decimal) {
+    const parts = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(decimal));
+    if (!parts) return '—';
+    const integer = new Intl.NumberFormat('id-ID').format(BigInt(parts[2]));
+    const fraction = (parts[3] || '').padEnd(2, '0');
+    return (parts[1] ? '−' : '') + 'Rp\u00a0' + integer + (fraction === '00' ? '' : ',' + fraction);
+  }
+
+  async function closeWorkspaceUI(ws) {
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: 'Tutup Workspace?',
+      text: 'Saldo dan histori tetap bisa dibaca anggota. Transaksi baru, perubahan, dan undangan tidak lagi diizinkan. Penutupan tidak dapat dibatalkan lewat aplikasi.',
+      showCancelButton: true, confirmButtonText: 'Tutup Workspace', cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!result.isConfirmed) return openWorkspaceLedgerModal(ws);
     try {
-      const ledger = await callServer('api_getWorkspaceLedger', ws.id);
+      await callServer('api_archiveWorkspace', ws.id);
+      await openSharedWorkspacesModal();
+    } catch (e) { showActionError(e); }
+  }
+
+  async function transferWorkspaceOwnerUI(ws, members) {
+    const options = members.filter((m) => m.role !== 'owner').map((m) =>
+      `<option value="${escapeAttrJS(m.userId)}">${escapeHtmlJS(m.displayName)} (${escapeHtmlJS(m.role)})</option>`).join('');
+    if (!options) return;
+    const result = await Swal.fire({
+      title: 'Alihkan Kepemilikan',
+      html: `<p class="text-sm mb-3">Anggota yang dipilih akan menjadi owner; peran Anda berubah menjadi editor. Histori transaksi tetap ada.</p><label for="ws-new-owner">Owner baru</label><select id="ws-new-owner" class="swal2-select"><option value="">Pilih anggota</option>${options}</select>`,
+      showCancelButton: true, confirmButtonText: 'Alihkan', cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() },
+      preConfirm: () => {
+        const value = document.getElementById('ws-new-owner')?.value;
+        if (!value) { Swal.showValidationMessage('Pilih anggota aktif lain.'); return false; }
+        return value;
+      }
+    });
+    if (!result.isConfirmed) return openWorkspaceLedgerModal(ws);
+    try {
+      await callServer('api_transferWorkspaceOwner', ws.id, result.value);
+      await openSharedWorkspacesModal();
+    } catch (e) { showActionError(e); }
+  }
+
+  async function openWorkspaceLedgerModal(ws, pages = [null]) {
+    try {
+      const ledger = await callServer('api_getWorkspaceLedger', ws.id, pages.at(-1));
       const txs = ledger.transactions || [];
       const members = ledger.members || [];
       const invites = ledger.invites || [];
-      const canEdit = ws.role === 'owner' || ws.role === 'editor';
-      const isOwner = ws.role === 'owner';
-
-      let totalIn = 0;
-      let totalOut = 0;
-      txs.forEach((tx) => {
-        if (tx.tipe === 'Pemasukan') totalIn += Number(tx.nominal) || 0;
-        else totalOut += Number(tx.nominal) || 0;
-      });
-      const net = totalIn - totalOut;
+      const canEdit = !ledger.archived && (ledger.role === 'owner' || ledger.role === 'editor');
+      const isOwner = !ledger.archived && ledger.role === 'owner';
+      const summary = ledger.summary;
 
       const memberHtml = members.map((m) => `
         <div class="flex items-center justify-between gap-2 py-1.5 text-xs border-b border-slate-100 dark:border-slate-800 last:border-b-0">
           <div class="min-w-0">
-            <p class="font-bold text-slate-700 dark:text-slate-200 truncate" title="${escapeAttrJS(m.email || m.displayName)}">${escapeHtmlJS(m.displayName)}</p>
-            <p class="text-slate-500 dark:text-slate-400 truncate">${escapeHtmlJS(m.email || '')}</p>
+            <p class="font-bold text-slate-700 dark:text-slate-200 truncate" title="${escapeAttrJS(m.displayName)}">${escapeHtmlJS(m.displayName)}</p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             ${wsRoleBadge(m.role)}
@@ -210,14 +247,14 @@
         : '';
 
       const txHtml = txs.length
-        ? txs.slice(0, 20).map((tx) => `
+        ? txs.map((tx) => `
             <div class="flex items-center justify-between gap-2 py-2 border-b border-slate-100 dark:border-slate-800 text-xs">
               <div class="min-w-0">
                 <p class="font-bold text-slate-700 dark:text-slate-200 truncate" title="${escapeAttrJS(tx.kategori)}">${escapeHtmlJS(tx.kategori)}</p>
                 <p class="text-slate-500 dark:text-slate-400 truncate tabular-nums">${escapeHtmlJS(tx.tanggal)}${tx.keterangan ? ' · ' + escapeHtmlJS(tx.keterangan) : ''}</p>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <span class="font-black tabular-nums ${tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${tx.tipe === 'Pemasukan' ? '+' : '-'}${formatRupiah(tx.nominal).replace(',00', '')}</span>
+                <span class="font-black tabular-nums ${tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${tx.tipe === 'Pemasukan' ? '+' : '-'}${formatWorkspaceMoney(tx.nominal)}</span>
                 ${canEdit ? `<button type="button" data-ws-del-tx="${escapeAttrJS(tx.id)}" aria-label="Hapus transaksi" class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i class="ph ph-trash" aria-hidden="true"></i></button>` : ''}
               </div>
             </div>`).join('')
@@ -227,15 +264,18 @@
         title: escapeHtmlJS(ws.name),
         html: `
           <div class="text-left space-y-3">
+            ${ledger.archived ? '<p class="text-sm text-slate-600 dark:text-slate-300">Workspace ditutup. Histori tetap tersedia dalam mode baca saja.</p>' : ''}
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">Ringkasan semua transaksi (${escapeHtmlJS(String(summary.count))})</p>
             <div class="grid grid-cols-3 gap-2 text-xs tabular-nums">
-              <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10"><p class="text-emerald-700 dark:text-emerald-400 font-bold">Masuk</p><p class="font-black text-emerald-700 dark:text-emerald-300">${formatRupiah(totalIn).replace(',00', '')}</p></div>
-              <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10"><p class="text-rose-600 dark:text-rose-400 font-bold">Keluar</p><p class="font-black text-rose-600 dark:text-rose-300">${formatRupiah(totalOut).replace(',00', '')}</p></div>
-              <div class="p-2.5 rounded-xl bg-brand/10"><p class="text-brand dark:text-brand-ink font-bold">Saldo</p><p class="font-black text-brand dark:text-brand-ink">${formatRupiah(net).replace(',00', '')}</p></div>
+              <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/10"><p class="text-emerald-700 dark:text-emerald-400 font-bold">Masuk</p><p class="font-black text-emerald-700 dark:text-emerald-300">${formatWorkspaceMoney(summary.income)}</p></div>
+              <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10"><p class="text-rose-600 dark:text-rose-400 font-bold">Keluar</p><p class="font-black text-rose-600 dark:text-rose-300">${formatWorkspaceMoney(summary.expense)}</p></div>
+              <div class="p-2.5 rounded-xl bg-brand/10"><p class="text-brand dark:text-brand-ink font-bold">Saldo</p><p class="font-black text-brand dark:text-brand-ink">${formatWorkspaceMoney(summary.net)}</p></div>
             </div>
             <div class="flex flex-wrap gap-2">
               ${canEdit ? '<button type="button" id="ws-btn-add-tx" class="min-h-10 px-3 py-1.5 rounded-xl bg-brand text-white text-xs font-bold">+ Catat Transaksi</button>' : ''}
               ${isOwner ? '<button type="button" id="ws-btn-invite" class="min-h-10 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">+ Undang Anggota</button>' : ''}
-              ${isOwner ? '<button type="button" id="ws-btn-delete-ws" class="min-h-10 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold">Hapus Workspace</button>' : ''}
+              ${isOwner ? '<button type="button" id="ws-btn-close-ws" class="min-h-10 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold">Tutup Workspace</button>' : ''}
+              ${isOwner && members.some((m) => m.role !== 'owner') ? '<button type="button" id="ws-btn-transfer-owner" class="min-h-10 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">Alihkan Owner</button>' : ''}
             </div>
             ${inviteHtml}
             <div>
@@ -243,8 +283,12 @@
               <div class="max-h-36 overflow-y-auto px-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800">${memberHtml}</div>
             </div>
             <div>
-              <p class="text-xs font-bold text-slate-500 uppercase mb-1">Transaksi Terbaru (${txs.length})</p>
+              <p class="text-xs font-bold text-slate-500 uppercase mb-1">Histori transaksi · Halaman ${pages.length}</p>
               <div class="max-h-48 overflow-y-auto pr-1">${txHtml}</div>
+              <div class="flex gap-2 justify-between">
+                ${pages.length > 1 ? '<button type="button" id="ws-btn-prev" class="min-h-10 text-sm font-semibold">Sebelumnya</button>' : ''}
+                ${ledger.nextCursor ? '<button type="button" id="ws-btn-next" class="min-h-10 text-sm font-semibold">Berikutnya</button>' : ''}
+              </div>
             </div>
           </div>`,
         showConfirmButton: true,
@@ -253,12 +297,10 @@
         didOpen: () => {
           document.getElementById('ws-btn-add-tx')?.addEventListener('click', () => addWorkspaceTxUI(ws));
           document.getElementById('ws-btn-invite')?.addEventListener('click', () => createWorkspaceInviteUI(ws));
-          document.getElementById('ws-btn-delete-ws')?.addEventListener('click', async () => {
-            try {
-              await callServer('api_deleteWorkspace', ws.id);
-              await openSharedWorkspacesModal();
-            } catch (e) { showActionError(e); }
-          });
+          document.getElementById('ws-btn-close-ws')?.addEventListener('click', () => closeWorkspaceUI(ws));
+          document.getElementById('ws-btn-transfer-owner')?.addEventListener('click', () => transferWorkspaceOwnerUI(ws, members));
+          document.getElementById('ws-btn-prev')?.addEventListener('click', () => openWorkspaceLedgerModal(ws, pages.slice(0, -1)));
+          document.getElementById('ws-btn-next')?.addEventListener('click', () => openWorkspaceLedgerModal(ws, [...pages, ledger.nextCursor]));
           document.querySelectorAll('[data-ws-del-tx]').forEach((btn) => {
             btn.addEventListener('click', async () => {
               try {
@@ -288,14 +330,14 @@
       const data = await callServer('api_getWorkspaces');
       const list = (data && data.workspaces) || [];
       const migrationHint = (data && data.migrationNeeded)
-        ? '<p class="text-xs text-amber-700 dark:text-amber-300 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-700/60">Jalankan migrasi SQL Step 49 di Supabase agar Shared Workspace aktif.</p>'
+        ? '<p class="text-xs text-amber-700 dark:text-amber-300 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-700/60">Workspace Bersama belum tersedia sampai server diperbarui.</p>'
         : '';
       const listHtml = list.length
         ? list.map((w) => `
             <button type="button" data-ws-open="${escapeAttrJS(w.id)}" class="w-full p-3 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-brand text-left flex items-center justify-between gap-3 transition-colors">
               <span class="min-w-0">
                 <span class="block text-sm font-bold text-slate-800 dark:text-white truncate">${escapeHtmlJS(w.name)}</span>
-                <span class="block text-xs text-slate-500 dark:text-slate-400">Klik untuk buka kas bersama</span>
+                <span class="block text-xs text-slate-500 dark:text-slate-400">${w.archived ? 'Ditutup · baca saja' : 'Klik untuk buka kas bersama'}</span>
               </span>
               ${wsRoleBadge(w.role)}
             </button>`).join('')
@@ -306,10 +348,10 @@
         html: `
           <div class="text-left space-y-3">
             ${migrationHint}
-            <div class="grid grid-cols-2 gap-2">
+            ${data?.migrationNeeded ? '' : `<div class="grid grid-cols-2 gap-2">
               <button type="button" id="ws-create-btn" class="min-h-10 px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold">+ Buat Baru</button>
               <button type="button" id="ws-join-btn" class="min-h-10 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold">Gabung Kode</button>
-            </div>
+            </div>`}
             <div class="space-y-2 max-h-64 overflow-y-auto">${listHtml}</div>
           </div>`,
         showConfirmButton: true,

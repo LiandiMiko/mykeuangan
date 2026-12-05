@@ -54,6 +54,7 @@
     ];
     return {
       seq: 100,
+      splitReceipts: new Map(),
       transactions,
       wallets,
       transfers: [
@@ -133,6 +134,35 @@
       };
       s.transactions.push(tx);
       return cloneVal({ transaction: tx, transactions: s.transactions, currentPeriod: s.currentPeriod });
+    },
+    api_addSplitTransaction: (d) => {
+      const s = ensureDemoState();
+      const money = (v) => {
+        const m = /^([0-9]{1,12})(?:[.]([0-9]{1,2}))?$/.exec(String(v));
+        return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0')) : 0;
+      };
+      if (!d || typeof d.splitGroupId !== 'string' || !Array.isArray(d.rows) || d.rows.length < 2 || d.rows.length > 50 ||
+          !['Pemasukan', 'Pengeluaran'].includes(d.tipe) || !/^\d{4}-\d{2}-\d{2}$/.test(d.tanggal) ||
+          d.rows.some((row) => !row || typeof row.kategori !== 'string' || !row.kategori.trim() || !money(row.nominal)) ||
+          d.rows.reduce((sum, row) => sum + money(row.nominal), 0) !== money(d.totalNominal)) {
+        throw new Error('Data split kategori tidak valid.');
+      }
+      const fingerprint = JSON.stringify(d);
+      const prior = s.splitReceipts.get(d.splitGroupId);
+      if (prior) {
+        if (prior.fingerprint !== fingerprint) throw new Error('Kunci split kategori sudah digunakan untuk data yang berbeda.');
+        return cloneVal({ addedTransactions: s.transactions.filter((tx) => prior.ids.includes(tx.id)) });
+      }
+      const walletId = d.walletId || (s.wallets[0] && s.wallets[0].id);
+      if (!s.wallets.some((w) => w.id === walletId)) throw new Error('Dompet tidak ditemukan.');
+      const addedTransactions = d.rows.map((row) => ({
+        id: 'demo-tx-' + (++s.seq), tanggal: d.tanggal, tipe: d.tipe, kategori: row.kategori.trim(),
+        nominal: Number(row.nominal), keterangan: String(row.keterangan || ''), walletId,
+        splitGroupId: d.splitGroupId, version: 1
+      }));
+      s.transactions.push(...addedTransactions);
+      s.splitReceipts.set(d.splitGroupId, { fingerprint, ids: addedTransactions.map((tx) => tx.id) });
+      return cloneVal({ addedTransactions });
     },
     api_updateTransaction: (id, d) => {
       const s = ensureDemoState();
@@ -281,7 +311,7 @@
   };
 
   root.__mkDemo = {
-    CORE_VIEWS: ['dashboard', 'form', 'laporan', 'histori', 'budgeting', 'updates'],
+    CORE_VIEWS: ['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates'],
     createSeedState: createDemoSeed,
     resetState: () => { demoState = createDemoSeed(); return formatDemoPayload(); },
     handleCall: async (fn, args) => {

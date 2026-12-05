@@ -416,7 +416,16 @@
       if (!el || el.dataset.fmtBound === '1') return;
       el.dataset.fmtBound = '1';
       el.addEventListener('input', () => {
-        if (!CALC_OP_PATTERN.test(String(el.value || ''))) el.value = formatNominalInputValue(el.value);
+        if (!CALC_OP_PATTERN.test(String(el.value || ''))) {
+          const splitDecimal = el.dataset.splitDecimal === '1'
+            || (el.id === 'tr_nominal' && document.getElementById('tr_split_cat_enable')?.checked);
+          if (!splitDecimal) el.value = formatNominalInputValue(el.value);
+          else if (/^[\d.]*(?:,[0-9]*)?$/.test(el.value)) {
+            const comma = el.value.indexOf(',');
+            el.value = comma < 0 ? formatNominalInputValue(el.value)
+              : (formatNominalInputValue(el.value.slice(0, comma)) || '0') + el.value.slice(comma);
+          }
+        }
         updateCalcPreviewForInput(el);
       });
       el.addEventListener('blur', () => resolveCalcInput(el));

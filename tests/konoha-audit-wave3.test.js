@@ -44,8 +44,9 @@ test('Konoha Wave 3 CI: android-build.yml hardened permissions, concurrency, npm
   assert.match(topSection, /^permissions:\r?\n\s+contents:\s*read\b/m, 'permission top-level harus contents: read');
   assert.doesNotMatch(topSection, /contents:\s*write/, 'permission top-level tidak boleh contents: write');
 
-  const buildAndroidSection = androidYml.split(/\r?\n  build-android:/)[1] || '';
-  assert.match(buildAndroidSection, /permissions:\r?\n\s+contents:\s*write\b/, 'job build-android harus memiliki contents: write');
+  const [buildAndroidSection, publishAndroidSection] = (androidYml.split(/\r?\n  build-android:/)[1] || '').split(/\r?\n  publish-android:/);
+  assert.doesNotMatch(buildAndroidSection, /contents:\s*write\b/, 'build input tidak boleh punya izin publikasi');
+  assert.match(publishAndroidSection, /permissions:\r?\n\s+contents:\s*write\b/, 'izin write hanya untuk job publikasi Android');
   assert.match(
     androidYml,
     /cancel-in-progress:\s*\$\{\{\s*github\.ref\s*!=\s*'refs\/heads\/main'\s*&&\s*!startsWith\(github\.ref,\s*'refs\/tags\/'\)\s*\}\}/,

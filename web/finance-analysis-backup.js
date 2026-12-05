@@ -7,6 +7,32 @@
     : root.FinanceAnalysisCore;
 
   const MAX_NOMINAL = 999999999999.99;
+  const PERSONAL_BACKUP_SCHEMA_VERSION = 2;
+  const BACKUP_WALLET_KINDS = ['bank', 'cash', 'ewallet', 'credit_card', 'paylater'];
+  const BACKUP_RECURRING_FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'yearly'];
+
+  function optionalBackupNumber(value, max, label, integer) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    if ((typeof value !== 'number' && (typeof value !== 'string' || !value.trim()))
+        || !Number.isFinite(number) || number < (integer ? 1 : 0) || number > max
+        || (integer ? !Number.isInteger(number) : Math.round(number * 100) / 100 !== number)) {
+      throw new Error(label + ' pada backup tidak valid.');
+    }
+    return number;
+  }
+
+  function backupFlag(value, label) {
+    if (value === true || value === 'true') return true;
+    if (value === false || value === 'false') return false;
+    throw new Error(label + ' pada backup tidak valid.');
+  }
+
+  function validBackupDate(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.startsWith('0000-')) return false;
+    const time = new Date(date + 'T00:00:00.000Z');
+    return Number.isFinite(time.getTime()) && time.toISOString().slice(0, 10) === date;
+  }
 
   // Nama dompet untuk sebuah id dompet lama (dari backup) atau id dompet
   // yang sudah ada di akun. '' = tidak dapat dipetakan.
@@ -57,6 +83,13 @@
         walletId: t.walletId ? String(t.walletId) : '',
         walletName: walletNameOf(t.walletId)
       };
+      const splitGroup = t.splitGroupId ?? t.split_group_id;
+      if (splitGroup !== undefined && splitGroup !== null && splitGroup !== '') {
+        if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(splitGroup))) {
+          throw new Error('ID grup transaksi pada backup tidak valid.');
+        }
+        item.splitGroupId = String(splitGroup).toLowerCase();
+      }
       // Signature hanya untuk baris TANPA id stabil: dua kopi identik
       // dengan id berbeda adalah dua pembelian sah dan keduanya masuk.
       if (!stableId) {
@@ -190,6 +223,12 @@
         return;
       }
       const item = { bulan, kategori, jumlah };
+      if ('rolloverEnabled' in b || 'rollover_enabled' in b) {
+        item.rolloverEnabled = backupFlag(b.rolloverEnabled ?? b.rollover_enabled, 'Opsi rollover budget');
+      }
+      if ('rolloverCap' in b || 'rollover_cap' in b) {
+        item.rolloverCap = optionalBackupNumber(b.rolloverCap ?? b.rollover_cap, MAX_NOMINAL, 'Batas rollover budget', false);
+      }
       const sig = budgetSig(item);
       if (seen.has(sig)) { skipped += 1; return; }
       seen.add(sig);
@@ -242,29 +281,52 @@
   }
 
   function filterNewBackupWallets(rawWallets, existingWallets) {
-    const seen = new Set((Array.isArray(existingWallets) ? existingWallets : []).map((w) => String(w.name || '').trim().toLowerCase()));
-    const walletNameByOldId = {};
+    const seen = new Map((Array.isArray(existingWallets) ? existingWallets : []).map((w) => [String(w.name || '').trim().toLowerCase(), w]));
+    const walletNameByOldId = Object.create(null);
     const added = [];
     let skipped = 0;
     (Array.isArray(rawWallets) ? rawWallets : []).forEach((w) => {
       if (!w || typeof w !== 'object') { skipped += 1; return; }
       const name = String(w.name || '').trim().slice(0, 80);
       if (!name) { skipped += 1; return; }
-      if (w.id) walletNameByOldId[String(w.id)] = name;
       const key = name.toLowerCase();
-      if (seen.has(key)) { skipped += 1; return; }
-      seen.add(key);
-      const rawKind = String(w.kind || '').toLowerCase();
-      const kind = ['bank', 'cash', 'ewallet'].includes(rawKind) ? rawKind : 'bank';
+      const rawKind = String(w.kind || '').trim().toLowerCase();
+      const kind = rawKind || 'bank';
+      if (!BACKUP_WALLET_KINDS.includes(kind)) throw new Error('Jenis dompet pada backup tidak didukung: ' + kind);
       const openingBalance = Math.max(0, Number(w.openingBalance ?? w.opening_balance) || 0);
-      added.push({ name, kind, openingBalance });
+      const item = { name, kind, openingBalance };
+      if ('creditLimit' in w || 'credit_limit' in w) {
+        item.creditLimit = optionalBackupNumber(w.creditLimit ?? w.credit_limit, MAX_NOMINAL, 'Limit kredit', false);
+      }
+      if ('billingDay' in w || 'billing_day' in w) {
+        item.billingDay = optionalBackupNumber(w.billingDay ?? w.billing_day, 31, 'Tanggal cetak tagihan', true);
+      }
+      if ('dueDay' in w || 'due_day' in w) {
+        item.dueDay = optionalBackupNumber(w.dueDay ?? w.due_day, 31, 'Tanggal jatuh tempo', true);
+      }
+      const matchingWallet = seen.get(key);
+      if (matchingWallet) {
+        if (rawKind && matchingWallet.kind && rawKind !== matchingWallet.kind) {
+          throw new Error('Jenis dompet pada backup berbeda dari dompet dengan nama yang sama: ' + name);
+        }
+        if (w.id) walletNameByOldId[String(w.id)] = String(matchingWallet.name).trim();
+        skipped += 1;
+        return;
+      }
+      seen.set(key, item);
+      if (w.id) walletNameByOldId[String(w.id)] = name;
+      added.push(item);
     });
     return { added, skipped, walletNameByOldId };
   }
 
   function filterNewBackupRecurring(rawRecurring, existingRecurring) {
     const sigFn = (r) => `${String(r.tipe || '').trim()}|${String(r.kategori || '').trim().toLowerCase()}|${(Number(r.nominal) || 0).toFixed(2)}|${Math.trunc(Number(r.dayOfMonth ?? r.day_of_month) || 0)}|${String(r.keterangan || '').trim().toLowerCase()}`;
-    const seen = new Set((Array.isArray(existingRecurring) ? existingRecurring : []).map(sigFn));
+    const recs = Array.isArray(existingRecurring) ? existingRecurring : [];
+    const scheduleSig = (r) => `${sigFn(r)}|${String(r.frequency ?? 'monthly').trim().toLowerCase()}|${String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10)}`;
+    const seen = new Set(recs.map(sigFn));
+    const seenSchedules = new Set(recs.map(scheduleSig));
+    const seenIds = new Set(recs.map((r) => r.id).filter(Boolean).map(String));
     const added = [];
     let skipped = 0;
     (Array.isArray(rawRecurring) ? rawRecurring : []).forEach((r) => {
@@ -277,9 +339,27 @@
         skipped += 1; return;
       }
       const item = { tipe, kategori, nominal, dayOfMonth, keterangan: String(r.keterangan || '').trim(), active: r.active === undefined ? true : r.active === true || r.active === 'true', lastRun: String(r.lastRun ?? r.last_run ?? '') };
+      if ('frequency' in r) {
+        item.frequency = String(r.frequency ?? '').trim().toLowerCase();
+        if (!BACKUP_RECURRING_FREQUENCIES.includes(item.frequency)) throw new Error('Frekuensi jadwal rutin pada backup tidak didukung.');
+      }
+      if ('isSubscription' in r || 'is_subscription' in r) {
+        item.isSubscription = backupFlag(r.isSubscription ?? r.is_subscription, 'Opsi langganan');
+      }
+      if ('anchorDate' in r || 'anchor_date' in r) {
+        item.anchorDate = String(r.anchorDate ?? r.anchor_date ?? '');
+        if (item.anchorDate && !validBackupDate(item.anchorDate)) throw new Error('Tanggal acuan jadwal rutin pada backup tidak valid.');
+      }
       const sig = sigFn(item);
-      if (seen.has(sig)) { skipped += 1; return; }
+      const scheduled = item.frequency !== undefined || item.anchorDate !== undefined;
+      const schedule = scheduleSig(item);
+      if ((r.id && seenIds.has(String(r.id))) || (scheduled ? seenSchedules.has(schedule) : seen.has(sig))) {
+        skipped += 1;
+        return;
+      }
       seen.add(sig);
+      seenSchedules.add(schedule);
+      if (r.id) seenIds.add(String(r.id));
       added.push(item);
     });
     return { added, skipped };
@@ -345,6 +425,10 @@
     if (!backupObj || typeof backupObj !== 'object') return empty;
 
     const src = (backupObj.data && typeof backupObj.data === 'object') ? backupObj.data : backupObj;
+    const backupVersion = src.schemaVersion ?? backupObj.schemaVersion;
+    if (backupVersion !== undefined && backupVersion !== PERSONAL_BACKUP_SCHEMA_VERSION) {
+      return { ...empty, error: 'Versi skema backup tidak didukung. Gunakan versi aplikasi yang sesuai.' };
+    }
     const rawTx = Array.isArray(src.transactions) ? src.transactions : (Array.isArray(src.transaksi) ? src.transaksi : null);
     const rawBudgets = Array.isArray(src.budgets) ? src.budgets : null;
     const rawGoals = Array.isArray(src.goals) ? src.goals : null;
@@ -366,12 +450,17 @@
     const existingWallets = Array.isArray(existing.wallets) ? existing.wallets : [];
     const existingTransfers = Array.isArray(existing.transfers) ? existing.transfers : [];
     // Dompet dulu: pemetaannya dibutuhkan transaksi & transfer (§2).
-    const walletRes = filterNewBackupWallets(rawWallets, existingWallets);
-    const txRes = filterNewBackupTransactions(rawTx, existingTxList, walletRes.walletNameByOldId, existingWallets);
-    const budgetRes = filterNewBackupBudgets(rawBudgets, existing.budgets);
+    let walletRes, budgetRes, recRes, txRes;
+    try {
+      walletRes = filterNewBackupWallets(rawWallets, existingWallets);
+      budgetRes = filterNewBackupBudgets(rawBudgets, existing.budgets);
+      recRes = filterNewBackupRecurring(rawRecurring, existing.recurring);
+      txRes = filterNewBackupTransactions(rawTx, existingTxList, walletRes.walletNameByOldId, existingWallets);
+    } catch (err) {
+      return { ...empty, error: err.message };
+    }
     const goalRes = filterNewBackupGoals(rawGoals, existing.goals);
     const catRes = filterNewBackupCategories(rawCategories, existing.categories);
-    const recRes = filterNewBackupRecurring(rawRecurring, existing.recurring);
     const assetRes = filterNewBackupAssets(rawAssets, existing.assets);
     const dueRes = filterNewBackupDebtDueDates(rawDueDates, existing.debtDueDates);
     const transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets);
@@ -471,33 +560,28 @@
       return (d >= range.start && d <= range.end) ? [d] : [];
     }
     const rawAnchor = String(rec.anchorDate ?? rec.anchor_date ?? '').slice(0, 10);
+    const anchorMs = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Date.parse(rawAnchor + 'T00:00:00Z') : NaN;
+    if (!Number.isFinite(anchorMs) || new Date(anchorMs).toISOString().slice(0, 10) !== rawAnchor || rawAnchor > range.end) return [];
+    const floor = [range.start, rawAnchor, String(rec.postingStartsOn ?? rec.posting_starts_on ?? '').slice(0, 10)].sort().pop();
     if (freq === 'yearly') {
-      const anchorMonth = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Number(rawAnchor.slice(5, 7)) : 1;
-      const anchorDay = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Number(rawAnchor.slice(8, 10)) : recDay;
+      const anchorMonth = Number(rawAnchor.slice(5, 7));
+      const anchorDay = Number(rawAnchor.slice(8, 10));
       const years = Array.from(new Set([Number(range.start.slice(0, 4)), Number(range.end.slice(0, 4))]));
       const out = [];
       years.forEach((yr) => {
         const dim = new Date(Date.UTC(yr, anchorMonth, 0)).getUTCDate();
         const dd = `${yr}-${String(anchorMonth).padStart(2, '0')}-${String(Math.min(anchorDay, dim)).padStart(2, '0')}`;
-        if (dd >= range.start && dd <= range.end) out.push(dd);
+        if (dd >= floor && dd <= range.end) out.push(dd);
       });
       return out;
     }
     const stepDays = freq === 'weekly' ? 7 : 14;
-    let cursor = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor)
-      ? rawAnchor
-      : `${startYm}-${String(Math.min(recDay, startDays)).padStart(2, '0')}`;
-    if (cursor > range.end) return [];
-    let guard = 0;
-    while (cursor < range.start && guard < 2000) {
-      cursor = addDaysIso(cursor, stepDays);
-      guard += 1;
-    }
+    const distance = (Date.parse(floor + 'T00:00:00Z') - anchorMs) / 86400000;
+    let cursor = addDaysIso(rawAnchor, Math.ceil(distance / stepDays) * stepDays);
     const out = [];
-    while (cursor <= range.end && guard < 2050) {
+    while (cursor <= range.end) {
       out.push(cursor);
       cursor = addDaysIso(cursor, stepDays);
-      guard += 1;
     }
     return out;
   }
@@ -524,7 +608,7 @@
     let totalDueAmount = 0;
 
     activeList.forEach((rec) => {
-      const recNominal = Math.round(Number(rec.nominal) || 0);
+      const recNominal = Number(rec.nominal) || 0;
       const recCat = String(rec.kategori || '').trim().toLowerCase();
       const recDay = Math.max(1, Math.min(31, Math.trunc(Number(rec.dayOfMonth ?? rec.day_of_month) || 1)));
       const freq = normalizeRecFrequency(rec.frequency);
@@ -534,13 +618,13 @@
         .filter((d) => d <= curDateStr);
 
       if (freq === 'monthly' || freq === 'yearly') {
-        const lastRunInPeriod = lastRunDate && core.isInPeriod(lastRunDate, activePeriod, payDay);
+        const dueDate = candidates[0] || '';
+        const lastRunInPeriod = lastRunDate && dueDate && (freq === 'yearly' ? lastRunDate >= dueDate : lastRunDate.slice(0, 7) >= dueDate.slice(0, 7));
         const alreadyTransacted = lastRunInPeriod || txList.some((tx) =>
           tx.tipe === rec.tipe &&
           String(tx.kategori || '').trim().toLowerCase() === recCat &&
           Math.abs((Number(tx.nominal) || 0) - recNominal) <= 1
         );
-        const dueDate = candidates[0] || '';
         if (!alreadyTransacted && dueDate) {
           dueBills.push({
             id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
@@ -662,7 +746,7 @@
   const backupApi = {
     prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeSubscriptionRadar, computeCycleForecast,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
-    filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL
+    filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };
   root.FinanceAnalysisBackup = backupApi;
   if (typeof module !== 'undefined' && module.exports) module.exports = backupApi;

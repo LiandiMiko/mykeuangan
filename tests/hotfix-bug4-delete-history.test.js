@@ -186,16 +186,19 @@ test('§3 FK ke auth.users: semua definisi di repo adalah CASCADE atau SET NULL 
   const files = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
   const sqlFiles = files.map((f) => path.join(MIG_DIR, f));
   sqlFiles.push('db/schema.sql', 'db/002_wallets.sql');
-  const fkRe = /references\s+auth\.users\s*\(id\)([^,;\n]*)/gi;
+  const fkRe = /references\s+auth\.users\s*\(id\)\s*(on\s+delete\s+(?:no\s+action|set\s+default|set\s+null|cascade|restrict))?/gi;
   const found = [];
   for (const file of sqlFiles) {
     const sql = stripSqlComments(fs.readFileSync(file, 'utf8'));
     let m;
     while ((m = fkRe.exec(sql))) {
-      const action = (m[1] || '').trim().toLowerCase();
-      found.push({ file, action });
+      const action = (m[1] || '').toLowerCase().replace(/\s+/g, ' ').trim();
+      const preceding = sql.slice(Math.max(0, m.index - 150), m.index);
+      const name = /add\s+constraint\s+(\w+)\s+foreign\s+key\s*\([^)]*\)\s*$/i.exec(preceding)?.[1]
+        || /(\w+)\s+uuid\s*$/i.exec(preceding)?.[1];
+      found.push({ file, action, name });
       assert.ok(
-        action === '' || action.startsWith('on delete cascade') || action.startsWith('on delete set null'),
+        action === 'on delete cascade' || action === 'on delete set null',
         `${file}: FK ke auth.users dengan aksi "${action}" akan MEMBLOKIR delete user (harus CASCADE atau SET NULL)`,
       );
       assert.doesNotMatch(action, /no action|restrict/,
@@ -203,14 +206,18 @@ test('§3 FK ke auth.users: semua definisi di repo adalah CASCADE atau SET NULL 
     }
   }
   assert.ok(found.length > 0, 'harus menemukan FK ke auth.users di repo');
-  // Satu-satunya SET NULL yang terlihat dari sumber repo:
-  // admin_audit_logs.actor_user_id (jejak audit bertahan, aktor jadi
-  // NULL) — tidak memblokir karena SET NULL, bukan NO ACTION.
+  // Hanya relasi atribusi audit dan ledger bersama yang sengaja
+  // dipertahankan tanpa tautan akun. Jangan izinkan SET NULL di tabel lain.
   const setNull = found.filter((f) => f.action.startsWith('on delete set null'));
   assert.deepEqual(
-    setNull.map((f) => f.file.replace(/\\/g, '/')),
-    ['supabase/migrations/20261125120000_admin_audit_and_telegram_unlink.sql'],
-    'SET NULL ke auth.users yang terlihat di repo harus tepat 1 (admin_audit_logs.actor_user_id)',
+    setNull.map((f) => [f.file.replace(/\\/g, '/').split('/').at(-1), f.name]),
+    [
+      ['20261125120000_admin_audit_and_telegram_unlink.sql', 'actor_user_id'],
+      ['20261205160400_workspace_ledger_lifecycle.sql', 'workspaces_owner_id_fkey'],
+      ['20261205160400_workspace_ledger_lifecycle.sql', 'workspace_transactions_created_by_fkey'],
+      ['20261205160400_workspace_ledger_lifecycle.sql', 'workspace_invites_used_by_fkey']
+    ],
+    'SET NULL dibatasi pada kolom atribusi yang diizinkan',
   );
   // Batasan jujur: hitungan live tim tes adalah 31 FK dengan 2 SET
   // NULL — angka itu berasal dari katalog produksi (pg_constraint),

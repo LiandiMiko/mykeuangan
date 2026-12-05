@@ -7,7 +7,7 @@
   'use strict';
 
   const AUTO_POST_KEY = 'mk_auto_post_recurring';
-  const AUTO_POST_DATE_KEY = 'mk_auto_post_last_date';
+  let lastAutoBatch = '';
   let autoPostInFlight = false;
 
   function renderCashflowRunwayStrip() {
@@ -72,7 +72,7 @@
       return;
     }
 
-    const todayStr = localToday();
+    const todayStr = recurringToday();
     const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay);
     if (!due || due.count === 0) {
       banner.classList.add('hide');
@@ -127,27 +127,37 @@
     return (ws[0] && ws[0].id) || '';
   }
 
+  function recurringToday() {
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  }
+
   async function postRecurringBillsBatch(bills, targetWalletId, todayStr) {
-    let lastResult = null;
+    const result = { created: 0, skipped: 0, failed: 0, refreshPending: false };
+    const transactions = new Map();
+    const blockedRules = new Set();
+    let lastPayload = {};
     for (const bill of bills) {
-      const occDate = bill.dueDate || todayStr;
-      if (bill.frequency === 'weekly' || bill.frequency === 'biweekly') {
-        await callServer('api_addTransaction', {
-          tanggal: occDate,
-          tipe: bill.tipe,
-          kategori: bill.kategori,
-          nominal: bill.nominal,
-          keterangan: bill.keterangan || ('Otomatis: ' + bill.kategori),
-          walletId: targetWalletId,
-          idempotencyKey: 'rec:' + bill.id + ':' + occDate
-        });
-        lastResult = await callServer('api_markRecurringRun', [bill.id], occDate);
-      } else {
-        lastResult = await callServer('api_postRecurringOccurrence',
-          bill.id, occDate, todayStr, targetWalletId);
+      if (blockedRules.has(bill.id)) { result.skipped++; continue; }
+      try {
+        const outcome = await callServer('api_postRecurringOccurrence', bill.id, bill.dueDate, todayStr, targetWalletId);
+        if (outcome.transaction?.id) transactions.set(outcome.transaction.id, outcome.transaction);
+        if (outcome.recurringRefreshPending) result.refreshPending = true;
+        if (outcome.created) result.created++;
+        else result.skipped++;
+        Object.assign(lastPayload, outcome);
+      } catch (error) {
+        blockedRules.add(bill.id);
+        result.failed++;
+        result.firstError ||= error;
       }
     }
-    if (lastResult) await refreshFromServer(lastResult);
+    delete lastPayload.transaction;
+    if (transactions.size) lastPayload.addedTransactions = Array.from(transactions.values());
+    if (Object.keys(lastPayload).length) {
+      try { await refreshFromServer(lastPayload); }
+      catch (_) { result.refreshPending = true; }
+    }
+    return result;
   }
 
   function toggleAutoPostRecurring() {
@@ -167,22 +177,28 @@
   async function maybeAutoPostDueRecurring() {
     if (autoPostInFlight || !root.isDataReady || !navigator.onLine || localStorage.getItem(AUTO_POST_KEY) !== '1') return;
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.getDueRecurringBills !== 'function') return;
-    const todayStr = localToday();
-    if (localStorage.getItem(AUTO_POST_DATE_KEY) === todayStr) return;
-    const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay);
-    if (!due || !due.count) return;
+    const todayStr = recurringToday();
+    // Automatic follow-up must not post a historical UI cycle just
+    // because the user has navigated to it.
+    const currentCycle = typeof root.cycleOfDate === 'function' ? root.cycleOfDate(todayStr) : todayStr.slice(0, 7);
+    const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, currentCycle, DB.payrollDay);
+    const bills = (due?.dueBills || []).filter(bill =>
+      bill.frequency !== 'monthly' || bill.dueDate.slice(0, 7) === todayStr.slice(0, 7));
+    if (!bills.length) return;
+    const key = JSON.stringify([todayStr, bills.map(b => [b.id, b.dueDate])]);
+    if (key === lastAutoBatch) return;
     autoPostInFlight = true;
     const walletId = resolveDefaultRecurringWalletId();
     try {
-      await postRecurringBillsBatch(due.dueBills, walletId, todayStr);
-      localStorage.setItem(AUTO_POST_DATE_KEY, todayStr);
+      const result = await postRecurringBillsBatch(bills, walletId, todayStr);
+      if (result.failed === 0 && !result.refreshPending) lastAutoBatch = key;
     } catch (_) { /* retry on later render; manual fallback remains */ }
     finally { autoPostInFlight = false; }
   }
 
   async function batchRecordRecurring() {
     if (!root.isDataReady || typeof FinanceAnalysis === 'undefined') return;
-    const todayStr = localToday();
+    const todayStr = recurringToday();
     const due = FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay);
     if (!due || due.count === 0) {
       Swal.fire({ icon: 'info', title: 'Semua Sudah Dicatat', text: 'Tidak ada tagihan rutin yang jatuh tempo untuk dicatat.', customClass: { popup: getSwalClass() } });
@@ -217,13 +233,16 @@
     Swal.fire({ title: 'Mencatat Jadwal Rutin...', text: 'Menyimpan transaksi ke database', allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     try {
       const targetWalletId = (res.value && res.value.walletId) || resolveDefaultRecurringWalletId();
-      await postRecurringBillsBatch(due.dueBills, targetWalletId, todayStr);
-      Swal.fire({ icon: 'success', title: 'Berhasil Dicatat!', text: `${due.count} tagihan rutin berhasil dicatat ke siklus ini.`, timer: 1500, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      const result = await postRecurringBillsBatch(due.dueBills, targetWalletId, todayStr);
+      if (result.failed && !result.created && !result.skipped && result.firstError) throw result.firstError;
+      const detail = `${result.created} dicatat, ${result.skipped} dilewati, ${result.failed} belum dapat dikonfirmasi.`
+        + (result.refreshPending ? ' Muat ulang untuk memperbarui tampilan.' : '');
+      Swal.fire({ icon: result.failed ? 'warning' : 'success', title: 'Hasil Pencatatan Rutin', text: detail, customClass: { popup: getSwalClass() } });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
       else Swal.fire({ icon: 'error', title: 'Gagal', text: (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'Terjadi kesalahan. Coba lagi.'), customClass: { popup: getSwalClass() } });
     }
   }
 
-  Object.assign(root, { checkAndRenderDueRecurringBanner, batchRecordRecurring, toggleAutoPostRecurring, renderCashflowRunwayStrip });
+  Object.assign(root, { checkAndRenderDueRecurringBanner, batchRecordRecurring, toggleAutoPostRecurring, renderCashflowRunwayStrip, recurringToday });
 })(typeof window !== 'undefined' ? window : globalThis);

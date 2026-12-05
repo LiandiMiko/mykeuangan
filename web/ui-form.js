@@ -509,7 +509,7 @@
         if (Number.isFinite(v) && v > 0) allocated += v;
       });
     }
-    const diff = Math.round(total - allocated);
+    const diff = (Math.round(total * 100) - Math.round(allocated * 100)) / 100;
     if (total <= 0) {
       remEl.textContent = `Total teralokasi: ${formatRupiah(allocated).replace(',00', '')}`;
       remEl.className = 'text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums';
@@ -550,12 +550,13 @@
 
     const nomInp = document.createElement('input');
     nomInp.type = 'text';
-    nomInp.inputMode = 'numeric';
+    nomInp.inputMode = 'decimal';
+    nomInp.dataset.splitDecimal = '1';
     nomInp.autocomplete = 'off';
     nomInp.placeholder = 'Nominal (Rp)';
     nomInp.setAttribute('aria-label', 'Nominal baris split');
     nomInp.className = 'mk-split-cat-nominal w-full min-h-10 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand tabular-nums';
-    if (preset && Number(preset.nominal) > 0) nomInp.value = formatNominalInputValue(Math.round(Number(preset.nominal)));
+    if (preset && Number(preset.nominal) > 0) nomInp.value = String(Number(preset.nominal)).replace('.', ',');
     if (!nomInp.id) nomInp.id = 'mk_sc_nom_' + Math.random().toString(36).slice(2, 8);
 
     const noteInp = document.createElement('input');
@@ -627,7 +628,7 @@
     const rows = rowsEl
       ? Array.from(rowsEl.querySelectorAll('.mk-split-cat-row')).map((r) => ({
         kategori: String((r.querySelector('.mk-split-cat-select') || {}).value || '').trim(),
-        nominal: Math.round(parseFormattedNominal((r.querySelector('.mk-split-cat-nominal') || {}).value) || 0),
+        nominal: parseFormattedNominal((r.querySelector('.mk-split-cat-nominal') || {}).value) || 0,
         note: String((r.querySelector('.mk-split-cat-note') || {}).value || '').trim()
       }))
       : [];

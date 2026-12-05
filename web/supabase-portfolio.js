@@ -6,6 +6,14 @@
   const { sb, fail, num, ymd, syncPeriod, trxFromRow, fetchAll, fetchCategoriesOnly, fetchWalletsOnly, fetchWalletsAndTransfers, fetchAssetsOnly, createConflictError, loadVersionedRow, resolveExpectedVersion } = core;
 
   const walletVersionColumns = 'id,name,kind,opening_balance,sort,version';
+  const creditWalletKinds = new Set(['credit_card', 'paylater']);
+
+  function failWalletWrite(error) {
+    if (error && /\b(?:credit_limit|billing_day|due_day|wallets_kind_check)\b/i.test(String(error.message || ''))) {
+      throw new Error('Perubahan dompet tidak disimpan. Kartu Kredit/PayLater memerlukan migrasi SQL Step 49 di Supabase.');
+    }
+    fail(error);
+  }
 
   const CRYPTO_ID_MAP = {
     BTC: 'bitcoin', ETH: 'ethereum', ONDO: 'ondo-finance', TAO: 'bittensor', SOL: 'solana', ADA: 'cardano',
@@ -355,8 +363,8 @@
           if (d[jsKey] !== undefined) {
             if (d[jsKey] === null || d[jsKey] === '') out[dbKey] = null;
             else {
-              const day = Math.trunc(Number(d[jsKey]));
-              if (!Number.isFinite(day) || day < 1 || day > 31) throw new Error('Tanggal cetak/jatuh tempo harus antara 1 dan 31.');
+              const day = Number(d[jsKey]);
+              if (!Number.isInteger(day) || day < 1 || day > 31) throw new Error('Tanggal cetak/jatuh tempo harus antara 1 dan 31.');
               out[dbKey] = day;
             }
           }
@@ -364,19 +372,24 @@
         return out;
       };
       const extCredit = parseCreditFields();
+      // Old clients sent empty credit fields even for ordinary wallets. They
+      // do not request any metadata in a create and can use the base schema.
+      // Credit kinds always require the complete metadata schema.
+      if (creditWalletKinds.has(kind)) {
+        for (const field of ['credit_limit', 'billing_day', 'due_day']) {
+          if (extCredit[field] === undefined) extCredit[field] = null;
+        }
+      } else {
+        if (Object.values(extCredit).some((value) => value !== null)) throw new Error('Detail kredit hanya berlaku untuk Kartu Kredit/PayLater.');
+        Object.keys(extCredit).forEach((field) => { delete extCredit[field]; });
+      }
       const { data: lastWallet, error: sortError } = await sb.from('wallets').select('sort').order('sort', { ascending: false }).limit(1).maybeSingle();
       fail(sortError);
       const sort = (lastWallet && Number(lastWallet.sort) || 0) + 1;
       const baseRow = { name, kind, opening_balance: openingBalance, sort };
       const fullRow = Object.assign({}, baseRow, extCredit);
-      let { error } = await sb.from('wallets').insert(fullRow);
-      if (error && /credit_limit|billing_day|due_day|column|schema cache|PGRST/i.test(String(error.message || error))) {
-        ({ error } = await sb.from('wallets').insert(baseRow));
-      }
-      if (error && /wallets_kind_check/i.test(String(error.message || error))) {
-        throw new Error('Dompet Kartu Kredit/PayLater memerlukan migrasi SQL Step 49 di Supabase.');
-      }
-      fail(error);
+      const { error } = await sb.from('wallets').insert(fullRow);
+      failWalletWrite(error);
       return fetchWalletsOnly();
     },
 
@@ -409,18 +422,21 @@
       if (d.billingDay !== undefined) {
         if (d.billingDay === null || d.billingDay === '') extPatch.billing_day = null;
         else {
-          const bd = Math.trunc(Number(d.billingDay));
-          if (!Number.isFinite(bd) || bd < 1 || bd > 31) throw new Error('Tanggal cetak harus antara 1 dan 31.');
+          const bd = Number(d.billingDay);
+          if (!Number.isInteger(bd) || bd < 1 || bd > 31) throw new Error('Tanggal cetak harus antara 1 dan 31.');
           extPatch.billing_day = bd;
         }
       }
       if (d.dueDay !== undefined) {
         if (d.dueDay === null || d.dueDay === '') extPatch.due_day = null;
         else {
-          const dd = Math.trunc(Number(d.dueDay));
-          if (!Number.isFinite(dd) || dd < 1 || dd > 31) throw new Error('Tanggal jatuh tempo harus antara 1 dan 31.');
+          const dd = Number(d.dueDay);
+          if (!Number.isInteger(dd) || dd < 1 || dd > 31) throw new Error('Tanggal jatuh tempo harus antara 1 dan 31.');
           extPatch.due_day = dd;
         }
+      }
+      if (patch.kind && !creditWalletKinds.has(patch.kind) && Object.values(extPatch).some((value) => value !== null)) {
+        throw new Error('Detail kredit hanya berlaku untuk Kartu Kredit/PayLater.');
       }
       // Dulu: field tidak valid diam-diam dibuang dan update KOSONG tetap
       // dikirim lalu dilaporkan sukses — no-op yang menyamar sebagai sukses.
@@ -447,14 +463,12 @@
         });
       }
       const fullPatch = Object.assign({}, patch, extPatch);
-      let { data, error } = await sb.from('wallets').update(fullPatch).eq('id', id).eq('version', resolved.expected).select('id').maybeSingle();
-      if (error && /credit_limit|billing_day|due_day|column|schema cache|PGRST/i.test(String(error.message || error)) && Object.keys(patch).length) {
-        ({ data, error } = await sb.from('wallets').update(patch).eq('id', id).eq('version', resolved.expected).select('id').maybeSingle());
-      }
-      if (error && /wallets_kind_check/i.test(String(error.message || error))) {
-        throw new Error('Dompet Kartu Kredit/PayLater memerlukan migrasi SQL Step 49 di Supabase.');
-      }
-      fail(error);
+      // Request the whole credit schema in the write's return projection;
+      // do not retry with fewer fields or overwrite omitted metadata.
+      const returning = creditWalletKinds.has(patch.kind) || Object.keys(extPatch).length
+        ? 'id,credit_limit,billing_day,due_day' : 'id';
+      const { data, error } = await sb.from('wallets').update(fullPatch).eq('id', id).eq('version', resolved.expected).select(returning).maybeSingle();
+      failWalletWrite(error);
       if (!data) {
         const current = await loadVersionedRow('wallets', id, walletVersionColumns);
         if (!current) {

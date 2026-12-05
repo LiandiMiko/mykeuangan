@@ -685,7 +685,8 @@ test('4.6 formula injection: spasi di depan pemicu dan | % disanitasi di CSV dan
 test('4.6 backup JSON: peringatan tidak terenkripsi tampil di dialog dan tombolnya bernama jelas; selektor mati diganti data-action', () => {
   const backup = fs.readFileSync('web/ui-feat-backup.js', 'utf8');
   assert.match(backup, /JSON biasa TIDAK terenkripsi/);
-  assert.match(backup, /siapa pun yang mendapatkan berkas ini dapat membaca seluruh data keuangan Anda/);
+  assert.match(backup, /siapa pun yang mendapatkan berkas ini dapat membaca data keuangan di dalamnya/);
+  assert.match(backup, /Kas bersama, anggota, dan undangan workspace tidak disertakan/);
   assert.match(backup, /confirmButtonText: 'JSON Biasa \(Tidak Terenkripsi\)'/);
   const ux = fs.readFileSync('web/ui-feat-native-ux.js', 'utf8');
   assert.doesNotMatch(ux, /\[onclick\*=/, 'tidak ada lagi selektor [onclick*=...]');

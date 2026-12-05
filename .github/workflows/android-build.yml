@@ -15,7 +15,12 @@ on:
           - release-aab
           - all
       publish_release:
-        description: Publikasikan APK ke GitHub Releases (otomatis aktif saat push ke main / tag v*)
+        description: Publikasikan APK release bertanda tangan (hanya main, setelah uji perangkat fisik)
+        required: false
+        default: false
+        type: boolean
+      device_qa_confirmed:
+        description: Build dari commit ini lulus checklist upgrade dan Google OAuth di HP fisik
         required: false
         default: false
         type: boolean
@@ -50,10 +55,13 @@ jobs:
       !(github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       contains(github.event.head_commit.message, '[web-only]'))
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    outputs:
+      version: ${{ steps.cfg.outputs.version }}
+      has_release_apk: ${{ steps.release_pkg.outputs.has_release_apk }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -70,8 +78,20 @@ jobs:
         id: cfg
         env:
           INPUT_BUILD_TYPE: ${{ inputs.build_type }}
+          PUBLISH_REQUESTED: ${{ inputs.publish_release }}
+          DEVICE_QA_CONFIRMED: ${{ inputs.device_qa_confirmed }}
         run: |
-          node -e "const fs=require('fs'); const pkg=JSON.parse(fs.readFileSync('package.json','utf8')); const bt=process.env.INPUT_BUILD_TYPE || 'all'; fs.appendFileSync(process.env.GITHUB_OUTPUT, 'build_type=' + bt + '\nversion=' + pkg.version + '\n');"
+          set -euo pipefail
+          BUILD_TYPE="${INPUT_BUILD_TYPE:-debug-apk}"
+          if [[ "$PUBLISH_REQUESTED" == "true" ]] && {
+            [[ "$GITHUB_REF" != "refs/heads/main" ]] ||
+            [[ "$DEVICE_QA_CONFIRMED" != "true" ]] ||
+            [[ "$BUILD_TYPE" != "release-apk" && "$BUILD_TYPE" != "all" ]];
+          }; then
+            echo "::error::Publikasi memerlukan main, build release-apk/all, dan konfirmasi QA di HP fisik."
+            exit 1
+          fi
+          printf 'build_type=%s\nversion=%s\n' "$BUILD_TYPE" "$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
 
       - name: Setup Android 16 (API 36) SDK & Build-Tools
         run: |
@@ -203,6 +223,7 @@ jobs:
         env:
           BUILD_TYPE: ${{ steps.cfg.outputs.build_type }}
           APP_VERSION: ${{ steps.cfg.outputs.version }}
+          PUBLISH_REQUESTED: ${{ inputs.publish_release }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -211,7 +232,7 @@ jobs:
           if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
             echo "has_release_apk=false" >> "$GITHUB_OUTPUT"
             echo "has_release_aab=false" >> "$GITHUB_OUTPUT"
-            if [ "$BUILD_TYPE" = "release-apk" ] || [ "$BUILD_TYPE" = "release-aab" ]; then
+            if [ "$BUILD_TYPE" = "release-apk" ] || [ "$BUILD_TYPE" = "release-aab" ] || [ "$PUBLISH_REQUESTED" = "true" ]; then
               echo "::error::Secrets keystore Android belum lengkap (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD). Lihat docs/ANDROID_PLAYSTORE_GUIDE.md."
               exit 1
             fi
@@ -266,59 +287,6 @@ jobs:
         if: always()
         run: rm -f android/mykeuguech-upload.jks android/keystore.properties android/ci-debug.keystore android/debug-keystore.properties
 
-      - name: Publish APK to GitHub Releases
-        if: success() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP_VERSION: ${{ steps.cfg.outputs.version }}
-        run: |
-          shopt -s nullglob
-          RELEASE_APKS=(release/*-release.apk)
-          APKS=("${RELEASE_APKS[@]}")
-          export IS_RELEASE_APK=true
-          if [ ${#APKS[@]} -eq 0 ]; then
-            APKS=(release/*.apk)
-            export IS_RELEASE_APK=false
-          fi
-          if [ ${#APKS[@]} -eq 0 ]; then
-            echo "::warning::Tidak ada berkas .apk di release/ untuk dipublikasikan ke GitHub Releases."
-            exit 0
-          fi
-          TAG_NAME="${GITHUB_REF_NAME:-v${APP_VERSION}}"
-          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
-            TAG_NAME="v${APP_VERSION}"
-          fi
-          node - <<'EOF' > /tmp/release-notes.md
-          const fs = require('fs');
-          const m = JSON.parse(fs.readFileSync('dist/version.json', 'utf8'));
-          const isRel = process.env.IS_RELEASE_APK === 'true';
-          const signTrack = isRel ? 'Signed Release Keystore (Permanen)' : 'Persistent CI Debug Keystore';
-          const certSha = isRel
-            ? (process.env.RELEASE_CERT_SHA256 || 'unavailable')
-            : (process.env.DEBUG_CERT_SHA256 || 'unavailable');
-          const lines = ['## ' + (m.releaseTitle || ('MyKeuGuech v' + m.version)), ''];
-          (m.notes || []).forEach((n) => lines.push('- ' + n));
-          lines.push(
-            '',
-            '### Signing & Cara Update di Android',
-            '- **Signing Track**: ' + signTrack,
-            '- **Signing Cert SHA-256**: `' + certSha + '`',
-            '',
-            '1. Unduh berkas `.apk` di bagian **Assets** di bawah.',
-            '2. Buka berkas APK lalu pilih **Update / Pasang** untuk langsung menimpa tanpa uninstall (berlaku antarrilis yang memakai sertifikat SHA-256 sama; khusus pengguna APK build lama sebelum `v3.20.4`, uninstall 1x terlebih dahulu agar build berikutnya bisa selalu ditimpa).'
-          );
-          process.stdout.write(lines.join('\n') + '\n');
-          EOF
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            if [ "$IS_RELEASE_APK" = "true" ]; then
-              gh release delete-asset "$TAG_NAME" "MyKeuGuech-v${APP_VERSION}-debug.apk" --yes 2>/dev/null || true
-            fi
-            gh release upload "$TAG_NAME" "${APKS[@]}" --clobber
-            gh release edit "$TAG_NAME" --notes-file /tmp/release-notes.md --latest
-          else
-            gh release create "$TAG_NAME" "${APKS[@]}" --target "$GITHUB_SHA" --title "MyKeuGuech ${TAG_NAME}" --notes-file /tmp/release-notes.md --latest
-          fi
-
       - name: Tulis ringkasan build
         if: success()
         env:
@@ -339,13 +307,101 @@ jobs:
             echo "- **Signing Cert SHA-256**: \`${CERT_SHA256}\`"
             echo ""
             echo '```text'
-            ls -lh release/
+            ls -lh release/ 2>/dev/null || true
             echo '```'
             echo ""
             echo "### Langkah Install & Uji di HP Android"
-            echo "1. Unduh artifact **mykeuguech-android-release-apk** / **mykeuguech-android-debug-apk** di bawah halaman run ini, atau langsung dari **GitHub Releases** (\`releases/latest\`)."
-            echo "2. Buka \`.apk\` di HP Android untuk menimpa versi sebelumnya tanpa uninstall (berlaku untuk semua build dengan sertifikat SHA-256 sama sejak \`v3.20.4\`; jika masih terpasang APK lama sebelum \`v3.20.4\`, uninstall 1x lalu install build ini)."
-            echo "3. Setiap push ke \`main\`, tag \`v*\`, atau opsi \`publish_release\` otomatis menerbitkan berkas \`.apk\` ke **GitHub Releases** (\`releases/latest\`) untuk popup in-app update."
-            echo "4. Untuk signature permanen independen dari cache 7 hari CI (termasuk rilis Play Store), buat upload keystore via \`npm run cap:keystore\` lalu isi 4 GitHub Secrets (\`ANDROID_KEYSTORE_*\`)."
-            echo "5. Pastikan Redirect URL Supabase Auth sudah menyertakan \`com.mykeuguech.app://auth-callback\` agar Login Google kembali ke aplikasi."
+            echo "1. Unduh artifact signed release atau debug yang sesuai untuk tes internal. Push main dan tag tidak memublikasikan APK."
+            echo "2. Jangan uninstall atau clear storage bila sertifikat berbeda; lakukan sinkronisasi dan review migrasi terlebih dulu."
+            echo "3. Publikasi signed bersifat manual setelah QA di perangkat fisik dan pemeriksaan sertifikat APK publik sebelumnya."
+            echo "4. Pastikan Redirect URL Supabase Auth menyertakan com.mykeuguech.app://auth-callback untuk login Google."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-android:
+    needs: build-android
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+      inputs.publish_release && inputs.device_qa_confirmed &&
+      needs.build-android.outputs.has_release_apk == 'true'
+    runs-on: ubuntu-latest
+    environment: android-public
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: mykeuguech-android-release-apk
+          path: candidate/
+      - name: Verify signed APK continuity and publish new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_VERSION: ${{ needs.build-android.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          RELEASE_APKS=(candidate/*-release.apk)
+          TAG_NAME="v${APP_VERSION}"
+          if [[ ! "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            [[ ${#RELEASE_APKS[@]} -ne 1 || "${RELEASE_APKS[0]:-}" != "candidate/MyKeuGuech-${TAG_NAME}-release.apk" ]]; then
+            echo "::error::Artefak signed release tunggal dengan versi paket yang tepat diwajibkan."
+            exit 1
+          fi
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
+          if [[ ! -x "$SDKMANAGER" ]]; then
+            echo "::error::Android SDK Manager tidak ditemukan."
+            exit 1
+          fi
+          { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
+          { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "build-tools;36.0.0"
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          AAPT="$SDK_ROOT/build-tools/36.0.0/aapt"
+          CHECK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$CHECK_DIR"' EXIT
+          mkdir "$CHECK_DIR/previous"
+          # gh resolves the latest published full release when no tag is supplied.
+          # An unknown or ambiguous prior APK cannot establish signing continuity.
+          PREV_TAG="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq '.tagName')"
+          if [[ ! "$PREV_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag APK publik sebelumnya tidak dapat dikonfirmasi."
+            exit 1
+          fi
+          gh release download "$PREV_TAG" --repo "$GITHUB_REPOSITORY" --pattern "MyKeuGuech-${PREV_TAG}-*.apk" --dir "$CHECK_DIR/previous"
+          PREVIOUS_APKS=("$CHECK_DIR"/previous/*.apk)
+          if [[ ${#PREVIOUS_APKS[@]} -ne 1 ]]; then
+            echo "::error::APK publik pembanding harus tunggal; hentikan rilis."
+            exit 1
+          fi
+          "$APKSIGNER" verify --print-certs "${PREVIOUS_APKS[0]}" > "$CHECK_DIR/previous.certs"
+          "$APKSIGNER" verify --print-certs "${RELEASE_APKS[0]}" > "$CHECK_DIR/candidate.certs"
+          "$AAPT" dump badging "${PREVIOUS_APKS[0]}" > "$CHECK_DIR/previous.badging"
+          "$AAPT" dump badging "${RELEASE_APKS[0]}" > "$CHECK_DIR/candidate.badging"
+          node scripts/check-android-release.mjs "$CHECK_DIR" "$PREV_TAG" "$TAG_NAME" > "$CHECK_DIR/verified.json"
+          CERT_SHA256="$(jq -er '.certificate' "$CHECK_DIR/verified.json")"
+
+          # Never change an existing release/asset or publish an APK under another commit's tag.
+          REMOTE_TAGS="$(git ls-remote --tags origin "refs/tags/$TAG_NAME" "refs/tags/$TAG_NAME^{}")"
+          if [[ -n "$REMOTE_TAGS" ]]; then
+            TAG_TARGET="$(printf '%s\n' "$REMOTE_TAGS" | awk -v ref="refs/tags/$TAG_NAME" '
+              $2 == ref { regular = $1 }
+              $2 == ref "^{}" { peeled = $1 }
+              END { print (peeled ? peeled : regular) }')"
+            if [[ "$TAG_TARGET" != "$GITHUB_SHA" ]]; then
+              echo "::error::Tag sudah ada pada commit lain."
+              exit 1
+            fi
+            VERIFY_TAG=(--verify-tag)
+          else
+            VERIFY_TAG=()
+          fi
+          cat > "$CHECK_DIR/notes.md" <<EOF
+          ## MyKeuGuech ${TAG_NAME}
+          - Kanal: APK release bertanda tangan.
+          - SHA-256 sertifikat: ${CERT_SHA256}
+          - Identitas paket, sertifikat dan versionCode diperiksa terhadap APK publik ${PREV_TAG}.
+          - Jika instalasi menolak update, jangan uninstall atau clear storage. Sinkronkan antrean dan gunakan web sementara jika diperlukan.
+          EOF
+          gh release create "$TAG_NAME" "${RELEASE_APKS[0]}" --repo "$GITHUB_REPOSITORY" "${VERIFY_TAG[@]}" --target "$GITHUB_SHA" --title "MyKeuGuech ${TAG_NAME}" --notes-file "$CHECK_DIR/notes.md" --latest

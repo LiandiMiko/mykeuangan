@@ -72,6 +72,10 @@ const EXPECTED_MIGRATIONS = [
   '20261202015528_wallet_delete_choose_compatible_replacement.sql',
   '20261203090000_sprint2_pnl_split_recurring_rollover.sql',
   '20261203120000_sprint3_credit_wallets_and_workspaces.sql',
+  '20261205160100_restore_feature_metadata.sql',
+  '20261205160200_recurring_frequency_posting.sql',
+  '20261205160300_atomic_split_transactions.sql',
+  '20261205160400_workspace_ledger_lifecycle.sql',
 ];
 
 const TABLES_26 = [
@@ -125,11 +129,11 @@ function handleNewUserDefinitions() {
    1. Inventaris migrasi — daftar aktual origin/main
    ============================================================ */
 
-test('1. daftar migrasi di supabase/migrations/ = 47 file (origin/main + Sprint 1 Tim A + Tim B + integrasi + hardening RPC kategori)', () => {
+test('1. daftar migrasi di supabase/migrations/ = sesuai inventaris terpin', () => {
   assert.deepEqual(migrationFiles(), EXPECTED_MIGRATIONS);
 });
 
-test('2. pohon migrasi README.md mencantumkan ke-47 file (tidak ada yang hilang)', () => {
+test('2. pohon migrasi README.md mencantumkan semua file (tidak ada yang hilang)', () => {
   const treeStart = README.indexOf('│   └── migrations/');
   assert.ok(treeStart >= 0, 'pohon migrations tidak ditemukan di README.md');
   const treeEnd = README.indexOf('├── docs/', treeStart);
@@ -140,7 +144,7 @@ test('2. pohon migrasi README.md mencantumkan ke-47 file (tidak ada yang hilang)
   }
 });
 
-test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3-13, 14-47)', () => {
+test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3–53)', () => {
   for (const f of EXPECTED_MIGRATIONS) {
     assert.ok(
       README.includes(`-- Jalankan isi file: supabase/migrations/${f}`),

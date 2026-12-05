@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.52** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.53** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.52-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.53-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -162,7 +162,11 @@ mykeuangan/
 │       ├── 20261202013613_wallet_delete_preserve_transfer_fees.sql
 │       ├── 20261202015528_wallet_delete_choose_compatible_replacement.sql
 │       ├── 20261203090000_sprint2_pnl_split_recurring_rollover.sql
-│       └── 20261203120000_sprint3_credit_wallets_and_workspaces.sql
+│       ├── 20261203120000_sprint3_credit_wallets_and_workspaces.sql
+│       ├── 20261205160100_restore_feature_metadata.sql
+│       ├── 20261205160200_recurring_frequency_posting.sql
+│       ├── 20261205160300_atomic_split_transactions.sql
+│       └── 20261205160400_workspace_ledger_lifecycle.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -626,6 +630,38 @@ Menambahkan kolom opsional non-destruktif untuk pencatatan P/L terealisasi di `a
 
 Memperluas constraint `wallets.kind` untuk `credit_card` dan `paylater` (dengan `credit_limit`, `billing_day`, `due_day`) serta menambahkan tabel & RPC `workspaces`, `workspace_members`, `workspace_invites`, dan `workspace_transactions` ber-RLS zero-recursion (`is_workspace_member`).
 
+#### Step 50 — Kontrak restore metadata
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261205160100_restore_feature_metadata.sql
+```
+
+Jalankan sebelum web/Android yang memerlukan restore v2. Backup personal tidak berisi data workspace; uji round trip di database sementara.
+
+#### Step 51 — Kalender posting rutin
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261205160200_recurring_frequency_posting.sql
+```
+
+Jalankan sebelum deploy Edge Function Telegram yang baru. Validasi posting pada akun sintetis; jangan membuat transaksi susulan untuk periode lama tanpa review.
+
+#### Step 52 — Split kategori atomik
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261205160300_atomic_split_transactions.sql
+```
+
+Jalankan sebelum web/Android baru. Satu permintaan menyimpan satu grup secara utuh dan dapat diulang dengan identitas yang sama.
+
+#### Step 53 — Agregat dan retensi kas bersama
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261205160400_workspace_ledger_lifecycle.sql
+```
+
+Jalankan sebelum web/Android baru. Validasi anggota, total ledger, dan penghapusan akun sintetis tanpa kehilangan riwayat bersama.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -744,16 +780,16 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions (otomatis di setiap push ke `main`):** Setiap push ke branch `main` atau tag `v*` otomatis menjalankan **`.github/workflows/android-build.yml`** untuk build `MyKeuGuech-v3.20.52-*.apk` (plus `.aab` jika secrets keystore aktif) dan langsung menerbitkannya ke **GitHub Releases** (`releases/latest`) — atau jalankan manual lewat **Actions → Run workflow** untuk memilih jenis paket spesifik (`debug-apk`, `release-apk`, `release-aab`, `all`).
+- **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. APK debug untuk QA tidak dipublikasikan ke kanal update. Jangan memaksa pergantian sertifikat pada instalasi lama.
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.52-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.52-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.52-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.53-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.53-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.53-release.aab
   ```
-- **Kapabilitas Native (`web/native-bridge.js`) & Popup Update Otomatis:** Tombol *Back* Android bertahap, ekspor CSV/Excel/PDF/Backup JSON via **Android Share Sheet**, Google Sign-In Chrome Custom Tab + pemulihan *cold-start* `App.getLaunchUrl()` (`com.mykeuguech.app://auth-callback`), *SystemBars* safe-area, *SplashScreen* adaptif, serta pengecekan versi jarak jauh (`dist/version.json` & tombol **Cek Pembaruan**) yang memunculkan Bottom Sheet update otomatis (mode opsional & wajib update via `package.json` → `appUpdate.minSupportedVersion`) mengarah ke **GitHub Releases** atau tautan Play Store.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.53 memeriksa aset signed APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web. Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -789,6 +825,12 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 5 Desember 2026: Kandidat v3.20.53 (Stabilisasi Data Keuangan)
+
+- Backup/restore mempertahankan konfigurasi baru, dengan penolakan jika backend belum mendukung formatnya.
+- Posting rutin dan split kategori mempunyai aturan replay yang jelas. Kas bersama memakai agregat server, menyimpan riwayat saat akun dihapus, dan tidak menampilkan email anggota lain.
+- Sebelum publikasi: terapkan migrasi Step 50–53 di staging, deploy Edge Telegram setelah migrasi, jalankan verifikasi pada data sintetis, dan cek continuity Android. Ini bukan catatan bahwa versi ini sudah diterapkan di produksi.
 
 ### 5 Desember 2026: Update v3.20.52 (Login Google Android)
 

@@ -187,17 +187,29 @@ function createFakeDb(seed = {}, opts = {}) {
       calls.rpc.push({ fn, args: plain(args || {}) });
       // Simulate the atomic server RPC boundary. PostgreSQL integration
       // tests separately verify the actual transaction and lock semantics.
-      if (fn === 'post_recurring_occurrence') {
+      if (fn === 'list_due_recurring_occurrences') {
+        const today = wibToday();
+        const lastDay = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)), 0).getDate();
+        const month = today.slice(0, 7);
+        const data = table('recurring')
+          .filter(r => r.active && (!r.last_run || r.last_run < month + '-01'))
+          .filter(r => table('profiles').some(p => p.id === r.user_id && p.status === 'active'))
+          .map(r => ({ rule_id: r.id, user_id: r.user_id, kategori: r.kategori, nominal: r.nominal,
+            due_date: month + '-' + String(Math.min(lastDay, r.day_of_month)).padStart(2, '0') }))
+          .filter(r => r.due_date <= today).slice(0, args.p_limit);
+        return { data, error: null };
+      }
+      if (fn === 'post_recurring_occurrence_v2') {
         const rule = table('recurring').find(row => row.id === args.p_rule_id);
         if (!rule || !table('profiles').some(p => p.id === rule.user_id && p.status === 'active')) {
           return { data: null, error: { message: 'inactive or missing rule' } };
         }
         const month = args.p_occurrence_date.slice(0, 7);
-        const key = 'recurring:' + rule.id + ':' + month;
+        const key = 'rec:' + rule.id + ':' + args.p_occurrence_date;
         const existing = table('transactions').find(t => t.user_id === rule.user_id && t.idempotency_key === key);
         if (existing) return { data: { created: false, transaction: existing }, error: null };
         if (!rule.active || (rule.last_run && rule.last_run >= month + '-01')) return { data: { created: false, transaction: null }, error: null };
-        if (opts.failInsert?.transactions) return { data: null, error: { message: 'insert failed' } };
+        if (opts.failInsert?.transactions || opts.failRecurring?.includes(rule.id)) return { data: null, error: { message: 'insert failed' } };
         const tx = { id: 'fake-' + (++seq), user_id: rule.user_id, tanggal: args.p_post_date,
           tipe: rule.tipe, kategori: rule.kategori, nominal: rule.nominal, source: 'recurring',
           wallet_id: args.p_wallet_id || table('wallets').find(w => w.user_id === rule.user_id)?.id || null,
@@ -629,6 +641,24 @@ test('5.1 2.3: runRecurring dibatasi 200 per run — sisanya skipped dan TIDAK d
   assert.equal(db.tables.cron_job_runs[0].created_count, 200);
 });
 
+test('FIN-02: cron logs partial counts and leaves failed occurrence unclaimed', async () => {
+  const day = wibDay();
+  const db = createFakeDb({
+    profiles: [{ id: 'user-a', status: 'active' }],
+    recurring: [recurringRow('r-good', 'user-a', day), recurringRow('r-fail', 'user-a', day)],
+    wallets: [], telegram_chats: [], settings: [], transactions: []
+  }, { failRecurring: ['r-fail'] });
+  const { jobs } = loadBot(db, createFetchStub(() => okJson({ ok: true })));
+  const response = await jobs.handleJob(cronReq('cron-secret-123'), 'recurring');
+  assert.equal(response.status, 500);
+  const body = await response.json();
+  assert.equal(body.created, 1);
+  assert.equal(db.tables.cron_job_runs[0].created_count, 1);
+  assert.equal(db.tables.cron_job_runs[0].status, 'error');
+  assert.equal(db.tables.recurring.find(r => r.id === 'r-fail').last_run, null);
+  assert.equal(db.tables.transactions.length, 1);
+});
+
 test('5.1 2.3: tanpa cron secret dan tanpa auth -> 403 dan TIDAK dicatat di cron_job_runs', async () => {
   const db = createFakeDb({ profiles: [{ id: 'user-a', status: 'active' }], recurring: [] });
   const fetchStub = createFetchStub(() => okJson({ ok: true }));
@@ -946,12 +976,12 @@ test('5.1 S27: filterNewBackupWallets — nama duplikat dilewati tapi pemetaan i
   const { added, skipped, walletNameByOldId } = Backup.filterNewBackupWallets([
     { id: 'old-bca', name: 'BCA', kind: 'bank', openingBalance: 100000 },
     { id: 'old-baru', name: '  BNI  ', kind: 'ewallet', openingBalance: -5000 },
-    { id: 'old-aneh', name: 'Dompet Aneh', kind: 'tidak-dikenal', openingBalance: 0 },
+    { id: 'old-credit', name: 'Kartu', kind: 'credit_card', creditLimit: 50000.25, openingBalance: 0 },
     { id: 'old-kosong', name: '   ', kind: 'bank' },
   ], EXISTING_WALLETS);
   assert.equal(added.length, 2);
   assert.deepEqual(added[0], { name: 'BNI', kind: 'ewallet', openingBalance: 0 }, 'saldo negatif dijepit ke 0');
-  assert.deepEqual(added[1], { name: 'Dompet Aneh', kind: 'bank', openingBalance: 0 }, 'kind asing jadi bank');
+  assert.deepEqual(added[1], { name: 'Kartu', kind: 'credit_card', openingBalance: 0, creditLimit: 50000.25 }, 'kind dan limit kredit tetap utuh');
   assert.equal(skipped, 2, 'BCA duplikat + nama kosong');
   assert.equal(walletNameByOldId['old-bca'], 'BCA', 'dompet yang sudah ada tetap terpetakan untuk restore transaksi');
   assert.equal(walletNameByOldId['old-baru'], 'BNI');

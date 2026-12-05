@@ -275,6 +275,7 @@
     frequency: normalizeRecurringFreq(r.frequency),
     isSubscription: Boolean(r.is_subscription),
     anchorDate: r.anchor_date ? String(r.anchor_date).slice(0, 10) : '',
+    postingStartsOn: r.posting_starts_on || '',
     lastRun: r.last_run || '',
     active: String(r.active),
     version: num(r.version) || 1
@@ -477,15 +478,15 @@
     };
   };
 
-  const fetchRecurringOnly = async () => {
-    const recurring = await fetchAllOptionalCols(
-      'recurring',
-      'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version',
-      'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version',
-      ['id']
-    );
-    return { recurring: recurring.map(recurringFromRow) };
-  };
+  const recurringFields = 'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version';
+  async function loadRecurringRows() {
+    try { return await fetchAllOptionalCols('recurring', recurringFields + ',posting_starts_on', recurringFields, ['id']); }
+    catch (error) {
+      if (!/frequency|is_subscription|anchor_date|column|schema cache|PGRST/i.test(String(error.message || error))) throw error;
+      return fetchAll('recurring', 'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version', ['id']);
+    }
+  }
+  const fetchRecurringOnly = async () => ({ recurring: (await loadRecurringRows()).map(recurringFromRow) });
 
   const goalFromRow = (goal) => ({
     id: goal.id,
@@ -542,12 +543,13 @@
     const cutoff = new Date();
     cutoff.setFullYear(cutoff.getFullYear() - 5);
     const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory] = await Promise.all([
-      includeTransactions ? fetchAll('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
+      includeTransactions ? fetchAllOptionalCols('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id,split_group_id',
+        'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
       fetchAll('categories', 'tipe,name', ['tipe', 'name']),
       fetchAll('entities', 'grp,name', ['grp', 'name']),
       fetchAll('assets', 'id,name,type,symbol,quantity,buy_price,value,version', ['name', 'id']),
       fetchAllOptionalCols('budgets', 'id,kategori,bulan,jumlah,rollover_enabled,rollover_cap,version', 'id,kategori,bulan,jumlah,version', ['bulan', 'kategori']),
-      fetchAllOptionalCols('recurring', 'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version', 'id,tipe,kategori,nominal,keterangan,day_of_month,last_run,active,version', ['id']),
+      loadRecurringRows(),
       getSettings(),
       sb.from('portfolio_snapshots').select('tanggal,total_value,crypto_value,cash_value,other_value').gte('tanggal', ymd(cutoff)).order('tanggal', { ascending: true }),
       fetchAllOptionalCols('wallets', 'id,name,kind,opening_balance,credit_limit,billing_day,due_day,sort,version', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']),

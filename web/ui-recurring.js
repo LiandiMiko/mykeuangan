@@ -266,6 +266,10 @@
         const dayOfMonth = parseInt(document.getElementById('rec-day').value, 10);
         const frequency = document.getElementById('rec-freq').value || 'monthly';
         const anchorDate = document.getElementById('rec-anchor').value || '';
+        if (frequency !== 'monthly' && !anchorDate) {
+          Swal.showValidationMessage('Isi tanggal acuan untuk jadwal mingguan, dua mingguan, atau tahunan.');
+          return false;
+        }
         const isSubscription = Boolean(document.getElementById('rec-sub').checked);
         const keterangan = document.getElementById('rec-ket').value.trim();
         if (!kategori || !Number.isFinite(nominal) || nominal <= 0 || !dayOfMonth || dayOfMonth < 1 || dayOfMonth > 31) {

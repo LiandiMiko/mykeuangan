@@ -6,6 +6,19 @@
 (function (root) {
   'use strict';
 
+  let splitCategoryDraft = null;
+  let splitCategorySubmitting = false;
+
+  function splitCents(value) {
+    const match = /^([0-9]{1,12})(?:[.]([0-9]{1,2}))?$/.exec(String(value));
+    if (!match) return null;
+    return Number(match[1]) * 100 + Number((match[2] || '').padEnd(2, '0'));
+  }
+
+  function splitMoney(cents) {
+    return String(Math.floor(cents / 100)) + '.' + String(cents % 100).padStart(2, '0');
+  }
+
   function readSplitBillForm() {
     let tanggal = (document.getElementById('tr_tanggal') || {}).value;
     if (!tanggal && root.fpTanggal && root.fpTanggal.selectedDates && root.fpTanggal.selectedDates.length) {
@@ -83,6 +96,7 @@
       root._origOpenForm = root.openForm;
       root.openForm = function (action) {
         root._origOpenForm(action);
+        splitCategoryDraft = null;
         const box = document.getElementById('splitBillBox');
         const chk = document.getElementById('tr_split_enable');
         const fields = document.getElementById('tr_split_fields');
@@ -108,6 +122,7 @@
     if (typeof root.submitTransaction === 'function' && !root._origSubmitTransaction) {
       root._origSubmitTransaction = root.submitTransaction;
       root.submitTransaction = async function (e) {
+        if (splitCategorySubmitting) { e.preventDefault(); return; }
         const rowId = (document.getElementById('tr_row') || {}).value;
         const tipe = (document.getElementById('tr_tipe') || {}).value;
         const splitChk = document.getElementById('tr_split_enable');
@@ -151,32 +166,48 @@
           setCatErr('');
           const f = readSplitBillForm();
           const splitData = root.readSplitCategoryRows();
-          if (!f.tanggal || !/^\d{4}-\d{2}-\d{2}/.test(f.tanggal)) {
+          if (!f.tanggal || !/^\d{4}-\d{2}-\d{2}$/.test(f.tanggal)) {
             if (setErr) setErr('tr_tanggal', 'tr_tanggal_error', 'Isi tanggal dengan format YYYY-MM-DD.');
             document.getElementById('tr_tanggal')?.focus();
             return;
           }
-          if (!splitData.totalNominal || splitData.totalNominal <= 0) {
-            if (setErr) setErr('tr_nominal', 'tr_nominal_error', 'Masukkan nominal total lebih dari 0.');
-            document.getElementById('tr_nominal')?.focus();
+          const totalCents = splitCents(splitData.totalNominal);
+          if (!totalCents) {
+            if (setErr) setErr('tr_nominal', 'tr_nominal_error', 'Masukkan nominal valid dengan maksimal dua angka desimal.');
             return;
           }
-          if (splitData.rows.length < 2 || splitData.rows.some((r) => !r.kategori || !r.nominal || r.nominal <= 0)) {
-            setCatErr('Isi minimal 2 baris kategori dengan nominal di atas Rp 0.');
+          const rows = splitData.rows.map((row) => ({
+            kategori: String(row.kategori || '').trim(),
+            cents: splitCents(row.nominal),
+            keterangan: [f.note, row.note].filter(Boolean).join(' · ') || 'Split Kategori'
+          }));
+          if (rows.length < 2 || rows.length > 50 || rows.some((r) => !r.kategori || r.kategori.length > 80 || !r.cents || r.keterangan.length > 1000)) {
+            setCatErr('Isi 2–50 baris kategori dan nominal lebih dari Rp 0 (maksimal dua desimal).');
             return;
           }
-          if (Math.round(splitData.allocatedTotal) !== Math.round(splitData.totalNominal)) {
+          if (rows.reduce((sum, row) => sum + row.cents, 0) !== totalCents) {
             setCatErr('Total pembagian kategori harus sama persis dengan nominal transaksi.');
             return;
           }
-          const splitGroupId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
-            ? crypto.randomUUID()
-            : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-              const r = (Math.random() * 16) | 0;
-              return (c === 'x' ? r : ((r & 0x3) | 0x8)).toString(16);
-            });
+          const payload = {
+            tanggal: f.tanggal,
+            tipe,
+            walletId: f.walletId,
+            totalNominal: splitMoney(totalCents),
+            rows: rows.map(({ kategori, cents, keterangan }) => ({ kategori, nominal: splitMoney(cents), keterangan }))
+          };
+          const fingerprint = JSON.stringify(payload);
+          if (!splitCategoryDraft || splitCategoryDraft.fingerprint !== fingerprint) {
+            if (!root.crypto || typeof root.crypto.randomUUID !== 'function') {
+              setCatErr('Perangkat ini belum mendukung penyimpanan split yang aman.');
+              return;
+            }
+            splitCategoryDraft = { fingerprint, splitGroupId: root.crypto.randomUUID() };
+          }
+          payload.splitGroupId = splitCategoryDraft.splitGroupId;
           const submitBtn = document.getElementById('btnSubmitTrans');
           const savedNodes = submitBtn ? Array.from(submitBtn.childNodes) : [];
+          splitCategorySubmitting = true;
           if (submitBtn) {
             submitBtn.disabled = true;
             submitBtn.setAttribute('aria-busy', 'true');
@@ -184,35 +215,47 @@
             renderHtml(submitBtn, '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true"></span><span>Menyimpan...</span>');
           }
           try {
-            const addedTransactions = [];
-            for (const row of splitData.rows) {
-              const ket = [f.note, row.note].filter(Boolean).join(' · ') || 'Split Kategori';
-              const res = await callServer('api_addTransaction', {
-                tanggal: f.tanggal, tipe, kategori: row.kategori, nominal: row.nominal,
-                keterangan: ket, walletId: f.walletId, splitGroupId
-              });
-              if (res && res.transaction) addedTransactions.push(Object.assign({}, res.transaction, { splitGroupId }));
+            let outcome;
+            try {
+              outcome = await callServer('api_addSplitTransaction', payload);
+            } catch (err) {
+              if (typeof showActionError === 'function') showActionError(err);
+              return;
             }
-            const merged = { addedTransactions };
-            const txMonth = cycleOfDate(f.tanggal);
-            if (txMonth !== DB.currentPeriod) {
-              await callServer('api_savePeriod', txMonth);
-              merged.currentPeriod = txMonth;
-              if (root.fpMonth) { try { root.fpMonth.setDate(txMonth, false); } catch (_) { /* ignore */ } }
+            // After the commit/queue receipt, display failures cannot undo it.
+            let refreshFailed = false;
+            if (!outcome._offlineQueued) {
+              try {
+                await refreshFromServer({ addedTransactions: outcome.addedTransactions });
+                const txMonth = cycleOfDate(f.tanggal);
+                if (txMonth !== DB.currentPeriod) {
+                  const periodResult = await callServer('api_savePeriod', txMonth);
+                  if (!periodResult || !periodResult._offlineQueued) {
+                    await refreshFromServer({ currentPeriod: txMonth });
+                    if (root.fpMonth) { try { root.fpMonth.setDate(txMonth, false); } catch (_) { /* ignore */ } }
+                  }
+                }
+                switchView('dashboard');
+              } catch (_) { refreshFailed = true; }
             }
-            await refreshFromServer(merged);
+            if (outcome._offlineQueued) {
+              try { switchView('dashboard'); } catch (_) { /* the queue receipt is still durable */ }
+            }
             Swal.fire({
-              icon: 'success',
-              title: 'Split Kategori Tersimpan!',
-              text: `${splitData.rows.length} kategori (${formatRupiah(splitData.totalNominal).replace(',00', '')}) dicatat.`,
-              timer: 1600,
-              showConfirmButton: false,
+              icon: outcome._offlineQueued ? 'info' : refreshFailed ? 'warning' : 'success',
+              title: outcome._offlineQueued ? 'Split Kategori Masuk Antrean' : 'Split Kategori Tersimpan!',
+              text: outcome._offlineQueued
+                ? (outcome.failed || outcome.retainedAfterRejection
+                  ? 'Split masih di antrean karena belum dapat disimpan. Periksa antrean; jangan kirim ulang.'
+                  : 'Semua baris akan disimpan bersama setelah sinkronisasi. Jangan kirim ulang.')
+                : refreshFailed ? 'Transaksi tersimpan, tetapi tampilan gagal diperbarui. Muat ulang halaman, jangan kirim ulang.'
+                  : `${rows.length} kategori (${formatRupiah(splitData.totalNominal).replace(',00', '')}) dicatat.`,
+              timer: refreshFailed ? undefined : 2100,
+              showConfirmButton: refreshFailed,
               customClass: { popup: getSwalClass() }
             });
-            switchView('dashboard');
-          } catch (err) {
-            if (typeof showActionError === 'function') showActionError(err);
           } finally {
+            splitCategorySubmitting = false;
             if (submitBtn) {
               submitBtn.disabled = false;
               submitBtn.removeAttribute('aria-busy');

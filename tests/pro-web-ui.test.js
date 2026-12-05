@@ -162,12 +162,14 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(swJs, /\.then\(\(\)\s*=>\s*self\.clients\.claim\(\)\)/);
   assert.match(swJs, /const htmlCacheKey\s*=\s*'\.\/index\.html'/);
 
-  assert.match(uiFeatBackupJs, /version:\s*'3\.14'/);
+  assert.match(uiFeatBackupJs, /schemaVersion:\s*PERSONAL_BACKUP_SCHEMA_VERSION/);
+  assert.match(uiFeatBackupJs, /scope:\s*'personal'/);
   assert.match(uiFeatBackupJs, /debtDueDates: plan\.newDebtDueDates/);
   assert.match(uiFeatBackupJs, /callServer\('api_restoreBackup'/);
   assert.doesNotMatch(uiFeatBackupJs, /applyBackupRestorePlanSequential|callServer\('api_saveDebtDueDates'/);
   assert.doesNotMatch(uiFeatBackupJs, /🖨️/);
-  assert.match(indexHtml, /id="navUpdatesVersion"[^>]*>v3\.20\.52</);
+  const appVersion = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+  assert.equal(indexHtml.match(/id="navUpdatesVersion"[^>]*>v([^<]+)</)?.[1], appVersion);
   assert.match(updatesHtml, /datetime="2026-11-23"/);
 
   assert.match(botCoreTs, /AbortSignal\.timeout/);
@@ -229,7 +231,8 @@ test('wave v3.15 hardens offline read cache, PIN lockout/auto-lock, delete accou
   assert.match(uiReportsJs, /template-transaksi-mykeuguech\.csv/);
   assert.doesNotMatch(uiReportsJs, /template-transaksi-mykeuangan\.csv/);
   assert.match(swJs, /targetCacheKey/);
-  assert.match(updatesHtml, /data-latest-release="2026-12-05-v3\.20\.52"/);
+  const appVersion = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+  assert.equal(updatesHtml.match(/data-latest-release="\d{4}-\d{2}-\d{2}-v([^"]+)"/)?.[1], appVersion);
   // Jumlah rilis dihitung dari kartu yang ada (bukan hardcode) — tiap rilis
   // baru menambah kartu, dan label statis harus cocok dengan hitungan runtime.
   const releaseCardCount = (updatesHtml.match(/data-release-card/g) || []).length;
@@ -354,7 +357,7 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(fs.readFileSync('web/ui-feat-account.js', 'utf8'), /localStorage\.getItem\('lang'\) === 'en'/);
 
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.20.52');
+  assert.equal(pkg.version, '3.20.53');
   assert.ok(pkg.dependencies && pkg.dependencies['@capacitor/core']);
   assert.ok(pkg.scripts && pkg.scripts['cap:sync'] && pkg.scripts['vendors:fetch']);
 });

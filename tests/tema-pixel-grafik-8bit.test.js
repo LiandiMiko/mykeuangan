@@ -161,8 +161,8 @@ function collectNumbers(node, key, out = []) {
   return out;
 }
 
-test('pixel-8bit (0): versi 3.20.52 ter-pin (satu sumber package.json)', () => {
-  assert.equal(pkg.version, '3.20.52');
+test('pixel-8bit (0): versi 3.20.53 ter-pin (satu sumber package.json)', () => {
+  assert.equal(pkg.version, '3.20.53');
 });
 
 test('pixel-8bit (1): helper diekspor + isPixelTheme hanya true bila class theme-pixel ada', () => {

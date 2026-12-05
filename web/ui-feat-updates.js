@@ -10,6 +10,8 @@
   const DISMISSED_UPDATE_KEY = 'mk_dismissed_update_version';
   const REMOTE_VERSION_URL = 'https://liandimiko.github.io/mykeuangan/version.json';
   const DEFAULT_ANDROID_RELEASE_URL = 'https://github.com/LiandiMiko/mykeuangan/releases/latest';
+  const ANDROID_RELEASE_API = 'https://api.github.com/repos/LiandiMiko/mykeuangan/releases/latest';
+  const ANDROID_RELEASE_TAG_URL = 'https://github.com/LiandiMiko/mykeuangan/releases/tag/';
   let activeUpdatesTopic = 'all';
   let remoteUpdateChecked = false;
   let cachedRemoteUpdate = null;
@@ -182,18 +184,28 @@
     if (!item) return;
     Swal.close();
     try {
-      const todayStr = localToday();
+      const todayStr = typeof root.recurringToday === 'function' ? root.recurringToday() : localToday();
       const due = typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.getDueRecurringBills === 'function'
         ? FinanceAnalysis.getDueRecurringBills(DB.recurring || [], DB.transactions || [], todayStr, DB.currentPeriod, DB.payrollDay) : null;
-      const occurrence = due?.dueBills?.find(b => String(b.id) === String(item.id))?.dueDate || todayStr;
+      const occurrence = due?.dueBills?.find(b => String(b.id) === String(item.id))?.dueDate;
+      if (!occurrence) {
+        Swal.fire({ icon: 'info', title: 'Tidak ada kejadian jatuh tempo', timer: 1600, showConfirmButton: false });
+        return;
+      }
       const ws = DB.wallets || [];
       const primary = String(DB.primaryBankWalletId || '').trim();
       const targetWalletId = (primary && ws.some((w) => String(w.id) === primary))
         ? primary
         : ((ws[0] && ws[0].id) || '');
       const data = await callServer('api_postRecurringOccurrence', item.id, occurrence, todayStr, targetWalletId);
-      await refreshFromServer(data);
-      Swal.fire({ icon: 'success', title: 'Jadwal rutin dicatat!', timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+      let needsRefresh = data.recurringRefreshPending;
+      try { await refreshFromServer(data); }
+      catch (_) { needsRefresh = true; }
+      const notice = data.created ? 'Jadwal rutin dicatat!'
+        : data.recurringPostStatus === 'already_recorded' ? 'Jadwal ini sudah dicatat.' : 'Jadwal tidak dicatat.';
+      Swal.fire({ icon: data.created ? 'success' : 'info', title: notice,
+        text: needsRefresh ? 'Muat ulang untuk memperbarui tampilan.' : '', timer: 1600,
+        showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
     }
@@ -258,6 +270,26 @@
       androidUrl: safeHttpsUrl(m.androidUrl, DEFAULT_ANDROID_RELEASE_URL),
       webUrl: safeHttpsUrl(m.webUrl, REMOTE_VERSION_URL.replace(/\/version\.json$/, '/'))
     };
+  }
+
+  function evaluatePublishedAndroidRelease(currentVersion, release) {
+    const tag = release && typeof release.tag_name === 'string' ? release.tag_name : '';
+    const validTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(tag);
+    const expectedName = 'MyKeuGuech-' + tag + '-release.apk';
+    const assets = release && Array.isArray(release.assets) ? release.assets : [];
+    const releaseApks = assets.filter((asset) => asset && typeof asset.name === 'string' && /\.apk$/i.test(asset.name));
+    const onlyApk = releaseApks[0];
+    const ready = validTag && !release.draft && !release.prerelease && releaseApks.length === 1
+      && onlyApk.name === expectedName && onlyApk.state === 'uploaded' && Number(onlyApk.size) > 0;
+    // Pages can publish before Android device QA and must not drive an Android
+    // update dialog. The public pipeline independently validates APK signing
+    // continuity. Keep this a soft update; earlier APKs can remain usable.
+    const status = evaluateRemoteVersion(currentVersion, ready ? {
+      version: tag,
+      releaseTitle: release.name,
+      androidUrl: ANDROID_RELEASE_TAG_URL + tag,
+    } : {});
+    return Object.assign(status, { androidPackageAvailable: ready });
   }
 
   function trUpdate(key, fallback, vars) {
@@ -418,9 +450,16 @@
     const controller = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
     try {
-      const resp = await root.fetch(`${resolveVersionManifestUrl()}?t=${Date.now()}`, { cache: 'no-store', signal: controller ? controller.signal : undefined });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const status = evaluateRemoteVersion(getInstalledAppVersion(), await resp.json());
+      const isNative = typeof root.isNativeApp === 'function' && root.isNativeApp();
+      const resp = await root.fetch(isNative ? ANDROID_RELEASE_API : `${resolveVersionManifestUrl()}?t=${Date.now()}`, {
+        cache: isNative ? 'no-cache' : 'no-store',
+        signal: controller ? controller.signal : undefined
+      });
+      if (!resp.ok && !(isNative && resp.status === 404)) throw new Error(`HTTP ${resp.status}`);
+      const metadata = resp.ok ? await resp.json() : null;
+      const status = isNative
+        ? evaluatePublishedAndroidRelease(getInstalledAppVersion(), metadata)
+        : evaluateRemoteVersion(getInstalledAppVersion(), metadata);
       cachedRemoteUpdate = status;
       remoteUpdateChecked = true;
       renderRemoteUpdateBanner(status);
@@ -429,6 +468,9 @@
         let dismissed = '';
         try { dismissed = localStorage.getItem(DISMISSED_UPDATE_KEY) || ''; } catch (_) { /* ignore */ }
         if (manual || status.forceUpdate || dismissed !== status.latestVersion) await showAppUpdatePopup(status);
+      } else if (manual && isNative && !status.androidPackageAvailable) {
+        await fireUpdateNotice('info', trUpdate('updates.check_now', 'Cek Pembaruan'),
+          'updates.android_no_signed_release', 'Belum ada paket pembaruan Android publik bertanda tangan yang bisa diunduh.');
       } else if (manual) {
         await fireUpdateNotice('success', trUpdate('updates.up_to_date_title', 'Aplikasi Sudah Terbaru'), 'updates.up_to_date_msg', 'Anda sudah memakai versi terbaru (v{current}).', { current: status.currentVersion });
       }
@@ -454,6 +496,7 @@
     compareSemver,
     getInstalledAppVersion,
     evaluateRemoteVersion,
+    evaluatePublishedAndroidRelease,
     showAppUpdatePopup,
     checkRemoteAppUpdate
   });

@@ -25,7 +25,7 @@ test('2.3 cron: runRecurring dibatasi per-run dan sisa baris dihitung sebagai sk
   // Pengecekan batas HARUS terjadi sebelum klaim last_run, supaya
   // baris yang dilewati tidak diklaim dan diambil run berikutnya.
   const capIdx = jobsTs.indexOf('if (created >= MAX_RECURRING_CREATED_PER_RUN)');
-  const claimIdx = jobsTs.indexOf("sb.rpc('post_recurring_occurrence'");
+  const claimIdx = jobsTs.indexOf("sb.rpc('post_recurring_occurrence_v2'");
   assert.ok(capIdx > 0 && claimIdx > 0, 'cap check dan claim last_run harus ada');
   assert.ok(capIdx < claimIdx, 'cek batas harus mendahului update last_run (klaim)');
 
@@ -49,7 +49,7 @@ test('2.3 cron: handleJob mencatat setiap pemanggilan ke cron_job_runs tanpa bis
   assert.match(jobsTs, /const runId = await logJobRunStart\(job, invokedBy\);/);
   assert.match(jobsTs, /await logJobRunFinish\(runId, 'ok', counts\);/);
   assert.match(jobsTs, /await logJobRunFinish\(runId, 'error', \{\}, `unknown job: \$\{job\}`\);/);
-  assert.match(jobsTs, /await logJobRunFinish\(runId, 'error', \{\}, msg\);/);
+  assert.match(jobsTs, /await logJobRunFinish\(runId, 'error', counts, msg\);/);
 
   // Logging tidak pernah melempar ke job: helper dibungkus try/catch
   // dan gagalnya hanya masuk console.error.

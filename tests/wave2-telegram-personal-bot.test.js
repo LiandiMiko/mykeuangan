@@ -307,7 +307,6 @@ const SCOPING_MARKERS = [
 // meng-enumerasi (tanpa filter user), atau log/housekeeping tanpa data user.
 const AUDIT_ALLOWLIST = [
   { file: 'jobs.ts', table: 'profiles', reason: 'getActiveUserIds: enumerasi id pengguna aktif untuk job snapshot harian; tidak membaca data pengguna.' },
-  { file: 'jobs.ts', table: 'recurring', reason: 'runRecurring: job sistem meng-enumerasi baris recurring jatuh tempo; tiap baris membawa user_id-nya sendiri untuk insert + notifikasi, dan claim/rollback memakai id baris hasil enumerasi.' },
   { file: 'jobs.ts', table: 'cron_job_runs', reason: 'Log audit job (insert + update by run id); tidak berisi data pengguna.' },
   { file: 'index.ts', table: 'telegram_updates', reason: 'Housekeeping: hapus baris dedup lama berdasarkan received_at.' },
   { file: 'index.ts', table: 'telegram_pending', reason: 'Housekeeping: hapus temp kadaluarsa berdasarkan expires_at.' },

@@ -29,6 +29,10 @@ Prasyarat: Supabase CLI terpasang (`npm i -g supabase` atau `npx supabase`), sud
 
 Log/debug: Supabase Dashboard → Edge Functions → telegram-bot → Logs.
 
+### Cutover kandidat v3.20.53
+
+Uji migrasi pada database sintetis/staging sesuai urutan Step 50–53 di README utama sebelum mengganti versi web atau Android. Pastikan backup personal pada versi baru lolos uji restore versi 2, transaksi rutin/cashflow tidak diputar ulang, split atomik, dan anggota yang dihapus tidak mengubah jumlah buku kas bersama. Publikasikan Edge Function Telegram setelah migrasi kalender tersedia; cek jadwal lama nonbulanan yang tidak mempunyai tanggal acuan untuk dilengkapi secara eksplisit. Jangan gunakan fallback yang kembali mem-post per bulan dan jangan membuat backfill otomatis. Pengujian ini bukan persetujuan untuk membaca atau mengubah histori produksi.
+
 ---
 # Penunjukan admin pertama (manual, wajib setelah migrasi Gelombang 1)
 

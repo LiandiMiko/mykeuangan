@@ -798,7 +798,7 @@
     return failed.length;
   }
 
-  async function flushOfflineQueue(silent) {
+  async function flushOfflineQueue(silent, delivery) {
     if (isFlushingOffline || queueMutating || !navigator.onLine) return 0;
     // Acquire before the first await. Web Locks also coordinates supported
     // browsers across tabs; unsupported browsers still get a per-tab guard.
@@ -810,9 +810,9 @@
     try {
       if (navigator.locks && typeof navigator.locks.request === 'function') {
         result = await navigator.locks.request('mykeuangan-offline-flush', { ifAvailable: true },
-          lock => lock && queueOwner()===owner ? flushOfflineQueueLocked(silent, deferPrompt) : 0);
+          lock => lock && queueOwner()===owner ? flushOfflineQueueLocked(silent, deferPrompt, delivery) : 0);
       } else {
-        result = await flushOfflineQueueLocked(silent, deferPrompt);
+        result = await flushOfflineQueueLocked(silent, deferPrompt, delivery);
       }
     } finally {
       isFlushingOffline = false;
@@ -822,7 +822,7 @@
     return result;
   }
 
-  async function flushOfflineQueueLocked(silent, deferPrompt) {
+  async function flushOfflineQueueLocked(silent, deferPrompt, delivery) {
     const owner=queueOwner();
     if (!owner) return 0;
     let queue;
@@ -910,6 +910,9 @@
 
           if (queueOwner()!==owner) break;
           if (res && res.transaction) addedTransactions.push(res.transaction);
+          if (op === 'api_addSplitTransaction' && res && Array.isArray(res.addedTransactions)) {
+            addedTransactions.push(...res.addedTransactions);
+          }
           if (res && res.deletedTransactionId) deletedTransactionIds.push(res.deletedTransactionId);
           if (res && res.transfers) latestTransfers = res.transfers;
           if (res && res.wallets) latestWallets = res.wallets;
@@ -926,6 +929,7 @@
             console.warn('Offline queue acknowledgement failed; retained for recovery.');
             break;
           }
+          if (delivery && delivery.localId === item.localId) delivery.committed = res;
           if (typeof DB !== 'undefined' && Array.isArray(DB.transactions) && op === 'api_addTransaction') {
             DB.transactions = DB.transactions.filter((tx) => tx.id !== item.localId);
           }
@@ -952,6 +956,7 @@
             await removeOfflineQueueItem(item.localId,owner);
             continue;
           }
+          if (delivery && delivery.localId === item.localId) delivery.retainedAfterRejection = true;
           const recorded = await recordOfflineFailure(item, err);
           // Sekali ditolak di flush ini, item lain untuk target yang
           // sama tidak boleh menyalip — walau retry item ini belum habis.
@@ -1034,6 +1039,7 @@
   // lengkapnya dan di-flush lewat _rawCallServer(op, ...args).
   const OFFLINE_MUTATIONS = new Set([
     'api_addTransaction', 'api_updateTransaction', 'api_deleteTransaction', 'api_addTransfer',
+    'api_addSplitTransaction',
     'api_addWallet', 'api_addCategory', 'api_saveBudget', 'api_saveGoal',
     'api_saveRecurring', 'api_addAssetV2', 'api_deleteTransfer',
     'api_saveDebtDueDates', 'api_savePayrollDay', 'api_savePrimaryBankWallet',
@@ -1131,6 +1137,36 @@
   async function queueOfflineMutationLocked(op, args, owner) {
     requireQueueOwner(owner);
     const stamp = () => 'offline-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    if (op === 'api_addSplitTransaction') {
+      const payload = args[0];
+      const key = payload && payload.splitGroupId;
+      if (typeof key !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(key)) {
+        throw new Error('Kunci split kategori tidak valid.');
+      }
+      const localId = 'offline-split-' + key;
+      // All split rows go into a single durable, PIN-aware queue record
+      // before the first network attempt. No optimistic partial entries.
+      const items = await getOfflineQueueItems(owner);
+      requireQueueOwner(owner);
+      if (!items) throw new Error('Antrean belum bisa diverifikasi. Coba lagi dengan data split yang sama.');
+      const sameRequest = ({ splitGroupId, ...data }) => JSON.stringify(data);
+      const fingerprint = sameRequest(payload);
+      for (const item of items) {
+        if (item.op !== op) continue;
+        const prior = await decryptQueuePayload(item);
+        requireQueueOwner(owner);
+        if (!prior || (item.localId === localId && sameRequest(prior) !== fingerprint)) {
+          throw new Error('Antrean split belum dapat dibuka atau kuncinya sudah digunakan.');
+        }
+        // If the app closed before the write result returned, reopening
+        // an identical form must resume the in-flight operation, not add
+        // a second group. This only applies while that item is pending.
+        if (sameRequest(prior) === fingerprint) return { _offlineQueued: true, queuedOp: op, localId: item.localId, failed: Boolean(item.failed) };
+      }
+      await saveOfflineQueueItem({ localId, op, targetId: localId, payload, createdAt: new Date().toISOString() }, owner);
+      bumpOfflineBadgeRefresh();
+      return { _offlineQueued: true, queuedOp: op, localId };
+    }
     if (op === 'api_addTransaction') {
       const payload = Object.assign({}, args[0] || {});
       const localId = stamp();
@@ -1262,6 +1298,15 @@
     root.callServer = async function (fn, ...args) {
       if (root.__mkDemoMode) return root._rawCallServer(fn, ...args);
       const owner=queueOwner();
+      if (fn === 'api_addSplitTransaction') {
+        const queued = await queueOfflineMutation(fn, args, owner);
+        if (!navigator.onLine || queued.failed) return queued;
+        const delivery = { localId: queued.localId };
+        try { await flushOfflineQueue(true, delivery); }
+        catch (_) { /* a post-commit display or replay failure never discards the operation */ }
+        requireQueueOwner(owner);
+        return delivery.committed || { ...queued, retainedAfterRejection: delivery.retainedAfterRejection };
+      }
       // Assign before the first network attempt, not only after a lost response.
       // The same key is then preserved if the request falls back to the queue.
       if ((fn === 'api_addTransaction' || fn === 'api_addTransfer') && args[0] && typeof args[0] === 'object') {

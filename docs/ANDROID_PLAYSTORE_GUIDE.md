@@ -57,10 +57,10 @@ Sebelum uji login Google di HP Android:
 
 Repository sudah dilengkapi workflow **`.github/workflows/android-build.yml`** (lockfile-free tanpa `cache: npm` + caching Gradle lewat `gradle/actions/setup-gradle@v4`) yang otomatis menyiapkan JDK 21 + Android SDK 36, menghasilkan aset Play Store (`512x512` & `1024x500`), lalu membundel `.apk` / `.aab` dengan nama berversi (`MyKeuGuech-v3.20.8-*.apk`):
 
-1. **Buat test APK untuk HP Android Anda (`debug-apk`):**
-   - Buka repo GitHub → tab **Actions** → pilih **Build Android APK & AAB (Capacitor 8)** → klik **Run workflow** → pilih **`debug-apk`** *(atau cukup push ke `main` untuk trigger `all`)* → tunggu ±3–5 menit → unduh artifact **`mykeuguech-android-debug-apk`** atau langsung dari **GitHub Releases** (`releases/latest`).
-   - **Update in-place (timpa tanpa uninstall):** `scripts/patch-android-project.mjs` mengonfigurasi `signingConfigs.debug` secara eksplisit melalui `android/debug-keystore.properties` pada `buildTypes.debug`, workflow mengekspor `ANDROID_USER_HOME=$HOME/.android`, menjaga `~/.android/debug.keystore` tetap aktif dengan jadwal keepalive tiap 5 hari (`keepalive-keystore-cache`), mendukung secret permanen opsional `ANDROID_DEBUG_KEYSTORE_BASE64`, serta memeriksa sertifikat APK hasil build memakai `apksigner verify --print-certs` sebelum rilis. Catatan: build lama sebelum `v3.20.4` ditandatangani keystore sementara berbeda per run CI sehingga perlu **1× uninstall** sebelum memasang `v3.20.4`, lalu seluruh update berikutnya dapat langsung ditimpa.
-   - **Agar signing 100% permanen selamanya (disarankan):** Buat keystore release sekali via `npm run cap:keystore` lalu isi 4 GitHub Secrets (`ANDROID_KEYSTORE_*`). Saat secrets tersedia, `Publish APK to GitHub Releases` otomatis mengutamakan `*-release.apk` (dan `.aab` siap Play Store) terverifikasi `apksigner` dengan signature permanen yang independen dari batas ketidakaktifan jadwal CI.
+1. **Buat APK uji internal untuk HP Android (`debug-apk`):**
+   - Push ke `main` atau tag menjalankan build internal; atau pilih `debug-apk` di tab **Actions**. Unduh artifact **`mykeuguech-android-debug-apk`** dari run tersebut. Debug APK tidak dipublikasikan ke GitHub Releases.
+   - Android hanya mengizinkan update in-place jika identitas paket dan penandatangan kompatibel. Cache debug dapat kedaluwarsa atau berganti; jangan anggap semua debug APK dari CI kompatibel. Jika muncul error signature, jangan uninstall atau clear storage.
+   - Kunci debug dan kunci rilis tidak dipertukarkan. Build signed tidak membuktikan kompatibilitas dengan pengguna lama yang awalnya memasang APK debug.
 2. **Untuk build Signed Release `.apk` (`release-apk`), `.aab` (`release-aab`), atau `all` di Cloud:**
    - Buat file `.jks` dengan `keytool` (lihat Bagian 5), konversi ke Base64 di PowerShell:
      ```powershell
@@ -71,9 +71,18 @@ Repository sudah dilengkapi workflow **`.github/workflows/android-build.yml`** (
      - `ANDROID_KEYSTORE_PASSWORD`
      - `ANDROID_KEY_ALIAS` (mis. `mykeuguech-upload`)
      - `ANDROID_KEY_PASSWORD`
-   - Jalankan workflow dengan `build_type: release-apk`, `release-aab`, atau `all` (atau push tag `v3.18.0`) lalu unduh artifact **`mykeuguech-android-release-apk`** (`MyKeuGuech-v3.18.0-release.apk`) / **`mykeuguech-android-release-aab`** (`MyKeuGuech-v3.18.0-release.aab`).
+   - Jalankan workflow dengan `build_type: release-apk`, `release-aab`, atau `all` lalu unduh artifact **`mykeuguech-android-release-apk`** (`MyKeuGuech-v3.18.0-release.apk`) / **`mykeuguech-android-release-aab`** (`MyKeuGuech-v3.18.0-release.aab`).
 
 > Pastikan GitHub Repository Secrets (`SUPABASE_URL` & `SUPABASE_ANON_KEY` di *Settings → Secrets and variables → Actions → Secrets*) sudah terisi jika `web/config.js` belum tersedia; workflow akan langsung memberi pesan jelas bila kedua secret tersebut kosong.
+
+### 3A.1. Gerbang GitHub Releases publik dan transisi signing
+
+1. Siapkan **environment `android-public`** di GitHub dengan reviewer wajib dan hanya branch `main`. Uji dahulu artifact signed dari commit main yang dimaksud, memakai checklist perangkat fisik di bawah. Catat commit, perangkat, versi Android/WebView, versionCode, SHA-256 file APK dan SHA-256 sertifikat tanpa merekam akun/token. Reviewer harus memeriksa artifact final dari run publikasi sebelum menyetujui environment.
+2. Jalankan workflow manual pada `main` dengan `build_type: release-apk`, `publish_release: true`, dan `device_qa_confirmed: true` **hanya setelah tes benar-benar lulus**. AAB tidak diunggah otomatis ke GitHub Releases atau Play Store.
+3. Job publikasi hanya menerima release APK non-debug. APK kandidat dan APK publik terakhir diverifikasi ulang; package ID dan signer harus sama, serta versionName/tag dan versionCode harus sesuai dan bergerak maju. Artefak lama tidak ditimpa/dihapus. Jika aset pembanding tidak dapat dibuktikan, signer berbeda, atau tag sudah menunjuk commit lain, hentikan.
+4. **Transisi v3.20.52:** aset publik versi lama adalah debug APK; signed release dengan sertifikat berbeda **tidak boleh** mengganti kanal publik tersebut. Pakai web sementara untuk pengguna lama yang belum bisa login. Jangan menaikkan versi minimum atau menyuruh pengguna uninstall. Jika kunci lama tidak dapat dijadikan bagian dari jalur upgrade aman, rencanakan distribusi/migrasi terpisah dengan persetujuan, bukti sinkronisasi antrean, backup terverifikasi, uji perangkat, dan fallback. Pipeline ini tidak membuka bypass untuk kasus tersebut.
+5. App Android baru memeriksa aset terbaru yang benar-benar publik melalui GitHub Releases; debug-only, prerelease, atau Pages yang lebih baru tidak memicu update Android. Build yang sudah terpasang sebelum perbaikan masih memakai manifest Pages; biarkan minimum lama tetap, abaikan tawaran versi Android yang belum terbit, dan jangan instal versi lebih lama.
+
 
 ### 3B. Opsi Lokal Windows: Build 1-Perintah `.apk` / `.aab`
 
@@ -121,7 +130,11 @@ Di Android Studio, pilih perangkat HP Anda lalu tekan **Run (▶)**. Untuk melih
 ### Checklist Uji Perangkat Fisik
 - [ ] **Splash Screen & Status Bar:** Tidak ada teks terpotong notch/punch-hole, warna bar sesuai mode Terang/Gelap (`SystemBars`).
 - [ ] **Navigasi Tombol Back:** Menekan *Back* di modal/drawer akan menutup overlay dulu; di menu lain kembali ke Dashboard; tekan *Back* 2× di Dashboard untuk keluar.
-- [ ] **Google Sign-In:** Klik **Lanjutkan dengan Google** → login di Chrome Custom Tab → otomatis kembali ke app dan masuk Dashboard.
+- [ ] **Upgrade tanpa uninstall:** Pasang APK publik sebelumnya di HP tes. Buat transaksi dummy, catat jumlah histori, lalu antrikan satu transaksi offline. Pasang kandidat di atasnya dan pastikan data lokal tetap ada; saat online, antrean terkirim tepat satu kali. Status setelah upgrade diperiksa, bukan disimpulkan dari signature.
+- [ ] **Google OAuth:** Klik **Lanjutkan dengan Google** → login di Chrome Custom Tab → otomatis kembali ke app dan masuk Dashboard. Ulangi ketika OS membuat ulang WebView saat browser terbuka, saat Google dibatalkan lalu dicoba ulang, dan setelah logout/login. Pastikan callback tidak diproses dua kali dan akun yang aktif benar.
+- [ ] **Regresi login:** Email/password pada Android dan Google login di web tetap bekerja. Uji hanya dengan akun sintetis; jangan rekam password/token di laporan.
+- [ ] **Halaman update:** Tidak ada prompt APK saat hanya Pages yang baru, saat APK terakhir tertinggal, atau saat metadata rilis belum tersedia. Bila sudah ada paket signed yang lebih baru, tautan membuka tag yang tepat dan update tidak dipaksa.
+- [ ] **Batas verifikasi:** Hasil build, metadata release dan pengujian Node/mock tidak menutup QA fisik. Catat hasil di bukti rilis sebelum menandai `device_qa_confirmed`.
 - [ ] **Mode Offline:** Matikan Wi-Fi & Data Seluler → tutup paksa lalu buka ulang aplikasi → tampilan UI, ikon Phosphor, font Inter, dan cache data terakhir tetap tampil penuh.
 - [ ] **Ekspor Native Share Sheet:** Coba ekspor CSV / Excel / PDF / Backup JSON → dialog Share bawaan Android muncul dan file dapat dibagikan/disimpan.
 - [ ] **Hapus Akun & Legal:** Tautan *Kebijakan Privasi* / *Syarat & Ketentuan* terbuka di Custom Tab, serta **Hapus Akun & Data Permanen** berfungsi di akun tester.

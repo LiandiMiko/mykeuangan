@@ -538,7 +538,7 @@ test('prepareBackupRestorePayload supports 10 collections additively and removes
   assert.equal(plan.skippedDebtDueDates, 2);
   // Wave 3.5 / S26: restore kini mencakup transfer + entitas (10 koleksi).
   assert.equal(plan.newTransfers.length, 1);
-  assert.equal(plan.newTransfers[0].fromWalletName, 'BCA Utama');
+  assert.equal(plan.newTransfers[0].fromWalletName, 'bca utama', 'gunakan nama tepat dompet tujuan yang sudah ada');
   assert.equal(plan.newTransfers[0].toWalletName, 'OVO');
   assert.equal(plan.newTransfers[0].nominal, 500000);
   assert.deepEqual(plan.newEntities, [

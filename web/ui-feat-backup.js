@@ -6,6 +6,8 @@
 (function (root) {
   'use strict';
 
+  const PERSONAL_BACKUP_SCHEMA_VERSION = root.FinanceAnalysisBackup?.PERSONAL_BACKUP_SCHEMA_VERSION ?? 2;
+
   function downloadOrShareText(content, filename, mimeType) {
     if (typeof root.saveOrShareFile === 'function') {
       root.saveOrShareFile(content, filename, mimeType);
@@ -138,7 +140,8 @@
     const todayStr = localToday();
     const snapshot = {
       exportedAt: new Date().toISOString(),
-      version: '3.14',
+      schemaVersion: PERSONAL_BACKUP_SCHEMA_VERSION,
+      scope: 'personal',
       user: sessionUser,
       currentPeriod: DB.currentPeriod,
       payrollDay: DB.payrollDay,
@@ -157,7 +160,7 @@
       title: 'Ekspor Backup JSON',
       // Gelombang 4 (R19): peringatan jelas bahwa JSON biasa TIDAK
       // terenkripsi — dulu kedua pilihan tampil setara tanpa peringatan.
-      html: 'Pilih apakah berkas backup disimpan dalam format JSON biasa atau dienkripsi dengan kata sandi (AES-GCM).<br><br><b>\u26a0\ufe0f JSON biasa TIDAK terenkripsi:</b> siapa pun yang mendapatkan berkas ini dapat membaca seluruh data keuangan Anda. Simpan di tempat yang aman, atau pilih enkripsi kata sandi.',
+      html: 'Backup ini hanya berisi data keuangan pribadi. Kas bersama, anggota, dan undangan workspace tidak disertakan.<br><br>Pilih apakah berkas backup disimpan dalam format JSON biasa atau dienkripsi dengan kata sandi (AES-GCM).<br><br><b>\u26a0\ufe0f JSON biasa TIDAK terenkripsi:</b> siapa pun yang mendapatkan berkas ini dapat membaca data keuangan di dalamnya. Simpan di tempat yang aman, atau pilih enkripsi kata sandi.',
       showDenyButton: true,
       showCancelButton: true,
       confirmButtonText: 'JSON Biasa (Tidak Terenkripsi)',
@@ -226,14 +229,18 @@
   // lintas akun), transaksi membawa legacyId untuk dedup retry-aman.
   function buildRestoreRpcPayload(plan) {
     return {
-      wallets: (plan.newWallets || []).map((w) => ({ name: w.name, kind: w.kind, openingBalance: w.openingBalance })),
+      schemaVersion: PERSONAL_BACKUP_SCHEMA_VERSION,
+      wallets: (plan.newWallets || []).map((w) => ({
+        name: w.name, kind: w.kind, openingBalance: w.openingBalance,
+        creditLimit: w.creditLimit, billingDay: w.billingDay, dueDay: w.dueDay
+      })),
       categories: (plan.newCategories || []).map((c) => ({ tipe: c.tipe, name: c.name })),
       entities: (plan.newEntities || []).map((e) => ({ grp: e.grp, name: e.name })),
       transactions: (plan.newTransactions || []).map((t) => ({
         legacyId: t.legacyId || t.id || '',
         tanggal: t.tanggal, tipe: t.tipe, kategori: t.kategori,
         nominal: t.nominal, keterangan: t.keterangan || '',
-        walletName: t.walletName || ''
+        walletName: t.walletName || '', splitGroupId: t.splitGroupId
       })),
       transfers: (plan.newTransfers || []).map((x) => ({
         legacyId: x.legacyId || x.id || '',
@@ -241,14 +248,18 @@
         fromWalletName: x.fromWalletName || '', toWalletName: x.toWalletName || '',
         nominal: x.nominal, fee: x.fee || 0, keterangan: x.keterangan || ''
       })),
-      budgets: (plan.newBudgets || []).map((b) => ({ bulan: b.bulan, kategori: b.kategori, jumlah: b.jumlah })),
+      budgets: (plan.newBudgets || []).map((b) => ({
+        bulan: b.bulan, kategori: b.kategori, jumlah: b.jumlah,
+        rolloverEnabled: b.rolloverEnabled, rolloverCap: b.rolloverCap
+      })),
       goals: (plan.newGoals || []).map((g) => ({
         name: g.name, targetAmount: g.targetAmount,
         currentAmount: g.currentAmount || 0, targetDate: g.targetDate || ''
       })),
       recurring: (plan.newRecurring || []).map((r) => ({
         tipe: r.tipe, kategori: r.kategori, nominal: r.nominal,
-        dayOfMonth: r.dayOfMonth, keterangan: r.keterangan || '', active: r.active !== false, lastRun: r.lastRun || ''
+        dayOfMonth: r.dayOfMonth, keterangan: r.keterangan || '', active: r.active !== false, lastRun: r.lastRun || '',
+        frequency: r.frequency, isSubscription: r.isSubscription, anchorDate: r.anchorDate
       })),
       assets: (plan.newAssets || []).map((a) => ({
         name: a.name, type: a.type, symbol: a.symbol || '',
@@ -284,7 +295,7 @@
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
     ).join('');
-    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Data baru akan ditambahkan tanpa menduplikasi data yang sudah ada:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul></div>`;
+    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul></div>`;
   }
 
   async function handleRestoreJsonFile(event) {
@@ -343,7 +354,7 @@
         ...unmappedTr.map((t) => t.missingWalletName)
       ].filter(Boolean))];
       const detail = unmappedTx.slice(0, 5).map((t) =>
-        `${t.tanggal} · ${t.kategori} · ${t.nominal}`
+        escapeHtmlJS(`${t.tanggal} · ${t.kategori} · ${t.nominal}`)
       ).join('<br>');
       Swal.fire({
         icon: 'error',
