@@ -780,7 +780,7 @@ Fitur PWA:
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
 
-- **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. APK debug untuk QA tidak dipublikasikan ke kanal update. Jangan memaksa pergantian sertifikat pada instalasi lama.
+- **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. Pemeriksa pembaruan di aplikasi mendeteksi APK yang diterbitkan ke GitHub Releases — APK bertanda tangan diutamakan, APK debug diterima sebagai cadangan (jalur debug, 6 Des 2026). Jangan memaksa pergantian sertifikat pada instalasi lama.
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install

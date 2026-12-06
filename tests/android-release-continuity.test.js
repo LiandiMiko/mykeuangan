@@ -81,14 +81,56 @@ const updateContext = (native, options = {}) => {
   return { page, calls };
 };
 
-test('Android ignores the newer Pages version, debug-only archives and older signed APKs', async () => {
-  for (const metadata of [published('v3.20.58', 'debug'), published('v3.20.51'), { version: '3.20.70', minSupportedVersion: '3.20.70' }]) {
+test('Android ignores the newer Pages version manifest and older signed APKs', async () => {
+  for (const metadata of [published('v3.20.51'), { version: '3.20.70', minSupportedVersion: '3.20.70' }]) {
     const { page, calls } = updateContext(true, { metadata });
     const status = await page.checkRemoteAppUpdate();
     assert.equal(status.hasUpdate, false);
     assert.equal(status.forceUpdate, false);
     assert.deepEqual(calls, [releaseApi]);
   }
+});
+
+test('Android detects a debug-only release (jalur debug) with the tag-page link and no force', async () => {
+  const { page, calls } = updateContext(true, { metadata: published('v3.20.58', 'debug') });
+  const status = await page.checkRemoteAppUpdate();
+  assert.equal(status.hasUpdate, true);
+  assert.equal(status.forceUpdate, false);
+  assert.equal(status.androidPackageAvailable, true);
+  assert.equal(status.androidPackageName, 'MyKeuGuech-v3.20.58-debug.apk');
+  assert.equal(status.androidUrl, 'https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.20.58');
+  assert.deepEqual(calls, [releaseApi, 'dialog']);
+});
+
+test('Android prefers the signed APK when both assets exist, and still fails closed on bad releases', async () => {
+  const both = published('v3.20.53', 'release');
+  both.assets.push({ name: 'MyKeuGuech-v3.20.53-debug.apk', state: 'uploaded', size: 1024 });
+  const { page } = updateContext(true, { metadata: both });
+  const status = await page.checkRemoteAppUpdate();
+  assert.equal(status.hasUpdate, true);
+  assert.equal(status.androidPackageName, 'MyKeuGuech-v3.20.53-release.apk');
+  const ev = page.evaluatePublishedAndroidRelease;
+  for (const metadata of [
+    published('v3.20.53', 'debug', { prerelease: true }),
+    published('v3.20.53', 'debug', { draft: true }),
+    published('v3.20.53', 'debug', { assets: [] }),
+    published('v3.20.53', 'debug', { assets: [{ name: 'MyKeuGuech-v3.20.53-other.apk', state: 'uploaded', size: 1 }] }),
+    published('v3.20.53', 'debug', { assets: [{ name: 'MyKeuGuech-v3.20.53-debug.apk', state: 'uploaded', size: 0 }] }),
+    published('v3.20.53', 'debug', { assets: [{ name: 'MyKeuGuech-v3.20.53-debug.apk', state: 'created', size: 1 }] }),
+    published('3.20.53', 'debug'),
+  ]) {
+    assert.equal(ev('3.20.52', metadata).hasUpdate, false);
+  }
+  // Installed equal to or newer than the tag -> no update.
+  assert.equal(ev('3.20.53', published('v3.20.53', 'debug')).hasUpdate, false);
+  assert.equal(ev('3.20.54', published('v3.20.53', 'debug')).hasUpdate, false);
+  // Signed-only still works and reports the signed name; debug-only reports the debug name.
+  const signed = ev('3.20.52', published('v3.20.53'));
+  assert.equal(signed.hasUpdate, true);
+  assert.equal(signed.androidPackageName, 'MyKeuGuech-v3.20.53-release.apk');
+  const dbg = ev('3.20.52', published('v3.20.53', 'debug'));
+  assert.equal(dbg.hasUpdate, true);
+  assert.equal(dbg.androidPackageName, 'MyKeuGuech-v3.20.53-debug.apk');
 });
 
 test('Android only offers an actual newer public signed asset, with an exact tag link and no force', async () => {

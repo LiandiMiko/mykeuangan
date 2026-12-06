@@ -275,12 +275,18 @@
   function evaluatePublishedAndroidRelease(currentVersion, release) {
     const tag = release && typeof release.tag_name === 'string' ? release.tag_name : '';
     const validTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(tag);
-    const expectedName = 'MyKeuGuech-' + tag + '-release.apk';
+    const expectedSignedName = 'MyKeuGuech-' + tag + '-release.apk';
+    const expectedDebugName = 'MyKeuGuech-' + tag + '-debug.apk';
     const assets = release && Array.isArray(release.assets) ? release.assets : [];
-    const releaseApks = assets.filter((asset) => asset && typeof asset.name === 'string' && /\.apk$/i.test(asset.name));
-    const onlyApk = releaseApks[0];
-    const ready = validTag && !release.draft && !release.prerelease && releaseApks.length === 1
-      && onlyApk.name === expectedName && onlyApk.state === 'uploaded' && Number(onlyApk.size) > 0;
+    const apks = assets.filter((asset) => asset && typeof asset.name === 'string' && /\.apk$/i.test(asset.name));
+    // Signed APK stays the first choice; the debug APK published on the same
+    // Releases page is accepted as a fallback (debug route, 6 Des 2026 — the
+    // app itself is installed from that same debug APK). Only the two exact
+    // expected names for this tag are ever chosen; any other .apk is ignored.
+    const chosen = apks.find((asset) => asset.name === expectedSignedName)
+      || apks.find((asset) => asset.name === expectedDebugName);
+    const ready = validTag && !release.draft && !release.prerelease && Boolean(chosen)
+      && chosen.state === 'uploaded' && Number(chosen.size) > 0;
     // Pages can publish before Android device QA and must not drive an Android
     // update dialog. The public pipeline independently validates APK signing
     // continuity. Keep this a soft update; earlier APKs can remain usable.
@@ -289,7 +295,7 @@
       releaseTitle: release.name,
       androidUrl: ANDROID_RELEASE_TAG_URL + tag,
     } : {});
-    return Object.assign(status, { androidPackageAvailable: ready });
+    return Object.assign(status, { androidPackageAvailable: ready, androidPackageName: chosen ? chosen.name : '' });
   }
 
   function trUpdate(key, fallback, vars) {
@@ -470,7 +476,7 @@
         if (manual || status.forceUpdate || dismissed !== status.latestVersion) await showAppUpdatePopup(status);
       } else if (manual && isNative && !status.androidPackageAvailable) {
         await fireUpdateNotice('info', trUpdate('updates.check_now', 'Cek Pembaruan'),
-          'updates.android_no_signed_release', 'Belum ada paket pembaruan Android publik bertanda tangan yang bisa diunduh.');
+          'updates.android_no_signed_release', 'Belum ada paket pembaruan Android yang bisa diunduh.');
       } else if (manual) {
         await fireUpdateNotice('success', trUpdate('updates.up_to_date_title', 'Aplikasi Sudah Terbaru'), 'updates.up_to_date_msg', 'Anda sudah memakai versi terbaru (v{current}).', { current: status.currentVersion });
       }
