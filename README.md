@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.54** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.55** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.54-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.55-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -785,11 +785,11 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.54-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.54-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.54-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.55-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.55-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.55-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.54 memeriksa aset signed APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web. Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.55 memeriksa aset signed APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web. Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -825,6 +825,14 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 6 Desember 2026: Update v3.20.55 (Grafik Menyesuaikan Tiap Tema)
+
+- **Tooltip grafik tidak lagi ketinggalan gaya Pixel (PR #66)**: grafik dibuat saat tema Pixel aktif tetap memakai tooltip hijau Game Boy + font Press Start 2P setelah tema diganti, karena `setTheme()` di `web/ui-shell.js` dulu hanya me-render ulang grafik portofolio. Kini ganti tema me-render ulang kelima grafik (tren, kekayaan bersih, portofolio, donat, bar budget) + bar alokasi DOM, masing-masing menghancurkan instance Chart.js lama dulu — direproduksi headless sebelum diperbaiki (tooltip `#0f380f` + stepped bertahan setelah switch ke Ramp).
+- **Grafik menyesuaikan tiap tema (PR #66)**: satu dispatch `applyThemeToChartConfig()` di `web/ui-feat-charts.js` merutekan kelima grafik + bar alokasi + titik legenda: Ramp (baru) garis pemasukan lime `#e4f222` / pengeluaran charcoal `#1a1919` (terang) atau stone `#f4f2f0` (gelap), tooltip putih/kartu `#262421` + outline lime 3px radius 8, Inter 400, tension 0,35; Pixel tetap 8-bit utuh (delegasi ke `pixelizeChartConfig()`); Mission memakai `missionChartPalette()` penuh di tooltip juga (dulu sebagian default hitam); Forest + indigo/pink/blue/violet/emerald mengikuti `--color-brand` (palet generik, bukan khusus per tema).
+- **Kontras tooltip Ramp**: tooltip Ramp lolos WCAG AA di kedua mode — judul 19,76:1 / isi 5,24:1 (terang), 13,86:1 / 6,14:1 (gelap). Tooltip sengaja putih, bukan charcoal, karena charcoal `#1a1919` menyatu dengan canvas gelap Ramp yang juga `#1a1919`. Lime tidak pernah jadi teks (1,23:1 di putih) — hanya warna garis/data.
+- **Tes**: suite penuh **1032/1032 lolos di WIB dan UTC** (1021 sebelumnya + 11 tes baru); `npm run check:syntax` lolos; `npm run build` sukses (`dist/version.json` v3.20.55 / versionCode 3020055, min v3.19.1).
+- **Catatan versi**: bump ini hanya mengubah label versi web (dan kartu rilis). **APK publik masih v3.20.54 tanpa perbaikan grafik ini** — publikasi APK tetap butuh workflow Android manual (`publish_release` + `device_qa_confirmed`). Belum diverifikasi di HP fisik (pratinjau headless 360px saja).
 
 ### 6 Desember 2026: Update v3.20.54 (Tema Ramp — Putih + Lime)
 
