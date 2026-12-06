@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Chart, flatpickr, monthSelectPlugin, escapeHtmlJS, renderHtml, callServer, updateEyeIcon, updateAiKeyStatusUI, bindReportControls, saveCurrentPeriod, updateDashboardTitle, renderDashboard, renderWallets, renderRecurring, renderLaporan, renderDebtLists, renderKalender, renderBudgeting, renderPortfolioChart, loadAdminData, markLatestReleaseSeen, toUserErrorMessage, t, Swal, getSwalClass */
+/* global DB, Chart, flatpickr, monthSelectPlugin, escapeHtmlJS, renderHtml, callServer, updateEyeIcon, updateAiKeyStatusUI, bindReportControls, saveCurrentPeriod, updateDashboardTitle, renderDashboard, renderWallets, renderRecurring, renderLaporan, renderDebtLists, renderKalender, renderBudgeting, renderPortfolioChart, renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, renderAssetAllocation, loadAdminData, markLatestReleaseSeen, toUserErrorMessage, t, Swal, getSwalClass */
 /* ============================================================
    INIT, THEME, NAVIGATION & RENDER ORCHESTRATION
    ============================================================ */
@@ -191,6 +191,31 @@
 
     if (root.isDataReady) {
       try { renderPortfolioChart(); } catch (_) { /* ignore */ }
+      /* FIX (v3.20.54): tooltip/gaya grafik ketinggalan tema lama.
+         Chart.js membekukan gaya ke dalam config saat grafik dibuat
+         (pixelizeChartConfig() hanya saat theme-pixel aktif;
+         missionChartPalette() juga dibaca saat render) — ganti tema
+         TIDAK mengubah instance Chart yang sudah ada. Dulu setTheme
+         hanya me-render ulang portfolio, jadi donat + bar
+         (renderBudgetCharts), net worth (renderNetWorthChart) dan
+         sparkline dashboard (renderDashTrendSparkline) tetap memakai
+         config lama sampai ada yang me-render ulang — persis yang
+         dilaporkan Liandi 6 Des 2026: tooltip Pixel ("Agu 26",
+         Press Start 2P, #0f380f/#9bbc0f, garis stepped) masih muncul
+         di tema Ramp. Render ulang kelimanya di sini, plus bar
+         alokasi DOM (renderAssetAllocation) yang paletnya juga
+         dibaca saat render. Masing-masing menghancurkan instance
+         lama dulu dan menjaga isDataReady + lazy-load Chart.js
+         sendiri, jadi aman dipanggil berulang. Tidak memakai
+         renderAll(): itu me-render ulang seluruh tampilan (dompet,
+         laporan, utang, kalender, ...) dan bisa mereset scroll —
+         untuk ganti tema, DOM sudah diperbarui otomatis lewat class
+         CSS, hanya canvas Chart.js (+ panel alokasi) yang butuh
+         render ulang. */
+      try { if (typeof renderBudgetCharts === 'function') renderBudgetCharts(); } catch (_) { /* ignore */ }
+      try { if (typeof renderNetWorthChart === 'function') renderNetWorthChart(); } catch (_) { /* ignore */ }
+      try { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); } catch (_) { /* ignore */ }
+      try { if (typeof renderAssetAllocation === 'function') renderAssetAllocation(); } catch (_) { /* ignore */ }
     }
   }
 
