@@ -130,9 +130,9 @@ function makeThemeSandbox() {
 test('tema-pixel (1): tombol Pixel ada di palet, sesudah Blue, swatch kotak', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel']);
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
   const pixelBtn = themeBtns[3];
   assert.match(pixelBtn, /data-action="setTheme"/);
   assert.match(pixelBtn, /data-args='\["theme-pixel"\]'/);
@@ -156,7 +156,7 @@ test('tema-pixel (1): tombol Pixel ada di palet, sesudah Blue, swatch kotak', ()
 test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema me-remove-nya', () => {
   // Sumber wajib me-remove theme-pixel secara eksplisit — kalau tidak,
   // tema Pixel menempel saat pindah ke tema lain.
-  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'\)/);
+  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp'\)/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
 
@@ -182,7 +182,7 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
   // Kembali ke Default (string kosong = Forest v3.20.34): tidak ada
   // class tema tersisa.
   sandbox.setTheme('');
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
     assert.equal(classSet.has(name), false, `class ${name} harus hilang di tema Default`);
   }
   assert.equal(store.get('theme'), '');

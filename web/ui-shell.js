@@ -121,7 +121,7 @@
     } catch (_) { /* abaikan */ }
   }
 
-  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel'];
+  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'];
   const OPTIONAL_THEMES = { 'theme-blue': 'Blue', 'theme-pixel': 'Pixel' };
   let availableThemes = new Set(DEFAULT_THEMES);
   let savingTheme = false;
@@ -174,7 +174,7 @@
   function setTheme(t) {
     const theme = availableThemes.has(t) ? t : '';
     const rootCls = document.documentElement.classList;
-    rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission');
+    rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
     if (theme) rootCls.add(theme);
     localStorage.setItem('theme', theme);

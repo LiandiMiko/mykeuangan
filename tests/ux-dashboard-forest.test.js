@@ -1,9 +1,9 @@
 /* tests/ux-dashboard-forest.test.js — Sprint 1 UX (v3.20.34):
    Dashboard Modern Fintech Premium, Forest jadi default baru.
    (1) token Forest di :root + Indigo pindah ke .theme-indigo (snapshot);
-   (2) kontras putih vs brand/hover >= 4,5:1 di SEMUA 8 tema (terburuk
-   Pink 4,60:1); (3) migrasi preferensi tema lama ('' -> theme-indigo,
-   sekali, tidak untuk pengguna baru); (4) 8 swatch urut, Forest pertama;
+   (2) kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema (terburuk
+   Pink 4,60:1; Ramp memakai ink di atas lime, bukan putih); (3) migrasi preferensi tema lama ('' -> theme-indigo,
+   sekali, tidak untuk pengguna baru); (4) 5 swatch urut, Forest pertama;
    (5) layout desktop: sidebar 240px + konten maks 1440px; (6) bottom nav
    Budget + Lainnya; (7) view Pengaturan sungguhan; (8) B3: flag wizard
    hanya setelah langkah 3; (9) B6: lang dokumen dinamis; (10) role="img"
@@ -135,18 +135,22 @@ test('ux-forest (1): token Forest di :root + Indigo pindah ke .theme-indigo (sna
   assert.ok(contrast('#BE3A40', '#ffffff') >= 4.5, 'danger pengganti harus >= 4,5:1');
 });
 
-test('ux-forest (2): kontras putih vs brand/hover >= 4,5:1 di SEMUA 8 tema', () => {
+test('ux-forest (2): kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema', () => {
   const themes = [[':root (Forest)', stylesHtml.match(/:root \{([\s\S]*?)\}/)[1]]];
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
     themes.push([name, lightThemeBlock(name)]);
   }
-  assert.equal(themes.length, 8, 'harus ada 8 tema (Forest + 7 lama)');
+  assert.equal(themes.length, 9, 'harus ada 9 tema (Forest + 8 lama)');
   for (const [name, block] of themes) {
     const vars = themeVars(block, name);
-    const brandC = contrast('#ffffff', vars['--color-brand']);
-    const hoverC = contrast('#ffffff', vars['--color-brand-hover']);
-    assert.ok(brandC >= 4.5, `${name}: putih vs brand ${brandC.toFixed(2)}:1 < 4,5:1`);
-    assert.ok(hoverC >= 4.5, `${name}: putih vs hover ${hoverC.toFixed(2)}:1 < 4,5:1`);
+    // Ramp membalik polaritas: brand-nya lime #e4f222 (putih di atasnya
+    // hanya 1,23:1) — teks di atas brand/hover adalah INK #0c0a08,
+    // bukan putih (D-R4, tests/tema-ramp.test.js). Tema lain tetap putih.
+    const fg = name === 'theme-ramp' ? '#0c0a08' : '#ffffff';
+    const brandC = contrast(fg, vars['--color-brand']);
+    const hoverC = contrast(fg, vars['--color-brand-hover']);
+    assert.ok(brandC >= 4.5, `${name}: ${fg} vs brand ${brandC.toFixed(2)}:1 < 4,5:1`);
+    assert.ok(hoverC >= 4.5, `${name}: ${fg} vs hover ${hoverC.toFixed(2)}:1 < 4,5:1`);
   }
   // Kasus terburuk: Pink 4,60:1 (brand) — kunci angkanya.
   const pink = themeVars(lightThemeBlock('theme-pink'), 'theme-pink');
@@ -177,12 +181,12 @@ test('ux-forest (3): migrasi preferensi tema lama — sekali, hanya untuk penggu
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
-test('ux-forest (4): 4 swatch tema urut — Forest pertama', () => {
+test('ux-forest (4): 5 swatch tema urut — Forest pertama', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 4, `harus ada 4 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema, ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel']);
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
   // Forest: swatch inline #176B4D (bukan class Tailwind) — gayanya ada
   // di <span> dalam tombol, jadi periksa elemen tombol utuh.
   const forestBtn = indexHtml.match(/<button[^>]*data-theme-btn=""[^>]*>([\s\S]*?)<\/button>/);
@@ -228,9 +232,9 @@ test('ux-forest (7): Pengaturan adalah view sungguhan dengan baris yang diharapk
     'installPwaApp', 'openPrimaryWalletPicker']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }
-  // 8 swatch juga di Pengaturan (bukan hanya sidebar).
+  // 5 swatch juga di Pengaturan (bukan hanya sidebar).
   const swatches = settingsHtml.match(/data-theme-btn/g) || [];
-  assert.equal(swatches.length, 4, `Pengaturan harus punya 4 swatch tema, ketemu ${swatches.length}`);
+  assert.equal(swatches.length, 5, `Pengaturan harus punya 5 swatch tema, ketemu ${swatches.length}`);
 });
 
 test('ux-forest (8): B3 — flag wizard HANYA ditulis setelah langkah 3 selesai', () => {
