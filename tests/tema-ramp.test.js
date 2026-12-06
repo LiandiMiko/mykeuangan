@@ -18,6 +18,12 @@
    dua-nada + kontras AA kedua nada di semua latar; (12) helper
    setTwoToneHeading + judul dinamis (form, tren, dashboard
    personal, insight, alokasi).
+   (13) REGRESI 6 Des 2026 (tooltip Pixel ketinggalan di tema Ramp):
+   setTheme() me-render ulang kelima grafik + bar alokasi saat data
+   siap, tidak saat data belum siap, dan render yang throw tidak
+   merusak ganti tema; (14) wiring: setTheme memanggil keempat
+   render grafik + alokasi (bukan renderAll), dan tiap render
+   menghancurkan instance Chart lama dulu (anti-bocor/duplikat).
    Semua fixture ada di dalam repo (baca source); tidak ada file di luar
    repo. Tes lolos di TZ=Asia/Jakarta dan TZ=UTC (tidak ada logika
    tanggal host). */
@@ -720,4 +726,93 @@ test('tema-ramp (12): helper setTwoToneHeading + judul dinamis (form, tren, dash
   // Kunci edit form ada di kedua bahasa dan menyusun frasa penuh.
   assert.equal(i18nDict.id['form.title_edit_lead'] + ' ' + i18nDict.id['form.title_edit_rest'], 'Edit Transaksi');
   assert.equal(i18nDict.en['form.title_edit_lead'] + ' ' + i18nDict.en['form.title_edit_rest'], 'Edit Transaction');
+});
+
+/* Sandbox setTheme() + spy render grafik — dipakai tes (13): pola
+   makeThemeSandbox di atas, ditambah stub penghitung untuk kelima
+   render grafik + bar alokasi. Stub dipasang SETELAH vm load karena
+   setTheme() mencari fungsi render saat dipanggil (bukan saat load),
+   persis seperti di browser (modul grafik termuat terpisah). */
+function makeRerenderSandbox() {
+  const base = makeThemeSandbox();
+  const { sandbox } = base;
+  const calls = { portfolio: 0, budget: 0, networth: 0, sparkline: 0, allocation: 0 };
+  sandbox.renderPortfolioChart = () => { calls.portfolio++; };
+  sandbox.renderBudgetCharts = () => { calls.budget++; };
+  sandbox.renderNetWorthChart = () => { calls.networth++; };
+  sandbox.renderDashTrendSparkline = () => { calls.sparkline++; };
+  sandbox.renderAssetAllocation = () => { calls.allocation++; };
+  return { ...base, calls };
+}
+
+test('tema-ramp (13): REGRESI tooltip Pixel — setTheme() me-render ulang kelima grafik + alokasi', () => {
+  // Laporan Liandi 6 Des 2026 13:43 WIB (APK v3.20.54, tema Ramp
+  // gelap): ketuk grafik "Tren 6 Siklus" → tooltip masih Pixel
+  // ("Agu 26", Press Start 2P, #0f380f/#9bbc0f, garis stepped)
+  // padahal chrome halaman sudah Ramp. Akar masalah: setTheme()
+  // dulu hanya me-render ulang portfolio; donat + bar, net worth,
+  // sparkline (dan bar alokasi DOM) tetap memakai config lama
+  // karena Chart.js membekukan gaya saat grafik dibuat.
+  const { sandbox, calls } = makeRerenderSandbox();
+  sandbox.isDataReady = true;
+
+  sandbox.setTheme('theme-pixel');
+  assert.deepEqual(calls, { portfolio: 1, budget: 1, networth: 1, sparkline: 1, allocation: 1 },
+    'setTheme(Pixel, data siap) harus memanggil kelima render + alokasi 1x');
+  sandbox.setTheme('theme-ramp');
+  assert.deepEqual(calls, { portfolio: 2, budget: 2, networth: 2, sparkline: 2, allocation: 2 },
+    'setTheme(Ramp) harus memanggil ulang kelimanya (bukan hanya portfolio)');
+  sandbox.setTheme('theme-mission');
+  assert.deepEqual(calls, { portfolio: 3, budget: 3, networth: 3, sparkline: 3, allocation: 3 },
+    'generik, bukan khusus Ramp: pindah ke Mission pun me-render ulang (palet Mission juga dibaca saat render)');
+
+  // Data belum siap: JANGAN render (jangan memuat Chart.js / DB kosong).
+  for (const k of Object.keys(calls)) calls[k] = 0;
+  sandbox.isDataReady = false;
+  sandbox.setTheme('theme-ramp');
+  assert.deepEqual(calls, { portfolio: 0, budget: 0, networth: 0, sparkline: 0, allocation: 0 },
+    'setTheme(data belum siap) tidak boleh memanggil render grafik');
+
+  // Satu render melempar: ganti tema tetap selesai, render lain jalan.
+  sandbox.isDataReady = true;
+  for (const k of Object.keys(calls)) calls[k] = 0;
+  sandbox.renderBudgetCharts = () => { calls.budget++; throw new Error('gagal'); };
+  assert.doesNotThrow(() => sandbox.setTheme('theme-pixel'), 'render yang throw tidak boleh merusak setTheme');
+  assert.equal(calls.portfolio, 1, 'portfolio tetap dipanggil walau budget throw');
+  assert.equal(calls.networth, 1, 'net worth tetap dipanggil walau budget throw');
+  assert.equal(calls.sparkline, 1, 'sparkline tetap dipanggil walau budget throw');
+  assert.equal(calls.allocation, 1, 'alokasi tetap dipanggil walau budget throw');
+});
+
+test('tema-ramp (14): wiring — setTheme memanggil 4 render grafik + alokasi, bukan renderAll', () => {
+  const setThemeSrc = uiShellJs.slice(
+    uiShellJs.indexOf('function setTheme(t) {'),
+    uiShellJs.indexOf('function toggleDarkMode()')
+  );
+  assert.ok(setThemeSrc.length > 200, 'badan setTheme() tidak ditemukan');
+  for (const fn of ['renderBudgetCharts', 'renderNetWorthChart', 'renderDashTrendSparkline', 'renderAssetAllocation']) {
+    assert.match(setThemeSrc, new RegExp(`typeof ${fn} === 'function'`),
+      `setTheme harus menjaga ${fn} dengan typeof (modul grafik bisa belum termuat)`);
+    assert.match(setThemeSrc, new RegExp(`${fn}\\(\\)`),
+      `setTheme harus memanggil ${fn}()`);
+  }
+  // Portfolio: pola lama (bare call dalam try/catch, sudah ada sejak
+  // sebelum fix ini) dipertahankan — bukan diubah ke typeof.
+  assert.match(setThemeSrc, /try \{ renderPortfolioChart\(\); \} catch/);
+  assert.doesNotMatch(
+    // Komentar FIX di dalam setTheme menyebut "renderAll()" sebagai
+    // penjelasan (dilarang) — yang diperiksa adalah kode, bukan komentar.
+    setThemeSrc.replace(/\/\*[\s\S]*?\*\//g, ''),
+    /renderAll\(\)/,
+    'setTheme TIDAK boleh memakai renderAll() — itu me-render ulang seluruh tampilan dan bisa mereset scroll; DOM sudah diperbarui lewat class CSS, hanya canvas Chart.js yang butuh render ulang');
+  // Tiap render menghancurkan instance Chart lama dulu (anti-duplikat/bocor).
+  const chartsJs = fs.readFileSync('web/ui-feat-charts.js', 'utf8');
+  const assetsJs = fs.readFileSync('web/ui-assets.js', 'utf8');
+  for (const stmt of [
+    'budgetCategoryChartInstance.destroy()', 'budgetCashflowChartInstance.destroy()',
+    'root._netWorthChartInstance.destroy()', 'dashTrendChartInstance.destroy()',
+    'portfolioChartInstance.destroy()'
+  ]) {
+    assert.ok(chartsJs.includes(stmt) || assetsJs.includes(stmt), `${stmt} tidak ditemukan`);
+  }
 });

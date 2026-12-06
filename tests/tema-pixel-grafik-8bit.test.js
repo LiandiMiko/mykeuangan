@@ -529,13 +529,21 @@ test('pixel-8bit (16): rasio/dana darurat BUKAN grafik — tidak diubah', () => 
 /* Tes integrasi (17): render NYATA (bukan config buatan tangan) dengan
    Chart stub penangkap — membuktikan wiring ujung-ke-ujung: render →
    pixelize → new Chart menerima config 8-bit bila Pixel aktif, dan
-   config normal bila Pixel nonaktif. */
+   config normal bila Pixel nonaktif.
+   Tes integrasi (18): REGRESI 6 Des 2026 (Liandi: tooltip Pixel
+   ketinggalan di tema Ramp) — ganti class tema tanpa render ulang
+   TIDAK mengubah config yang sudah dibekukan; render ulang setelah
+   ganti tema menghasilkan config Ramp bersih (lime hanya warna data)
+   di terang + gelap, kembali ke Pixel me-pixelize lagi, instance
+   lama di-destroy, dan tooltip segar Ramp lolos WCAG AA. */
 function loadRenderSandbox({ pixel = true, dark = false } = {}) {
   const captured = [];
+  const destroyed = [];
   class ChartStub {
-    constructor(_ctx, cfg) { captured.push(cfg); }
-    destroy() {}
+    constructor(_ctx, cfg) { captured.push(cfg); this._cfg = cfg; }
+    destroy() { destroyed.push(this._cfg); }
   }
+  const doc = makeDoc({ pixel, dark });
   const mkEl = () => ({
     style: {}, dataset: {}, textContent: '',
     classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
@@ -551,7 +559,7 @@ function loadRenderSandbox({ pixel = true, dark = false } = {}) {
     period: `2026-0${m}`, incomeTotal: 1000 * m, expenseTotal: 500 * m
   }));
   const sandbox = {
-    document: makeDoc({ pixel, dark }),
+    document: doc,
     console,
     Chart: ChartStub,
     isDataReady: true,
@@ -573,7 +581,12 @@ function loadRenderSandbox({ pixel = true, dark = false } = {}) {
     getMonthShort: (m) => ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun'][m],
     formatRupiah: (n) => 'Rp' + n,
     formatShortIDR: (n) => String(n),
-    getComputedStyle: () => ({ getPropertyValue: () => '#306230' }),
+    /* --color-brand mengikuti tema aktif — seperti CSS asli
+       (:root Forest #176B4D, .theme-ramp #e4f222). Dipakai render
+       grafik untuk warna garis/seri (lime = warna data di Ramp). */
+    getComputedStyle: () => ({
+      getPropertyValue: (name) => (name === '--color-brand' && doc._classSet.has('theme-ramp') ? '#e4f222' : '#306230')
+    }),
     ensureChart: () => Promise.resolve(),
     t: (k) => k,
     matchMedia: () => ({ matches: false }),
@@ -585,7 +598,7 @@ function loadRenderSandbox({ pixel = true, dark = false } = {}) {
   sandbox.document.getElementById = (id) => els[id] || null;
   vm.runInNewContext(chartsJs, sandbox);
   vm.runInNewContext(assetsJs, sandbox);
-  return { sandbox, captured };
+  return { sandbox, captured, destroyed };
 }
 
 test('pixel-8bit (17): render nyata → Chart menerima config 8-bit (Pixel) / normal (tema lain)', async () => {
@@ -631,4 +644,140 @@ test('pixel-8bit (17): render nyata → Chart menerima config 8-bit (Pixel) / no
   assert.equal(nPortfolio.data.datasets[0].tension, 0.3);
   assert.equal(nPortfolio.options.plugins.tooltip.cornerRadius, 8);
   assert.ok(collectStrings(nPortfolio).some((s) => s.includes('Inter')), 'portfolio normal tetap Inter');
+});
+
+/* Tes integrasi (18): REGRESI 6 Des 2026 — ganti tema Pixel → Ramp
+   tanpa render ulang = tooltip tetap Pixel (bug yang dilaporkan
+   Liandi, screenshot 13:43 WIB); render ulang = bersih.
+   Mekanisme bug: pixelizeChartConfig() membekukan gaya Pixel ke
+   dalam config Chart.js saat grafik dibuat; setTheme() dulu hanya
+   me-render ulang portfolio, jadi 4 grafik lain menyimpan config
+   Pixel sampai ada yang me-render ulang. Tes ini membuktikan
+   (a) config lama memang TIDAK berubah hanya karena class tema
+   diganti, (b) render ulang setelah ganti tema menghasilkan config
+   Ramp yang bersih (tanpa font/warna Pixel, tanpa stepped, lime
+   hanya sebagai warna data), (c) kembali ke Pixel me-pixelize lagi,
+   (d) instance lama di-destroy (anti-bocor), dan (e) tooltip hasil
+   render segar di Ramp lolos WCAG AA di terang + gelap. */
+async function renderAllFiveCharts(sb) {
+  sb.renderBudgetCharts();
+  sb.renderNetWorthChart();
+  sb.renderDashTrendSparkline();
+  sb.renderPortfolioChart();
+  // Portfolio memakai ensureChart() (async) — tunggu janjinya.
+  await new Promise((r) => setImmediate(r));
+  await new Promise((r) => setImmediate(r));
+}
+function switchThemeClass(sb, add, remove) {
+  for (const c of remove || []) sb.document._classSet.delete(c);
+  if (add) sb.document._classSet.add(add);
+}
+/* rgba(0,0,0,0.8) di atas latar — Chart.js memakai ini sebagai latar
+   tooltip default bila config tidak mengeset backgroundColor. */
+function blendBlack80(bgHex) {
+  const b = [0, 2, 4].map((i) => parseInt(bgHex.substr(i + 1, 2), 16));
+  return '#' + b.map((v) => Math.round(v * 0.2).toString(16).padStart(2, '0')).join('');
+}
+
+test('pixel-8bit (18): REGRESI — ganti tema tanpa render ulang = tooltip tetap Pixel; render ulang = bersih', async () => {
+  const px = loadRenderSandbox({ pixel: true, dark: false });
+  const sb = px.sandbox;
+  await renderAllFiveCharts(sb);
+  assert.equal(px.captured.length, 5, 'harus ada 5 grafik');
+  const sparkPx = px.captured[3];
+  // Gejala persis laporan Liandi: tooltip sparkline Pixel.
+  assert.equal(sparkPx.options.plugins.tooltip.backgroundColor, '#0f380f', 'tooltip Pixel = #0f380f');
+  assert.equal(sparkPx.options.plugins.tooltip.titleFont.family, "'Press Start 2P', monospace");
+  assert.equal(sparkPx.data.datasets[0].stepped, true, 'garis Pixel stepped');
+
+  // (a) REPRODUKSI BUG: ganti class tema saja, tanpa render ulang —
+  // config yang sudah dibekukan TIDAK berubah (inilah yang terjadi
+  // di aplikasi sebelum fix: setTheme hanya me-render portfolio).
+  switchThemeClass(sb, 'theme-ramp', ['theme-pixel']);
+  assert.equal(px.captured.length, 5, 'tanpa render ulang, tidak ada config baru');
+  assert.equal(px.captured[3].options.plugins.tooltip.backgroundColor, '#0f380f',
+    'config lama tetap Pixel walau class sudah theme-ramp — ganti class saja tidak cukup');
+  assert.equal(px.captured[3].data.datasets[0].stepped, true);
+
+  // (b) FIX: render ulang setelah ganti tema (yang kini dilakukan
+  // setTheme) → kelima config baru bersih dari Pixel.
+  await renderAllFiveCharts(sb);
+  assert.equal(px.captured.length, 10, 'render ulang harus menambah 5 config baru');
+  const fresh = px.captured.slice(5);
+  for (const [i, cfg] of fresh.entries()) {
+    const strings = collectStrings(cfg);
+    assert.ok(!strings.some((s) => s.includes('#0f380f') || s.includes('#9bbc0f')),
+      `grafik segar ${i}: warna Pixel tersisa`);
+    assert.ok(!strings.some((s) => s.includes('VT323') || s.includes('Press Start 2P')),
+      `grafik segar ${i}: font Pixel tersisa`);
+    assert.deepEqual(collectNumbers(cfg, 'tension').filter((v) => v === 0), [],
+      `grafik segar ${i}: tension 0 (stepped Pixel) tersisa`);
+  }
+  const [donut, bar, netWorth, spark, portfolio] = fresh;
+  assert.equal(netWorth.data.datasets[0].stepped, undefined, 'net worth Ramp tidak stepped');
+  assert.equal(netWorth.data.datasets[0].tension, 0.35);
+  assert.equal(netWorth.data.datasets[0].borderColor, '#e4f222', 'lime Ramp hanya sebagai warna data (garis)');
+  assert.equal(spark.data.datasets[0].tension, 0.35);
+  assert.equal(spark.data.datasets[0].stepped, undefined);
+  assert.equal(portfolio.data.datasets[0].tension, 0.3);
+  assert.equal(portfolio.data.datasets[0].borderColor, '#e4f222', 'portfolio Ramp: Total lime');
+  assert.equal(portfolio.options.plugins.tooltip.cornerRadius, 8, 'tooltip portfolio Ramp membulat 8 (bukan kotak 0)');
+  assert.equal(donut.data.datasets[0].backgroundColor[0], '#e4f222', 'donat Ramp: irisan pertama lime (brandHex)');
+  assert.ok(bar.data.datasets.every((d) => d.borderRadius === 6), 'bar Ramp kembali membulat 6');
+  // Tooltip segar terang: net worth pakai warna eksplisit, sisanya
+  // default Chart.js (tanpa backgroundColor di config).
+  assert.equal(netWorth.options.plugins.tooltip.backgroundColor, '#ffffff');
+  assert.equal(netWorth.options.plugins.tooltip.titleColor, '#0f172a');
+  assert.equal(netWorth.options.plugins.tooltip.bodyColor, '#334155');
+  assert.equal(spark.options.plugins.tooltip.backgroundColor, undefined,
+    'tooltip sparkline Ramp = default Chart.js rgba(0,0,0,0.8), bukan lime/Pixel');
+  // (d) Instance lama di-destroy saat render ulang (5 grafik).
+  assert.equal(px.destroyed.length, 5, 'kelima instance lama harus di-destroy saat render ulang');
+  assert.ok(px.destroyed.includes(px.captured[3]), 'instance sparkline Pixel lama harus di-destroy');
+
+  // (c) Kembali ke Pixel → me-pixelize lagi.
+  switchThemeClass(sb, 'theme-pixel', ['theme-ramp']);
+  await renderAllFiveCharts(sb);
+  assert.equal(px.captured.length, 15);
+  const back = px.captured.slice(10);
+  assert.equal(back[3].options.plugins.tooltip.backgroundColor, '#0f380f', 'kembali ke Pixel: tooltip Pixel lagi');
+  assert.equal(back[3].data.datasets[0].stepped, true, 'kembali ke Pixel: stepped lagi');
+  assert.equal(back[2].data.datasets[0].borderColor, '#306230', 'kembali ke Pixel: garis Game Boy lagi');
+
+  // (e) Kontras tooltip hasil render segar di Ramp — terang + gelap.
+  for (const [fg, bg, label] of [
+    ['#0f172a', '#ffffff', 'net worth terang: judul di atas putih'],
+    ['#334155', '#ffffff', 'net worth terang: isi di atas putih'],
+    ['#ffffff', '#0f172a', 'portfolio terang: judul di atas #0f172a'],
+    ['#cbd5e1', '#0f172a', 'portfolio terang: isi di atas #0f172a'],
+    ['#ffffff', blendBlack80('#f4f2f0'), 'tooltip default terang: putih di atas hitam 0.8 atas kartu stone'],
+    ['#ffffff', blendBlack80('#262421'), 'tooltip default gelap: putih di atas hitam 0.8 atas kartu gelap']
+  ]) {
+    assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)}:1 < 4,5:1`);
+  }
+  // Mode gelap Ramp: render segar, tooltip gelap eksplisit.
+  const darkRamp = loadRenderSandbox({ pixel: false, dark: true });
+  switchThemeClass(darkRamp.sandbox, 'theme-ramp', []);
+  await renderAllFiveCharts(darkRamp.sandbox);
+  assert.equal(darkRamp.captured.length, 5);
+  const [dDonut, dBar, dNetWorth, dSpark, dPortfolio] = darkRamp.captured;
+  for (const [i, cfg] of darkRamp.captured.entries()) {
+    const strings = collectStrings(cfg);
+    assert.ok(!strings.some((s) => s.includes('#0f380f') || s.includes('#9bbc0f') || s.includes('VT323') || s.includes('Press Start 2P')),
+      `grafik gelap Ramp ${i}: jejak Pixel tersisa`);
+  }
+  assert.equal(dNetWorth.options.plugins.tooltip.backgroundColor, '#0f172a');
+  assert.equal(dNetWorth.options.plugins.tooltip.titleColor, '#ffffff');
+  assert.equal(dNetWorth.options.plugins.tooltip.bodyColor, '#cbd5e1');
+  assert.equal(dNetWorth.data.datasets[0].borderColor, '#e4f222', 'net worth gelap Ramp: garis lime');
+  assert.equal(dPortfolio.options.plugins.tooltip.backgroundColor, '#1e293b');
+  for (const [fg, bg, label] of [
+    ['#ffffff', '#0f172a', 'net worth gelap: judul'],
+    ['#cbd5e1', '#0f172a', 'net worth gelap: isi'],
+    ['#ffffff', '#1e293b', 'portfolio gelap: judul'],
+    ['#cbd5e1', '#1e293b', 'portfolio gelap: isi']
+  ]) {
+    assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)}:1 < 4,5:1`);
+  }
+  assert.equal(dSpark.options.plugins.tooltip.backgroundColor, undefined, 'tooltip sparkline gelap Ramp = default Chart.js');
 });
