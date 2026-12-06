@@ -375,19 +375,23 @@ test('pixel-8bit (10): kontras teks grafik ≥ 4,5:1 di kedua mode — terburuk 
   assert.ok(contrast(tip.bodyColor, tip.backgroundColor) >= 4.5, 'tooltip hasil pixelize harus ≥ 4,5:1');
 });
 
-test('pixel-8bit (11): wiring — kelima situs new Chart dipixelize, tanpa library/font baru', () => {
-  // ui-feat-charts.js: 4 situs new Chart + 4 pemanggilan pixelize
-  // (definisi fungsi tidak dihitung — polanya pixelizeChartConfig(cfg, '...')).
-  assert.equal((chartsJs.match(/pixelizeChartConfig\(\w+Cfg, '/g) || []).length, 4, 'ui-feat-charts.js harus memanggil pixelize 4x (donat/bar/networth/sparkline)');
+test('pixel-8bit (11): wiring — kelima situs new Chart lewat dispatch, tanpa library/font baru', () => {
+  // ui-feat-charts.js: 4 situs new Chart + 4 pemanggilan dispatch
+  // (definisi fungsi tidak dihitung — polanya applyThemeToChartConfig(cfg, '...')).
+  // Sejak revisi PR #66 (grafik per tema), pixelizeChartConfig hanya
+  // dipanggil dari dalam dispatch — bukan langsung dari render.
+  assert.equal((chartsJs.match(/applyThemeToChartConfig\(\w+Cfg, '/g) || []).length, 4, 'ui-feat-charts.js harus memanggil dispatch 4x (donat/bar/networth/sparkline)');
   assert.equal((chartsJs.match(/new Chart\(/g) || []).length, 4);
   for (const kind of ['doughnut', 'bar', 'line-networth', 'line-sparkline']) {
-    assert.match(chartsJs, new RegExp(`pixelizeChartConfig\\(\\w+Cfg, '${kind}'\\)`), `pemanggilan ${kind} tidak ditemukan`);
+    assert.match(chartsJs, new RegExp(`applyThemeToChartConfig\\(\\w+Cfg, '${kind}'\\)`), `pemanggilan ${kind} tidak ditemukan`);
   }
   assert.match(chartsJs, /Object\.assign\(root, \{[^}]*pixelizeChartConfig[^}]*\}\)/);
-  // ui-assets.js: portfolio dipixelize sebelum new Chart.
-  assert.match(assetsJs, /pixelizeChartConfig\(portfolioCfg, 'line-portfolio'\)/);
+  assert.match(chartsJs, /Object\.assign\(root, \{[^}]*applyThemeToChartConfig[^}]*\}\)/);
+  assert.match(chartsJs, /if \(isPixelTheme\(\)\) return pixelizeChartConfig\(config, kind\);/);
+  // ui-assets.js: portfolio lewat dispatch sebelum new Chart.
+  assert.match(assetsJs, /applyThemeToChartConfig\(portfolioCfg, 'line-portfolio'\)/);
   assert.equal((assetsJs.match(/new Chart\(/g) || []).length, 1);
-  assert.match(assetsJs, /typeof root\.pixelizeChartConfig === 'function'/);
+  assert.match(assetsJs, /typeof root\.applyThemeToChartConfig === 'function'/);
   // Tidak ada pemuat grafik baru: Chart.js tetap lazy-load via
   // ensureChart() — tidak ada <script> chart di Index, tidak ada
   // import/require chart di file yang diubah.
@@ -656,9 +660,11 @@ test('pixel-8bit (17): render nyata → Chart menerima config 8-bit (Pixel) / no
    (a) config lama memang TIDAK berubah hanya karena class tema
    diganti, (b) render ulang setelah ganti tema menghasilkan config
    Ramp yang bersih (tanpa font/warna Pixel, tanpa stepped, lime
-   hanya sebagai warna data), (c) kembali ke Pixel me-pixelize lagi,
-   (d) instance lama di-destroy (anti-bocor), dan (e) tooltip hasil
-   render segar di Ramp lolos WCAG AA di terang + gelap. */
+   hanya sebagai warna data, tooltip kartu Ramp eksplisit — revisi
+   PR #66: bukan lagi default hitam Chart.js), (c) kembali ke Pixel
+   me-pixelize lagi, (d) instance lama di-destroy (anti-bocor), dan
+   (e) tooltip hasil render segar di Ramp lolos WCAG AA di terang +
+   gelap. */
 async function renderAllFiveCharts(sb) {
   sb.renderBudgetCharts();
   sb.renderNetWorthChart();
@@ -671,12 +677,6 @@ async function renderAllFiveCharts(sb) {
 function switchThemeClass(sb, add, remove) {
   for (const c of remove || []) sb.document._classSet.delete(c);
   if (add) sb.document._classSet.add(add);
-}
-/* rgba(0,0,0,0.8) di atas latar — Chart.js memakai ini sebagai latar
-   tooltip default bila config tidak mengeset backgroundColor. */
-function blendBlack80(bgHex) {
-  const b = [0, 2, 4].map((i) => parseInt(bgHex.substr(i + 1, 2), 16));
-  return '#' + b.map((v) => Math.round(v * 0.2).toString(16).padStart(2, '0')).join('');
 }
 
 test('pixel-8bit (18): REGRESI — ganti tema tanpa render ulang = tooltip tetap Pixel; render ulang = bersih', async () => {
@@ -714,23 +714,29 @@ test('pixel-8bit (18): REGRESI — ganti tema tanpa render ulang = tooltip tetap
       `grafik segar ${i}: tension 0 (stepped Pixel) tersisa`);
   }
   const [donut, bar, netWorth, spark, portfolio] = fresh;
-  assert.equal(netWorth.data.datasets[0].stepped, undefined, 'net worth Ramp tidak stepped');
+  assert.equal(netWorth.data.datasets[0].stepped, false, 'net worth Ramp tidak stepped (dispatch menegaskan false)');
   assert.equal(netWorth.data.datasets[0].tension, 0.35);
   assert.equal(netWorth.data.datasets[0].borderColor, '#e4f222', 'lime Ramp hanya sebagai warna data (garis)');
   assert.equal(spark.data.datasets[0].tension, 0.35);
-  assert.equal(spark.data.datasets[0].stepped, undefined);
-  assert.equal(portfolio.data.datasets[0].tension, 0.3);
+  assert.equal(spark.data.datasets[0].stepped, false);
+  assert.equal(portfolio.data.datasets[0].tension, 0.35, 'portfolio Ramp: tension disamakan 0,35 oleh dispatch');
   assert.equal(portfolio.data.datasets[0].borderColor, '#e4f222', 'portfolio Ramp: Total lime');
   assert.equal(portfolio.options.plugins.tooltip.cornerRadius, 8, 'tooltip portfolio Ramp membulat 8 (bukan kotak 0)');
   assert.equal(donut.data.datasets[0].backgroundColor[0], '#e4f222', 'donat Ramp: irisan pertama lime (brandHex)');
   assert.ok(bar.data.datasets.every((d) => d.borderRadius === 6), 'bar Ramp kembali membulat 6');
-  // Tooltip segar terang: net worth pakai warna eksplisit, sisanya
-  // default Chart.js (tanpa backgroundColor di config).
+  // Tooltip segar terang: SEMUA grafik kini memakai tooltip kartu Ramp
+  // (putih + teks ink/muted + outline lime 3px) — bukan lagi default
+  // hitam Chart.js (batas jujur PR #66 yang dihapus revisi ini).
   assert.equal(netWorth.options.plugins.tooltip.backgroundColor, '#ffffff');
-  assert.equal(netWorth.options.plugins.tooltip.titleColor, '#0f172a');
-  assert.equal(netWorth.options.plugins.tooltip.bodyColor, '#334155');
-  assert.equal(spark.options.plugins.tooltip.backgroundColor, undefined,
-    'tooltip sparkline Ramp = default Chart.js rgba(0,0,0,0.8), bukan lime/Pixel');
+  assert.equal(netWorth.options.plugins.tooltip.titleColor, '#0c0a08');
+  assert.equal(netWorth.options.plugins.tooltip.bodyColor, '#6d6c6b');
+  assert.equal(netWorth.options.plugins.tooltip.borderColor, '#e4f222');
+  assert.equal(netWorth.options.plugins.tooltip.borderWidth, 3);
+  assert.equal(spark.options.plugins.tooltip.backgroundColor, '#ffffff',
+    'tooltip sparkline Ramp = kartu putih + outline lime, bukan default Chart.js');
+  assert.equal(spark.options.plugins.tooltip.borderColor, '#e4f222');
+  assert.equal(portfolio.options.plugins.tooltip.backgroundColor, '#ffffff');
+  assert.equal(portfolio.options.plugins.tooltip.titleColor, '#0c0a08');
   // (d) Instance lama di-destroy saat render ulang (5 grafik).
   assert.equal(px.destroyed.length, 5, 'kelima instance lama harus di-destroy saat render ulang');
   assert.ok(px.destroyed.includes(px.captured[3]), 'instance sparkline Pixel lama harus di-destroy');
@@ -744,14 +750,13 @@ test('pixel-8bit (18): REGRESI — ganti tema tanpa render ulang = tooltip tetap
   assert.equal(back[3].data.datasets[0].stepped, true, 'kembali ke Pixel: stepped lagi');
   assert.equal(back[2].data.datasets[0].borderColor, '#306230', 'kembali ke Pixel: garis Game Boy lagi');
 
-  // (e) Kontras tooltip hasil render segar di Ramp — terang + gelap.
+  // (e) Kontras tooltip hasil render segar di Ramp — terang + gelap
+  // (semua grafik memakai tooltip kartu Ramp yang sama).
   for (const [fg, bg, label] of [
-    ['#0f172a', '#ffffff', 'net worth terang: judul di atas putih'],
-    ['#334155', '#ffffff', 'net worth terang: isi di atas putih'],
-    ['#ffffff', '#0f172a', 'portfolio terang: judul di atas #0f172a'],
-    ['#cbd5e1', '#0f172a', 'portfolio terang: isi di atas #0f172a'],
-    ['#ffffff', blendBlack80('#f4f2f0'), 'tooltip default terang: putih di atas hitam 0.8 atas kartu stone'],
-    ['#ffffff', blendBlack80('#262421'), 'tooltip default gelap: putih di atas hitam 0.8 atas kartu gelap']
+    ['#0c0a08', '#ffffff', 'tooltip Ramp terang: judul di atas putih'],
+    ['#6d6c6b', '#ffffff', 'tooltip Ramp terang: isi di atas putih'],
+    ['#f4f2f0', '#262421', 'tooltip Ramp gelap: judul di atas kartu gelap'],
+    ['#a3a3a3', '#262421', 'tooltip Ramp gelap: isi di atas kartu gelap']
   ]) {
     assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)}:1 < 4,5:1`);
   }
@@ -766,18 +771,21 @@ test('pixel-8bit (18): REGRESI — ganti tema tanpa render ulang = tooltip tetap
     assert.ok(!strings.some((s) => s.includes('#0f380f') || s.includes('#9bbc0f') || s.includes('VT323') || s.includes('Press Start 2P')),
       `grafik gelap Ramp ${i}: jejak Pixel tersisa`);
   }
-  assert.equal(dNetWorth.options.plugins.tooltip.backgroundColor, '#0f172a');
-  assert.equal(dNetWorth.options.plugins.tooltip.titleColor, '#ffffff');
-  assert.equal(dNetWorth.options.plugins.tooltip.bodyColor, '#cbd5e1');
+  assert.equal(dNetWorth.options.plugins.tooltip.backgroundColor, '#262421');
+  assert.equal(dNetWorth.options.plugins.tooltip.titleColor, '#f4f2f0');
+  assert.equal(dNetWorth.options.plugins.tooltip.bodyColor, '#a3a3a3');
+  assert.equal(dNetWorth.options.plugins.tooltip.borderColor, '#e4f222');
   assert.equal(dNetWorth.data.datasets[0].borderColor, '#e4f222', 'net worth gelap Ramp: garis lime');
-  assert.equal(dPortfolio.options.plugins.tooltip.backgroundColor, '#1e293b');
+  assert.equal(dPortfolio.options.plugins.tooltip.backgroundColor, '#262421');
+  assert.equal(dPortfolio.options.plugins.tooltip.titleColor, '#f4f2f0');
   for (const [fg, bg, label] of [
-    ['#ffffff', '#0f172a', 'net worth gelap: judul'],
-    ['#cbd5e1', '#0f172a', 'net worth gelap: isi'],
-    ['#ffffff', '#1e293b', 'portfolio gelap: judul'],
-    ['#cbd5e1', '#1e293b', 'portfolio gelap: isi']
+    ['#f4f2f0', '#262421', 'net worth gelap: judul'],
+    ['#a3a3a3', '#262421', 'net worth gelap: isi'],
+    ['#f4f2f0', '#262421', 'portfolio gelap: judul'],
+    ['#a3a3a3', '#262421', 'portfolio gelap: isi']
   ]) {
     assert.ok(contrast(fg, bg) >= 4.5, `${label}: ${contrast(fg, bg).toFixed(2)}:1 < 4,5:1`);
   }
-  assert.equal(dSpark.options.plugins.tooltip.backgroundColor, undefined, 'tooltip sparkline gelap Ramp = default Chart.js');
+  assert.equal(dSpark.options.plugins.tooltip.backgroundColor, '#262421', 'tooltip sparkline gelap Ramp = kartu gelap + outline lime');
+  assert.equal(dSpark.options.plugins.tooltip.borderColor, '#e4f222');
 });

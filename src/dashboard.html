@@ -109,8 +109,8 @@
         judul tidak terpotong di HP 360px; judul + kalimat sama-sama muat. -->
       <p id="dashTrendSentence" class="mt-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400" aria-live="polite"></p>
       <div class="mt-2 flex items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400" aria-hidden="true">
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span data-i18n="dash.pemasukan">Pemasukan</span></span>
-        <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span><span data-i18n="dash.pengeluaran">Pengeluaran</span></span>
+        <span class="flex items-center gap-1.5"><span id="dashTrendLegendIncomeDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span><span data-i18n="dash.pemasukan">Pemasukan</span></span>
+        <span class="flex items-center gap-1.5"><span id="dashTrendLegendExpenseDot" class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span><span data-i18n="dash.pengeluaran">Pengeluaran</span></span>
       </div>
       <!-- Tinggi chart 90px via inline style: class arbitrary untuk
         tinggi 90px TIDAK ada di web/vendor/tailwind.min.css (build purge

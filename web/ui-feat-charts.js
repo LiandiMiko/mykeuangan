@@ -69,10 +69,9 @@
      TEMA PIXEL 8-BIT — GRAFIK (v3.20.32)
      Satu-satunya tempat yang tahu soal "grafik Pixel": kelima grafik
      Chart.js (donat + bar di file ini, net worth + sparkline di file
-     ini, portfolio di ui-assets.js) memanggil pixelizeChartConfig()
-     tepat sebelum `new Chart`. Tema lain TIDAK tersentuh — bila class
-     theme-pixel tidak ada di <html>, fungsi mengembalikan false dan
-     config dibiarkan apa adanya (diuji isolasi di
+     ini, portfolio di ui-assets.js) memanggil applyThemeToChartConfig()
+     tepat sebelum `new Chart` — dispatch itu yang meneruskan ke
+     pixelizeChartConfig() bila theme-pixel aktif (diuji isolasi di
      tests/tema-pixel-grafik-8bit.test.js).
 
      Aturan 8-bit (hanya presentasi — data, skala, dan logika tidak
@@ -252,6 +251,322 @@
     };
   }
 
+  /* ============================================================
+     TEMA GRAFIK PER TEMA (v3.20.54, revisi PR #66) — SATU dispatch
+     applyThemeToChartConfig(config, kind).
+     Latar: PR #64 hanya memberi Ramp lewat --color-brand (garis net
+     worth) — tooltip semua grafik masih default hitam Chart.js, dan
+     PR #66 hanya memastikan grafik di-render ulang saat ganti tema
+     (bukan menata gayanya). Liandi 6 Des 2026: "grafiknya sesuaikan
+     dengan tiap-tiap tema". Jadi setiap grafik kini membawa gaya
+     temanya sendiri, dibaca saat grafik dibuat; setTheme() (PR #66)
+     yang me-render ulang membuatnya otomatis ikut saat tema diganti.
+
+     Aturan dispatch (satu-satunya tempat yang tahu soal tema grafik):
+     - theme-pixel  -> pixelizeChartConfig() (perilaku v3.20.32 utuh).
+     - theme-mission -> palet missionChartPalette() (nilai TIDAK
+       berubah); tooltip/legenda/skala yang tadinya default hitam
+       kini memakai palet itu — perubahan yang disengaja, lihat tes.
+     - theme-ramp   -> rampChartPalette() (token DESIGN.md, di-pin tes).
+     - tema lain (Forest default + indigo/pink/blue/violet/emerald)
+       -> genericChartPalette(): --color-brand dari computed style
+       + tooltip kartu (gaya yang sudah dipakai net worth) — bukan
+       lagi default hitam Chart.js.
+     Warna dataset: Pixel menimpa penuh (seperti dulu); Ramp menimpa
+     (lime/charcoal + donat monokrom); Mission/generik dibiarkan
+     seperti yang dibangun render function (sudah memakai mc /
+     --color-brand di sana) — dispatch hanya menata tooltip, legenda,
+     skala, font, dan memastikan tidak ada sisa stepped/putus-putus
+     dari tema sebelumnya (penting bila config yang sama dipakai
+     ulang lintas tema).
+     ============================================================ */
+  function isMissionTheme() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.classList.contains('theme-mission');
+  }
+
+  function isRampTheme() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.classList.contains('theme-ramp');
+  }
+
+  function isDarkMode() {
+    return typeof document !== 'undefined' && document.documentElement &&
+      document.documentElement.classList.contains('dark');
+  }
+
+  /* Palet Ramp — token eksplisit dari DESIGN.md (bukan computed
+     style) supaya deterministik di tes. Aturan yang dijaga:
+     - lime #e4f222 HANYA warna data / outline fitur — tidak pernah
+       warna teks (garis lime di atas putih 1,23:1, jadi garis lime
+       ditebalkan 3px + fill lime-soft + point ber-border ink supaya
+       tetap terlihat; lihat preview).
+     - income lime, expense charcoal (terang) / stone (gelap —
+       charcoal #1a1919 tidak terlihat di atas canvas gelap #1a1919).
+     - Tooltip pola featured-tier: permukaan kartu + outline lime 3px.
+       Kontras teks (WCAG, dihitung di tes): terang 19,76:1 (judul)
+       / 5,24:1 (isi); gelap 13,86:1 / 6,14:1 — semua ≥ 4,5:1.
+     - Inter 400 untuk semua teks grafik (DESIGN.md: weight 400 di
+       mana-mana); radius tooltip 8px (mk-radius-md); tanpa shadow,
+       tanpa garis stepped, tanpa font pixel. */
+  function rampChartPalette() {
+    const isDark = isDarkMode();
+    const tooltipFonts = (family) => ({
+      titleFont: { family, size: 12, weight: 400 },
+      bodyFont: { family, size: 12, weight: 400 },
+      footerFont: { family, size: 12, weight: 400 }
+    });
+    if (isDark) {
+      return {
+        name: 'ramp', isDark: true,
+        brand: '#e4f222', income: '#e4f222', expense: '#f4f2f0', success: '#34B57F',
+        incomeFill: 'rgba(228, 242, 34, 0.14)', expenseFill: 'rgba(244, 242, 240, 0.08)',
+        grid: 'rgba(255, 255, 255, 0.14)', text: '#f4f2f0', tickText: '#c9c8c6', muted: '#a3a3a3',
+        font: 'Inter', fontWeight: 400, paper: '#262421',
+        tooltip: Object.assign({
+          backgroundColor: '#262421', titleColor: '#f4f2f0', bodyColor: '#a3a3a3', footerColor: '#a3a3a3',
+          borderColor: '#e4f222', borderWidth: 3, cornerRadius: 8, padding: 10, boxPadding: 4
+        }, tooltipFonts('Inter')),
+        barRadius: 6, lineTension: 0.35, pointStyle: 'circle',
+        doughnutPalette: ['#e4f222', '#f4f2f0', '#c9c8c6', '#a3a3a3', '#6d6c6b', '#555452'],
+        allocation: { cash: '#e4f222', emas: '#f4f2f0', crypto: '#c9c8c6', usd: '#a3a3a3', other: '#555452' }
+      };
+    }
+    return {
+      name: 'ramp', isDark: false,
+      brand: '#e4f222', income: '#e4f222', expense: '#1a1919', success: '#0d6b41',
+      incomeFill: 'rgba(228, 242, 34, 0.18)', expenseFill: 'rgba(26, 25, 25, 0.08)',
+      grid: '#d2cecb', text: '#0c0a08', tickText: '#555452', muted: '#6d6c6b',
+      font: 'Inter', fontWeight: 400, paper: '#ffffff',
+      tooltip: Object.assign({
+        backgroundColor: '#ffffff', titleColor: '#0c0a08', bodyColor: '#6d6c6b', footerColor: '#6d6c6b',
+        borderColor: '#e4f222', borderWidth: 3, cornerRadius: 8, padding: 10, boxPadding: 4
+      }, tooltipFonts('Inter')),
+      barRadius: 6, lineTension: 0.35, pointStyle: 'circle',
+      doughnutPalette: ['#e4f222', '#1a1919', '#555452', '#6d6c6b', '#a3a3a3', '#0c0a08'],
+      allocation: { cash: '#e4f222', emas: '#1a1919', crypto: '#555452', usd: '#6d6c6b', other: '#a3a3a3' }
+    };
+  }
+
+  /* Palet Mission — nilai dari missionChartPalette() (tidak ada
+     token baru); tooltip memakai permukaan kartu yang sudah dipakai
+     net worth (putih / slate gelap) + teks + border teal Mission. */
+  function missionChartThemePalette() {
+    const mc = missionChartPalette();
+    if (!mc) return null;
+    const isDark = mc.isDark;
+    const tooltipFonts = (family) => ({
+      titleFont: { family, size: 12, weight: 600 },
+      bodyFont: { family, size: 12, weight: 400 },
+      footerFont: { family, size: 12, weight: 400 }
+    });
+    return {
+      name: 'mission', isDark,
+      brand: mc.income, income: mc.income, expense: mc.expense, success: mc.income,
+      incomeFill: mc.incomeFill, expenseFill: mc.expenseFill,
+      grid: mc.grid, text: mc.text, tickText: mc.text, muted: mc.text,
+      font: mc.font, fontWeight: 600, paper: isDark ? '#071224' : '#FFFFFF',
+      tooltip: Object.assign({
+        backgroundColor: isDark ? '#0b1b2e' : '#ffffff',
+        titleColor: mc.text, bodyColor: mc.text, footerColor: mc.text,
+        borderColor: mc.income, borderWidth: 1, cornerRadius: 8, padding: 10, boxPadding: 4
+      }, tooltipFonts(mc.font)),
+      barRadius: 0, lineTension: 0.35, pointStyle: 'circle',
+      doughnutPalette: isDark
+        ? ['#2DD4BF', '#67E8F9', '#0E7490', '#0F766E', '#F87171', '#8CA3C0', '#4A5E75']
+        : ['#0F766E', '#0E7490', '#155E75', '#2DD4BF', '#92400E', '#4A5E75', '#0B1B2E'],
+      allocation: { cash: '#0F766E', emas: '#92400E', crypto: '#0E7490', usd: '#4A5E75', other: '#8CA3C0' }
+    };
+  }
+
+  /* Palet generik (Forest default + indigo/pink/blue/violet/
+     emerald): brand dibaca dari computed --color-brand (pola yang
+     sudah dipakai renderBudgetCharts / portfolio); tanpa
+     getComputedStyle (mis. tes vm) pakai fallback yang sama dengan
+     render function. Tooltip = gaya kartu net worth (putih/slate),
+     bukan default hitam Chart.js. */
+  function genericChartPalette() {
+    const isDark = isDarkMode();
+    let brand = '';
+    if (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement) {
+      try { brand = getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim(); } catch (_) { brand = ''; }
+    }
+    brand = brand || '#4f46e5';
+    const tooltipFonts = (family) => ({
+      titleFont: { family, size: 12, weight: 600 },
+      bodyFont: { family, size: 12, weight: 400 },
+      footerFont: { family, size: 12, weight: 400 }
+    });
+    return {
+      name: 'generic', isDark,
+      brand, income: '#10b981', expense: '#f43f5e', success: '#10b981',
+      incomeFill: 'rgba(16, 185, 129, 0.12)', expenseFill: 'rgba(244, 63, 94, 0.12)',
+      grid: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)',
+      text: isDark ? '#cbd5e1' : '#475569',
+      tickText: isDark ? '#94a3b8' : '#475569',
+      muted: isDark ? '#94a3b8' : '#64748b',
+      font: 'Inter', fontWeight: 600, paper: isDark ? '#0f172a' : '#ffffff',
+      tooltip: Object.assign({
+        backgroundColor: isDark ? '#0f172a' : '#ffffff',
+        titleColor: isDark ? '#ffffff' : '#0f172a',
+        bodyColor: isDark ? '#cbd5e1' : '#334155',
+        footerColor: isDark ? '#cbd5e1' : '#334155',
+        borderColor: isDark ? '#334155' : '#e2e8f0',
+        borderWidth: 1, cornerRadius: 8, padding: 10, boxPadding: 4
+      }, tooltipFonts('Inter')),
+      barRadius: 6, lineTension: 0.35, pointStyle: 'circle',
+      doughnutPalette: null, allocation: null
+    };
+  }
+
+  /* Palet tema aktif untuk grafik. null hanya untuk Pixel (jalur
+     pixelizeChartConfig sendiri); dipakai juga bar alokasi DOM
+     (ui-feat-analytics.js) dan titik legenda sparkline. */
+  function chartThemePalette() {
+    if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.classList) return genericChartPalette();
+    if (isPixelTheme()) return null;
+    if (isMissionTheme()) return missionChartThemePalette() || genericChartPalette();
+    if (isRampTheme()) return rampChartPalette();
+    return genericChartPalette();
+  }
+
+  /* Font bertema untuk label/tick: keluarga + ukuran dipertahankan,
+     weight dipaksa 400 hanya di Ramp (DESIGN.md); Mission/generik
+     mempertahankan weight yang sudah ada. */
+  function themedFont(font, pal) {
+    const f = (font && typeof font === 'object') ? font : {};
+    const out = { family: pal.font, size: typeof f.size === 'number' ? f.size : 11 };
+    if (pal.name === 'ramp') out.weight = 400;
+    else if (typeof f.weight !== 'undefined') out.weight = f.weight;
+    else if (pal.name === 'mission') out.weight = 600;
+    return out;
+  }
+
+  /* SATU dispatch theming grafik. Mengembalikan true bila tema
+     diterapkan, false bila config tidak valid. Pixel didelegasikan
+     utuh ke pixelizeChartConfig(); tema lain memakai palet dari
+     chartThemePalette(). Aman dipanggil ulang pada config yang sama
+     (mis. setelah pixelize): semua jejak Pixel dibersihkan
+     (stepped false, tension halus, grid solid, font tema). */
+  function applyThemeToChartConfig(config, kind) {
+    if (!config || typeof config !== 'object') return false;
+    if (isPixelTheme()) return pixelizeChartConfig(config, kind);
+    const pal = chartThemePalette();
+    if (!pal) return false;
+    const opts = config.options || (config.options = {});
+    const datasets = (config.data && Array.isArray(config.data.datasets)) ? config.data.datasets : [];
+
+    /* Tooltip — semua grafik: kartu sesuai tema. */
+    const plugins = opts.plugins || (opts.plugins = {});
+    const tip = plugins.tooltip || (plugins.tooltip = {});
+    tip.backgroundColor = pal.tooltip.backgroundColor;
+    tip.titleColor = pal.tooltip.titleColor;
+    tip.bodyColor = pal.tooltip.bodyColor;
+    tip.footerColor = pal.tooltip.footerColor;
+    tip.borderColor = pal.tooltip.borderColor;
+    tip.borderWidth = pal.tooltip.borderWidth;
+    tip.cornerRadius = pal.tooltip.cornerRadius;
+    tip.padding = pal.tooltip.padding;
+    tip.boxPadding = pal.tooltip.boxPadding;
+    tip.titleFont = { family: pal.tooltip.titleFont.family, size: pal.tooltip.titleFont.size, weight: pal.tooltip.titleFont.weight };
+    tip.bodyFont = { family: pal.tooltip.bodyFont.family, size: pal.tooltip.bodyFont.size, weight: pal.tooltip.bodyFont.weight };
+    tip.footerFont = { family: pal.tooltip.footerFont.family, size: pal.tooltip.footerFont.size, weight: pal.tooltip.footerFont.weight };
+
+    /* Legenda (bila ditampilkan) + skala (bila ada dan terlihat). */
+    if (plugins.legend && plugins.legend.display !== false) {
+      const labels = plugins.legend.labels || (plugins.legend.labels = {});
+      labels.color = pal.text;
+      labels.font = themedFont(labels.font, pal);
+    }
+    if (opts.scales && typeof opts.scales === 'object') {
+      Object.keys(opts.scales).forEach(function (key) {
+        const scale = opts.scales[key];
+        if (!scale || typeof scale !== 'object') return;
+        /* Tick di semua skala (seperti pixelize): skala display:false
+           tidak menggambar apa pun, tapi nilainya tidak boleh
+           ketinggalan tema lama bila config dipakai ulang. */
+        const ticks = scale.ticks || (scale.ticks = {});
+        ticks.color = pal.tickText;
+        ticks.font = themedFont(ticks.font, pal);
+        if (scale.grid && typeof scale.grid === 'object' && scale.grid.display !== false) {
+          scale.grid.color = pal.grid;
+          scale.grid.borderDash = [];
+        }
+      });
+    }
+
+    /* Dataset per jenis. */
+    if (kind === 'doughnut') {
+      if (pal.doughnutPalette) {
+        datasets.forEach(function (ds) {
+          ds.backgroundColor = (Array.isArray(ds.data) ? ds.data : []).map(function (_, i) {
+            return pal.doughnutPalette[i % pal.doughnutPalette.length];
+          });
+          ds.borderColor = pal.paper;
+          ds.borderWidth = 2;
+          ds.borderRadius = pal.name === 'ramp' ? 4 : 0;
+        });
+      }
+    } else if (kind === 'bar') {
+      if (pal.name === 'ramp') {
+        /* Urutan tetap: income, expense, budget (label asli dataset). */
+        const barColors = [pal.income, pal.expense, pal.brand + '66'];
+        const barBorders = [pal.income, pal.expense, pal.brand];
+        datasets.forEach(function (ds, i) {
+          ds.backgroundColor = barColors[i % barColors.length];
+          ds.borderColor = barBorders[i % barBorders.length];
+          ds.borderWidth = i === 2 ? 1.5 : 0;
+          ds.borderRadius = pal.barRadius;
+          ds.borderSkipped = false;
+        });
+      }
+    } else if (kind === 'line-networth' || kind === 'line-portfolio' || kind === 'line-sparkline') {
+      if (pal.name === 'ramp') {
+        if (kind === 'line-networth') {
+          datasets.forEach(function (ds) {
+            ds.borderColor = pal.brand;
+            ds.backgroundColor = pal.incomeFill;
+            ds.fill = true;
+            ds.tension = pal.lineTension;
+            ds.stepped = false;
+            ds.borderJoinStyle = 'round';
+            ds.borderCapStyle = 'round';
+            ds.pointStyle = pal.pointStyle;
+            ds.pointBackgroundColor = pal.brand;
+            ds.pointBorderColor = pal.paper;
+          });
+        } else if (kind === 'line-sparkline') {
+          datasets.forEach(function (ds, i) {
+            ds.borderColor = i === 0 ? pal.income : pal.expense;
+            ds.backgroundColor = i === 0 ? pal.incomeFill : pal.expenseFill;
+            ds.tension = pal.lineTension;
+            ds.stepped = false;
+            ds.borderJoinStyle = 'round';
+            ds.borderCapStyle = 'round';
+            ds.pointStyle = pal.pointStyle;
+          });
+        } else {
+          datasets.forEach(function (ds, i) {
+            if (i === 0) { ds.borderColor = pal.brand; ds.backgroundColor = pal.brand + '20'; }
+            else if (i === 1) { ds.borderColor = pal.expense; ds.backgroundColor = 'transparent'; }
+            else if (i === 2) { ds.borderColor = pal.success; ds.backgroundColor = 'transparent'; }
+            ds.tension = pal.lineTension;
+            ds.stepped = false;
+            ds.borderJoinStyle = 'round';
+            ds.borderCapStyle = 'round';
+            ds.pointStyle = pal.pointStyle;
+          });
+        }
+      } else {
+        /* Mission/generik: warna garis sudah dari build-time
+           (mc / --color-brand); hanya pastikan tidak ada sisa
+           stepped dari tema sebelumnya. */
+        datasets.forEach(function (ds) { ds.stepped = false; });
+      }
+    }
+    return true;
+  }
+
   function renderCategoryDonutChart(theme) {
     const catCanvas = document.getElementById('budgetCategoryChart');
     const catEmpty = document.getElementById('budgetCategoryChartEmpty');
@@ -306,7 +621,7 @@
         }
       }
     };
-    pixelizeChartConfig(donutCfg, 'doughnut');
+    applyThemeToChartConfig(donutCfg, 'doughnut');
     budgetCategoryChartInstance = new Chart(catCanvas.getContext('2d'), donutCfg);
   }
 
@@ -371,7 +686,7 @@
         }
       }
     };
-    pixelizeChartConfig(cashflowCfg, 'bar');
+    applyThemeToChartConfig(cashflowCfg, 'bar');
     budgetCashflowChartInstance = new Chart(cfCanvas.getContext('2d'), cashflowCfg);
   }
 
@@ -491,7 +806,7 @@
         }
       }
     };
-    pixelizeChartConfig(netWorthCfg, 'line-networth');
+    applyThemeToChartConfig(netWorthCfg, 'line-networth');
     root._netWorthChartInstance = new Chart(canvas.getContext('2d'), netWorthCfg);
   }
 
@@ -598,6 +913,21 @@
     }
     dashTrendChartInstance = null;
     const mc = missionChartPalette();
+    /* Titik legenda DOM mengikuti warna garis (bukan emerald/rose
+       bawaan): palet tema aktif; generik biarkan class Tailwind
+       (inline style dibersihkan supaya kembali ke emerald/rose). */
+    const trendPal = chartThemePalette();
+    let trendDotColors = null;
+    if (isPixelTheme()) {
+      const pc = pixelChartColors();
+      trendDotColors = { income: pc.brand, expense: pc.deep };
+    } else if (trendPal && trendPal.name !== 'generic') {
+      trendDotColors = { income: trendPal.income, expense: trendPal.expense };
+    }
+    const dotIn = document.getElementById('dashTrendLegendIncomeDot');
+    const dotEx = document.getElementById('dashTrendLegendExpenseDot');
+    if (dotIn) dotIn.style.backgroundColor = trendDotColors ? trendDotColors.income : '';
+    if (dotEx) dotEx.style.backgroundColor = trendDotColors ? trendDotColors.expense : '';
     const sparkCfg = {
       type: 'line',
       data: {
@@ -647,11 +977,11 @@
         interaction: { intersect: false, mode: 'index' }
       }
     };
-    pixelizeChartConfig(sparkCfg, 'line-sparkline');
+    applyThemeToChartConfig(sparkCfg, 'line-sparkline');
     dashTrendChartInstance = new Chart(canvas.getContext('2d'), sparkCfg);
     // Ringkasan untuk screen reader (pola U20 yang sama).
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, setChartRange, isPixelTheme, pixelChartColors, pixelizeChartConfig });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, setChartRange, isPixelTheme, isMissionTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
 })(typeof window !== 'undefined' ? window : globalThis);

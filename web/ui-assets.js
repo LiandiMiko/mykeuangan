@@ -152,10 +152,14 @@
         portfolioChartInstance = null;
       }
       const portfolioCfg = buildPortfolioChartConfig(snapshots);
-      /* Tema Pixel 8-bit (v3.20.32): helper terpusat di ui-feat-charts.js.
-        Dijaga typeof karena ui-assets.js dimuat sebelum ui-feat-charts.js
-        (build.mjs) — saat render, semua modul sudah termuat. */
-      if (typeof root.pixelizeChartConfig === 'function') root.pixelizeChartConfig(portfolioCfg, 'line-portfolio');
+      /* Tema grafik per tema (v3.20.54, revisi PR #66): satu dispatch
+        (applyThemeToChartConfig) — Pixel tetap 8-bit, Mission/Ramp/
+        generik ikut paletnya sendiri. Dijaga typeof karena
+        ui-assets.js dimuat sebelum ui-feat-charts.js (build.mjs) —
+        saat render, semua modul sudah termuat; fallback pixelize
+        hanya bila dispatch belum ada (bundle lama). */
+      if (typeof root.applyThemeToChartConfig === 'function') root.applyThemeToChartConfig(portfolioCfg, 'line-portfolio');
+      else if (typeof root.pixelizeChartConfig === 'function') root.pixelizeChartConfig(portfolioCfg, 'line-portfolio');
       portfolioChartInstance = new Chart(canvas.getContext('2d'), portfolioCfg);
       // Gelombang 6 (U20): ringkasan tren untuk screen reader, diperbarui tiap render.
       const firstTotal = Number(snapshots[0].total) || 0;

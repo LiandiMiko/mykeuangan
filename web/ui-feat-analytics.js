@@ -181,7 +181,18 @@
         document.documentElement.classList.contains('theme-pixel')) {
       pxAllocPalette = root.pixelChartColors().palette;
     }
-    const allocColor = (s) => pxAllocPalette
+    /* Tema grafik per tema (v3.20.54, revisi PR #66): segmen alokasi
+      memakai palet tema aktif lewat chartThemePalette() — Ramp
+      monokrom+lime, Mission teal/cyan; generik tetap s.color
+      bawaan, Pixel tetap Game Boy di atas. Dijaga typeof karena
+      render ini bisa jalan sebelum modul grafik termuat. */
+    let themeAllocPalette = null;
+    if (typeof root.chartThemePalette === 'function') {
+      const pal = root.chartThemePalette();
+      if (pal && pal.allocation) themeAllocPalette = pal.allocation;
+    }
+    const allocColor = (s) => themeAllocPalette ? (themeAllocPalette[s.key] || s.color)
+      : pxAllocPalette
       ? pxAllocPalette[(pxAllocIdx[s.key] || 0) % pxAllocPalette.length]
       : s.color;
 
