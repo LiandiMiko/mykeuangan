@@ -350,7 +350,9 @@ test('6C/U22 semua ikon dompet seragam ph ph-wallet', () => {
 
 test('6C/U24 fallback tombol budget sama dengan kamus; dua empty state berkunci beda', () => {
   const budgeting = read('src/budgeting.html');
-  assert.match(budgeting, /data-i18n="budget\.btn_save">Simpan Budget</);
+  // Dua-nada Ramp (revisi PR #64): budget.btn_save dipecah jadi
+  // lead + rest; fallback tetap sama dengan kamus (Simpan + Budget).
+  assert.match(budgeting, /data-i18n="budget\.btn_save_lead">Simpan<\/span> <span class="mk-tt-rest" data-i18n="budget\.btn_save_rest">Budget</);
   assert.match(budgeting, /data-i18n="budget\.no_activity_category">Belum ada transaksi pengeluaran di periode ini\.</);
   assert.match(budgeting, /data-i18n="budget\.no_activity_cashflow">Belum ada data arus kas\.</);
   assert.doesNotMatch(budgeting, /data-i18n="budget\.no_activity"/);
@@ -474,7 +476,10 @@ test('6C/U37 angka kekayaan bersih tidak lagi truncate di 360px; tombol admin bo
 
 test('6C/U38 judul/label/tombol form transaksi memakai data-i18n', () => {
   const form = read('src/form.html');
-  assert.match(form, /id="formTitle"[^>]*data-i18n="form\.title">Catat Transaksi</);
+  // Dua-nada Ramp (revisi PR #64): formTitle dipecah jadi lead +
+  // rest (kunci *_lead/*_rest), bukan satu data-i18n form.title.
+  // Judul tetap ber-i18n — hanya strukturnya dua span.
+  assert.match(form, /id="formTitle"[^>]*><span class="mk-tt-lead" data-i18n="form\.title_lead">Catat<\/span> <span class="mk-tt-rest" data-i18n="form\.title_rest">Transaksi<\/span><\/h2>/);
   assert.match(form, /id="tr_wallet_label"[^>]*data-i18n="form\.wallet">Dompet</);
   assert.match(form, /data-action="resetQuickNominalAmount"[^>]*data-i18n="form\.reset_nominal">Atur Ulang</);
   assert.match(form, /data-i18n="form\.split_bill">Split Bill \/ Patungan \(catatkan porsi teman otomatis ke Piutang\)</);
@@ -567,7 +572,10 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   // (9 kunci kokpit: mission_status, fuel_title, orbit_title,
   // launch_title, t_minus, t_today, t_overdue, orbit_used, over_budget).
   assert.equal(countPrefix('theme.'), 3, 'grup theme.* harus 3 kunci baru');
-  assert.equal(countPrefix('dash.'), 78, 'grup dash.* harus 78 kunci');
+  // Revisi PR #64 (tema Ramp, dua-nada D-R1): dash.* 78 -> 84
+  // (+6 kunci: dash.trend_title_lead/rest, dash.recent_title_lead/rest,
+  // dash.utang_piutang_lead/rest).
+  assert.equal(countPrefix('dash.'), 84, 'grup dash.* harus 84 kunci');
   // Placeholder {n} di kamus + .replace di situs pemakaian menghasilkan
   // kalimat yang karakternya persis sama dengan txMsg lama (ID dan EN).
   const render = (dict, key, val) => dict[key].replace('{n}', val);

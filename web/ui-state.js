@@ -1,7 +1,7 @@
 // @depends-on: error-messages.js (lunak: escapeHtmlJS mendelegasikan ke
 // escapeHtml() bila ada, dan memakai fallback lokal bila modul ini dimuat
 // sendiri tanpa error-messages.js — lihat komentar di escapeHtmlJS)
-/* global FinanceAnalysis, Swal, t, getMonthShort, renderAll, updateDashboardTitle */
+/* global FinanceAnalysis, Swal, t, getMonthShort, renderAll, updateDashboardTitle, setTwoToneHeading */
 /* ============================================================
    STATE & CORE HELPERS
    ============================================================ */
@@ -503,7 +503,10 @@
     const hasName = typeof root.sessionUser === 'string' && root.sessionUser.trim() && root.sessionUser !== 'User';
     if (hasName) {
       const base = typeof t === 'function' ? t('dash.subtitle') : 'Dashboard Keuangan';
-      dEl.textContent = `${base} ${root.sessionUser}`;
+      // Dua-nada Ramp (D-R1): subjudul ink + nama pengguna muted.
+      // Tanpa nama: satu kata (dash.title), tanpa split — lihat bawah.
+      if (typeof setTwoToneHeading === 'function') setTwoToneHeading(dEl, base, root.sessionUser);
+      else dEl.textContent = `${base} ${root.sessionUser}`;
     } else {
       dEl.textContent = typeof t === 'function' ? t('dash.title') : 'Ringkasan Finansial';
     }

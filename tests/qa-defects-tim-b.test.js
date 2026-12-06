@@ -304,6 +304,7 @@ function loadFormSandbox() {
         return els.get(id);
       },
       createElement: (tag) => makeFormEl(tag),
+      createTextNode: (text) => ({ nodeType: 3, textContent: text }),
       querySelector: () => null,
       querySelectorAll: () => [],
       body: { appendChild: () => {} },
@@ -328,6 +329,25 @@ function loadFormSandbox() {
     renderSelectOptions: () => {},
     fillWalletSelect: () => {},
     t: (k) => k,
+    // Dua-nada Ramp (revisi PR #64): ui-form.js memanggil helper
+    // global setTwoToneHeading() (didefinisikan di src/i18n.html).
+    // Stub ini meniru perilakunya: dua span + spasi, rest kosong =
+    // satu span; el null = diam.
+    setTwoToneHeading: (el, lead, rest) => {
+      if (!el) return;
+      el.textContent = '';
+      const leadEl = sandbox.document.createElement('span');
+      leadEl.className = 'mk-tt-lead';
+      leadEl.textContent = lead || '';
+      el.appendChild(leadEl);
+      if (rest) {
+        el.appendChild(sandbox.document.createTextNode(' '));
+        const restEl = sandbox.document.createElement('span');
+        restEl.className = 'mk-tt-rest';
+        restEl.textContent = rest;
+        el.appendChild(restEl);
+      }
+    },
     formatNominalInputValue: (n) => String(n),
     parseFormattedNominal: (v) => {
       const n = Number(String(v || '').replace(/[^\d]/g, ''));

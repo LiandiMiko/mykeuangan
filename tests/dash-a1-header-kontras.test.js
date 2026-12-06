@@ -121,6 +121,11 @@ test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di keenam tema (WCAG AA)', () =
   // teks-di-hero Mission dikunci terpisah di tests/tema-mission.test.js
   // (5) — 91 pasangan, terburuk 4,59:1.
   delete themes.mission;
+  // Tema Ramp dikeluarkan dengan alasan yang sama: hero-nya kartu
+  // PUTIH + outline lime 3px dengan teks ink (bukan gradien brand),
+  // jadi model putih-di-atas-gradien tidak berlaku; kontras hero Ramp
+  // dikunci terpisah di tests/tema-ramp.test.js (5) + (7).
+  delete themes.ramp;
   assert.deepEqual(Object.keys(themes).sort(), ['blue', 'emerald', 'indigo', 'pink', 'pixel', 'violet']);
   const worst = {};
   for (const [name, { brand, hover }] of Object.entries(themes)) {

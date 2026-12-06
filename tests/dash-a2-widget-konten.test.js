@@ -185,7 +185,7 @@ test('A2/9 urutan mobile: DICABUT v3.20.29 — urutan global menggantikan order-
 
 test('A2/6 wadah widget ada di bawah kalender, di kolom yang sama', () => {
   assert.match(dashboardHtml, /id="dashRecentList"/);
-  assert.match(dashboardHtml, /data-i18n="dash\.recent_title"/);
+  assert.match(dashboardHtml, /data-i18n="dash\.recent_title_lead"/);
   assert.match(dashboardHtml, /data-action="switchView" data-args='\["histori"\]'/, 'tautan "Lihat Semua" membuka Histori');
   const calPos = dashboardHtml.indexOf('id="kalenderGrid"');
   const recentPos = dashboardHtml.indexOf('id="dashRecentList"');
@@ -547,9 +547,11 @@ test('A2/kontrak: semua string baru lewat kamus — tidak ada string Indonesia h
     assert.doesNotMatch(stripComments(js), /Transaksi Terakhir|Tren 6 Siklus|Memuat grafik|Grafik gagal dimuat|Pengeluaran naik|Pengeluaran turun|kategori mendekati batas|kategori over budget|Mulai di sini|Catat transaksi pertamamu|Cek dompetmu|Atur tanggal gajian/,
       'string tampilan widget baru harus lewat t(...) / kamus, bukan hardcode');
   }
-  assert.match(dashboardHtml, /data-i18n="start\.title"/);
-  assert.match(dashboardHtml, /data-i18n="dash\.trend_title"/);
-  assert.match(dashboardHtml, /data-i18n="dash\.recent_title"/);
+  // Dua-nada Ramp (revisi PR #64): ketiga judul ini dipecah jadi
+  // kunci *_lead/*_rest — tetap lewat kamus, bukan hardcode.
+  assert.match(dashboardHtml, /data-i18n="start\.title_lead"/);
+  assert.match(dashboardHtml, /data-i18n="dash\.trend_title_lead"/);
+  assert.match(dashboardHtml, /data-i18n="dash\.recent_title_lead"/);
 });
 
 test('A2/kontrak: sparkline + strip budget + kartu mulai dipanggil dari renderDashboard', () => {

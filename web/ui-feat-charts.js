@@ -1,4 +1,4 @@
-/* global DB, FinanceAnalysis, Chart, formatRupiah, formatShortIDR, getMonthShort, t */
+/* global DB, FinanceAnalysis, Chart, formatRupiah, formatShortIDR, getMonthShort, t, setTwoToneHeading */
 /* ============================================================
    FEATURES — BUDGET CHARTS & NET WORTH EVOLUTION CHART
    ============================================================ */
@@ -24,12 +24,12 @@
       const el = document.getElementById('dashTrendTitle');
       if (!el) return;
       if (rangeKey === '6m') {
-        el.textContent = t('dash.trend_title');
+        setTwoToneHeading(el, t('dash.trend_title_lead'), t('dash.trend_title_rest'));
       } else if (rangeKey === 'all') {
-        el.textContent = isEn ? 'All Cycles Trend' : 'Tren Semua Siklus';
+        setTwoToneHeading(el, isEn ? 'All Cycles' : 'Tren', isEn ? 'Trend' : 'Semua Siklus');
       } else {
         const n = rangeKey === '3m' ? 3 : 12;
-        el.textContent = isEn ? `${n}-Cycle Trend` : `Tren ${n} Siklus`;
+        setTwoToneHeading(el, isEn ? `${n}-Cycle` : 'Tren', isEn ? 'Trend' : `${n} Siklus`);
       }
     } else if (chartKey === 'portfolio') {
       const el = document.getElementById('portfolioChartRangeSubtitle');

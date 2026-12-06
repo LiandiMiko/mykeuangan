@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js
-/* global DB, FinanceAnalysis, Swal, getSwalClass, formatNominalInputValue, getGeminiApiKeyAsync, configureGeminiApiKey, callGeminiApi, extractGeminiText, syncFormCategorySelect, localToday, currentLang, t, toUserErrorMessage */
+/* global DB, FinanceAnalysis, Swal, getSwalClass, formatNominalInputValue, getGeminiApiKeyAsync, configureGeminiApiKey, callGeminiApi, extractGeminiText, syncFormCategorySelect, localToday, currentLang, t, toUserErrorMessage, setTwoToneHeading */
 /* ============================================================
    FEATURES — RECEIPT OCR SCANNER & AI CHAT BASE
    ============================================================ */
@@ -120,7 +120,7 @@
     }
     const tipeKey = parsed.tipe === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
     const titleEl = document.getElementById('formTitle');
-    if (titleEl) titleEl.innerText = t('form.title_add') + ' ' + t(tipeKey);
+    if (titleEl) setTwoToneHeading(titleEl, t('form.title_add'), t(tipeKey));
     const wl = document.getElementById('tr_wallet_label');
     if (wl) wl.innerText = parsed.tipe === 'Pemasukan' ? 'Masuk ke dompet' : 'Dibayar dari dompet';
 

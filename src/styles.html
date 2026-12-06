@@ -171,10 +171,10 @@
 
   /* Sprint 1 UX: Plus Jakarta Sans untuk judul (bukan badan teks) —
     kecuali tema Pixel/Mission yang punya font judul sendiri. */
-  html:not(.theme-pixel):not(.theme-mission) h1,
-  html:not(.theme-pixel):not(.theme-mission) h2,
-  html:not(.theme-pixel):not(.theme-mission) h3,
-  html:not(.theme-pixel):not(.theme-mission) .mk-heading {
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) h1,
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) h2,
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) h3,
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) .mk-heading {
     font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
   }
 
@@ -425,6 +425,744 @@
     --px-glow: rgba(155, 188, 15, 0.28);
     --mk-text: #e8efcb;
     --mk-text-muted: #c0cb9b;
+  }
+
+  /* ================= TEMA RAMP (putih + lime) =================
+    Sumber: VoltAgent/awesome-design-md — design-md/ramp/DESIGN.md,
+    analisis pihak ketiga oleh getdesign.md
+    (https://getdesign.md/design-md/ramp, lisensi
+    https://getdesign.md/license) — TIDAK terafiliasi dengan Ramp.
+    Token diambil dari file itu; atribusi ini wajib dipertahankan
+    bila token disalin/dibagikan.
+    Palet: lime #e4f222 HANYA isi aksi utama / outline tier unggulan
+    3px / indikator nav aktif — TIDAK PERNAH untuk teks, ikon, atau
+    latar besar. Kanvas putih #ffffff, kartu stone #f4f2f0 + border
+    1px #dfdddb, radius 12px, TANPA bayangan. Tombol/input 6px,
+    CTA besar/tier 8px, kartu 12px, TANPA pill. Semua teks weight 400
+    (Inter — Lausanne komersial; DESIGN.md: Inter pengganti terbuka
+    terdekat), penekanan lewat ukuran + dua-nada ink/muted.
+    Kontras dihitung rumus WCAG (tests/tema-ramp.test.js): terburuk
+    terang 4,64:1 (danger #BE3A40 di atas danger-soft #FBE9EA), terburuk
+    gelap 5,51:1 (muted #a3a3a3 di atas elevated #2e2c2a) — 0 gagal.
+    PENYIMPANGAN DARI DESIGN.md (dicatat di PR):
+    D-R1 §Typography — headline dua-nada (klausa ink + lanjutan
+       muted) diterapkan pada SEMUA judul halaman h1/h2/h3 lewat
+       dua span .mk-tt-lead/.mk-tt-rest + kunci i18n *_lead/*_rest
+       (52 kunci baru, ID+EN) dan helper setTwoToneHeading() untuk
+       judul dinamis (formTitle, dashTrendTitle per rentang, dashTitle
+       personal: subjudul ink + nama muted). Satu kata tidak dipecah;
+       h3 utang dikecualikan (warnanya fungsional, seperti D-R6).
+    D-R2 — Ramp tidak punya sistem gelap resmi; varian gelap di sini
+       adalah inversi setia-token (kanvas charcoal #1a1919, kartu
+       #262421, teks #f4f2f0, muted #a3a3a3, lime tetap primer).
+    D-R3 — Lausanne (komersial) diganti Inter, weight 400.
+    D-R4 — lime sebagai --color-brand HANYA untuk isi (bg-brand);
+       semua kelas teks brand dipaksa ink/stone-white (aturan "LIME
+       BUKAN TEKS" di bawah) — putih di atas lime hanya 1,23:1.
+    D-R5 — sukses/warning digelapkan untuk kartu stone (#0d6b41 /
+       #8a5f16; blueprint #16865B/#9A6B1A gagal AA di atas stone);
+       status strip amber-700/rose-600 digelapkan (#8a5f16/#a11a35).
+       Chart.js memakai lime sebagai WARNA DATA (bukan teks) — tidak
+       diubah (ui-feat-charts.js: brandHex dari --color-brand).
+    D-R6 — nada rose/amber strip runway (defisit/waspada) dipertahan-
+       kan apa adanya (fungsional, bukan aksen brand). */
+  .theme-ramp {
+    --color-brand: #e4f222;
+    --color-brand-hover: #d3e01f;
+    --color-brand-accent: #1a1919;
+    --color-brand-light: #f2f8cf;
+    --color-brand-ink: #0c0a08;
+    --color-brand-rgb: 228 242 34;
+    --mk-surface-canvas: #ffffff;
+    --mk-surface-card: #f4f2f0;
+    --mk-surface-elevated: #ffffff;
+    --mk-outline-subtle: rgba(12, 10, 8, 0.08);
+    --mk-card-shadow: none;
+    --mk-text: #0c0a08;
+    --mk-text-secondary: #555452;
+    --mk-text-muted: #6d6c6b;
+    --mk-border: #d2cecb;
+    --mk-success: #0d6b41;
+    --mk-success-soft: #E3F2EB;
+    --mk-warning: #8a5f16;
+    --mk-warning-soft: #FBF3E2;
+    --mk-danger: #BE3A40;
+    --mk-danger-soft: #FBE9EA;
+    --mk-radius-sm: 6px;
+    --mk-radius-md: 8px;
+    --mk-radius-lg: 12px;
+    --mk-touch: 44px;
+    --mk-page-radius: 12px;
+    --mk-panel-radius: 12px;
+    --mk-control-radius: 6px;
+    --mk-page-edge: 1px;
+  }
+
+  .dark.theme-ramp,
+  .dark .theme-ramp {
+    --color-brand: #e4f222;
+    --color-brand-hover: #d3e01f;
+    --color-brand-accent: #f4f2f0;
+    --color-brand-light: rgba(228, 242, 34, 0.14);
+    --color-brand-ink: #f4f2f0;
+    --color-brand-rgb: 228 242 34;
+    --mk-surface-canvas: #1a1919;
+    --mk-surface-card: #262421;
+    --mk-surface-elevated: #2e2c2a;
+    --mk-outline-subtle: rgba(255, 255, 255, 0.12);
+    --mk-card-shadow: none;
+    --mk-text: #f4f2f0;
+    --mk-text-secondary: #c9c8c6;
+    --mk-text-muted: #a3a3a3;
+    --mk-border: rgba(255, 255, 255, 0.14);
+    --mk-success: #34B57F;
+    --mk-success-soft: rgba(52, 181, 127, 0.14);
+    --mk-warning: #D9A94F;
+    --mk-warning-soft: rgba(217, 169, 79, 0.14);
+    --mk-danger: #E87A7E;
+    --mk-danger-soft: rgba(232, 122, 126, 0.14);
+    --mk-radius-sm: 6px;
+    --mk-radius-md: 8px;
+    --mk-radius-lg: 12px;
+    --mk-page-radius: 12px;
+    --mk-panel-radius: 12px;
+    --mk-control-radius: 6px;
+    --mk-page-edge: 1px;
+  }
+
+  /* Swatch Ramp: kotak lime 6px + bingkai charcoal (bukan bulat —
+    lihat Pixel/Mission yang juga memakai swatch kotak). */
+  [data-theme-btn="theme-ramp"] .theme-swatch {
+    border-radius: 6px;
+    border: 2px solid #1a1919;
+    background-color: #e4f222;
+  }
+
+  /* ================= TEMA RAMP — TIPOGRAFI =================
+    Inter 400 untuk semua judul (bukan Plus Jakarta Sans — lihat
+    pengecualian :not(.theme-ramp) di aturan judul di atas) dan
+    semua teks tebal di area aplikasi diratakan ke 400: penekanan
+    lewat ukuran + dua-nada ink/muted, sesuai DESIGN.md. */
+  .theme-ramp h1,
+  .theme-ramp h2,
+  .theme-ramp h3,
+  .theme-ramp .mk-heading {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+  }
+
+  .theme-ramp #mainContent :is(.font-bold, .font-semibold, .font-extrabold, .font-black, .font-medium),
+  .theme-ramp #sidebar :is(.font-bold, .font-semibold, .font-extrabold, .font-black, .font-medium),
+  .theme-ramp #mobileBottomNav :is(.font-bold, .font-semibold, .font-extrabold, .font-black, .font-medium),
+  .theme-ramp .swal2-popup :is(.font-bold, .font-semibold, .font-extrabold, .font-black, .font-medium) {
+    font-weight: 400;
+  }
+
+  /* Dua-nada D-R1 (revisi PR #64): setiap judul halaman (h1/h2/h3)
+    dipecah jadi lead ink + lanjutan muted lewat dua span
+    .mk-tt-lead/.mk-tt-rest — kunci i18n *_lead/*_rest di kamus
+    (per bahasa, jadi urutan kata EN yang berbeda tetap benar) dan
+    helper setTwoToneHeading() untuk judul dinamis (form, tren,
+    dashboard personal). Span inline: screen reader tetap membaca
+    judul sebagai satu frasa. Di luar tema Ramp kedua span tidak
+    punya warna sendiri (inherit) — tema lain tidak berubah.
+    Kontras terverifikasi (tests/tema-ramp.test.js): muted terang
+    5,24:1 di atas putih, 4,69:1 di atas stone; muted gelap 6,95:1
+    di atas charcoal, 6,14:1 di atas kartu gelap — semua lolos AA.
+    TIDAK diterapkan pada: judul satu kata (tidak bisa dipecah —
+    Ringkasan, Budgeting, Pengaturan, Dompet, Kalender, Notifikasi),
+    h3 utang (warna rose/amber/emerald = arti jenis utang, prinsip
+    yang sama dengan D-R6), entri riwayat versi, banner dinamis,
+    h1 sr-only, dan h4. */
+
+  .theme-ramp h1 .mk-tt-lead,
+  .theme-ramp h2 .mk-tt-lead,
+  .theme-ramp h3 .mk-tt-lead {
+    color: #0c0a08;
+  }
+
+  .theme-ramp h1 .mk-tt-rest,
+  .theme-ramp h2 .mk-tt-rest,
+  .theme-ramp h3 .mk-tt-rest {
+    color: #6d6c6b;
+  }
+
+  .dark.theme-ramp h1 .mk-tt-lead,
+  .dark .theme-ramp h1 .mk-tt-lead,
+  .dark.theme-ramp h2 .mk-tt-lead,
+  .dark .theme-ramp h2 .mk-tt-lead,
+  .dark.theme-ramp h3 .mk-tt-lead,
+  .dark .theme-ramp h3 .mk-tt-lead {
+    color: #f4f2f0;
+  }
+
+  .dark.theme-ramp h1 .mk-tt-rest,
+  .dark .theme-ramp h1 .mk-tt-rest,
+  .dark.theme-ramp h2 .mk-tt-rest,
+  .dark .theme-ramp h2 .mk-tt-rest,
+  .dark.theme-ramp h3 .mk-tt-rest,
+  .dark .theme-ramp h3 .mk-tt-rest {
+    color: #a3a3a3;
+  }
+
+  /* Fokus: outline ink 3px di terang (lime tidak terbaca di atas
+    putih — 1,23:1), outline lime di gelap + di sidebar charcoal. */
+  .theme-ramp :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 3px solid #0c0a08;
+    outline-offset: 2px;
+  }
+
+  .dark.theme-ramp :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible,
+  .dark .theme-ramp :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible,
+  .theme-ramp #sidebar :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline-color: #e4f222;
+  }
+
+  /* ================= TEMA RAMP — LIME BUKAN TEKS =================
+    --color-brand (lime) hanya untuk ISI: bg-brand, bg-brand/10,
+    brand-gradient. Semua teks brand dipaksa ink (terang) /
+    stone-white (gelap) — lime sebagai teks hanya 1,23:1 di atas
+    putih dan putih di atas lime juga 1,23:1 (lihat tes sanity). */
+  .theme-ramp .text-brand {
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp .text-brand,
+  .dark .theme-ramp .text-brand {
+    color: #f4f2f0;
+  }
+
+  .theme-ramp [class~="hover:text-brand"]:hover {
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp [class~="hover:text-brand"]:hover,
+  .dark .theme-ramp [class~="hover:text-brand"]:hover {
+    color: #f4f2f0;
+  }
+
+  .theme-ramp button[class~="bg-brand"],
+  .theme-ramp a[class~="bg-brand"],
+  .theme-ramp button[class~="brand-gradient"] {
+    color: #0c0a08;
+    border-radius: 6px;
+    box-shadow: none;
+  }
+
+  /* Elemen NON-tombol ber-LATAR lime juga harus berteks ink — aturan
+    tombol di atas tidak menjangkau span/div. Kasus nyata (bug preview
+    6 Des): lencana "DEMO" (span.bg-brand.text-white, ui-shell.js),
+    skor AI (ui-ai.js), ubin ikon (updates.html) — semuanya sempat
+    putih di atas lime (1,23:1) di kedua mode. Berlaku terang + gelap. */
+  .theme-ramp [class~="bg-brand"] {
+    color: #0c0a08;
+  }
+
+  .theme-ramp [class~="hover:bg-brand"]:hover,
+  .theme-ramp [class~="active:bg-brand"]:active,
+  .theme-ramp [class~="focus:bg-brand"]:focus {
+    color: #0c0a08;
+  }
+
+  .theme-ramp .brand-gradient {
+    color: #0c0a08;
+  }
+
+  .theme-ramp .brand-gradient .text-white {
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp .brand-gradient .text-white,
+  .dark .theme-ramp .brand-gradient .text-white {
+    color: #f4f2f0;
+  }
+
+  /* Pengecualian aturan di atas: kontrol ber-LATAR lime di dalam hero
+    (tombol rentang grafik aktif .bg-brand, tombol cepat
+    .brand-gradient) harus tetap berteks ink — putih di atas lime
+    hanya 1,23:1. Spesifisitas (0,4,1) mengalahkan (0,4,0) di atas. */
+  .dark.theme-ramp .brand-gradient button[class~="bg-brand"],
+  .dark .theme-ramp .brand-gradient button[class~="bg-brand"],
+  .dark.theme-ramp .brand-gradient a[class~="bg-brand"],
+  .dark .theme-ramp .brand-gradient a[class~="bg-brand"],
+  .dark.theme-ramp .brand-gradient button[class~="brand-gradient"],
+  .dark .theme-ramp .brand-gradient button[class~="brand-gradient"] {
+    color: #0c0a08;
+  }
+
+  /* ================= TEMA RAMP — KARTU, TOMBOL, INPUT =================
+    Kartu stone + border hairline 1px + radius 12px + tanpa bayangan
+    (bukan bg-white + shadow seperti Forest). Aturan ini memakai
+    html.theme-ramp supaya menang atas dark:bg-slate-900 (0,2,0).
+    Nada rose/amber strip runway TIDAK memakai mk-card-surface
+    (lihat ui-feat-recurring.js: toneCls) sehingga warnanya utuh. */
+  html.theme-ramp .mk-card-surface {
+    background-color: #f4f2f0;
+    border: 1px solid #dfdddb;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  html.dark.theme-ramp .mk-card-surface,
+  html.theme-ramp.dark .mk-card-surface {
+    background-color: #262421;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .theme-ramp #mainContent button,
+  .theme-ramp #sidebar button,
+  .theme-ramp #appHeader button,
+  .theme-ramp #mobileBottomNav button,
+  .theme-ramp .swal2-popup button {
+    border-radius: 6px;
+  }
+
+  .theme-ramp #mainContent :is(input, select, textarea),
+  .theme-ramp .swal2-popup :is(input, select, textarea) {
+    border-radius: 6px;
+    border-color: #d2cecb;
+  }
+
+  .dark.theme-ramp #mainContent :is(input, select, textarea),
+  .dark .theme-ramp #mainContent :is(input, select, textarea),
+  .dark.theme-ramp .swal2-popup :is(input, select, textarea),
+  .dark .theme-ramp .swal2-popup :is(input, select, textarea) {
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .theme-ramp #mainContent :is(input, select, textarea):focus,
+  .theme-ramp .swal2-popup :is(input, select, textarea):focus {
+    --tw-ring-color: #0c0a08;
+    border-color: #0c0a08;
+  }
+
+  .dark.theme-ramp #mainContent :is(input, select, textarea):focus,
+  .dark .theme-ramp #mainContent :is(input, select, textarea):focus {
+    --tw-ring-color: #e4f222;
+    border-color: #e4f222;
+  }
+
+  /* Slate app di atas kartu stone: slate-500 hanya 4,26:1 dan
+    slate-400 hanya 2,56:1 di atas putih — diganti seperti pola
+    Pixel/Mission. Di gelap keduanya jadi #a3a3a3. */
+  html.theme-ramp:not(.dark) .text-slate-500 {
+    color: #475569;
+  }
+
+  html.theme-ramp:not(.dark) .text-slate-400 {
+    color: #6d6c6b;
+  }
+
+  .dark.theme-ramp .text-slate-500, .dark.theme-ramp .text-slate-400, .dark .theme-ramp .text-slate-500, .dark .theme-ramp .text-slate-400 {
+    color: #a3a3a3;
+  }
+
+  /* Status strip budget di atas kartu stone (hanya terang — varian
+    dark: sudah ada): amber-700 hanya ~4,50:1 dan rose-600 4,21:1. */
+  html.theme-ramp:not(.dark) .text-amber-700 {
+    color: #8a5f16;
+  }
+
+  html.theme-ramp:not(.dark) .text-rose-600 {
+    color: #a11a35;
+  }
+
+  /* Dialog SweetAlert2: kartu putih + hairline + radius 12, tombol
+    konfirmasi lime + teks ink (default Swal biru + teks putih). */
+  .theme-ramp .swal2-popup {
+    background: #ffffff;
+    color: #0c0a08;
+    border: 1px solid #dfdddb;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  .dark.theme-ramp .swal2-popup,
+  .dark .theme-ramp .swal2-popup {
+    background: #262421;
+    color: #f4f2f0;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .theme-ramp .swal2-popup .swal2-confirm {
+    background: #e4f222 !important;
+    color: #0c0a08 !important;
+    border-radius: 6px;
+  }
+
+  .theme-ramp .swal2-popup .swal2-cancel {
+    background: #1a1919 !important;
+    color: #ffffff !important;
+    border-radius: 6px;
+  }
+
+  /* ================= TEMA RAMP — SIDEBAR CHARCOAL =================
+    Bookend charcoal #1a1919 (announcement-bar/footer di DESIGN.md):
+    sidebar gelap di kedua mode, teks #a3a3a3, judul putih, nav aktif
+    = wash putih + garis lime 3px (ex-app-shell-row activeIndicator),
+    tanpa pill (nav-btn dasar rounded-full). */
+  .theme-ramp #sidebar {
+    background: #1a1919;
+    border-right: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .theme-ramp #sidebar :is(.text-slate-800, .text-slate-700, .text-slate-600, .text-slate-500, .text-slate-300) {
+    color: #a3a3a3;
+  }
+
+  /* (Baris terpisah supaya pemindai kontras per-baris wave6a tetap
+    mengenali override ini sebagai aturan CSS, bukan teks render.) */
+  .theme-ramp #sidebar .text-slate-400 {
+    color: #a3a3a3;
+  }
+
+  .theme-ramp #sidebar .text-slate-900 {
+    color: #ffffff;
+  }
+
+  .theme-ramp #sidebar .text-brand {
+    color: #ffffff;
+  }
+
+  .theme-ramp #sidebar [class~="bg-slate-100"] {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .theme-ramp #sidebar [class~="bg-brand/10"] {
+    background-color: rgba(228, 242, 34, 0.16);
+    color: #ffffff;
+  }
+
+  .theme-ramp #sidebar #navUpdatesDot {
+    --tw-ring-color: #1a1919;
+  }
+
+  .theme-ramp #sidebar nav .nav-btn {
+    border-radius: 6px;
+  }
+
+  .theme-ramp #sidebar nav .nav-btn:hover,
+  .theme-ramp #sidebar button:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  .theme-ramp #sidebar nav .active-nav {
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+    border-radius: 6px;
+    font-weight: 400;
+  }
+
+  .theme-ramp #sidebar nav .active-nav i {
+    color: #ffffff !important;
+  }
+
+  .theme-ramp #sidebar nav .active-nav::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    background: #e4f222;
+    border-radius: 2px;
+  }
+
+  .theme-ramp #sidebar .brand-gradient,
+  .theme-ramp #appHeader .brand-gradient {
+    border-radius: 6px;
+  }
+
+  /* ================= TEMA RAMP — HEADER ================= */
+  .theme-ramp #appHeader {
+    background: #ffffff;
+    border-bottom: 1px solid #d2cecb;
+    backdrop-filter: none;
+  }
+
+  .dark.theme-ramp #appHeader,
+  .dark .theme-ramp #appHeader {
+    background: #1a1919;
+    border-bottom-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* ================= TEMA RAMP — NAV BAWAH + FAB ================= */
+  .theme-ramp #mobileBottomNav {
+    background: #ffffff;
+    border-top: 1px solid #d2cecb;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .dark.theme-ramp #mobileBottomNav,
+  .dark .theme-ramp #mobileBottomNav {
+    background: #1a1919;
+    border-top-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .theme-ramp #mobileBottomNav .mobile-nav-tab {
+    color: #6d6c6b;
+    font-weight: 400;
+  }
+
+  .dark.theme-ramp #mobileBottomNav .mobile-nav-tab,
+  .dark .theme-ramp #mobileBottomNav .mobile-nav-tab {
+    color: #a3a3a3;
+  }
+
+  .theme-ramp #mobileBottomNav .mobile-nav-active {
+    color: #0c0a08;
+    box-shadow: inset 0 3px 0 #e4f222;
+  }
+
+  .dark.theme-ramp #mobileBottomNav .mobile-nav-active,
+  .dark .theme-ramp #mobileBottomNav .mobile-nav-active {
+    color: #f4f2f0;
+  }
+
+  .theme-ramp #mobileBottomNav .mobile-nav-active .mobile-nav-icon {
+    background: #f2f8cf;
+    color: #0c0a08;
+  }
+
+  .theme-ramp #mobileFabBtn {
+    border-radius: 6px;
+    box-shadow: none;
+  }
+
+  .dark.theme-ramp #mobileFabBtn,
+  .dark .theme-ramp #mobileFabBtn {
+    --tw-ring-color: #1a1919;
+  }
+
+  /* ================= TEMA RAMP — HERO KEKAYAAN BERSIH =================
+    Pola pricing-tier-featured DESIGN.md: kartu tetap putih, ditandai
+    outline lime 3px (bukan kartu gelap). Blob kilau dimatikan.
+    Dua-nada D-R1: label muted, angka ink. Tombol Pemasukan = lime +
+    teks ink (pasangan lime + charcoal: Pengeluaran charcoal + teks
+    putih — tidak pernah dua tombol lime berdampingan). */
+  .theme-ramp #view-dashboard > div.brand-gradient {
+    background: #ffffff;
+    background-image: none;
+    border: 3px solid #e4f222;
+    border-radius: 12px;
+    box-shadow: none;
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp #view-dashboard > div.brand-gradient,
+  .dark .theme-ramp #view-dashboard > div.brand-gradient {
+    background: #262421;
+    border-color: #e4f222;
+    color: #f4f2f0;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient > div.pointer-events-none {
+    display: none;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient p.text-white,
+  .theme-ramp #view-dashboard > div.brand-gradient span.text-white {
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp #view-dashboard > div.brand-gradient p.text-white,
+  .dark .theme-ramp #view-dashboard > div.brand-gradient p.text-white,
+  .dark.theme-ramp #view-dashboard > div.brand-gradient span.text-white,
+  .dark .theme-ramp #view-dashboard > div.brand-gradient span.text-white {
+    color: #f4f2f0;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient [class~="bg-white/15"],
+  .theme-ramp #view-dashboard > div.brand-gradient [class~="bg-white/10"] {
+    background-color: #f4f2f0;
+  }
+
+  .dark.theme-ramp #view-dashboard > div.brand-gradient [class~="bg-white/15"],
+  .dark .theme-ramp #view-dashboard > div.brand-gradient [class~="bg-white/15"],
+  .dark.theme-ramp #view-dashboard > div.brand-gradient [class~="bg-white/10"],
+  .dark .theme-ramp #view-dashboard > div.brand-gradient [class~="bg-white/10"] {
+    background-color: #1a1919;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient [class~="border-white/15"] {
+    border-color: #d2cecb;
+  }
+
+  .dark.theme-ramp #view-dashboard > div.brand-gradient [class~="border-white/15"],
+  .dark .theme-ramp #view-dashboard > div.brand-gradient [class~="border-white/15"] {
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient #heroHideNominalBtn {
+    background: #f4f2f0;
+    color: #0c0a08;
+    border-radius: 6px;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient #heroHideNominalBtn:hover {
+    background: #e9e6e3;
+  }
+
+  .dark.theme-ramp #view-dashboard > div.brand-gradient #heroHideNominalBtn,
+  .dark .theme-ramp #view-dashboard > div.brand-gradient #heroHideNominalBtn {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f4f2f0;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient [data-action="showNetWorthInfo"] {
+    border-radius: 6px;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient [data-action="showNetWorthInfo"]:hover {
+    background: #f4f2f0;
+  }
+
+  .theme-ramp #dash-total-aset {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    font-size: 1.5rem;
+    letter-spacing: 0;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    color: #0c0a08;
+    text-shadow: none;
+    filter: none;
+  }
+
+  .dark.theme-ramp #dash-total-aset,
+  .dark .theme-ramp #dash-total-aset {
+    color: #f4f2f0;
+  }
+
+  @media (min-width: 640px) {
+    .theme-ramp #dash-total-aset {
+      font-size: 2.75rem;
+    }
+  }
+
+  .theme-ramp #dash-saldo-aktif,
+  .theme-ramp #dash-cash-in,
+  .theme-ramp #dash-cash-out,
+  .theme-ramp #dash-total-investasi {
+    font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp #dash-saldo-aktif,
+  .dark.theme-ramp #dash-cash-in,
+  .dark.theme-ramp #dash-cash-out,
+  .dark.theme-ramp #dash-total-investasi,
+  .dark .theme-ramp #dash-saldo-aktif,
+  .dark .theme-ramp #dash-cash-in,
+  .dark .theme-ramp #dash-cash-out,
+  .dark .theme-ramp #dash-total-investasi {
+    color: #f4f2f0;
+  }
+
+  @media (min-width: 640px) {
+    .theme-ramp #dash-saldo-aktif,
+    .theme-ramp #dash-cash-in,
+    .theme-ramp #dash-cash-out,
+    .theme-ramp #dash-total-investasi {
+      font-size: 16px;
+    }
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]'] {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
+    min-height: 48px;
+    border-radius: 6px;
+    border: none;
+    background: #e4f222;
+    color: #0c0a08;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]'] i {
+    color: #0c0a08;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pemasukan"]']:hover {
+    background: #d3e01f;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]'] {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.6;
+    min-height: 48px;
+    border-radius: 6px;
+    border: 1px solid #1a1919;
+    background: #1a1919;
+    color: #ffffff;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]'] i {
+    color: #ffffff;
+  }
+
+  .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]']:hover {
+    background: #33302d;
+  }
+
+  .dark.theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]'],
+  .dark .theme-ramp #view-dashboard > div.brand-gradient button[data-args='["Pengeluaran"]'] {
+    border-color: rgba(255, 255, 255, 0.35);
+  }
+
+  /* Strip KPI di dalam hero: alas gelap bawaan dimatikan, sel jadi
+    kartu stone 12px (terang) / charcoal (gelap), teks ink. */
+  .theme-ramp .mk-hero-strip {
+    background: transparent;
+  }
+
+  .theme-ramp .mk-hero-strip > div {
+    background: #f4f2f0;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 14px;
+  }
+
+  .dark.theme-ramp .mk-hero-strip > div,
+  .dark .theme-ramp .mk-hero-strip > div {
+    background: #1a1919;
+  }
+
+  .theme-ramp .mk-hero-strip p {
+    color: #0c0a08;
+  }
+
+  .dark.theme-ramp .mk-hero-strip p,
+  .dark .theme-ramp .mk-hero-strip p {
+    color: #f4f2f0;
+  }
+
+  /* Strip budget: track putih + hairline (track slate-100 nyaris
+    tak terlihat di atas kartu stone), isi radius 6px. */
+  .theme-ramp #budgetStrip [role="progressbar"] {
+    background: #ffffff;
+    border: 1px solid #dfdddb;
+    border-radius: 6px;
+  }
+
+  .theme-ramp #budgetStrip [role="progressbar"] > span {
+    border-radius: 6px;
+  }
+
+  .dark.theme-ramp #budgetStrip [role="progressbar"],
+  .dark .theme-ramp #budgetStrip [role="progressbar"] {
+    background: #1a1919;
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   /* ================= TEMA MISSION CONTROL — TOKEN PALET =================

@@ -215,7 +215,8 @@ test('cron-health klien: handler api_getCronHealth + wiring loadAdminData + HTML
   assert.ok(statsIdx > 0 && cronIdx > statsIdx && usersIdx > cronIdx, 'seksi cron harus setelah METRIC STATS dan sebelum tabel pengguna');
   assert.match(adminHtml, /id="adm-cron-health-badge"/);
   assert.match(adminHtml, /aria-labelledby="adm-cron-title"/);
-  assert.match(adminHtml, /data-i18n="adm\.cron_title">Kesehatan Cron<\/h3>/);
+  // Dua-nada Ramp (revisi PR #64): judul cron dipecah lead + rest.
+  assert.match(adminHtml, /data-i18n="adm\.cron_title_lead">Kesehatan<\/span> <span class="mk-tt-rest" data-i18n="adm\.cron_title_rest">Cron<\/span><\/h3>/);
   // account-cleanup TIDAK disentuh oleh PR ini.
   assert.doesNotMatch(cleanupTs, /get_cron_job_health|run_webauthn_purge_logged/);
 });

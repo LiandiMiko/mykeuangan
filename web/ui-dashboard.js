@@ -393,7 +393,7 @@
           <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
             <i class="ph ph-lightbulb text-lg" aria-hidden="true"></i>
           </span>
-          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight truncate" data-i18n="insight.title">Money Insights</h3>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight truncate"><span class="mk-tt-lead" data-i18n="insight.title_lead">Money</span> <span class="mk-tt-rest" data-i18n="insight.title_rest">Insights</span></h3>
           <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 truncate">${escapeHtmlJS(t('insight.source'))}</span>
         </div>
         <ul class="mt-3 space-y-2">
