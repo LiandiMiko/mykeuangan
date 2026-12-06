@@ -6,7 +6,7 @@
         <i class="ph ph-shield-check text-lg sm:text-2xl" aria-hidden="true"></i>
       </div>
       <div>
-        <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">Panel Administrator</h2>
+        <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight"><span class="mk-tt-lead" data-i18n="adm.panel_title_lead">Panel</span> <span class="mk-tt-rest" data-i18n="adm.panel_title_rest">Administrator</span></h2>
         <p class="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Kelola akun pengguna, status akses sistem, dan pantau aktivitas platform MyKeuGuech.</p>
       </div>
     </div>
@@ -21,7 +21,7 @@
   </div>
 
   <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 mk-card-surface p-4">
-    <h3 class="font-bold text-slate-900 dark:text-white">Tema aplikasi</h3>
+    <h3 class="font-bold text-slate-900 dark:text-white"><span class="mk-tt-lead" data-i18n="adm.theme_title_lead">Tema</span> <span class="mk-tt-rest" data-i18n="adm.theme_title_rest">aplikasi</span></h3>
     <p class="text-sm text-slate-600 dark:text-slate-400 mt-1">Sembunyikan tema untuk semua pengguna. Forest dan Pink selalu tersedia.</p>
     <p id="mkThemeCatalogStatus" class="text-sm mt-2" role="status"></p>
     <div id="mkThemeCatalogControls" class="hide flex flex-wrap gap-2 mt-2">
@@ -74,7 +74,7 @@
   <section class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden" aria-labelledby="adm-cron-title">
     <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
       <div class="min-w-0">
-        <h3 id="adm-cron-title" class="text-base font-bold text-slate-800 dark:text-white" data-i18n="adm.cron_title">Kesehatan Cron</h3>
+        <h3 id="adm-cron-title" class="text-base font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="adm.cron_title_lead">Kesehatan</span> <span class="mk-tt-rest" data-i18n="adm.cron_title_rest">Cron</span></h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="adm.cron_subtitle">Status 6 job terjadwal — terakhir jalan, peringatan bila macet atau tidak pernah jalan.</p>
       </div>
       <span id="adm-cron-health-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-xs font-bold tabular-nums shrink-0">0</span>
@@ -88,7 +88,7 @@
   <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
     <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
       <div>
-        <h3 class="text-base font-bold text-slate-800 dark:text-white">Daftar Akun Pengguna</h3>
+        <h3 class="text-base font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="adm.user_list_title_lead">Daftar</span> <span class="mk-tt-rest" data-i18n="adm.user_list_title_rest">Akun Pengguna</span></h3>
         <span class="text-xs text-slate-500 dark:text-slate-400">Menampilkan: <span id="adm-user-count" class="font-bold tabular-nums">0</span> pengguna</span>
       </div>
       <div class="flex flex-col sm:flex-row gap-2">
@@ -143,7 +143,7 @@
   <details class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
     <summary class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
       <div>
-        <h3 class="text-base font-bold text-slate-800 dark:text-white">Log Aktivitas Admin</h3>
+        <h3 class="text-base font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="adm.activity_title_lead">Log</span> <span class="mk-tt-rest" data-i18n="adm.activity_title_rest">Aktivitas Admin</span></h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Riwayat audit suspend, ubah role, reset password, putus Telegram &amp; hapus pengguna.</p>
       </div>
       <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
@@ -155,7 +155,7 @@
 
   <section class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4" aria-labelledby="adm-release-title">
     <div>
-      <h3 id="adm-release-title" class="text-base font-bold text-slate-800 dark:text-white">Riwayat Pembaruan</h3>
+      <h3 id="adm-release-title" class="text-base font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="adm.release_title_lead">Riwayat</span> <span class="mk-tt-rest" data-i18n="adm.release_title_rest">Pembaruan</span></h3>
       <p class="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">Catatan rilis lengkap kini dipusatkan di halaman Pembaruan agar dapat diakses seluruh pengguna.</p>
     </div>
     <button type="button" data-action="switchView" data-args='["updates"]' class="min-h-[44px] px-4 py-2 bg-brand/10 text-brand dark:text-brand-ink hover:bg-brand/20 rounded-2xl text-xs font-bold transition-colors flex items-center justify-center gap-2 shrink-0">

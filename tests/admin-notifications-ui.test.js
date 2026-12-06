@@ -166,7 +166,10 @@ test('notif RPC: api_getAdminData menyertakan notifikasi secara fail-soft — RP
 test('notif HTML: bagian Notifikasi setelah tabel pengguna, sebelum Log Aktivitas Admin; id + lencana + data-i18n', () => {
   const tableIdx = adminHtml.indexOf('TABLE DAFTAR PENGGUNA');
   const notifIdx = adminHtml.indexOf('NOTIFIKASI ADMIN');
-  const logIdx = adminHtml.indexOf('Log Aktivitas Admin');
+  // Dua-nada Ramp (revisi PR #64): teks "Log Aktivitas Admin" tidak
+  // lagi bersambung di markup (dua span lead/rest) — anchor posisi
+  // memakai kunci lead-nya.
+  const logIdx = adminHtml.indexOf('data-i18n="adm.activity_title_lead"');
   assert.ok(tableIdx > -1 && notifIdx > -1 && logIdx > -1, 'penanda posisi tidak ditemukan di admin.html');
   assert.ok(tableIdx < notifIdx, 'bagian Notifikasi harus setelah tabel Daftar Akun Pengguna');
   assert.ok(notifIdx < logIdx, 'bagian Notifikasi harus sebelum Log Aktivitas Admin');

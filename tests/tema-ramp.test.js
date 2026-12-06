@@ -13,6 +13,11 @@
    var); (7) LOCK struktural: lime bukan teks, tanpa bayangan, radius
    6/12, sidebar charcoal, hero outline lime 3px; (8) LOCK 360px
    (mobile-first); (9) wiring: admin catalog tidak berubah.
+   (10) dua-nada D-R1 di semua judul halaman (23 judul, lead+rest =
+   frasa penuh ID+EN, penjaga anti-judul-tertinggal); (11) CSS
+   dua-nada + kontras AA kedua nada di semua latar; (12) helper
+   setTwoToneHeading + judul dinamis (form, tren, dashboard
+   personal, insight, alokasi).
    Semua fixture ada di dalam repo (baca source); tidak ada file di luar
    repo. Tes lolos di TZ=Asia/Jakarta dan TZ=UTC (tidak ada logika
    tanggal host). */
@@ -491,4 +496,228 @@ test('tema-ramp (9): wiring — katalog tema admin tidak berubah', () => {
   // Blue + Pixel.
   assert.match(uiShellJs, /const OPTIONAL_THEMES = \{ 'theme-blue': 'Blue', 'theme-pixel': 'Pixel' \};/);
   assert.doesNotMatch(uiShellJs, /'theme-ramp': 'Ramp'/);
+});
+
+/* ============================================================
+   DUA-NADA D-R1 (revisi PR #64) — judul dua-nada di SEMUA halaman
+   ============================================================ */
+
+/* Kamus i18n (pola yang sama dengan tests/wave6c-*.test.js): muat
+   I18N.id/en lewat vm supaya lead+rest bisa dibandingkan dengan
+   kunci penuh di kedua bahasa. */
+function loadI18nDictionary() {
+  const html = fs.readFileSync('src/i18n.html', 'utf8');
+  const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
+  assert.ok(scriptMatch, 'expected <script> block in src/i18n.html');
+  const sandbox = {
+    localStorage: { getItem: () => 'id', setItem: () => {} },
+    document: { addEventListener: () => {}, querySelectorAll: () => [] },
+    window: {}
+  };
+  return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
+}
+const i18nDict = loadI18nDictionary();
+
+/* 23 judul yang dipecah dua-nada di markup: [file, kunci dasar,
+   fallback lead ID, fallback rest ID]. Fallback mengikuti kamus
+   (teks sebelum i18n jalan); '&' ditulis '&amp;' di HTML. */
+const TWO_TONE_HEADINGS = [
+  ['src/dashboard.html', 'dash.trend_title', 'Tren', '6 Siklus'],
+  ['src/dashboard.html', 'start.title', 'Mulai', 'di sini'],
+  ['src/dashboard.html', 'dash.recent_title', 'Transaksi', 'Terakhir'],
+  ['src/dashboard.html', 'dash.utang_piutang', 'Utang', '& Piutang'],
+  ['src/histori.html', 'histori.title', 'Histori', 'Transaksi Siklus'],
+  ['src/aset.html', 'aset.title', 'Aset', '& Investasi'],
+  ['src/ai.html', 'ai.page_title', 'Analisis', 'Arus Keuangan AI'],
+  ['src/ai.html', 'ai.title', 'Analisis', 'Arus Keuangan AI (Gemini 4)'],
+  ['src/ai.html', 'ai.chat_title', 'Tanya', '& Simulasi Keuangan AI'],
+  ['src/budgeting.html', 'budget.analysis_title', 'Analisis', 'keuangan'],
+  ['src/budgeting.html', 'goal.title', 'Target', 'Keuangan'],
+  ['src/budgeting.html', 'rec.title', 'Tagihan', '& Transaksi Rutin'],
+  ['src/budgeting.html', 'budget.btn_save', 'Simpan', 'Budget'],
+  ['src/form.html', 'form.title', 'Catat', 'Transaksi'],
+  ['src/laporan.html', 'lap.title', 'Semua', 'Transaksi & Laporan'],
+  ['src/utang.html', 'utang.title', 'Detail', 'Utang & Piutang'],
+  ['src/updates.html', 'updates.title', 'Riwayat', 'Pembaruan'],
+  ['src/admin.html', 'adm.panel_title', 'Panel', 'Administrator'],
+  ['src/admin.html', 'adm.cron_title', 'Kesehatan', 'Cron'],
+  ['src/admin.html', 'adm.theme_title', 'Tema', 'aplikasi'],
+  ['src/admin.html', 'adm.user_list_title', 'Daftar', 'Akun Pengguna'],
+  ['src/admin.html', 'adm.activity_title', 'Log', 'Aktivitas Admin'],
+  ['src/admin.html', 'adm.release_title', 'Riwayat', 'Pembaruan']
+];
+/* Frasa penuh kunci admin baru (tidak ada kunci penuh di kamus). */
+const ADMIN_FULL = {
+  adm_panel_title: 'Panel Administrator',
+  adm_theme_title: 'Tema aplikasi',
+  adm_user_list_title: 'Daftar Akun Pengguna',
+  adm_activity_title: 'Log Aktivitas Admin',
+  adm_release_title: 'Riwayat Pembaruan'
+};
+
+test('tema-ramp (10): dua-nada di semua judul halaman — 23 judul dipecah lead/rest, lead+rest = frasa penuh ID+EN', () => {
+  assert.equal(TWO_TONE_HEADINGS.length, 23, 'daftar judul dua-nada harus 23');
+  for (const [file, base, leadId, restId] of TWO_TONE_HEADINGS) {
+    const html = fs.readFileSync(file, 'utf8');
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Dua span berurutan, lead dulu, satu spasi di antaranya (screen
+    // reader membaca judul sebagai satu frasa).
+    assert.match(html, new RegExp(
+      `data-i18n="${base.replace(/\./g, '\\.')}_lead">${esc(leadId)}</span> <span class="mk-tt-rest" data-i18n="${base.replace(/\./g, '\\.')}_rest">${esc(restId)}</span>`
+    ), `${file}: ${base} harus punya span lead/rest`);
+    // lead+rest menyusun kembali frasa penuh di kedua bahasa.
+    const fullId = i18nDict.id[`${base}_lead`] + ' ' + i18nDict.id[`${base}_rest`];
+    const fullEn = i18nDict.en[`${base}_lead`] + ' ' + i18nDict.en[`${base}_rest`];
+    const expectedFull = i18nDict.id[base] ?? ADMIN_FULL[base.replace(/\./g, '_')];
+    assert.ok(expectedFull, `${base}: frasa penuh tidak ditemukan`);
+    assert.equal(fullId, expectedFull, `${base}: lead+rest ID harus = frasa penuh`);
+    // EN: frasa penuh di kamus (kecuali kunci admin baru — bandingkan
+    // dengan lead+rest EN yang ditulis eksplisit di bawah).
+    if (i18nDict.en[base] !== undefined) {
+      assert.equal(fullEn, i18nDict.en[base], `${base}: lead+rest EN harus = frasa penuh`);
+    }
+    // Fallback markup = nilai kamus ID (bukan teks basi).
+    assert.equal(leadId, i18nDict.id[`${base}_lead`], `${base}: fallback lead harus = kamus ID`);
+    assert.equal(restId, i18nDict.id[`${base}_rest`], `${base}: fallback rest harus = kamus ID`);
+  }
+  // Judul satu kata tetap satu kunci penuh, tanpa span dua-nada.
+  for (const [file, key] of [
+    ['src/dashboard.html', 'dash.title'],
+    ['src/dashboard.html', 'dash.wallets'],
+    ['src/dashboard.html', 'dash.kalender'],
+    ['src/budgeting.html', 'budget.title'],
+    ['src/settings.html', 'settings.title'],
+    ['src/admin.html', 'adm.notif_title']
+  ]) {
+    const html = fs.readFileSync(file, 'utf8');
+    assert.match(html, new RegExp(`data-i18n="${key.replace(/\./g, '\\.')}">[^<]+</h[23]>`), `${file}: ${key} satu kata harus tetap satu kunci`);
+    assert.equal(i18nDict.id[key].trim().split(/\s+/).length, 1, `${key} ID harus satu kata`);
+    assert.equal(i18nDict.en[key].trim().split(/\s+/).length, 1, `${key} EN harus satu kata`);
+  }
+  // Penjaga: TIDAK BOLEH ada judul h2/h3 multi-kata lain yang belum
+  // dipecah. Pindai semua blok <h2>/<h3> di src/*.html; kunci
+  // data-i18n di dalamnya harus (a) *_lead/*_rest, (b) satu kata di
+  // kedua bahasa, atau (c) pengecualian warna fungsional utang.
+  const EXCLUDED = new Set(['utang.pinjol', 'utang.personal', 'utang.piutang']);
+  const srcFiles = fs.readdirSync('src').filter((n) => n.endsWith('.html'));
+  for (const name of srcFiles) {
+    const html = fs.readFileSync(`src/${name}`, 'utf8');
+    for (const block of html.matchAll(/<h[23][\s\S]*?<\/h[23]>/g)) {
+      for (const m of block[0].matchAll(/data-i18n="([^"]+)"/g)) {
+        const key = m[1];
+        if (key.endsWith('_lead') || key.endsWith('_rest')) continue;
+        if (EXCLUDED.has(key)) continue;
+        const idWords = (i18nDict.id[key] || '').trim().split(/\s+/).length;
+        const enWords = (i18nDict.en[key] || '').trim().split(/\s+/).length;
+        assert.ok(idWords === 1 && enWords === 1,
+          `src/${name}: judul "${key}" multi-kata (${idWords}/${enWords} kata) belum dipecah dua-nada`);
+      }
+    }
+  }
+});
+
+test('tema-ramp (11): CSS dua-nada — lead ink / rest muted di terang+gelap, kontras AA di semua latar', () => {
+  // Aturan hanya di blok Ramp (tema lain tidak berubah).
+  assert.match(rampBlock, /\.theme-ramp h1 \.mk-tt-lead,[\s\S]*?color: #0c0a08;/);
+  assert.match(rampBlock, /\.theme-ramp h1 \.mk-tt-rest,[\s\S]*?color: #6d6c6b;/);
+  assert.match(rampBlock, /\.dark\.theme-ramp h1 \.mk-tt-lead,[\s\S]*?color: #f4f2f0;/);
+  assert.match(rampBlock, /\.dark\.theme-ramp h1 \.mk-tt-rest,[\s\S]*?color: #a3a3a3;/);
+  for (const name of ['theme-pixel', 'theme-mission']) {
+    const block = name === 'theme-pixel'
+      ? stylesHtml.slice(stylesHtml.indexOf('TEMA PIXEL'), stylesHtml.indexOf('TEMA MISSION CONTROL'))
+      : stylesHtml.slice(stylesHtml.indexOf('TEMA MISSION CONTROL'));
+    assert.doesNotMatch(block, /mk-tt-lead|mk-tt-rest/, `${name} tidak boleh punya aturan dua-nada`);
+  }
+  // Kontras kedua nada di setiap latar tempat judul duduk.
+  const pairs = [
+    ['lead terang di atas putih', '#0c0a08', '#ffffff'],
+    ['rest terang di atas putih', '#6d6c6b', '#ffffff'],
+    ['rest terang di atas stone', '#6d6c6b', '#f4f2f0'],
+    ['lead terang di atas stone', '#0c0a08', '#f4f2f0'],
+    ['lead gelap di atas charcoal', '#f4f2f0', '#1a1919'],
+    ['rest gelap di atas charcoal', '#a3a3a3', '#1a1919'],
+    ['rest gelap di atas kartu gelap', '#a3a3a3', '#262421'],
+    ['rest gelap di atas elevated gelap', '#a3a3a3', '#2e2c2a'],
+    ['lead gelap di atas kartu gelap', '#f4f2f0', '#262421']
+  ];
+  for (const [label, fg, bg] of pairs) {
+    const ratio = contrast(fg, bg);
+    assert.ok(ratio >= 4.5, `${label}: ${ratio.toFixed(2)}:1 < 4,5:1`);
+  }
+  // Angka pasti (menangkap perubahan token yang tidak disengaja).
+  assert.ok(Math.abs(contrast('#6d6c6b', '#ffffff') - 5.24) < 0.05, 'muted di atas putih harus ~5,24:1');
+  assert.ok(Math.abs(contrast('#6d6c6b', '#f4f2f0') - 4.69) < 0.05, 'muted di atas stone harus ~4,69:1');
+});
+
+test('tema-ramp (12): helper setTwoToneHeading + judul dinamis (form, tren, dashboard personal, insight, alokasi)', () => {
+  // Helper didefinisikan di src/i18n.html, sesudah t().
+  const i18nHtml = fs.readFileSync('src/i18n.html', 'utf8');
+  assert.match(i18nHtml, /function setTwoToneHeading\(el, lead, rest\)/);
+  assert.ok(i18nHtml.indexOf('function setTwoToneHeading') > i18nHtml.indexOf('function t(key)'),
+    'helper harus didefinisikan sesudah t()');
+  // Eksekusi helper dengan DOM palsu: dua span + satu spasi; rest
+  // kosong = satu span; el null = tidak throw.
+  const scriptMatch = i18nHtml.match(/<script>([\s\S]*?)<\/script>/);
+  function fakeEl() {
+    const children = [];
+    return {
+      children,
+      textContent: '',
+      appendChild(c) { children.push(c); return c; },
+      set text(v) { this.textContent = v; },
+      get text() { return this.textContent; }
+    };
+  }
+  const sandbox = {
+    localStorage: { getItem: () => 'id', setItem: () => {} },
+    document: {
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+      createElement: (tag) => ({ tagName: tag.toUpperCase(), className: '', textContent: '', children: [], appendChild(c) { this.children.push(c); return c; } }),
+      createTextNode: (text) => ({ nodeType: 3, textContent: text })
+    },
+    window: {}
+  };
+  vm.runInNewContext(`${scriptMatch[1]}\nthis.__setTwoToneHeading = setTwoToneHeading;`, sandbox);
+  const helper = sandbox.__setTwoToneHeading;
+  assert.equal(typeof helper, 'function', 'setTwoToneHeading harus tersedia global');
+  const el = fakeEl();
+  el.textContent = 'teks lama yang harus dibersihkan';
+  helper(el, 'Histori', 'Transaksi Siklus');
+  assert.equal(el.children.length, 3, 'harus ada lead + spasi + rest');
+  assert.equal(el.children[0].className, 'mk-tt-lead');
+  assert.equal(el.children[0].textContent, 'Histori');
+  assert.equal(el.children[1].textContent, ' ', 'spasi di antara span (screen reader satu frasa)');
+  assert.equal(el.children[2].className, 'mk-tt-rest');
+  assert.equal(el.children[2].textContent, 'Transaksi Siklus');
+  const el2 = fakeEl();
+  helper(el2, 'Ringkasan', '');
+  assert.equal(el2.children.length, 1, 'rest kosong = satu span saja');
+  assert.doesNotThrow(() => helper(null, 'x', 'y'), 'el null tidak boleh throw');
+  // Situs pemanggil: form (3), AI (1), tren (3), dashboard personal (1).
+  const uiForm = fs.readFileSync('web/ui-form.js', 'utf8');
+  assert.equal((uiForm.match(/setTwoToneHeading\(document\.getElementById\('formTitle'\)/g) || []).length, 3,
+    'ui-form.js harus memanggil helper 3x (tambah x2, edit x1)');
+  assert.match(uiForm, /setTwoToneHeading\(document\.getElementById\('formTitle'\), t\('form\.title_add'\), t\(tipeKey\)\)/);
+  assert.match(uiForm, /setTwoToneHeading\(document\.getElementById\('formTitle'\), t\('form\.title_edit_lead'\), t\('form\.title_edit_rest'\)\)/);
+  assert.doesNotMatch(uiForm, /formTitle'\)\.innerText = t\('form\.title/);
+  const uiFeatAi = fs.readFileSync('web/ui-feat-ai.js', 'utf8');
+  assert.match(uiFeatAi, /setTwoToneHeading\(titleEl, t\('form\.title_add'\), t\(tipeKey\)\)/);
+  const charts = fs.readFileSync('web/ui-feat-charts.js', 'utf8');
+  assert.match(charts, /setTwoToneHeading\(el, t\('dash\.trend_title_lead'\), t\('dash\.trend_title_rest'\)\)/);
+  assert.match(charts, /setTwoToneHeading\(el, isEn \? 'All Cycles' : 'Tren', isEn \? 'Trend' : 'Semua Siklus'\)/);
+  assert.match(charts, /setTwoToneHeading\(el, isEn \? `\$\{n\}-Cycle` : 'Tren', isEn \? 'Trend' : `\$\{n\} Siklus`\)/);
+  assert.doesNotMatch(charts, /el\.textContent = t\('dash\.trend_title'\)/);
+  const uiState = fs.readFileSync('web/ui-state.js', 'utf8');
+  assert.match(uiState, /setTwoToneHeading\(dEl, base, root\.sessionUser\)/);
+  // Judul render-JS: insight + alokasi memakai span lead/rest.
+  const uiDashboard = fs.readFileSync('web/ui-dashboard.js', 'utf8');
+  assert.match(uiDashboard, /data-i18n="insight\.title_lead">Money<\/span> <span class="mk-tt-rest" data-i18n="insight\.title_rest">Insights<\/span>/);
+  const analytics = fs.readFileSync('web/ui-feat-analytics.js', 'utf8');
+  assert.match(analytics, /t\('aset\.allocation_title_lead'\)/);
+  assert.match(analytics, /t\('aset\.allocation_title_rest'\)/);
+  assert.match(analytics, /<span class="mk-tt-lead">\$\{escapeHtmlJS\(titleLead\)\}<\/span> <span class="mk-tt-rest">\$\{escapeHtmlJS\(titleRest\)\}<\/span>/);
+  // Kunci edit form ada di kedua bahasa dan menyusun frasa penuh.
+  assert.equal(i18nDict.id['form.title_edit_lead'] + ' ' + i18nDict.id['form.title_edit_rest'], 'Edit Transaksi');
+  assert.equal(i18nDict.en['form.title_edit_lead'] + ' ' + i18nDict.en['form.title_edit_rest'], 'Edit Transaction');
 });

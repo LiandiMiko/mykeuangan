@@ -446,9 +446,12 @@
     gelap 5,51:1 (muted #a3a3a3 di atas elevated #2e2c2a) — 0 gagal.
     PENYIMPANGAN DARI DESIGN.md (dicatat di PR):
     D-R1 §Typography — headline dua-nada (klausa ink + lanjutan
-       muted) TIDAK diterapkan pada judul halaman: butuh markup
-       terpisah per frasa i18n. Diterapkan pada hero (label muted /
-       angka ink) dan pasangan stat.
+       muted) diterapkan pada SEMUA judul halaman h1/h2/h3 lewat
+       dua span .mk-tt-lead/.mk-tt-rest + kunci i18n *_lead/*_rest
+       (52 kunci baru, ID+EN) dan helper setTwoToneHeading() untuk
+       judul dinamis (formTitle, dashTrendTitle per rentang, dashTitle
+       personal: subjudul ink + nama muted). Satu kata tidak dipecah;
+       h3 utang dikecualikan (warnanya fungsional, seperti D-R6).
     D-R2 — Ramp tidak punya sistem gelap resmi; varian gelap di sini
        adalah inversi setia-token (kanvas charcoal #1a1919, kartu
        #262421, teks #f4f2f0, muted #a3a3a3, lime tetap primer).
@@ -553,6 +556,53 @@
   .theme-ramp #mobileBottomNav :is(.font-bold, .font-semibold, .font-extrabold, .font-black, .font-medium),
   .theme-ramp .swal2-popup :is(.font-bold, .font-semibold, .font-extrabold, .font-black, .font-medium) {
     font-weight: 400;
+  }
+
+  /* Dua-nada D-R1 (revisi PR #64): setiap judul halaman (h1/h2/h3)
+    dipecah jadi lead ink + lanjutan muted lewat dua span
+    .mk-tt-lead/.mk-tt-rest — kunci i18n *_lead/*_rest di kamus
+    (per bahasa, jadi urutan kata EN yang berbeda tetap benar) dan
+    helper setTwoToneHeading() untuk judul dinamis (form, tren,
+    dashboard personal). Span inline: screen reader tetap membaca
+    judul sebagai satu frasa. Di luar tema Ramp kedua span tidak
+    punya warna sendiri (inherit) — tema lain tidak berubah.
+    Kontras terverifikasi (tests/tema-ramp.test.js): muted terang
+    5,24:1 di atas putih, 4,69:1 di atas stone; muted gelap 6,95:1
+    di atas charcoal, 6,14:1 di atas kartu gelap — semua lolos AA.
+    TIDAK diterapkan pada: judul satu kata (tidak bisa dipecah —
+    Ringkasan, Budgeting, Pengaturan, Dompet, Kalender, Notifikasi),
+    h3 utang (warna rose/amber/emerald = arti jenis utang, prinsip
+    yang sama dengan D-R6), entri riwayat versi, banner dinamis,
+    h1 sr-only, dan h4. */
+
+  .theme-ramp h1 .mk-tt-lead,
+  .theme-ramp h2 .mk-tt-lead,
+  .theme-ramp h3 .mk-tt-lead {
+    color: #0c0a08;
+  }
+
+  .theme-ramp h1 .mk-tt-rest,
+  .theme-ramp h2 .mk-tt-rest,
+  .theme-ramp h3 .mk-tt-rest {
+    color: #6d6c6b;
+  }
+
+  .dark.theme-ramp h1 .mk-tt-lead,
+  .dark .theme-ramp h1 .mk-tt-lead,
+  .dark.theme-ramp h2 .mk-tt-lead,
+  .dark .theme-ramp h2 .mk-tt-lead,
+  .dark.theme-ramp h3 .mk-tt-lead,
+  .dark .theme-ramp h3 .mk-tt-lead {
+    color: #f4f2f0;
+  }
+
+  .dark.theme-ramp h1 .mk-tt-rest,
+  .dark .theme-ramp h1 .mk-tt-rest,
+  .dark.theme-ramp h2 .mk-tt-rest,
+  .dark .theme-ramp h2 .mk-tt-rest,
+  .dark.theme-ramp h3 .mk-tt-rest,
+  .dark .theme-ramp h3 .mk-tt-rest {
+    color: #a3a3a3;
   }
 
   /* Fokus: outline ink 3px di terang (lime tidak terbaca di atas

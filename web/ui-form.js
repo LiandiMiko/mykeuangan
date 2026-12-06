@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
 /* ============================================================
    TRANSACTION FORM & CATEGORY MANAGEMENT
    ============================================================ */
@@ -90,7 +90,7 @@
     const prevCat = (document.getElementById('tr_kategori') || {}).value || '';
     document.getElementById('tr_tipe').value = next;
     const tipeKey = next === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
-    document.getElementById('formTitle').innerText = t('form.title_add') + ' ' + t(tipeKey);
+    setTwoToneHeading(document.getElementById('formTitle'), t('form.title_add'), t(tipeKey));
     const btnClass = 'w-full min-h-[52px] text-white font-bold py-3.5 rounded-2xl shadow-xl transition-[background-color,opacity,transform] flex items-center justify-center gap-2 ' +
       (next === 'Pemasukan' ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-rose-600 hover:bg-rose-700');
     document.getElementById('btnSubmitTrans').className = btnClass;
@@ -169,7 +169,7 @@
     if (noteEl) noteEl.style.height = '';
     document.getElementById('tr_row').value = '';
     const tipeKey = action === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
-    document.getElementById('formTitle').innerText = t('form.title_add') + ' ' + t(tipeKey);
+    setTwoToneHeading(document.getElementById('formTitle'), t('form.title_add'), t(tipeKey));
     document.getElementById('tr_action').value = 'Tambah';
 
     const tipe = (action === 'Pemasukan' || action === 'Pinjaman') ? 'Pemasukan' : 'Pengeluaran';
@@ -642,7 +642,7 @@
     openForm(tx.tipe);
     const splitCatBox = document.getElementById('splitCategoryBox');
     if (splitCatBox) splitCatBox.classList.add('hide');
-    document.getElementById('formTitle').innerText = t('form.title_edit');
+    setTwoToneHeading(document.getElementById('formTitle'), t('form.title_edit_lead'), t('form.title_edit_rest'));
     document.getElementById('tr_action').value = 'Edit';
     document.getElementById('tr_row').value = tx.id;
     selectCategorySafely(document.getElementById('tr_kategori'), tx.kategori);

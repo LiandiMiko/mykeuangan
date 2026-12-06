@@ -201,13 +201,15 @@
       </div>`).join('');
 
     const titleText = typeof t === 'function' ? t('aset.allocation_title') : 'Alokasi & Diversifikasi Portofolio';
+    const titleLead = typeof t === 'function' ? t('aset.allocation_title_lead') : 'Alokasi';
+    const titleRest = typeof t === 'function' ? t('aset.allocation_title_rest') : '& Diversifikasi Portofolio';
     renderHtml(panel, `
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h3 class="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
               <i class="ph ph-chart-pie-slice text-brand dark:text-brand-ink" aria-hidden="true"></i>
-              <span>${escapeHtmlJS(titleText)}</span>
+              <span class="mk-tt-lead">${escapeHtmlJS(titleLead)}</span> <span class="mk-tt-rest">${escapeHtmlJS(titleRest)}</span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Total portofolio bruto: <strong class="tabular-nums text-slate-700 dark:text-slate-200">${formatRupiah(alloc.total).replace(',00', '')}</strong></p>
           </div>
