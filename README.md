@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.53** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.54** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.53-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.54-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -785,11 +785,11 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.53-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.53-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.53-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.54-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.54-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.54-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.53 memeriksa aset signed APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web. Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.54 memeriksa aset signed APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web. Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -825,6 +825,14 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 6 Desember 2026: Update v3.20.54 (Tema Ramp — Putih + Lime)
+
+- **Tema baru Ramp — putih + stone, aksen lime (PR #64)**: tema ke-5 di pemilih tema (`src/styles.html`, `web/ui-shell.js`): halaman putih, kartu stone `#f4f2f0` radius 12px tanpa bayangan, sidebar gelap charcoal dengan garis lime 3px di menu aktif, tombol utama lime `#e4f222` dengan teks hitam, tombol kedua charcoal. Lime tidak pernah dipakai sebagai warna teks. Font Inter (gratis) menggantikan Lausanne milik Ramp yang komersial; atribusi getdesign.md / awesome-design-md (VoltAgent) ada di komentar CSS. Ramp bukan pembuat tema ini.
+- **Judul dua-nada di semua halaman (PR #64)**: 23 judul markup + 2 render-JS + 3 dinamis dipecah jadi klausa awal hitam pekat + lanjutan abu-abu muted lewat kunci i18n `*_lead` / `*_rest` eksplisit per bahasa (52 kunci baru, kamus 713 → 765 per bahasa, paritas terjaga) + helper `setTwoToneHeading()` — bukan pemotong kata otomatis. Judul satu kata tetap hitam penuh; judul utang sengaja tidak dua-nada karena warnanya menandai jenis utang.
+- **Kontras + 2 bug yang diperbaiki saat pratinjau**: semua pasangan warna lolos WCAG AA (terburuk 4,64:1 terang / 5,51:1 gelap; muted terang 5,24:1 di atas putih, 4,69:1 di atas stone). Dua teks yang sempat nyaris tak terbaca sudah diperbaiki dengan tes regresi: tombol rentang grafik "6B" di mode gelap (1,11:1) dan lencana DEMO / skor AI / ubin ikon di atas lime (1,23:1).
+- **Tes**: suite penuh **1018/1018 lolos di WIB dan UTC** (1015 awal + 3 tes Ramp baru); `npm run check:syntax` lolos; `npm run build` sukses (`dist/version.json` v3.20.54 / versionCode 3020054, min v3.19.1).
+- **Catatan versi**: bump ini hanya mengubah label versi web (dan kartu rilis). **APK publik masih v3.20.53 tanpa tema Ramp** — publikasi APK tetap butuh workflow Android manual (`publish_release` + `device_qa_confirmed`). Mode gelap Ramp adalah inversi buatan, bukan sistem resmi Ramp. Belum diverifikasi di HP fisik (pratinjau headless 360px saja).
 
 ### 5 Desember 2026: Kandidat v3.20.53 (Stabilisasi Data Keuangan)
 
