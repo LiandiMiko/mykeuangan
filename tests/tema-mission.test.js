@@ -156,16 +156,22 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-test('Mission hidup lagi (audit 7 Des 2026): ada di kedua pemilih dan setTheme mengaktifkannya', () => {
-  // Dulu Mission "retired": CSS + font terkirim tapi tidak bisa
-  // dipilih dan preferensi lama dikoersi ke Forest. Audit 7 Des 2026
-  // menghidupkannya kembali bersama Indigo.
-  assert.match(indexHtml, /data-theme-btn="theme-mission"/);
-  assert.match(fs.readFileSync('src/settings.html', 'utf8'), /data-theme-btn="theme-mission"/);
-  const { sandbox, classSet, store } = makeThemeSandbox();
-  sandbox.setTheme('theme-mission');
-  assert.equal(classSet.has('theme-mission'), true);
-  assert.equal(store.get('theme'), 'theme-mission');
+test('retired Indigo + Mission absent from both theme pickers and fall back to Forest', () => {
+  // Indigo + Mission Control SENGAJA dihapus Liandi dari pemilih tema
+  // (keputusan produk). Audit 7 Des 2026 keliru membacanya sebagai bug
+  // dan menghidupkannya lagi di v3.20.60; Liandi mengoreksi malam itu
+  // juga. Guard ini memastikan keduanya tidak dihidupkan lagi: tidak
+  // ada tombolnya, dan preferensi tersimpan keduanya (termasuk yang
+  // sempat dipilih di v3.20.60) dikoersi kembali ke Forest ('').
+  for (const retired of ['theme-indigo', 'theme-mission']) {
+    assert.doesNotMatch(indexHtml, new RegExp(`data-theme-btn="${retired}"`), `${retired} tidak boleh ada di pemilih Index`);
+    assert.doesNotMatch(fs.readFileSync('src/settings.html', 'utf8'), new RegExp(`data-theme-btn="${retired}"`), `${retired} tidak boleh ada di pemilih Pengaturan`);
+    const { sandbox, classSet, store } = makeThemeSandbox();
+    classSet.add(retired);
+    sandbox.setTheme(retired);
+    assert.equal(classSet.has(retired), false, `${retired} tidak boleh aktif`);
+    assert.equal(store.get('theme'), '', `${retired} harus dikoersi ke Forest`);
+  }
 });
 
 test('tema-mission (3): 13 kunci i18n baru ada ID+EN dengan nilai ter-pin', () => {

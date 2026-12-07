@@ -1,7 +1,10 @@
 // Audit menyeluruh + rombak animasi 7 Des 2026.
 // Mengunci: helper motion murni, GSAP vendor lokal ter-pin, bot
 // Telegram hanya chat pribadi, cache AI tanpa payload plaintext,
-// deklarasi verify_jwt, tema Indigo/Mission hidup lagi, hash routing.
+// deklarasi verify_jwt, hash routing. (Koreksi 7 Des 2026 malam:
+// tema Indigo/Mission yang sempat dihidupkan audit ternyata memang
+// sengaja dihapus Liandi — guard-nya kini memastikan keduanya TIDAK
+// ada di pemilih; lihat docs/audit-2026-12-07.md.)
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -113,13 +116,14 @@ test('keamanan: verify_jwt terdeklarasi untuk ketujuh Edge Function', () => {
   }
 });
 
-test('tampilan: tema Indigo + Mission bisa dipilih lagi', () => {
+test('tampilan: tema Indigo + Mission TIDAK bisa dipilih (sengaja dihapus Liandi)', () => {
   const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
-  assert.match(shell, /DEFAULT_THEMES = \['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp'\]/);
+  assert.match(shell, /DEFAULT_THEMES = \['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'\]/);
   for (const file of ['src/settings.html', 'src/Index.html']) {
     const html = fs.readFileSync(file, 'utf8');
-    assert.match(html, /data-theme-btn="theme-indigo"/, `${file} tombol Indigo`);
-    assert.match(html, /data-theme-btn="theme-mission"/, `${file} tombol Mission`);
+    assert.doesNotMatch(html, /data-theme-btn="theme-indigo"/, `${file} tanpa tombol Indigo`);
+    assert.doesNotMatch(html, /data-theme-btn="theme-mission"/, `${file} tanpa tombol Mission`);
+    assert.equal((html.match(/<button[^>]*data-theme-btn/g) || []).length, 5, `${file} tepat 5 swatch tema`);
   }
 });
 
@@ -127,7 +131,7 @@ test('tampilan: hash routing + pita siklus + target sentuh form', () => {
   const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
   assert.match(shell, /history\.pushState\(\{ mkView: id \}/, 'view tercermin di URL');
   assert.match(shell, /addEventListener\('hashchange'/, 'tombol Back kembali ke view sebelumnya');
-  assert.match(shell, /mkMotion\.enterView\(target\)/, 'transisi masuk view via GSAP');
+  assert.match(shell, /mkMotion\.enterView\(target, dir\)/, 'transisi masuk view via GSAP searah navigasi');
   assert.doesNotMatch(shell, /behavior: reduceScrollMotion \? 'auto' : 'smooth'/, 'scroll ganti view tidak lagi smooth');
 
   const dash = fs.readFileSync('src/dashboard.html', 'utf8');
@@ -137,4 +141,44 @@ test('tampilan: hash routing + pita siklus + target sentuh form', () => {
 
   const form = fs.readFileSync('src/form.html', 'utf8');
   assert.doesNotMatch(form, /min-h-(8|9|10)\b/, 'target sentuh form minimal 44px (min-h-11)');
+});
+
+test('animasi diperbanyak: helper murni arah view + fraksi bar', () => {
+  const { __mkMotionPure } = loadMotion();
+  const order = ['dashboard', 'histori', 'budgeting'];
+  assert.equal(__mkMotionPure.viewDirection('dashboard', 'budgeting', order), 1, 'maju');
+  assert.equal(__mkMotionPure.viewDirection('budgeting', 'dashboard', order), -1, 'mundur');
+  assert.equal(__mkMotionPure.viewDirection('histori', 'histori', order), 0, 'sama');
+  assert.equal(__mkMotionPure.viewDirection(null, 'histori', order), 0, 'awal');
+  assert.equal(__mkMotionPure.viewDirection('dashboard', 'asing', order), 0, 'tidak dikenal');
+  assert.equal(__mkMotionPure.barFraction(0), 0);
+  assert.equal(__mkMotionPure.barFraction(50), 0.5);
+  assert.equal(__mkMotionPure.barFraction(150), 1, 'over-budget mentok penuh');
+  assert.equal(__mkMotionPure.barFraction(NaN), 0);
+  assert.equal(__mkMotionPure.barFraction(-20), 0);
+});
+
+test('animasi diperbanyak: hook terpasang + CSS reduced-motion aman', () => {
+  const dash = fs.readFileSync('web/ui-dashboard.js', 'utf8');
+  assert.match(dash, /_prevMoney/, 'count-up angka dashboard hanya saat berubah');
+  assert.match(dash, /mkMotion\.staggerIn\(listIn\)/, 'histori pemasukan stagger');
+  assert.match(dash, /mkMotion\.staggerIn\(listOut\)/, 'histori pengeluaran stagger');
+  assert.match(dash, /mkMotion\.fillBars/, 'bar target/strip terisi beranimasi');
+  assert.match(dash, /mk-fill-bar/, 'bar memakai scaleX, bukan width');
+  const budget = fs.readFileSync('web/ui-budget.js', 'utf8');
+  assert.match(budget, /mkMotion\.fillBars\(container\)/, 'bar budget terisi beranimasi');
+  const form = fs.readFileSync('web/ui-form.js', 'utf8');
+  assert.match(form, /mkMotion\.highlight\(first\)/, 'item baru tersimpan disorot');
+  assert.match(form, /mkMotion\.exitItem\(row\)/, 'item dihapus mengecil+memudar');
+  assert.match(form, /mk-swal-success/, 'sukses simpan beranimasi centang');
+  const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
+  assert.match(shell, /viewDirection\(lastViewId, id, VIEW_ORDER\)/, 'arah transisi antar-view');
+  assert.match(shell, /mk-theme-anim/, 'transisi warna ganti tema');
+  const styles = fs.readFileSync('src/styles.html', 'utf8');
+  for (const marker of ['mk-shimmer', 'mk-float', 'mk-bar-fill', 'mk-popup-in', 'mk-toast-in', 'mk-just-saved', 'mk-nav-pop']) {
+    assert.ok(styles.includes(marker), `CSS animasi ${marker} ada`);
+  }
+  assert.match(styles, /prefers-reduced-motion: reduce[\s\S]*\.mk-fill-bar/, 'reduced-motion mematikan animasi baru');
+  const motion = fs.readFileSync('web/ui-motion.js', 'utf8');
+  assert.doesNotMatch(motion, /ease: '[^']*(bounce|elastic)/i, 'tanpa easing bounce/elastic untuk uang');
 });

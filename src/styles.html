@@ -5879,4 +5879,115 @@
   @media (prefers-reduced-motion: reduce) {
     .mk-cycle-fill { transition: none; }
   }
+
+  /* ===== Animasi diperbanyak (permintaan Liandi 7 Des 2026 malam:
+     "animasinya kurang banyak") — tetap transform/opacity, cepat,
+     bisa diinterupsi, mati total di prefers-reduced-motion. ===== */
+
+  /* Umpan balik tekan tombol/kartu/tab. */
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled), [role="button"], .mobile-nav-tab, .nav-btn {
+      transition-property: transform, background-color, color, border-color, opacity;
+      transition-duration: 140ms;
+      transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button:not(:disabled):active, [role="button"]:active,
+    .mobile-nav-tab:active, .nav-btn:active { transform: scale(0.96); }
+    #mobileFabBtn:active { transform: scale(0.92) rotate(8deg); }
+    .mk-card-surface { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms; }
+    @media (hover: hover) {
+      .mk-card-surface:hover { transform: translateY(-2px); }
+    }
+
+    /* Ikon tab aktif memantul halus + pil indikator membesar. */
+    .mobile-nav-icon { transition: transform 220ms cubic-bezier(0.34, 1.4, 0.64, 1), background-color 220ms; }
+    .mobile-nav-active .mobile-nav-icon { transform: scale(1.08); animation: mk-nav-pop 320ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+    .mobile-nav-active i { animation: mk-nav-pop 320ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+    @keyframes mk-nav-pop {
+      0% { transform: scale(0.8) translateY(2px); }
+      60% { transform: scale(1.14) translateY(-1px); }
+      100% { transform: scale(1.08) translateY(0); }
+    }
+    #sidebar .active-nav > i { animation: mk-nav-pop 320ms cubic-bezier(0.34, 1.4, 0.64, 1); }
+
+    /* Skeleton shimmer: kilau berjalan di atas blok loading. */
+    #appLoader .animate-pulse > * { position: relative; overflow: hidden; }
+    #appLoader .animate-pulse > *::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,0.45) 50%, transparent 80%);
+      transform: translateX(-100%);
+      animation: mk-shimmer 1.3s ease-in-out infinite;
+    }
+    .dark #appLoader .animate-pulse > *::after {
+      background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,0.10) 50%, transparent 80%);
+    }
+    @keyframes mk-shimmer { to { transform: translateX(100%); } }
+
+    /* Empty state: ikon melayang halus. */
+    .mk-empty-icon { animation: mk-float 2.6s ease-in-out infinite; }
+    @keyframes mk-float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+
+    /* Kilau halus berjalan di pita siklus gajian. */
+    .mk-cycle-track { position: relative; }
+    .mk-cycle-fill { position: relative; overflow: hidden; }
+    .mk-cycle-fill::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.55) 50%, transparent 70%);
+      transform: translateX(-100%);
+      animation: mk-shimmer 2.8s ease-in-out 0.7s infinite;
+    }
+
+    /* Bar budget/target terisi (scaleX; GSAP menggerakkan bila ada,
+       keyframe ini cadangan tanpa GSAP). */
+    .mk-fill-bar {
+      transform-origin: left center;
+      transform: scaleX(var(--mk-fill, 0));
+      animation: mk-bar-fill 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes mk-bar-fill { from { transform: scaleX(0); } }
+
+    /* Modal/sheet SweetAlert masuk springy + toast meluncur. */
+    .swal2-popup { animation: mk-popup-in 300ms cubic-bezier(0.34, 1.35, 0.64, 1) both; }
+    @keyframes mk-popup-in {
+      from { opacity: 0; transform: translateY(18px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .swal2-toast { animation: mk-toast-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+    @keyframes mk-toast-in {
+      from { opacity: 0; transform: translateY(-14px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .swal2-timer-progress-bar { background: var(--color-brand, #176B4D) !important; }
+    .mk-swal-success .swal2-success { animation: mk-nav-pop 420ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+
+    /* Item baru tersimpan: cincin sorot memudar. */
+    .mk-just-saved { animation: mk-just-saved 1.4s ease-out both; border-radius: 16px; }
+    @keyframes mk-just-saved {
+      0% { box-shadow: 0 0 0 0 rgba(23, 107, 77, 0.45); }
+      100% { box-shadow: 0 0 0 14px rgba(23, 107, 77, 0); }
+    }
+
+    /* Ganti tema: warna bertransisi mulus sesaat (kelas dipasang
+       setTheme hanya saat pengguna benar-benar mengganti tema). */
+    html.mk-theme-anim body, html.mk-theme-anim .mk-card-surface,
+    html.mk-theme-anim #sidebar, html.mk-theme-anim #mobileBottomNav,
+    html.mk-theme-anim .brand-gradient, html.mk-theme-anim button {
+      transition: background-color 380ms ease, color 380ms ease, border-color 380ms ease !important;
+    }
+
+    /* Titik PIN / input PIN SweetAlert berdenyut saat diisi. */
+    .swal2-input[type="password"], .swal2-input[inputmode="numeric"] {
+      transition: transform 140ms ease, border-color 140ms ease;
+    }
+    .swal2-input[type="password"]:focus, .swal2-input[inputmode="numeric"]:focus {
+      transform: scale(1.02);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mk-cycle-fill::after, .mk-empty-icon, .mk-fill-bar,
+    .swal2-popup, .swal2-toast, .mk-just-saved { animation: none !important; }
+  }
 </style>

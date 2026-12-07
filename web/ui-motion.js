@@ -19,7 +19,7 @@
 (function (root) {
   'use strict';
 
-  var DUR = { fast: 0.14, base: 0.22, view: 0.32, count: 0.7 };
+  var DUR = { fast: 0.14, base: 0.22, view: 0.38, count: 0.8 };
   var EASE_OUT = 'power3.out';
   var EASE_IN_OUT = 'power2.inOut';
 
@@ -78,22 +78,43 @@
     return true;
   }
 
+  // Arah transisi antar-view: 1 = maju (view tujuan sesudah view asal
+  // di urutan nav), -1 = mundur, 0 = sama/tidak dikenal.
+  function viewDirection(fromId, toId, order) {
+    var list = Array.isArray(order) ? order : [];
+    var a = list.indexOf(fromId);
+    var b = list.indexOf(toId);
+    if (a === -1 || b === -1 || a === b) return 0;
+    return b > a ? 1 : -1;
+  }
+
+  // Fraksi isi bar (budget/target) dari persen, aman dari NaN/>100.
+  function barFraction(pct) {
+    var v = Number(pct);
+    if (!isFinite(v)) return 0;
+    return clamp01(v / 100);
+  }
+
   // ---- Animasi ----
 
   // Masuk view: anak langsung view (zona/kartu) naik halus berurutan,
   // maks 8 elemen pertama. Menggantikan kesan "lompat" toggle .hide
   // tanpa menumpuk animasi CSS mk-theme-enter pada elemen yang sama
   // (CSS itu menganimasikan section-nya, GSAP anak-anaknya).
-  function enterView(section) {
+  function enterView(section, direction) {
     if (!section || !gsapReady()) return false;
-    var items = Array.prototype.slice.call(section.children || [], 0, 8)
+    var dir = direction === 1 || direction === -1 ? direction : 0;
+    var items = Array.prototype.slice.call(section.children || [], 0, 12)
       .filter(function (el) { return el && el.nodeType === 1 && !el.classList.contains('hide'); });
     if (!items.length) return false;
+    // Lebih terasa (permintaan Liandi 7 Des 2026 malam: "animasinya
+    // kurang banyak"): geser searah navigasi + naik + skala halus,
+    // stagger lebih kaya — tetap < 0,6 dtk total, bisa diinterupsi.
     root.gsap.fromTo(items,
-      { y: 10, autoAlpha: 0 },
+      { x: dir * 18, y: 14, scale: 0.985, autoAlpha: 0 },
       {
-        y: 0, autoAlpha: 1, duration: DUR.view, ease: EASE_OUT,
-        stagger: 0.035, overwrite: 'auto', clearProps: 'transform,opacity,visibility'
+        x: 0, y: 0, scale: 1, autoAlpha: 1, duration: DUR.view, ease: EASE_OUT,
+        stagger: 0.045, overwrite: 'auto', clearProps: 'transform,opacity,visibility'
       });
     return true;
   }
@@ -102,13 +123,13 @@
   function staggerIn(container, selector) {
     if (!container || !gsapReady()) return false;
     var items = Array.prototype.slice.call(
-      container.querySelectorAll(selector || ':scope > *'), 0, 8);
+      container.querySelectorAll(selector || ':scope > *'), 0, 12);
     if (!items.length) return false;
     root.gsap.fromTo(items,
-      { y: 6, autoAlpha: 0 },
+      { x: 10, y: 8, scale: 0.98, autoAlpha: 0 },
       {
-        y: 0, autoAlpha: 1, duration: 0.28, ease: EASE_OUT,
-        stagger: 0.03, overwrite: 'auto', clearProps: 'transform,opacity,visibility'
+        x: 0, y: 0, scale: 1, autoAlpha: 1, duration: 0.32, ease: EASE_OUT,
+        stagger: 0.04, overwrite: 'auto', clearProps: 'transform,opacity,visibility'
       });
     return true;
   }
@@ -179,6 +200,50 @@
     return true;
   }
 
+  // Bar budget/target (.mk-fill-bar[data-fraction]) terisi dari nol
+  // via scaleX. Tanpa GSAP/reduced-motion: CSS --mk-fill sudah state
+  // akhir, jadi tidak ada yang perlu dilakukan.
+  function fillBars(container) {
+    if (!container || !gsapReady() || !container.querySelectorAll) return false;
+    var bars = Array.prototype.slice.call(container.querySelectorAll('.mk-fill-bar'), 0, 24);
+    if (!bars.length) return false;
+    bars.forEach(function (bar, i) {
+      var f = clamp01(parseFloat(bar.getAttribute('data-fraction')));
+      root.gsap.fromTo(bar,
+        { scaleX: 0 },
+        {
+          scaleX: f, duration: 0.65, delay: Math.min(i, 8) * 0.04,
+          ease: EASE_OUT, overwrite: 'auto', transformOrigin: 'left center'
+        });
+    });
+    return true;
+  }
+
+  // Sorot item yang baru tersimpan: pop + cincin memudar (CSS
+  // .mk-just-saved). Murni visual, tidak menyentuh state.
+  function highlight(el) {
+    if (!el || !el.classList) return false;
+    el.classList.add('mk-just-saved');
+    pop(el);
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () { el.classList.remove('mk-just-saved'); }, 1400);
+    }
+    return true;
+  }
+
+  // Item dihapus: mengecil + memudar, lalu done() dipanggil pemanggil
+  // untuk render ulang. Data sudah ditentukan pemanggil sebelum ini;
+  // animasi tidak menentukan state. Tanpa GSAP: done() langsung.
+  function exitItem(el, done) {
+    var finish = typeof done === 'function' ? done : function () {};
+    if (!el || !gsapReady()) { finish(); return false; }
+    root.gsap.to(el, {
+      scale: 0.96, x: -12, autoAlpha: 0, duration: 0.22, ease: 'power2.in',
+      overwrite: 'auto', onComplete: finish
+    });
+    return true;
+  }
+
   root.mkMotion = {
     reducedMotion: reducedMotion,
     enterView: enterView,
@@ -187,13 +252,18 @@
     cycleRibbon: cycleRibbon,
     pop: pop,
     fabSpin: fabSpin,
-    shake: shake
+    shake: shake,
+    fillBars: fillBars,
+    highlight: highlight,
+    exitItem: exitItem
   };
   // Helper murni diekspos untuk tes (pola __mkPro di modul lain).
   root.__mkMotionPure = {
     clamp01: clamp01,
     cycleProgress: cycleProgress,
     shouldCountMoney: shouldCountMoney,
+    viewDirection: viewDirection,
+    barFraction: barFraction,
     DUR: DUR
   };
 })(typeof window !== 'undefined' ? window : globalThis);
