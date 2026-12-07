@@ -59,7 +59,10 @@
           <div class="flex items-center gap-2 shrink-0 ml-2">
             ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
             <p class="${colClass} font-bold text-sm tabular-nums">${formatRupiah(tx.nominal).replace(',00', '')}</p>
-            <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+            <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+              <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${catHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-lg bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
+                <i class="ph ph-copy text-base" aria-hidden="true"></i>
+              </button>
               <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${catHtml}" title="Edit" class="w-11 h-11 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
                 <i class="ph ph-pencil text-base" aria-hidden="true"></i>
               </button>

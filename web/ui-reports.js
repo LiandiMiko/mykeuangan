@@ -58,6 +58,7 @@
         <td class="px-6 py-4">${escapeHtmlJS(r.keterangan || '-')}</td>
         <td class="px-6 py-4 text-right font-bold whitespace-nowrap tabular-nums ${textColor}">${isM ? '+' : '-'} ${formatRupiah(r.nominal)}</td>
         <td class="px-6 py-4 text-center">
+          <button type="button" ${mkActionAttrs('duplicateTransaction', [r.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 text-slate-600 dark:text-slate-300 hover:text-slate-800 dark:hover:text-white"><i class="ph ph-copy text-lg" aria-hidden="true"></i></button>
           <button type="button" ${mkActionAttrs('editTransaction', [r.id])} aria-label="${escapeHtmlJS(t('lap.edit'))}" class="w-11 h-11 text-blue-700 dark:text-blue-400 hover:text-blue-800"><i class="ph ph-pencil text-lg" aria-hidden="true"></i></button>
           <button type="button" ${mkActionAttrs('deleteTransaction', [r.id])} aria-label="${escapeHtmlJS(t('lap.delete'))}" class="w-11 h-11 text-rose-600 dark:text-rose-400 hover:text-rose-700"><i class="ph ph-trash text-lg" aria-hidden="true"></i></button>
         </td>
@@ -90,9 +91,10 @@
           </div>
           <div class="flex items-center justify-between gap-2 mt-2">
             <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS(r.keterangan || '-')}">${escapeHtmlJS(r.keterangan || '-')}</p>
-            <div class="flex items-center gap-1 shrink-0">
-              <button type="button" ${mkActionAttrs('editTransaction', [r.id])} aria-label="${escapeHtmlJS(t('lap.edit'))}" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-blue-400 flex items-center justify-center"><i class="ph ph-pencil text-base" aria-hidden="true"></i></button>
-              <button type="button" ${mkActionAttrs('deleteTransaction', [r.id])} aria-label="${escapeHtmlJS(t('lap.delete'))}" class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i class="ph ph-trash text-base" aria-hidden="true"></i></button>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" ${mkActionAttrs('duplicateTransaction', [r.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center"><i class="ph ph-copy text-base" aria-hidden="true"></i></button>
+              <button type="button" ${mkActionAttrs('editTransaction', [r.id])} aria-label="${escapeHtmlJS(t('lap.edit'))}" class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-blue-700 dark:text-blue-400 flex items-center justify-center"><i class="ph ph-pencil text-base" aria-hidden="true"></i></button>
+              <button type="button" ${mkActionAttrs('deleteTransaction', [r.id])} aria-label="${escapeHtmlJS(t('lap.delete'))}" class="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i class="ph ph-trash text-base" aria-hidden="true"></i></button>
             </div>
           </div>
         </div>

@@ -74,7 +74,10 @@
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
           ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
           <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${formatRupiah(tx.nominal).replace(',00', '')}</p>
-          <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+          <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+            <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${safeCatHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
+              <i class="ph ph-copy text-base" aria-hidden="true"></i>
+            </button>
             <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
               <i class="ph ph-pencil text-base" aria-hidden="true"></i>
             </button>

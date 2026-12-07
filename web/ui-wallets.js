@@ -241,7 +241,10 @@
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <span class="font-black text-slate-800 dark:text-slate-200 tabular-nums">${formatRupiah(x.nominal)}</span>
-          <button type="button" ${mkActionAttrs('deleteTransfer', [x.id])} aria-label="Hapus transfer" title="Hapus transfer" class="min-w-10 min-h-10 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors">
+          <button type="button" ${mkActionAttrs('duplicateTransfer', [x.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="min-w-11 min-h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60 transition-colors">
+            <i class="ph ph-copy text-sm" aria-hidden="true"></i>
+          </button>
+          <button type="button" ${mkActionAttrs('deleteTransfer', [x.id])} aria-label="Hapus transfer" title="Hapus transfer" class="min-w-11 min-h-11 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors">
             <i class="ph ph-trash text-sm" aria-hidden="true"></i>
           </button>
         </div>
@@ -623,7 +626,10 @@
     }
   }
 
-  async function openTransferModal(kind, presetToId, presetAmount) {
+  // preset (Gelombang 3, duplikat transfer): {fromWallet, toWallet,
+  // nominal, fee, keterangan, duplicateFromDate} — modal terisi salinan
+  // KEDUA sisi dengan tanggal hari ini; belum tersimpan sampai Simpan.
+  async function openTransferModal(kind, presetToId, presetAmount, preset) {
     const ws = DB.wallets || [];
     if (ws.length < 2) {
       Swal.fire({ icon: 'info', title: t('wallet.need_two'), text: t('wallet.need_two_text'), customClass: { popup: getSwalClass() } });
@@ -631,21 +637,27 @@
     }
     const isPayCredit = kind === 'pay_credit' && presetToId && ws.some((w) => w.id === presetToId);
     const primaryBank = (DB.primaryBankWalletId && ws.find((w) => w.id === DB.primaryBankWalletId && w.id !== presetToId)) || null;
-    const fromWallet = isPayCredit
+    const presetFrom = preset && ws.find((w) => String(w.id) === String(preset.fromWallet));
+    const presetTo = preset && ws.find((w) => String(w.id) === String(preset.toWallet));
+    const fromWallet = presetFrom || (isPayCredit
       ? (primaryBank || ws.find((w) => !isCreditWalletKind(w.kind) && w.id !== presetToId) || ws.find((w) => w.id !== presetToId) || ws[0])
-      : (kind === 'tarik_tunai' ? (ws.find((w) => w.kind === 'bank') || ws[0]) : ws[0]);
-    const toWallet = isPayCredit
+      : (kind === 'tarik_tunai' ? (ws.find((w) => w.kind === 'bank') || ws[0]) : ws[0]));
+    const toWallet = (presetTo && presetTo.id !== fromWallet.id) ? presetTo : (isPayCredit
       ? ws.find((w) => w.id === presetToId)
       : (kind === 'tarik_tunai'
         ? (ws.find((w) => w.kind === 'cash' && w.id !== fromWallet.id) || ws.find((w) => w.id !== fromWallet.id))
-        : ws.find((w) => w.id !== fromWallet.id));
-    const initNom = (isPayCredit && Number(presetAmount) > 0) ? formatNominalInputValue(Math.round(Number(presetAmount))) : '';
-    const initKet = isPayCredit ? ('Bayar tagihan ' + walletName(presetToId)) : '';
+        : ws.find((w) => w.id !== fromWallet.id)));
+    const initNom = preset && Number(preset.nominal) > 0
+      ? formatNominalInputValue(Number(preset.nominal))
+      : ((isPayCredit && Number(presetAmount) > 0) ? formatNominalInputValue(Math.round(Number(presetAmount))) : '');
+    const initFee = preset && Number(preset.fee) > 0 ? formatNominalInputValue(Number(preset.fee)) : '';
+    const initKet = preset ? String(preset.keterangan || '') : (isPayCredit ? ('Bayar tagihan ' + walletName(presetToId)) : '');
 
     const res = await Swal.fire({
-      title: isPayCredit ? 'Bayar Tagihan Kartu / PayLater' : (kind === 'tarik_tunai' ? 'Tarik Tunai' : 'Transfer Antar Dompet'),
+      title: preset ? t('wallet.duplicate_transfer') : (isPayCredit ? 'Bayar Tagihan Kartu / PayLater' : (kind === 'tarik_tunai' ? 'Tarik Tunai' : 'Transfer Antar Dompet')),
       html: `
         <div class="text-left space-y-3">
+          ${preset ? `<p role="status" class="p-3 rounded-xl bg-brand/10 border border-brand/30 text-xs font-semibold text-slate-700 dark:text-slate-200">${escapeHtmlJS(t('wallet.duplicate_transfer_notice').replace('{date}', String(preset.duplicateFromDate || '').slice(0, 10)))}</p>` : ''}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="tf-from" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.transfer_from'))}</label>
@@ -663,7 +675,7 @@
             </div>
             <div>
               <label for="tf-fee" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.fee'))}</label>
-              <input id="tf-fee" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="0">
+              <input id="tf-fee" type="text" inputmode="numeric" value="${escapeHtmlJS(initFee)}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="0">
             </div>
           </div>
           <p id="tf-bal-warn" role="alert" class="hide text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
@@ -773,6 +785,27 @@
     if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet();
   }
 
+  // Gelombang 3: duplikat transfer membuka modal transfer terisi
+  // kedua sisi (asal, tujuan, nominal, biaya, catatan) tanggal hari
+  // ini. Top-up aset tidak punya dompet tujuan — tidak ditebak,
+  // pengguna diarahkan ke alur top-up aset yang sudah ada.
+  function duplicateTransfer(id) {
+    const x = (DB.transfers || []).find((tr) => String(tr.id) === String(id));
+    if (!x) return;
+    if (!x.toWallet) {
+      Swal.fire({
+        icon: 'info', title: t('wallet.duplicate_transfer'),
+        text: t('wallet.duplicate_transfer_asset'),
+        confirmButtonText: t('btn.tutup'), customClass: { popup: getSwalClass() }
+      });
+      return;
+    }
+    openTransferModal(x.kind === 'tarik_tunai' ? 'tarik_tunai' : 'transfer', null, null, {
+      fromWallet: x.fromWallet, toWallet: x.toWallet, nominal: x.nominal,
+      fee: x.fee || 0, keterangan: x.keterangan || '', duplicateFromDate: x.tanggal
+    });
+  }
+
   function deleteTransfer(id) {
     Swal.fire({
       title: t('wallet.delete_transfer_title'), text: t('wallet.delete_transfer_text'), icon: 'warning',
@@ -804,6 +837,7 @@
     openPrimaryWalletPicker,
     deleteWalletUI,
     openTransferModal,
+    duplicateTransfer,
     deleteTransfer
   });
 })(typeof window !== 'undefined' ? window : globalThis);

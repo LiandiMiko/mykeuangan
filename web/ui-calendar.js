@@ -309,6 +309,7 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="font-black tabular-nums ${color}">${sign}${formatRupiah(tx.nominal).replace(',00', '')}</span>
+              <button type="button" ${mkActionAttrs('swalClose|duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-lg bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center"><i class="ph ph-copy" aria-hidden="true"></i></button>
               <button type="button" ${mkActionAttrs('swalClose|editTransaction', [tx.id])} aria-label="Edit transaksi" class="w-11 h-11 rounded-lg bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center"><i class="ph ph-pencil" aria-hidden="true"></i></button>
               <button type="button" ${mkActionAttrs('swalClose|deleteTransaction', [tx.id])} aria-label="Hapus transaksi" class="w-11 h-11 rounded-lg bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i class="ph ph-trash" aria-hidden="true"></i></button>
             </div>

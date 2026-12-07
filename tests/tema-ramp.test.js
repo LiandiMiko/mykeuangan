@@ -700,10 +700,10 @@ test('tema-ramp (12): helper setTwoToneHeading + judul dinamis (form, tren, dash
   helper(el2, 'Ringkasan', '');
   assert.equal(el2.children.length, 1, 'rest kosong = satu span saja');
   assert.doesNotThrow(() => helper(null, 'x', 'y'), 'el null tidak boleh throw');
-  // Situs pemanggil: form (3), AI (1), tren (3), dashboard personal (1).
+  // Situs pemanggil: form (4), AI (1), tren (3), dashboard personal (1).
   const uiForm = fs.readFileSync('web/ui-form.js', 'utf8');
-  assert.equal((uiForm.match(/setTwoToneHeading\(document\.getElementById\('formTitle'\)/g) || []).length, 3,
-    'ui-form.js harus memanggil helper 3x (tambah x2, edit x1)');
+  assert.equal((uiForm.match(/setTwoToneHeading\(document\.getElementById\('formTitle'\)/g) || []).length, 4,
+    'ui-form.js harus memanggil helper 4x (tambah x2, edit x1, duplikat x1 Gelombang 3)');
   assert.match(uiForm, /setTwoToneHeading\(document\.getElementById\('formTitle'\), t\('form\.title_add'\), t\(tipeKey\)\)/);
   assert.match(uiForm, /setTwoToneHeading\(document\.getElementById\('formTitle'\), t\('form\.title_edit_lead'\), t\('form\.title_edit_rest'\)\)/);
   assert.doesNotMatch(uiForm, /formTitle'\)\.innerText = t\('form\.title/);
