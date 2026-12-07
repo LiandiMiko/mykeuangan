@@ -455,7 +455,20 @@
           return;
         }
       }
-      const data = await callServer('getInitialData');
+      // Batas waktu muat data awal: callServer menunggu core.ready
+      // (resolve di finishLogin). Bila pemulihan sesi gagal di tengah
+      // jalan, await ini bisa menggantung selamanya dan pengguna hanya
+      // melihat skeleton blank tanpa jalan keluar. Timeout mengubahnya
+      // menjadi jalur error yang sudah ada (snapshot offline / banner
+      // + tombol Muat Ulang Data). Prompt PIN di atas TIDAK dibatasi —
+      // pengguna boleh berpikir selama apa pun saat memasukkan PIN.
+      let loadTimer = null;
+      const data = await Promise.race([
+        callServer('getInitialData'),
+        new Promise((_, reject) => {
+          loadTimer = setTimeout(() => reject(new Error('Memuat data terlalu lama. Periksa koneksi lalu coba lagi.')), 45000);
+        })
+      ]).finally(() => { if (loadTimer) clearTimeout(loadTimer); });
       applyLoadedInitialData(data);
       if (!root.__mkDemoMode && typeof root.saveOfflineSnapshot === 'function') root.saveOfflineSnapshot(data);
       if (banner) {

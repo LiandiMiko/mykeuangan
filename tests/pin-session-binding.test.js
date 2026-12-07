@@ -477,3 +477,59 @@ test('Konoha Wave 1 P0: bootAuth pada defer interactive menunggu DOMContentLoade
     'sesi terikat PIN harus dipulihkan via __mkFeat.pinSession saat bootAuth');
   assert.equal(readyCalls, 1, 'resolveReady harus dipanggil setelah restorePinBoundSession berhasil');
 });
+
+test('PIN unlock single-flight: dua verify bersamaan (shell + bootAuth) berbagi satu prompt', async () => {
+  // Regresi blank setelah PIN (7 Des 2026): saat boot, ui-shell
+  // loadInitialAppData dan supabase-auth bootAuth sama-sama memanggil
+  // verifyAppPinIfEnabled. Dulu panggilan kedua bisa return true
+  // sebelum PIN dimasukkan (pinPromptShown) atau membuka prompt kedua
+  // yang menggantikan prompt pertama (ter-dismiss -> dihitung PIN
+  // salah, satu pemanggil menggantung). Kini keduanya berbagi satu
+  // prompt dan satu hasil.
+  const sandbox = loadPinStack(makeSandbox());
+  assert.equal(await sandbox.__mkFeat.saveInitialAppPin('1234'), true);
+  sandbox.__mkSb.clearPinSessionKey();
+  sandbox.__mkFeat.clearPinDataKey();
+  sandbox.sessionStorage.removeItem('mk_pin_unlocked');
+
+  // Swal terkendali: dialog tidak resolve sampai tes memasukkan PIN.
+  // fire() kedua saat dialog terbuka menggantikan dialog lama
+  // (perilaku SweetAlert2) — tes ini membuktikan itu tidak terjadi.
+  let openDialog = null;
+  const prompts = [];
+  sandbox.Swal.fire = (opts) => {
+    prompts.push(opts || {});
+    if (openDialog) { const d = openDialog; openDialog = null; d.resolve({ isDismissed: true, dismiss: 'replaced' }); }
+    return new Promise((resolve) => { openDialog = { opts: opts || {}, resolve }; });
+  };
+  sandbox.Swal.close = () => {
+    if (openDialog) { const d = openDialog; openDialog = null; d.resolve({ isDismissed: true, dismiss: 'close' }); }
+  };
+
+  const shellVerify = sandbox.__mkFeat.verifyAppPinIfEnabled();
+  const authVerify = sandbox.__mkFeat.verifyAppPinIfEnabled();
+  await tick(150);
+
+  const pinPrompts = prompts.filter((p) => p.input === 'password');
+  assert.equal(pinPrompts.length, 1, 'hanya boleh ada SATU prompt PIN untuk pemanggil bersamaan');
+  assert.ok(openDialog, 'prompt PIN harus masih terbuka menunggu pengguna');
+  assert.equal(sandbox.sessionStorage.getItem('mk_pin_unlocked'), null,
+    'belum boleh unlocked sebelum PIN dimasukkan');
+  const early = await Promise.race([
+    Promise.all([shellVerify, authVerify]).then(() => 'resolved'),
+    tick(50).then(() => 'pending')
+  ]);
+  assert.equal(early, 'pending', 'tidak ada pemanggil yang boleh resolve sebelum PIN benar');
+
+  // Pengguna memasukkan PIN benar sekali.
+  const d = openDialog; openDialog = null;
+  d.resolve({ isConfirmed: true, value: '1234' });
+  assert.deepEqual(await Promise.all([shellVerify, authVerify]), [true, true],
+    'kedua pemanggil harus resolve true setelah satu kali PIN benar');
+  assert.equal(sandbox.sessionStorage.getItem('mk_pin_unlocked'), '1');
+  const st = await sandbox.__mkFeat.pinLock.readPinLockState();
+  assert.equal(st.attempts, 0, 'tidak boleh ada kegagalan PIN palsu dari prompt yang tergantikan');
+  assert.equal(st.failuresTotal, 0);
+  assert.equal(prompts.filter((p) => p.title === 'pin.wrong').length, 0,
+    'dialog PIN salah tidak boleh muncul');
+});

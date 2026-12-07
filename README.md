@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.58** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.59** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.58-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.59-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -785,11 +785,11 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.58-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.58-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.58-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.59-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.59-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.59-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.58 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.59 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -825,6 +825,13 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 7 Desember 2026: Update v3.20.59 (Perbaikan Blank Putih Setelah Memasukkan PIN)
+
+- **Bug yang diperbaiki**: setelah update dan memasukkan PIN, aplikasi bisa berhenti di layar skeleton putih dan tidak pernah menampilkan dashboard (dilaporkan Liandi di dua HP, 7 Des 2026). Penyebabnya: saat aplikasi dibuka, dua bagian aplikasi (pemuatan data awal dan pemulihan sesi) sama-sama meminta verifikasi PIN pada saat yang bersamaan. Panggilan kedua bisa dianggap "sudah terbuka" padahal PIN belum dimasukkan, atau membuka prompt PIN kedua yang menggantikan prompt pertama — prompt yang tergantikan dihitung sebagai PIN salah dan satu pemanggil menggantung, sehingga data tidak pernah dimuat. Bug ini bukan dari perubahan v3.20.57/v3.20.58 (keduanya tidak menyentuh jalur PIN), melainkan race lama yang baru terpicu ketika PIN terpasang.
+- **Perbaikan**: verifikasi PIN kini single-flight — semua pemanggil bersamaan berbagi satu prompt PIN dan satu hasil, tidak ada yang dianggap terbuka sebelum PIN benar. Selain itu muat data awal diberi batas waktu 45 detik: bila pemulihan sesi gagal di tengah jalan, aplikasi menampilkan banner error dengan tombol Muat Ulang Data (atau data cache offline) alih-alih skeleton selamanya. Prompt PIN sendiri tidak dibatasi waktu.
+- **Tes**: suite penuh **1050/1050 lolos di WIB dan UTC** (1048 sebelumnya + 2 tes baru: single-flight PIN dan timeout muat awal); `npm run check:syntax` lolos; `npm run build` sukses (`dist/version.json` v3.20.59 / versionCode 3020059, min v3.19.1).
+- **Catatan versi**: **APK publik masih v3.20.58 dengan bug ini** — publikasi APK tetap butuh langkah rilis manual ke GitHub Releases. Pengguna yang sedang blank: tutup paksa aplikasi lalu buka lagi dan masukkan PIN; bila masih blank, masuk lewat versi web untuk sementara.
 
 ### 7 Desember 2026: Update v3.20.58 (Perbaikan Edit Dompet: Ganti Nama Saja Tidak Lagi Gagal)
 
