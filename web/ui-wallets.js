@@ -555,12 +555,28 @@
         if (!isFinite(b)) { Swal.showValidationMessage(t('wallet.balance_number')); return false; }
         const cf = readCreditFields(kind);
         if (cf.error) { Swal.showValidationMessage(cf.error); return false; }
-        return { name, kind, balance: b, ...(isCreditWalletKind(kind) || isCreditWalletKind(w.kind) ? cf : {}) };
+        // Saldo awal hanya disentuh bila user benar-benar mengubah
+        // field saldo dari nilai tampil awal (roundedBal). Edit nama/
+        // jenis/kredit saja tidak boleh mengirim openingBalance:
+        // dompet legacy bersaldo awal negatif (keadaan nyata yang
+        // diakui sistem) akan selalu ditolak API ("Saldo awal dompet
+        // tidak valid") sehingga tidak bisa di-rename sama sekali,
+        // dan pembulatan tampilan bisa membuat saldo awal baru
+        // sedikit negatif pada dompet bersaldo awal kecil.
+        const balanceChanged = b !== roundedBal;
+        let openingBalance;
+        if (balanceChanged) {
+          openingBalance = (Number(w.openingBalance) || 0) + (b - bal);
+          if (openingBalance < 0) {
+            Swal.showValidationMessage(t('wallet.balance_opening_negative'));
+            return false;
+          }
+        }
+        return { name, kind, balance: b, ...(balanceChanged ? { openingBalance } : {}), ...(isCreditWalletKind(kind) || isCreditWalletKind(w.kind) ? cf : {}) };
       }
     });
     if (res.isDenied) { await deleteWalletUI(id, w.name); return; }
     if (!res.isConfirmed || !res.value) return;
-    const newOpening = (Number(w.openingBalance) || 0) + (res.value.balance - bal);
     try {
       // Optimistic locking (Gelombang 7c): kirim versi + snapshot
       // dompet yang sedang diedit; konflik ditangani lewat dialog.
@@ -572,7 +588,7 @@
           {
             name: res.value.name,
             kind: res.value.kind,
-            openingBalance: newOpening,
+            ...('openingBalance' in res.value ? { openingBalance: res.value.openingBalance } : {}),
             ...('creditLimit' in res.value ? {
               creditLimit: res.value.creditLimit,
               billingDay: res.value.billingDay,

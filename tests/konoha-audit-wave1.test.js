@@ -279,6 +279,10 @@ test('Konoha Wave 1 P1: editWallet dompet bersaldo negatif mempertahankan tanda 
   await sandbox.editWallet('w1');
   assert.match(sandbox._swalHtml, /value="-50\.000"/, 'kolom saldo harus terisi -50.000');
   assert.ok(callArgs && callArgs[0] === 'api_updateWallet');
-  assert.equal(callArgs[2].openingBalance, 0, 'openingBalance tidak boleh membengkak 2*|bal| saat hanya mengganti nama');
+  // Perbaikan bug 7 Des 2026: edit nama saja TIDAK mengirim
+  // openingBalance sama sekali (dulu mengirim 0 di kasus ini, dan
+  // nilai negatif yang ditolak API pada dompet legacy bersaldo awal
+  // negatif sehingga rename selalu gagal).
+  assert.ok(!('openingBalance' in callArgs[2]), 'openingBalance tidak boleh dikirim saat hanya mengganti nama');
   assert.equal(callArgs[2].name, 'BCA Minus');
 });
