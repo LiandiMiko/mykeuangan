@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.57** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.58** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.57-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.58-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -785,11 +785,11 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.57-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.57-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.57-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.58-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.58-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.58-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.57 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.58 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -825,6 +825,13 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 ---
 
 ## 📝 Changelog — What's New in v2.0
+
+### 7 Desember 2026: Update v3.20.58 (Perbaikan Edit Dompet: Ganti Nama Saja Tidak Lagi Gagal)
+
+- **Bug yang diperbaiki**: mengedit dompet hanya untuk mengganti nama (atau jenis) bisa gagal dengan pesan "Saldo awal dompet tidak valid." — dilaporkan Liandi saat mengganti nama "BCA (m-banking)" menjadi "BCA" (saldo tampil Rp1.483.400). Penyebabnya: form edit selalu mengirim saldo awal hasil hitung ulang ke server walaupun field saldo tidak disentuh, dan dompet lama yang saldo awalnya negatif (keadaan legacy yang diakui sistem) selalu ditolak server, sehingga dompet seperti itu tidak bisa di-rename sama sekali. Pembulatan tampilan saldo juga bisa membuat saldo awal baru sedikit negatif pada dompet bersaldo awal kecil.
+- **Perbaikan**: saldo awal kini hanya dikirim/disentuh bila user benar-benar mengubah field saldo dari nilai tampil awal; edit nama/jenis/detail kredit saja tidak mengubah saldo awal. Bila perubahan saldo membuat saldo awal negatif, form menolak dengan pesan jelas dan mengarahkan ke fitur Sesuaikan Saldo untuk mencatat selisih sebagai transaksi penyesuaian — tidak ada penyesuaian diam-diam, dan aturan saldo awal tidak boleh negatif di server tetap berlaku.
+- **Tes**: suite penuh **1048/1048 lolos di WIB dan UTC** (1043 sebelumnya + 5 tes baru perbaikan edit dompet); `npm run check:syntax` lolos; `npm run build` sukses (`dist/version.json` v3.20.58 / versionCode 3020058, min v3.19.1).
+- **Catatan versi**: **APK publik masih v3.20.57 dengan bug ini** — publikasi APK tetap butuh langkah rilis manual ke GitHub Releases.
 
 ### 7 Desember 2026: Update v3.20.57 (Reimburse Otomatis ke Piutang)
 
