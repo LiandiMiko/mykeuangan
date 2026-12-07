@@ -171,6 +171,7 @@
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl) noteEl.style.height = '';
     document.getElementById('tr_row').value = '';
+    if (root.mkReceipt) root.mkReceipt.resetFormReceipts('');
     const tipeKey = action === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
     setTwoToneHeading(document.getElementById('formTitle'), t('form.title_add'), t(tipeKey));
     document.getElementById('tr_action').value = 'Tambah';
@@ -449,6 +450,12 @@
         }
       }
       await refreshFromServer(data);
+      // Gelombang 2: foto struk pending ikut terunggah/mengantre
+      // setelah transaksi benar-benar tersimpan.
+      if (root.mkReceipt && root.mkReceipt.pendingCount() > 0) {
+        const targetId = (data.transaction && data.transaction.id) || rowId;
+        await root.mkReceipt.attachPendingToTransaction(targetId);
+      }
       // Fase 4: ingat kategori terakhir per tipe (untuk default +
       // chip di form berikutnya).
       rememberCategory(p.tipe, p.kategori);
@@ -672,6 +679,7 @@
     }
     const inputTgl = document.getElementById('tr_tanggal');
     if (inputTgl) inputTgl.value = tx.tanggal;
+    if (root.mkReceipt) root.mkReceipt.resetFormReceipts(tx.id);
   }
 
   function showUndoDeleteToast(txSnapshot) {
@@ -749,9 +757,11 @@
     const txLabel = targetTx
       ? `${targetTx.kategori || 'Transaksi'} (${formatRupiah(targetTx.nominal).replace(',00', '')})`
       : 'transaksi ini';
+    const receiptCount = root.mkReceipt ? root.mkReceipt.attachmentsFor(id).length : 0;
     Swal.fire({
       title: 'Hapus Transaksi?',
-      text: `Hapus ${txLabel}? Kamu masih bisa membatalkannya lewat Undo selama 6 detik setelah dihapus.`,
+      text: `Hapus ${txLabel}? Kamu masih bisa membatalkannya lewat Undo selama 6 detik setelah dihapus.` +
+        (receiptCount ? ` ${receiptCount} foto struknya ikut terhapus permanen dan tidak kembali lewat Undo.` : ''),
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',

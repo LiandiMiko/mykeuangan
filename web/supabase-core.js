@@ -498,7 +498,7 @@
   });
 
   function formatInitialDataPayload(raw, includeTransactions, payrollDay) {
-    const { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData, wallets, transfers, goalRows, goalHistory } = raw;
+    const { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData, wallets, transfers, goalRows, goalHistory, receiptAttachments } = raw;
     return {
       ...(includeTransactions ? { transactions: trx.map(trxFromRow) } : {}),
       wallets: wallets.map(walletFromRow),
@@ -529,6 +529,9 @@
         cash: num(s.cash_value), other: num(s.other_value)
       })),
       recurring: recurring.map(recurringFromRow),
+      // Gelombang 2: metadata lampiran foto struk (berkasnya di bucket
+      // privat; URL bertanda tangan dibuat saat ditampilkan).
+      receiptAttachments: Array.isArray(receiptAttachments) ? receiptAttachments : [],
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
@@ -542,7 +545,21 @@
     const includeTransactions = !options || options.includeTransactions !== false;
     const cutoff = new Date();
     cutoff.setFullYear(cutoff.getFullYear() - 5);
-    const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory] = await Promise.all([
+    const fetchReceiptAttachmentsSafe = async () => {
+      // Tabel lampiran mungkin belum terpasang di produksi (migrasi
+      // dipasang manual setelah merge): gagal = daftar kosong, aplikasi
+      // jalan persis seperti sebelumnya.
+      try {
+        const rows = await fetchAll('transaction_attachments',
+          'id,transaction_id,storage_path,mime_type,size_bytes,width,height,created_at', ['created_at', 'id']);
+        return rows.map((r) => ({
+          id: r.id, transactionId: r.transaction_id, storagePath: r.storage_path,
+          mimeType: r.mime_type || 'image/jpeg', sizeBytes: num(r.size_bytes),
+          width: num(r.width), height: num(r.height), createdAt: r.created_at || ''
+        }));
+      } catch (_) { return []; }
+    };
+    const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory, receiptAttachments] = await Promise.all([
       includeTransactions ? fetchAllOptionalCols('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id,split_group_id',
         'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
       fetchAll('categories', 'tipe,name', ['tipe', 'name']),
@@ -556,7 +573,8 @@
       fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id']),
       fetchAll('financial_goals', 'id,name,target_amount,current_amount,target_date,created_at,version', ['created_at', 'id']),
       fetchAssetHistorySafe(),
-      fetchGoalHistorySafe()
+      fetchGoalHistorySafe(),
+      fetchReceiptAttachmentsSafe()
     ]);
     fail(snapRes.error);
 
@@ -572,7 +590,7 @@
 
     const payrollDay = Number(settings.payrollDay) || 1;
     return formatInitialDataPayload(
-      { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData: snapRes.data, wallets, transfers, goalRows, goalHistory },
+      { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData: snapRes.data, wallets, transfers, goalRows, goalHistory, receiptAttachments },
       includeTransactions,
       payrollDay
     );

@@ -21,6 +21,8 @@
     recurring: [],
     assetHistory: [],
     goalHistory: [],
+    // Gelombang 2: metadata lampiran foto struk per transaksi.
+    receiptAttachments: [],
     // Gelombang 5.3 (Q10): periode berjalan dari komponen LOKAL
     // (bukan toISOString/UTC — di WIB awal bulan bisa mundur
     // sebulan). IIFE lokal agar tetap jalan bila modul dimuat
@@ -627,6 +629,24 @@
       }
       if (payload.deletedGoalId) root.DB.goals = root.DB.goals.filter((goal) => goal.id !== payload.deletedGoalId);
       if (has('recurring')) root.DB.recurring = payload.recurring || [];
+      if (has('receiptAttachments')) root.DB.receiptAttachments = payload.receiptAttachments || [];
+      if (payload.receiptAttachment && payload.receiptAttachment.id) {
+        const list = Array.isArray(root.DB.receiptAttachments) ? root.DB.receiptAttachments : [];
+        const idx = list.findIndex((a) => String(a.id) === String(payload.receiptAttachment.id));
+        if (idx === -1) list.push(payload.receiptAttachment);
+        else list[idx] = payload.receiptAttachment;
+        root.DB.receiptAttachments = list;
+      }
+      if (payload.deletedReceiptAttachmentId) {
+        root.DB.receiptAttachments = (root.DB.receiptAttachments || [])
+          .filter((a) => String(a.id) !== String(payload.deletedReceiptAttachmentId));
+      }
+      if (payload.deletedTransactionId || (Array.isArray(payload.deletedTransactionIds) && payload.deletedTransactionIds.length)) {
+        const gone = new Set((payload.deletedTransactionIds || []).map(String));
+        if (payload.deletedTransactionId) gone.add(String(payload.deletedTransactionId));
+        root.DB.receiptAttachments = (root.DB.receiptAttachments || [])
+          .filter((a) => !gone.has(String(a.transactionId)));
+      }
       if (has('assetHistory')) root.DB.assetHistory = payload.assetHistory || [];
       if (has('goalHistory')) root.DB.goalHistory = payload.goalHistory || [];
     }

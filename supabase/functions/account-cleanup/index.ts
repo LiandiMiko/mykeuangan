@@ -271,6 +271,30 @@ async function revokeBotWebhook(userId: string): Promise<void> {
 }
 
 // --- Handler ----------------------------------------------------------------
+// Gelombang 2: berkas foto struk di bucket privat TIDAK ikut cascade
+// saat akun dihapus (hanya baris metadata). Hapus berkasnya eksplisit
+// SEBELUM deleteUser. Best-effort: kegagalan tidak menggagalkan
+// penghapusan akun, tapi dicatat di log.
+async function removeReceiptFiles(client: any, userId: string): Promise<void> {
+  try {
+    const { data: rows, error } = await client
+      .from('transaction_attachments')
+      .select('storage_path')
+      .eq('user_id', userId)
+      .limit(1000);
+    if (error || !rows || rows.length === 0) return;
+    const paths = rows.map((r: any) => r.storage_path).filter(Boolean);
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: removeError } = await client.storage
+        .from('receipt-attachments')
+        .remove(paths.slice(i, i + 100));
+      if (removeError) console.error('receipt cleanup failed', removeError.message);
+    }
+  } catch (e) {
+    console.error('receipt cleanup failed', e);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
@@ -350,6 +374,7 @@ Deno.serve(async (req) => {
       // dan dipakai deletionNotification — setelah deleteUser,
       // alamat ini sudah tidak ada di database.
       await revokeBotWebhook(user.id);
+      await removeReceiptFiles(getAdminClient(), user.id);
       const { error: deleteErr } = await getAdminClient().auth.admin.deleteUser(user.id);
       if (deleteErr) {
         // Idempotent: user sudah tidak ada (mis. dihapus admin manual

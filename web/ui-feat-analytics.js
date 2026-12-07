@@ -57,6 +57,7 @@
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0 ml-2">
+            ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
             <p class="${colClass} font-bold text-sm tabular-nums">${formatRupiah(tx.nominal).replace(',00', '')}</p>
             <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
               <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${catHtml}" title="Edit" class="w-11 h-11 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
@@ -103,6 +104,7 @@
       renderHtml(listOut, shown.map((tx) => buildRow(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') || emptyFor('Pengeluaran'));
       if (outRows.length > shown.length) listOut.insertAdjacentHTML('beforeend', showAllBtn(outRows.length));
     }
+    if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
   }
 
   function renderFinancialRatios() {

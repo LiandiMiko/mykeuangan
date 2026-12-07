@@ -168,7 +168,8 @@ mykeuangan/
 │       ├── 20261205160300_atomic_split_transactions.sql
 │       ├── 20261205160400_workspace_ledger_lifecycle.sql
 │       ├── 20261207221500_wallet_rename_legacy_negative_opening.sql
-│       └── 20261207235000_financial_aggregates.sql
+│       ├── 20261207235000_financial_aggregates.sql
+│       └── 20261208010000_receipt_attachments.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -679,6 +680,14 @@ Check constraint saldo awal diganti trigger penjaga: saldo awal yang baru dibuat
 ```
 
 RPC read-only `get_financial_aggregates()` (saldo per dompet, total kas, total + per-entitas utang/piutang) plus indeks `(user_id, tanggal)`. Klien memakainya sebagai pembanding bayangan; angka tampil tetap dari hitungan klien sampai paritas terbukti. Aman dijalankan sebelum/sesudah web baru — tanpa migrasi ini aplikasi jalan seperti sebelumnya.
+
+#### Step 56 — Lampiran foto struk (bucket privat)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208010000_receipt_attachments.sql
+```
+
+Bucket privat `receipt-attachments` (hanya JPEG hasil kompres klien, maks 1,5 MiB/berkas) + tabel `transaction_attachments` ber-RLS own-rows. Path wajib `<user_id>/<transaction_id>/<attachment_id>.jpg`; trigger menegakkan kepemilikan transaksi, maks 3 foto/transaksi, dan kuota 1.000 berkas/300 MiB per pengguna; policy storage menolak berkas tanpa baris metadata. Wajib dijalankan sebelum fitur foto dipakai — tanpa migrasi ini aplikasi jalan seperti sebelumnya dan unggahan foto ditolak dengan pesan ramah. Setelah migrasi, deploy ulang Edge Function `delete-account` + `account-cleanup` (pembersihan berkas saat akun dihapus).
 
 ### Impor transaksi CSV
 

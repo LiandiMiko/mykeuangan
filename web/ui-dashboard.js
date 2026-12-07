@@ -72,6 +72,7 @@
           </div>
         </div>
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
+          ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
           <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${formatRupiah(tx.nominal).replace(',00', '')}</p>
           <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
             <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
@@ -128,6 +129,7 @@
       tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
       tx.tipe === 'Pemasukan' ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
       buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
+    if (root.mkReceipt) root.mkReceipt.hydrateThumbs(recentEl);
     if (root.mkMotion) root.mkMotion.staggerIn(recentEl);
   }
 
@@ -545,6 +547,7 @@
       if (outData.length > shown.length) listOut.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(outData.length));
       if (root.mkMotion) root.mkMotion.staggerIn(listOut);
     }
+    if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
 
     // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
     // sendiri supaya kegagalan satu widget tidak menggagalkan render

@@ -101,7 +101,7 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // dist/vendor/plus-jakarta/) +1 modul app (ui-feat-settings.js)
   // → 100: 6 shell + 35 vendor + 59 app. Delta terverifikasi dari
   // build (node build.mjs: 100 entri, 35 vendor, 59 app, missing: []).
-  assert.equal(inv.entries.length, 106, `precache harus 106 entri (104 sebelumnya; + lazy-modules.js app + updates.html, Gelombang 1 muat bertahap 7 Des 2026 — modul lazy tetap ter-precache supaya offline bisa, yang dihemat parse/eksekusi awal), ketemu ${inv.entries.length}`);
+  assert.equal(inv.entries.length, 108, `precache harus 108 entri (106 sebelumnya; + ui-feat-receipt.js + supabase-receipts.js, Gelombang 2 lampiran foto struk 8 Des 2026), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

@@ -73,6 +73,7 @@
       snapshots: [],
       recurring: [],
       debtDueDates: {},
+      receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
       payrollDay: 1
@@ -110,6 +111,7 @@
       snapshots: s.snapshots,
       recurring: s.recurring,
       debtDueDates: s.debtDueDates,
+      receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
       payrollDay: s.payrollDay
@@ -183,8 +185,33 @@
     api_deleteTransaction: (id) => {
       const s = ensureDemoState();
       s.transactions = s.transactions.filter((t) => String(t.id) !== String(id));
-      return cloneVal({ transactions: s.transactions });
+      s.receiptAttachments = (s.receiptAttachments || []).filter((a) => String(a.transactionId) !== String(id));
+      return cloneVal({ transactions: s.transactions, receiptAttachments: s.receiptAttachments });
     },
+    // Gelombang 2 demo: foto struk hidup di memori sesi demo saja
+    // (dataUrl), tidak pernah ke server.
+    api_uploadReceiptAttachment: (d) => {
+      const s = ensureDemoState();
+      s.receiptAttachments = s.receiptAttachments || [];
+      const existing = s.receiptAttachments.find((a) => a.id === d.attachmentId);
+      if (existing) return cloneVal({ receiptAttachment: existing });
+      if (s.receiptAttachments.filter((a) => String(a.transactionId) === String(d.transactionId)).length >= 3) {
+        throw new Error('Maksimal 3 foto struk per transaksi.');
+      }
+      const att = {
+        id: d.attachmentId, transactionId: String(d.transactionId), storagePath: '',
+        mimeType: 'image/jpeg', sizeBytes: Math.floor(String(d.dataUrl || '').length * 3 / 4),
+        width: Number(d.width) || 0, height: Number(d.height) || 0, dataUrl: String(d.dataUrl || '')
+      };
+      s.receiptAttachments.push(att);
+      return cloneVal({ receiptAttachment: att });
+    },
+    api_deleteReceiptAttachment: (id) => {
+      const s = ensureDemoState();
+      s.receiptAttachments = (s.receiptAttachments || []).filter((a) => String(a.id) !== String(id));
+      return { deletedReceiptAttachmentId: String(id) };
+    },
+    api_getReceiptSignedUrl: () => ({ signedUrl: '', expiresInSeconds: 600 }),
     api_addWallet: (d) => {
       const s = ensureDemoState();
       s.wallets.push({

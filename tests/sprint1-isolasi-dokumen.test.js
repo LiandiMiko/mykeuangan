@@ -82,6 +82,8 @@ const EXPECTED_MIGRATIONS = [
   // Gelombang 1 roadmap 7 Des: RPC agregat all-time read-only +
   // indeks (user_id,tanggal) — fondasi muat bertahap.
   '20261207235000_financial_aggregates.sql',
+  // Gelombang 2 update besar: lampiran foto struk (bucket privat + RLS).
+  '20261208010000_receipt_attachments.sql',
 ];
 
 const TABLES_26 = [

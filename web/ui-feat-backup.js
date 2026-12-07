@@ -154,7 +154,16 @@
       goals: DB.goals || [],
       recurring: DB.recurring || [],
       debtDueDates: DB.debtDueDates || {},
-      transactions: DB.transactions || []
+      transactions: DB.transactions || [],
+      // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
+      // bucket privat server dan TIDAK ikut backup JSON, jadi restore
+      // tidak memulihkan foto (transaksi + angkanya tetap utuh).
+      receiptAttachments: (DB.receiptAttachments || [])
+        .filter((a) => a && !a.pending)
+        .map((a) => ({
+          id: a.id, transactionId: a.transactionId, storagePath: a.storagePath,
+          mimeType: a.mimeType, sizeBytes: a.sizeBytes, width: a.width, height: a.height
+        }))
     };
     const choice = await Swal.fire({
       title: 'Ekspor Backup JSON',
