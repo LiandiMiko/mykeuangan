@@ -54,6 +54,8 @@
   }
 
   async function triggerReceiptOcr() {
+    // Gelombang 1: kunci Gemini tinggal di ui-ai.js (modul lazy).
+    if (root.mkLazy) { try { await root.mkLazy.ensureModules(['ui-ai.js']); } catch (_) { /* lanjut tanpa kunci */ } }
     let key = typeof getGeminiApiKeyAsync === 'function' ? await getGeminiApiKeyAsync() : '';
     if (!key && typeof configureGeminiApiKey === 'function') {
       key = await configureGeminiApiKey();

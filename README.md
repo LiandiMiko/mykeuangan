@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.61** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.20.62** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.61-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.20.62-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -167,7 +167,8 @@ mykeuangan/
 │       ├── 20261205160200_recurring_frequency_posting.sql
 │       ├── 20261205160300_atomic_split_transactions.sql
 │       ├── 20261205160400_workspace_ledger_lifecycle.sql
-│       └── 20261207221500_wallet_rename_legacy_negative_opening.sql
+│       ├── 20261207221500_wallet_rename_legacy_negative_opening.sql
+│       └── 20261207235000_financial_aggregates.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -671,6 +672,14 @@ Jalankan sebelum web/Android baru. Validasi anggota, total ledger, dan penghapus
 
 Check constraint saldo awal diganti trigger penjaga: saldo awal yang baru dibuat negatif tetap ditolak, tetapi ganti nama/jenis dompet lama yang saldo awalnya sudah negatif tidak lagi ditolak. Jalankan sebelum web/Android baru; validasi rename dompet legacy pada akun sintetis.
 
+#### Step 55 — Agregat keuangan server (fondasi muat bertahap)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261207235000_financial_aggregates.sql
+```
+
+RPC read-only `get_financial_aggregates()` (saldo per dompet, total kas, total + per-entitas utang/piutang) plus indeks `(user_id, tanggal)`. Klien memakainya sebagai pembanding bayangan; angka tampil tetap dari hitungan klien sampai paritas terbukti. Aman dijalankan sebelum/sesudah web baru — tanpa migrasi ini aplikasi jalan seperti sebelumnya.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -794,11 +803,11 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.61-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.61-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.61-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.62-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.62-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.62-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.61 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.62 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -835,9 +844,9 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 
 ## 📝 Changelog — What's New in v2.0
 
-### 7 Desember 2026: Update v3.20.61 (Tema Lama Dihapus Lagi + Animasi Diperbanyak)
+### 7 Desember 2026: Update v3.20.62 (Tema Lama Dihapus Lagi + Animasi Diperbanyak)
 - **Regresi tema diperbaiki**: audit v3.20.60 keliru menghidupkan lagi Indigo + Mission Control yang memang sengaja dihapus Liandi. Pemilih tema kembali 5 (Forest/Pink/Blue/Pixel/Ramp), `DEFAULT_THEMES` dikembalikan, preferensi tersimpan kedua tema dikoersi ke Forest, guard test + koreksi `docs/audit-2026-12-07.md` supaya tidak terulang.
-- **Tes**: suite penuh **1062/1062 lolos di WIB dan UTC** (1060 + 2 tes animasi baru); `check:syntax` + build sukses (v3.20.61/3020061). APK publik masih v3.20.60.
+- **Tes**: suite penuh **1062/1062 lolos di WIB dan UTC** (1060 + 2 tes animasi baru); `check:syntax` + build sukses (v3.20.62/3020061). APK publik masih v3.20.60.
 - **Animasi diperbanyak** atas permintaan Liandi ("animasinya kurang banyak"): transisi antar-view searah navigasi, ikon tab aktif pop, stagger daftar lebih kaya (12 item), count-up pemasukan/pengeluaran/saldo/investasi/hutang/piutang saat berubah, bar budget/target `scaleX` terisi, kilau pita siklus, umpan balik tekan, modal/toast springy, sorot item baru, animasi keluar item dihapus, shimmer skeleton, ikon empty melayang, transisi warna ganti tema. Transform/opacity saja, cepat, `prefers-reduced-motion` = tanpa gerak.
 
 ### 7 Desember 2026: Update v3.20.60 (Audit Menyeluruh + Rombak Tampilan & Animasi GSAP)

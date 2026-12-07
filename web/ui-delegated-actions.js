@@ -182,6 +182,20 @@
         }
       }
     }
+    if (root.mkLazy && typeof root.mkLazy.ensureAction === 'function'
+      && names.some(function (n) { return !isCallableAction(n) && root.mkLazy.modulesForAction(n); })) {
+      // Gelombang 1 muat bertahap: aksi milik modul lazy yang belum
+      // dimuat — muat modulnya dulu, lalu jalankan aksinya. Event
+      // submit sudah di-preventDefault di handleDelegatedEvent.
+      return Promise.all(names.map(function (n) { return root.mkLazy.ensureAction(n); }))
+        .then(function () { return dispatchDelegatedAction(el, event); })
+        .catch(function (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[delegated-actions] gagal memuat modul untuk aksi:', spec, err);
+          }
+          return undefined;
+        });
+    }
     if (!called) {
       var fallback = readAttr(el, 'data-fallback-action');
       if (fallback && isCallableAction(String(fallback).trim())) {
