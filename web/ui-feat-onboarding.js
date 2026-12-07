@@ -125,6 +125,9 @@
         document.getElementById('ob-btn-tg')?.addEventListener('click', () => {
           Swal.close();
           if (typeof openTelegramPairingModal === 'function') openTelegramPairingModal();
+          else if (root.mkLazy) root.mkLazy.ensureAction('openTelegramPairingModal').then(() => {
+            if (typeof openTelegramPairingModal === 'function') openTelegramPairingModal();
+          }).catch(() => {});
         });
         document.getElementById('ob-btn-goal')?.addEventListener('click', () => {
           Swal.close();

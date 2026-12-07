@@ -60,7 +60,11 @@ const GROUPS = {
   SUPABASE_MODULES: parseModuleArray(buildMjs, 'SUPABASE_MODULES'),
   UI_FEATURES_MODULES: parseModuleArray(buildMjs, 'UI_FEATURES_MODULES'),
   UI_PRO_MODULES: parseModuleArray(buildMjs, 'UI_PRO_MODULES'),
-  APP_TAIL_MODULES: parseModuleArray(buildMjs, 'APP_TAIL_MODULES')
+  APP_TAIL_MODULES: parseModuleArray(buildMjs, 'APP_TAIL_MODULES'),
+  // Gelombang 1 muat bertahap: modul lazy dimuat belakangan oleh
+  // web/lazy-modules.js; dependensinya harus sudah eager atau
+  // sesama lazy yang lebih dulu di daftar LAZY_MODULES.
+  LAZY_MODULES: parseModuleArray(buildMjs, 'LAZY_MODULES')
 };
 
 // Urutan include() di src/Index.html menentukan urutan grup di halaman:
@@ -113,7 +117,8 @@ function pageLoadOrder() {
     ...GROUPS.SUPABASE_MODULES,
     ...GROUPS.UI_FEATURES_MODULES,
     ...GROUPS.UI_PRO_MODULES,
-    ...GROUPS.APP_TAIL_MODULES
+    ...GROUPS.APP_TAIL_MODULES,
+    ...GROUPS.LAZY_MODULES
   ];
 }
 

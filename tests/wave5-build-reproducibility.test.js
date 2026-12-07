@@ -239,7 +239,10 @@ test('5.2d minifikasi: dist/app/*.js lebih kecil, sintaks valid, global utuh, co
 
   // Penanda global penting harus tetap ada (modul berkomunikasi lewat
   // global; esbuild tidak boleh mengganti namanya).
-  const concatenated = appTags.map((f) => fs.readFileSync(path.join(dir, 'dist', 'app', f), 'utf8')).join('\n');
+  // Gelombang 1: penanda global bisa tinggal di modul lazy
+  // (exportPDF di ui-export.js) — baca semua file dist/app.
+  const allAppFiles = fs.readdirSync(path.join(dir, 'dist', 'app')).filter((f) => f.endsWith('.js'));
+  const concatenated = allAppFiles.map((f) => fs.readFileSync(path.join(dir, 'dist', 'app', f), 'utf8')).join('\n');
   for (const marker of ['__mkPasswordPolicy', 'showActionError', 'exportPDF', 'createClient', 'autoTable']) {
     assert.ok(concatenated.includes(marker), `dist/app minified harus tetap memuat penanda global ${marker}`);
   }

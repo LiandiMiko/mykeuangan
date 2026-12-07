@@ -88,7 +88,7 @@
       if (prefersReducedMotion) Chart.defaults.animation = false;
     }
     updateEyeIcon();
-    updateAiKeyStatusUI();
+    if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
     bindReportControls();
   }
 
@@ -387,16 +387,39 @@
 
     window.scrollTo({ top: 0, behavior: 'auto' });
 
+    // Gelombang 1 muat bertahap: modul view berat dimuat saat view
+    // pertama dibuka (dari cache SW, jadi instan + offline bisa).
+    const lazyReady = (root.mkLazy && typeof root.mkLazy.ensureView === 'function')
+      ? root.mkLazy.ensureView(id).catch((e) => { console.error('lazy view err:', e); })
+      : Promise.resolve();
     if (id === 'aset') {
       setTimeout(() => {
         try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
       }, 60);
+      lazyReady.then(() => {
+        try {
+          if (root.__mkPro && typeof root.__mkPro.decorateAssetRebalanceStrip === 'function') {
+            root.__mkPro.decorateAssetRebalanceStrip();
+          }
+        } catch (e) { console.error('decorateAssetRebalanceStrip err:', e); }
+      });
     }
     if (id === 'admin') {
-      loadAdminData();
-      loadThemeCatalog();
+      lazyReady.then(() => {
+        if (typeof loadAdminData === 'function') loadAdminData();
+        loadThemeCatalog();
+      });
     }
-    if (id === 'updates' && typeof markLatestReleaseSeen === 'function') markLatestReleaseSeen();
+    if (id === 'ai') {
+      lazyReady.then(() => {
+        if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
+        if (typeof root.restoreAiAnalysisCache === 'function') root.restoreAiAnalysisCache();
+      });
+    }
+    if (id === 'updates') {
+      if (typeof root.ensureUpdatesLoaded === 'function') root.ensureUpdatesLoaded();
+      if (typeof markLatestReleaseSeen === 'function') markLatestReleaseSeen();
+    }
   }
 
   function renderAll() {
@@ -409,7 +432,7 @@
     try { renderKalender(); } catch (e) { console.error('renderKalender err:', e); }
     try { renderBudgeting(); } catch (e) { console.error('renderBudgeting err:', e); }
     try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
-    try { updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
+    try { if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
     try { if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet(); } catch (e) { console.error('renderSettingsPrimaryWallet err:', e); }
   }
 
@@ -501,6 +524,27 @@
     }
     root.switchView(viewFromHash() || 'dashboard');
     root.renderAll();
+    // Gelombang 1 muat bertahap: agregat server sebagai pembanding
+    // bayangan di latar (tidak memblokir, tidak mengubah angka
+    // tampil). Hasil + paritasnya disimpan untuk gelombang
+    // berikutnya yang memuat transaksi berjendela.
+    if (!root.__mkDemoMode && typeof callServer === 'function') {
+      setTimeout(() => {
+        callServer('getFinancialAggregates').then((serverAgg) => {
+          if (!serverAgg) return;
+          root.__mkServerAggregates = serverAgg;
+          try {
+            const clientAgg = FinanceAnalysis.aggregateWalletAndPeriodFlows(
+              DB.transactions, DB.wallets, DB.transfers, DB.currentPeriod, DB.payrollDay);
+            const parity = FinanceAnalysis.compareServerAggregates(serverAgg, clientAgg);
+            root.__mkServerAggregatesParity = parity;
+            if (!parity.match && typeof console !== 'undefined' && console.warn) {
+              console.warn('[agregat] paritas server vs klien berbeda:', parity.diffs);
+            }
+          } catch (_) { /* abaikan — bayangan saja */ }
+        }).catch(() => { /* abaikan — bayangan saja */ });
+      }, 1500);
+    }
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(); } catch (_) { /* abaikan */ }
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }

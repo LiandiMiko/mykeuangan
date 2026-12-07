@@ -196,14 +196,21 @@ test('7d-b dist: lib berat TIDAK ada di tag dist/index.html, lazy-vendors ada', 
   assert.match(lazy, /ensureFlatpickr/, 'lazy-vendors.js harus memuat ensureFlatpickr');
 });
 
-test('7d-b dist: SEMUA tag app defer, jumlah = file dist/app, urutan terjaga', (t) => {
+test('7d-b dist: SEMUA tag app defer, jumlah = file dist/app minus modul lazy, urutan terjaga', (t) => {
   const dir = buildTempRepo(t);
   const html = fs.readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8');
   const noComments = html.replace(/<!--[\s\S]*?-->/g, '');
   const appFiles = fs.readdirSync(path.join(dir, 'dist', 'app')).filter((f) => f.endsWith('.js'));
   const deferTags = [...noComments.matchAll(/<script defer src="\.\/app\/([^"]+)"><\/script>/g)].map((m) => m[1]);
-  assert.equal(deferTags.length, appFiles.length, `tag app defer (${deferTags.length}) harus sama dengan file dist/app (${appFiles.length})`);
-  assert.deepEqual([...deferTags].sort(), [...appFiles].sort(), 'setiap file dist/app harus punya tepat satu tag defer');
+  // Gelombang 1 muat bertahap: modul lazy ada di dist/app +
+  // ter-precache, tapi SENGAJA tanpa tag — dimuat lazy-modules.js
+  // saat view/aksi pertama dipakai.
+  const lazyFiles = ['transaction-import.js', 'ui-admin.js', 'ui-ai.js', 'ui-export.js',
+    'ui-feat-backup.js', 'ui-pro-palette.js', 'ui-pro-reports.js', 'ui-pro-insights.js'];
+  assert.equal(deferTags.length, appFiles.length - lazyFiles.length,
+    `tag app defer (${deferTags.length}) harus sama dengan file dist/app (${appFiles.length}) minus ${lazyFiles.length} modul lazy`);
+  assert.deepEqual([...deferTags].sort(), appFiles.filter((f) => !lazyFiles.includes(f)).sort(),
+    'setiap file dist/app non-lazy harus punya tepat satu tag defer; modul lazy tidak boleh punya tag');
   assert.doesNotMatch(noComments, /<script src="\.\/app\//, 'tidak boleh ada tag app sinkron (tanpa defer)');
   assert.equal(deferTags[0], 'i18n-dict.js', 'i18n-dict.js harus tetap pertama');
   assert.equal(deferTags[deferTags.length - 1], 'sw-register.js', 'sw-register.js harus tetap terakhir');

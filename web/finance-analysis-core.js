@@ -567,11 +567,34 @@
     return Math.max(3, Math.min(60, (endIdx - minIdx) + 1));
   }
 
+  // Gelombang 1 muat bertahap: bandingkan agregat server
+  // (RPC get_financial_aggregates) dengan hitungan klien dari
+  // seluruh riwayat. Murni pembanding bayangan gelombang ini —
+  // angka tampil tetap dari klien. Toleransi 1 rupiah untuk
+  // beda numeric (server) vs float (klien).
+  function compareServerAggregates(server, client) {
+    const diffs = [];
+    if (!server || typeof server !== 'object' || !client) {
+      return { match: false, diffs: ['agregat server tidak tersedia'] };
+    }
+    const near = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) <= 1;
+    if (!near(server.wallets_total, client.walletsTotal)) diffs.push('wallets_total');
+    if (!near(server.utang_total, client.utangTotal)) diffs.push('utang_total');
+    if (!near(server.piutang_total, client.piutangTotal)) diffs.push('piutang_total');
+    const serverWallets = server.wallet_balances || {};
+    const clientWallets = client.walletBalances || {};
+    const ids = new Set([...Object.keys(serverWallets), ...Object.keys(clientWallets)]);
+    ids.forEach((id) => {
+      if (!near(serverWallets[id], clientWallets[id])) diffs.push('wallet:' + id);
+    });
+    return { match: diffs.length === 0, diffs };
+  }
+
   const coreApi = {
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
-    walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload
+    walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates
   };
   root.FinanceAnalysisCore = coreApi;
   if (typeof module !== 'undefined' && module.exports) module.exports = coreApi;

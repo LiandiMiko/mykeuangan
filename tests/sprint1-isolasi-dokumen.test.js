@@ -79,6 +79,9 @@ const EXPECTED_MIGRATIONS = [
   // 7 Des malam: check constraint saldo awal diganti trigger supaya
   // rename dompet legacy bersaldo awal negatif tidak ditolak.
   '20261207221500_wallet_rename_legacy_negative_opening.sql',
+  // Gelombang 1 roadmap 7 Des: RPC agregat all-time read-only +
+  // indeks (user_id,tanggal) — fondasi muat bertahap.
+  '20261207235000_financial_aggregates.sql',
 ];
 
 const TABLES_26 = [

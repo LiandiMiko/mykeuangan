@@ -344,6 +344,10 @@
   }
 
   async function importTransactionsCsv(file, selectedWalletId) {
+    // Gelombang 1: parser CSV (transaction-import.js) modul lazy.
+    if (typeof TransactionImport === 'undefined' && typeof window !== 'undefined' && window.mkLazy) {
+      await window.mkLazy.ensureModules(['transaction-import.js']);
+    }
     if (file.size > 2 * 1024 * 1024) {
       showActionError(new Error(t('lap.import_limit')));
       return;

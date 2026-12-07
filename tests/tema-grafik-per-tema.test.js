@@ -155,8 +155,8 @@ function collectStrings(node, out = []) {
 }
 function tipOf(cfg) { return cfg.options.plugins.tooltip; }
 
-test('grafik-per-tema (0): versi 3.20.61 ter-pin (satu sumber package.json)', () => {
-  assert.equal(pkg.version, '3.20.61');
+test('grafik-per-tema (0): versi 3.20.62 ter-pin (satu sumber package.json)', () => {
+  assert.equal(pkg.version, '3.20.62');
 });
 
 test('grafik-per-tema (1): dispatch + palet diekspor; deteksi tema hanya dari class html', () => {

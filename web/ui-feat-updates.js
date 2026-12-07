@@ -24,6 +24,48 @@
     };
   }
 
+  // Gelombang 1 roadmap 7 Des 2026: isi halaman Updates (~326 KB)
+  // tidak lagi di-inline ke index.html. Placeholder #view-updates
+  // hanya membawa meta rilis terakhir; isi penuh di-fetch dari
+  // updates.html (file sendiri, ter-precache SW jadi offline tetap
+  // bisa) saat view Pembaruan pertama dibuka, lalu menggantikan
+  // placeholder. Gagal fetch = placeholder tetap tampil dengan
+  // pesan, aplikasi lain tidak terganggu; percobaan berikutnya
+  // (buka view lagi) mencoba lagi.
+  let updatesLoadPromise = null;
+  function ensureUpdatesLoaded() {
+    const viewEl = document.getElementById('view-updates');
+    if (!viewEl || !viewEl.hasAttribute('data-updates-lazy')) return Promise.resolve(true);
+    if (updatesLoadPromise) return updatesLoadPromise;
+    updatesLoadPromise = fetch('./updates.html')
+      .then((res) => {
+        if (!res.ok) throw new Error('updates.html ' + res.status);
+        return res.text();
+      })
+      .then((html) => {
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const fresh = doc.getElementById('view-updates');
+        if (!fresh) throw new Error('updates.html tidak memuat #view-updates');
+        const imported = document.importNode(fresh, true);
+        const current = document.getElementById('view-updates');
+        if (current && current.classList.contains('hide')) imported.classList.add('hide');
+        else imported.classList.remove('hide');
+        if (current) current.replaceWith(imported);
+        if (typeof root.applyTranslations === 'function') root.applyTranslations();
+        refreshUpdatesBadge();
+        filterUpdatesList();
+        return true;
+      })
+      .catch((err) => {
+        updatesLoadPromise = null;
+        if (typeof console !== 'undefined' && console.warn) {
+          console.warn('[updates] gagal memuat riwayat pembaruan:', err);
+        }
+        return false;
+      });
+    return updatesLoadPromise;
+  }
+
   function hasUnreadRelease() {
     const meta = getLatestReleaseMeta();
     if (!meta.id) return false;
@@ -492,6 +534,7 @@
 
   Object.assign(root, {
     refreshUpdatesBadge,
+    ensureUpdatesLoaded,
     markLatestReleaseSeen,
     setUpdatesTopic,
     filterUpdatesList,

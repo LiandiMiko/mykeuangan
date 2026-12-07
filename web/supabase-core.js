@@ -643,7 +643,22 @@
     fetchWalletsAndTransfers, fetchAssetsOnly, fetchRecurringOnly, goalFromRow,
     createConflictError, isConflictError, loadVersionedRow, resolveExpectedVersion,
     MAX_NOMINAL,
-    handlers: { getInitialData },
+    handlers: {
+      getInitialData,
+      // Gelombang 1 muat bertahap: agregat all-time server sebagai
+      // pembanding bayangan. Migrasi RPC mungkin belum terpasang di
+      // produksi (deploy web tidak menerapkan migrasi) — gagal =
+      // null, aplikasi jalan persis seperti sebelumnya.
+      getFinancialAggregates: async () => {
+        try {
+          const { data, error } = await sb.rpc('get_financial_aggregates');
+          if (error) return null;
+          return data || null;
+        } catch (_) {
+          return null;
+        }
+      }
+    },
     // v3.20.30 (B1) — test/diagnostic surface sesi terikat PIN:
     // holder KEK sesi (memori saja) + kunci storage auth + adapter.
     // Dipakai modul PIN (ui-feat-account.js) dan tes

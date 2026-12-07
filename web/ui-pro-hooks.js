@@ -146,7 +146,7 @@
       root.switchView = function (id) {
         prevSwitch(id);
         renderMobileBottomNavState(id);
-        if (id === 'ai') restoreAiAnalysisCache();
+        if (id === 'ai' && typeof restoreAiAnalysisCache === 'function') restoreAiAnalysisCache();
       };
     }
     if (typeof root.renderAll === 'function' && !root._proRenderAllHooked) {
@@ -155,8 +155,10 @@
       root.renderAll = function () {
         prevRenderAll();
         renderQuickTemplates();
-        renderTagBars();
-        restoreAiAnalysisCache();
+        // Gelombang 1: renderTagBars (ui-pro-palette) + restoreAiAnalysisCache
+        // (ui-pro-insights) kini modul lazy — hanya bila sudah dimuat.
+        if (typeof renderTagBars === 'function') renderTagBars();
+        if (typeof restoreAiAnalysisCache === 'function') restoreAiAnalysisCache();
         maybeNotifyBrowserSummary();
       };
     }
@@ -173,6 +175,9 @@
     if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
       e.preventDefault();
       if (typeof openCommandPalette === 'function') openCommandPalette();
+      else if (root.mkLazy) root.mkLazy.ensureAction('openCommandPalette').then(() => {
+        if (typeof openCommandPalette === 'function') openCommandPalette();
+      }).catch(() => {});
     } else if (e.key === 'Escape' && document.getElementById('mkCommandPalette') && typeof closeCommandPalette === 'function') {
       closeCommandPalette();
     }

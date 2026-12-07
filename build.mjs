@@ -73,6 +73,8 @@ const WEB_MODULES = [
   // (ui-shell.js, ui-assets.js, ui-export.js, ui-feat-charts.js)
   // memanggil ensureChart/ensureJsPdf/ensureFlatpickr darinya.
   'lazy-vendors.js',
+  // Gelombang 1 roadmap 7 Des 2026: pemuat modul lazy (view berat).
+  'lazy-modules.js',
   'native-bridge.js',
   // FASE B (audit dashboard saran 10): snapshot-push widget Android.
   'widget-snapshot.js',
@@ -82,7 +84,6 @@ const WEB_MODULES = [
   'finance-analysis-backup.js',
   'finance-analysis.js',
   'finance-pro.js',
-  'transaction-import.js'
 ];
 
 const UI_CORE_MODULES = [
@@ -103,11 +104,8 @@ const UI_CORE_MODULES = [
   'ui-wallets.js',
   'ui-form.js',
   'ui-reports.js',
-  'ui-export.js',
   'ui-budget.js',
   'ui-recurring.js',
-  'ui-admin.js',
-  'ui-ai.js'
 ];
 
 const UI_FEATURES_MODULES = [
@@ -121,7 +119,6 @@ const UI_FEATURES_MODULES = [
   'ui-feat-updates.js',
   'ui-feat-modals.js',
   'ui-feat-analytics.js',
-  'ui-feat-backup.js',
   'ui-feat-account.js',
   'ui-feat-recurring.js',
   'ui-feat-hooks.js',
@@ -132,9 +129,6 @@ const UI_FEATURES_MODULES = [
 
 const UI_PRO_MODULES = [
   'ui-pro-quick.js',
-  'ui-pro-palette.js',
-  'ui-pro-reports.js',
-  'ui-pro-insights.js',
   'ui-pro-hooks.js'
 ];
 
@@ -143,6 +137,23 @@ const UI_PRO_MODULES = [
 // eksternal yang dimuat PALING AKHIR (setelah semua UI_PRO) karena
 // memakai window.showPwaUpdateToast dari ui-feat-updates.js.
 const APP_TAIL_MODULES = ['sw-register.js'];
+
+// Gelombang 1 roadmap 7 Des 2026 (muat bertahap): modul view/fitur
+// berat yang TIDAK dimuat di muka. File tetap ditulis ke dist/app/
+// dan ter-precache SW (offline tetap jalan), tapi tanpa tag
+// <script> di index.html — web/lazy-modules.js memuatnya saat
+// view dibuka / aksi dipanggil. Daftar ini HARUS sama dengan
+// LAZY_MODULE_FILES di web/lazy-modules.js (tes muat-bertahap).
+const LAZY_MODULES = [
+  'transaction-import.js',
+  'ui-admin.js',
+  'ui-ai.js',
+  'ui-export.js',
+  'ui-feat-backup.js',
+  'ui-pro-palette.js',
+  'ui-pro-reports.js',
+  'ui-pro-insights.js'
+];
 
 const SUPABASE_MODULES = [
   // Wave 3.1 / S5: password-policy.js HARUS dimuat pertama — semua
@@ -207,6 +218,31 @@ function emitAppScripts(files) {
   return files
     .map((f) => emitAppScript(f, minifyModule(fs.readFileSync(path.join(WEB, f), 'utf8'), f)))
     .join('\n');
+}
+
+// Gelombang 1 roadmap 7 Des 2026: modul lazy ditulis ke dist/app/
+// (dan ter-precache SW lewat appAssets) TANPA tag <script> —
+// web/lazy-modules.js yang memuatnya saat dibutuhkan.
+function emitLazyAppScripts(files) {
+  for (const f of files) {
+    appFiles.set(`app/${f}`, minifyModule(fs.readFileSync(path.join(WEB, f), 'utf8'), f));
+  }
+  return '';
+}
+
+// Gelombang 1: halaman Updates (src/updates.html, ~326 KB riwayat
+// rilis) tidak lagi di-inline ke index.html. Index hanya membawa
+// placeholder #view-updates + meta rilis terakhir (badge/bell tetap
+// jalan tanpa memuat isinya); isi penuh ditulis build ke
+// dist/updates.html dan di-fetch ui-feat-updates.js saat view
+// Pembaruan pertama dibuka. File itu ter-precache SW, jadi tetap
+// tersedia offline.
+function updatesPlaceholder(updatesHtml) {
+  const release = (updatesHtml.match(/data-latest-release="([^"]+)"/) || [])[1] || '';
+  const version = (updatesHtml.match(/data-latest-version="([^"]+)"/) || [])[1] || '';
+  return `<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="${release}" data-latest-version="${version}" data-updates-lazy="1">`
+    + '<div class="mk-skeleton rounded-3xl h-40" aria-hidden="true"></div>'
+    + '<p class="text-sm text-slate-500 dark:text-slate-400" data-i18n="updates.loading">Memuat riwayat pembaruan…</p></div>';
 }
 
 // Gelombang 7b / T12 — kamus I18N. Sumber tetap src/i18n.html (tes
@@ -519,7 +555,9 @@ function buildHtmlBundle(config, appVersion) {
     if (name === 'i18n') {
       return emitI18nDict();
     }
+    if (name === 'updates') return updatesPlaceholder(read('updates'));
     if (name === 'scripts') {
+      emitLazyAppScripts(LAZY_MODULES);
       return `${resolveSupabaseTag()}\n${emitAppScripts(WEB_MODULES)}\n${emitAppScripts(UI_CORE_MODULES)}\n` +
         `${emitAppScript('config.js', config)}\n${emitAppScripts(SUPABASE_MODULES)}`;
     }
@@ -587,6 +625,11 @@ for (const [rel, code] of appFiles) {
   fs.writeFileSync(path.join(OUT, rel), code);
 }
 const appAssets = [...appFiles.keys()].map((rel) => `./${rel}`);
+// Gelombang 1: isi penuh halaman Updates sebagai file terpisah,
+// ter-precache SW (offline tetap bisa dibuka), di-fetch saat view
+// Pembaruan pertama dibuka — bukan bagian index.html lagi.
+fs.writeFileSync(path.join(OUT, 'updates.html'), updatesHtml);
+appAssets.push('./updates.html');
 
 const vendorAssets = copyVendorDir(VENDOR_ROOT, path.join(OUT, 'vendor'), './vendor');
 
