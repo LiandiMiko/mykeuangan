@@ -49,14 +49,25 @@ update public.transactions t
   from public.wallets w
  where w.id = t.wallet_id and w.user_id = t.user_id
    and t.currency is distinct from w.currency;
+-- (Subquery, bukan LEFT JOIN di FROM: alias tabel target UPDATE tidak
+-- boleh direferensikan dari klausa JOIN — CI migrasi membuktikannya.)
 update public.transfers x
-   set from_currency = coalesce(fw.currency, 'IDR'),
-       to_currency = coalesce(tw.currency, fw.currency, 'IDR')
-  from public.wallets fw
-  left join public.wallets tw on tw.id = x.to_wallet and tw.user_id = x.user_id
- where fw.id = x.from_wallet and fw.user_id = x.user_id
-   and (x.from_currency is distinct from coalesce(fw.currency, 'IDR')
-        or x.to_currency is distinct from coalesce(tw.currency, fw.currency, 'IDR'));
+   set from_currency = coalesce(
+         (select fw.currency from public.wallets fw
+           where fw.id = x.from_wallet and fw.user_id = x.user_id), 'IDR'),
+       to_currency = coalesce(
+         (select tw.currency from public.wallets tw
+           where tw.id = x.to_wallet and tw.user_id = x.user_id),
+         (select fw.currency from public.wallets fw
+           where fw.id = x.from_wallet and fw.user_id = x.user_id), 'IDR')
+ where x.from_currency is distinct from coalesce(
+         (select fw.currency from public.wallets fw
+           where fw.id = x.from_wallet and fw.user_id = x.user_id), 'IDR')
+    or x.to_currency is distinct from coalesce(
+         (select tw.currency from public.wallets tw
+           where tw.id = x.to_wallet and tw.user_id = x.user_id),
+         (select fw.currency from public.wallets fw
+           where fw.id = x.from_wallet and fw.user_id = x.user_id), 'IDR');
 
 -- Mata uang dompet tidak bisa diubah setelah dibuat.
 create or replace function public.prevent_wallet_currency_change()
