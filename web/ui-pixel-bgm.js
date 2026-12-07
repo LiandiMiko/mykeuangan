@@ -21,6 +21,20 @@
    - Loop mulus via WebAudio (decodeAudioData + buffer loop);
      gagal muat audio = aplikasi tetap jalan normal, tanpa error
      yang mengganggu pengguna.
+
+   EFEK SUARA + GETAR — Gelombang 8 update besar (8 Des 2026):
+   klik 8-bit pada aksi utama saja (bukan semua sentuhan), bunyi
+   koin saat transaksi tersimpan, bunyi beda untuk hapus dan
+   gagal validasi/simpan, getar halus pada simpan/hapus/gagal.
+   Suara orisinal disintesis lokal (oscillator square/triangle,
+   tanpa berkas eksternal), menumpang konteks + tombol Bisu +
+   volume backsound di atas (satu kontrol bunyi), dengan sakelar
+   efek terpisah yang persisten. Audit skill: motion-design
+   (umpan balik mikro 80–120 md, sukses ringkas), UI/UX Pro Max
+   (getar hanya konfirmasi penting, jangan tiap ketukan),
+   GSAP/reduced-motion (getar mati, bunyi lembut tetap), agency
+   reviewer (bunyi bukan satu-satunya umpan balik — toast/dialog/
+   fokus tetap ada; throttle anti-spam; aria-pressed).
    ============================================================ */
 (function (root) {
   'use strict';
@@ -28,6 +42,7 @@
   var ASSET_URL = './vendor/pixel/pixel-backsound.mp3';
   var MUTE_KEY = 'mk_pixel_bgm_muted';
   var VOLUME_KEY = 'mk_pixel_bgm_volume';
+  var SFX_KEY = 'mk_pixel_sfx_enabled';
   var DEFAULT_VOLUME = 30; // skala slider 0–100, sengaja kecil
   var FADE_SECONDS = 0.6;
 
@@ -52,14 +67,73 @@
       && !state.locked
       && state.ready === true;
   }
+  // --- Efek suara (helper murni, diuji di tests/pixel-sfx.test.js) ---
+  // Nada orisinal chiptune: [frekuensi Hz, mulai detik, durasi detik].
+  // Klik sangat pendek (umpan balik mikro), koin dua nada naik,
+  // hapus turun lembut, gagal dua nada rendah. Total < 350 md.
+  var SFX_NOTES = {
+    click: { type: 'square', notes: [[880, 0, 0.035], [1319, 0.035, 0.05]] },
+    coin: { type: 'square', notes: [[988, 0, 0.07], [1319, 0.07, 0.24]] },
+    delete: { type: 'triangle', notes: [[392, 0, 0.07], [262, 0.07, 0.09], [196, 0.16, 0.12]] },
+    error: { type: 'square', notes: [[220, 0, 0.09], [185, 0.1, 0.14]] }
+  };
+  // Jeda minimum antar bunyi sejenis: klik cepat beruntun tidak
+  // menumpuk jadi berisik; koin/hapus/gagal tidak berulang rapat.
+  var SFX_THROTTLE_MS = { click: 90, coin: 400, delete: 400, error: 400 };
+  // Getar hanya untuk konfirmasi penting (bukan klik): pola web
+  // fallback dalam md; native memakai Capacitor Haptics.
+  var HAPTIC_PATTERNS = { coin: [12], delete: [18], error: [15, 60, 15] };
+  var HAPTIC_NATIVE_KIND = { coin: 'success', delete: 'light', error: 'warning' };
+  // Aksi utama yang boleh berbunyi klik. Sengaja daftar pendek:
+  // chip kategori, kalkulator nominal, geser volume, ganti tema,
+  // dan sentuhan lain TIDAK berbunyi. Elemen lain bisa ikut lewat
+  // atribut data-sfx="click" secara eksplisit.
+  var CLICK_ACTIONS = {
+    switchView: true, openForm: true, openTransferModal: true,
+    openQuickAddMenu: true, openCommandPalette: true
+  };
+  function sfxGainForVolume(v) {
+    // Puncak kecil: slider 30 ≈ 0,066, slider penuh pun 0,22.
+    return 0.22 * (clampVolume(v) / 100);
+  }
+  function shouldPlaySfx(state) {
+    return Boolean(state)
+      && state.theme === 'theme-pixel'
+      && !state.muted
+      && state.sfxEnabled !== false
+      && state.interacted === true
+      && state.visible !== false
+      && !state.locked
+      && state.ready === true
+      && clampVolume(state.volume) > 0;
+  }
+  function shouldHaptic(state) {
+    // Getar bukan bunyi: tidak ikut tombol Bisu/volume, tetapi ikut
+    // sakelar efek, tema Pixel, layar kunci, dan reduced-motion.
+    return Boolean(state)
+      && state.theme === 'theme-pixel'
+      && state.sfxEnabled !== false
+      && state.visible !== false
+      && !state.locked
+      && state.ready === true
+      && state.reducedMotion !== true;
+  }
   root.__mkPixelBgmPure = {
     ASSET_URL: ASSET_URL,
     MUTE_KEY: MUTE_KEY,
     VOLUME_KEY: VOLUME_KEY,
+    SFX_KEY: SFX_KEY,
     DEFAULT_VOLUME: DEFAULT_VOLUME,
+    SFX_NOTES: SFX_NOTES,
+    SFX_THROTTLE_MS: SFX_THROTTLE_MS,
+    HAPTIC_PATTERNS: HAPTIC_PATTERNS,
+    CLICK_ACTIONS: CLICK_ACTIONS,
     clampVolume: clampVolume,
     gainForVolume: gainForVolume,
-    shouldPlay: shouldPlay
+    sfxGainForVolume: sfxGainForVolume,
+    shouldPlay: shouldPlay,
+    shouldPlaySfx: shouldPlaySfx,
+    shouldHaptic: shouldHaptic
   };
 
   function storageGet(key) {
@@ -70,6 +144,9 @@
   }
 
   var muted = storageGet(MUTE_KEY) === '1';
+  var sfxEnabled = storageGet(SFX_KEY) !== '0'; // bawaan nyala
+  var lastSfxAt = {}; // kind -> timestamp md, untuk throttle
+  var duckTimer = null;
   var volume = clampVolume(storageGet(VOLUME_KEY) === null ? DEFAULT_VOLUME : storageGet(VOLUME_KEY));
   var interacted = false;
   var ctx = null;
@@ -231,6 +308,120 @@
     sync();
   }
 
+  function reducedMotion() {
+    try {
+      return typeof root.matchMedia === 'function'
+        && root.matchMedia('(prefers-reduced-motion: reduce)').matches === true;
+    } catch (_) { return false; }
+  }
+
+  function sfxState() {
+    var state = desiredState();
+    state.sfxEnabled = sfxEnabled;
+    state.volume = volume;
+    state.reducedMotion = reducedMotion();
+    return state;
+  }
+
+  // Turunkan backsound sebentar supaya efek terdengar jelas tanpa
+  // menaikkan volume efek; pulihkan ke volume pengguna sesudahnya.
+  function duckBacksound(seconds) {
+    if (!playing || !ctx || !gainNode) return;
+    rampGain(gainForVolume(volume) * 0.35, 0.03);
+    if (duckTimer) root.clearTimeout(duckTimer);
+    duckTimer = root.setTimeout(function () {
+      duckTimer = null;
+      if (playing && !muted) rampGain(gainForVolume(volume), 0.18);
+    }, Math.max(120, seconds * 1000 + 60));
+  }
+
+  function playSfx(kind) {
+    var spec = SFX_NOTES[kind];
+    if (!spec || !shouldPlaySfx(sfxState())) return false;
+    var nowMs = Date.now();
+    var throttle = SFX_THROTTLE_MS[kind] || 250;
+    if (lastSfxAt[kind] && nowMs - lastSfxAt[kind] < throttle) return false;
+    // Klik tidak boleh menimpa bunyi penting yang baru saja bunyi.
+    if (kind === 'click') {
+      for (var other in lastSfxAt) {
+        if (other !== 'click' && nowMs - lastSfxAt[other] < 120) return false;
+      }
+    }
+    var context = ensureContext();
+    if (!context || typeof context.createOscillator !== 'function') return false;
+    if (context.state === 'suspended' && typeof context.resume === 'function') {
+      context.resume().catch(function () { /* abaikan */ });
+    }
+    lastSfxAt[kind] = nowMs;
+    var peak = sfxGainForVolume(volume);
+    var startAt = context.currentTime;
+    var total = 0;
+    try {
+      spec.notes.forEach(function (note) {
+        var osc = context.createOscillator();
+        var env = context.createGain();
+        osc.type = spec.type;
+        osc.frequency.value = note[0];
+        var t0 = startAt + note[1];
+        var t1 = t0 + note[2];
+        total = Math.max(total, note[1] + note[2]);
+        // Envelope pendek: serang 5 md, lepas eksponensial — bunyi
+        // 8-bit yang halus, bukan dengung keras yang terpotong.
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.exponentialRampToValueAtTime(peak, t0 + 0.005);
+        env.gain.exponentialRampToValueAtTime(0.0001, t1);
+        osc.connect(env);
+        env.connect(context.destination);
+        osc.start(t0);
+        osc.stop(t1 + 0.02);
+      });
+    } catch (_) { return false; }
+    duckBacksound(total);
+    return true;
+  }
+
+  function playHaptic(kind) {
+    if (!HAPTIC_PATTERNS[kind] || !shouldHaptic(sfxState())) return false;
+    var nowMs = Date.now();
+    if (lastSfxAt['haptic:' + kind] && nowMs - lastSfxAt['haptic:' + kind] < 400) return false;
+    lastSfxAt['haptic:' + kind] = nowMs;
+    try {
+      var native = Boolean(root.Capacitor
+        && typeof root.Capacitor.isNativePlatform === 'function'
+        && root.Capacitor.isNativePlatform());
+      if (native && typeof root.triggerHaptic === 'function') {
+        root.triggerHaptic(HAPTIC_NATIVE_KIND[kind]);
+        return true;
+      }
+      var nav = root.navigator;
+      if (nav && typeof nav.vibrate === 'function') {
+        return nav.vibrate(HAPTIC_PATTERNS[kind].slice()) !== false;
+      }
+    } catch (_) { /* getar tidak didukung: diam saja */ }
+    return false;
+  }
+
+  // Satu pintu umpan balik untuk pemanggil (form transaksi dll):
+  // kind = 'click' | 'coin' | 'delete' | 'error'. Bunyi dan getar
+  // masing-masing dijaga aturannya sendiri; kegagalan apa pun di
+  // sini tidak boleh mengganggu alur aplikasi.
+  function feedback(kind) {
+    var heard = false;
+    var felt = false;
+    try { heard = playSfx(kind); } catch (_) { /* abaikan */ }
+    try { felt = playHaptic(kind); } catch (_) { /* abaikan */ }
+    return { heard: heard, felt: felt };
+  }
+
+  function setSfxEnabled(next) {
+    sfxEnabled = Boolean(next);
+    storageSet(SFX_KEY, sfxEnabled ? '1' : '0');
+    syncSettingsUi();
+    // Menyalakan efek = pratinjau klik sekali (bila tidak bisu),
+    // supaya pengguna langsung tahu bunyinya seperti apa.
+    if (sfxEnabled) { markInteracted(); feedback('click'); }
+  }
+
   function syncSettingsUi() {
     var doc = root.document;
     if (!doc || typeof doc.getElementById !== 'function') return;
@@ -249,6 +440,19 @@
     if (slider && doc.activeElement !== slider && Number(slider.value) !== volume) {
       slider.value = String(volume);
     }
+    var sfxBtn = doc.getElementById('pixelSfxToggleBtn');
+    if (sfxBtn) {
+      sfxBtn.setAttribute('aria-pressed', String(sfxEnabled));
+      var sfxLabel = doc.getElementById('pixelSfxLabel');
+      if (sfxLabel) {
+        var sfxKey = sfxEnabled ? 'settings.pixel_sfx_on' : 'settings.pixel_sfx_off';
+        sfxLabel.textContent = typeof root.t === 'function' ? root.t(sfxKey) : (sfxEnabled ? 'Nyala' : 'Mati');
+      }
+      // Ikon tetap ph-coins (ada di subset Phosphor); keadaan
+      // dibawa label Nyala/Mati + aria-pressed, bukan ikon saja.
+      var sfxIcon = doc.getElementById('pixelSfxIcon');
+      if (sfxIcon) sfxIcon.className = 'ph ph-coins text-lg' + (sfxEnabled ? '' : ' opacity-40');
+    }
   }
 
   // --- Pemasangan listener (sekali, idempotent) ---
@@ -258,6 +462,18 @@
     var doc = root.document;
     doc.addEventListener('pointerdown', markInteracted, { passive: true });
     doc.addEventListener('keydown', markInteracted);
+    // Klik 8-bit hanya pada aksi utama (daftar pendek CLICK_ACTIONS
+    // atau data-sfx="click" eksplisit), bukan semua sentuhan.
+    doc.addEventListener('click', function (event) {
+      try {
+        var target = event && event.target;
+        if (!target || typeof target.closest !== 'function') return;
+        var el = target.closest('[data-action], [data-sfx="click"]');
+        if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
+        var action = el.getAttribute('data-action') || '';
+        if (CLICK_ACTIONS[action] || el.getAttribute('data-sfx') === 'click') feedback('click');
+      } catch (_) { /* abaikan */ }
+    });
     doc.addEventListener('visibilitychange', function () {
       if (doc.visibilityState !== 'visible') stopPlayback(true);
       else sync();
@@ -283,10 +499,14 @@
     sync: sync,
     setMuted: setMuted,
     setVolume: setVolume,
+    setSfxEnabled: setSfxEnabled,
+    playSfx: playSfx,
+    feedback: feedback,
     getState: function () {
       return {
         muted: muted,
         volume: volume,
+        sfxEnabled: sfxEnabled,
         interacted: interacted,
         playing: playing,
         contextState: ctx ? ctx.state : 'none',
@@ -294,7 +514,10 @@
       };
     }
   };
+  // Pintu umpan balik global untuk form transaksi dll.
+  root.mkPixelFeedback = feedback;
   // Aksi delegasi dari Pengaturan (data-action di src/settings.html).
   root.togglePixelBgmMute = function () { markInteracted(); setMuted(!muted); };
   root.setPixelBgmVolume = function (value) { markInteracted(); setVolume(value); };
+  root.togglePixelSfx = function () { markInteracted(); setSfxEnabled(!sfxEnabled); };
 })(typeof window !== 'undefined' ? window : globalThis);

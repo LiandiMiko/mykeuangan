@@ -436,7 +436,13 @@
       setFormFieldError('tr_nominal', 'tr_nominal_error', 'Masukkan nominal lebih dari 0.');
       if (!firstInvalid) firstInvalid = document.getElementById('tr_nominal');
     }
-    if (firstInvalid) { firstInvalid.focus(); return; }
+    if (firstInvalid) {
+      // Gelombang 8: bunyi gagal validasi (hanya tema Pixel);
+      // fokus ke kolom salah tetap umpan balik utamanya.
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('error'); } catch (_) { /* abaikan */ } }
+      firstInvalid.focus();
+      return;
+    }
 
     // Sprint 1 UX (v3.20.34) Fase 4 — peringatan duplikat SEBELUM
     // simpan: kategori + nominal + tipe sama di tanggal yang sama
@@ -506,6 +512,9 @@
       // Fase 4: ingat kategori terakhir per tipe (untuk default +
       // chip di form berikutnya).
       rememberCategory(p.tipe, p.kategori);
+      // Gelombang 8: bunyi koin + getar halus (hanya tema Pixel),
+      // tepat saat transaksi benar-benar tersimpan.
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
       Swal.fire({
         icon: 'success',
         title: 'Tersimpan!',
@@ -522,6 +531,7 @@
       }, 350);
     } catch (err) {
       console.error('[submitTransaction] error:', err);
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('error'); } catch (_) { /* abaikan */ } }
       Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: toUserErrorMessage(err), customClass: { popup: getSwalClass() } });
     } finally {
       if (submitBtn) {
@@ -1045,6 +1055,8 @@
       try {
         const res = await callServer('api_deleteTransaction', id, targetTx ? targetTx.version : undefined);
         await refreshFromServer(res);
+        // Gelombang 8: bunyi hapus + getar halus (hanya tema Pixel).
+        if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('delete'); } catch (_) { /* abaikan */ } }
         // Sudah dihapus perangkat lain sebelum hapusan ini sampai:
         // sukses idempotent — tanpa toast Undo (undo atas hapusan
         // perangkat lain tidak masuk akal).
