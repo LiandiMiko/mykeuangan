@@ -23,12 +23,25 @@
 begin;
 set local lock_timeout = '5s';
 
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('receipt-attachments', 'receipt-attachments', false, 1572864, array['image/jpeg'])
-on conflict (id) do update
-  set public = false,
-      file_size_limit = 1572864,
-      allowed_mime_types = array['image/jpeg'];
+-- Bucket + policy storage hanya bila skema storage Supabase ada.
+-- Di produksi Supabase selalu ada; Postgres polos (CI migrasi) tidak
+-- punya skema storage, dan di sana tabel metadata + RLS + trigger di
+-- bawah tetap terpasang dan teruji. Tanpa guard ini migrasi gagal
+-- total di CI (ERROR relation "storage.buckets" does not exist).
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    execute $receipt$
+      insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+      values ('receipt-attachments', 'receipt-attachments', false, 1572864, array['image/jpeg'])
+      on conflict (id) do update
+        set public = false,
+            file_size_limit = 1572864,
+            allowed_mime_types = array['image/jpeg']
+    $receipt$;
+  end if;
+end;
+$$;
 
 create table if not exists public.transaction_attachments (
   id uuid primary key default gen_random_uuid(),
@@ -120,39 +133,51 @@ create trigger transaction_attachments_guard
 
 -- Policy storage: folder pertama = uid pemilik, nama berkas persis pola
 -- uuid/uuid/uuid.jpg (tanpa traversal, tanpa ekstensi lain).
-drop policy if exists "receipt attachments select own" on storage.objects;
-create policy "receipt attachments select own" on storage.objects
-  for select to authenticated
-  using (
-    bucket_id = 'receipt-attachments'
-    and (storage.foldername(name))[1] = auth.uid()::text
-    and name ~ ('^' || auth.uid()::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
-    and public.is_active_user()
-  );
-
 -- INSERT berkas hanya untuk baris metadata yang sudah tercatat (kuota
 -- trigger tabel jadi gerbang tunggal; tidak ada unggahan yatim bebas).
-drop policy if exists "receipt attachments insert own" on storage.objects;
-create policy "receipt attachments insert own" on storage.objects
-  for insert to authenticated
-  with check (
-    bucket_id = 'receipt-attachments'
-    and (storage.foldername(name))[1] = auth.uid()::text
-    and name ~ ('^' || auth.uid()::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
-    and public.is_active_user()
-    and exists (
-      select 1 from public.transaction_attachments a
-      where a.storage_path = name and a.user_id = auth.uid()
-    )
-  );
+-- Dibungkus guard skema storage yang sama seperti bucket di atas.
+do $$
+begin
+  if to_regclass('storage.objects') is not null then
+    execute $receipt$
+      drop policy if exists "receipt attachments select own" on storage.objects;
+      create policy "receipt attachments select own" on storage.objects
+        for select to authenticated
+        using (
+          bucket_id = 'receipt-attachments'
+          and (storage.foldername(name))[1] = auth.uid()::text
+          and name ~ ('^' || auth.uid()::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
+          and public.is_active_user()
+        );
 
-drop policy if exists "receipt attachments delete own" on storage.objects;
-create policy "receipt attachments delete own" on storage.objects
-  for delete to authenticated
-  using (
-    bucket_id = 'receipt-attachments'
-    and (storage.foldername(name))[1] = auth.uid()::text
-    and public.is_active_user()
-  );
+      -- INSERT berkas hanya untuk baris metadata yang sudah tercatat (kuota
+      -- trigger tabel jadi gerbang tunggal; tidak ada unggahan yatim bebas).
+      drop policy if exists "receipt attachments insert own" on storage.objects;
+      create policy "receipt attachments insert own" on storage.objects
+        for insert to authenticated
+        with check (
+          bucket_id = 'receipt-attachments'
+          and (storage.foldername(name))[1] = auth.uid()::text
+          and name ~ ('^' || auth.uid()::text || '/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jpg$')
+          and public.is_active_user()
+          and exists (
+            select 1 from public.transaction_attachments a
+            where a.storage_path = name and a.user_id = auth.uid()
+          )
+        );
+
+      drop policy if exists "receipt attachments delete own" on storage.objects;
+      create policy "receipt attachments delete own" on storage.objects
+        for delete to authenticated
+        using (
+          bucket_id = 'receipt-attachments'
+          and (storage.foldername(name))[1] = auth.uid()::text
+          and public.is_active_user()
+        );
+
+    $receipt$;
+  end if;
+end;
+$$;
 
 commit;
