@@ -566,6 +566,8 @@
           root.isDataReady = false;
           return;
         }
+        // Prompt kunci selesai -> animasi masuk baru boleh tampil.
+        showPixelBootScreen();
       }
       // Batas waktu muat data awal: callServer menunggu core.ready
       // (resolve di finishLogin). Bila pemulihan sesi gagal di tengah
@@ -640,6 +642,13 @@
   const PX_BOOT_MS = 2100;
   function showPixelBootScreen() {
     if (typeof document === 'undefined' || !document.body) return;
+    // Gelombang 7: animasi masuk TIDAK boleh menutupi layar/prompt
+    // kunci (overlay boot z-1050 di atas overlay kunci z-90).
+    // Saat terkunci boot ditunda; loadInitialAppData menampilkannya
+    // sesudah buka kunci berhasil.
+    try {
+      if (localStorage.getItem('mk_app_pin_hash') && sessionStorage.getItem('mk_pin_unlocked') !== '1') return;
+    } catch (_) { /* abaikan */ }
     if (!document.documentElement.classList.contains('theme-pixel')) return;
     if (typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (document.getElementById('mkPxBootOverlay')) return;

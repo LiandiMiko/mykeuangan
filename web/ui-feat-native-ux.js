@@ -167,9 +167,9 @@
       // Gelombang 7c: error teknis supabase-js bila lolos dari
       // callWebAuthnFunction tanpa sempat diterjemahkan (mis. jalur
       // lain yang memanggil sb.functions.invoke langsung).
-      FunctionsHttpError: msg('Verifikasi server gagal. Coba lagi atau gunakan PIN.', 'Server verification failed. Try again or use your PIN.'),
-      FunctionsFetchError: msg('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi atau gunakan PIN.', 'Cannot reach the server. Check your internet connection, then try again or use your PIN.'),
-      FunctionsRelayError: msg('Server sedang bermasalah. Coba lagi sebentar lagi atau gunakan PIN.', 'The server is having trouble. Try again shortly or use your PIN.')
+      FunctionsHttpError: msg('Verifikasi server gagal. Coba lagi atau gunakan password akun.', 'Server verification failed. Try again or use your account password.'),
+      FunctionsFetchError: msg('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi atau gunakan password akun.', 'Cannot reach the server. Check your internet connection, then try again or use your account password.'),
+      FunctionsRelayError: msg('Server sedang bermasalah. Coba lagi sebentar lagi atau gunakan password akun.', 'The server is having trouble. Try again shortly or use your account password.')
     };
     if (map[code]) return map[code];
     if (code === 'NotAllowedError' || code === '10' || code === '13' || /cancel|abort|timeout/i.test(rawMsg)) {
@@ -452,12 +452,12 @@
   function webAuthnServerFailureMessage(error) {
     const name = String((error && (error.name || error.code)) || '');
     if (name === 'FunctionsFetchError') {
-      return msg('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi atau gunakan PIN.', 'Cannot reach the server. Check your internet connection, then try again or use your PIN.');
+      return msg('Tidak dapat terhubung ke server. Periksa koneksi internet, lalu coba lagi atau gunakan password akun.', 'Cannot reach the server. Check your internet connection, then try again or use your account password.');
     }
     if (name === 'FunctionsRelayError') {
-      return msg('Server sedang bermasalah. Coba lagi sebentar lagi atau gunakan PIN.', 'The server is having trouble. Try again shortly or use your PIN.');
+      return msg('Server sedang bermasalah. Coba lagi sebentar lagi atau gunakan password akun.', 'The server is having trouble. Try again shortly or use your account password.');
     }
-    return msg('Verifikasi server gagal. Coba lagi atau gunakan PIN.', 'Server verification failed. Try again or use your PIN.');
+    return msg('Verifikasi server gagal. Coba lagi atau gunakan password akun.', 'Server verification failed. Try again or use your account password.');
   }
   // Pesan penolakan server (HTTP 400 dari finish-assertion) — artinya
   // authenticator sudah dipanggil dan server menolak hasilnya (tanda
@@ -645,7 +645,7 @@
           title: 'MyKeuGuech',
           subtitle: msg('Verifikasi sidik jari atau wajah', 'Verify fingerprint or face'),
           reason: msg('Buka kunci MyKeuGuech', 'Unlock MyKeuGuech'),
-          negativeButtonText: msg('Gunakan PIN', 'Use PIN')
+          negativeButtonText: msg('Gunakan password', 'Use password')
         });
         return true;
       } catch (_) {
@@ -740,6 +740,10 @@
   }
 
   async function toggleBiometricUnlock() {
+    // Gelombang 7: jalur utama kunci biometrik tanpa PIN.
+    const feat7 = root.__mkFeat || {};
+    if (isBiolockEnrolled() && typeof feat7.disableBiolockFlow === 'function') { await feat7.disableBiolockFlow(); return; }
+    if (!isBiolockEnrolled() && typeof feat7.enableBiolockFlow === 'function' && feat7.biolock) { await feat7.enableBiolockFlow(); return; }
     if (!localStorage.getItem('mk_app_pin_hash')) {
       await waitSwalClosed();
       Swal.fire({ icon: 'info', title: msg('Atur PIN Dulu', 'Set PIN First'), text: msg('Simpan PIN 4–6 digit terlebih dahulu sebelum mengaktifkan biometrik.', 'Save a 4–6 digit PIN before enabling biometrics.'), customClass: { popup: getSwalClass() } });
@@ -846,7 +850,7 @@
       if (waitSec > 0) {
         setBiometricButtonLocked(btn, waitSec);
         await waitSwalClosed();
-        Swal.fire({ icon: 'warning', title: msg('Biometrik Terkunci Sementara', 'Biometrics Temporarily Locked'), text: msg(`Terlalu banyak percobaan biometrik yang gagal. Coba lagi dalam ${waitSec} detik atau gunakan PIN.`, `Too many failed biometric attempts. Try again in ${waitSec} seconds or use your PIN.`), customClass: { popup: getSwalClass() } });
+        Swal.fire({ icon: 'warning', title: msg('Biometrik Terkunci Sementara', 'Biometrics Temporarily Locked'), text: msg(`Terlalu banyak percobaan biometrik yang gagal. Coba lagi dalam ${waitSec} detik atau gunakan password akun.`, `Too many failed biometric attempts. Try again in ${waitSec} seconds or use your account password.`), customClass: { popup: getSwalClass() } });
         return;
       }
       btn.disabled = true;
@@ -865,6 +869,9 @@
   }
 
   function decorateAccountBiometricRow(hasPin) {
+    // Gelombang 7: Pengaturan merender seksi kunci biometrik sendiri
+    // (ui-feat-account.js); baris lama berbasis input PIN pensiun.
+    if (typeof document !== 'undefined' && document.getElementById('acc-biolock-section')) return;
     const pinInput = document.getElementById('acc-pin-input');
     if (!pinInput || !pinInput.parentElement) return;
     const container = pinInput.parentElement;
@@ -1000,6 +1007,234 @@
     }, { passive: true });
   }
 
+
+  /* ============================================================
+     GELOMBANG 7 — KUNCI APLIKASI BIOMETRIK TANPA PIN
+     Rahasia kunci acak 256-bit (pengganti PIN sebagai bahan kunci
+     internal DEK/sesi) TIDAK pernah disimpan plaintext. Ia hanya
+     ada terbungkus:
+       (a) biometrik terikat kripto — Android: kunci AES-GCM di
+           Android Keystore yang wajib autentikasi biometrik per
+           pemakaian (CryptoObject, plugin NativeBiometric
+           wrapLockSecret/unwrapLockSecret); Web: WebAuthn PRF,
+           output PRF -> HKDF -> KEK AES-GCM.
+       (b) pemulihan password akun — PBKDF2 600rb -> AES-GCM,
+           bisa dibuka OFFLINE (password benar = dekripsi berhasil).
+     Assertion biometrik saja (verifyIdentity / WebAuthn server)
+     TIDAK cukup membuka apa pun di jalur ini: tanpa sidik
+     jari/wajah yang benar, kunci Keystore/PRF tidak menghasilkan
+     rahasia, DEK dan sesi tetap terkunci. Bila platform tidak
+     mendukung ikatan kripto (PRF tidak tersedia / plugin lama),
+     pendaftaran GAGAL dan PIN lama dipertahankan — tidak ada
+     penurunan diam-diam ke gerbang UI.
+     ============================================================ */
+  const BIOLOCK_KEY = 'mk_biolock_v1';
+  const BIOLOCK_PBKDF2_ITERATIONS = 600000;
+
+  function readBiolock() {
+    try {
+      const v = JSON.parse(localStorage.getItem(BIOLOCK_KEY) || 'null');
+      return v && v.format === 'mk-biolock-v1' ? v : null;
+    } catch (_) { return null; }
+  }
+  function isBiolockEnrolled() { return Boolean(readBiolock()); }
+  function writeBiolock(blob) { localStorage.setItem(BIOLOCK_KEY, JSON.stringify(blob)); }
+  function clearBiolock() { try { localStorage.removeItem(BIOLOCK_KEY); } catch (_) { /* abaikan */ } }
+
+  function biolockRandomB64Url(n) {
+    const b = new Uint8Array(n); crypto.getRandomValues(b);
+    return bytesToBase64Url(b);
+  }
+  function biolockBytesToB64(bytes) {
+    let bin = ''; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function biolockB64ToBytes(b64) {
+    const bin = atob(String(b64 || ''));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function biolockAesEncrypt(key, plaintext) {
+    const iv = new Uint8Array(12); crypto.getRandomValues(iv);
+    const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(String(plaintext)));
+    return { iv: biolockBytesToB64(iv), ct: biolockBytesToB64(new Uint8Array(ct)) };
+  }
+  async function biolockAesDecrypt(key, wrap) {
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: biolockB64ToBytes(wrap.iv) }, key, biolockB64ToBytes(wrap.ct));
+    return new TextDecoder().decode(plain);
+  }
+  async function biolockPasswordKek(password, saltBytes, iterations) {
+    const mat = await crypto.subtle.importKey('raw',
+      new TextEncoder().encode('mk-biolock-password:' + String(password || '')), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: saltBytes, iterations: Number(iterations) > 0 ? Math.floor(Number(iterations)) : BIOLOCK_PBKDF2_ITERATIONS, hash: 'SHA-256' },
+      mat, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function wrapSecretWithPassword(secret, password) {
+    const salt = new Uint8Array(16); crypto.getRandomValues(salt);
+    const kek = await biolockPasswordKek(password, salt, BIOLOCK_PBKDF2_ITERATIONS);
+    const env = await biolockAesEncrypt(kek, secret);
+    return { format: 'mk-biolock-password-wrap-v1', kdf: 'PBKDF2-SHA256', iterations: BIOLOCK_PBKDF2_ITERATIONS, salt: biolockBytesToB64(salt), iv: env.iv, ct: env.ct };
+  }
+  async function unwrapSecretWithPassword(blob, password) {
+    const wrap = blob && blob.passwordWrap;
+    if (!wrap || wrap.format !== 'mk-biolock-password-wrap-v1') return null;
+    try {
+      const kek = await biolockPasswordKek(password, biolockB64ToBytes(wrap.salt), wrap.iterations);
+      return await biolockAesDecrypt(kek, wrap);
+    } catch (_) { return null; }
+  }
+  async function biolockPrfKek(prfOutput, saltBytes) {
+    const mat = await crypto.subtle.importKey('raw', prfOutput, 'HKDF', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+      { name: 'HKDF', hash: 'SHA-256', salt: saltBytes, info: new TextEncoder().encode('mk-biolock-prf-v1') },
+      mat, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  function prfOutputOf(cred) {
+    try {
+      const ext = cred && typeof cred.getClientExtensionResults === 'function' ? cred.getClientExtensionResults() : null;
+      const first = ext && ext.prf && ext.prf.results && ext.prf.results.first;
+      return first ? new Uint8Array(first) : null;
+    } catch (_) { return null; }
+  }
+  async function prfAssertion(credIdB64, prfSaltBytes) {
+    const publicKey = {
+      challenge: (() => { const c = new Uint8Array(32); crypto.getRandomValues(c); return c; })(),
+      allowCredentials: [{ type: 'public-key', id: base64UrlToBytes(credIdB64), transports: ['internal'] }],
+      userVerification: 'required',
+      timeout: 45000,
+      extensions: { prf: { eval: { first: prfSaltBytes } } }
+    };
+    const rpId = resolveWebAuthnRpId();
+    if (rpId) publicKey.rpId = rpId;
+    const assertion = await navigator.credentials.get({ publicKey });
+    return prfOutputOf(assertion);
+  }
+  // Pendaftaran web: buat kredensial platform dengan ekstensi PRF.
+  // Mengembalikan { credId, prfSalt, wrap } atau melempar Error
+  // berkode 'prf_unsupported' bila authenticator tidak memberi
+  // output PRF — pemanggil WAJIB mempertahankan PIN lama.
+  async function enrollPrfWrap(secret) {
+    if (!navigator.credentials || typeof navigator.credentials.create !== 'function') {
+      const e = new Error('prf_unsupported'); e.code = 'prf_unsupported'; throw e;
+    }
+    const prfSalt = new Uint8Array(32); crypto.getRandomValues(prfSalt);
+    const challenge = new Uint8Array(32); crypto.getRandomValues(challenge);
+    const rpId = resolveWebAuthnRpId();
+    const rp = rpId ? { name: 'MyKeuGuech', id: rpId } : { name: 'MyKeuGuech' };
+    const userBytes = new TextEncoder().encode(String(root.sessionUser || 'mykeuguech-user').slice(0, 48));
+    const cred = await navigator.credentials.create({
+      publicKey: {
+        challenge, rp,
+        user: { id: userBytes, name: String(root.sessionUser || 'user'), displayName: String(root.sessionUser || 'User') },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },
+        timeout: 45000,
+        extensions: { prf: { eval: { first: prfSalt } } }
+      }
+    });
+    if (!cred || !cred.rawId) { const e = new Error('prf_unsupported'); e.code = 'prf_unsupported'; throw e; }
+    const credId = bytesToBase64Url(new Uint8Array(cred.rawId));
+    let output = prfOutputOf(cred);
+    if (!output) output = await prfAssertion(credId, prfSalt);
+    if (!output || output.length < 16) { const e = new Error('prf_unsupported'); e.code = 'prf_unsupported'; throw e; }
+    const kek = await biolockPrfKek(output, prfSalt);
+    const env = await biolockAesEncrypt(kek, secret);
+    return { credId, prfSalt: biolockBytesToB64(prfSalt), wrap: { format: 'mk-biolock-prf-wrap-v1', iv: env.iv, ct: env.ct } };
+  }
+  async function unwrapSecretPrf(blob) {
+    const output = await prfAssertion(blob.credId, biolockB64ToBytes(blob.prfSalt));
+    if (!output) return null;
+    const kek = await biolockPrfKek(output, biolockB64ToBytes(blob.prfSalt));
+    return biolockAesDecrypt(kek, blob.biometricWrap);
+  }
+  function nativeBiolockPlugin() {
+    const plugin = getNativeBiometricPlugin();
+    return plugin && typeof plugin.wrapLockSecret === 'function' && typeof plugin.unwrapLockSecret === 'function' ? plugin : null;
+  }
+  // Buat bungkus biometrik untuk rahasia. Native lebih dulu (APK),
+  // lalu PRF (web). Melempar Error berkode bila tidak ada ikatan
+  // kripto yang tersedia — tidak pernah pura-pura berhasil.
+  async function createBiometricWrap(secret) {
+    const plugin = nativeBiolockPlugin();
+    if (plugin) {
+      const res = await plugin.wrapLockSecret({
+        secret, title: 'MyKeuGuech',
+        subtitle: msg('Aktifkan kunci sidik jari / wajah', 'Enable fingerprint / face lock'),
+        negativeButtonText: msg('Batal', 'Cancel')
+      });
+      if (!res || !res.iv || !res.ct) { const e = new Error('native_wrap_failed'); e.code = 'native_wrap_failed'; throw e; }
+      return { method: 'native', biometricWrap: { format: 'mk-biolock-native-wrap-v1', iv: res.iv, ct: res.ct } };
+    }
+    if (isNativePlatform()) { const e = new Error('native_plugin_missing'); e.code = 'native_plugin_missing'; throw e; }
+    const prf = await enrollPrfWrap(secret);
+    return { method: 'prf', credId: prf.credId, prfSalt: prf.prfSalt, biometricWrap: prf.wrap };
+  }
+  // Buka rahasia dengan biometrik. Mengembalikan rahasia, atau null
+  // bila gagal/dibatalkan/tidak tersedia. Cooldown percobaan yang
+  // sama dengan biometrik lama berlaku; password selalu tersedia
+  // sebagai jalan keluar sehingga tidak ada lockout permanen.
+  async function unwrapSecretWithBiometric(blob) {
+    const b = blob || readBiolock();
+    if (!b) return null;
+    if (getBiometricCooldownSeconds() > 0) return null;
+    try {
+      let secret = null;
+      if (b.method === 'native') {
+        const plugin = nativeBiolockPlugin();
+        if (!plugin) return null;
+        const res = await plugin.unwrapLockSecret({
+          iv: b.biometricWrap.iv, ct: b.biometricWrap.ct, title: 'MyKeuGuech',
+          subtitle: msg('Verifikasi sidik jari atau wajah', 'Verify fingerprint or face'),
+          negativeButtonText: msg('Gunakan password', 'Use password')
+        });
+        secret = res && res.secret ? String(res.secret) : null;
+      } else if (b.method === 'prf') {
+        secret = await unwrapSecretPrf(b);
+      }
+      if (secret) { clearBiometricFailures(); return secret; }
+      recordBiometricFailure();
+      return null;
+    } catch (err) {
+      // Kunci Keystore tidak valid lagi (sidik jari baru ditambah)
+      // bukan kegagalan percobaan pengguna — tandai supaya pemanggil
+      // menawarkan pendaftaran ulang setelah password berhasil.
+      if (err && (err.code === 'key_invalidated' || /key_invalidated/.test(String(err.message || '')))) {
+        try { sessionStorage.setItem('mk_biolock_key_invalidated', '1'); } catch (_) { /* abaikan */ }
+        return null;
+      }
+      recordBiometricFailure();
+      return null;
+    }
+  }
+  async function deleteNativeLockKey() {
+    const plugin = nativeBiolockPlugin();
+    if (plugin && typeof plugin.deleteLockKey === 'function') {
+      try { await plugin.deleteLockKey(); } catch (_) { /* abaikan */ }
+    }
+  }
+  async function checkBiolockAvailability() {
+    if (nativeBiolockPlugin()) {
+      const avail = await checkBiometricAvailability();
+      return { supported: Boolean(avail.supported), method: 'native', reason: avail.reason };
+    }
+    if (isNativePlatform()) return { supported: false, method: 'native', reason: 'native_plugin_missing' };
+    const avail = await checkBiometricAvailability();
+    if (!avail.supported) return { supported: false, method: 'prf', reason: avail.reason };
+    // PRF tidak bisa dipastikan tanpa mencoba pendaftaran; laporkan
+    // 'maybe' jujur — pendaftaran yang gagal mempertahankan PIN.
+    let prf = null;
+    try {
+      if (root.PublicKeyCredential && typeof root.PublicKeyCredential.getClientCapabilities === 'function') {
+        const caps = await root.PublicKeyCredential.getClientCapabilities();
+        if (caps && typeof caps.prf === 'boolean') prf = caps.prf;
+      }
+    } catch (_) { prf = null; }
+    return { supported: prf !== false, method: 'prf', reason: prf === false ? 'prf_unsupported' : 'available', prfKnown: prf !== null };
+  }
+
   document.addEventListener('DOMContentLoaded', initPullToRefresh);
   document.addEventListener('click', (e) => {
     // Gelombang 4 (R17): selektor onclick lama sudah mati sejak Wave 2.4
@@ -1035,6 +1270,13 @@
   root.__mkFeat.bindPinModalBiometricRetry = bindPinModalBiometricRetry;
   root.__mkFeat.decoratePinModalBiometricButton = decoratePinModalBiometricButton;
   root.__mkFeat.decorateAccountBiometricRow = decorateAccountBiometricRow;
+  root.__mkFeat.biolock = {
+    BIOLOCK_KEY, readBiolock, isBiolockEnrolled, writeBiolock, clearBiolock,
+    randomSecret: () => biolockRandomB64Url(32),
+    wrapSecretWithPassword, unwrapSecretWithPassword,
+    createBiometricWrap, unwrapSecretWithBiometric, deleteNativeLockKey,
+    checkBiolockAvailability, enrollPrfWrap
+  };
   // Wave 3.1 / S1 — test/diagnostic surface for the WebAuthn
   // verification (server flow aktif sejak Gelombang 7c; helper interim
   // sisi-klien tetap diekspos untuk tes — lihat catatan S1 di atas).

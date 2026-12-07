@@ -21,8 +21,21 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import android.os.Build;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyPermanentlyInvalidatedException;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
 
 @CapacitorPlugin(name = "NativeBiometric")
 public class NativeBiometricPlugin extends Plugin {
@@ -124,8 +137,183 @@ public class NativeBiometricPlugin extends Plugin {
             }
         });
     }
+    // ============================================================
+    // Gelombang 7 — kunci aplikasi biometrik tanpa PIN.
+    // Rahasia kunci aplikasi dibungkus kunci AES-256-GCM di Android
+    // Keystore yang WAJIB autentikasi biometrik per pemakaian
+    // (CryptoObject). Assertion saja tidak membuka apa pun: cipher
+    // hanya bisa dipakai sesudah sidik jari/wajah yang benar.
+    // Kunci tidak valid lagi bila sidik jari/wajah baru ditambah
+    // (setInvalidatedByBiometricEnrollment) — JS jatuh ke password
+    // akun lalu mendaftarkan ulang. BIOMETRIC_WEAK = sidik jari
+    // ATAU wajah (kelas 2); perangkat tanpa sidik jari tetap bisa
+    // memakai verifikasi muka.
+    // ============================================================
+    private static final String LOCK_KEY_ALIAS = "mk_biometric_lock_key_v1";
+
+    private SecretKey getOrCreateLockKey() throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(LOCK_KEY_ALIAS)) {
+            return (SecretKey) ks.getKey(LOCK_KEY_ALIAS, null);
+        }
+        KeyGenerator gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+        KeyGenParameterSpec.Builder builder = new KeyGenParameterSpec.Builder(
+                LOCK_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .setUserAuthenticationRequired(true)
+                .setInvalidatedByBiometricEnrollment(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setUserAuthenticationParameters(0,
+                    KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_BIOMETRIC_WEAK);
+        } else {
+            builder.setUserAuthenticationValidityDurationSeconds(-1);
+        }
+        gen.init(builder.build());
+        return gen.generateKey();
+    }
+
+    private void authenticateWithCipher(PluginCall call, Cipher cipher, boolean encrypting, byte[] input) {
+        FragmentActivity activity = getActivity();
+        if (activity == null || activity.isFinishing()) {
+            call.reject("Activity unavailable", "unavailable");
+            return;
+        }
+        BiometricManager manager = BiometricManager.from(activity);
+        int statusCode = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        if (statusCode != BiometricManager.BIOMETRIC_SUCCESS) {
+            call.reject("Biometric unavailable", mapStatusReason(statusCode));
+            return;
+        }
+        String rawSubtitle = call.getString("subtitle", "");
+        String subtitle = rawSubtitle == null ? "" : rawSubtitle.trim();
+        String rawNeg = call.getString("negativeButtonText", "Gunakan password");
+        String negativeText = (rawNeg == null || rawNeg.trim().isEmpty()) ? "Gunakan password" : rawNeg.trim();
+        AtomicBoolean settled = new AtomicBoolean(false);
+        activity.runOnUiThread(() -> {
+            try {
+                Executor executor = ContextCompat.getMainExecutor(activity);
+                BiometricPrompt prompt = new BiometricPrompt(activity, executor, new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationError(int errorCode, @NonNull CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        if (settled.compareAndSet(false, true)) {
+                            call.reject(errString.toString(), String.valueOf(errorCode));
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        if (!settled.compareAndSet(false, true)) return;
+                        try {
+                            Cipher authed = result.getCryptoObject() != null
+                                    ? result.getCryptoObject().getCipher() : null;
+                            if (authed == null) {
+                                call.reject("CryptoObject unavailable", "crypto_unavailable");
+                                return;
+                            }
+                            byte[] output = authed.doFinal(input);
+                            JSObject ret = new JSObject();
+                            if (encrypting) {
+                                ret.put("iv", Base64.encodeToString(authed.getIV(), Base64.NO_WRAP));
+                                ret.put("ct", Base64.encodeToString(output, Base64.NO_WRAP));
+                            } else {
+                                ret.put("secret", new String(output, StandardCharsets.UTF_8));
+                            }
+                            call.resolve(ret);
+                        } catch (Exception ex) {
+                            call.reject(ex.getMessage() != null ? ex.getMessage() : "Crypto failed", "crypto_failed");
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationFailed() {
+                        super.onAuthenticationFailed();
+                    }
+                });
+                BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
+                        .setTitle("MyKeuGuech")
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        .setNegativeButtonText(negativeText);
+                if (!subtitle.isEmpty()) builder.setSubtitle(subtitle);
+                prompt.authenticate(builder.build(), new BiometricPrompt.CryptoObject(cipher));
+            } catch (Exception ex) {
+                if (settled.compareAndSet(false, true)) {
+                    call.reject(ex.getMessage() != null ? ex.getMessage() : "Biometric prompt failed", "prompt_error");
+                }
+            }
+        });
+    }
+
+    @PluginMethod
+    public void wrapLockSecret(PluginCall call) {
+        String secret = call.getString("secret", "");
+        if (secret == null || secret.isEmpty()) {
+            call.reject("Secret missing", "invalid_input");
+            return;
+        }
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.ENCRYPT_MODE, getOrCreateLockKey());
+            authenticateWithCipher(call, cipher, true, secret.getBytes(StandardCharsets.UTF_8));
+        } catch (KeyPermanentlyInvalidatedException ex) {
+            // Pendaftaran ulang sesudah sidik jari/wajah berubah:
+            // kunci lama mati permanen, buat kunci baru lalu ulangi.
+            try {
+                KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+                ks.load(null);
+                if (ks.containsAlias(LOCK_KEY_ALIAS)) ks.deleteEntry(LOCK_KEY_ALIAS);
+                Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, getOrCreateLockKey());
+                authenticateWithCipher(call, cipher, true, secret.getBytes(StandardCharsets.UTF_8));
+            } catch (Exception ex2) {
+                call.reject(ex2.getMessage() != null ? ex2.getMessage() : "Wrap failed", "crypto_failed");
+            }
+        } catch (Exception ex) {
+            call.reject(ex.getMessage() != null ? ex.getMessage() : "Wrap failed", "crypto_failed");
+        }
+    }
+
+    @PluginMethod
+    public void unwrapLockSecret(PluginCall call) {
+        String ivB64 = call.getString("iv", "");
+        String ctB64 = call.getString("ct", "");
+        if (ivB64 == null || ivB64.isEmpty() || ctB64 == null || ctB64.isEmpty()) {
+            call.reject("Wrapped secret missing", "invalid_input");
+            return;
+        }
+        try {
+            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateLockKey(),
+                    new GCMParameterSpec(128, Base64.decode(ivB64, Base64.NO_WRAP)));
+            authenticateWithCipher(call, cipher, false, Base64.decode(ctB64, Base64.NO_WRAP));
+        } catch (KeyPermanentlyInvalidatedException ex) {
+            call.reject("Biometric key invalidated", "key_invalidated");
+        } catch (Exception ex) {
+            call.reject(ex.getMessage() != null ? ex.getMessage() : "Unwrap failed", "crypto_failed");
+        }
+    }
+
+    @PluginMethod
+    public void deleteLockKey(PluginCall call) {
+        try {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (ks.containsAlias(LOCK_KEY_ALIAS)) ks.deleteEntry(LOCK_KEY_ALIAS);
+            JSObject ret = new JSObject();
+            ret.put("deleted", true);
+            call.resolve(ret);
+        } catch (Exception ex) {
+            call.reject(ex.getMessage() != null ? ex.getMessage() : "Delete failed", "crypto_failed");
+        }
+    }
 }
 `;
+
 
 // Gelombang 5.2 / Q12 — skema versionCode BARU: major*1000000 +
 // minor*1000 + patch (tahan hingga minor/patch 999; skema lama

@@ -823,7 +823,7 @@ test('7c §3: edge function tidak lagi berlabel DRAFT; klien mengaktifkan jalur 
   // yang dilempar ke pengguna dari jalur server.
   assert.match(ux, /extractWebAuthnServerError/);
   assert.match(ux, /Tidak dapat terhubung ke server\. Periksa koneksi internet/);
-  assert.match(ux, /Verifikasi server gagal\. Coba lagi atau gunakan PIN/);
+  assert.match(ux, /Verifikasi server gagal\. Coba lagi atau gunakan password akun/);
 });
 
 test('Konoha Wave 1 P1: webauthn fail-closed CORS menolak origin tak terdaftar, *, dan malformed Origin', async () => {

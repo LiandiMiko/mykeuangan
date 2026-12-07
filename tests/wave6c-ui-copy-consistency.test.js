@@ -547,7 +547,8 @@ test('UB/i18n tidak ada lagi txMsg di web/*.js; Ya, Putuskan ber-i18n', () => {
   assert.doesNotMatch(admin, /'Ya, Putuskan'/, 'Ya, Putuskan hardcode harus hilang dari ui-admin.js');
   // Tiga pasangan txMsg memakai kunci yang sudah ada (deduplikasi).
   const account = read('web/ui-feat-account.js');
-  assert.match(account, /t\('rec\.active'\)/);
+  // Gelombang 7: status kunci memakai biolock.status_on (rec.active pensiun dari seksi ini).
+  assert.match(account, /t\('biolock\.status_on'\)/);
   assert.match(account, /t\('dash\.btn_pengeluaran'\)/);
   assert.match(account, /t\('dash\.btn_pemasukan'\)/);
   assert.match(account, /t\('akun\.delete_keyword'\)/);
