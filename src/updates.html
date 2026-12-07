@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-06-v3.20.56"
-  data-latest-version="v3.20.56">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-07-v3.20.57"
+  data-latest-version="v3.20.57">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.56</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.20.57</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 77 rilis</p>
+        aria-live="polite">Menampilkan 78 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,7 +91,7 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-06-v3.20.56" data-topics="ui-ux"
+    <article data-release-card data-release-id="2026-12-07-v3.20.57" data-topics="reports ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -100,16 +100,53 @@
               class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider"
               data-i18n="updates.badge_latest">Terbaru</span>
             <span
-              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.56</span>
+              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.20.57</span>
           </div>
-          <time datetime="2026-12-06" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">6</span>
+          <time datetime="2026-12-07" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">7</span>
             <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.20.56: Aplikasi Mendeteksi Pembaruan dari APK Debug</h3>
+          <h3 class="text-base font-bold">Update v3.20.57: Reimburse Otomatis ke Piutang</h3>
           <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">Centang Reimburse saat mencatat pengeluaran</dt>
+            <dd>Di form Pengeluaran bagian "Lanjutan" kini ada opsi Reimburse di samping Split Bill: isi siapa yang ditagih (orang atau kantor — ada chip cepat "Kantor") dan jumlahnya, yang secara default sama dengan nominal penuh. Contohnya kopi yang nanti diganti teman, atau bensin dan GoCar yang diganti kantor.</dd>
+            <dt class="font-semibold">Otomatis masuk Piutang orang tersebut</dt>
+            <dd>Reimburse penuh dicatat sebagai satu transaksi Piutang atas nama penagihnya, jadi saldo Piutang orang/kantor itu langsung naik dan dompet berkurang sekali sebesar nominal. Reimburse sebagian membagi transaksi: sisa pribadi tetap di kategori pilihan, porsi reimburse masuk Piutang. Nama baru otomatis ditambahkan ke daftar Piutang, dan saat uangnya kembali, pelunasan memakai tombol bayar Piutang yang sudah ada.</dd>
+            <dt class="font-semibold">Tidak bisa digabung dengan Split Bill / Pecah Kategori</dt>
+            <dd>Mencentang Reimburse mematikan Split Bill dan Pecah Kategori (dan sebaliknya untuk Split Bill), supaya satu transaksi tidak tercatat dobel. Opsi ini hanya untuk transaksi pengeluaran baru, bukan saat mengedit transaksi lama.</dd>
+            <dt class="font-semibold">Tes</dt>
+            <dd>Suite penuh 1043/1043 lolos di WIB dan UTC (1034 sebelumnya + 9 tes baru Reimburse); `npm run check:syntax` lolos; `npm run build` sukses (`dist/version.json` v3.20.57 / versionCode 3020057, min v3.19.1).</dd>
+            <dt class="font-semibold">Yang perlu diketahui</dt>
+            <dd>Fitur ini murni di sisi aplikasi memakai mekanisme Piutang yang sudah ada, tanpa perubahan database. APK publik masih v3.20.56 tanpa fitur Reimburse ini dan perlu langkah publikasi terpisah; fitur baru bisa dipakai setelah versi ini terpasang. Belum diverifikasi di HP fisik.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <details data-release-card data-release-details data-release-id="2026-12-06-v3.20.56" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-06" class="text-xs font-bold text-slate-500 dark:text-slate-400">6 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.20.56</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.20.56: Aplikasi Mendeteksi Pembaruan dari APK Debug</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">5
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
+        <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">Aplikasi kini mendeteksi pembaruan sendiri</dt>
             <dd>Sebelumnya, pemeriksa pembaruan di aplikasi hanya mengenali file APK bertanda tangan, padahal rilis di GitHub hanya berisi APK debug — jadi aplikasi tidak pernah memberi tahu kalau ada versi baru. Sekarang pemeriksa juga menerima APK debug dari GitHub Releases; begitu versi baru terbit, aplikasi menampilkan banner atau popup update.</dd>
             <dt class="font-semibold">Signed tetap diutamakan, pengaman tetap ketat</dt>
@@ -120,10 +157,9 @@
             <dd>Suite penuh 1034/1034 lolos di WIB dan UTC (1032 sebelumnya + 2 tes baru); `npm run check:syntax` lolos; `npm run build` sukses (`dist/version.json` v3.20.56 / versionCode 3020056, min v3.19.1).</dd>
             <dt class="font-semibold">Yang perlu diketahui</dt>
             <dd>Versi ini baru mengubah label versi web; APK publik masih v3.20.55 tanpa perbaikan updater ini dan perlu langkah publikasi terpisah. Perbaikan ini baru aktif setelah v3.20.56 terpasang — v3.20.55 yang sekarang masih memakai pemeriksa lama (hanya signed), jadi ia tidak bisa mendeteksi v3.20.56 sendiri; pasang v3.20.56 dari halaman Releases dulu, setelah itu pembaruan berikutnya akan terdeteksi otomatis.</dd>
-          </dl>
-        </div>
+        </dl>
       </div>
-    </article>
+    </details>
 
     <details data-release-card data-release-details data-release-id="2026-12-06-v3.20.55" data-topics="ui-ux"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
