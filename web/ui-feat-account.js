@@ -52,6 +52,17 @@
     return checkPinPolicy(pin) === '';
   }
   let pinPromptShown = false;
+  // Single-flight verifikasi PIN: saat boot, ui-shell
+  // (loadInitialAppData) DAN supabase-auth (bootAuth) memanggil
+  // verifyAppPinIfEnabled bersamaan. Tanpa single-flight, panggilan
+  // kedua bisa (a) return true padahal PIN belum dimasukkan
+  // (pinPromptShown) sehingga bootAuth menyerah ke layar login dan
+  // core.ready tidak pernah resolve -> skeleton abadi, atau
+  // (b) membuka prompt PIN kedua yang menggantikan prompt pertama
+  // -> prompt pertama ter-dismiss, dihitung PIN salah, dan satu
+  // pemanggil menggantung meminta PIN lagi. Semua pemanggil
+  // bersamaan kini berbagi satu prompt + satu hasil.
+  let pinVerifyInFlight = null;
   let pinLastHiddenAt = 0;
   // Mirror state cooldown di memori agar pembacaan cepat (getPinCooldownSeconds
   // tetap sinkron); sumber kebenaran adalah IndexedDB (store `pin_lock_state`).
@@ -1413,7 +1424,7 @@
     }
   }
 
-  async function verifyAppPinIfEnabled() {
+  async function verifyAppPinIfEnabledInner() {
     const savedHash = localStorage.getItem('mk_app_pin_hash');
     // v3.20.30 (B1): JANGAN langsung return true bila hash hilang.
     // Hash hilang + sesi terikat PIN = persis bypass audit B1 (hapus
@@ -1440,7 +1451,6 @@
     // memori: sessionStorage bertahan melewati reload tab, KEK tidak —
     // tanpa PIN ulang, envelope sesi tidak bisa dibuka.
     if (sessionStorage.getItem('mk_pin_unlocked') === '1' && (!hasPinBoundSession() || hasPinSessionKey())) return true;
-    if (pinPromptShown) return true;
     await ensurePinLockStateLoaded();
     // S6: after the v3.20.7 cut-off, a legacy PIN hash is dead. The user
     // proves account ownership with the password. Retire the old wrap
@@ -1559,6 +1569,21 @@
       hidePinLockOverlay();
       if (mainEl) mainEl.classList.remove('blur-md', 'pointer-events-none');
     }
+  }
+
+  // Wrapper single-flight (lihat pinVerifyInFlight di atas): pemanggil
+  // bersamaan menerima promise yang sama — satu prompt PIN, satu hasil,
+  // tidak ada yang dianggap "sudah unlock" sebelum PIN benar.
+  function verifyAppPinIfEnabled() {
+    if (pinVerifyInFlight) return pinVerifyInFlight;
+    pinVerifyInFlight = (async () => {
+      try {
+        return await verifyAppPinIfEnabledInner();
+      } finally {
+        pinVerifyInFlight = null;
+      }
+    })();
+    return pinVerifyInFlight;
   }
 
   function buildQuickMenuCard(id, cardCls, iconCls, iconName, title, sub) {
