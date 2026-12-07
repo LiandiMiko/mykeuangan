@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, renderHtml, renderSelectOptions, parseFormattedNominal, getSwalClass, showActionError, cycleOfDate, switchView, openForm, toggleHideNominal, openWalletDetailModal, openDebtDetailModal, renderBudgetCharts, renderBudgetAnomalyBanner, renderFinancialRatios, renderAssetAllocation, renderNetWorthChart, checkAndRenderDueRecurringBanner, filterHistoriView, refreshNotificationBell */
+/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatNominalInputValue, escapeHtmlJS, renderHtml, renderSelectOptions, parseFormattedNominal, getSwalClass, showActionError, cycleOfDate, switchView, openForm, toggleHideNominal, openWalletDetailModal, openDebtDetailModal, renderBudgetCharts, renderBudgetAnomalyBanner, renderFinancialRatios, renderAssetAllocation, renderNetWorthChart, checkAndRenderDueRecurringBanner, filterHistoriView, refreshNotificationBell */
 /* ============================================================
    FEATURES — HOOK ORCHESTRATION, SPLIT BILL & GLOBAL SHORTCUTS
    ============================================================ */
@@ -91,6 +91,206 @@
     }
   }
 
+  // ============================================================
+  // REIMBURSE — pengeluaran yang ditagihkan ke orang/kantor.
+  // Mencerminkan Split Bill: porsi reimburse dicatat sebagai
+  // Pengeluaran kategori "Piutang - <nama>" sehingga langsung
+  // masuk saldo Piutang orang tersebut; pelunasan memakai alur
+  // bayar Piutang yang sudah ada. Beda dengan Split Bill, jumlah
+  // reimburse boleh sama dengan nominal total (reimburse penuh,
+  // mis. kopi Rp97.300 ke Mas Hezron / GoCar Rp17.000 ke kantor)
+  // sehingga hanya SATU transaksi Piutang yang dibuat dan dompet
+  // berkurang sekali. Bila sebagian, sisa pribadi tetap dicatat
+  // di kategori pilihan seperti porsi sendiri Split Bill.
+  // ============================================================
+  function resolveReimbursePayerName(person, entities) {
+    const clean = String(person || '').trim();
+    if (!clean) return '';
+    const existing = (entities || []).find(
+      (e) => String(e).trim().toLocaleLowerCase() === clean.toLocaleLowerCase()
+    );
+    return existing ? String(existing).trim() : clean;
+  }
+
+  function effectiveReimburseAmount(f) {
+    // Selama jumlah belum diedit manual, default-nya nominal penuh.
+    return f.amountManual ? f.amount : f.totalNominal;
+  }
+
+  function validateReimburseForm(f) {
+    if (!f.tanggal || !/^\d{4}-\d{2}-\d{2}/.test(f.tanggal)) {
+      return { inputId: 'tr_tanggal', errorId: 'tr_tanggal_error', message: 'Isi tanggal dengan format YYYY-MM-DD.' };
+    }
+    if (!f.totalNominal || f.totalNominal <= 0) {
+      return { inputId: 'tr_nominal', errorId: 'tr_nominal_error', message: 'Masukkan nominal total lebih dari 0.' };
+    }
+    if (!String(f.person || '').trim()) {
+      return { inputId: 'tr_reimburse_person', errorId: 'tr_reimburse_error', message: 'Isi nama orang/kantor yang ditagih reimburse.' };
+    }
+    const amount = effectiveReimburseAmount(f);
+    if (!amount || amount <= 0 || amount > f.totalNominal) {
+      return { inputId: 'tr_reimburse_amount', errorId: 'tr_reimburse_error', message: 'Jumlah reimburse harus > 0 dan tidak melebihi nominal total.' };
+    }
+    return null;
+  }
+
+  function buildReimburseTransactions(f) {
+    const amount = effectiveReimburseAmount(f);
+    const personalPortion = f.totalNominal - amount;
+    const receivableTx = {
+      tanggal: f.tanggal, tipe: 'Pengeluaran', kategori: 'Piutang - ' + f.person, nominal: amount,
+      keterangan: 'Reimburse ' + f.kategori + (f.note ? ': ' + f.note : ''), walletId: f.walletId
+    };
+    if (personalPortion <= 0) return [receivableTx];
+    return [
+      {
+        tanggal: f.tanggal, tipe: 'Pengeluaran', kategori: f.kategori, nominal: personalPortion,
+        keterangan: (f.note ? f.note + ' ' : '') + '[Reimburse ke ' + f.person + ']', walletId: f.walletId
+      },
+      receivableTx
+    ];
+  }
+
+  function readReimburseForm() {
+    const base = readSplitBillForm();
+    const amountEl = document.getElementById('tr_reimburse_amount');
+    return {
+      tanggal: base.tanggal,
+      totalNominal: base.totalNominal,
+      person: resolveReimbursePayerName(
+        ((document.getElementById('tr_reimburse_person') || {}).value || '').trim(),
+        (DB.entities && DB.entities.Piutang) || []
+      ),
+      amount: parseFormattedNominal(amountEl ? amountEl.value : ''),
+      amountManual: !!(amountEl && amountEl.dataset.manual === '1'),
+      kategori: base.kategori,
+      note: base.note,
+      walletId: base.walletId
+    };
+  }
+
+  async function executeReimburseSubmit(f) {
+    const amount = effectiveReimburseAmount(f);
+    const personalPortion = f.totalNominal - amount;
+    const submitBtn = document.getElementById('btnSubmitTrans');
+    if (submitBtn && submitBtn.disabled) return;
+    const savedBtnNodes = submitBtn ? Array.from(submitBtn.childNodes) : [];
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.setAttribute('aria-busy', 'true');
+      submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+      renderHtml(submitBtn, '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true"></span><span>Menyimpan...</span>');
+    }
+    try {
+      if (!((DB.entities && DB.entities.Piutang) || []).includes(f.person)) {
+        const entData = await callServer('api_addEntity', 'Piutang', f.person);
+        if (entData && entData.entities) DB.entities = entData.entities;
+      }
+      const addedTransactions = [];
+      for (const payload of buildReimburseTransactions(f)) {
+        const result = await callServer('api_addTransaction', payload);
+        if (result && result.transaction) addedTransactions.push(result.transaction);
+      }
+      const mergedPayload = { addedTransactions };
+      const txMonth = cycleOfDate(f.tanggal);
+      if (txMonth !== DB.currentPeriod) {
+        await callServer('api_savePeriod', txMonth);
+        mergedPayload.currentPeriod = txMonth;
+        if (root.fpMonth) {
+          try { root.fpMonth.setDate(txMonth, false); } catch (_) { /* ignore */ }
+        }
+      }
+      await refreshFromServer(mergedPayload);
+      Swal.fire({
+        icon: 'success',
+        title: 'Reimburse Tercatat!',
+        html: personalPortion > 0
+          ? `Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${formatRupiah(amount)}</b> + porsi pribadi <b>${formatRupiah(personalPortion)}</b> tersimpan.`
+          : `Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${formatRupiah(amount)}</b> tersimpan.`,
+        timer: 1800,
+        showConfirmButton: false,
+        customClass: { popup: getSwalClass() }
+      });
+      switchView('dashboard');
+    } catch (err) {
+      if (typeof showActionError === 'function') showActionError(err);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.removeAttribute('aria-busy');
+        submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        submitBtn.replaceChildren(...savedBtnNodes);
+      }
+    }
+  }
+
+  function syncReimburseAmountDefault() {
+    const chk = document.getElementById('tr_reimburse_enable');
+    const amountEl = document.getElementById('tr_reimburse_amount');
+    if (!chk || !chk.checked || !amountEl || amountEl.dataset.manual === '1') return;
+    const total = parseFormattedNominal((document.getElementById('tr_nominal') || {}).value);
+    amountEl.value = total > 0 && typeof formatNominalInputValue === 'function'
+      ? formatNominalInputValue(total) : '';
+  }
+
+  function toggleReimburseFields() {
+    const chk = document.getElementById('tr_reimburse_enable');
+    const fields = document.getElementById('tr_reimburse_fields');
+    const enabled = !!(chk && chk.checked);
+    if (fields) fields.classList.toggle('hide', !enabled);
+    if (!enabled) return;
+    // Reimburse, Split Bill, dan Split Category tidak boleh aktif
+    // bersamaan — mencentang Reimburse mematikan dua lainnya.
+    const splitChk = document.getElementById('tr_split_enable');
+    if (splitChk) splitChk.checked = false;
+    document.getElementById('tr_split_fields')?.classList.add('hide');
+    const splitCatChk = document.getElementById('tr_split_cat_enable');
+    if (splitCatChk) splitCatChk.checked = false;
+    document.getElementById('tr_split_cat_fields')?.classList.add('hide');
+    const amountEl = document.getElementById('tr_reimburse_amount');
+    if (amountEl) delete amountEl.dataset.manual;
+    const dl = document.getElementById('tr_reimburse_person_list');
+    renderSelectOptions(dl, ((DB.entities && DB.entities.Piutang) || []).map((p) => ({ value: p, label: '' })), null);
+    syncReimburseAmountDefault();
+  }
+
+  function pickReimbursePayer(name) {
+    const input = document.getElementById('tr_reimburse_person');
+    if (!input) return;
+    input.value = String(name || '');
+    if (typeof root.setFormFieldError === 'function') {
+      root.setFormFieldError('tr_reimburse_person', 'tr_reimburse_error', '');
+    }
+    input.focus();
+  }
+
+  function bindReimburseFormSync() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    const nominalEl = document.getElementById('tr_nominal');
+    if (nominalEl && nominalEl.dataset.reimburseBound !== '1') {
+      nominalEl.dataset.reimburseBound = '1';
+      nominalEl.addEventListener('input', syncReimburseAmountDefault);
+    }
+    const amountEl = document.getElementById('tr_reimburse_amount');
+    if (amountEl && amountEl.dataset.manualBound !== '1') {
+      amountEl.dataset.manualBound = '1';
+      amountEl.addEventListener('input', () => { amountEl.dataset.manual = '1'; });
+    }
+  }
+
+  function resetReimburseBox(tipe) {
+    const box = document.getElementById('reimburseBox');
+    const chk = document.getElementById('tr_reimburse_enable');
+    const fields = document.getElementById('tr_reimburse_fields');
+    const amountEl = document.getElementById('tr_reimburse_amount');
+    if (chk) chk.checked = false;
+    if (fields) fields.classList.add('hide');
+    if (amountEl) delete amountEl.dataset.manual;
+    if (box) box.classList.toggle('hide', tipe !== 'Pengeluaran');
+    const dl = document.getElementById('tr_reimburse_person_list');
+    renderSelectOptions(dl, ((DB.entities && DB.entities.Piutang) || []).map((p) => ({ value: p, label: '' })), null);
+  }
+
   function wrapFormAndTransactionHooks() {
     if (typeof root.openForm === 'function' && !root._origOpenForm) {
       root._origOpenForm = root.openForm;
@@ -106,6 +306,24 @@
         if (fields) fields.classList.add('hide');
         if (box) box.classList.toggle('hide', tipe !== 'Pengeluaran');
         renderSelectOptions(dl, ((DB.entities && DB.entities.Piutang) || []).map((p) => ({ value: p, label: '' })), null);
+        resetReimburseBox(tipe);
+        bindReimburseFormSync();
+      };
+    }
+
+    if (typeof root.setFormType === 'function' && !root._origSetFormType) {
+      root._origSetFormType = root.setFormType;
+      root.setFormType = function (tipe) {
+        root._origSetFormType(tipe);
+        const next = (document.getElementById('tr_tipe') || {}).value;
+        const splitBox = document.getElementById('splitBillBox');
+        if (splitBox) splitBox.classList.toggle('hide', next !== 'Pengeluaran');
+        if (next !== 'Pengeluaran') {
+          const splitChk = document.getElementById('tr_split_enable');
+          if (splitChk) splitChk.checked = false;
+          document.getElementById('tr_split_fields')?.classList.add('hide');
+        }
+        resetReimburseBox(next);
       };
     }
 
@@ -116,6 +334,10 @@
         const chk = document.getElementById('tr_split_enable');
         if (chk) chk.checked = false;
         document.getElementById('splitBillBox')?.classList.add('hide');
+        const reimburseChk = document.getElementById('tr_reimburse_enable');
+        if (reimburseChk) reimburseChk.checked = false;
+        document.getElementById('tr_reimburse_fields')?.classList.add('hide');
+        document.getElementById('reimburseBox')?.classList.add('hide');
       };
     }
 
@@ -152,6 +374,27 @@
             return;
           }
           await executeSplitBillSubmit(f);
+          return;
+        }
+        const reimburseChk = document.getElementById('tr_reimburse_enable');
+        if (!rowId && tipe === 'Pengeluaran' && reimburseChk && reimburseChk.checked) {
+          e.preventDefault();
+          if (typeof root.clearFormErrors === 'function') root.clearFormErrors();
+          const setErr = typeof root.setFormFieldError === 'function' ? root.setFormFieldError : null;
+          const splitCatAlsoOn = document.getElementById('tr_split_cat_enable');
+          if (splitCatAlsoOn && splitCatAlsoOn.checked) {
+            if (setErr) setErr('tr_reimburse_person', 'tr_reimburse_error', 'Reimburse tidak bisa digabung dengan Pecah Kategori. Matikan salah satu.');
+            document.getElementById('tr_reimburse_person')?.focus();
+            return;
+          }
+          const f = readReimburseForm();
+          const problem = validateReimburseForm(f);
+          if (problem) {
+            if (setErr) setErr(problem.inputId, problem.errorId, problem.message);
+            document.getElementById(problem.inputId)?.focus();
+            return;
+          }
+          await executeReimburseSubmit(f);
           return;
         }
         const splitCatChk = document.getElementById('tr_split_cat_enable');
@@ -432,7 +675,18 @@
     wrapFormAndTransactionHooks();
     wrapViewRenderHooks();
     wrapNavigationHooks();
+    bindReimburseFormSync();
   }
+
+  Object.assign(root, {
+    toggleReimburseFields,
+    pickReimbursePayer,
+    buildReimburseTransactions,
+    validateReimburseForm,
+    resolveReimbursePayerName,
+    effectiveReimburseAmount,
+    executeReimburseSubmit
+  });
 
   const isCapNative = () => typeof root.isNativeApp === 'function' && root.isNativeApp();
 

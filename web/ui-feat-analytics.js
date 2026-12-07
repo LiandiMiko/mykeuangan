@@ -279,6 +279,12 @@
     const chk = document.getElementById('tr_split_enable');
     const fields = document.getElementById('tr_split_fields');
     if (fields) fields.classList.toggle('hide', !(chk && chk.checked));
+    // Split Bill dan Reimburse tidak boleh aktif bersamaan.
+    if (chk && chk.checked) {
+      const reimburseChk = document.getElementById('tr_reimburse_enable');
+      if (reimburseChk) reimburseChk.checked = false;
+      document.getElementById('tr_reimburse_fields')?.classList.add('hide');
+    }
   }
 
   function resetHistoriFilters() {

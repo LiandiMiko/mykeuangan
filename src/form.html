@@ -114,7 +114,7 @@
       <details id="tr_advanced_details" class="mb-4 sm:mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
         <summary class="min-h-11 px-4 py-3 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2 select-none">
           <i class="ph ph-caret-down text-base text-slate-400" aria-hidden="true"></i>
-          <span data-i18n="form.advanced">Lanjutan (catatan, tag, Split Bill, kalkulator)</span>
+          <span data-i18n="form.advanced">Lanjutan (catatan, tag, Split Bill, Reimburse, kalkulator)</span>
         </summary>
         <div class="px-4 pb-4 pt-1 space-y-4">
       <div>
@@ -137,6 +137,27 @@
             <input type="text" id="tr_split_amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-describedby="tr_split_error" placeholder="Mis. 50.000" class="w-full min-h-11 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand tabular-nums">
           </div>
           <p id="tr_split_error" role="alert" class="hide sm:col-span-2 text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
+        </div>
+      </div>
+      <div id="reimburseBox" class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+        <label for="tr_reimburse_enable" class="flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+          <input type="checkbox" id="tr_reimburse_enable" data-action="toggleReimburseFields" data-action-on="change" class="w-4 h-4 rounded accent-brand">
+          <span data-i18n="form.reimburse">Reimburse (ditagihkan ke orang/kantor, otomatis ke Piutang)</span>
+        </label>
+        <div id="tr_reimburse_fields" class="hide grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3 pt-3 border-t border-slate-200 dark:border-slate-700">
+          <div>
+            <label for="tr_reimburse_person" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Ditagih ke (Piutang)</label>
+            <input type="text" id="tr_reimburse_person" list="tr_reimburse_person_list" maxlength="60" enterkeyhint="next" aria-describedby="tr_reimburse_error" placeholder="Mis. Mas Hezron / Kantor" class="w-full min-h-11 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
+            <datalist id="tr_reimburse_person_list"></datalist>
+            <div class="mt-1.5 flex flex-wrap gap-1.5">
+              <button type="button" data-action="pickReimbursePayer" data-args='["Kantor"]' class="min-h-8 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors">Kantor</button>
+            </div>
+          </div>
+          <div>
+            <label for="tr_reimburse_amount" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">Jumlah Reimburse (Rp)</label>
+            <input type="text" id="tr_reimburse_amount" inputmode="numeric" enterkeyhint="done" autocomplete="off" aria-describedby="tr_reimburse_error" placeholder="Sama dengan nominal" class="w-full min-h-11 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand tabular-nums">
+          </div>
+          <p id="tr_reimburse_error" role="alert" class="hide sm:col-span-2 text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
         </div>
       </div>
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Kalkulator cepat nominal">
