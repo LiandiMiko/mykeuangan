@@ -203,6 +203,9 @@
     });
 
     syncThemeColorMeta();
+    // Backsound Pixel: hanya bunyi saat tema Pixel aktif (modul
+    // menjaga sendiri aturan autoplay/bisu/terkunci/tersembunyi).
+    try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
 
     if (root.isDataReady) {
       try { renderPortfolioChart(); } catch (_) { /* ignore */ }
@@ -498,6 +501,7 @@
     }
     root.switchView(viewFromHash() || 'dashboard');
     root.renderAll();
+    try { if (root.mkPixelBgm) root.mkPixelBgm.sync(); } catch (_) { /* abaikan */ }
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
 

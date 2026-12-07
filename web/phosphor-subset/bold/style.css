@@ -1,5 +1,5 @@
 /* Subset Phosphor (bold) — dibuat oleh scripts/subset-phosphor.mjs
-   dari @phosphor-icons/web 2.1.1. HANYA 17 ikon yang dipakai
+   dari @phosphor-icons/web 2.1.1. HANYA 18 ikon yang dipakai
    aplikasi (lihat DYNAMIC_ICONS + pemindaian src/ + web/ di skrip itu).
    JANGAN edit manual — jalankan ulang: node scripts/subset-phosphor.mjs.
    font-display: swap (dulu block — ikon sempat hilang sampai font tiba). */
@@ -77,6 +77,9 @@ font-weight: normal;
 }
 .ph-bold.ph-scales:before {
   content: "\e750";
+}
+.ph-bold.ph-speaker-slash:before {
+  content: "\e45a";
 }
 .ph-bold.ph-trophy:before {
   content: "\e67e";

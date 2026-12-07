@@ -101,7 +101,7 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // dist/vendor/plus-jakarta/) +1 modul app (ui-feat-settings.js)
   // → 100: 6 shell + 35 vendor + 59 app. Delta terverifikasi dari
   // build (node build.mjs: 100 entri, 35 vendor, 59 app, missing: []).
-  assert.equal(inv.entries.length, 102, `precache harus 102 entri (100 sebelumnya; + gsap.min.js vendor + ui-motion.js app, audit+rombak 7 Des 2026), ketemu ${inv.entries.length}`);
+  assert.equal(inv.entries.length, 104, `precache harus 104 entri (102 sebelumnya; + ui-pixel-bgm.js app + pixel-backsound.mp3 vendor/pixel, backsound Pixel 7 Des 2026), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

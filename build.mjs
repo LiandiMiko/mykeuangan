@@ -92,6 +92,9 @@ const UI_CORE_MODULES = [
   'ui-motion.js',
   'ui-delegated-actions.js',
   'ui-shell.js',
+  // Backsound tema Pixel (v3.20.61) — setelah ui-shell: setTheme
+  // memanggil mkPixelBgm.sync() saat tema berganti.
+  'ui-pixel-bgm.js',
   'ui-dashboard.js',
   'ui-calendar.js',
   'ui-assets.js',
@@ -364,7 +367,7 @@ function verifyRequiredVendorFiles() {
   // Tema Pixel: font Press Start 2P + VT323 (v2) ter-commit di
   // web/pixel/ (bukan di web/vendor/ yang gitignored) — build gagal
   // bila hilang/kosong.
-  for (const f of [path.join('web', 'pixel', 'pixel.css'), path.join('web', 'pixel', 'press-start-2p-latin-400-normal.woff2'), path.join('web', 'pixel', 'vt323-latin-400-normal.woff2')]) {
+  for (const f of [path.join('web', 'pixel', 'pixel.css'), path.join('web', 'pixel', 'press-start-2p-latin-400-normal.woff2'), path.join('web', 'pixel', 'vt323-latin-400-normal.woff2'), path.join('web', 'pixel', 'pixel-backsound.mp3')]) {
     if (!fs.existsSync(f)) problems.push(`Tema Pixel tidak ada: ${f} (file ter-commit di web/pixel/)`);
     else if (fs.statSync(f).size === 0) problems.push(`Tema Pixel kosong: ${f}`);
   }

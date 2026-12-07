@@ -22,7 +22,7 @@
     CSP dan butuh header HTTP yang tidak bisa diset di GitHub Pages.
     connect-src TETAP: cdn.jsdelivr.net masih sumber utama fetch kurs
     di web/supabase-portfolio.js (fallback currency-api.pages.dev). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://liandimiko.github.io https://cdn.jsdelivr.net https://api.coingecko.com https://latest.currency-api.pages.dev https://api.github.com/repos/LiandiMiko/mykeuangan/releases/latest; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://liandimiko.github.io https://cdn.jsdelivr.net https://api.coingecko.com https://latest.currency-api.pages.dev https://api.github.com/repos/LiandiMiko/mykeuangan/releases/latest; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
   <title>MyKeuGuech — Dashboard</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="color-scheme" content="light dark">
