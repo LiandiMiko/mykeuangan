@@ -193,10 +193,11 @@ test('5.3/Q7 batas yang didokumentasikan di build.mjs: error-messages pertama, p
     'password-policy.js HARUS entri PERTAMA SUPABASE_MODULES (sebelum consumer password/PIN)');
 });
 
-test('5.3/Q7 ui-state.js dimuat tepat sebelum ui-delegated-actions.js (adjacency Gelombang 2.4)', () => {
+test('5.3/Q7 ui-state.js -> ui-motion.js -> ui-delegated-actions.js berurutan (adjacency Gelombang 2.4 + motion audit 7 Des 2026)', () => {
   const i = LOAD_ORDER.indexOf('ui-state.js');
   assert.ok(i !== -1);
-  assert.equal(LOAD_ORDER[i + 1], 'ui-delegated-actions.js');
+  assert.equal(LOAD_ORDER[i + 1], 'ui-motion.js');
+  assert.equal(LOAD_ORDER[i + 2], 'ui-delegated-actions.js');
 });
 
 test('5.3/Q7 header @depends-on mencakup dependensi helper bersama yang dibuat di Gelombang 5.3', () => {

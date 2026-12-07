@@ -100,6 +100,14 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"
   integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY"
   crossorigin="anonymous"></script>
+<!-- Audit+rombak 7 Des 2026: GSAP 3.13.0 (MIT, gratis) untuk sistem
+  motion — jangkar CDN ber-SRI, diganti build menjadi
+  ./vendor/gsap.min.js (hash ter-pin di scripts/fetch-vendors.mjs).
+  Dimuat statis seperti SweetAlert2 karena motion adalah fitur inti
+  rombak ini dan harus siap di paint pertama dashboard. -->
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"
+  integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc"
+  crossorigin="anonymous"></script>
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"
   integrity="sha384-cPFV+/abYd3INVFHPmSKpBmcnH+Q+bTZW7dv/EiuShUNPkHyFmRF8PsL7Ibfvunk"
   crossorigin="anonymous"></script>
@@ -163,6 +171,12 @@
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    /* Audit+rombak 7 Des 2026: token durasi motion bersama.
+      CSS dan GSAP (web/ui-motion.js DUR) memakai angka yang sama
+      supaya rasa gerakannya tidak drift antar-sistem. */
+    --mk-motion-fast: 140ms;
+    --mk-motion-base: 220ms;
+    --mk-motion-view: 320ms;
     --mk-page-radius: 22px;
     --mk-panel-radius: 20px;
     --mk-control-radius: 12px;
@@ -5806,5 +5820,63 @@
   @media (prefers-reduced-motion: no-preference) {
     .mk-wallet-primary[aria-pressed="true"] i { animation: mk-theme-nav-select 200ms var(--mk-interaction-ease); }
     .theme-pixel .mk-wallet-primary[aria-pressed="true"] i { animation-timing-function: steps(4, end); }
+  }
+
+  /* ================= AUDIT + ROMBAK 7 DES 2026 =================
+    Rencana desain dua-pass (frontend-design) + katalog UI/UX Pro Max
+    (prinsipnya saja; palet katalog ditolak — token tema yang ada
+    adalah source of truth) + motion-design (Premium/Corporate) +
+    GSAP (web/ui-motion.js). Satu elemen berani: pita siklus gajian.
+    Sisanya disiplin: hierarki, target sentuh, keadaan kosong. */
+
+  /* Pita siklus gajian di hero: garis 3px yang terisi sejauh posisi
+    hari ini dalam siklus. Warna = brand tema aktif (lime di Ramp —
+    sebagai ISI, bukan teks). scaleX dianimasikan GSAP. */
+  .mk-cycle-ribbon { margin-top: 14px; }
+  .mk-cycle-track {
+    height: 3px; border-radius: 999px; overflow: hidden;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .mk-cycle-fill {
+    height: 100%; width: 100%; border-radius: 999px;
+    background: #ffffff; transform: scaleX(0);
+    transform-origin: left center;
+  }
+  .mk-cycle-label {
+    margin-top: 6px; font-size: 12px; font-weight: 600;
+    color: #ffffff; font-variant-numeric: tabular-nums;
+  }
+  /* Ramp: hero SUDAH rata putih + outline lime 3px (aturan
+    .theme-ramp #view-dashboard > div.brand-gradient di atas) —
+    pita siklus menyesuaikan: track hairline, isi lime, label muted. */
+  html.theme-ramp .mk-cycle-track { background: #d2cecb; }
+  html.dark.theme-ramp .mk-cycle-track { background: #3a3733; }
+  html.theme-ramp .mk-cycle-fill { background: #e4f222; }
+  html.theme-ramp .mk-cycle-label { color: #6d6c6b; }
+  html.dark.theme-ramp .mk-cycle-label { color: #a3a3a3; }
+
+  /* Keadaan kosong = ajakan bertindak (bukan satu baris teks abu). */
+  .mk-empty-state {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 8px; padding: 28px 16px; text-align: center;
+  }
+  .mk-empty-state .mk-empty-icon {
+    width: 44px; height: 44px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--color-brand-light); color: var(--color-brand-ink);
+    font-size: 22px;
+  }
+  .mk-empty-state p { font-size: 13px; color: var(--mk-text-muted); max-width: 34ch; }
+  .mk-empty-state button { min-height: var(--mk-touch); }
+
+  /* Daftar panjang: lewati render baris di luar layar. */
+  .mk-long-list > * { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+
+  /* Judul view menerima fokus programatik saat ganti view (a11y)
+    tanpa cincin fokus visual untuk pengguna mouse/sentuh. */
+  .view-section h2[tabindex="-1"]:focus { outline: none; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mk-cycle-fill { transition: none; }
   }
 </style>

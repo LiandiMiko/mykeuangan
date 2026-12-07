@@ -1,4 +1,4 @@
-// @depends-on: ui-state.js
+// @depends-on: ui-state.js, ui-motion.js
 /* global DB, Chart, flatpickr, monthSelectPlugin, escapeHtmlJS, renderHtml, callServer, updateEyeIcon, updateAiKeyStatusUI, bindReportControls, saveCurrentPeriod, updateDashboardTitle, renderDashboard, renderWallets, renderRecurring, renderLaporan, renderDebtLists, renderKalender, renderBudgeting, renderPortfolioChart, renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, renderAssetAllocation, loadAdminData, markLatestReleaseSeen, toUserErrorMessage, t, Swal, getSwalClass */
 /* ============================================================
    INIT, THEME, NAVIGATION & RENDER ORCHESTRATION
@@ -121,7 +121,7 @@
     } catch (_) { /* abaikan */ }
   }
 
-  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'];
+  const DEFAULT_THEMES = ['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp'];
   const OPTIONAL_THEMES = { 'theme-blue': 'Blue', 'theme-pixel': 'Pixel' };
   let availableThemes = new Set(DEFAULT_THEMES);
   let savingTheme = false;
@@ -236,6 +236,12 @@
     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
 
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    const markNavigated = () => { root.__mkUserNavigated = true; };
+    document.addEventListener('pointerdown', markNavigated, { once: true, passive: true });
+    document.addEventListener('keydown', markNavigated, { once: true });
+  }
+
   const DEMO_ALLOWED_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);
 
   function renderDemoModeBanner() {
@@ -286,6 +292,25 @@
     });
   }
 
+  // Audit+rombak 7 Des 2026: hash routing ringan. View tercermin di
+  // URL (#histori, #aset, ...) sehingga tombol Back browser/Android
+  // kembali ke view sebelumnya, refresh tetap di view yang sama, dan
+  // deep-link bisa dibagikan. Murni klien, tanpa router.
+  const HASH_VIEWS = new Set(['dashboard', 'form-transaction', 'histori', 'laporan', 'aset', 'budgeting', 'utang', 'ai', 'settings', 'admin', 'updates']);
+  let suppressHashPush = false;
+  function viewFromHash() {
+    const id = String((root.location && root.location.hash) || '').replace(/^#\/?/, '');
+    return HASH_VIEWS.has(id) ? id : null;
+  }
+  if (typeof root.addEventListener === 'function') {
+    root.addEventListener('hashchange', () => {
+      const id = viewFromHash();
+      if (!id || !root.isDataReady) return;
+      suppressHashPush = true;
+      try { root.switchView(id); } finally { suppressHashPush = false; }
+    });
+  }
+
   function switchView(id) {
     if (root.__mkDemoMode && !DEMO_ALLOWED_VIEWS.has(id)) {
       showDemoFeatureGateDialog();
@@ -294,6 +319,24 @@
     document.querySelectorAll('.view-section').forEach((el) => el.classList.add('hide'));
     const target = document.getElementById('view-' + id);
     if (target) target.classList.remove('hide');
+    if (HASH_VIEWS.has(id) && !suppressHashPush && root.history && root.location
+      && root.location.hash !== '#' + id) {
+      try { root.history.pushState({ mkView: id }, '', '#' + id); } catch (_) { /* abaikan */ }
+    }
+    // Motion masuk view (GSAP) + fokus ke judul view untuk keyboard/
+    // screen reader. Fokus hanya dipindah bila pengguna memang
+    // bernavigasi (bukan render awal tanpa interaksi): penanda
+    // root.__mkUserNavigated diset listener klik/keydown pertama.
+    if (target && root.mkMotion) {
+      try { root.mkMotion.enterView(target); } catch (_) { /* abaikan */ }
+    }
+    if (target && root.__mkUserNavigated) {
+      const heading = target.querySelector('h2');
+      if (heading) {
+        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+        try { heading.focus({ preventScroll: true }); } catch (_) { /* abaikan */ }
+      }
+    }
 
     if (id === 'dashboard') {
       setTimeout(() => {
@@ -317,8 +360,7 @@
       nav.setAttribute('aria-current', 'page');
     }
 
-    const reduceScrollMotion = typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.scrollTo({ top: 0, behavior: reduceScrollMotion ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
 
     if (id === 'aset') {
       setTimeout(() => {
@@ -432,7 +474,7 @@
       monthInput.value = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' })
         .format(new Date(year, month - 1, 1));
     }
-    root.switchView('dashboard');
+    root.switchView(viewFromHash() || 'dashboard');
     root.renderAll();
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }

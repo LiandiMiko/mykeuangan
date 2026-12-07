@@ -222,6 +222,7 @@
   function clearAiChatHistory() {
     const pro = root.__mkPro || {};
     try { localStorage.removeItem(pro.KEYS.AI_CHAT_HISTORY); } catch (_) { /* ignore */ }
+    try { sessionStorage.removeItem(pro.KEYS.AI_CHAT_HISTORY); } catch (_) { /* ignore */ }
     renderAiChatThread([]);
   }
 
@@ -229,9 +230,40 @@
     const pro = root.__mkPro || {};
     if (!parsed || !payload || !payload.period) return;
     const savedAt = (meta && meta.savedAt) || new Date().toISOString();
-    pro.safeWriteJson(pro.KEYS.AI_ANALYSIS_CACHE, { period: payload.period, savedAt, meta: meta || null, parsed, payload });
+    // Audit keamanan 7 Des 2026 (P2): JANGAN simpan payload (snapshot
+    // keuangan lengkap yang dikirim ke Gemini) sebagai plaintext di
+    // localStorage — itu melewati enkripsi PIN yang melindungi
+    // snapshot offline/antrean/kunci Gemini. Cukup hasil analisis
+    // (parsed); payload dibangun ulang dari DB saat restore.
+    pro.safeWriteJson(pro.KEYS.AI_ANALYSIS_CACHE, { period: payload.period, savedAt, meta: meta || null, parsed });
     const box = document.getElementById('aiAnalysisResult');
     if (box) box.dataset.cachedPeriod = payload.period;
+  }
+
+  // Riwayat chat AI bisa memuat angka keuangan. Bila PIN aktif,
+  // riwayat hanya hidup di sessionStorage (hilang saat tab/aplikasi
+  // ditutup) — bukan plaintext persisten di localStorage.
+  function aiChatStorage() {
+    try {
+      if (localStorage.getItem('mk_app_pin_hash')) return sessionStorage;
+    } catch (_) { /* abaikan */ }
+    return localStorage;
+  }
+  function readAiChatHistory() {
+    const pro = root.__mkPro || {};
+    try {
+      const raw = aiChatStorage().getItem(pro.KEYS.AI_CHAT_HISTORY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+  function writeAiChatHistory(history) {
+    const pro = root.__mkPro || {};
+    try {
+      aiChatStorage().setItem(pro.KEYS.AI_CHAT_HISTORY, JSON.stringify(history));
+      // Bersihkan salinan persisten lama bila PIN kini aktif.
+      if (aiChatStorage() !== localStorage) localStorage.removeItem(pro.KEYS.AI_CHAT_HISTORY);
+    } catch (_) { /* abaikan */ }
   }
 
   function restoreAiAnalysisCache() {
@@ -242,15 +274,29 @@
     if (cached && cached.period === DB.currentPeriod && typeof renderAiCashflowResult === 'function') {
       if (box.dataset.cachedPeriod !== DB.currentPeriod || !box.hasChildNodes()) {
         box.classList.remove('hide');
-        renderAiCashflowResult(cached.parsed, cached.payload, cached.meta);
-        box.dataset.cachedPeriod = cached.period;
+        // Payload tidak lagi disimpan (audit 7 Des 2026) — bangun
+        // ulang dari DB yang sudah termuat. Cache lama yang masih
+        // membawa payload tetap terbaca sekali, lalu ditimpa format
+        // baru pada analisis berikutnya.
+        let payload = cached.payload || null;
+        if (!payload && typeof FinanceAnalysis !== 'undefined') {
+          try {
+            payload = typeof FinanceAnalysis.buildEnrichedAiSnapshot === 'function'
+              ? FinanceAnalysis.buildEnrichedAiSnapshot(DB, DB.currentPeriod, DB.payrollDay, localToday())
+              : FinanceAnalysis.buildAiCashflowPayload(DB, DB.currentPeriod, DB.payrollDay);
+          } catch (_) { payload = null; }
+        }
+        if (payload) {
+          renderAiCashflowResult(cached.parsed, payload, cached.meta);
+          box.dataset.cachedPeriod = cached.period;
+        }
       }
     } else if (box.dataset.cachedPeriod && box.dataset.cachedPeriod !== DB.currentPeriod) {
       box.textContent = '';
       box.classList.add('hide');
       delete box.dataset.cachedPeriod;
     }
-    const hist = pro.safeReadJson(pro.KEYS.AI_CHAT_HISTORY, []);
+    const hist = readAiChatHistory();
     if (Array.isArray(hist) && hist.length) {
       const out = document.getElementById('aiChatResult');
       if (out && !out.hasChildNodes()) renderAiChatThread(hist);
@@ -271,8 +317,7 @@
       if (!apiKey) return;
     }
 
-    const hist = pro.safeReadJson(pro.KEYS.AI_CHAT_HISTORY, []);
-    const history = Array.isArray(hist) ? hist : [];
+    const history = readAiChatHistory();
     const priorHistory = history.slice();
     const activeModel = typeof getGeminiModel === 'function' ? getGeminiModel() : 'gemini-4-hydrogen';
 
@@ -306,12 +351,12 @@
       if (!answer) throw new Error('Gemini tidak mengembalikan jawaban.');
       history.push({ role: 'assistant', text: answer, model: (res && res.model) || activeModel });
       const trimmed = history.slice(-12);
-      pro.safeWriteJson(pro.KEYS.AI_CHAT_HISTORY, trimmed);
+      writeAiChatHistory(trimmed);
       renderAiChatThread(trimmed);
       if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
     } catch (err) {
       history.pop();
-      pro.safeWriteJson(pro.KEYS.AI_CHAT_HISTORY, history);
+      writeAiChatHistory(history);
       renderAiChatThread(history);
       Swal.fire(pro.swalOpt({ icon: 'error', title: 'Gagal meminta jawaban AI', text: toUserErrorMessage(err) }));
     } finally {

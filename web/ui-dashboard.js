@@ -1,4 +1,4 @@
-// @depends-on: error-messages.js, ui-state.js
+// @depends-on: error-messages.js, ui-state.js, ui-motion.js
 /* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatShortIDR, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, getPeriodRange, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
 /* ============================================================
    DASHBOARD & FINANCIAL GOALS
@@ -103,10 +103,10 @@
     const isIn = tipe === 'Pemasukan';
     const emptyMsg = overrideText || (isIn ? t('dash.empty_in') : t('dash.empty_out'));
     return `
-      <div class="py-8 px-4 text-center">
+      <div class="mk-empty-state">
         <i class="ph ph-${isIn ? 'tray-arrow-down' : 'tray-arrow-up'} text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
         <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(emptyMsg)}</p>
-        <button type="button" ${mkActionAttrs('openForm', [tipe])} class="mt-3 min-h-10 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
+        <button type="button" ${mkActionAttrs('openForm', [tipe])} class="mt-1 min-h-11 px-4 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
           ${escapeHtmlJS(isIn ? t('dash.record_in') : t('dash.record_out'))}
         </button>
       </div>`;
@@ -201,6 +201,7 @@
 
   let heroNominalExpanded = false;
   let lastNetWorth = 0;
+  let prevNetWorth = null;
   function applyHeroNominal() {
     const el = document.getElementById('dash-total-aset');
     if (!el) return;
@@ -208,14 +209,53 @@
       el.innerText = formatRupiah(lastNetWorth);
       el.title = formatRupiah(lastNetWorth);
       el.setAttribute('aria-label', t('dash.networth'));
+      prevNetWorth = lastNetWorth;
       return;
     }
     const full = formatRupiah(lastNetWorth);
     const showFull = heroNominalExpanded || full.length <= 14;
     const text = showFull ? full : 'Rp' + formatShortIDR(lastNetWorth);
-    el.innerText = text;
     el.title = full;
     el.setAttribute('aria-label', t('dash.networth') + ': ' + full + ' — ' + t(showFull ? 'dash.hero_collapse' : 'dash.hero_expand'));
+    // Audit+rombak 7 Des 2026: count-up HANYA bila nilai berubah
+    // (boot pertama dari 0, ganti periode, simpan transaksi, harga
+    // aset bergerak) — render ulang biasa tidak memutar angka.
+    // aria-label/title sudah nilai akhir sejak awal; teks berputar
+    // hanya visual. Reduced-motion/tanpa GSAP = teks final langsung.
+    const from = prevNetWorth === null ? 0 : prevNetWorth;
+    prevNetWorth = lastNetWorth;
+    const canCount = root.mkMotion && root.__mkMotionPure
+      && root.__mkMotionPure.shouldCountMoney(from, lastNetWorth, {
+        hidden: false, fullTextLength: full.length, expanded: heroNominalExpanded
+      })
+      && root.mkMotion.countMoney(el, from, lastNetWorth, (v) => formatRupiah(Math.round(v)));
+    if (!canCount) el.innerText = text;
+  }
+
+  // Audit+rombak 7 Des 2026: pita siklus gajian di hero.
+  function renderCycleRibbon() {
+    const fill = document.getElementById('dashCycleFill');
+    const bar = document.getElementById('dashCycleBar');
+    const label = document.getElementById('dashCycleLabel');
+    if (!fill || !bar || !label || !root.__mkMotionPure) return;
+    let range = null;
+    try { range = getPeriodRange(DB.currentPeriod, DB.payrollDay); } catch (_) { /* abaikan */ }
+    if (!range) return;
+    const prog = root.__mkMotionPure.cycleProgress(range.start, range.end, localToday());
+    if (!prog) return;
+    bar.setAttribute('aria-valuenow', String(Math.round(prog.fraction * 100)));
+    if (prog.state === 'before') label.innerText = t('dash.cycle_before');
+    else if (prog.state === 'after') label.innerText = t('dash.cycle_after');
+    else if (prog.remaining === 0) {
+      label.innerText = t('dash.cycle_last_day').replace('{day}', String(prog.day)).replace('{total}', String(prog.total));
+    } else {
+      label.innerText = t('dash.cycle_day')
+        .replace('{day}', String(prog.day))
+        .replace('{total}', String(prog.total))
+        .replace('{remaining}', String(prog.remaining));
+    }
+    if (root.mkMotion) root.mkMotion.cycleRibbon(fill, prog.fraction);
+    else fill.style.transform = 'scaleX(' + prog.fraction + ')';
   }
 
   function toggleHeroNominal() {
@@ -456,6 +496,7 @@
 
     lastNetWorth = totals.netWorth;
     applyHeroNominal();
+    try { renderCycleRibbon(); } catch (e) { console.error('renderCycleRibbon err:', e); }
     setMoney('dash-saldo-aktif', totals.saldoKas);
     setMoney('dash-total-investasi', totals.totalInvestasi);
     setMoney('assets-total-investasi', totals.totalInvestasi);

@@ -156,14 +156,16 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-test('retired Mission is absent from both theme pickers and falls back to Forest', () => {
-  assert.doesNotMatch(indexHtml, /data-theme-btn="theme-mission"/);
-  assert.doesNotMatch(fs.readFileSync('src/settings.html', 'utf8'), /data-theme-btn="theme-mission"/);
+test('Mission hidup lagi (audit 7 Des 2026): ada di kedua pemilih dan setTheme mengaktifkannya', () => {
+  // Dulu Mission "retired": CSS + font terkirim tapi tidak bisa
+  // dipilih dan preferensi lama dikoersi ke Forest. Audit 7 Des 2026
+  // menghidupkannya kembali bersama Indigo.
+  assert.match(indexHtml, /data-theme-btn="theme-mission"/);
+  assert.match(fs.readFileSync('src/settings.html', 'utf8'), /data-theme-btn="theme-mission"/);
   const { sandbox, classSet, store } = makeThemeSandbox();
-  classSet.add('theme-mission');
   sandbox.setTheme('theme-mission');
-  assert.equal(classSet.has('theme-mission'), false);
-  assert.equal(store.get('theme'), '');
+  assert.equal(classSet.has('theme-mission'), true);
+  assert.equal(store.get('theme'), 'theme-mission');
 });
 
 test('tema-mission (3): 13 kunci i18n baru ada ID+EN dengan nilai ter-pin', () => {
@@ -464,7 +466,7 @@ test('tema-mission (8): tanpa overlay pemblokir / boot screen, tanpa backdrop-fi
   // Tombol nonaktif tetap terbaca: opacity 1 (bukan diredupkan).
   assert.match(missionBlock, /button:disabled \{[\s\S]*?opacity: 1;/);
   // Mission tidak menambah tag <script> ke styles.html (tetap 4 lama).
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus tetap 4 tag <script> lama — Mission tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 5, 'styles.html harus 5 tag <script> (4 lama + GSAP audit+rombak 7 Des 2026) — Mission tidak boleh menambah script');
   assert.doesNotMatch(missionCss, /<script/i);
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);
 });

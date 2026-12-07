@@ -23,6 +23,7 @@ const FETCH_ATTEMPTS = 3;
 // (web/vendor/ tidak pernah di-commit, hanya hash-nya).
 export const VENDOR_MANIFEST = [
   { file: 'supabase.js', url: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js', sha256: '8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263', sha384: 'A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ' },
+  { file: 'gsap.min.js', url: 'https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js', sha256: '96c01b81f44a3290e2b4532f55e2c9534b2adc43273a19f3756b2cb41f0fd0b6', sha384: 'HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc' },
   { file: 'sweetalert2.all.min.js', url: 'https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js', sha256: 'd66e2a55bb1d712535f6dba55536de4117a0d018d9896eb219f7e796bfcd26ee', sha384: 'YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY' },
   { file: 'flatpickr.min.css', url: 'https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css', sha256: '1b34a42552c96f10e4dfaaa4a367276b03868aacff63c1ac42ffe331352bc754', sha384: 'RkASv+6KfBMW9eknReJIJ6b3UnjKOKC5bOUaNgIY778NFbQ8MtWq9Lr/khUgqtTt' },
   { file: 'monthSelect-style.css', url: 'https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/monthSelect/style.css', sha256: 'd6b99c057e2222a7c279c81caced0fcf6bdf2fd44aa402b81ade6c1d2a19a10a', sha384: 'iENKmnGeeAGTWfH/ajxq1dMSwLjASdk1v+taA112fikKow0tdV9cbUJcAiBEfHhG' },
