@@ -1606,11 +1606,22 @@
       showCancelButton: true,
       cancelButtonText: t('btn.tutup'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => {
+      didOpen: (popup) => {
+        // Audit+rombak 7 Des 2026: FAB + berputar jadi x dan 4 kartu
+        // Catat Kilat masuk berurutan (GSAP, hormat reduced-motion).
+        const fabIcon = document.querySelector('#mobileFabBtn i');
+        if (root.mkMotion) {
+          root.mkMotion.fabSpin(fabIcon, true);
+          root.mkMotion.staggerIn(popup, '#fab-out, #fab-in, #fab-ocr, #fab-tf');
+        }
         document.getElementById('fab-out')?.addEventListener('click', () => { Swal.close(); openForm('Pengeluaran'); });
         document.getElementById('fab-in')?.addEventListener('click', () => { Swal.close(); openForm('Pemasukan'); });
         document.getElementById('fab-ocr')?.addEventListener('click', () => { Swal.close(); openForm('Pengeluaran'); setTimeout(() => triggerReceiptOcr(), 120); });
         document.getElementById('fab-tf')?.addEventListener('click', () => { Swal.close(); openTransferModal('transfer'); });
+      },
+      didClose: () => {
+        const fabIcon = document.querySelector('#mobileFabBtn i');
+        if (root.mkMotion) root.mkMotion.fabSpin(fabIcon, false);
       }
     });
   }

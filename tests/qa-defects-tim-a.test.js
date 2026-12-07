@@ -101,7 +101,7 @@ test('QA-1 kontras teks putih vs alas brand >= 4,5:1 di semua tema', () => {
 
 test('QA-1 hero tetap memakai teks putih di atas .brand-gradient', () => {
   // Premis perbaikan: teks hero putih; yang diperbaiki adalah alasnya.
-  assert.match(dashHtml, /<div class="brand-gradient brand-border-glow[^>]*text-white/);
+  assert.match(dashHtml, /<div class="mk-hero brand-gradient brand-border-glow[^>]*text-white/);
   assert.match(dashHtml, /id="dash-total-aset"[^>]*>/);
 });
 

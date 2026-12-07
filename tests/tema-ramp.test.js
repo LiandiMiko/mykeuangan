@@ -139,14 +139,14 @@ function makeThemeSandbox() {
   return { sandbox, classSet, store, buttons };
 }
 
-test('tema-ramp (1): tombol Ramp ada di palet Index + Pengaturan, ke-5 sesudah Pixel, swatch kotak lime', () => {
+test('tema-ramp (1): tombol Ramp ada di palet Index + Pengaturan, ke-7 sesudah Mission, swatch kotak lime', () => {
   for (const [label, html] of [['Index', indexHtml], ['Pengaturan', settingsHtml]]) {
     const themeBtns = html.match(/<button[^>]*data-theme-btn[^>]*>/g);
     assert.ok(themeBtns, `tombol tema tidak ditemukan di ${label}`);
-    assert.equal(themeBtns.length, 5, `${label} harus punya 5 tombol tema, ketemu ${themeBtns.length}`);
+    assert.equal(themeBtns.length, 7, `${label} harus punya 7 tombol tema (Indigo+Mission hidup lagi, audit 7 Des 2026), ketemu ${themeBtns.length}`);
     const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-    assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
-    const rampBtn = themeBtns[4];
+    assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp']);
+    const rampBtn = themeBtns[6];
     assert.match(rampBtn, /data-action="setTheme"/);
     assert.match(rampBtn, /data-args='\["theme-ramp"\]'/);
     assert.match(rampBtn, /aria-label="Tema warna Ramp \(Putih \+ Lime\)"/);
@@ -172,7 +172,7 @@ test('tema-ramp (2+3): setTheme() mengaktifkan Ramp, persist, lalu pindah tema m
   // DEFAULT_THEMES (selalu tersedia, seperti Pink — bukan opsional
   // katalog admin).
   assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp'\)/);
-  assert.match(uiShellJs, /const DEFAULT_THEMES = \['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'\];/);
+  assert.match(uiShellJs, /const DEFAULT_THEMES = \['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp'\];/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
 
@@ -257,7 +257,7 @@ test('tema-ramp (4): snapshot token terang + gelap, Inter 400, tanpa script/CDN 
   // Judul dikecualikan dari Plus Jakarta Sans (aturan judul umum).
   assert.match(stylesHtml, /html:not\(\.theme-pixel\):not\(\.theme-mission\):not\(\.theme-ramp\) h1,/);
   // Ramp tidak menambah tag <script> ke styles.html (tetap 4 lama).
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus tetap 4 tag <script> lama — Ramp tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 5, 'styles.html harus 5 tag <script> (4 lama + GSAP audit+rombak 7 Des 2026) — Ramp tidak boleh menambah script');
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);
   // Halaman standalone delete-account.html TIDAK memakai sistem tema.
   assert.doesNotMatch(deleteHtml, /theme-ramp/);

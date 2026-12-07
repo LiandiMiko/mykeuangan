@@ -232,6 +232,14 @@ Deno.serve(async (req) => {
     const msg = update.message ?? update.callback_query?.message;
     const from = update.message?.from ?? update.callback_query?.from;
     if (!msg || !from) return new Response('ok');
+    // Audit keamanan 7 Des 2026 (P1): identitas ditentukan dari
+    // msg.chat.id — tanpa cek tipe chat, pairing di dalam GRUP akan
+    // mendaftarkan chat_id grup atas nama pemilik akun dan SEMUA
+    // anggota grup bisa menjalankan perintah sebagai pemilik
+    // (saldo, tambah/hapus transaksi, transfer). Bot keuangan hanya
+    // melayani chat pribadi; update grup/kanal ditolak diam-diam
+    // (tanpa balasan, supaya bot tidak mengotori grup).
+    if (msg.chat?.type !== 'private') return new Response('ok');
     const chat: number = msg.chat.id;
     const mPair = String(update.message?.text || '').trim().match(/^\/(?:start\s+PAIR_|link\s+)(\d{8})$/i);
     if (mPair) { await handlePairingCommand(chat, from.first_name || 'User', mPair[1], requestToken, knownUid); return new Response('ok'); }

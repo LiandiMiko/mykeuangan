@@ -181,12 +181,12 @@ test('ux-forest (3): migrasi preferensi tema lama — sekali, hanya untuk penggu
   assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
-test('ux-forest (4): 5 swatch tema urut — Forest pertama', () => {
+test('ux-forest (4): 7 swatch tema urut — Forest pertama (Indigo+Mission hidup lagi 7 Des 2026)', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema (Indigo+Mission hidup lagi, audit 7 Des 2026), ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
+  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp']);
   // Forest: swatch inline #176B4D (bukan class Tailwind) — gayanya ada
   // di <span> dalam tombol, jadi periksa elemen tombol utuh.
   const forestBtn = indexHtml.match(/<button[^>]*data-theme-btn=""[^>]*>([\s\S]*?)<\/button>/);
@@ -232,9 +232,9 @@ test('ux-forest (7): Pengaturan adalah view sungguhan dengan baris yang diharapk
     'installPwaApp', 'openPrimaryWalletPicker']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }
-  // 5 swatch juga di Pengaturan (bukan hanya sidebar).
+  // 7 swatch juga di Pengaturan (bukan hanya sidebar).
   const swatches = settingsHtml.match(/data-theme-btn/g) || [];
-  assert.equal(swatches.length, 5, `Pengaturan harus punya 5 swatch tema, ketemu ${swatches.length}`);
+  assert.equal(swatches.length, 7, `Pengaturan harus punya 7 swatch tema, ketemu ${swatches.length}`);
 });
 
 test('ux-forest (8): B3 — flag wizard HANYA ditulis setelah langkah 3 selesai', () => {

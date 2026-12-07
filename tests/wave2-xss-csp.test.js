@@ -522,10 +522,10 @@ test('2.4 guard: template web/*.js tidak mengandung atribut on* event-handler', 
   }
 });
 
-test('2.4 guard: build.mjs memuat ui-delegated-actions.js tepat setelah ui-state.js', () => {
+test('2.4 guard: build.mjs memuat ui-delegated-actions.js di awal UI_CORE (setelah ui-state + ui-motion audit 7 Des 2026)', () => {
   const build = fs.readFileSync('build.mjs', 'utf8');
   const core = build.slice(build.indexOf('UI_CORE_MODULES'), build.indexOf('];', build.indexOf('UI_CORE_MODULES')));
-  assert.match(core, /'ui-state\.js',\s*'ui-delegated-actions\.js',\s*'ui-shell\.js',/s);
+  assert.match(core, /'ui-state\.js',[\s\S]*?'ui-motion\.js',\s*'ui-delegated-actions\.js',\s*'ui-shell\.js',/s);
 });
 
 test('2.4 guard: setiap data-action di src/*.html menunjuk fungsi global atau aksi bawaan', () => {

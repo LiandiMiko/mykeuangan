@@ -335,7 +335,7 @@ function webhookReq(url, { secret, body }) {
 }
 const tgUpdate = (updateId, text, chatId = 555, firstName = 'Budi') => ({
   update_id: updateId,
-  message: { text, from: { first_name: firstName }, chat: { id: chatId } },
+  message: { text, from: { first_name: firstName }, chat: { id: chatId, type: 'private' } },
 });
 
 /* ============================================================
@@ -372,6 +372,24 @@ test('5.1 T8: bot dikenal tapi secret header salah -> 403, pairing tidak tersent
   assert.equal(res.status, 403);
   assert.equal(await res.text(), 'forbidden');
   assert.equal(fetchStub.calls.length, 0);
+});
+
+test('audit 7 Des 2026: pairing di GRUP ditolak diam-diam, chat grup tidak tertaut', async () => {
+  const db = createFakeDb({
+    profiles: [{ id: 'user-a', status: 'active' }],
+    telegram_pairings: [{ user_id: 'user-a', otp_hash: hmacOtp('12345678'), expires_at: futureIso(600000) }],
+  });
+  const fetchStub = createFetchStub(() => okJson({ ok: true }));
+  const { handler } = loadBot(db, fetchStub);
+  const groupUpdate = tgUpdate(9001, '/link 12345678', -100123456);
+  groupUpdate.message.chat.type = 'supergroup';
+  const res = await handler(webhookReq('https://x.supabase.co/', {
+    secret: 'wh-secret', body: groupUpdate,
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(db.tables.telegram_chats?.length || 0, 0, 'chat grup tidak boleh tertaut ke akun');
+  assert.equal(db.tables.telegram_pairings.length, 1, 'OTP tidak terpakai oleh percobaan grup');
+  assert.equal(fetchStub.calls.length, 0, 'bot tidak membalas di grup');
 });
 
 test('5.1 T7: OTP milik user A lewat bot user B -> ditolak, pairing A TIDAK terpakai', async () => {

@@ -130,10 +130,10 @@ function makeThemeSandbox() {
 test('tema-pixel (1): tombol Pixel ada di palet, sesudah Blue, swatch kotak', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema, ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema (Indigo+Mission hidup lagi, audit 7 Des 2026), ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
-  const pixelBtn = themeBtns[3];
+  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp']);
+  const pixelBtn = themeBtns[4];
   assert.match(pixelBtn, /data-action="setTheme"/);
   assert.match(pixelBtn, /data-args='\["theme-pixel"\]'/);
   assert.match(pixelBtn, /aria-label="Tema warna Pixel \(Game Boy\)"/);
@@ -399,7 +399,7 @@ test('tema-pixel (8): LOCK v2 — bezel konsol, HUD, quest log, dialog box, boot
   // + SweetAlert2 + Phosphor — semuanya sudah ada sebelum v2, dicek
   // ke induk 06129f9); pixel.css tidak punya <script> sama sekali;
   // tidak ada atribut style="..." di kedua file.
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus tetap 4 tag <script> lama — v2 tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 5, 'styles.html harus 5 tag <script> (4 lama + GSAP audit+rombak 7 Des 2026) — v2 tidak boleh menambah script');
   assert.match(stylesHtml, /<script src="https:\/\/cdn\.tailwindcss\.com"/);
   assert.match(stylesHtml, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11\.14\.5\/dist\/sweetalert2\.all\.min\.js"/);
   assert.match(stylesHtml, /<script src="https:\/\/unpkg\.com\/@phosphor-icons\/web@2\.1\.1"/);

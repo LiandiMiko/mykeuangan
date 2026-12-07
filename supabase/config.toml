@@ -1,0 +1,40 @@
+# Audit keamanan 7 Des 2026 — deklarasi verify_jwt per Edge Function.
+#
+# Sebelumnya nilai ini hanya hidup sebagai pengetahuan deploy yang
+# tersebar di README/komentar: redeploy manual dengan flag salah bisa
+# membuka endpoint diam-diam. File ini membuat nilainya eksplisit di
+# repo dan dipakai Supabase CLI saat `supabase functions deploy`.
+# Nilai di bawah = nilai produksi yang terdokumentasi saat file ini
+# dibuat; handler admin/delete/webauthn/telegram-setup juga
+# memverifikasi JWT sendiri (defense-in-depth).
+#
+# CATATAN: file ini hanya memuat bagian [functions.*]. Project ini
+# dikelola lewat dashboard/Management API, bukan `supabase start`
+# lokal — jangan tambahkan konfigurasi lokal lain tanpa keputusan
+# eksplisit, dan verifikasi nilai produksi sebelum deploy berikutnya.
+
+# Webhook Telegram + job cron: autentikasi via secret token per-bot /
+# x-cron-secret timing-safe di handler, BUKAN JWT pengguna.
+[functions.telegram-bot]
+verify_jwt = false
+
+# Dipanggil pg_cron: autentikasi via x-cron-secret di handler.
+[functions.account-cleanup]
+verify_jwt = false
+
+# Sisanya wajib JWT pengguna yang valid di gateway + cek otorisasi
+# (admin aktif / bukti segar) di handler masing-masing.
+[functions.admin-password]
+verify_jwt = true
+
+[functions.admin-user-ops]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.telegram-setup]
+verify_jwt = true
+
+[functions.webauthn]
+verify_jwt = true
