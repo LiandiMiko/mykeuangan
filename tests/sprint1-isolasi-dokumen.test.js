@@ -86,6 +86,7 @@ const EXPECTED_MIGRATIONS = [
   '20261208010000_receipt_attachments.sql',
   // Gelombang 4 update besar: recurring interval fleksibel/ends/skip.
   '20261208020000_recurring_flexible.sql',
+  '20261208030000_multi_currency_wallets.sql',
 ];
 
 const TABLES_26 = [

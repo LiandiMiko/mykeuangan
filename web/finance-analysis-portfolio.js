@@ -94,11 +94,14 @@
     const wallets = Array.isArray(src.wallets) ? src.wallets : [];
     if (!wallets.length) return Math.max(0, Number(src.walletsTotal) || 0);
     if (src.walletBalances && typeof src.walletBalances === 'object') {
-      return wallets.reduce((sum, w) => sum + Math.max(0, Number(src.walletBalances[w.id]) || 0), 0);
+      // G5: likuid IDR saja — saldo valas tidak dicampur.
+      return wallets.filter((w) => core.walletCurrency(w) === 'IDR')
+        .reduce((sum, w) => sum + Math.max(0, Number(src.walletBalances[w.id]) || 0), 0);
     }
     const hasDirectBalance = wallets.some((w) => w && w.balance !== undefined && w.balance !== null && Number.isFinite(Number(w.balance)));
     if (hasDirectBalance) {
-      return wallets.reduce((sum, w) => sum + Math.max(0, Number(w.balance) || 0), 0);
+      return wallets.filter((w) => core.walletCurrency(w) === 'IDR')
+        .reduce((sum, w) => sum + Math.max(0, Number(w.balance) || 0), 0);
     }
     const bal = new Map();
     wallets.forEach((w) => { bal.set(w.id, Number(w.openingBalance) || 0); });
@@ -119,9 +122,11 @@
       const n = Number(x.nominal) || 0;
       const f = Number(x.fee) || 0;
       if (x.fromWallet && bal.has(x.fromWallet)) bal.set(x.fromWallet, bal.get(x.fromWallet) - (n + f));
-      if (x.toWallet && bal.has(x.toWallet)) bal.set(x.toWallet, bal.get(x.toWallet) + n);
+      const toN = (x.toNominal !== null && x.toNominal !== undefined && x.toNominal !== '') ? Number(x.toNominal) || 0 : n;
+      if (x.toWallet && bal.has(x.toWallet)) bal.set(x.toWallet, bal.get(x.toWallet) + toN);
     });
-    return Array.from(bal.values()).reduce((sum, v) => sum + Math.max(0, v), 0);
+    return wallets.filter((w) => core.walletCurrency(w) === 'IDR')
+      .reduce((sum, w) => sum + Math.max(0, bal.get(w.id) || 0), 0);
   }
 
   function computeAssetAllocation(data) {
@@ -177,7 +182,7 @@
     const expenseRows = [];
 
     list.forEach((tx) => {
-      if (!tx || core.isDebtCategory(tx.kategori) || !core.isInPeriod(tx.tanggal, period, payrollDay)) return;
+      if (!tx || core.isDebtCategory(tx.kategori) || !core.isIdrTx(tx) || !core.isInPeriod(tx.tanggal, period, payrollDay)) return;
       const amount = Number(tx.nominal) || 0;
       if (amount <= 0) return;
       if (tx.tipe === 'Pemasukan') incomeTotal += amount;
@@ -310,7 +315,9 @@
     const id = typeof src.primaryBankWalletId === 'string' ? src.primaryBankWalletId.trim() : '';
     if (!id) return null;
     const wallet = (Array.isArray(src.wallets) ? src.wallets : []).find((w) => w && w.id === id);
-    if (!wallet || String(wallet.kind || '') !== 'bank') return null;
+    // G5: runway berbasis IDR — dompet utama valas tidak jadi acuan
+    // (kembali ke total dompet IDR), tidak dikonversi diam-diam.
+    if (!wallet || String(wallet.kind || '') !== 'bank' || core.walletCurrency(wallet) !== 'IDR') return null;
     if (!walletBalances || typeof walletBalances !== 'object'
       || !Object.prototype.hasOwnProperty.call(walletBalances, id)) return null;
     return { id, name: String(wallet.name || ''), balance: Number(walletBalances[id]) || 0 };

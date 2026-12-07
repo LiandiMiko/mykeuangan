@@ -96,6 +96,179 @@
     return existing;
   }
 
+  // ============================================================
+  // Gelombang 5 update besar: multi-mata-uang per dompet.
+  // Prinsip (audit bookkeeper/controller + appsec): angka mata
+  // uang berbeda TIDAK PERNAH dijumlahkan. Semua agregat lama
+  // (budget, runway, kekayaan bersih IDR, utang/piutang IDR)
+  // kini eksplisit hanya menghitung IDR — untuk data lama yang
+  // semuanya IDR hasilnya identik persis. Saldo valas tampil
+  // terpisah per mata uang; konversi ke IDR hanya memakai kurs
+  // MANUAL milik pengguna (rate = IDR per 1 unit valas) yang
+  // berlabel sumber+tanggal, tidak pernah kurs tebakan/basi
+  // diam-diam. Mata uang dompet dikunci sejak dibuat supaya
+  // histori tidak ditafsir ulang (lihat migrasi G5).
+  // ============================================================
+  const SUPPORTED_CURRENCIES = [
+    { code: 'IDR', symbol: 'Rp', decimals: 0, nameId: 'Rupiah', nameEn: 'Indonesian Rupiah' },
+    { code: 'USD', symbol: '$', decimals: 2, nameId: 'Dolar AS', nameEn: 'US Dollar' },
+    { code: 'SGD', symbol: 'S$', decimals: 2, nameId: 'Dolar Singapura', nameEn: 'Singapore Dollar' },
+    { code: 'EUR', symbol: '€', decimals: 2, nameId: 'Euro', nameEn: 'Euro' },
+    { code: 'GBP', symbol: '£', decimals: 2, nameId: 'Poundsterling', nameEn: 'British Pound' },
+    { code: 'AUD', symbol: 'A$', decimals: 2, nameId: 'Dolar Australia', nameEn: 'Australian Dollar' },
+    { code: 'JPY', symbol: '¥', decimals: 0, nameId: 'Yen Jepang', nameEn: 'Japanese Yen' },
+    { code: 'MYR', symbol: 'RM', decimals: 2, nameId: 'Ringgit Malaysia', nameEn: 'Malaysian Ringgit' },
+    { code: 'CNY', symbol: '¥', decimals: 2, nameId: 'Yuan Tiongkok', nameEn: 'Chinese Yuan' },
+    { code: 'USDT', symbol: 'USDT', decimals: 2, nameId: 'Tether (USDT)', nameEn: 'Tether (USDT)' },
+    { code: 'USDC', symbol: 'USDC', decimals: 2, nameId: 'USD Coin (USDC)', nameEn: 'USD Coin (USDC)' }
+  ];
+  const CURRENCY_BY_CODE = {};
+  SUPPORTED_CURRENCIES.forEach((c) => { CURRENCY_BY_CODE[c.code] = c; });
+  function normalizeCurrency(code) {
+    const c = String(code || '').trim().toUpperCase();
+    return CURRENCY_BY_CODE[c] ? c : 'IDR';
+  }
+  function isSupportedCurrency(code) {
+    return Boolean(CURRENCY_BY_CODE[String(code || '').trim().toUpperCase()]);
+  }
+  function currencyDecimals(code) { return CURRENCY_BY_CODE[normalizeCurrency(code)].decimals; }
+  function walletCurrency(wallet) { return normalizeCurrency(wallet && wallet.currency); }
+  // Mata uang transaksi: snapshot kolom currency (diisi server dari
+  // dompetnya); fallback dompet pemiliknya; terakhir IDR (data lama).
+  function txCurrency(tx, wallets) {
+    if (tx && tx.currency) return normalizeCurrency(tx.currency);
+    if (tx && tx.walletId && Array.isArray(wallets)) {
+      const w = wallets.find((x) => x && String(x.id) === String(tx.walletId));
+      if (w) return walletCurrency(w);
+    }
+    return 'IDR';
+  }
+  function isIdrTx(tx, wallets) { return txCurrency(tx, wallets) === 'IDR'; }
+  // Bulatkan ke desimal mata uangnya (sen untuk USD/SGD/dll,
+  // rupiah penuh untuk IDR) — tidak ada sisa float tampil.
+  function roundMoney(amount, code) {
+    const n = Number(amount);
+    if (!Number.isFinite(n)) return 0;
+    const f = Math.pow(10, currencyDecimals(code));
+    return Math.round(n * f) / f;
+  }
+  function formatMoney(amount, code, locale) {
+    const cur = normalizeCurrency(code);
+    const meta = CURRENCY_BY_CODE[cur];
+    const n = Number(amount) || 0;
+    if (cur === 'USDT' || cur === 'USDC') {
+      const body = new Intl.NumberFormat(locale || 'id-ID', {
+        minimumFractionDigits: meta.decimals, maximumFractionDigits: 6
+      }).format(n);
+      return cur + ' ' + body;
+    }
+    try {
+      return new Intl.NumberFormat(locale || 'id-ID', {
+        style: 'currency', currency: cur,
+        minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals
+      }).format(n);
+    } catch (_) {
+      return cur + ' ' + n.toFixed(meta.decimals);
+    }
+  }
+  // Kurs manual pengguna: { USD: { rate, updatedAt, source } }
+  // rate = IDR per 1 unit valas. Entri tidak valid dibuang, bukan
+  // ditebak. IDR tidak pernah butuh kurs.
+  function normalizeManualRates(raw) {
+    const out = {};
+    let src = raw;
+    if (typeof src === 'string') {
+      try { src = JSON.parse(src || '{}'); } catch (_) { src = {}; }
+    }
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return out;
+    Object.keys(src).forEach((key) => {
+      const code = String(key || '').trim().toUpperCase();
+      if (!isSupportedCurrency(code) || code === 'IDR') return;
+      const entry = src[key] && typeof src[key] === 'object' ? src[key] : { rate: src[key] };
+      const rate = Number(entry.rate);
+      if (!Number.isFinite(rate) || rate <= 0 || rate > 1e12) return;
+      out[code] = {
+        rate,
+        updatedAt: /^\d{4}-\d{2}-\d{2}/.test(String(entry.updatedAt || ''))
+          ? String(entry.updatedAt).slice(0, 10) : '',
+        source: String(entry.source || 'manual').slice(0, 40) || 'manual'
+      };
+    });
+    return out;
+  }
+  // Total per mata uang dari saldo dompet. Urutan stabil: IDR dulu,
+  // lalu alfabet — supaya tampilan tidak melompat antar-render.
+  function walletTotalsByCurrency(wallets, walletBalances) {
+    const totals = {};
+    (Array.isArray(wallets) ? wallets : []).forEach((w) => {
+      if (!w) return;
+      const code = walletCurrency(w);
+      totals[code] = roundMoney((totals[code] || 0) + (Number(walletBalances && walletBalances[w.id]) || 0), code);
+    });
+    return Object.keys(totals)
+      .sort((a, b) => (a === 'IDR' ? -1 : b === 'IDR' ? 1 : a.localeCompare(b)))
+      .map((code) => ({ currency: code, total: totals[code] }));
+  }
+  // Konversi total valas ke IDR HANYA untuk mata uang yang kurs
+  // manualnya ada; sisanya dilaporkan sebagai missing (tidak ikut
+  // total, tidak ditebak). convertedIdr dibulatkan rupiah penuh.
+  function convertTotalsToIdr(totalsByCurrency, manualRates) {
+    const rates = normalizeManualRates(manualRates);
+    let convertedIdr = 0;
+    const converted = [];
+    const missing = [];
+    (Array.isArray(totalsByCurrency) ? totalsByCurrency : []).forEach((row) => {
+      if (!row || row.currency === 'IDR') return;
+      const entry = rates[row.currency];
+      if (!entry) { missing.push(row.currency); return; }
+      const idr = Math.round((Number(row.total) || 0) * entry.rate);
+      convertedIdr += idr;
+      converted.push({ currency: row.currency, total: row.total, rate: entry.rate, updatedAt: entry.updatedAt, source: entry.source, idr });
+    });
+    return { convertedIdr, converted, missing };
+  }
+  // Kurs tersirat transfer beda mata uang: unit tujuan per 1 unit
+  // asal, dari dua nominal yang benar-benar dicatat pengguna.
+  function impliedTransferRate(fromNominal, toNominal) {
+    const a = Number(fromNominal); const b = Number(toNominal);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a <= 0 || b <= 0) return null;
+    return b / a;
+  }
+
+  // Parse nominal masukan per mata uang. IDR: titik ribuan, koma
+  // desimal (perilaku lama). Valas: terima 1.250,50 maupun
+  // 1,250.50 maupun 1250.50 — pemisah desimal adalah yang terakhir
+  // muncul; titik tunggal diikuti 1-2 digit = desimal, diikuti
+  // tepat 3 digit berulang = ribuan. Tidak menebak di luar itu.
+  function parseMoneyInput(raw, code) {
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
+    let str = String(raw || '').trim().replace(/^(rp|usdt|usdc|s\$|a\$|rm|[$€£¥])\s*/i, '').replace(/\s+/g, '');
+    if (!str) return NaN;
+    const neg = str.startsWith('-');
+    if (neg) str = str.slice(1);
+    if (!/^[0-9.,]+$/.test(str)) return NaN;
+    const lastDot = str.lastIndexOf('.');
+    const lastComma = str.lastIndexOf(',');
+    let normalized;
+    if (lastDot >= 0 && lastComma >= 0) {
+      normalized = lastComma > lastDot
+        ? str.replace(/\./g, '').replace(',', '.')
+        : str.replace(/,/g, '');
+    } else if (lastComma >= 0) {
+      const parts = str.split(',');
+      normalized = parts.length === 2 && parts[1].length !== 3
+        ? parts[0].replace(/\./g, '') + '.' + parts[1]
+        : str.replace(/,/g, '');
+    } else if (lastDot >= 0) {
+      const parts = str.split('.');
+      const isThousands = parts.length > 1 && parts.slice(1).every((x) => x.length === 3);
+      normalized = isThousands ? str.replace(/\./g, '') : str;
+    } else normalized = str;
+    const n = Number(normalized);
+    if (!Number.isFinite(n)) return NaN;
+    return neg ? -n : n;
+  }
+
   function isDebtCategory(category) {
     const value = cleanCategoryLabel(category);
     return /^(utang|piutang)/i.test(value);
@@ -120,8 +293,11 @@
     (transactions || []).forEach((transaction) => {
       const label = cleanCategoryLabel(transaction.kategori);
       const key = normalizeCategoryKey(label);
+      // G5: budget berbasis IDR — pengeluaran dompet valas tidak
+      // dicampur ke realisasi budget rupiah.
       if (transaction.tipe !== 'Pengeluaran' ||
           isDebtCategory(label) ||
+          !isIdrTx(transaction) ||
           !isInPeriod(transaction.tanggal, period, payrollDay)) {
         return;
       }
@@ -218,8 +394,12 @@
     }
     for (const x of transfers) {
       const n = Number(x.nominal) || 0, f = Number(x.fee) || 0;
+      // G5: sisi masuk memakai toNominal (mata uang tujuan) bila ada;
+      // transfer lama/sama mata uang toNominal kosong = nominal.
+      const toN = (x.toNominal !== null && x.toNominal !== undefined && x.toNominal !== '')
+        ? Number(x.toNominal) || 0 : n;
       if (x.fromWallet && bal.has(x.fromWallet)) bal.set(x.fromWallet, bal.get(x.fromWallet) - (n + f));
-      if (x.toWallet && bal.has(x.toWallet)) bal.set(x.toWallet, bal.get(x.toWallet) + n);
+      if (x.toWallet && bal.has(x.toWallet)) bal.set(x.toWallet, bal.get(x.toWallet) + toN);
     }
     return Object.fromEntries(bal);
   }
@@ -236,15 +416,27 @@
     const expenseLabels = new Map();
     const walletBalances = computeWalletBalances(wallets, transactions, transfers);
 
+    const debtByCurrency = {};
     transactions.forEach((t) => {
       const cat = cleanCategoryLabel(t.kategori);
       const catKey = normalizeCategoryKey(cat);
       const amount = Number(t.nominal) || 0;
+      const cur = txCurrency(t, wallets);
       const isPiutang = /^piutang/i.test(String(t.kategori || ''));
       const isUtang = !isPiutang && /^utang/i.test(String(t.kategori || ''));
-      if (isPiutang) piutangTotal += t.tipe === 'Pengeluaran' ? amount : -amount;
-      else if (isUtang) utangTotal += t.tipe === 'Pemasukan' ? amount : -amount;
-      saldoKasFallback += walletCashDelta(t);
+      if (isPiutang || isUtang) {
+        const delta = isPiutang
+          ? (t.tipe === 'Pengeluaran' ? amount : -amount)
+          : (t.tipe === 'Pemasukan' ? amount : -amount);
+        if (!debtByCurrency[cur]) debtByCurrency[cur] = { utang: 0, piutang: 0 };
+        if (isPiutang) debtByCurrency[cur].piutang += delta; else debtByCurrency[cur].utang += delta;
+        // Total utang/piutang lama = IDR saja (tidak dicampur valas).
+        if (cur === 'IDR') {
+          if (isPiutang) piutangTotal += delta; else utangTotal += delta;
+        }
+      }
+      if (cur === 'IDR') saldoKasFallback += walletCashDelta(t);
+      if (cur !== 'IDR') return;
       if (!isDebtCategory(cat) && isInPeriod(t.tanggal, period, payrollDay)) {
         if (t.tipe === 'Pemasukan') {
           incomeTotal += amount;
@@ -264,7 +456,11 @@
       return out;
     };
 
-    const walletsTotal = wallets.length ? Object.values(walletBalances).reduce((s, v) => s + v, 0) : saldoKasFallback;
+    const totalsByCurrency = walletTotalsByCurrency(wallets, walletBalances);
+    const idrRow = totalsByCurrency.find((r) => r.currency === 'IDR');
+    // walletsTotal lama kini eksplisit total dompet IDR saja; untuk
+    // data lama (semua IDR) nilainya identik dengan sebelumnya.
+    const walletsTotal = wallets.length ? (idrRow ? idrRow.total : 0) : saldoKasFallback;
     return {
       incomeTotal,
       expenseTotal,
@@ -272,6 +468,9 @@
       expenseByCat: buildLabeledMap(expenseTotals, expenseLabels),
       walletsTotal,
       walletBalances,
+      walletTotalsByCurrency: totalsByCurrency,
+      hasForeignWallets: totalsByCurrency.some((r) => r.currency !== 'IDR'),
+      debtByCurrency,
       utangTotal,
       piutangTotal
     };
@@ -286,7 +485,7 @@
       let incomeTotal = 0;
       let expenseTotal = 0;
       list.forEach((transaction) => {
-        if (isDebtCategory(transaction.kategori) || !isInPeriod(transaction.tanggal, period, payrollDay)) {
+        if (isDebtCategory(transaction.kategori) || !isIdrTx(transaction) || !isInPeriod(transaction.tanggal, period, payrollDay)) {
           return;
         }
         const amount = Number(transaction.nominal) || 0;
@@ -380,6 +579,8 @@
         ? Number(insights.spendingChangePercent.toFixed(1))
         : null,
       walletsTotal,
+      walletTotalsByCurrency: flows.walletTotalsByCurrency,
+      hasForeignWallets: flows.hasForeignWallets,
       assetsTotal,
       utangTotal,
       piutangTotal,
@@ -416,7 +617,7 @@
       if (!map) {
         map = new Map();
         (transactions || []).forEach((tx) => {
-          if (!tx || tx.tipe !== 'Pengeluaran' || isDebtCategory(tx.kategori)) return;
+          if (!tx || tx.tipe !== 'Pengeluaran' || isDebtCategory(tx.kategori) || !isIdrTx(tx)) return;
           if (!isInPeriod(tx.tanggal, targetPeriod, payrollDay)) return;
           const k = normalizeCategoryKey(tx.kategori);
           if (!k) return;
@@ -848,6 +1049,9 @@
   }
 
   const coreApi = {
+    SUPPORTED_CURRENCIES, normalizeCurrency, isSupportedCurrency, currencyDecimals,
+    walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
+    normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,

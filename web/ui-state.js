@@ -29,7 +29,9 @@
     // sendiri tanpa helper bersama (tes vm lama).
     currentPeriod: (function () { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(),
     payrollDay: 28,
-    primaryBankWalletId: ''
+    primaryBankWalletId: '',
+    // Gelombang 5: kurs manual per pengguna { USD: {rate, updatedAt, source} }
+    currencyRates: {}
   };
 
   root.sessionUser = 'User';
@@ -419,7 +421,7 @@
       el.dataset.fmtBound = '1';
       el.addEventListener('input', () => {
         if (!CALC_OP_PATTERN.test(String(el.value || ''))) {
-          const splitDecimal = el.dataset.splitDecimal === '1'
+          const splitDecimal = el.dataset.splitDecimal === '1' || el.dataset.currencyDecimal === '1'
             || (el.id === 'tr_nominal' && document.getElementById('tr_split_cat_enable')?.checked);
           if (!splitDecimal) el.value = formatNominalInputValue(el.value);
           else if (/^[\d.]*(?:,[0-9]*)?$/.test(el.value)) {
@@ -445,6 +447,33 @@
     if (root.hideNominal) return 'Rp ••••••';
     return _origFormatRupiah(a);
   };
+
+  // Gelombang 5: format per mata uang (sadar mode sembunyi).
+  // Delegasi ke FinanceAnalysisCore.formatMoney bila termuat;
+  // fallback lokal hanya untuk pemuatan mandiri (tes vm lama).
+  function formatMoney(amount, code) {
+    const cur = String(code || 'IDR').trim().toUpperCase() || 'IDR';
+    if (cur === 'IDR') return formatRupiah(amount);
+    if (root.hideNominal) return cur + ' ••••••';
+    if (root.FinanceAnalysisCore && typeof root.FinanceAnalysisCore.formatMoney === 'function') {
+      return root.FinanceAnalysisCore.formatMoney(amount, cur);
+    }
+    const n = Number(amount) || 0;
+    return cur + ' ' + n.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function walletCurrencyOf(wallet) {
+    if (root.FinanceAnalysisCore && typeof root.FinanceAnalysisCore.walletCurrency === 'function') {
+      return root.FinanceAnalysisCore.walletCurrency(wallet);
+    }
+    return String((wallet && wallet.currency) || 'IDR').trim().toUpperCase() || 'IDR';
+  }
+  function txCurrencyOf(tx) {
+    if (root.FinanceAnalysisCore && typeof root.FinanceAnalysisCore.txCurrency === 'function') {
+      return root.FinanceAnalysisCore.txCurrency(tx, root.DB.wallets || []);
+    }
+    return String((tx && tx.currency) || 'IDR').trim().toUpperCase() || 'IDR';
+  }
+  function formatTxMoney(tx) { return formatMoney(tx && tx.nominal, txCurrencyOf(tx)); }
 
   function updateEyeIcon() {
     const title = root.hideNominal ? t('header.show_nominal') : t('header.hide_nominal');
@@ -620,6 +649,7 @@
       if (payload.currentPeriod) root.DB.currentPeriod = payload.currentPeriod;
       if (payload.payrollDay) root.DB.payrollDay = payload.payrollDay;
       if (has('wallets')) root.DB.wallets = payload.wallets || [];
+      if (has('currencyRates')) root.DB.currencyRates = payload.currencyRates || {};
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {
@@ -671,6 +701,10 @@
     bindNominalInputs,
     _origFormatRupiah,
     formatRupiah,
+    formatMoney,
+    walletCurrencyOf,
+    txCurrencyOf,
+    formatTxMoney,
     toggleHideNominal,
     updateEyeIcon,
     getSwalClass,

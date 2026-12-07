@@ -66,8 +66,8 @@ test('6C/U9 tidak ada pesan error mentah (String(e.message…)) di Swal error we
 
 test('6C/U9 sanitasi dipakai: toUserErrorMessage / showActionError di situs lama', () => {
   const wallets = read('web/ui-wallets.js');
-  assert.equal((wallets.match(/showActionError\(e\);/g) || []).length, 7,
-    'ui-wallets.js: 4 situs Swal mentah diganti showActionError + 2 yang sudah ada + 1 reconcileWalletBalance');
+  assert.equal((wallets.match(/showActionError\(e\);/g) || []).length, 8,
+    'ui-wallets.js: 7 situs lama + 1 modal kurs manual G5');
   assert.match(read('web/ui-budget.js'), /showActionError\(e\);/);
   assert.match(read('web/ui-recurring.js'), /showActionError\(e\);/);
   assert.match(read('web/ui-feat-modals.js'), /showActionError\(e\);/);

@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, t, mkActionAttrs */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, t, mkActionAttrs */
 /* ============================================================
    WALLETS, TRANSFERS & DATE HELPERS
    ============================================================ */
@@ -48,8 +48,9 @@
     (DB.transfers || []).forEach((x) => {
       const n = Number(x.nominal) || 0;
       const f = Number(x.fee) || 0;
+      const toN = (x.toNominal !== null && x.toNominal !== undefined && x.toNominal !== '') ? Number(x.toNominal) || 0 : n;
       if (x.fromWallet && bal[x.fromWallet] !== undefined) bal[x.fromWallet] -= (n + f);
-      if (x.toWallet && bal[x.toWallet] !== undefined) bal[x.toWallet] += n;
+      if (x.toWallet && bal[x.toWallet] !== undefined) bal[x.toWallet] += toN;
     });
     return bal;
   }
@@ -70,6 +71,22 @@
     return t('wallet.kind_bank');
   };
 
+  const currencyOf = (w) => (typeof walletCurrencyOf === 'function'
+    ? walletCurrencyOf(w) : String((w && w.currency) || 'IDR').toUpperCase());
+  const moneyOf = (amount, code) => (typeof formatMoney === 'function'
+    ? formatMoney(amount, code) : formatRupiah(amount));
+  function currencyOptionsHtml(selected) {
+    const list = (root.FinanceAnalysisCore && root.FinanceAnalysisCore.SUPPORTED_CURRENCIES) || [{ code: 'IDR', nameId: 'Rupiah' }];
+    const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
+    return list.map((c) => `<option value="${c.code}" ${c.code === selected ? 'selected' : ''}>${c.code} — ${escapeHtmlJS(en ? (c.nameEn || c.nameId) : c.nameId)}</option>`).join('');
+  }
+  function parseMoneyField(raw, code) {
+    if (root.FinanceAnalysisCore && typeof root.FinanceAnalysisCore.parseMoneyInput === 'function') {
+      return root.FinanceAnalysisCore.parseMoneyInput(raw, code);
+    }
+    return parseFormattedNominal(raw);
+  }
+
   function buildCreditFieldsHtml(w) {
     const curKind = (w && w.kind) || 'bank';
     const show = isCreditWalletKind(curKind);
@@ -79,7 +96,7 @@
     return `
       <div id="wl-credit-fields" class="${show ? '' : 'hide'} pt-2 border-t border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
         <div>
-          <label for="wl-credit-limit" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Limit Kredit / Plafon (Rp)</label>
+          <label for="wl-credit-limit" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Limit Kredit / Plafon</label>
           <input id="wl-credit-limit" type="text" inputmode="numeric" value="${escapeHtmlJS(limitVal)}" placeholder="Contoh: 10.000.000" class="swal2-input tabular-nums" style="margin-top:0.35rem">
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -131,7 +148,7 @@
     const balances = showBalance ? walletBalances() : null;
     return (DB.wallets || [])
       .map((w) => {
-        const balText = balances ? ` — ${formatRupiah(balances[w.id] || 0)}` : '';
+        const balText = balances ? ` — ${moneyOf(balances[w.id] || 0, currencyOf(w))}` : ` · ${currencyOf(w)}`;
         return `<option value="${escapeHtmlJS(w.id)}" ${w.id === selectedId ? 'selected' : ''}>${escapeHtmlJS(w.name)} (${walletKindLabel(w.kind)})${balText}</option>`;
       })
       .join('');
@@ -144,7 +161,7 @@
     const targetId = selectedId || (ws[0] ? ws[0].id : '');
     renderSelectOptions(
       el,
-      ws.map((w) => ({ value: w.id, label: `${w.name} (${walletKindLabel(w.kind)})` })),
+      ws.map((w) => ({ value: w.id, label: `${w.name} (${walletKindLabel(w.kind)} · ${currencyOf(w)})` })),
       null,
       targetId
     );
@@ -155,14 +172,14 @@
     const isCash = w.kind === 'cash';
     const isPaylater = w.kind === 'paylater';
     const isCredit = isCreditWalletKind(w.kind);
-    const isPrimary = isBank && (DB.primaryBankWalletId || '') === w.id;
+    const isPrimary = isBank && currencyOf(w) === 'IDR' && (DB.primaryBankWalletId || '') === w.id;
     const safeName = escapeAttrJS(w.name);
     const starLabel = escapeAttrJS(t(isPrimary ? 'wallet.primary_badge' : 'wallet.set_primary'));
     const icon = isBank ? 'bank' : isCash ? 'money' : isPaylater ? 'hand-coins' : isCredit ? 'wallet' : 'device-mobile';
-    let subLabel = walletKindLabel(w.kind);
+    let subLabel = walletKindLabel(w.kind) + ' · ' + currencyOf(w);
     if (isCredit && root.FinanceAnalysisCore?.computeCreditWalletSummary) {
       const cs = root.FinanceAnalysisCore.computeCreditWalletSummary(w, bal, localToday());
-      if (cs.creditLimit > 0) subLabel += ' · Sisa ' + formatRupiah(cs.availableLimit).replace(',00', '');
+      if (cs.creditLimit > 0) subLabel += ' · Sisa ' + moneyOf(cs.availableLimit, currencyOf(w));
       if (cs.dueDay) subLabel += ' · JT Tgl ' + cs.dueDay;
     }
     return `
@@ -174,7 +191,7 @@
           <div class="flex items-center gap-1">
             <button type="button" data-wallet-detail="${escapeAttrJS(w.id)}" ${mkActionAttrs('openWalletDetailModal', [w.id])}
                     class="min-w-0 text-left text-sm font-bold truncate" title="${safeName}">${escapeHtmlJS(w.name)}</button>
-            ${isBank ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])}
+            ${isBank && currencyOf(w) === 'IDR' ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])}
                     aria-pressed="${isPrimary}" aria-label="${starLabel}: ${safeName}" title="${starLabel}"
                     class="mk-wallet-primary">
               <i class="ph ph-star" aria-hidden="true"></i>
@@ -182,7 +199,7 @@
           </div>
           <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeAttrJS(subLabel)}">${escapeHtmlJS(subLabel)}</span>
         </div>
-        <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${formatRupiah(bal)}</span>
+        <span class="text-sm sm:text-base font-extrabold tabular-nums shrink-0 ${bal < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'}">${moneyOf(bal, currencyOf(w))}</span>
         <button type="button" ${mkActionAttrs('editWallet', [w.id])} aria-label="Edit dompet ${safeName}" title="Edit saldo"
           class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-brand dark:hover:text-brand-ink flex items-center justify-center shrink-0 transition-colors">
           <i class="ph ph-pencil-simple text-base" aria-hidden="true"></i>
@@ -192,7 +209,7 @@
 
   async function setPrimaryBankWallet(id) {
     const w = (DB.wallets || []).find((x) => x.id === id);
-    if (!w || String(w.kind || '') !== 'bank') return;
+    if (!w || String(w.kind || '') !== 'bank' || currencyOf(w) !== 'IDR') return;
     if ((DB.primaryBankWalletId || '') === id) return;
     try {
       await callServer('api_savePrimaryBankWallet', id);
@@ -233,14 +250,25 @@
 
   function buildTransferRowHtml(x) {
     const label = { tarik_tunai: 'Tarik Tunai', transfer: 'Transfer', investasi: 'Top-up Aset' };
+    const fromW = (DB.wallets || []).find((w) => String(w.id) === String(x.fromWallet));
+    const toW = (DB.wallets || []).find((w) => String(w.id) === String(x.toWallet));
+    const fromCur = String(x.fromCurrency || currencyOf(fromW)).toUpperCase();
+    const toCur = String(x.toCurrency || currencyOf(toW)).toUpperCase();
+    const cross = Boolean(x.toWallet) && fromCur !== toCur;
+    const toNominal = (x.toNominal !== null && x.toNominal !== undefined) ? Number(x.toNominal) : Number(x.nominal);
+    const rate = x.exchangeRate || (cross && Number(x.nominal) > 0 ? toNominal / Number(x.nominal) : null);
+    const amountText = cross
+      ? moneyOf(x.nominal, fromCur) + ' → ' + moneyOf(toNominal, toCur)
+      : moneyOf(x.nominal, fromCur);
+    const rateText = cross && rate ? ' · ' + t('wallet.implied_rate').replace('{from}', fromCur).replace('{to}', toCur).replace('{rate}', Number(rate).toLocaleString('id-ID', { maximumFractionDigits: 6 })) : '';
     return `
       <div class="px-5 py-3.5 flex items-center justify-between gap-3 text-xs hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
         <div class="min-w-0">
           <p class="font-bold text-slate-700 dark:text-slate-200 truncate" title="${escapeHtmlJS(label[x.kind] || 'Transfer')} · ${escapeHtmlJS(walletName(x.fromWallet))}${x.toWallet ? ' → ' + escapeHtmlJS(walletName(x.toWallet)) : ' → Aset'}">${label[x.kind] || 'Transfer'} · ${escapeHtmlJS(walletName(x.fromWallet))}${x.toWallet ? ' → ' + escapeHtmlJS(walletName(x.toWallet)) : ' → Aset'}</p>
-          <p class="text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtmlJS(String(x.tanggal).slice(0, 10))}${x.fee ? ' · biaya ' + formatRupiah(x.fee) : ''}${x.keterangan ? ' · ' + escapeHtmlJS(x.keterangan) : ''}</p>
+          <p class="text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtmlJS(String(x.tanggal).slice(0, 10))}${x.fee ? ' · biaya ' + moneyOf(x.fee, fromCur) : ''}${rateText}${x.keterangan ? ' · ' + escapeHtmlJS(x.keterangan) : ''}</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
-          <span class="font-black text-slate-800 dark:text-slate-200 tabular-nums">${formatRupiah(x.nominal)}</span>
+          <span class="font-black text-slate-800 dark:text-slate-200 tabular-nums text-right">${amountText}</span>
           <button type="button" ${mkActionAttrs('duplicateTransfer', [x.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="min-w-11 min-h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60 transition-colors">
             <i class="ph ph-copy text-sm" aria-hidden="true"></i>
           </button>
@@ -307,18 +335,32 @@
               <input id="wl-new-balance" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="0">
             </div>
           </div>
+          <div>
+            <label for="wl-new-currency" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.currency'))}</label>
+            <select id="wl-new-currency" class="swal2-input" style="margin-top:0.35rem">${currencyOptionsHtml('IDR')}</select>
+            <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('wallet.currency_hint'))}</p>
+          </div>
           ${buildCreditFieldsHtml(null)}
         </div>`,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => { bindNominalInputs(['wl-new-balance']); wireCreditFields('wl-new-kind'); },
+      didOpen: () => {
+        bindNominalInputs(['wl-new-balance']);
+        wireCreditFields('wl-new-kind');
+        const curEl = document.getElementById('wl-new-currency');
+        const balEl = document.getElementById('wl-new-balance');
+        const syncDecimal = () => { if (balEl) balEl.dataset.currencyDecimal = curEl && curEl.value !== 'IDR' ? '1' : ''; };
+        if (curEl) curEl.addEventListener('change', syncDecimal);
+        syncDecimal();
+      },
       preConfirm: () => {
         const name = document.getElementById('wl-new-name').value.trim();
         const kind = document.getElementById('wl-new-kind').value;
+        const currency = document.getElementById('wl-new-currency').value;
         const rawBal = document.getElementById('wl-new-balance').value;
-        const openingBalance = String(rawBal || '').trim() === '' ? 0 : parseFormattedNominal(rawBal);
+        const openingBalance = String(rawBal || '').trim() === '' ? 0 : parseMoneyField(rawBal, currency);
         if (!name) { Swal.showValidationMessage(t('wallet.name_required')); return false; }
         if (!Number.isFinite(openingBalance) || openingBalance < 0) {
           Swal.showValidationMessage(t('wallet.balance_invalid'));
@@ -326,7 +368,7 @@
         }
         const cf = readCreditFields(kind);
         if (cf.error) { Swal.showValidationMessage(cf.error); return false; }
-        return { name, kind, openingBalance, ...(isCreditWalletKind(kind) ? cf : {}) };
+        return { name, kind, currency, openingBalance, ...(isCreditWalletKind(kind) ? cf : {}) };
       }
     });
     if (!res.isConfirmed || !res.value) return;
@@ -448,10 +490,10 @@
         prev.textContent = t('wallet.reconcile_match');
         prev.className = 'text-xs font-semibold text-slate-500 dark:text-slate-400';
       } else if (delta > 0) {
-        prev.textContent = `+${formatRupiah(delta).replace(',00', '')} · ${t('wallet.reconcile_in_preview')}`;
+        prev.textContent = `+${moneyOf(delta, currencyOf(w))} · ${t('wallet.reconcile_in_preview')}`;
         prev.className = 'text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums';
       } else {
-        prev.textContent = `-${formatRupiah(Math.abs(delta)).replace(',00', '')} · ${t('wallet.reconcile_out_preview')}`;
+        prev.textContent = `-${moneyOf(Math.abs(delta), currencyOf(w))} · ${t('wallet.reconcile_out_preview')}`;
         prev.className = 'text-xs font-bold text-rose-600 dark:text-rose-400 tabular-nums';
       }
     };
@@ -462,7 +504,7 @@
         <div class="text-left space-y-3">
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between text-xs">
             <span class="font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('wallet.reconcile_recorded'))}</span>
-            <strong class="tabular-nums text-sm text-slate-800 dark:text-white">${escapeHtmlJS(formatRupiah(recorded))}</strong>
+            <strong class="tabular-nums text-sm text-slate-800 dark:text-white">${escapeHtmlJS(moneyOf(recorded, currencyOf(w)))}</strong>
           </div>
           <div>
             <label for="rw-actual" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.reconcile_actual'))}</label>
@@ -492,7 +534,7 @@
     if (!res.isConfirmed || !res.value) return;
     const { actual, delta } = res.value;
     const tipe = delta > 0 ? 'Pemasukan' : 'Pengeluaran';
-    const note = `Rekonsiliasi saldo ${w.name}: ${formatRupiah(recorded).replace(',00', '')} -> ${formatRupiah(actual).replace(',00', '')}`;
+    const note = `Rekonsiliasi saldo ${w.name}: ${moneyOf(recorded, currencyOf(w))} -> ${moneyOf(actual, currencyOf(w))}`;
     try {
       const data = await callServer('api_addTransaction', {
         tanggal: localToday(),
@@ -538,6 +580,11 @@
               <label for="wl-bal" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.balance_now'))}</label>
               <input id="wl-bal" type="text" inputmode="text" class="swal2-input tabular-nums" style="margin-top:0.35rem" value="${escapeHtmlJS(balDisplay)}" placeholder="Saldo sekarang (Rp)">
             </div>
+          </div>
+          <div>
+            <label for="wl-currency" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.currency'))}</label>
+            <select id="wl-currency" class="swal2-input" style="margin-top:0.35rem" disabled aria-describedby="wl-currency-hint">${currencyOptionsHtml(currencyOf(w))}</select>
+            <p id="wl-currency-hint" class="text-xs leading-relaxed text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('wallet.currency_locked'))}</p>
           </div>
           ${buildCreditFieldsHtml(w)}
           <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">${escapeHtmlJS(t('wallet.balance_hint'))}</p>
@@ -651,6 +698,8 @@
       ? formatNominalInputValue(Number(preset.nominal))
       : ((isPayCredit && Number(presetAmount) > 0) ? formatNominalInputValue(Math.round(Number(presetAmount))) : '');
     const initFee = preset && Number(preset.fee) > 0 ? formatNominalInputValue(Number(preset.fee)) : '';
+    const initToNom = preset && Number(preset.toNominal) > 0
+      ? String(Number(preset.toNominal)).replace('.', ',') : '';
     const initKet = preset ? String(preset.keterangan || '') : (isPayCredit ? ('Bayar tagihan ' + walletName(presetToId)) : '');
 
     const res = await Swal.fire({
@@ -678,6 +727,11 @@
               <input id="tf-fee" type="text" inputmode="numeric" value="${escapeHtmlJS(initFee)}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="0">
             </div>
           </div>
+          <div id="tf-to-nom-wrap" class="hide">
+            <label for="tf-to-nom" id="tf-to-nom-label" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.amount_received'))}</label>
+            <input id="tf-to-nom" type="text" inputmode="decimal" value="${escapeHtmlJS(initToNom)}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="Contoh: 31,50">
+            <p id="tf-rate-preview" aria-live="polite" class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-1"></p>
+          </div>
           <p id="tf-bal-warn" role="alert" class="hide text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
           <div>
             <label for="tf-date" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('wallet.transfer_date'))}</label>
@@ -693,7 +747,15 @@
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
       didOpen: () => {
-        bindNominalInputs(['tf-nom', 'tf-fee']);
+        bindNominalInputs(['tf-nom', 'tf-fee', 'tf-to-nom']);
+        const syncTfDecimal = () => {
+          const fromW = ws.find((w) => String(w.id) === String((document.getElementById('tf-from') || {}).value));
+          const toW = ws.find((w) => String(w.id) === String((document.getElementById('tf-to') || {}).value));
+          const dec = (id, w) => { const el = document.getElementById(id); if (el) el.dataset.currencyDecimal = w && currencyOf(w) !== 'IDR' ? '1' : ''; };
+          dec('tf-nom', fromW); dec('tf-fee', fromW); dec('tf-to-nom', toW);
+        };
+        ['tf-from', 'tf-to'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('change', syncTfDecimal); });
+        syncTfDecimal();
         // Gelombang 6 (U11): peringatan inline bila nominal + biaya
         // melebihi saldo dompet asal — diperbarui tiap ketikan/perubahan
         // dompet, sebelum tombol Simpan ditekan.
@@ -708,7 +770,7 @@
           const bal = (walletBalances()[fromEl.value] || 0);
           const total = (Number.isFinite(nominal) ? nominal : 0) + (Number.isFinite(fee) && fee > 0 ? fee : 0);
           if (total > 0 && total > bal) {
-            warnEl.textContent = `Melebihi saldo ${walletName(fromEl.value)} (${formatRupiah(bal)})`;
+            warnEl.textContent = `Melebihi saldo ${walletName(fromEl.value)} (${moneyOf(bal, currencyOf(ws.find((w) => String(w.id) === String(fromEl.value))))})`;
             warnEl.classList.remove('hide');
           } else {
             warnEl.textContent = '';
@@ -718,22 +780,61 @@
         ['tf-nom', 'tf-fee'].forEach((id) => document.getElementById(id)?.addEventListener('input', updateBalWarn));
         document.getElementById('tf-from')?.addEventListener('change', updateBalWarn);
         updateBalWarn();
+        // G5: field nominal masuk hanya muncul bila mata uang kedua
+        // dompet berbeda; kurs tersirat ditampilkan dari dua nominal
+        // yang diisi pengguna (tidak pernah ditebak aplikasi).
+        const updateCross = () => {
+          const fromEl = document.getElementById('tf-from');
+          const toEl = document.getElementById('tf-to');
+          const wrap = document.getElementById('tf-to-nom-wrap');
+          const label = document.getElementById('tf-to-nom-label');
+          const preview = document.getElementById('tf-rate-preview');
+          if (!fromEl || !toEl || !wrap) return;
+          const fromW = ws.find((w) => String(w.id) === String(fromEl.value));
+          const toW = ws.find((w) => String(w.id) === String(toEl.value));
+          const fromCur = currencyOf(fromW); const toCur = currencyOf(toW);
+          const cross = fromCur !== toCur;
+          wrap.classList.toggle('hide', !cross);
+          if (label) label.textContent = t('wallet.amount_received_cur').replace('{cur}', toCur);
+          const nom = parseMoneyField((document.getElementById('tf-nom') || {}).value, fromCur);
+          const toNom = parseMoneyField((document.getElementById('tf-to-nom') || {}).value, toCur);
+          if (preview) {
+            preview.textContent = cross && nom > 0 && toNom > 0
+              ? t('wallet.implied_rate').replace('{from}', fromCur).replace('{to}', toCur)
+                .replace('{rate}', (toNom / nom).toLocaleString('id-ID', { maximumFractionDigits: 6 }))
+              : (cross ? t('wallet.cross_hint') : '');
+          }
+        };
+        ['tf-from', 'tf-to'].forEach((id) => document.getElementById(id)?.addEventListener('change', updateCross));
+        ['tf-nom', 'tf-to-nom'].forEach((id) => document.getElementById(id)?.addEventListener('input', updateCross));
+        updateCross();
       },
       preConfirm: () => {
         const from = document.getElementById('tf-from').value;
         const to = document.getElementById('tf-to').value;
-        const nominal = parseFormattedNominal(document.getElementById('tf-nom').value);
+        const fromW = ws.find((w) => String(w.id) === String(from));
+        const toW = ws.find((w) => String(w.id) === String(to));
+        const fromCur = currencyOf(fromW); const toCur = currencyOf(toW);
+        const nominal = parseMoneyField(document.getElementById('tf-nom').value, fromCur);
         const tanggal = (document.getElementById('tf-date').value || '').slice(0, 10) || localToday();
-        const rawFee = parseFormattedNominal(document.getElementById('tf-fee').value);
+        const rawFee = parseMoneyField(document.getElementById('tf-fee').value, fromCur);
         if (from === to) { Swal.showValidationMessage(t('wallet.same_wallet')); return false; }
         if (!Number.isFinite(nominal) || nominal <= 0) { Swal.showValidationMessage(t('wallet.nominal_above_zero')); return false; }
+        let toNominal = null;
+        if (fromCur !== toCur) {
+          toNominal = parseMoneyField((document.getElementById('tf-to-nom') || {}).value, toCur);
+          if (!Number.isFinite(toNominal) || toNominal <= 0) {
+            Swal.showValidationMessage(t('wallet.amount_received_required').replace('{cur}', toCur));
+            return false;
+          }
+        }
         // Gelombang 6 (U11): tolak sebelum submit bila nominal + biaya
         // melebihi saldo dompet asal (server tetap memeriksa ulang).
         const feeAmt = Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 0;
         const fromBal = (walletBalances()[from] || 0);
-        if (nominal + feeAmt > fromBal) { Swal.showValidationMessage(`Nominal melebihi saldo ${walletName(from)} (${formatRupiah(fromBal)})`); return false; }
+        if (nominal + feeAmt > fromBal) { Swal.showValidationMessage(`Nominal melebihi saldo ${walletName(from)} (${moneyOf(fromBal, fromCur)})`); return false; }
         return {
-          fromWallet: from, toWallet: to, nominal, tanggal,
+          fromWallet: from, toWallet: to, nominal, toNominal, tanggal,
           fee: Number.isFinite(rawFee) && rawFee > 0 ? rawFee : 0,
           keterangan: document.getElementById('tf-ket').value.trim()
         };
@@ -755,7 +856,7 @@
   // Pengaturan: daftar dompet bank (hanya bank yang bisa jadi acuan
   // Cashflow Runway); pilih lalu setPrimaryBankWallet yang sudah ada.
   async function openPrimaryWalletPicker() {
-    const banks = (DB.wallets || []).filter((w) => String(w.kind || '') === 'bank');
+    const banks = (DB.wallets || []).filter((w) => String(w.kind || '') === 'bank' && currencyOf(w) === 'IDR');
     if (!banks.length) {
       const res = await Swal.fire({
         icon: 'info', title: t('wallet.no_bank'), text: t('wallet.pick_primary_text'),
@@ -772,7 +873,7 @@
         <label class="flex items-center gap-3 p-3 rounded-2xl border ${w.id === current ? 'border-brand bg-brand/5' : 'border-slate-200 dark:border-slate-700'} cursor-pointer">
           <input type="radio" name="mk-primary-wallet" value="${escapeHtmlJS(w.id)}" ${w.id === current ? 'checked' : ''} class="w-4 h-4 accent-brand shrink-0">
           <span class="min-w-0"><span class="block text-sm font-bold text-slate-800 dark:text-white truncate">${escapeHtmlJS(w.name)}</span>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">${formatRupiah(walletBalances()[w.id] || 0)}</span></span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">${moneyOf(walletBalances()[w.id] || 0, currencyOf(w))}</span></span>
         </label>`).join('') + `<p class="text-xs text-slate-500 dark:text-slate-400 px-1">${escapeHtmlJS(t('wallet.pick_primary_text'))}</p></div>`,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
@@ -802,6 +903,7 @@
     }
     openTransferModal(x.kind === 'tarik_tunai' ? 'tarik_tunai' : 'transfer', null, null, {
       fromWallet: x.fromWallet, toWallet: x.toWallet, nominal: x.nominal,
+      toNominal: x.toNominal || null,
       fee: x.fee || 0, keterangan: x.keterangan || '', duplicateFromDate: x.tanggal
     });
   }
@@ -820,13 +922,77 @@
     });
   }
 
+  // G5: kurs manual per pengguna. Hanya mata uang yang benar-benar
+  // dipakai dompet pengguna yang ditampilkan; kosong = tidak ada
+  // konversi (saldo tetap tampil terpisah). Tanggal kurs dicatat
+  // hari ini setiap kali diubah supaya labelnya jujur.
+  async function openCurrencyRatesModal() {
+    const foreign = [...new Set((DB.wallets || []).map(currencyOf).filter((c) => c !== 'IDR'))].sort();
+    if (!foreign.length) {
+      Swal.fire({ icon: 'info', title: t('currency.edit_rates'), text: t('currency.no_foreign'), confirmButtonText: t('btn.tutup'), customClass: { popup: getSwalClass() } });
+      return;
+    }
+    const rates = DB.currencyRates || {};
+    const fields = foreign.map((code) => {
+      const entry = rates[code] || {};
+      const val = entry.rate ? String(entry.rate).replace('.', ',') : '';
+      const dateText = entry.updatedAt ? t('currency.rate_date').replace('{date}', entry.updatedAt) : '';
+      return `<div>
+        <label for="rate-${code}" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">1 ${code} = Rp</label>
+        <input id="rate-${code}" type="text" inputmode="decimal" value="${escapeHtmlJS(val)}" placeholder="${escapeHtmlJS(t('currency.rate_placeholder'))}" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+        ${dateText ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(dateText)}</p>` : ''}
+      </div>`;
+    }).join('');
+    const res = await Swal.fire({
+      title: t('currency.edit_rates'),
+      html: `<div class="text-left space-y-3">
+        <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('currency.rates_hint'))}</p>
+        ${fields}
+      </div>`,
+      showCancelButton: true,
+      confirmButtonText: t('btn.simpan'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() },
+      preConfirm: () => {
+        const out = Object.assign({}, rates);
+        for (const code of foreign) {
+          const raw = String((document.getElementById('rate-' + code) || {}).value || '').trim();
+          if (!raw) { delete out[code]; continue; }
+          const rate = parseMoneyField(raw, 'IDR');
+          if (!Number.isFinite(rate) || rate <= 0) {
+            Swal.showValidationMessage(t('currency.rate_invalid').replace('{cur}', code));
+            return false;
+          }
+          const prev = rates[code] || {};
+          out[code] = {
+            rate,
+            updatedAt: prev.rate === rate && prev.updatedAt ? prev.updatedAt : localToday(),
+            source: 'manual'
+          };
+        }
+        return out;
+      }
+    });
+    if (!res.isConfirmed || !res.value) return;
+    try {
+      await refreshFromServer(await callServer('api_saveCurrencyRates', res.value));
+      Swal.fire({ icon: 'success', title: t('wallet.recorded'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+    } catch (e) {
+      showActionError(e);
+    }
+  }
+
   Object.assign(root, {
     localToday,
+    openCurrencyRatesModal,
     cycleOfDate,
     txCashEffect,
     walletBalances,
     walletName,
     walletKindLabel,
+    currencyOf,
+    moneyOf,
+    currencyOptionsHtml,
     walletOptions,
     fillWalletSelect,
     renderWallets,

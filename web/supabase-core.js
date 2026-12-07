@@ -325,6 +325,16 @@
     }
   }
 
+  function parseCurrencyRatesSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      if (window.FinanceAnalysisCore && typeof window.FinanceAnalysisCore.normalizeManualRates === 'function') {
+        return window.FinanceAnalysisCore.normalizeManualRates(parsed);
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
   const MAX_NOMINAL = 999999999999.99;
 
   const trxRow = (d) => {
@@ -369,6 +379,7 @@
     nominal: num(row.nominal),
     keterangan: row.keterangan || '',
     walletId: row.wallet_id || '',
+    currency: String(row.currency || 'IDR').toUpperCase(),
     // Optimistic locking (Gelombang 7c): versi baris saat dibaca dari
     // server. 1 bila sumbernya belum membawa versi (server lama / RPC
     // lama seperti search/contribute) — handler mengambil versi segar
@@ -413,6 +424,7 @@
     id: w.id,
     name: w.name,
     kind: w.kind,
+    currency: String(w.currency || 'IDR').toUpperCase(),
     openingBalance: num(w.opening_balance),
     creditLimit: (w.credit_limit !== null && w.credit_limit !== undefined && w.credit_limit !== '') ? num(w.credit_limit) : null,
     billingDay: toOptDayInt(w.billing_day),
@@ -421,28 +433,45 @@
     version: num(w.version) || 1
   });
 
-  const fetchWalletsOnly = async () => {
-    const wallets = await fetchAllOptionalCols(
-      'wallets',
+  // Bertingkat: currency (G5) -> kredit -> dasar, supaya jendela
+  // pra-migrasi G5 tidak kehilangan metadata kredit.
+  const fetchWalletRows = async () => {
+    try {
+      return await fetchAll('wallets',
+        'id,name,kind,currency,opening_balance,credit_limit,billing_day,due_day,sort,version', ['sort', 'name']);
+    } catch (err) {
+      if (!/currency|column|schema cache|PGRST/i.test(String(err.message || err))) throw err;
+    }
+    return fetchAllOptionalCols('wallets',
       'id,name,kind,opening_balance,credit_limit,billing_day,due_day,sort,version',
-      'id,name,kind,opening_balance,sort,version',
-      ['sort', 'name']
-    );
+      'id,name,kind,opening_balance,sort,version', ['sort', 'name']);
+  };
+  const fetchWalletsOnly = async () => {
+    const wallets = await fetchWalletRows();
     return { wallets: wallets.map(walletFromRow) };
   };
+
+  const transferFromRow = (x) => ({
+    id: x.id, ...(x.legacy_id ? { legacyId: x.legacy_id } : {}), tanggal: x.tanggal, kind: x.kind,
+    fromWallet: x.from_wallet || '', toWallet: x.to_wallet || '',
+    nominal: num(x.nominal), fee: num(x.fee), keterangan: x.keterangan || '',
+    // Gelombang 5: nominal sisi masuk + mata uang kedua sisi + kurs
+    // tersirat tercatat. Baris lama: toNominal null (= nominal).
+    toNominal: (x.to_nominal !== null && x.to_nominal !== undefined && x.to_nominal !== '') ? num(x.to_nominal) : null,
+    fromCurrency: String(x.from_currency || 'IDR').toUpperCase(),
+    toCurrency: String(x.to_currency || x.from_currency || 'IDR').toUpperCase(),
+    exchangeRate: (x.exchange_rate !== null && x.exchange_rate !== undefined && x.exchange_rate !== '') ? num(x.exchange_rate) : null
+  });
+  const TRANSFER_COLS = 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id,to_nominal,from_currency,to_currency,exchange_rate';
+  const TRANSFER_COLS_BASE = 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id';
+  const fetchTransfersAll = () => fetchAllOptionalCols('transfers', TRANSFER_COLS, TRANSFER_COLS_BASE, ['tanggal', 'id']);
 
   const fetchWalletsAndTransfers = async () => {
     const [walletsRes, transfers] = await Promise.all([
       fetchWalletsOnly(),
-      fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id'])
+      fetchTransfersAll()
     ]);
-    return {
-      ...walletsRes,
-      transfers: transfers.map((x) => ({
-        id: x.id, ...(x.legacy_id ? { legacyId: x.legacy_id } : {}), tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
-        toWallet: x.to_wallet || '', nominal: num(x.nominal), fee: num(x.fee), keterangan: x.keterangan || ''
-      }))
-    };
+    return { ...walletsRes, transfers: transfers.map(transferFromRow) };
   };
 
   async function fetchAssetHistorySafe() {
@@ -514,10 +543,7 @@
     return {
       ...(includeTransactions ? { transactions: trx.map(trxFromRow) } : {}),
       wallets: wallets.map(walletFromRow),
-      transfers: transfers.map((x) => ({
-        id: x.id, ...(x.legacy_id ? { legacyId: x.legacy_id } : {}), tanggal: x.tanggal, kind: x.kind, fromWallet: x.from_wallet || '',
-        toWallet: x.to_wallet || '', nominal: num(x.nominal), fee: num(x.fee), keterangan: x.keterangan || ''
-      })),
+      transfers: transfers.map(transferFromRow),
       categories: {
         pemasukan: cats.filter((c) => c.tipe === 'pemasukan').map((c) => c.name),
         pengeluaran: cats.filter((c) => c.tipe === 'pengeluaran').map((c) => c.name)
@@ -549,6 +575,7 @@
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),
       primaryBankWalletId: settings.primaryBankWalletId || '',
+      currencyRates: parseCurrencyRatesSetting(settings.currencyRatesManual),
       payrollDay
     };
   }
@@ -572,7 +599,7 @@
       } catch (_) { return []; }
     };
     const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory, receiptAttachments] = await Promise.all([
-      includeTransactions ? fetchAllOptionalCols('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id,split_group_id',
+      includeTransactions ? fetchAllOptionalCols('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id,split_group_id,currency',
         'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
       fetchAll('categories', 'tipe,name', ['tipe', 'name']),
       fetchAll('entities', 'grp,name', ['grp', 'name']),
@@ -581,8 +608,8 @@
       loadRecurringRows(),
       getSettings(),
       sb.from('portfolio_snapshots').select('tanggal,total_value,crypto_value,cash_value,other_value').gte('tanggal', ymd(cutoff)).order('tanggal', { ascending: true }),
-      fetchAllOptionalCols('wallets', 'id,name,kind,opening_balance,credit_limit,billing_day,due_day,sort,version', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']),
-      fetchAll('transfers', 'id,tanggal,kind,from_wallet,to_wallet,nominal,fee,keterangan,legacy_id', ['tanggal', 'id']),
+      fetchWalletRows(),
+      fetchTransfersAll(),
       fetchAll('financial_goals', 'id,name,target_amount,current_amount,target_date,created_at,version', ['created_at', 'id']),
       fetchAssetHistorySafe(),
       fetchGoalHistorySafe(),
@@ -669,7 +696,7 @@
   window.__mkSb = {
     sb, fail, num, pad, ymd, ready, resolveReady: () => readyResolve(), showCoreNotice,
     fetchAll, getSettings, setSetting, cycleFor, syncPeriod, trxRow, trxFromRow,
-    fetchCategoriesOnly, fetchEntitiesOnly, fetchBudgetsOnly, fetchWalletsOnly,
+    fetchCategoriesOnly, fetchEntitiesOnly, fetchBudgetsOnly, fetchWalletsOnly, transferFromRow, parseCurrencyRatesSetting,
     fetchWalletsAndTransfers, fetchAssetsOnly, fetchRecurringOnly, goalFromRow,
     createConflictError, isConflictError, loadVersionedRow, resolveExpectedVersion,
     MAX_NOMINAL,

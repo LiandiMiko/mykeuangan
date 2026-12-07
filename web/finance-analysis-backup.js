@@ -81,7 +81,8 @@
         tanggal, tipe, kategori, nominal,
         keterangan: String(t.keterangan || '').trim(),
         walletId: t.walletId ? String(t.walletId) : '',
-        walletName: walletNameOf(t.walletId)
+        walletName: walletNameOf(t.walletId),
+        currency: core.normalizeCurrency(t.currency)
       };
       const splitGroup = t.splitGroupId ?? t.split_group_id;
       if (splitGroup !== undefined && splitGroup !== null && splitGroup !== '') {
@@ -116,7 +117,7 @@
       const w = (Array.isArray(existingWallets) ? existingWallets : []).find((x) => String(x.id) === String(walletId || ''));
       return w ? String(w.name || '').trim() : String(walletId || '');
     };
-    const trSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.kind || 'transfer')}|${String(t.fromWalletName || '').trim().toLowerCase()}|${String(t.toWalletName || '').trim().toLowerCase()}|${(Number(t.nominal) || 0).toFixed(2)}|${(Number(t.fee) || 0).toFixed(2)}|${String(t.keterangan || '').trim().toLowerCase()}`;
+    const trSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.kind || 'transfer')}|${String(t.fromWalletName || '').trim().toLowerCase()}|${String(t.toWalletName || '').trim().toLowerCase()}|${(Number(t.nominal) || 0).toFixed(2)}|${(Number(t.toNominal) || 0).toFixed(2)}|${(Number(t.fee) || 0).toFixed(2)}|${String(t.keterangan || '').trim().toLowerCase()}`;
     const seenIds = new Set((existingTransfers || []).flatMap((t) => [t.id,t.legacyId,t.legacy_id].map(v => String(v || '')).filter(Boolean)));
     const seen = new Set((existingTransfers || []).map((t) => trSig({
       ...t,
@@ -155,12 +156,23 @@
         return;
       }
       if (fromWalletName.toLowerCase() === toWalletName.toLowerCase() && kind !== 'investasi') { skipped += 1; return; }
+      const fromCurrency = core.normalizeCurrency(x.fromCurrency);
+      const toCurrency = core.normalizeCurrency(x.toCurrency || x.fromCurrency);
+      const cross = kind !== 'investasi' && fromCurrency !== toCurrency;
+      const toNominal = (x.toNominal !== null && x.toNominal !== undefined && x.toNominal !== '')
+        ? Number(x.toNominal) : null;
+      if (cross && (!Number.isFinite(toNominal) || toNominal <= 0 || toNominal > MAX_NOMINAL)) {
+        throw new Error('Transfer beda mata uang pada backup tidak memiliki nominal masuk yang valid.');
+      }
       const item = {
         id: stableId, legacyId: stableId, tanggal, kind, nominal, fee,
         keterangan: String(x.keterangan || '').trim(),
         fromWallet: x.fromWallet ? String(x.fromWallet) : '',
         toWallet: x.toWallet ? String(x.toWallet) : '',
-        fromWalletName, toWalletName
+        fromWalletName, toWalletName,
+        toNominal: cross ? toNominal : null,
+        fromCurrency, toCurrency,
+        exchangeRate: cross ? toNominal / nominal : null
       };
       if (!stableId) {
         const sig = trSig(item);
@@ -294,7 +306,11 @@
       const kind = rawKind || 'bank';
       if (!BACKUP_WALLET_KINDS.includes(kind)) throw new Error('Jenis dompet pada backup tidak didukung: ' + kind);
       const openingBalance = Math.max(0, Number(w.openingBalance ?? w.opening_balance) || 0);
-      const item = { name, kind, openingBalance };
+      const rawCurrency = String(w.currency || 'IDR').trim().toUpperCase();
+      if (!core.isSupportedCurrency(rawCurrency)) {
+        throw new Error('Mata uang dompet pada backup tidak didukung: ' + rawCurrency);
+      }
+      const item = { name, kind, currency: rawCurrency, openingBalance };
       if ('creditLimit' in w || 'credit_limit' in w) {
         item.creditLimit = optionalBackupNumber(w.creditLimit ?? w.credit_limit, MAX_NOMINAL, 'Limit kredit', false);
       }
@@ -308,6 +324,9 @@
       if (matchingWallet) {
         if (rawKind && matchingWallet.kind && rawKind !== matchingWallet.kind) {
           throw new Error('Jenis dompet pada backup berbeda dari dompet dengan nama yang sama: ' + name);
+        }
+        if (core.normalizeCurrency(matchingWallet.currency) !== rawCurrency) {
+          throw new Error('Mata uang dompet pada backup berbeda dari dompet dengan nama yang sama: ' + name);
         }
         if (w.id) walletNameByOldId[String(w.id)] = String(matchingWallet.name).trim();
         skipped += 1;
@@ -435,6 +454,7 @@
       newDebtDueDates: {}, skippedDebtDueDates: 0,
       newTransfers: [], skippedTransfers: 0, unmappedTransfers: [],
       newEntities: [], skippedEntities: 0,
+      newCurrencyRates: {},
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -478,7 +498,20 @@
     const catRes = filterNewBackupCategories(rawCategories, existing.categories);
     const assetRes = filterNewBackupAssets(rawAssets, existing.assets);
     const dueRes = filterNewBackupDebtDueDates(rawDueDates, existing.debtDueDates);
-    const transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets);
+    let transferRes;
+    try {
+      transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets);
+    } catch (err) {
+      return { ...empty, error: err.message };
+    }
+    // Kurs manual dari backup hanya mengisi mata uang yang belum
+    // punya kurs di akun ini — kurs pengguna saat ini tidak ditimpa.
+    const backupRates = core.normalizeManualRates(src.currencyRates);
+    const existingRates = core.normalizeManualRates(existing.currencyRates);
+    const newCurrencyRates = {};
+    Object.keys(backupRates).forEach((code) => {
+      if (!existingRates[code]) newCurrencyRates[code] = backupRates[code];
+    });
     const entityRes = filterNewBackupEntities(rawEntities, existing.entities);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
@@ -505,6 +538,7 @@
       newTransfers: transferRes.added, skippedTransfers: transferRes.skipped,
       unmappedTransfers: transferRes.unmapped,
       newEntities: entityRes.added, skippedEntities: entityRes.skipped,
+      newCurrencyRates,
       unmappedTransactions
     };
   }

@@ -174,7 +174,15 @@
       if (typeof root.walletBalances === 'function') {
         try {
           var wb = root.walletBalances() || {};
+          // G5: widget menampilkan saldo Rupiah saja; saldo valas
+          // tidak dicampur (kontrak snapshot v1 tidak berubah).
+          var idrIds = {};
+          var hasWallets = Array.isArray(db.wallets) && db.wallets.length > 0;
+          (db.wallets || []).forEach(function (w) {
+            if (String((w && w.currency) || 'IDR').toUpperCase() === 'IDR') idrIds[w.id] = true;
+          });
           saldo = Object.keys(wb).reduce(function (acc, key) {
+            if (hasWallets && !idrIds[key]) return acc;
             var v = Number(wb[key]);
             return acc + (Number.isFinite(v) ? v : 0);
           }, 0);

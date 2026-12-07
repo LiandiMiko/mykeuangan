@@ -25,10 +25,10 @@
     const today = demoTodayIso();
     const curPeriod = today.slice(0, 7);
     const wallets = [
-      { id: 'demo-w-bca', name: 'BCA (m-banking)', kind: 'bank', openingBalance: 8500000, creditLimit: null, billingDay: null, dueDay: null, sort: 1, version: 1 },
-      { id: 'demo-w-gopay', name: 'GoPay', kind: 'ewallet', openingBalance: 950000, creditLimit: null, billingDay: null, dueDay: null, sort: 2, version: 1 },
-      { id: 'demo-w-cash', name: 'Tunai', kind: 'cash', openingBalance: 450000, creditLimit: null, billingDay: null, dueDay: null, sort: 3, version: 1 },
-      { id: 'demo-w-cc', name: 'Kartu Kredit BCA', kind: 'credit_card', openingBalance: 0, creditLimit: 10000000, billingDay: 20, dueDay: 5, sort: 4, version: 1 }
+      { id: 'demo-w-bca', name: 'BCA (m-banking)', kind: 'bank', currency: 'IDR', openingBalance: 8500000, creditLimit: null, billingDay: null, dueDay: null, sort: 1, version: 1 },
+      { id: 'demo-w-gopay', name: 'GoPay', kind: 'ewallet', currency: 'IDR', openingBalance: 950000, creditLimit: null, billingDay: null, dueDay: null, sort: 2, version: 1 },
+      { id: 'demo-w-cash', name: 'Tunai', kind: 'cash', currency: 'IDR', openingBalance: 450000, creditLimit: null, billingDay: null, dueDay: null, sort: 3, version: 1 },
+      { id: 'demo-w-cc', name: 'Kartu Kredit BCA', kind: 'credit_card', currency: 'IDR', openingBalance: 0, creditLimit: 10000000, billingDay: 20, dueDay: 5, sort: 4, version: 1 }
     ];
     const transactions = [];
     for (let i = 11; i >= 1; i -= 1) {
@@ -85,6 +85,7 @@
       receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
+      currencyRates: {},
       payrollDay: 1
     };
   }
@@ -123,8 +124,14 @@
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
+      currencyRates: s.currencyRates || {},
       payrollDay: s.payrollDay
     });
+  }
+
+  function demoWalletCurrency(s, walletId) {
+    const w = s.wallets.find((x) => String(x.id) === String(walletId));
+    return String((w && w.currency) || 'IDR').toUpperCase();
   }
 
   const demoHandlers = {
@@ -140,6 +147,7 @@
         nominal: Number(d.nominal) || 0,
         keterangan: String(d.keterangan || '').trim(),
         walletId: d.walletId || (s.wallets[0] && s.wallets[0].id) || '',
+        currency: demoWalletCurrency(s, d.walletId || (s.wallets[0] && s.wallets[0].id)),
         ...(d.splitGroupId ? { splitGroupId: d.splitGroupId } : {}),
         version: 1
       };
@@ -169,6 +177,7 @@
       const addedTransactions = d.rows.map((row) => ({
         id: 'demo-tx-' + (++s.seq), tanggal: d.tanggal, tipe: d.tipe, kategori: row.kategori.trim(),
         nominal: Number(row.nominal), keterangan: String(row.keterangan || ''), walletId,
+        currency: demoWalletCurrency(s, walletId),
         splitGroupId: d.splitGroupId, version: 1
       }));
       s.transactions.push(...addedTransactions);
@@ -186,6 +195,7 @@
           nominal: Number(d.nominal) || s.transactions[idx].nominal,
           keterangan: String(d.keterangan ?? s.transactions[idx].keterangan),
           walletId: d.walletId || s.transactions[idx].walletId,
+          currency: demoWalletCurrency(s, d.walletId || s.transactions[idx].walletId),
           version: (Number(s.transactions[idx].version) || 1) + 1
         });
       }
@@ -223,10 +233,15 @@
     api_getReceiptSignedUrl: () => ({ signedUrl: '', expiresInSeconds: 600 }),
     api_addWallet: (d) => {
       const s = ensureDemoState();
+      const currency = String(d.currency || 'IDR').trim().toUpperCase();
+      if (!['IDR', 'USD', 'SGD', 'EUR', 'GBP', 'AUD', 'JPY', 'MYR', 'CNY', 'USDT', 'USDC'].includes(currency)) {
+        throw new Error('Mata uang dompet tidak didukung.');
+      }
       s.wallets.push({
         id: 'demo-w-' + (++s.seq),
         name: String(d.name || 'Dompet Baru').trim(),
         kind: String(d.kind || 'bank'),
+        currency,
         openingBalance: Number(d.openingBalance) || 0,
         creditLimit: d.creditLimit ?? null,
         billingDay: d.billingDay ?? null,
@@ -239,6 +254,10 @@
     api_updateWallet: (id, d) => {
       const s = ensureDemoState();
       const w = s.wallets.find((x) => String(x.id) === String(id));
+      if (w && d.currency !== undefined && d.currency !== null &&
+          String(d.currency).trim().toUpperCase() !== String(w.currency || 'IDR').toUpperCase()) {
+        throw new Error('Mata uang dompet tidak bisa diubah setelah dompet dibuat. Buat dompet baru dengan mata uang yang benar, lalu transfer saldonya.');
+      }
       if (w) {
         if (d.name !== undefined) w.name = String(d.name).trim();
         if (d.kind !== undefined) w.kind = String(d.kind);
@@ -253,7 +272,15 @@
     api_deleteWallet: (id) => {
       const s = ensureDemoState();
       if (s.wallets.length < 2) throw new Error('Minimal sisakan 1 dompet.');
-      const fallbackId = (s.wallets.find((w) => String(w.id) !== String(id)) || {}).id || '';
+      const deletedWallet = s.wallets.find((w) => String(w.id) === String(id));
+      const fallback = s.wallets.find((w) => String(w.id) !== String(id) &&
+        String(w.currency || 'IDR').toUpperCase() === String((deletedWallet && deletedWallet.currency) || 'IDR').toUpperCase())
+        || s.wallets.find((w) => String(w.id) !== String(id)) || {};
+      const fallbackId = fallback.id || '';
+      if (deletedWallet && s.transactions.some((t) => String(t.walletId) === String(id)) &&
+          String(fallback.currency || 'IDR').toUpperCase() !== String(deletedWallet.currency || 'IDR').toUpperCase()) {
+        throw new Error('Dompet ini punya transaksi ' + String(deletedWallet.currency || 'IDR') + ' dan tidak ada dompet pengganti semata uang. Buat dompet ' + String(deletedWallet.currency || 'IDR') + ' lain dulu sebelum menghapus.');
+      }
       s.wallets = s.wallets.filter((w) => String(w.id) !== String(id));
       s.transactions.forEach((t) => { if (String(t.walletId) === String(id)) t.walletId = fallbackId; });
       if (s.primaryBankWalletId === id) s.primaryBankWalletId = '';
@@ -266,17 +293,35 @@
     },
     api_addTransfer: (d) => {
       const s = ensureDemoState();
+      const fromCurrency = demoWalletCurrency(s, d.fromWallet);
+      const toCurrency = d.toWallet ? demoWalletCurrency(s, d.toWallet) : fromCurrency;
+      const cross = Boolean(d.toWallet) && fromCurrency !== toCurrency;
+      const nominal = Number(d.nominal) || 0;
+      const toNominal = cross ? Number(d.toNominal) : null;
+      if (cross && (!Number.isFinite(toNominal) || toNominal <= 0)) {
+        throw new Error('Transfer beda mata uang wajib mengisi nominal yang masuk ke dompet tujuan (' + toCurrency + ').');
+      }
       s.transfers.push({
         id: 'demo-tf-' + (++s.seq),
         tanggal: String(d.tanggal || demoTodayIso()).slice(0, 10),
         kind: d.kind || 'transfer',
         fromWallet: d.fromWallet,
         toWallet: d.toWallet || '',
-        nominal: Number(d.nominal) || 0,
+        nominal,
         fee: Number(d.fee) || 0,
-        keterangan: String(d.keterangan || '').trim()
+        keterangan: String(d.keterangan || '').trim(),
+        toNominal: cross ? toNominal : null,
+        fromCurrency, toCurrency,
+        exchangeRate: cross && nominal > 0 ? toNominal / nominal : null
       });
       return cloneVal({ wallets: s.wallets, transfers: s.transfers });
+    },
+    api_saveCurrencyRates: (rates) => {
+      const s = ensureDemoState();
+      const coreApi = root.FinanceAnalysisCore;
+      s.currencyRates = coreApi && typeof coreApi.normalizeManualRates === 'function'
+        ? coreApi.normalizeManualRates(rates) : {};
+      return cloneVal({ currencyRates: s.currencyRates });
     },
     api_deleteTransfer: (id) => {
       const s = ensureDemoState();
@@ -389,7 +434,8 @@
         id: 'demo-tx-' + (++s.seq), tanggal: postDate, tipe: rec.tipe,
         kategori: rec.kategori, nominal: rec.nominal,
         keterangan: (rec.keterangan ? rec.keterangan + ' ' : '') + '(rutin)',
-        walletId: walletId || 'demo-w-bca', version: 1
+        walletId: walletId || 'demo-w-bca',
+        currency: demoWalletCurrency(s, walletId || 'demo-w-bca'), version: 1
       };
       s.transactions.push(tx);
       rec.lastRun = occurrenceDate;

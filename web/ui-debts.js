@@ -13,6 +13,9 @@
     (DB.entities.Piutang || []).forEach((e) => { debtBal.Piutang[e] = 0; });
 
     (DB.transactions || []).forEach((tx) => {
+      // G5: kartu utang/piutang berbasis Rupiah; transaksi dompet
+      // valas tidak dicampur ke saldo entitas IDR.
+      if (String(tx.currency || 'IDR').toUpperCase() !== 'IDR') return;
       const match = /^(UtangApp|UtangPerson|Piutang) - (.+)$/i.exec(String(tx.kategori || ''));
       if (!match) return;
       const group = Object.keys(debtBal).find(g => g.toLowerCase() === match[1].toLowerCase());

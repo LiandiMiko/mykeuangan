@@ -88,6 +88,22 @@
     }
   }
 
+  const SUPPORTED_WALLET_CURRENCIES = ['IDR', 'USD', 'SGD', 'EUR', 'GBP', 'AUD', 'JPY', 'MYR', 'CNY', 'USDT', 'USDC'];
+  function walletCurrencyFromState(walletId) {
+    if (typeof DB === 'undefined' || !DB || !Array.isArray(DB.wallets)) return 'IDR';
+    const w = DB.wallets.find((x) => String(x.id) === String(walletId));
+    return String((w && w.currency) || 'IDR').toUpperCase();
+  }
+  // Nilai aset dicatat dalam IDR; memakai dompet valas sebagai
+  // sumber/tujuan akan mencampur mata uang — tolak dengan jelas.
+  function assertIdrWalletForAsset(walletId) {
+    if (!walletId) return;
+    const cur = walletCurrencyFromState(walletId);
+    if (cur !== 'IDR') {
+      throw new Error('Dompet ' + cur + ' tidak bisa dipakai untuk aset bernilai Rupiah. Transfer dulu ke dompet Rupiah dengan nominal masuk yang jelas, lalu catat asetnya dari dompet Rupiah.');
+    }
+  }
+
   async function extractEdgeErrorMessage(error, defaultMessage) {
     let msg = (error && error.message) ? error.message : defaultMessage;
     const res = error && error.context;
@@ -285,6 +301,7 @@
   Object.assign(core.handlers, {
     async api_addAssetV2(d) {
       if (!d || typeof d !== 'object') throw new Error('Data aset tidak valid.');
+      assertIdrWalletForAsset(d.walletId);
       if (d.walletId) {
         const rpcArgs = validateAssetPurchaseParams(d);
         const { data: transactions, error } = await (d && d.idempotencyKey
@@ -327,6 +344,7 @@
     },
 
     async api_withdrawAsset(id, d) {
+      assertIdrWalletForAsset(d && d.walletId);
       const amount = Number(d && d.amount);
       const quantity = d && d.quantity !== '' && d.quantity != null ? Number(d.quantity) : null;
       const date = String((d && d.tanggal) || ymd(new Date())).slice(0, 10);
@@ -349,6 +367,8 @@
       const ALLOWED_KINDS = ['bank', 'cash', 'ewallet', 'credit_card', 'paylater'];
       const name = String(d.name || '').trim();
       const kind = String(d.kind || '');
+      const currency = String(d.currency || 'IDR').trim().toUpperCase();
+      if (!SUPPORTED_WALLET_CURRENCIES.includes(currency)) throw new Error('Mata uang dompet tidak didukung.');
       const openingBalance = Number(d.openingBalance);
       if (!name || name.length > 80) throw new Error('Nama dompet wajib diisi maksimal 80 karakter.');
       if (!ALLOWED_KINDS.includes(kind)) throw new Error('Jenis dompet tidak valid.');
@@ -391,9 +411,12 @@
       const { data: lastWallet, error: sortError } = await sb.from('wallets').select('sort').order('sort', { ascending: false }).limit(1).maybeSingle();
       fail(sortError);
       const sort = (lastWallet && Number(lastWallet.sort) || 0) + 1;
-      const baseRow = { name, kind, opening_balance: openingBalance, sort };
+      const baseRow = { name, kind, opening_balance: openingBalance, sort, ...(currency !== 'IDR' ? { currency } : {}) };
       const fullRow = Object.assign({}, baseRow, extCredit);
       const { error } = await sb.from('wallets').insert(fullRow);
+      if (error && currency !== 'IDR' && /currency|column|schema cache|PGRST/i.test(String(error.message || ''))) {
+        throw new Error('Dompet mata uang asing belum bisa dibuat: migrasi multi-mata-uang belum diterapkan di server.');
+      }
       failWalletWrite(error);
       return fetchWalletsOnly();
     },
@@ -401,6 +424,12 @@
     async api_updateWallet(id, d, expectedVersion) {
       if (!d || typeof d !== 'object') throw new Error('Data dompet tidak valid.');
       const ALLOWED_KINDS = ['bank', 'cash', 'ewallet', 'credit_card', 'paylater'];
+      // G5: mata uang dompet dikunci sejak dibuat — mengubahnya
+      // akan menafsir ulang seluruh histori dompet itu.
+      if (d.currency !== undefined && d.currency !== null &&
+          String(d.currency).trim().toUpperCase() !== walletCurrencyFromState(id)) {
+        throw new Error('Mata uang dompet tidak bisa diubah setelah dompet dibuat. Buat dompet baru dengan mata uang yang benar, lalu transfer saldonya.');
+      }
       const patch = {};
       if (d.name !== undefined && d.name !== null) {
         if (!String(d.name).trim() || String(d.name).trim().length > 80) throw new Error('Nama dompet wajib diisi maksimal 80 karakter.');
@@ -547,6 +576,18 @@
     async api_addTransfer(d) {
       const nominal = num(d.nominal);
       const fee = Math.max(0, num(d.fee));
+      const fromCur = walletCurrencyFromState(d.fromWallet);
+      const toCur = d.toWallet ? walletCurrencyFromState(d.toWallet) : fromCur;
+      const crossCurrency = Boolean(d.toWallet) && fromCur !== toCur;
+      let toNominal = (d.toNominal !== null && d.toNominal !== undefined && d.toNominal !== '')
+        ? Number(d.toNominal) : null;
+      if (crossCurrency) {
+        if (!Number.isFinite(toNominal) || toNominal <= 0 || toNominal > MAX_NOMINAL) {
+          throw new Error('Transfer beda mata uang wajib mengisi nominal yang masuk ke dompet tujuan (' + toCur + ').');
+        }
+      } else {
+        toNominal = null; // sama mata uang: sisi masuk = nominal
+      }
       if (nominal <= 0 || nominal > MAX_NOMINAL) throw new Error('Nominal harus lebih dari 0 dan tidak melebihi Rp 999.999.999.999,99.');
       if (fee > MAX_NOMINAL) throw new Error('Biaya transfer tidak valid.');
       if (d.kind !== 'investasi' && (!d.fromWallet || !d.toWallet || d.fromWallet === d.toWallet)) {
@@ -566,7 +607,10 @@
         p_fee: fee,
         p_tanggal: String(d.tanggal || ymd(new Date())).slice(0, 10),
         p_keterangan: d.keterangan || '',
-        p_idempotency_key: idempotencyKey || null
+        p_idempotency_key: idempotencyKey || null,
+        // Hanya dikirim untuk beda mata uang supaya transfer biasa
+        // tetap jalan di server pra-migrasi G5 (tanda tangan lama).
+        ...(crossCurrency ? { p_to_nominal: toNominal } : {})
       };
       // Jalur utama (Wave 3.5 §6): RPC transfer_between_wallets —
       // lock kedua dompet, cek kepemilikan + saldo di server.
@@ -577,7 +621,9 @@
           // Migrasi belum diterapkan di server: gagal eksplisit, jangan
           // diam-diam kembali ke insert tanpa cek saldo.
           if (/could not find the function|PGRST202|404/i.test(msg)) {
-            throw new Error('Fitur transfer belum tersedia: migrasi transfer_between_wallets belum diterapkan di server.');
+            throw new Error(crossCurrency
+              ? 'Transfer beda mata uang belum tersedia: migrasi multi-mata-uang belum diterapkan di server.'
+              : 'Fitur transfer belum tersedia: migrasi transfer_between_wallets belum diterapkan di server.');
           }
           if (error.code === '23505' && idempotencyKey) {
             const existing = await sb.from('transfers')
@@ -604,6 +650,7 @@
         nominal,
         fee,
         keterangan: d.keterangan || '',
+        ...(crossCurrency ? { to_nominal: toNominal, from_currency: fromCur, to_currency: toCur, exchange_rate: toNominal / nominal } : {}),
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {})
       });
       if (error && error.code === '23505' && idempotencyKey) {
@@ -624,6 +671,17 @@
       return fetchWalletsAndTransfers();
     },
 
+    // G5: kurs manual milik pengguna (IDR per 1 unit valas),
+    // disimpan di settings per pengguna (RLS settings yang ada).
+    async api_saveCurrencyRates(rates) {
+      const coreApi = window.FinanceAnalysisCore;
+      const clean = coreApi && typeof coreApi.normalizeManualRates === 'function'
+        ? coreApi.normalizeManualRates(rates) : {};
+      const { setSetting } = core;
+      await setSetting('currencyRatesManual', JSON.stringify(clean));
+      return { currencyRates: clean };
+    },
+
     async api_deleteTransfer(id) {
       const { error } = await sb.from('transfers').delete().eq('id', id);
       fail(error);
@@ -631,6 +689,7 @@
     },
 
     async api_topUpAsset(id, d) {
+      assertIdrWalletForAsset(d.walletId);
       const amount = Number(d.amount);
       const price = d.price === '' || d.price == null ? null : Number(d.price);
       const quantity = d.quantity === '' || d.quantity == null ? null : Number(d.quantity);

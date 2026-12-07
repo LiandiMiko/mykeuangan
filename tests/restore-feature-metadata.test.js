@@ -37,7 +37,7 @@ test('FIN-01 personal backup plan and JSON RPC retain modern metadata end-to-end
   assert.equal(plan.newRecurring.length, 2, 'frequency distinguishes otherwise identical schedules');
   const payload = roundTrip(loadUi().buildRestoreRpcPayload(plan));
   assert.equal(payload.schemaVersion, 2);
-  assert.deepEqual(payload.wallets, source.wallets.map(({ id, ...fields }) => fields));
+  assert.deepEqual(payload.wallets, source.wallets.map(({ id, ...fields }) => ({ currency: 'IDR', ...fields })));
   assert.deepEqual(payload.budgets, source.budgets);
   assert.deepEqual(payload.recurring[0], {
     tipe: 'Pengeluaran', kategori: 'Tagihan', nominal: 30000.25, dayOfMonth: 3, frequency: 'weekly',

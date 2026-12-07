@@ -154,6 +154,7 @@
       goals: DB.goals || [],
       recurring: DB.recurring || [],
       debtDueDates: DB.debtDueDates || {},
+      currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
       // bucket privat server dan TIDAK ikut backup JSON, jadi restore
@@ -240,7 +241,7 @@
     return {
       schemaVersion: PERSONAL_BACKUP_SCHEMA_VERSION,
       wallets: (plan.newWallets || []).map((w) => ({
-        name: w.name, kind: w.kind, openingBalance: w.openingBalance,
+        name: w.name, kind: w.kind, currency: w.currency || 'IDR', openingBalance: w.openingBalance,
         creditLimit: w.creditLimit, billingDay: w.billingDay, dueDay: w.dueDay
       })),
       categories: (plan.newCategories || []).map((c) => ({ tipe: c.tipe, name: c.name })),
@@ -249,13 +250,14 @@
         legacyId: t.legacyId || t.id || '',
         tanggal: t.tanggal, tipe: t.tipe, kategori: t.kategori,
         nominal: t.nominal, keterangan: t.keterangan || '',
-        walletName: t.walletName || '', splitGroupId: t.splitGroupId
+        walletName: t.walletName || '', currency: t.currency || 'IDR', splitGroupId: t.splitGroupId
       })),
       transfers: (plan.newTransfers || []).map((x) => ({
         legacyId: x.legacyId || x.id || '',
         tanggal: x.tanggal, kind: x.kind,
         fromWalletName: x.fromWalletName || '', toWalletName: x.toWalletName || '',
-        nominal: x.nominal, fee: x.fee || 0, keterangan: x.keterangan || ''
+        nominal: x.nominal, fee: x.fee || 0, keterangan: x.keterangan || '',
+        toNominal: x.toNominal ?? null, fromCurrency: x.fromCurrency || 'IDR', toCurrency: x.toCurrency || 'IDR'
       })),
       budgets: (plan.newBudgets || []).map((b) => ({
         bulan: b.bulan, kategori: b.kategori, jumlah: b.jumlah,
@@ -275,7 +277,8 @@
         name: a.name, type: a.type, symbol: a.symbol || '',
         quantity: a.quantity || 0, buyPrice: a.buyPrice || 0, value: a.value || 0
       })),
-      debtDueDates: plan.newDebtDueDates || {}
+      debtDueDates: plan.newDebtDueDates || {},
+      currencyRates: plan.newCurrencyRates || {}
     };
   }
 

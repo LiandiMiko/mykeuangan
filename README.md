@@ -170,7 +170,8 @@ mykeuangan/
 │       ├── 20261207221500_wallet_rename_legacy_negative_opening.sql
 │       ├── 20261207235000_financial_aggregates.sql
 │       ├── 20261208010000_receipt_attachments.sql
-│       └── 20261208020000_recurring_flexible.sql
+│       ├── 20261208020000_recurring_flexible.sql
+│       └── 20261208030000_multi_currency_wallets.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -697,6 +698,14 @@ Bucket privat `receipt-attachments` (hanya JPEG hasil kompres klien, maks 1,5 Mi
 ```
 
 Kolom `interval_count` (1–12), `ends_on`, dan `skipped_dates` pada `recurring` + kalender kemunculan server yang sama dengan klien (interval N minggu/bulan, berhenti sesudah tanggal berakhir, kemunculan yang dilewati tidak diposting). Jadwal lama tidak berubah arti. Tanpa migrasi ini aplikasi jalan seperti sebelumnya dan pengaturan interval/berakhir/lewati ditolak dengan pesan ramah.
+
+#### Step 58 — Multi-mata-uang per dompet
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208030000_multi_currency_wallets.sql
+```
+
+Kolom `currency` pada `wallets`/`transactions` (default `IDR`, dompet lama tidak bergeser) + `to_nominal`/`from_currency`/`to_currency`/`exchange_rate` pada `transfers`. Mata uang dompet dikunci sejak dibuat (trigger), transaksi mewarisi mata uang dompetnya di server, transfer beda mata uang wajib nominal masuk, agregat server memisahkan total per mata uang (`wallets_total` = IDR saja). Konversi tampilan hanya memakai kurs manual pengguna (settings `currencyRatesManual`). Tanpa migrasi ini aplikasi jalan seperti sebelumnya; membuat dompet valas/transfer beda mata uang ditolak dengan pesan ramah.
 
 ### Impor transaksi CSV
 

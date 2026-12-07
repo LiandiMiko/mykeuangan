@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, txCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
 /* ============================================================
    TRANSACTION FORM & CATEGORY MANAGEMENT
    ============================================================ */
@@ -108,7 +108,39 @@
     renderCategoryChips();
   }
 
+  // G5: nominal form mengikuti mata uang dompet terpilih.
+  function formWalletCurrency() {
+    const id = (document.getElementById('tr_wallet') || {}).value || '';
+    const w = (DB.wallets || []).find((x) => String(x.id) === String(id));
+    return typeof walletCurrencyOf === 'function' ? walletCurrencyOf(w) : 'IDR';
+  }
+  function parseFormNominal(raw) {
+    const core = root.FinanceAnalysisCore;
+    return core && typeof core.parseMoneyInput === 'function'
+      ? core.parseMoneyInput(raw, formWalletCurrency())
+      : parseFormattedNominal(raw);
+  }
+  function nominalInputText(amount, currency) {
+    const n = Number(amount) || 0;
+    if (!currency || currency === 'IDR') return formatNominalInputValue(n);
+    const parts = n.toFixed(2).split('.');
+    return formatNominalInputValue(Number(parts[0])) + ',' + parts[1];
+  }
+  function updateNominalCurrencyLabel() {
+    const cur = formWalletCurrency();
+    const label = document.querySelector('label[for="tr_nominal"]');
+    if (label) label.textContent = t('form.nominal_cur').replace('{cur}', cur);
+    const input = document.getElementById('tr_nominal');
+    if (input) input.dataset.currencyDecimal = cur === 'IDR' ? '' : '1';
+  }
+
   function bindNominalFormatters() {
+    const walletSel = document.getElementById('tr_wallet');
+    if (walletSel && walletSel.dataset.currencyBound !== '1') {
+      walletSel.dataset.currencyBound = '1';
+      walletSel.addEventListener('change', updateNominalCurrencyLabel);
+    }
+    updateNominalCurrencyLabel();
     bindNominalInputs(['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount', 'budgetJumlah']);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl && noteEl.dataset.growBound !== '1') {
@@ -206,6 +238,7 @@
     // Fase 4: dompet default = Dompet Utama (primaryBankWalletId),
     // fallback dompet pertama (di dalam fillWalletSelect).
     fillWalletSelect('tr_wallet', (DB.primaryBankWalletId || '') || undefined);
+    updateNominalCurrencyLabel();
     const wl = document.getElementById('tr_wallet_label');
     if (wl) wl.innerText = tipe === 'Pemasukan' ? t('form.wallet_in') : t('form.wallet_out');
 
@@ -362,7 +395,8 @@
       tanggal,
       tipe: document.getElementById('tr_tipe').value,
       kategori: document.getElementById('tr_kategori').value,
-      nominal: parseFormattedNominal(document.getElementById('tr_nominal').value),
+      nominal: parseFormNominal(document.getElementById('tr_nominal').value),
+      currency: formWalletCurrency(),
       keterangan: document.getElementById('tr_keterangan').value,
       walletId: (document.getElementById('tr_wallet') || {}).value || ''
     };
@@ -415,7 +449,7 @@
       const conf = await Swal.fire({
         icon: 'question',
         title: t('form.duplicate_title'),
-        text: t('form.duplicate_text').replace('{cat}', p.kategori).replace('{amt}', formatRupiah(p.nominal).replace(',00', '')),
+        text: t('form.duplicate_text').replace('{cat}', p.kategori).replace('{amt}', typeof formatMoney === 'function' ? formatMoney(p.nominal, p.currency) : formatRupiah(p.nominal).replace(',00', '')),
         showCancelButton: true,
         confirmButtonText: t('form.duplicate_save'),
         cancelButtonText: t('btn.batal'),
@@ -475,7 +509,7 @@
       Swal.fire({
         icon: 'success',
         title: 'Tersimpan!',
-        html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${formatRupiah(p.nominal)}</b> berhasil dicatat.`,
+        html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${escapeHtmlJS(typeof formatMoney === 'function' ? formatMoney(p.nominal, p.currency) : formatRupiah(p.nominal))}</b> berhasil dicatat.`,
         timer: 1500,
         showConfirmButton: false,
         timerProgressBar: true,
@@ -674,7 +708,7 @@
     document.getElementById('tr_action').value = 'Edit';
     document.getElementById('tr_row').value = tx.id;
     selectCategorySafely(document.getElementById('tr_kategori'), tx.kategori);
-    document.getElementById('tr_nominal').value = formatNominalInputValue(tx.nominal);
+    document.getElementById('tr_nominal').value = nominalInputText(tx.nominal, typeof txCurrencyOf === 'function' ? txCurrencyOf(tx) : tx.currency);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl) {
       noteEl.value = tx.keterangan || '';
@@ -687,6 +721,7 @@
     if (det && String(tx.keterangan || '').trim()) det.open = true;
     renderCategoryChips();
     fillWalletSelect('tr_wallet', tx.walletId);
+    updateNominalCurrencyLabel();
     if (root.fpTanggal) {
       try { root.fpTanggal.setDate(tx.tanggal, true); } catch (_) { /* ignore */ }
     }
@@ -724,7 +759,7 @@
     const plain = (keterangan, notices) => ({
       kind: 'plain', tipe: tx.tipe, kategori: tx.kategori,
       nominal: Number(tx.nominal) || 0, keterangan: keterangan ?? note,
-      walletId: tx.walletId || '', notices: notices || []
+      walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: notices || []
     });
     const sameDayWallet = (x) => String(x.id) !== String(tx.id) &&
       String(x.tanggal).slice(0, 10) === String(tx.tanggal).slice(0, 10) &&
@@ -740,7 +775,7 @@
         return {
           kind: 'split_category', tipe: tx.tipe, kategori: siblings[0].kategori,
           nominal: siblings.reduce((sum, x) => sum + (Number(x.nominal) || 0), 0),
-          keterangan: shared, walletId: tx.walletId || '', notices: ['split'],
+          keterangan: shared, walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'],
           splitRows: siblings.map((x, i) => ({
             kategori: x.kategori, nominal: Number(x.nominal) || 0,
             keterangan: shared ? notes[i].slice(shared.length + 3)
@@ -770,7 +805,7 @@
       return {
         kind: isSplit ? 'split_bill' : 'reimburse', tipe: 'Pengeluaran',
         kategori: tx.kategori, nominal: (Number(tx.nominal) || 0) + share,
-        keterangan: cleanNote, walletId: tx.walletId || '', notices: ['split'],
+        keterangan: cleanNote, walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'],
         person, share
       };
     }
@@ -789,7 +824,7 @@
           kind: 'split_bill', tipe: 'Pengeluaran', kategori: personal.kategori,
           nominal: (Number(personal.nominal) || 0) + (Number(tx.nominal) || 0),
           keterangan: personalNote || (patungan[1].trim() === String(personal.kategori) ? '' : patungan[1].trim()),
-          walletId: tx.walletId || '', notices: ['split'], person,
+          walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'], person,
           share: Number(tx.nominal) || 0
         };
       }
@@ -814,7 +849,7 @@
             kind: 'reimburse', tipe: 'Pengeluaran', kategori,
             nominal: (Number(personal.nominal) || 0) + (Number(tx.nominal) || 0),
             keterangan: String(personal.keterangan || '').replace(/\s*\[Reimburse ke .+\]$/, '').trim() || reimburseNote,
-            walletId: tx.walletId || '', notices: ['split'], person,
+            walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'], person,
             share: Number(tx.nominal) || 0
           };
         }
@@ -822,7 +857,7 @@
         return {
           kind: 'reimburse', tipe: 'Pengeluaran', kategori,
           nominal: Number(tx.nominal) || 0, keterangan: reimburseNote,
-          walletId: tx.walletId || '', notices: ['split'], person,
+          walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'], person,
           share: Number(tx.nominal) || 0
         };
       }
@@ -843,7 +878,7 @@
     setTwoToneHeading(document.getElementById('formTitle'),
       t('form.title_duplicate_lead'), t('form.title_duplicate_rest'));
     selectCategorySafely(document.getElementById('tr_kategori'), plan.kategori);
-    document.getElementById('tr_nominal').value = formatNominalInputValue(plan.nominal);
+    document.getElementById('tr_nominal').value = nominalInputText(plan.nominal, plan.currency);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl) {
       noteEl.value = plan.keterangan || '';
@@ -853,6 +888,7 @@
     renderCategoryChips();
     const walletExists = (DB.wallets || []).some((w) => String(w.id) === String(plan.walletId));
     if (walletExists) fillWalletSelect('tr_wallet', plan.walletId);
+    updateNominalCurrencyLabel();
     const todayStr = typeof localToday === 'function' ? localToday() : '';
     const inputTgl = document.getElementById('tr_tanggal');
     if (inputTgl && todayStr) inputTgl.value = todayStr;

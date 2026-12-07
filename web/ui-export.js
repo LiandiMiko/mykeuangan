@@ -1,4 +1,4 @@
-/* global sessionUser, Swal, _origFormatRupiah, getSwalClass, walletName, getFilteredReportTransactions */
+/* global sessionUser, Swal, _origFormatRupiah, formatMoney, txCurrencyOf, getSwalClass, walletName, getFilteredReportTransactions */
 /* ============================================================
    CSV & PDF EXPORTS
    ============================================================ */
@@ -21,13 +21,14 @@
       Swal.fire({ icon: 'warning', title: en ? 'Empty' : 'Kosong', text: en ? 'No data available to export' : 'Tidak ada data untuk diekspor', customClass: { popup: getSwalClass() } });
       return;
     }
-    const header = ['tanggal', 'tipe', 'kategori', 'nominal', 'keterangan', 'dompet'];
+    const header = ['tanggal', 'tipe', 'kategori', 'nominal', 'mata_uang', 'keterangan', 'dompet'];
     const lines = [header.join(',')].concat(
       txs.map((r) => [
         csvEscapeCell(r.tanggal),
         csvEscapeCell(r.tipe),
         csvEscapeCell(r.kategori),
         csvEscapeCell(r.nominal),
+        csvEscapeCell(typeof txCurrencyOf === 'function' ? txCurrencyOf(r) : (r.currency || 'IDR')),
         csvEscapeCell(r.keterangan || ''),
         csvEscapeCell(walletName(r.walletId))
       ].join(','))
@@ -137,6 +138,9 @@
       txs.forEach((r) => {
         const cat = String(r.kategori || '');
         if (cat.startsWith('Utang') || cat.startsWith('Piutang')) return;
+        // G5: kartu ringkasan PDF berbasis IDR; baris valas tetap
+        // tampil di tabel dengan mata uangnya sendiri.
+        if ((typeof txCurrencyOf === 'function' ? txCurrencyOf(r) : (r.currency || 'IDR')) !== 'IDR') return;
         if (r.tipe === 'Pemasukan') totalMasuk += r.nominal;
         else totalKeluar += r.nominal;
       });
@@ -149,7 +153,7 @@
         head: [['Tanggal', 'Tipe', 'Kategori', 'Dompet', 'Catatan', 'Nominal']],
         body: txs.map((r) => [
           r.tanggal, r.tipe, r.kategori, walletName(r.walletId), r.keterangan || '-',
-          _origFormatRupiah(r.nominal).replace(',00', '')
+          typeof formatMoney === 'function' ? formatMoney(r.nominal, typeof txCurrencyOf === 'function' ? txCurrencyOf(r) : r.currency) : _origFormatRupiah(r.nominal).replace(',00', '')
         ]),
         theme: 'grid',
         headStyles: { fillColor: [15, 23, 42], textColor: 255, fontStyle: 'bold', halign: 'center' },
