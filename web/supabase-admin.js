@@ -11,15 +11,19 @@
     if (error) {
       let message = error.message || fallbackErr;
       const response = error.context;
+      let code = '';
       if (response && typeof response.json === 'function') {
         try {
           const details = await response.json();
           if (details && typeof details.error === 'string') message = details.error;
+          if (details && typeof details.code === 'string') code = details.code;
         } catch (parseError) {
           console.error(`Gagal membaca detail error ${fnName}:`, parseError);
         }
       }
-      throw new Error(message);
+      const err = new Error(message);
+      if (code) err.code = code;
+      throw err;
     }
     if (!data || data.success !== true) throw new Error((data && data.error) || fallbackErr);
     return data;
@@ -40,16 +44,11 @@
     }
   }
 
-  async function logAdminActionSafe(action, targetUserId, targetEmail, details) {
-    try {
-      await sb.rpc('admin_log_action', {
-        p_action: action,
-        p_target_user_id: targetUserId || null,
-        p_target_email: targetEmail || '',
-        p_details: details || {}
-      });
-    } catch (_) { /* ignore optional audit table failure */ }
-  }
+  // Gelombang 6: logAdminActionSafe klien dihapus — audit hanya
+  // dicatat server oleh Edge Function (dengan metode re-auth), dan
+  // grant EXECUTE admin_log_action untuk authenticated dicabut di
+  // migrasi 20261208040000 supaya sesi admin tidak bisa menyisipkan
+  // baris audit palsu.
 
   // Admin — daftar pengguna beserta aktivitas terakhirnya (Gelombang
   // admin: kolom Perubahan Terakhir). Sumber TUNGGAL: RPC
@@ -209,7 +208,29 @@
       return { users: profiles, currentUserId: authData.user.id, stats, auditLogs, notifications, notificationsError: !notificationsRes.ok };
     },
 
-    async api_setUserStatus(userId, status) {
+    // Gelombang 6: bukti re-auth segar. Modal ui-admin memanggil
+    // status dulu (metode tersedia), lalu issue dengan password
+    // admin sendiri (atau passkey lewat fungsi webauthn). Token
+    // bukti sekali pakai diteruskan ke operasi destruktif; server
+    // yang memutuskan — klien tidak pernah menandai "sudah
+    // terverifikasi" sendiri.
+    async api_adminReauthStatus() {
+      if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
+      return invokeEdgeFunction('admin-reauth', { action: 'status' }, 'Status verifikasi ulang gagal dimuat.');
+    },
+
+    async api_adminReauthIssue(adminAction, targetUserId, detail, password) {
+      if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
+      if (typeof password !== 'string' || !password) throw new Error('Masukkan password akun admin Anda.');
+      const res = await invokeEdgeFunction('admin-reauth', {
+        action: 'issue', adminAction, targetUserId, detail: detail || '',
+        method: 'password', password
+      }, 'Verifikasi ulang gagal. Periksa kembali, lalu coba lagi.');
+      if (!res.reauthToken) throw new Error('Verifikasi ulang gagal. Periksa kembali, lalu coba lagi.');
+      return res.reauthToken;
+    },
+
+    async api_setUserStatus(userId, status, reauthToken) {
       // Pre-check UX saja: window.sessionRole bisa diubah dari DevTools, jadi
       // otorisasi sesungguhnya ditegakkan server oleh edge function admin-user-ops.
       if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
@@ -219,11 +240,11 @@
         throw new Error('Admin tidak dapat menonaktifkan akunnya sendiri.');
       }
       // Audit dicatat server oleh edge function (tidak lagi logAdminActionSafe di sini).
-      await invokeEdgeFunction('admin-user-ops', { action: 'set_user_status', userId, status }, 'Gagal memperbarui status pengguna.');
+      await invokeEdgeFunction('admin-user-ops', { action: 'set_user_status', userId, status, reauthToken }, 'Gagal memperbarui status pengguna.');
       return true;
     },
 
-    async api_setUserRole(userId, role) {
+    async api_setUserRole(userId, role, reauthToken) {
       // Pre-check UX saja: window.sessionRole bisa diubah dari DevTools, jadi
       // otorisasi sesungguhnya ditegakkan server oleh edge function admin-user-ops.
       if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
@@ -233,7 +254,7 @@
         throw new Error('Admin tidak dapat menurunkan role akunnya sendiri.');
       }
       // Audit dicatat server oleh edge function (tidak lagi logAdminActionSafe di sini).
-      await invokeEdgeFunction('admin-user-ops', { action: 'set_user_role', userId, role }, 'Gagal memperbarui role pengguna.');
+      await invokeEdgeFunction('admin-user-ops', { action: 'set_user_role', userId, role, reauthToken }, 'Gagal memperbarui role pengguna.');
       return true;
     },
 
@@ -284,29 +305,29 @@
       return { displayName: window.sessionUser };
     },
 
-    async api_adminSetPassword(userId, password) {
+    async api_adminSetPassword(userId, password, reauthToken) {
       if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
       enforcePasswordPolicy(password, null);
-      await invokeEdgeFunction('admin-password', { userId, password }, 'Reset password gagal.');
-      await logAdminActionSafe('reset_password', userId, '', {});
+      // Audit dicatat server oleh admin-password (termasuk metode
+      // re-auth) — logAdminActionSafe klien lama dihapus supaya
+      // tidak ada baris audit ganda tanpa konteks verifikasi.
+      await invokeEdgeFunction('admin-password', { userId, password, reauthToken }, 'Reset password gagal.');
     },
 
-    async api_adminUnlinkTelegram(userId) {
+    async api_adminUnlinkTelegram(userId, reauthToken) {
       if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
-      try {
-        return await invokeEdgeFunction('admin-user-ops', { action: 'unlink_telegram', userId }, 'Gagal memutus tautan Telegram.');
-      } catch (edgeErr) {
-        const { data, error } = await sb.rpc('admin_unlink_user_telegram', { p_target_user_id: userId });
-        if (error) throw edgeErr;
-        return { success: true, unlinkedCount: Number(data) || 0 };
-      }
+      // Gelombang 6: fallback RPC admin_unlink_user_telegram
+      // DIHAPUS — jalur itu melewati bukti re-auth segar (dan grant
+      // EXECUTE-nya dicabut dari authenticated di migrasi
+      // 20261208040000). Unlink hanya lewat Edge Function.
+      return invokeEdgeFunction('admin-user-ops', { action: 'unlink_telegram', userId, reauthToken }, 'Gagal memutus tautan Telegram.');
     },
 
-    async api_adminDeleteUser(userId, confirmation) {
+    async api_adminDeleteUser(userId, confirmation, reauthToken) {
       if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
       const token = String(confirmation || '').trim().toUpperCase();
       if (!['HAPUS', 'DELETE'].includes(token)) throw new Error('Ketik HAPUS untuk konfirmasi penghapusan akun.');
-      return invokeEdgeFunction('admin-user-ops', { action: 'delete_user', userId, confirmation: token }, 'Penghapusan akun pengguna gagal.');
+      return invokeEdgeFunction('admin-user-ops', { action: 'delete_user', userId, confirmation: token, reauthToken }, 'Penghapusan akun pengguna gagal.');
     },
 
     async api_generateTelegramOTP() {

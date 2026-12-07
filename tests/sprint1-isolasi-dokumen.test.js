@@ -87,6 +87,8 @@ const EXPECTED_MIGRATIONS = [
   // Gelombang 4 update besar: recurring interval fleksibel/ends/skip.
   '20261208020000_recurring_flexible.sql',
   '20261208030000_multi_currency_wallets.sql',
+  // Gelombang 6 update besar: bukti re-auth segar operasi admin.
+  '20261208040000_admin_reauth.sql',
 ];
 
 const TABLES_26 = [

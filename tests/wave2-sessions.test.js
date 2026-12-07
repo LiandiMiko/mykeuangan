@@ -343,9 +343,10 @@ test('T3: UI ganti password meminta password lama; reset admin tidak berubah', (
   assert.match(adminUi, /callServer\('api_updateOwnPassword', result\.oldPassword, result\.newPassword\)/);
   assert.match(adminUi, /admin-current-password/);
   assert.match(adminUi, /sesi di perangkat lain akan dicabut/);
-  // Reset oleh admin tetap tanpa password lama (admin tidak mengetahuinya).
+  // Reset oleh admin tetap tanpa password lama TARGET (admin tidak
+  // mengetahuinya); Gelombang 6 menambah re-auth password admin SENDIRI.
   assert.match(adminUi, /promptNewPassword\(`Atur password untuk/);
-  assert.match(adminUi, /callServer\('api_adminSetPassword', uid, password\)/);
+  assert.match(adminUi, /callServer\('api_adminSetPassword', uid, password, reauthToken\)/);
 });
 
 test('T4: UI hapus akun meminta password + meneruskannya ke server', () => {

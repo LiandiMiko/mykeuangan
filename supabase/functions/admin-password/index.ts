@@ -191,6 +191,56 @@ async function revokeUserSessions(
   }
 }
 
+// --- Bukti re-auth segar (Gelombang 6) ----------------------------------
+// Operasi destruktif wajib bukti sekali pakai dari admin-reauth /
+// webauthn (purpose admin_reauth): terikat actor+aksi+target+detail,
+// kedaluwarsa 5 menit, hanya hash-nya tersimpan. Konsumsi ATOMIK:
+// satu UPDATE ... WHERE used_at IS NULL AND expires_at > now()
+// AND ikatan cocok — replay, bukti kedaluwarsa, beda aksi/target/
+// detail, dan bukti admin lain semuanya menghasilkan 0 baris dan
+// ditolak dengan pesan generik yang sama (tidak membocorkan cek
+// mana yang gagal). Diduplikasi di admin-password dengan sengaja
+// (fungsi tidak berbagi kode; deploy per direktori).
+async function consumeReauthProof(
+  adminClient: ReturnType<typeof createClient>,
+  proofToken: unknown,
+  actorUserId: string,
+  action: string,
+  targetUserId: string,
+  detail: string,
+  pepper: string,
+): Promise<string | null> {
+  if (typeof proofToken !== 'string' || proofToken.length < 20 || proofToken.length > 200) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proofToken));
+  const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  // Detail tersimpan ber-pepper (lihat admin-reauth) — transformasi
+  // yang sama di sini supaya hash password baru tidak pernah
+  // dibandingkan/dicari dalam bentuk polos.
+  const detailDigest = await crypto.subtle.digest(
+    'SHA-256', new TextEncoder().encode(detail + ':' + actorUserId + ':' + pepper));
+  const storedDetail = Array.from(new Uint8Array(detailDigest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { data, error } = await adminClient.from('admin_reauth_proofs')
+    .update({ used_at: new Date().toISOString() })
+    .eq('token_hash', tokenHash)
+    .eq('actor_user_id', actorUserId)
+    .eq('action', action)
+    .eq('target_user_id', targetUserId)
+    .eq('detail', storedDetail)
+    .is('used_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .select('method');
+  if (error) {
+    console.error('konsumsi bukti re-auth gagal', error.message);
+    return null;
+  }
+  return Array.isArray(data) && data.length === 1 ? String(data[0].method || '') : null;
+}
+
+const REAUTH_REQUIRED_BODY = {
+  error: 'Verifikasi ulang diperlukan untuk aksi ini. Konfirmasi identitas Anda, lalu coba lagi.',
+  code: 'reauth_required',
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
@@ -267,6 +317,15 @@ Deno.serve(async (req) => {
   const pwLocalError = validateAdminPassword(password, localPart);
   if (pwLocalError) return jsonResponse(req, { error: pwLocalError }, 400);
 
+  // Gelombang 6: bukti segar terikat reset_password+target+hash
+  // password baru — bukti untuk password lain tidak bisa dipakai
+  // menukar password yang disetujui admin saat verifikasi ulang.
+  const pwDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password as string));
+  const pwHash = Array.from(new Uint8Array(pwDigest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const reauthMethod = await consumeReauthProof(
+    adminClient, body.reauthToken, authData.user.id, 'reset_password', userId, pwHash, serviceRoleKey);
+  if (!reauthMethod) return jsonResponse(req, REAUTH_REQUIRED_BODY, 401);
+
   const { error: updateError } = await adminClient.auth.admin.updateUserById(userId, { password });
   if (updateError) {
     return jsonResponse(req, { error: updateError.message || 'Password pengguna gagal diperbarui.' }, 400);
@@ -301,6 +360,7 @@ Deno.serve(async (req) => {
     p_details: {
       telegram_notified: notify.notified,
       telegram_reason: notify.reason,
+      reauth_method: reauthMethod,
       sessions_revoked: revoke.revoked,
       sessions_revoke_error: revoke.error,
     },

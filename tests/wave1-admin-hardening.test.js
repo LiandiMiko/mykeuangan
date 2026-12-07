@@ -66,8 +66,8 @@ test('K1: client keeps sessionRole only as a UX pre-check and keeps the self-dem
 test('K1: client no longer updates profiles directly or logs role/status twice', () => {
   const adminJs = fs.readFileSync('web/supabase-admin.js', 'utf8');
   assert.doesNotMatch(adminJs, /from\('profiles'\)\.update/);
-  assert.match(adminJs, /invokeEdgeFunction\('admin-user-ops', \{ action: 'set_user_role', userId, role \}/);
-  assert.match(adminJs, /invokeEdgeFunction\('admin-user-ops', \{ action: 'set_user_status', userId, status \}/);
+  assert.match(adminJs, /invokeEdgeFunction\('admin-user-ops', \{ action: 'set_user_role', userId, role, reauthToken \}/);
+  assert.match(adminJs, /invokeEdgeFunction\('admin-user-ops', \{ action: 'set_user_status', userId, status, reauthToken \}/);
   // Server enforcement must be stated next to the UX-only pre-check.
   assert.match(adminJs, /ditegakkan server oleh edge function admin-user-ops/);
   // logAdminActionSafe must not be *called* for role/status anymore (server audits).

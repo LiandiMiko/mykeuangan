@@ -45,6 +45,18 @@
 //     counter + tanda tangan ECDSA P-256 terhadap kunci tersimpan,
 //     lalu memperbarui counter. -> { verified: true }
 //
+// Gelombang 6: purpose 'admin_reauth' pada begin mengikat challenge
+// ke aksi admin destruktif + target + detail (divalidasi admin aktif
+// + rate-limit percobaan gagal yang sama dengan admin-reauth);
+// finish-assertion yang lolos menerbitkan bukti sekali pakai
+// (admin_reauth_proofs, hash saja, TTL 5 menit) yang dikonsumsi
+// admin-user-ops/admin-password. Ikatan diambil dari baris
+// challenge server, BUKAN dari body finish — klien tidak bisa
+// menukar aksi/target setelah menandatangani. Gagal assertion
+// admin_reauth dicatat sebagai percobaan gagal + audit
+// reauth_failed; password tetap jalur cadangan di modal klien,
+// jadi passkey gagal tidak mengunci admin permanen.
+//
 // Keamanan: semua aksi butuh Bearer token pengguna yang valid
 // (verify_jwt tetap true di config); service role hanya dipakai untuk
 // membaca/menulis tabel WebAuthn. Kunci privat tidak pernah menyentuh
@@ -321,6 +333,28 @@ export async function verifyAssertionSignature(
   return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, rawSignature, signed);
 }
 
+/* ---------- re-auth admin (Gelombang 6) ---------- */
+
+const ADMIN_REAUTH_ACTIONS = ['delete_user', 'set_user_role', 'set_user_status', 'unlink_telegram', 'reset_password'];
+const REAUTH_MAX_FAILURES = 5;
+const REAUTH_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+
+export function isValidAdminReauthBinding(action: unknown, targetUserId: unknown, detail: unknown): boolean {
+  if (typeof action !== 'string' || !ADMIN_REAUTH_ACTIONS.includes(action)) return false;
+  if (typeof targetUserId !== 'string' ||
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(targetUserId)) return false;
+  const d = typeof detail === 'string' ? detail : '';
+  if (action === 'set_user_role') return d === 'user' || d === 'admin';
+  if (action === 'set_user_status') return d === 'active' || d === 'suspended';
+  if (action === 'reset_password') return /^[0-9a-f]{64}$/.test(d);
+  return d === '';
+}
+
+export async function sha256HexText(text: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /* ---------- HTTP handler (Deno only) ---------- */
 
 async function handleRequest(req: Request): Promise<Response> {
@@ -376,15 +410,75 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const action = body.action;
 
+  // Rate-limit re-auth admin (sama dengan admin-reauth): >=5 gagal
+  // dalam 15 menit mengunci penerbitan bukti sampai jendela lewat.
+  async function adminReauthLockedOut(): Promise<boolean> {
+    const since = new Date(Date.now() - REAUTH_FAILURE_WINDOW_MS).toISOString();
+    const { data, error } = await adminClient.from('admin_reauth_attempts')
+      .select('id').eq('actor_user_id', userId).eq('success', false).gte('created_at', since);
+    if (error) return true; // fail-closed
+    return Array.isArray(data) && data.length >= REAUTH_MAX_FAILURES;
+  }
+
+  async function recordAdminReauthAttempt(
+    success: boolean, adminAction: string, targetUserId: string,
+  ): Promise<void> {
+    const { error } = await adminClient.from('admin_reauth_attempts').insert({
+      actor_user_id: userId, method: 'webauthn', success,
+      action: adminAction, target_user_id: targetUserId,
+    });
+    if (error) console.error('webauthn: gagal mencatat percobaan re-auth', error.message);
+    if (!success) {
+      const { data: actor } = await adminClient.from('profiles')
+        .select('email').eq('id', userId).maybeSingle();
+      const { data: target } = await adminClient.from('profiles')
+        .select('email').eq('id', targetUserId).maybeSingle();
+      const { error: auditError } = await adminClient.rpc('admin_log_action', {
+        p_action: 'reauth_failed',
+        p_target_user_id: targetUserId,
+        p_target_email: (target && target.email) || '',
+        p_details: { method: 'webauthn', admin_action: adminAction },
+        p_actor_user_id: userId,
+        p_actor_email: (actor && actor.email) || '',
+      });
+      if (auditError) console.error('webauthn: audit reauth_failed gagal', auditError.message);
+    }
+  }
+
   // --- begin: terbitkan challenge sekali pakai (5 menit) ---
   if (action === 'begin') {
-    const purpose = body.purpose === 'enrollment' ? 'enrollment' : 'assertion';
+    const purpose = body.purpose === 'enrollment' ? 'enrollment'
+      : body.purpose === 'admin_reauth' ? 'admin_reauth' : 'assertion';
+    let binding: Record<string, unknown> = {};
+    if (purpose === 'admin_reauth') {
+      const adminAction = typeof body.adminAction === 'string' ? body.adminAction.trim() : '';
+      const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : '';
+      const detail = typeof body.detail === 'string' ? body.detail.trim() : '';
+      if (!isValidAdminReauthBinding(adminAction, targetUserId, detail)) {
+        return jsonResponse(req, { error: 'Permintaan verifikasi tidak valid.' }, 400);
+      }
+      const { data: requester } = await adminClient.from('profiles')
+        .select('role,status').eq('id', userId).maybeSingle();
+      if (!requester || requester.role !== 'admin' || requester.status !== 'active') {
+        return jsonResponse(req, { error: 'Akses ditolak: hanya administrator aktif.' }, 403);
+      }
+      const { data: target } = await adminClient.from('profiles')
+        .select('id').eq('id', targetUserId).maybeSingle();
+      if (!target) return jsonResponse(req, { error: 'Akun pengguna tidak ditemukan.' }, 404);
+      if (await adminReauthLockedOut()) {
+        return jsonResponse(req, {
+          error: 'Terlalu banyak percobaan verifikasi gagal. Tunggu beberapa menit, lalu coba lagi.',
+          code: 'reauth_locked',
+        }, 429);
+      }
+      binding = { admin_action: adminAction, target_user_id: targetUserId, detail };
+    }
     const challengeBytes = new Uint8Array(32);
     crypto.getRandomValues(challengeBytes);
     const challenge = base64UrlEncode(challengeBytes);
     const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
     const { error } = await adminClient.from('webauthn_challenges').insert({
-      user_id: userId, challenge, purpose, expires_at: expiresAt,
+      user_id: userId, challenge, purpose, expires_at: expiresAt, ...binding,
     });
     if (error) {
       console.error('webauthn: gagal menyimpan challenge', error.message);
@@ -395,7 +489,9 @@ async function handleRequest(req: Request): Promise<Response> {
 
   // Konsumsi challenge secara atomik (sekali pakai): hanya baris yang
   // belum dipakai dan belum kedaluwarsa yang bisa ditandai.
-  async function consumeChallenge(challenge: string, purpose: string): Promise<boolean> {
+  async function consumeChallenge(
+    challenge: string, purpose: string,
+  ): Promise<Record<string, unknown> | null> {
     const { data, error } = await adminClient
       .from('webauthn_challenges')
       .update({ used_at: new Date().toISOString() })
@@ -404,12 +500,12 @@ async function handleRequest(req: Request): Promise<Response> {
       .eq('purpose', purpose)
       .is('used_at', null)
       .gt('expires_at', new Date().toISOString())
-      .select('id');
+      .select('id, admin_action, target_user_id, detail');
     if (error) {
       console.error('webauthn: gagal memakai challenge', error.message);
-      return false;
+      return null;
     }
-    return Array.isArray(data) && data.length === 1;
+    return Array.isArray(data) && data.length === 1 ? data[0] : null;
   }
 
   // --- finish-enrollment: verifikasi attestation, simpan public key ---
@@ -502,25 +598,38 @@ async function handleRequest(req: Request): Promise<Response> {
     } catch (e) {
       return jsonResponse(req, { error: 'Assertion tidak dapat dibaca: ' + (e as Error).message }, 400);
     }
+    // Purpose dari body hanya PETUNJUK baris challenge mana yang
+    // dikonsumsi; ikatan aksi/target/detail diambil dari baris itu.
+    const purpose = body.purpose === 'admin_reauth' ? 'admin_reauth' : 'assertion';
     const challenge = String(clientData.challenge || '');
-    if (!challenge || !(await consumeChallenge(challenge, 'assertion'))) {
+    const challengeRow = challenge ? await consumeChallenge(challenge, purpose) : null;
+    if (!challengeRow) {
       return jsonResponse(req, { error: 'Challenge tidak valid atau sudah dipakai.' }, 400);
     }
-    if (!verifyClientDataFields(clientData, 'webauthn.get', challenge, allowedOrigin)) {
-      return jsonResponse(req, { error: 'clientData tidak valid.' }, 400);
+    const boundAction = typeof challengeRow.admin_action === 'string' ? challengeRow.admin_action : '';
+    const boundTarget = typeof challengeRow.target_user_id === 'string' ? challengeRow.target_user_id : '';
+    const boundDetail = typeof challengeRow.detail === 'string' ? challengeRow.detail : '';
+    async function assertionFailed(message: string): Promise<Response> {
+      if (purpose === 'admin_reauth') {
+        await recordAdminReauthAttempt(false, boundAction, boundTarget);
+      }
+      return jsonResponse(req, { error: message }, 400);
     }
+    if (!verifyClientDataFields(clientData, 'webauthn.get', challenge, allowedOrigin)) {
+      return assertionFailed('clientData tidak valid.');
+    }
+    if (authDataBytes.length < 37) return assertionFailed('authenticatorData tidak valid.');
     if (!(await verifyRpIdHash(authDataBytes, rpId))) {
-      return jsonResponse(req, { error: 'RP ID tidak cocok.' }, 400);
+      return assertionFailed('RP ID tidak cocok.');
     }
     const flags = authDataBytes[32];
     if (!(flags & 0x01) || !(flags & 0x04)) {
-      return jsonResponse(req, { error: 'Verifikasi pengguna (UV) wajib.' }, 400);
+      return assertionFailed('Verifikasi pengguna (UV) wajib.');
     }
-    if (authDataBytes.length < 37) return jsonResponse(req, { error: 'authenticatorData tidak valid.' }, 400);
     const counter = ((authDataBytes[33] << 24) | (authDataBytes[34] << 16) | (authDataBytes[35] << 8) | authDataBytes[36]) >>> 0;
     const storedCounter = Number((cred as Record<string, unknown>).counter || 0);
     if (counter > 0 && storedCounter > 0 && counter <= storedCounter) {
-      return jsonResponse(req, { error: 'Counter tidak naik — kemungkinan kredensial terkloning.' }, 400);
+      return assertionFailed('Counter tidak naik — kemungkinan kredensial terkloning.');
     }
     let signatureOk = false;
     try {
@@ -530,9 +639,9 @@ async function handleRequest(req: Request): Promise<Response> {
       );
     } catch (e) {
       console.error('webauthn: verifikasi tanda tangan gagal', (e as Error).message);
-      return jsonResponse(req, { error: 'Tanda tangan tidak valid.' }, 400);
+      return assertionFailed('Tanda tangan tidak valid.');
     }
-    if (!signatureOk) return jsonResponse(req, { error: 'Tanda tangan tidak valid.' }, 400);
+    if (!signatureOk) return assertionFailed('Tanda tangan tidak valid.');
     const { error: updateError } = await adminClient
       .from('webauthn_credentials')
       .update({ counter, last_used_at: new Date().toISOString() })
@@ -541,6 +650,37 @@ async function handleRequest(req: Request): Promise<Response> {
     if (updateError) {
       console.error('webauthn: gagal memperbarui counter', updateError.message);
       return jsonResponse(req, { error: 'Tidak dapat menyelesaikan verifikasi.' }, 500);
+    }
+    if (purpose === 'admin_reauth') {
+      // Admin bisa saja dicabut perannya antara begin dan finish —
+      // cek ulang sebelum menerbitkan bukti.
+      const { data: requester } = await adminClient.from('profiles')
+        .select('role,status').eq('id', userId).maybeSingle();
+      if (!requester || requester.role !== 'admin' || requester.status !== 'active' ||
+          !isValidAdminReauthBinding(boundAction, boundTarget, boundDetail)) {
+        return jsonResponse(req, { error: 'Akses ditolak: hanya administrator aktif.' }, 403);
+      }
+      const tokenBytes = new Uint8Array(32);
+      crypto.getRandomValues(tokenBytes);
+      const proofToken = base64UrlEncode(tokenBytes);
+      const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+      const { error: proofError } = await adminClient.from('admin_reauth_proofs').insert({
+        token_hash: await sha256HexText(proofToken),
+        actor_user_id: userId,
+        action: boundAction,
+        target_user_id: boundTarget,
+        // Detail ber-pepper seperti admin-reauth (hash password
+        // baru tidak disimpan polos di tabel bukti).
+        detail: await sha256HexText(boundDetail + ':' + userId + ':' + serviceRoleKey),
+        method: 'webauthn',
+        expires_at: expiresAt,
+      });
+      if (proofError) {
+        console.error('webauthn: gagal menerbitkan bukti re-auth', proofError.message);
+        return jsonResponse(req, { error: 'Tidak dapat menyelesaikan verifikasi.' }, 500);
+      }
+      await recordAdminReauthAttempt(true, boundAction, boundTarget);
+      return jsonResponse(req, { verified: true, reauthToken: proofToken, expiresAt });
     }
     return jsonResponse(req, { verified: true });
   }

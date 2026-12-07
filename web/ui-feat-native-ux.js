@@ -511,6 +511,48 @@
     return callWebAuthnFunction('finish-assertion', payload);
   }
 
+  // Gelombang 6: re-auth admin via passkey. Challenge diterbitkan
+  // server terikat aksi+target+detail (purpose 'admin_reauth');
+  // assertion yang lolos mengembalikan token bukti sekali pakai.
+  // Melempar Error pada kegagalan apa pun — pemanggil (modal admin)
+  // menampilkan jalur password sebagai cadangan, admin tidak
+  // terkunci hanya karena passkey gagal/dibatalkan.
+  async function adminReauthWithWebAuthn(adminAction, targetUserId, detail) {
+    if (!WEBAUTHN_SERVER_ENABLED) throw new Error('WebAuthn server tidak aktif.');
+    if (!navigator.credentials || typeof navigator.credentials.get !== 'function') {
+      throw new Error('Browser ini belum mendukung passkey.');
+    }
+    const begun = await callWebAuthnFunction('begin', {
+      purpose: 'admin_reauth', adminAction, targetUserId, detail: detail || ''
+    });
+    if (!begun || !begun.challenge) throw new Error('Challenge server tidak tersedia.');
+    const publicKey = {
+      challenge: base64UrlToBytes(begun.challenge),
+      userVerification: 'required',
+      timeout: 45000
+    };
+    const credId = localStorage.getItem(BIOMETRIC_CRED_KEY) || '';
+    if (credId) {
+      publicKey.allowCredentials = [{ type: 'public-key', id: base64UrlToBytes(credId), transports: ['internal'] }];
+    }
+    const serverRpId = (begun.rpId && String(begun.rpId)) || resolveWebAuthnRpId();
+    if (serverRpId) publicKey.rpId = serverRpId;
+    const assertion = await navigator.credentials.get({ publicKey });
+    if (!assertion || !assertion.response) throw new Error('Verifikasi passkey dibatalkan.');
+    const done = await finishWebAuthnServerAssertion({
+      purpose: 'admin_reauth',
+      credentialId: responseToBase64Url(assertion.rawId),
+      clientDataJSON: responseToBase64Url(assertion.response.clientDataJSON),
+      authenticatorData: responseToBase64Url(assertion.response.authenticatorData),
+      signature: responseToBase64Url(assertion.response.signature),
+      userHandle: responseToBase64Url(assertion.response.userHandle)
+    });
+    if (!done || !done.verified || !done.reauthToken) {
+      throw new Error('Verifikasi passkey gagal.');
+    }
+    return done.reauthToken;
+  }
+
   function responseToBase64Url(buf) {
     if (!buf) return '';
     return bytesToBase64Url(new Uint8Array(buf));
@@ -997,6 +1039,7 @@
   // verification (server flow aktif sejak Gelombang 7c; helper interim
   // sisi-klien tetap diekspos untuk tes — lihat catatan S1 di atas).
   root.__mkFeat.webauthn = {
+    adminReauthWithWebAuthn,
     enrollWebAuthnCredential,
     verifyWebAuthnAssertion,
     verifyClientData,

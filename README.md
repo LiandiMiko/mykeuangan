@@ -101,7 +101,9 @@ mykeuangan/
 │   ├── functions/
 │   │   ├── account-cleanup/ # Cron hapus akun dormant (service_role, pg_cron)
 │   │   │   └── index.ts
-│   │   ├── admin-password/ # Admin-only password reset (JWT required)
+│   │   ├── admin-password/ # Admin-only password reset (JWT + bukti re-auth segar)
+│   │   │   └── index.ts
+│   │   ├── admin-reauth/ # Penerbit bukti re-auth segar operasi admin (JWT required)
 │   │   │   └── index.ts
 │   │   ├── admin-user-ops/ # Admin-only hapus akun user & putus Telegram (JWT + audit log)
 │   │   │   └── index.ts
@@ -171,7 +173,8 @@ mykeuangan/
 │       ├── 20261207235000_financial_aggregates.sql
 │       ├── 20261208010000_receipt_attachments.sql
 │       ├── 20261208020000_recurring_flexible.sql
-│       └── 20261208030000_multi_currency_wallets.sql
+│       ├── 20261208030000_multi_currency_wallets.sql
+│       └── 20261208040000_admin_reauth.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -707,6 +710,14 @@ Kolom `interval_count` (1–12), `ends_on`, dan `skipped_dates` pada `recurring`
 
 Kolom `currency` pada `wallets`/`transactions` (default `IDR`, dompet lama tidak bergeser) + `to_nominal`/`from_currency`/`to_currency`/`exchange_rate` pada `transfers`. Mata uang dompet dikunci sejak dibuat (trigger), transaksi mewarisi mata uang dompetnya di server, transfer beda mata uang wajib nominal masuk, agregat server memisahkan total per mata uang (`wallets_total` = IDR saja). Konversi tampilan hanya memakai kurs manual pengguna (settings `currencyRatesManual`). Tanpa migrasi ini aplikasi jalan seperti sebelumnya; membuat dompet valas/transfer beda mata uang ditolak dengan pesan ramah.
 
+#### Step 59 — Re-auth segar operasi admin destruktif
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208040000_admin_reauth.sql
+```
+
+Hapus user, ubah role/status, putus Telegram, dan reset password user lain kini wajib bukti segar sekali pakai (TTL 5 menit, terikat aksi+target+detail) dari password admin sendiri / passkey / OAuth segar akun Google-only — sesi login lama saja ditolak server (`401 reauth_required`). Tabel `admin_reauth_proofs` (hash token saja) + `admin_reauth_attempts` (rate-limit ≥5 gagal/15 menit) deny-all untuk klien; challenge WebAuthn purpose `admin_reauth` terikat aksi admin; audit `reauth_failed`/`reauth_lockout`; EXECUTE `admin_unlink_user_telegram` + `admin_log_action` dicabut dari `authenticated`. URUTAN DEPLOY WAJIB: migrasi ini dulu, lalu deploy Edge Function `admin-reauth` (baru) + `admin-user-ops` + `admin-password` + `webauthn`, baru web/APK baru — web lama terhadap fungsi baru akan ditolak untuk operasi destruktif (aman, bukan bypass), dan fungsi lama terhadap web baru mengabaikan token bukti.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -748,6 +759,8 @@ supabase functions deploy telegram-bot --no-verify-jwt
 # Reset password, operasi admin (hapus user / putus Telegram) & hapus akun mandiri tetap memakai verifikasi JWT bawaan
 supabase functions deploy admin-password
 supabase functions deploy admin-user-ops
+supabase functions deploy admin-reauth
+supabase functions deploy webauthn
 supabase functions deploy delete-account
 ```
 

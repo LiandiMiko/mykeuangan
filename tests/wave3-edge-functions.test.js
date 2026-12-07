@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const { webcrypto } = require('node:crypto');
+const { webcrypto, createHash } = require('node:crypto');
 const { stripTypeScriptTypes } = require('node:module');
 
 // Gelombang 3.3 (S14–S19): edge functions + cooldown AI web.
@@ -57,6 +57,7 @@ function createFakeDb(seed = {}, hooks = {}) {
     if (op === 'gt') return v > val;
     if (op === 'lt') return v < val;
     if (op === 'lte') return v <= val;
+    if (op === 'is') return val === null ? v == null : v === val;
     return true;
   });
 
@@ -69,6 +70,7 @@ function createFakeDb(seed = {}, hooks = {}) {
     gt(c, v) { this.filters.push(['gt', c, v]); return this; }
     lt(c, v) { this.filters.push(['lt', c, v]); return this; }
     lte(c, v) { this.filters.push(['lte', c, v]); return this; }
+    is(c, v) { this.filters.push(['is', c, v]); return this; }
     or() { return this; }
     order(c, opts) { this.orderBys.push([c, opts && opts.ascending === false ? -1 : 1]); return this; }
     range(a, b) { this.fromIdx = a; this.toIdx = b; return this; }
@@ -365,6 +367,18 @@ test('3.3 currency-api: ter-pin ke 2026.11.27, tidak ada @latest di jobs.ts', as
 /* ============================================================
    §3 Admin reset: audit RPC + notifikasi + kebijakan password
    ============================================================ */
+// Gelombang 6: bukti re-auth segar wajib untuk operasi destruktif.
+// Token tes tetap; hash-nya yang di-seed (seperti produksi).
+const REAUTH_TOKEN = 'test-reauth-token-1234567890';
+const sha256Hex = (t) => createHash('sha256').update(t).digest('hex');
+function reauthProof(action, detail) {
+  return {
+    token_hash: sha256Hex(REAUTH_TOKEN), actor_user_id: ADMIN_ID, action,
+    // Detail tersimpan ber-pepper service key (Gelombang 6).
+    target_user_id: TARGET_ID, detail: sha256Hex(detail + ':' + ADMIN_ID + ':service-key'), method: 'password',
+    expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), used_at: null,
+  };
+}
 function seedAdminDb() {
   return createFakeDb({
     profiles: [
@@ -372,6 +386,10 @@ function seedAdminDb() {
       { id: TARGET_ID, email: 'korban@example.com', role: 'user', status: 'active' },
     ],
     telegram_chats: [{ chat_id: 111, user_id: TARGET_ID }],
+    admin_reauth_proofs: [
+      reauthProof('reset_password', sha256Hex('Kuat#2026!')),
+      reauthProof('reset_password', sha256Hex('Korban#2026!')),
+    ],
   });
 }
 
@@ -381,7 +399,7 @@ test('3.3 admin reset: sukses -> tepat 1 RPC audit reset_password + notifikasi k
   db.state.setRpcData('admin_revoke_user_sessions', 3);
   const fetchStub = createFetchStub(() => okJson({ ok: true }));
   const { handler } = loadEdgeFunction(db, fetchStub, 'supabase/functions/admin-password/index.ts', {});
-  const res = await handler(postReq('/functions/v1/admin-password', 'admin-token', { userId: TARGET_ID, password: 'Kuat#2026!' }));
+  const res = await handler(postReq('/functions/v1/admin-password', 'admin-token', { userId: TARGET_ID, password: 'Kuat#2026!', reauthToken: REAUTH_TOKEN }));
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.success, true);
@@ -422,7 +440,7 @@ test('3.3 admin reset: audit gagal -> 500 yang lantang (password sudah berubah, 
   db.state.setRpcError({ message: 'RPC boom' });
   const fetchStub = createFetchStub(() => okJson({ ok: true }));
   const { handler } = loadEdgeFunction(db, fetchStub, 'supabase/functions/admin-password/index.ts', {});
-  const res = await handler(postReq('/functions/v1/admin-password', 'admin-token', { userId: TARGET_ID, password: 'Kuat#2026!' }));
+  const res = await handler(postReq('/functions/v1/admin-password', 'admin-token', { userId: TARGET_ID, password: 'Kuat#2026!', reauthToken: REAUTH_TOKEN }));
   assert.equal(res.status, 500);
   assert.match((await res.json()).error, /audit gagal/i);
   assert.equal(db.state.updateUserByIdCalls.length, 1, 'password tetap sudah diubah sebelum audit');
@@ -443,7 +461,7 @@ test('7a admin reset: pencabutan sesi gagal -> fail-soft, reset tetap 200, kegag
   db.state.setRpcErrorFor('admin_revoke_user_sessions', { message: 'sessions table boom' });
   const fetchStub = createFetchStub(() => okJson({ ok: true }));
   const { handler } = loadEdgeFunction(db, fetchStub, 'supabase/functions/admin-password/index.ts', {});
-  const res = await handler(postReq('/functions/v1/admin-password', 'admin-token', { userId: TARGET_ID, password: 'Kuat#2026!' }));
+  const res = await handler(postReq('/functions/v1/admin-password', 'admin-token', { userId: TARGET_ID, password: 'Kuat#2026!', reauthToken: REAUTH_TOKEN }));
   assert.equal(res.status, 200, 'reset password tetap berhasil walau pencabutan sesi gagal');
   const body = await res.json();
   assert.equal(body.success, true);
@@ -581,10 +599,11 @@ test('3.3 admin-user-ops: role/status + delete_user audit lewat RPC (bentuk migr
       { id: TARGET_ID, email: 'korban@example.com', role: 'user', status: 'active' },
     ],
     telegram_chats: [{ chat_id: 222, user_id: TARGET_ID }],
+    admin_reauth_proofs: [reauthProof('set_user_role', 'admin'), reauthProof('delete_user', '')],
   }, { onDeleteUser: () => events.push('delete-user') });
   const fetchStub = createFetchStub((call) => { if (call.url.includes('/sendMessage')) events.push('tg-send'); return okJson({ ok: true }); });
   const { handler } = loadEdgeFunction(db, fetchStub, 'supabase/functions/admin-user-ops/index.ts', {});
-  const roleRes = await handler(postReq('/functions/v1/admin-user-ops', 'admin-token', { action: 'set_user_role', userId: TARGET_ID, role: 'admin' }));
+  const roleRes = await handler(postReq('/functions/v1/admin-user-ops', 'admin-token', { action: 'set_user_role', userId: TARGET_ID, role: 'admin', reauthToken: REAUTH_TOKEN }));
   assert.equal(roleRes.status, 200);
   assert.equal((await roleRes.json()).success, true);
   const roleRpc = db.state.calls.rpc.find((r) => r.args.p_action === 'role_admin');
@@ -598,7 +617,7 @@ test('3.3 admin-user-ops: role/status + delete_user audit lewat RPC (bentuk migr
   assert.match(JSON.parse(sends[0].body).text, /Role akun Anda diubah/);
 
   // delete_user: notifikasi HARUS sebelum delete (chat ikut terhapus cascade).
-  const delRes = await handler(postReq('/functions/v1/admin-user-ops', 'admin-token', { action: 'delete_user', userId: TARGET_ID, confirmation: 'HAPUS' }));
+  const delRes = await handler(postReq('/functions/v1/admin-user-ops', 'admin-token', { action: 'delete_user', userId: TARGET_ID, confirmation: 'HAPUS', reauthToken: REAUTH_TOKEN }));
   assert.equal(delRes.status, 200);
   assert.ok(db.state.calls.rpc.some((r) => r.args.p_action === 'delete_user'));
   assert.ok(events.indexOf('tg-send') < events.indexOf('delete-user'), 'notifikasi mendahului penghapusan');
