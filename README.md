@@ -166,7 +166,8 @@ mykeuangan/
 │       ├── 20261205160100_restore_feature_metadata.sql
 │       ├── 20261205160200_recurring_frequency_posting.sql
 │       ├── 20261205160300_atomic_split_transactions.sql
-│       └── 20261205160400_workspace_ledger_lifecycle.sql
+│       ├── 20261205160400_workspace_ledger_lifecycle.sql
+│       └── 20261207221500_wallet_rename_legacy_negative_opening.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -661,6 +662,14 @@ Jalankan sebelum web/Android baru. Satu permintaan menyimpan satu grup secara ut
 ```
 
 Jalankan sebelum web/Android baru. Validasi anggota, total ledger, dan penghapusan akun sintetis tanpa kehilangan riwayat bersama.
+
+#### Step 54 — Ganti nama dompet legacy bersaldo awal negatif
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261207221500_wallet_rename_legacy_negative_opening.sql
+```
+
+Check constraint saldo awal diganti trigger penjaga: saldo awal yang baru dibuat negatif tetap ditolak, tetapi ganti nama/jenis dompet lama yang saldo awalnya sudah negatif tidak lagi ditolak. Jalankan sebelum web/Android baru; validasi rename dompet legacy pada akun sintetis.
 
 ### Impor transaksi CSV
 
