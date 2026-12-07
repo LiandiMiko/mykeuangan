@@ -333,10 +333,11 @@ test('widget A1 native: MkWidgetProvider menampilkan "••••" bila snapsho
   assert.match(java, /optBoolean\("masked", false\)/, 'snapshot v1 lama tanpa masked harus default tidak-termask');
 });
 
-test('widget A2: chip "＋ Catat" kontras AA + target sentuh ~48dp', () => {
+test('widget A2/G9: chip "＋ Catat" default Forest kontras AA + target sentuh ~48dp', () => {
   const chip = fs.readFileSync('scripts/android-widget/res-drawable/mk_widget_chip.xml', 'utf8');
   const chipNoComment = chip.replace(/<!--[\s\S]*?-->/g, '');
-  assert.match(chipNoComment, /#047857/, 'chip harus emerald-700 #047857 (v3.20.30)');
+  // G9: chip default = brand Forest #176B4D (putih di atasnya 6,47:1).
+  assert.match(chipNoComment, /#176B4D/i, 'chip default harus brand Forest #176B4D (G9)');
   assert.doesNotMatch(chipNoComment, /#059669/, 'warna lama #059669 (3,77:1, gagal AA) tidak boleh tersisa');
   // Kontras putih di #047857 dihitung (WCAG): harus >= 4,5:1.
   const lum = (hex) => {
@@ -344,9 +345,9 @@ test('widget A2: chip "＋ Catat" kontras AA + target sentuh ~48dp', () => {
       .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
     return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
   };
-  const contrast = 1.05 / (lum('#047857') + 0.05);
-  assert.ok(contrast >= 4.5, `kontras putih di #047857 harus >= 4,5:1, dapat ${contrast.toFixed(2)}:1`);
-  assert.ok(contrast < 5.6, `sanity: kontras ${contrast.toFixed(2)} harus dekat 5,48:1 dari audit`);
+  const contrast = 1.05 / (lum('#176B4D') + 0.05);
+  assert.ok(contrast >= 4.5, `kontras putih di #176B4D harus >= 4,5:1, dapat ${contrast.toFixed(2)}:1`);
+  assert.ok(contrast < 7.0, `sanity: kontras ${contrast.toFixed(2)} harus dekat 6,47:1`);
 
   const layout42 = fs.readFileSync('scripts/android-widget/res-layout/mk_widget_4x2.xml', 'utf8');
   const record = /android:id="@\+id\/mk_widget_record"[\s\S]*?\/>/.exec(layout42);

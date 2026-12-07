@@ -853,6 +853,30 @@
       } catch (_) { /* ignore */ }
       return !hasPin;
     })();
+    // G9: pemilih tema widget (5 tema resmi). Meta warna dari
+    // widget-snapshot.js supaya swatch Pengaturan = warna widget.
+    const widgetTheme = (() => {
+      const ws = root.__mkWidgetSnapshot || {};
+      try { return typeof ws.getWidgetTheme === 'function' ? ws.getWidgetTheme() : 'forest'; }
+      catch (_) { return 'forest'; }
+    })();
+    const widgetThemeMeta = (root.__mkWidgetSnapshot || {}).WIDGET_THEME_META || {
+      forest: { label: 'Forest', bg: '#F2F7F3', accent: '#176B4D', ink: '#17241E' },
+      pink: { label: 'Pink', bg: '#FFF5F9', accent: '#BE185D', ink: '#422338' },
+      blue: { label: 'Blue', bg: '#F2F8FE', accent: '#2563EB', ink: '#172F4B' },
+      pixel: { label: 'Pixel', bg: '#E7EDCF', accent: '#306230', ink: '#0F380F' },
+      ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' }
+    };
+    const widgetThemeOptions = ['forest', 'pink', 'blue', 'pixel', 'ramp'].map((key) => {
+      const meta = widgetThemeMeta[key];
+      const checked = widgetTheme === key;
+      return `<label class="flex-1 cursor-pointer" style="min-width:56px">
+          <input type="radio" name="acc-widget-theme" value="${key}" class="sr-only" ${checked ? 'checked' : ''}>
+          <span class="block rounded-xl border-2 px-2 py-2 text-center font-bold ${checked ? 'border-brand' : 'border-slate-200 dark:border-slate-700'}" style="background:${meta.bg};color:${meta.ink}">
+            <span class="mx-auto mb-1 block w-8 rounded-full" style="height:12px;background:${meta.accent};border:1px solid rgba(0,0,0,0.12)"></span>${meta.label}
+          </span>
+        </label>`;
+    }).join('');
     return `
       <div class="text-left space-y-3 text-xs">
         <div>
@@ -877,6 +901,9 @@
               <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${t('widget.show_balance_hint')}</span>
             </span>
           </label>
+          <span class="block font-bold text-slate-500 mt-3 mb-1.5">${t('widget.theme')}</span>
+          <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="${t('widget.theme')}">${widgetThemeOptions}</div>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('widget.theme_hint')}</span>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
           <button type="button" data-action="swalClose|changeOwnPassword" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"><i class="ph ph-key" aria-hidden="true"></i> <span>${t('akun.change_password')}</span></button>
@@ -896,6 +923,16 @@
   }
 
   function bindAccountModalEvents() {
+    // G9: sorot tema widget terpilih seketika (tanpa class peer-*).
+    document.querySelectorAll('input[name="acc-widget-theme"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        document.querySelectorAll('input[name="acc-widget-theme"]').forEach((r) => {
+          const card = r.nextElementSibling;
+          if (card) card.style.borderColor = r.checked ? '' : 'transparent';
+          if (card) card.classList.toggle('border-brand', r.checked);
+        });
+      });
+    });
     const clr = document.getElementById('acc-clear-pin-btn');
     if (clr) {
       clr.addEventListener('click', async () => {
@@ -961,7 +998,8 @@
           Swal.showValidationMessage(checkPinPolicy(pin));
           return false;
         }
-        return { displayName, pin, widgetBalance: widgetBalanceEl ? Boolean(widgetBalanceEl.checked) : null };
+        const widgetThemeEl = document.querySelector('input[name="acc-widget-theme"]:checked');
+        return { displayName, pin, widgetBalance: widgetBalanceEl ? Boolean(widgetBalanceEl.checked) : null, widgetTheme: widgetThemeEl ? widgetThemeEl.value : null };
       }
     });
     if (!res.isConfirmed || !res.value) return;
@@ -1029,6 +1067,16 @@
       // default "mati bila PIN aktif" tidak menimpa pilihan pengguna.
       if (typeof val.widgetBalance === 'boolean') {
         try { localStorage.setItem('mk_widget_show_balance', val.widgetBalance ? '1' : '0'); } catch (_) { /* ignore */ }
+        pushWidgetSnapshotAfterPinChange();
+      }
+      // G9: tema widget persisten; snapshot berikutnya membawanya ke
+      // native (push paksa supaya widget langsung berganti tema).
+      if (typeof val.widgetTheme === 'string') {
+        const ws = root.__mkWidgetSnapshot || {};
+        if (typeof ws.setWidgetTheme === 'function') ws.setWidgetTheme(val.widgetTheme);
+        else {
+          try { localStorage.setItem('mk_widget_theme', val.widgetTheme); } catch (_) { /* ignore */ }
+        }
         pushWidgetSnapshotAfterPinChange();
       }
       Swal.fire({ icon: 'success', title: t('akun.saved'), timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });

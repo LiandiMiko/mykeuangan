@@ -874,7 +874,7 @@
 
   async function purgeDeletedAccountLocalData(deletingUid) {
     try { localStorage.removeItem('mk_last_user_id'); } catch (_) { /* ignore */ }
-    try { localStorage.removeItem('mk_widget_show_balance'); } catch (_) { /* ignore */ }
+    try { localStorage.removeItem('mk_widget_show_balance'); localStorage.removeItem('mk_widget_theme'); } catch (_) { /* ignore */ }
     if (deletingUid) {
       const encUid = encodeURIComponent(deletingUid);
       try {

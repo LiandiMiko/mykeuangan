@@ -118,28 +118,94 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
+    // G9: palet per tema resmi (Forest/Pink/Blue/Pixel/Ramp — tepat 5;
+    // Indigo/Mission sengaja dihapus, jangan hidupkan). Warna teks
+    // dipilih lolos WCAG AA >= 4,5:1 di atas latar temanya (diuji
+    // statis di tests/widget-g9.test.js). Indeks: brand, ink, muted,
+    // chipText, runwayAman.
+    private static String[] paletteFor(String theme) {
+        switch (theme) {
+            case "pink":
+                return new String[]{"#BE185D", "#422338", "#765066", "#ffffff", "#047857"};
+            case "blue":
+                return new String[]{"#1D4ED8", "#172F4B", "#465F7A", "#ffffff", "#047857"};
+            case "pixel":
+                return new String[]{"#306230", "#0F380F", "#425629", "#ffffff", "#306230"};
+            case "ramp":
+                return new String[]{"#0C0A08", "#0C0A08", "#6D6C6B", "#0C0A08", "#047857"};
+            case "forest":
+            default:
+                return new String[]{"#176B4D", "#17241E", "#5F7166", "#ffffff", "#047857"};
+        }
+    }
+
+    private static int backgroundFor(String theme) {
+        switch (theme) {
+            case "pink": return R.drawable.mk_widget_bg_pink;
+            case "blue": return R.drawable.mk_widget_bg_blue;
+            case "pixel": return R.drawable.mk_widget_bg_pixel;
+            case "ramp": return R.drawable.mk_widget_bg_ramp;
+            case "forest":
+            default: return R.drawable.mk_widget_bg_forest;
+        }
+    }
+
+    private static int chipFor(String theme) {
+        switch (theme) {
+            case "pink": return R.drawable.mk_widget_chip_pink;
+            case "blue": return R.drawable.mk_widget_chip_blue;
+            case "pixel": return R.drawable.mk_widget_chip_pixel;
+            case "ramp": return R.drawable.mk_widget_chip_ramp;
+            case "forest":
+            default: return R.drawable.mk_widget_chip_forest;
+        }
+    }
+
+    /** Tema tak dikenal/absen (snapshot lama) -> forest. */
+    static String normalizeTheme(String raw) {
+        String t = raw == null ? "" : raw.toLowerCase(Locale.US);
+        if ("pink".equals(t) || "blue".equals(t) || "pixel".equals(t) || "ramp".equals(t)) {
+            return t;
+        }
+        return "forest";
+    }
+
     static RemoteViews buildViews(Context context, boolean compact) {
         JSONObject snap = readSnapshot(context);
         int layoutId = compact ? R.layout.mk_widget_2x2 : R.layout.mk_widget_4x2;
         RemoteViews views = new RemoteViews(context.getPackageName(), layoutId);
 
-        String saldoText = "Buka aplikasi untuk memuat saldo";
-        String runwayText = "Runway —";
+        // G9: tema dari snapshot (dipilih pengguna di Pengaturan,
+        // dibawa snapshot-push; widget tetap tanpa jaringan/Supabase).
+        String theme = normalizeTheme(snap != null ? snap.optString("theme", "forest") : "forest");
+        String[] pal = paletteFor(theme);
+        int brandColor = Color.parseColor(pal[0]);
+        int inkColor = Color.parseColor(pal[1]);
+        int mutedColor = Color.parseColor(pal[2]);
+        int chipTextColor = Color.parseColor(pal[3]);
+
+        String saldoText = "Buka aplikasi";
+        String todayText = "Keluar hari ini \u2014";
+        String runwayText = "Runway \u2014";
         String updatedText = "belum diperbarui";
-        int runwayColor = Color.parseColor("#cbd5e1");
+        int runwayColor = Color.parseColor(pal[4]);
 
         if (snap != null) {
-            // v3.20.30 (A1): snapshot termask (aplikasi terkunci PIN /
-            // nominal disembunyikan / saklar saldo widget mati) TIDAK
-            // BOLEH menampilkan angka — saldo + safeDaily harian
-            // diganti "••••". Status runway + sisa hari tetap tampil
-            // (bukan nominal). Snapshot v1 lama tanpa field `masked`
-            // diperlakukan seperti dulu (tidak termask).
+            // v3.20.30 (A1) + G9: snapshot termask (terkunci biometrik/
+            // PIN lama, nominal disembunyikan, saklar saldo mati) TIDAK
+            // BOLEH menampilkan angka — saldo, pengeluaran hari ini,
+            // dan safeDaily diganti "\u2022\u2022\u2022\u2022".
+            // Snapshot v1 lama tanpa field `masked`/`theme`/
+            // `todayExpense` diperlakukan aman (default di atas).
             boolean masked = snap.optBoolean("masked", false);
             if (masked) {
-                saldoText = "Saldo \u2022\u2022\u2022\u2022";
+                saldoText = "\u2022\u2022\u2022\u2022";
+                todayText = "Keluar hari ini \u2022\u2022\u2022\u2022";
             } else if (snap.has("saldo") && !snap.isNull("saldo")) {
-                saldoText = "Saldo " + formatWidgetAmount(snap.optLong("saldo", 0));
+                saldoText = formatWidgetAmount(snap.optLong("saldo", 0));
+            }
+            if (!masked && snap.has("todayExpense") && !snap.isNull("todayExpense")) {
+                todayText = "Keluar hari ini " + formatWidgetAmount(snap.optLong("todayExpense", 0));
             }
             JSONObject rw = snap.optJSONObject("runway");
             if (rw != null) {
@@ -147,30 +213,36 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
                 String label = "Aman";
                 if ("caution".equals(status)) {
                     label = "Hati-hati";
-                    runwayColor = Color.parseColor("#fbbf24");
+                    runwayColor = Color.parseColor("#92400E");
                 } else if ("deficit".equals(status)) {
                     label = "Defisit";
-                    runwayColor = Color.parseColor("#fb7185");
-                } else {
-                    runwayColor = Color.parseColor("#34d399");
+                    runwayColor = Color.parseColor("#BE123C");
                 }
                 String safeDailyText = (masked || rw.isNull("safeDaily"))
                         ? "\u2022\u2022\u2022\u2022"
                         : formatWidgetAmount(rw.optLong("safeDaily", 0));
-                runwayText = "Runway: " + label + " "
-                        + safeDailyText + "/hari \u00b7 "
-                        + rw.optInt("daysLeft", 0) + " hari lagi";
+                runwayText = label + " \u00b7 " + safeDailyText + "/hari \u00b7 "
+                        + rw.optInt("daysLeft", 0) + " hari";
             }
             updatedText = formatUpdatedLabel(snap.optLong("updatedAt", 0));
         }
 
+        views.setInt(R.id.mk_widget_root, "setBackgroundResource", backgroundFor(theme));
         views.setTextViewText(R.id.mk_widget_saldo, saldoText);
+        views.setTextViewText(R.id.mk_widget_today, todayText);
         views.setTextViewText(R.id.mk_widget_runway, runwayText);
         views.setTextViewText(R.id.mk_widget_updated, updatedText);
+        views.setTextColor(R.id.mk_widget_brand, brandColor);
+        views.setTextColor(R.id.mk_widget_label, mutedColor);
+        views.setTextColor(R.id.mk_widget_saldo, inkColor);
+        views.setTextColor(R.id.mk_widget_today, inkColor);
         views.setTextColor(R.id.mk_widget_runway, runwayColor);
+        views.setTextColor(R.id.mk_widget_updated, mutedColor);
 
         views.setOnClickPendingIntent(R.id.mk_widget_root, openAppIntent(context));
         if (!compact) {
+            views.setInt(R.id.mk_widget_record, "setBackgroundResource", chipFor(theme));
+            views.setTextColor(R.id.mk_widget_record, chipTextColor);
             views.setOnClickPendingIntent(R.id.mk_widget_record, recordExpenseIntent(context));
             views.setOnClickPendingIntent(R.id.mk_widget_updated, openAppIntent(context));
         }
