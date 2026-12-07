@@ -25,6 +25,9 @@
     setFormFieldError('tr_split_person', 'tr_split_error', '');
     const splitAmt = document.getElementById('tr_split_amount');
     if (splitAmt) splitAmt.removeAttribute('aria-invalid');
+    setFormFieldError('tr_reimburse_person', 'tr_reimburse_error', '');
+    const reimburseAmt = document.getElementById('tr_reimburse_amount');
+    if (reimburseAmt) reimburseAmt.removeAttribute('aria-invalid');
   }
 
   // ============================================================
@@ -106,7 +109,7 @@
   }
 
   function bindNominalFormatters() {
-    bindNominalInputs(['tr_nominal', 'tr_split_amount', 'budgetJumlah']);
+    bindNominalInputs(['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount', 'budgetJumlah']);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl && noteEl.dataset.growBound !== '1') {
       noteEl.dataset.growBound = '1';
@@ -115,7 +118,7 @@
         noteEl.style.height = Math.min(256, noteEl.scrollHeight) + 'px';
       });
     }
-    [['tr_tanggal', 'tr_tanggal_error'], ['tr_nominal', 'tr_nominal_error'], ['tr_split_person', 'tr_split_error'], ['tr_split_amount', 'tr_split_error']].forEach(([inpId, errId]) => {
+    [['tr_tanggal', 'tr_tanggal_error'], ['tr_nominal', 'tr_nominal_error'], ['tr_split_person', 'tr_split_error'], ['tr_split_amount', 'tr_split_error'], ['tr_reimburse_person', 'tr_reimburse_error'], ['tr_reimburse_amount', 'tr_reimburse_error']].forEach(([inpId, errId]) => {
       const el = document.getElementById(inpId);
       if (el && el.dataset.errBound !== '1') {
         el.dataset.errBound = '1';
