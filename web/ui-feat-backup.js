@@ -268,7 +268,8 @@
       recurring: (plan.newRecurring || []).map((r) => ({
         tipe: r.tipe, kategori: r.kategori, nominal: r.nominal,
         dayOfMonth: r.dayOfMonth, keterangan: r.keterangan || '', active: r.active !== false, lastRun: r.lastRun || '',
-        frequency: r.frequency, isSubscription: r.isSubscription, anchorDate: r.anchorDate
+        frequency: r.frequency, isSubscription: r.isSubscription, anchorDate: r.anchorDate,
+        intervalCount: r.intervalCount, endsOn: r.endsOn, skippedDates: r.skippedDates
       })),
       assets: (plan.newAssets || []).map((a) => ({
         name: a.name, type: a.type, symbol: a.symbol || '',

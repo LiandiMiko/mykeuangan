@@ -590,11 +590,270 @@
     return { match: diffs.length === 0, diffs };
   }
 
+
+  // ============================================================
+  // Gelombang 4 update besar: recurring fleksibel + rekomendasi.
+  // Semua hitungan tanggal memakai komponen ISO (YYYY-MM-DD) dan
+  // aritmetika UTC murni — tidak pernah Date lokal — supaya hasil
+  // identik di zona waktu mana pun (WIB/UTC) dan lintas bulan
+  // pendek/kabisat (hari di-clamp ke akhir bulan, lalu kembali ke
+  // hari acuan pada bulan berikutnya karena selalu dihitung dari
+  // tanggal acuan, bukan dari kemunculan sebelumnya).
+  // ============================================================
+  function isValidIsoDay(value) {
+    const v = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000-')) return false;
+    const [y, m, d] = v.split('-').map(Number);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10) === v;
+  }
+  function isoDayMs(v) { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); }
+  function addDaysIsoDay(v, days) { return new Date(isoDayMs(v) + days * 86400000).toISOString().slice(0, 10); }
+  function daysInMonth(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+  // Tambah N bulan dari tanggal acuan; hari di-clamp (31 Jan +1 bln
+  // = 28/29 Feb; +2 bln dari acuan yang sama = 31 Mar lagi).
+  function addMonthsClamped(anchor, months) {
+    const [y, m, d] = String(anchor).slice(0, 10).split('-').map(Number);
+    const idx = (y * 12 + (m - 1)) + months;
+    const ny = Math.floor(idx / 12); const nm = (idx % 12) + 1;
+    const nd = Math.min(d, daysInMonth(ny, nm));
+    return ny + '-' + String(nm).padStart(2, '0') + '-' + String(nd).padStart(2, '0');
+  }
+  function normalizeRecurringRule(rec) {
+    const r = rec && typeof rec === 'object' ? rec : {};
+    let frequency = String(r.frequency || 'monthly').toLowerCase();
+    if (!['weekly', 'biweekly', 'monthly', 'yearly'].includes(frequency)) frequency = 'monthly';
+    let intervalCount = Math.trunc(Number(r.intervalCount ?? r.interval_count) || 1);
+    if (!Number.isFinite(intervalCount) || intervalCount < 1) intervalCount = 1;
+    if (intervalCount > 12) intervalCount = 12;
+    // Jadwal lama 'biweekly' = mingguan interval 2 (arti tidak berubah).
+    if (frequency === 'biweekly') { frequency = 'weekly'; intervalCount = 2; }
+    const anchorRaw = String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10);
+    const endsRaw = String(r.endsOn ?? r.ends_on ?? '').slice(0, 10);
+    const skippedRaw = r.skippedDates ?? r.skipped_dates ?? [];
+    const skippedDates = (Array.isArray(skippedRaw) ? skippedRaw : [])
+      .map((d) => String(d || '').slice(0, 10)).filter(isValidIsoDay);
+    let dayOfMonth = Math.trunc(Number(r.dayOfMonth ?? r.day_of_month) || 1);
+    dayOfMonth = Math.max(1, Math.min(31, dayOfMonth));
+    return {
+      frequency, intervalCount,
+      anchorDate: isValidIsoDay(anchorRaw) ? anchorRaw : '',
+      endsOn: isValidIsoDay(endsRaw) ? endsRaw : '',
+      skippedDates, dayOfMonth
+    };
+  }
+  // Kemunculan terjadwal pertama >= notBefore (menghormati endsOn;
+  // skip dihormati kecuali opts.ignoreSkip). null bila tidak ada /
+  // jadwal tidak punya acuan yang dibutuhkan (interval>1 bulanan
+  // atau mingguan/tahunan tanpa anchorDate — fase tidak ditebak).
+  function nextRecurringOccurrence(rec, notBefore, opts) {
+    const rule = normalizeRecurringRule(rec);
+    const floor = isValidIsoDay(notBefore) ? String(notBefore).slice(0, 10) : '';
+    if (!floor) return null;
+    const ignoreSkip = Boolean(opts && opts.ignoreSkip);
+    const skipped = new Set(rule.skippedDates);
+    let cursor = floor;
+    for (let guard = 0; guard < 600; guard += 1) {
+      let candidate = null;
+      if (rule.frequency === 'monthly' && rule.intervalCount === 1 && !rule.anchorDate) {
+        // Jalur klasik: tanggal dayOfMonth tiap bulan (jadwal lama).
+        const y = Number(cursor.slice(0, 4)); const m = Number(cursor.slice(5, 7));
+        const inMonth = (yy, mm) => yy + '-' + String(mm).padStart(2, '0') + '-' +
+          String(Math.min(rule.dayOfMonth, daysInMonth(yy, mm))).padStart(2, '0');
+        const thisMonth = inMonth(y, m);
+        candidate = thisMonth >= cursor ? thisMonth
+          : inMonth(m === 12 ? y + 1 : y, m === 12 ? 1 : m + 1);
+      } else {
+        if (!rule.anchorDate) return null;
+        if (cursor <= rule.anchorDate) {
+          candidate = rule.anchorDate;
+        } else if (rule.frequency === 'weekly') {
+          const step = 7 * rule.intervalCount;
+          const diff = Math.round((isoDayMs(cursor) - isoDayMs(rule.anchorDate)) / 86400000);
+          candidate = addDaysIsoDay(rule.anchorDate, Math.ceil(diff / step) * step);
+        } else {
+          const stepMonths = rule.frequency === 'yearly' ? 12 * rule.intervalCount : rule.intervalCount;
+          const anchorIdx = Number(rule.anchorDate.slice(0, 4)) * 12 + Number(rule.anchorDate.slice(5, 7)) - 1;
+          const cursorIdx = Number(cursor.slice(0, 4)) * 12 + Number(cursor.slice(5, 7)) - 1;
+          let k = Math.max(0, Math.floor((cursorIdx - anchorIdx) / stepMonths));
+          candidate = addMonthsClamped(rule.anchorDate, k * stepMonths);
+          while (candidate < cursor) { k += 1; candidate = addMonthsClamped(rule.anchorDate, k * stepMonths); }
+        }
+      }
+      if (!candidate) return null;
+      if (rule.endsOn && candidate > rule.endsOn) return null;
+      if (ignoreSkip || !skipped.has(candidate)) return candidate;
+      cursor = addDaysIsoDay(candidate, 1);
+    }
+    return null;
+  }
+  function recurringOccurrencesBetween(rec, start, end, opts) {
+    const out = [];
+    if (!isValidIsoDay(start) || !isValidIsoDay(end) || start > end) return out;
+    let cursor = String(start).slice(0, 10);
+    for (let guard = 0; guard < 400; guard += 1) {
+      const next = nextRecurringOccurrence(rec, cursor, opts);
+      if (!next || next > end) break;
+      out.push(next);
+      cursor = addDaysIsoDay(next, 1);
+    }
+    return out;
+  }
+  // Kemunculan terakhir yang benar-benar akan jalan (bukan skip)
+  // bila ada tanggal berakhir; null bila tanpa endsOn / tidak ada.
+  function lastRecurringOccurrence(rec) {
+    const rule = normalizeRecurringRule(rec);
+    if (!rule.endsOn) return null;
+    let windowStart = addDaysIsoDay(rule.endsOn, -800);
+    if (rule.anchorDate && rule.anchorDate > windowStart) windowStart = rule.anchorDate;
+    const all = recurringOccurrencesBetween(rec, windowStart, rule.endsOn);
+    return all.length ? all[all.length - 1] : null;
+  }
+  function recurringIntervalLabel(rec) {
+    const rule = normalizeRecurringRule(rec);
+    const n = rule.intervalCount;
+    if (rule.frequency === 'weekly') return n === 1 ? 'Mingguan' : 'Setiap ' + n + ' minggu';
+    if (rule.frequency === 'yearly') return n === 1 ? 'Tahunan' : 'Setiap ' + n + ' tahun';
+    return n === 1 ? 'Bulanan' : 'Setiap ' + n + ' bulan';
+  }
+
+  // --- Rekomendasi kandidat recurring dari pola data pengguna ---
+  // Murni klien-side atas transaksi yang SUDAH dimuat milik pengguna
+  // itu sendiri; tidak ada data yang dikirim ke mana pun. Ambang
+  // sengaja ketat (audit agency-agents: false positive lebih buruk
+  // daripada melewatkan pola): >=3 kemunculan tanggal berbeda,
+  // jarak antar-kemunculan konsisten dengan satu irama yang dikenal
+  // (1-4 minggu / 1,2,3,6,12 bulan), nominal rapat di sekitar
+  // median, dan kemunculan terakhir masih segar relatif iramanya.
+  function normalizePatternNote(note) {
+    return String(note || '')
+      .replace(/\(rutin\)\s*$/i, '')
+      .toLocaleLowerCase()
+      .replace(/[0-9]+/g, ' ')
+      .replace(/[^a-zà-ÿ\s]/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function medianOf(values) {
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  function detectRecurringCandidates(transactions, recurringList, options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const today = isValidIsoDay(opts.today) ? String(opts.today).slice(0, 10) : formatDate(new Date());
+    const dismissed = new Set(Array.isArray(opts.dismissedKeys) ? opts.dismissedKeys.map(String) : []);
+    const limit = Math.max(1, Math.min(10, Math.trunc(Number(opts.limit) || 3)));
+    const groups = new Map();
+    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+      if (!tx || (tx.tipe !== 'Pengeluaran' && tx.tipe !== 'Pemasukan')) return;
+      const tanggal = String(tx.tanggal || '').slice(0, 10);
+      const nominal = Number(tx.nominal) || 0;
+      const kategori = cleanCategoryLabel(tx.kategori);
+      if (!isValidIsoDay(tanggal) || tanggal > today || nominal <= 0 || !kategori) return;
+      // Bukan pola jadwal: transfer, utang/piutang, split/reimburse,
+      // dan hasil posting recurring itu sendiri.
+      if (isDebtCategory(kategori) || /^transfer\b/i.test(kategori)) return;
+      if (tx.splitGroupId || tx.split_group_id || tx.transferId || tx.isTransfer) return;
+      const source = String(tx.source || '').toLowerCase();
+      if (['recurring', 'transfer', 'split', 'reimburse'].includes(source)) return;
+      const noteRaw = String(tx.keterangan || '');
+      if (/\[reimburse\b|\[split\b/i.test(noteRaw) || /\(rutin\)\s*$/i.test(noteRaw.trim())) return;
+      const noteKey = normalizePatternNote(noteRaw);
+      const key = tx.tipe + '|' + normalizeCategoryKey(kategori) + '|' + noteKey;
+      if (!groups.has(key)) groups.set(key, { key, tipe: tx.tipe, kategori, noteKey, items: [] });
+      groups.get(key).items.push({ tanggal, nominal, keterangan: noteRaw.trim() });
+    });
+    const existing = (Array.isArray(recurringList) ? recurringList : []).map((r) => ({
+      tipe: r && r.tipe,
+      kategoriKey: normalizeCategoryKey(r && r.kategori),
+      noteKey: normalizePatternNote(r && r.keterangan),
+      nominal: Number(r && r.nominal) || 0
+    }));
+    const candidates = [];
+    groups.forEach((group) => {
+      if (dismissed.has(group.key)) return;
+      // Satu kemunculan per tanggal (duplikat hari sama tidak
+      // menggelembungkan hitungan pola).
+      const byDate = new Map();
+      group.items.forEach((it) => { if (!byDate.has(it.tanggal)) byDate.set(it.tanggal, it); });
+      const items = Array.from(byDate.values()).sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1));
+      if (items.length < 3) return;
+      const gaps = [];
+      for (let i = 1; i < items.length; i += 1) {
+        gaps.push(Math.round((isoDayMs(items[i].tanggal) - isoDayMs(items[i - 1].tanggal)) / 86400000));
+      }
+      const medianGap = medianOf(gaps);
+      // Klasifikasi irama: mingguan 1-4 atau bulanan 1/2/3/6/12.
+      let frequency = null; let intervalCount = 1; let expectedGap = 0;
+      const weekN = Math.round(medianGap / 7);
+      if (weekN >= 1 && weekN <= 4 && Math.abs(medianGap - weekN * 7) <= 2) {
+        frequency = 'weekly'; intervalCount = weekN; expectedGap = weekN * 7;
+      } else {
+        const monthOptions = [1, 2, 3, 6, 12];
+        const monthN = monthOptions.reduce((best, n) =>
+          Math.abs(medianGap - n * 30.4375) < Math.abs(medianGap - best * 30.4375) ? n : best, 1);
+        if (Math.abs(medianGap - monthN * 30.4375) <= Math.max(5, monthN * 30.4375 * 0.16)) {
+          frequency = 'monthly'; intervalCount = monthN; expectedGap = monthN * 30.4375;
+        }
+      }
+      if (!frequency) return;
+      const gapTol = Math.max(4, expectedGap * 0.22);
+      if (!gaps.every((g) => Math.abs(g - expectedGap) <= gapTol)) return;
+      // Tanpa catatan pembeda, kategori saja terlalu umum (mis.
+      // "Makan"): wajib irama >= bulanan dan nominal sangat rapat.
+      const nominals = items.map((it) => it.nominal);
+      const medianNominal = medianOf(nominals);
+      const nominalTol = group.noteKey ? Math.max(medianNominal * 0.2, 5000) : Math.max(medianNominal * 0.05, 1000);
+      const within = nominals.filter((n) => Math.abs(n - medianNominal) <= nominalTol).length;
+      if (within < Math.ceil(items.length * 0.8)) return;
+      if (!group.noteKey && frequency === 'weekly') return;
+      const last = items[items.length - 1];
+      const ageDays = Math.round((isoDayMs(today) - isoDayMs(last.tanggal)) / 86400000);
+      // Pola yang sudah lama berhenti tidak direkomendasikan.
+      if (ageDays > expectedGap * 1.6 + 14) return;
+      // Sudah jadi jadwal recurring? (kategori+catatan sama, atau
+      // kategori sama dengan nominal mirip) — jangan tawarkan lagi.
+      const already = existing.some((r) => r.tipe === group.tipe &&
+        r.kategoriKey === normalizeCategoryKey(group.kategori) &&
+        ((group.noteKey && r.noteKey === group.noteKey) ||
+          (r.nominal > 0 && Math.abs(r.nominal - medianNominal) <= Math.max(medianNominal * 0.2, 5000))));
+      if (already) return;
+      const nextDate = frequency === 'weekly'
+        ? addDaysIsoDay(last.tanggal, intervalCount * 7)
+        : addMonthsClamped(last.tanggal, intervalCount);
+      const displayNote = items.map((it) => it.keterangan).filter(Boolean).pop() || '';
+      candidates.push({
+        key: group.key,
+        tipe: group.tipe,
+        kategori: group.kategori,
+        keterangan: displayNote,
+        name: displayNote || group.kategori,
+        nominal: Math.round(medianNominal),
+        frequency, intervalCount,
+        occurrences: items.length,
+        firstDate: items[0].tanggal,
+        lastDate: last.tanggal,
+        nextDate,
+        dayOfMonth: Number(nextDate.slice(8, 10)),
+        anchorDate: nextDate
+      });
+    });
+    // Keyakinan jenuh di 4 kemunculan: pola bulanan 11x tidak
+    // menenggelamkan pola 2-bulanan 4x yang sama kuatnya.
+    const score = (c) => Math.min(c.occurrences, 4) * 10 + (c.intervalCount > 1 ? 15 : 0);
+    candidates.sort((a, b) => score(b) - score(a) ||
+      b.occurrences - a.occurrences || (a.lastDate < b.lastDate ? 1 : -1));
+    return candidates.slice(0, limit);
+  }
+
   const coreApi = {
     normalizeCategoryKey, cleanCategoryLabel,
     parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
-    walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates
+    walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
+    isValidIsoDay, addDaysIsoDay, addMonthsClamped, normalizeRecurringRule, nextRecurringOccurrence,
+    recurringOccurrencesBetween, lastRecurringOccurrence, recurringIntervalLabel, detectRecurringCandidates
   };
   root.FinanceAnalysisCore = coreApi;
   if (typeof module !== 'undefined' && module.exports) module.exports = coreApi;

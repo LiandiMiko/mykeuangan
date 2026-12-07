@@ -275,6 +275,10 @@
     frequency: normalizeRecurringFreq(r.frequency),
     isSubscription: Boolean(r.is_subscription),
     anchorDate: r.anchor_date ? String(r.anchor_date).slice(0, 10) : '',
+    intervalCount: Math.max(1, Math.min(12, Math.trunc(Number(r.interval_count) || 1))),
+    endsOn: r.ends_on ? String(r.ends_on).slice(0, 10) : '',
+    skippedDates: Array.isArray(r.skipped_dates)
+      ? r.skipped_dates.map((d) => String(d).slice(0, 10)) : [],
     postingStartsOn: r.posting_starts_on || '',
     lastRun: r.last_run || '',
     active: String(r.active),
@@ -480,6 +484,14 @@
 
   const recurringFields = 'id,tipe,kategori,nominal,keterangan,day_of_month,frequency,is_subscription,anchor_date,last_run,active,version';
   async function loadRecurringRows() {
+    // Bertingkat: kolom Gelombang 4 -> posting_starts_on -> dasar,
+    // supaya jendela pra-migrasi tidak kehilangan frequency/anchor.
+    try {
+      return await fetchAll('recurring',
+        recurringFields + ',posting_starts_on,interval_count,ends_on,skipped_dates', ['id']);
+    } catch (error) {
+      if (!/interval_count|ends_on|skipped_dates|column|schema cache|PGRST/i.test(String(error.message || error))) throw error;
+    }
     try { return await fetchAllOptionalCols('recurring', recurringFields + ',posting_starts_on', recurringFields, ['id']); }
     catch (error) {
       if (!/frequency|is_subscription|anchor_date|column|schema cache|PGRST/i.test(String(error.message || error))) throw error;

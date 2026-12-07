@@ -323,7 +323,7 @@
   function filterNewBackupRecurring(rawRecurring, existingRecurring) {
     const sigFn = (r) => `${String(r.tipe || '').trim()}|${String(r.kategori || '').trim().toLowerCase()}|${(Number(r.nominal) || 0).toFixed(2)}|${Math.trunc(Number(r.dayOfMonth ?? r.day_of_month) || 0)}|${String(r.keterangan || '').trim().toLowerCase()}`;
     const recs = Array.isArray(existingRecurring) ? existingRecurring : [];
-    const scheduleSig = (r) => `${sigFn(r)}|${String(r.frequency ?? 'monthly').trim().toLowerCase()}|${String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10)}`;
+    const scheduleSig = (r) => `${sigFn(r)}|${String(r.frequency ?? 'monthly').trim().toLowerCase()}|${String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10)}|${Math.trunc(Number(r.intervalCount ?? r.interval_count) || 1)}|${String(r.endsOn ?? r.ends_on ?? '').slice(0, 10)}`;
     const seen = new Set(recs.map(sigFn));
     const seenSchedules = new Set(recs.map(scheduleSig));
     const seenIds = new Set(recs.map((r) => r.id).filter(Boolean).map(String));
@@ -350,8 +350,23 @@
         item.anchorDate = String(r.anchorDate ?? r.anchor_date ?? '');
         if (item.anchorDate && !validBackupDate(item.anchorDate)) throw new Error('Tanggal acuan jadwal rutin pada backup tidak valid.');
       }
+      if ('intervalCount' in r || 'interval_count' in r) {
+        item.intervalCount = optionalBackupNumber(r.intervalCount ?? r.interval_count, 12, 'Interval jadwal rutin', true);
+      }
+      if ('endsOn' in r || 'ends_on' in r) {
+        item.endsOn = String(r.endsOn ?? r.ends_on ?? '');
+        if (item.endsOn && !validBackupDate(item.endsOn)) throw new Error('Tanggal berakhir jadwal rutin pada backup tidak valid.');
+      }
+      if ('skippedDates' in r || 'skipped_dates' in r) {
+        const rawSkipped = r.skippedDates ?? r.skipped_dates;
+        if (!Array.isArray(rawSkipped) || rawSkipped.length > 366 ||
+            rawSkipped.some((d) => !validBackupDate(String(d || '')))) {
+          throw new Error('Tanggal dilewati jadwal rutin pada backup tidak valid.');
+        }
+        item.skippedDates = rawSkipped.map(String);
+      }
       const sig = sigFn(item);
-      const scheduled = item.frequency !== undefined || item.anchorDate !== undefined;
+      const scheduled = item.frequency !== undefined || item.anchorDate !== undefined || item.intervalCount !== undefined || item.endsOn !== undefined;
       const schedule = scheduleSig(item);
       if ((r.id && seenIds.has(String(r.id))) || (scheduled ? seenSchedules.has(schedule) : seen.has(sig))) {
         skipped += 1;
@@ -553,37 +568,19 @@
     return (v === 'weekly' || v === 'biweekly' || v === 'yearly') ? v : 'monthly';
   }
 
-  function collectCycleDueDates(rec, recDay, payDay, range, startYm, endYm, startDays, endDays) {
-    const freq = normalizeRecFrequency(rec.frequency);
-    if (freq === 'monthly') {
-      const d = resolveDueDateInCycle(recDay, payDay, startYm, endYm, startDays, endDays);
-      return (d >= range.start && d <= range.end) ? [d] : [];
+  // Gelombang 4: satu kalender kemunculan bersama (core) untuk
+  // interval fleksibel, tanggal berakhir, dan skip. Jadwal klasik
+  // bulanan tanpa acuan berperilaku persis seperti sebelumnya.
+  function collectCycleDueDates(rec, range) {
+    const rule = core.normalizeRecurringRule(rec);
+    const classicMonthly = rule.frequency === 'monthly' && rule.intervalCount === 1 && !rule.anchorDate;
+    const postingStartsOn = String(rec.postingStartsOn ?? rec.posting_starts_on ?? '').slice(0, 10);
+    let floor = range.start;
+    if (!classicMonthly && core.isValidIsoDay(postingStartsOn) && postingStartsOn > floor) {
+      floor = postingStartsOn;
     }
-    const rawAnchor = String(rec.anchorDate ?? rec.anchor_date ?? '').slice(0, 10);
-    const anchorMs = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Date.parse(rawAnchor + 'T00:00:00Z') : NaN;
-    if (!Number.isFinite(anchorMs) || new Date(anchorMs).toISOString().slice(0, 10) !== rawAnchor || rawAnchor > range.end) return [];
-    const floor = [range.start, rawAnchor, String(rec.postingStartsOn ?? rec.posting_starts_on ?? '').slice(0, 10)].sort().pop();
-    if (freq === 'yearly') {
-      const anchorMonth = Number(rawAnchor.slice(5, 7));
-      const anchorDay = Number(rawAnchor.slice(8, 10));
-      const years = Array.from(new Set([Number(range.start.slice(0, 4)), Number(range.end.slice(0, 4))]));
-      const out = [];
-      years.forEach((yr) => {
-        const dim = new Date(Date.UTC(yr, anchorMonth, 0)).getUTCDate();
-        const dd = `${yr}-${String(anchorMonth).padStart(2, '0')}-${String(Math.min(anchorDay, dim)).padStart(2, '0')}`;
-        if (dd >= floor && dd <= range.end) out.push(dd);
-      });
-      return out;
-    }
-    const stepDays = freq === 'weekly' ? 7 : 14;
-    const distance = (Date.parse(floor + 'T00:00:00Z') - anchorMs) / 86400000;
-    let cursor = addDaysIso(rawAnchor, Math.ceil(distance / stepDays) * stepDays);
-    const out = [];
-    while (cursor <= range.end) {
-      out.push(cursor);
-      cursor = addDaysIso(cursor, stepDays);
-    }
-    return out;
+    if (floor > range.end) return [];
+    return core.recurringOccurrencesBetween(rec, floor, range.end);
   }
 
   function getDueRecurringBills(recurringList, transactions, todayStr, period, payrollDay) {
@@ -614,7 +611,7 @@
       const freq = normalizeRecFrequency(rec.frequency);
       const isSubscription = Boolean(rec.isSubscription ?? rec.is_subscription);
       const lastRunDate = String(rec.lastRun ?? rec.last_run ?? '').slice(0, 10);
-      const candidates = collectCycleDueDates(rec, recDay, payDay, range, startYm, endYm, startDays, endDays)
+      const candidates = collectCycleDueDates(rec, range)
         .filter((d) => d <= curDateStr);
 
       if (freq === 'monthly' || freq === 'yearly') {
@@ -629,7 +626,8 @@
           dueBills.push({
             id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
             keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate,
-            frequency: freq, isSubscription
+            frequency: freq, isSubscription,
+            intervalCount: core.normalizeRecurringRule(rec).intervalCount
           });
           totalDueAmount += recNominal;
         }
@@ -648,7 +646,8 @@
           dueBills.push({
             id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
             keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate,
-            frequency: freq, isSubscription
+            frequency: freq, isSubscription,
+            intervalCount: core.normalizeRecurringRule(rec).intervalCount
           });
           totalDueAmount += recNominal;
         }
@@ -666,7 +665,8 @@
         const nominal = Math.max(0, Math.round(Number(r.nominal) || 0));
         const frequency = normalizeRecFrequency(r.frequency);
         const active = String(r.active) !== 'false' && r.active !== false;
-        const factor = ANNUAL_FACTOR[frequency] || 12;
+        const intervalCount = core.normalizeRecurringRule(r).intervalCount;
+        const factor = (ANNUAL_FACTOR[frequency] || 12) / intervalCount;
         const annualEstimate = nominal * factor;
         const monthlyEquivalent = Math.round(annualEstimate / 12);
         return {
@@ -679,6 +679,7 @@
           active,
           dayOfMonth: r.dayOfMonth ?? r.day_of_month ?? 1,
           anchorDate: String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10),
+          intervalCount,
           monthlyEquivalent,
           annualEstimate
         };

@@ -39,6 +39,15 @@
         { id: `demo-tx-out2-${i}`, tanggal: `${p}-18`, tipe: 'Pengeluaran', kategori: 'Transport', nominal: 520000 + ((i % 3) * 90000), keterangan: 'BBM & Commuter', walletId: 'demo-w-cash', version: 1 }
       );
     }
+    // Gelombang 4 demo: pola ganti oli tiap 2 bulan supaya kartu
+    // rekomendasi recurring muncul dari data demo itu sendiri.
+    [8, 6, 4, 2].forEach((back, idx) => {
+      transactions.push({
+        id: 'demo-tx-oli-' + idx, tanggal: shiftIsoMonths(curPeriod, -back) + '-10',
+        tipe: 'Pengeluaran', kategori: 'Transport', nominal: 150000 + (idx % 2) * 5000,
+        keterangan: 'Ganti oli motor', walletId: 'demo-w-cash', version: 1
+      });
+    });
     transactions.push(
       { id: 'demo-tx-cur-1', tanggal: `${curPeriod}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 10500000, keterangan: 'Gaji Bulan Ini (Demo)', walletId: 'demo-w-bca', version: 1 },
       { id: 'demo-tx-cur-2', tanggal: `${curPeriod}-02`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 680000, keterangan: 'Belanja Groceries Mingguan', walletId: 'demo-w-gopay', version: 1 },
@@ -333,6 +342,58 @@
       const key = tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran';
       s.categories[key] = s.categories[key].filter((c) => c !== name);
       return cloneVal({ categories: s.categories });
+    },
+    // Gelombang 4 demo: jadwal rutin hidup di memori sesi demo.
+    api_saveRecurring: (d) => {
+      const s = ensureDemoState();
+      const item = {
+        id: (d && d.id) || ('demo-rec-' + (++s.seq)),
+        tipe: d.tipe, kategori: d.kategori, nominal: Number(d.nominal) || 0,
+        keterangan: d.keterangan || '', dayOfMonth: Number(d.dayOfMonth) || 1,
+        frequency: d.frequency || 'monthly', isSubscription: Boolean(d.isSubscription),
+        anchorDate: d.anchorDate || '', intervalCount: Math.max(1, Math.min(12, Number(d.intervalCount) || 1)),
+        endsOn: d.endsOn || '', skippedDates: Array.isArray(d.skippedDates) ? d.skippedDates.slice() : [],
+        lastRun: '', active: String(d.active !== false), version: 1
+      };
+      const idx = s.recurring.findIndex((r) => String(r.id) === String(item.id));
+      if (idx >= 0) { item.lastRun = s.recurring[idx].lastRun || ''; s.recurring[idx] = item; }
+      else s.recurring.push(item);
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_toggleRecurring: (id, active) => {
+      const s = ensureDemoState();
+      s.recurring.forEach((r) => { if (String(r.id) === String(id)) r.active = String(Boolean(active)); });
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_deleteRecurring: (id) => {
+      const s = ensureDemoState();
+      s.recurring = s.recurring.filter((r) => String(r.id) !== String(id));
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_skipRecurringOccurrence: (id, occurrenceDate, skip) => {
+      const s = ensureDemoState();
+      s.recurring.forEach((r) => {
+        if (String(r.id) !== String(id)) return;
+        const cur = Array.isArray(r.skippedDates) ? r.skippedDates : [];
+        r.skippedDates = skip === false
+          ? cur.filter((d) => d !== occurrenceDate)
+          : Array.from(new Set(cur.concat(occurrenceDate))).sort();
+      });
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_postRecurringOccurrence: (id, occurrenceDate, postDate, walletId) => {
+      const s = ensureDemoState();
+      const rec = s.recurring.find((r) => String(r.id) === String(id));
+      if (!rec) throw new Error('Jadwal rutin tidak ditemukan.');
+      const tx = {
+        id: 'demo-tx-' + (++s.seq), tanggal: postDate, tipe: rec.tipe,
+        kategori: rec.kategori, nominal: rec.nominal,
+        keterangan: (rec.keterangan ? rec.keterangan + ' ' : '') + '(rutin)',
+        walletId: walletId || 'demo-w-bca', version: 1
+      };
+      s.transactions.push(tx);
+      rec.lastRun = occurrenceDate;
+      return cloneVal({ transaction: tx, created: true, recurringPostStatus: 'recorded', recurring: s.recurring, transactions: s.transactions });
     },
     api_getWorkspaces: () => ({ workspaces: [], migrationNeeded: false })
   };

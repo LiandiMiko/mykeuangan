@@ -342,12 +342,27 @@
       if (!r || String(r.active) === 'false' || r.active === false) return;
       const nom = Number(r.nominal) || 0;
       if (nom <= 0) return;
-      const dueDate = resolveRecurringDateInCycle(r.dayOfMonth ?? r.day_of_month, range);
       const lastRun = String(r.lastRun ?? r.last_run ?? '').slice(0, 10);
-      if (!dueDate || dueDate < refToday || (lastRun && core.isInPeriod(lastRun, period, payrollDay))) return;
-      upcomingCount += 1;
-      if (r.tipe === 'Pemasukan') upcomingRecurringIncome += nom;
-      else upcomingRecurringExpense += nom;
+      // Gelombang 4: hitung kemunculan nyata siklus ini (interval
+      // fleksibel/endsOn/skip dihormati); jadwal nonbulanan lama
+      // tanpa acuan tetap memakai tanggal siklus klasik.
+      const rule = core.normalizeRecurringRule(r);
+      let occurrences = core.recurringOccurrencesBetween(r, refToday, range.end)
+        .filter((d) => !lastRun || d > lastRun);
+      if (!occurrences.length && rule.frequency !== 'monthly' && !rule.anchorDate) {
+        const dueDate = resolveRecurringDateInCycle(r.dayOfMonth ?? r.day_of_month, range);
+        if (dueDate && dueDate >= refToday && !(lastRun && core.isInPeriod(lastRun, period, payrollDay))) {
+          occurrences = [dueDate];
+        }
+      }
+      if ((rule.frequency === 'monthly' || rule.frequency === 'yearly') &&
+          lastRun && core.isInPeriod(lastRun, period, payrollDay) && lastRun < refToday) {
+        occurrences = [];
+      }
+      if (!occurrences.length) return;
+      upcomingCount += occurrences.length;
+      if (r.tipe === 'Pemasukan') upcomingRecurringIncome += nom * occurrences.length;
+      else upcomingRecurringExpense += nom * occurrences.length;
     });
 
     const upcomingRecurringNet = Math.round(upcomingRecurringIncome - upcomingRecurringExpense);

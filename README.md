@@ -169,7 +169,8 @@ mykeuangan/
 │       ├── 20261205160400_workspace_ledger_lifecycle.sql
 │       ├── 20261207221500_wallet_rename_legacy_negative_opening.sql
 │       ├── 20261207235000_financial_aggregates.sql
-│       └── 20261208010000_receipt_attachments.sql
+│       ├── 20261208010000_receipt_attachments.sql
+│       └── 20261208020000_recurring_flexible.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -688,6 +689,14 @@ RPC read-only `get_financial_aggregates()` (saldo per dompet, total kas, total +
 ```
 
 Bucket privat `receipt-attachments` (hanya JPEG hasil kompres klien, maks 1,5 MiB/berkas) + tabel `transaction_attachments` ber-RLS own-rows. Path wajib `<user_id>/<transaction_id>/<attachment_id>.jpg`; trigger menegakkan kepemilikan transaksi, maks 3 foto/transaksi, dan kuota 1.000 berkas/300 MiB per pengguna; policy storage menolak berkas tanpa baris metadata. Wajib dijalankan sebelum fitur foto dipakai — tanpa migrasi ini aplikasi jalan seperti sebelumnya dan unggahan foto ditolak dengan pesan ramah. Setelah migrasi, deploy ulang Edge Function `delete-account` + `account-cleanup` (pembersihan berkas saat akun dihapus).
+
+#### Step 57 — Recurring fleksibel (interval, berakhir, lewati)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208020000_recurring_flexible.sql
+```
+
+Kolom `interval_count` (1–12), `ends_on`, dan `skipped_dates` pada `recurring` + kalender kemunculan server yang sama dengan klien (interval N minggu/bulan, berhenti sesudah tanggal berakhir, kemunculan yang dilewati tidak diposting). Jadwal lama tidak berubah arti. Tanpa migrasi ini aplikasi jalan seperti sebelumnya dan pengaturan interval/berakhir/lewati ditolak dengan pesan ramah.
 
 ### Impor transaksi CSV
 
