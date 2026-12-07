@@ -128,6 +128,7 @@
       tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
       tx.tipe === 'Pemasukan' ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
       buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
+    if (root.mkMotion) root.mkMotion.staggerIn(recentEl);
   }
 
   // FASE A2 (saran 8): STRIP RINGKAS BUDGET — satu baris di bawah
@@ -173,7 +174,7 @@
           <i class="ph ph-arrow-right text-slate-400 shrink-0" aria-hidden="true"></i>
         </span>
         <span class="mt-2.5 block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(mainText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(info.pct, 100).toFixed(0)}" style="--mc-used: ${Math.min(info.pct, 100).toFixed(1)}">
-          <span class="block h-full rounded-full ${info.progressClass} transition-[width] duration-200" style="width: ${Math.min(info.pct, 100).toFixed(1)}%"></span>
+          <span class="mk-fill-bar block h-full w-full rounded-full ${info.progressClass}" data-fraction="${(Math.min(info.pct, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(info.pct, 100) / 100).toFixed(3)}"></span>
         </span>
       </button>`);
   }
@@ -486,12 +487,25 @@
     };
     // Nominal panjang dipendekkan + title nilai penuh (B1) — hero
     // memakai applyHeroNominal (mendukung ketuk untuk expand).
+    // Animasi diperbanyak 7 Des 2026 malam: angka penting selain
+    // kekayaan bersih ikut count-up HANYA saat nilainya berubah
+    // (boot dari 0, ganti periode, simpan transaksi). Bentuk singkat
+    // nominal panjang & mode sembunyi tidak diputar. Title selalu
+    // nilai akhir; teks berputar hanya visual.
+    if (!renderDashboard._prevMoney) renderDashboard._prevMoney = {};
     const setMoney = (id, n, sign) => {
       const el = document.getElementById(id);
       if (!el) return;
       const d = moneyDisplay(n, sign);
-      el.innerText = d.text;
       el.title = d.title;
+      const prev = renderDashboard._prevMoney[id];
+      renderDashboard._prevMoney[id] = n;
+      const hidden = typeof root.hideNominal !== 'undefined' && root.hideNominal;
+      const from = prev === undefined ? 0 : prev;
+      const canCount = !hidden && d.text === d.title && root.mkMotion && root.__mkMotionPure
+        && root.__mkMotionPure.shouldCountMoney(from, n, { hidden: false, fullTextLength: d.title.length })
+        && root.mkMotion.countMoney(el, from, n, (v) => (sign || '') + formatRupiah(Math.round(v)));
+      if (!canCount) el.innerText = d.text;
     };
 
     lastNetWorth = totals.netWorth;
@@ -521,6 +535,7 @@
       renderHtml(listIn, shown.map((tx) => buildDashTxItemHtml(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') ||
         buildEmptyTxPlaceholder('Pemasukan'));
       if (inData.length > shown.length) listIn.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(inData.length));
+      if (root.mkMotion) root.mkMotion.staggerIn(listIn);
     }
     if (listOut) {
       const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !String(tx.kategori || '').startsWith('Utang') && !String(tx.kategori || '').startsWith('Piutang'));
@@ -528,6 +543,7 @@
       renderHtml(listOut, shown.map((tx) => buildDashTxItemHtml(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
         buildEmptyTxPlaceholder('Pengeluaran'));
       if (outData.length > shown.length) listOut.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(outData.length));
+      if (root.mkMotion) root.mkMotion.staggerIn(listOut);
     }
 
     // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
@@ -541,6 +557,10 @@
 
     renderAssets();
     renderFinancialGoals();
+    if (root.mkMotion) {
+      root.mkMotion.fillBars(document.getElementById('financialGoals'));
+      root.mkMotion.fillBars(document.getElementById('budgetStrip'));
+    }
   }
 
   function renderFinancialGoals() {
@@ -575,7 +595,7 @@
             <span class="font-bold text-brand dark:text-brand-ink tabular-nums">${progress.toFixed(0)}%</span>
           </div>
           <div class="mt-2 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(t('goal.progress'))}: ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.toFixed(0)}">
-            <div class="h-full rounded-full bg-brand transition-[width] duration-200" style="width:${progress}%"></div>
+            <div class="mk-fill-bar h-full w-full rounded-full bg-brand" data-fraction="${(Math.min(progress, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(progress, 100) / 100).toFixed(3)}"></div>
           </div>
           <div class="mt-3 flex items-center justify-between gap-3">
             <p class="text-xs text-slate-500 dark:text-slate-400">${goal.targetDate ? `${escapeHtmlJS(t('goal.date'))}: ${escapeHtmlJS(goal.targetDate)}` : ''}</p>

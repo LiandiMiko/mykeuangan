@@ -420,7 +420,7 @@ test('A2/8 strip tampil: aman 68%, mendekati (1 kategori), over (1 kategori); ta
   setCase(680000);
   assert.ok(!elements.budgetStrip.classList.contains('hide'), 'strip tampil bila ada budget');
   assert.match(elements.budgetStrip.innerHTML, /Budget aman · 68% terpakai/);
-  assert.match(elements.budgetStrip.innerHTML, /width: 68\.0%/);
+  assert.match(elements.budgetStrip.innerHTML, /data-fraction=\"0\.680\"/, 'bar budget scaleX 68% (animasi diperbanyak 7 Des 2026)');
   assert.match(elements.budgetStrip.innerHTML, /bg-emerald-500/, 'warna status aman sama dengan Budgeting');
   assert.match(elements.budgetStrip.innerHTML, /data-action="switchView"/, 'ketuk strip membuka layar lain');
   assert.match(elements.budgetStrip.innerHTML, /budgeting/, 'ketuk strip membuka Budgeting');

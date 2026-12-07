@@ -130,10 +130,10 @@ function makeThemeSandbox() {
 test('tema-pixel (1): tombol Pixel ada di palet, sesudah Blue, swatch kotak', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 7, `harus ada 7 tombol tema (Indigo+Mission hidup lagi, audit 7 Des 2026), ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema (Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp']);
-  const pixelBtn = themeBtns[4];
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
+  const pixelBtn = themeBtns[3];
   assert.match(pixelBtn, /data-action="setTheme"/);
   assert.match(pixelBtn, /data-args='\["theme-pixel"\]'/);
   assert.match(pixelBtn, /aria-label="Tema warna Pixel \(Game Boy\)"/);

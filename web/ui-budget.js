@@ -404,7 +404,7 @@
             <div class="min-w-0"><p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">${escapeHtmlJS(t('budget.selisih'))}</p><p class="font-black tabular-nums ${selisihColor} truncate" title="${selisih >= 0 ? '+' : ''}${formatRupiah(selisih).replace(',00', '')}">${selisih >= 0 ? '+' : ''}${formatRupiah(selisih).replace(',00', '')}</p></div>
           </div>
           <div class="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden" role="progressbar" aria-label="Progres budget ${escapeHtmlJS(b.kategori)}" aria-valuenow="${Math.min(pct, 100).toFixed(0)}" aria-valuemin="0" aria-valuemax="100">
-            <div class="${status.progressClass} h-full rounded-full transition-[width] duration-200" style="width: ${Math.min(pct, 100).toFixed(1)}%"></div>
+            <div class="mk-fill-bar ${status.progressClass} h-full w-full rounded-full" data-fraction="${(Math.min(pct, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(pct, 100) / 100).toFixed(3)}"></div>
           </div>
         </div>
         ${isExpanded ? `<div class="px-4 sm:px-5 pb-4 sm:pb-5">${txnListHtml}</div>` : ''}
@@ -546,6 +546,10 @@
       budgets.map((b) => buildBudgetItemHtml(b, actualByCat, txs, rollovers.byCategoryKey.get(normalizeBudgetCatKey(b.kategori)))).join('') +
       unbudgetedHtml + '</div>');
     bindBudgetListEvents(container, budgets);
+    if (typeof root !== 'undefined' && root.mkMotion) {
+      root.mkMotion.fillBars(container);
+      root.mkMotion.staggerIn(container, ':scope > div > *');
+    }
   }
 
   // FASE A2 (saran 8): ringkasan budget bulan ini untuk strip dashboard.

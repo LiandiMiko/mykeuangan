@@ -121,7 +121,12 @@
     } catch (_) { /* abaikan */ }
   }
 
-  const DEFAULT_THEMES = ['', 'theme-indigo', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-mission', 'theme-ramp'];
+  // Indigo + Mission Control SENGAJA dihapus Liandi dari pemilih tema
+  // (keputusan produk; dikonfirmasi ulang 7 Des 2026 setelah audit
+  // keliru menghidupkannya lagi di v3.20.60). CSS lamanya boleh
+  // tertinggal, tapi keduanya TIDAK boleh masuk daftar ini lagi —
+  // preferensi tersimpan keduanya dikoersi ke Forest ('').
+  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'];
   const OPTIONAL_THEMES = { 'theme-blue': 'Blue', 'theme-pixel': 'Pixel' };
   let availableThemes = new Set(DEFAULT_THEMES);
   let savingTheme = false;
@@ -173,6 +178,16 @@
 
   function setTheme(t) {
     const theme = availableThemes.has(t) ? t : '';
+    // Transisi warna mulus hanya saat pengguna mengganti tema
+    // (bukan boot/render ulang), dan tidak di reduced-motion.
+    try {
+      const prevTheme = localStorage.getItem('theme');
+      if (root.__mkUserNavigated && prevTheme !== null && prevTheme !== theme
+        && !(root.mkMotion && root.mkMotion.reducedMotion())) {
+        document.documentElement.classList.add('mk-theme-anim');
+        setTimeout(() => document.documentElement.classList.remove('mk-theme-anim'), 450);
+      }
+    } catch (_) { /* abaikan */ }
     const rootCls = document.documentElement.classList;
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
@@ -188,6 +203,9 @@
     });
 
     syncThemeColorMeta();
+    // Backsound Pixel: hanya bunyi saat tema Pixel aktif (modul
+    // menjaga sendiri aturan autoplay/bisu/terkunci/tersembunyi).
+    try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
 
     if (root.isDataReady) {
       try { renderPortfolioChart(); } catch (_) { /* ignore */ }
@@ -311,6 +329,8 @@
     });
   }
 
+  let lastViewId = null;
+  const VIEW_ORDER = ['dashboard', 'form-transaction', 'histori', 'laporan', 'aset', 'budgeting', 'utang', 'ai', 'settings', 'admin', 'updates'];
   function switchView(id) {
     if (root.__mkDemoMode && !DEMO_ALLOWED_VIEWS.has(id)) {
       showDemoFeatureGateDialog();
@@ -328,8 +348,13 @@
     // bernavigasi (bukan render awal tanpa interaksi): penanda
     // root.__mkUserNavigated diset listener klik/keydown pertama.
     if (target && root.mkMotion) {
-      try { root.mkMotion.enterView(target); } catch (_) { /* abaikan */ }
+      try {
+        const dir = root.__mkMotionPure
+          ? root.__mkMotionPure.viewDirection(lastViewId, id, VIEW_ORDER) : 0;
+        root.mkMotion.enterView(target, dir);
+      } catch (_) { /* abaikan */ }
     }
+    lastViewId = id;
     if (target && root.__mkUserNavigated) {
       const heading = target.querySelector('h2');
       if (heading) {
@@ -476,6 +501,7 @@
     }
     root.switchView(viewFromHash() || 'dashboard');
     root.renderAll();
+    try { if (root.mkPixelBgm) root.mkPixelBgm.sync(); } catch (_) { /* abaikan */ }
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
 

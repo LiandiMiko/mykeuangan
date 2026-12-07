@@ -147,6 +147,35 @@ test('ubah saldo hingga saldo awal negatif: validasi menolak, api tidak dipanggi
   assert.equal(callArgs, null, 'api_updateWallet tidak boleh dipanggil');
 });
 
+test('rename + ganti jenis dompet legacy saldo awal negatif: payload tanpa openingBalance', async () => {
+  const { callArgs } = await runEditWallet({
+    wallet: { id: 'w1', name: 'BCA (m-banking)', kind: 'bank', openingBalance: -500000, version: 3 },
+    balance: 1483400,
+    edit: { name: 'BCA', kind: 'bank' }
+  });
+  assert.ok(callArgs && callArgs[0] === 'api_updateWallet');
+  assert.equal(callArgs[2].name, 'BCA');
+  assert.ok(!('openingBalance' in callArgs[2]));
+});
+
+test('migrasi penjaga saldo awal: rename baris legacy negatif tidak lagi ditolak constraint', () => {
+  // Laporan ulang Liandi 7 Des malam: sesudah v3.20.58 rename MASIH
+  // gagal. Sebabnya check constraint NOT VALID tetap ditegakkan
+  // Postgres pada setiap UPDATE baris lama, walau opening_balance
+  // tidak disentuh. Migrasi menggantinya dengan trigger yang hanya
+  // menolak opening_balance yang BARU dibuat negatif.
+  const mig = fs.readFileSync(
+    'supabase/migrations/20261207221500_wallet_rename_legacy_negative_opening.sql', 'utf8');
+  assert.match(mig, /drop constraint if exists wallets_opening_balance_nonnegative/);
+  assert.match(mig, /before insert or update of opening_balance on public\.wallets/);
+  assert.match(mig, /new\.opening_balance is distinct from old\.opening_balance/);
+  assert.match(mig, /errcode = '23514'/);
+  assert.match(mig, /constraint = 'wallets_opening_balance_nonnegative'/);
+  // Klien memetakan penolakan itu ke pesan ramah, bukan pesan mentah DB.
+  const portfolioJs = fs.readFileSync('web/supabase-portfolio.js', 'utf8');
+  assert.match(portfolioJs, /Saldo awal dompet tidak boleh negatif\. Gunakan Sesuaikan Saldo/);
+});
+
 test('string validasi saldo awal negatif ada di kamus i18n id + en', () => {
   const occurrences = i18nHtml.split("'wallet.balance_opening_negative'").length - 1;
   assert.equal(occurrences, 2, 'kunci harus ada untuk id dan en');

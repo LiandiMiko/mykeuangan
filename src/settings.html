@@ -80,12 +80,26 @@
         </span>
         <span class="flex flex-wrap gap-1 items-center" role="group" aria-label="Pilih tema warna">
           <button type="button" data-theme-btn="" data-action="setTheme" data-args='[""]' aria-pressed="false" aria-label="Tema warna Forest (Default)" title="Forest (Default)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#176B4D"></span></button>
-          <button type="button" data-theme-btn="theme-indigo" data-action="setTheme" data-args='["theme-indigo"]' aria-pressed="false" aria-label="Tema warna Indigo" title="Indigo" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#4f46e5"></span></button>
           <button type="button" data-theme-btn="theme-pink" data-action="setTheme" data-args='["theme-pink"]' aria-pressed="false" aria-label="Tema warna Pink" title="Pink" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-pink-600 block"></span></button>
           <button type="button" data-theme-btn="theme-blue" data-action="setTheme" data-args='["theme-blue"]' aria-pressed="false" aria-label="Tema warna Biru" title="Biru" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-blue-600 block"></span></button>
           <button type="button" data-theme-btn="theme-pixel" data-action="setTheme" data-args='["theme-pixel"]' aria-pressed="false" aria-label="Tema warna Pixel (Game Boy)" title="Pixel (Game Boy)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 block"></span></button>
-          <button type="button" data-theme-btn="theme-mission" data-action="setTheme" data-args='["theme-mission"]' aria-pressed="false" aria-label="Tema warna Mission Control" title="Mission Control" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#0b1220;border:2px solid #22d3ee"></span></button>
           <button type="button" data-theme-btn="theme-ramp" data-action="setTheme" data-args='["theme-ramp"]' aria-pressed="false" aria-label="Tema warna Ramp (Putih + Lime)" title="Ramp (Putih + Lime)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 block"></span></button>
+        </span>
+      </div>
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800">
+        <span class="flex items-center gap-3 min-w-0 mb-2.5">
+          <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-music-notes text-lg" aria-hidden="true"></i></span>
+          <span class="min-w-0">
+            <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.pixel_bgm">Backsound Tema Pixel</span>
+            <span class="block text-xs text-slate-500 dark:text-slate-400" data-i18n="settings.pixel_bgm_sub">Musik pixel sederhana, hanya bunyi saat tema Pixel aktif</span>
+          </span>
+        </span>
+        <span class="flex items-center gap-3">
+          <button type="button" id="pixelBgmMuteBtn" data-action="togglePixelBgmMute" aria-pressed="false" class="min-h-11 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0">
+            <i id="pixelBgmMuteIcon" class="ph ph-speaker-high text-lg" aria-hidden="true"></i>
+            <span id="pixelBgmMuteLabel" data-i18n="settings.pixel_bgm_on">Bunyi</span>
+          </button>
+          <input type="range" id="pixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="Volume backsound Pixel" data-i18n-aria-label="settings.pixel_bgm_volume" class="flex-1 min-h-11 accent-emerald-600">
         </span>
       </div>
     </div>

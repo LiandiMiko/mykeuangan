@@ -9,6 +9,11 @@
   const creditWalletKinds = new Set(['credit_card', 'paylater']);
 
   function failWalletWrite(error) {
+    // Penjaga saldo awal di server (trigger pengganti check constraint
+    // lama): tampilkan pesan ramah, bukan pesan mentah Postgres.
+    if (error && (error.code === '23514' || /wallets_opening_balance_nonnegative/i.test(String(error.message || '')))) {
+      throw new Error('Saldo awal dompet tidak boleh negatif. Gunakan Sesuaikan Saldo untuk mencatat selisihnya sebagai transaksi penyesuaian.');
+    }
     if (error && /\b(?:credit_limit|billing_day|due_day|wallets_kind_check)\b/i.test(String(error.message || ''))) {
       throw new Error('Perubahan dompet tidak disimpan. Kartu Kredit/PayLater memerlukan migrasi SQL Step 49 di Supabase.');
     }

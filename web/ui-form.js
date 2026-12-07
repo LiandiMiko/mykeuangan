@@ -458,9 +458,14 @@
         html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${formatRupiah(p.nominal)}</b> berhasil dicatat.`,
         timer: 1500,
         showConfirmButton: false,
-        customClass: { popup: getSwalClass() }
+        timerProgressBar: true,
+        customClass: { popup: getSwalClass() + ' mk-swal-success' }
       });
       switchView('dashboard');
+      setTimeout(() => {
+        const first = document.querySelector('#dashRecentList > *');
+        if (first && root.mkMotion) root.mkMotion.highlight(first);
+      }, 350);
     } catch (err) {
       console.error('[submitTransaction] error:', err);
       Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: toUserErrorMessage(err), customClass: { popup: getSwalClass() } });
@@ -755,6 +760,15 @@
       customClass: { popup: getSwalClass() }
     }).then(async (r) => {
       if (!r.isConfirmed) return;
+      // Animasi keluar baris yang dihapus (visual saja; data tetap
+      // ditentukan server + refreshFromServer di bawah).
+      try {
+        const btn = Array.prototype.find.call(
+          document.querySelectorAll('button[data-args]'),
+          (b) => (b.getAttribute('data-args') || '').includes(String(id)));
+        const row = btn && btn.closest('article, li, .mk-tx-item, div');
+        if (row && root.mkMotion) root.mkMotion.exitItem(row);
+      } catch (_) { /* abaikan */ }
       try {
         const res = await callServer('api_deleteTransaction', id, targetTx ? targetTx.version : undefined);
         await refreshFromServer(res);

@@ -76,6 +76,9 @@ const EXPECTED_MIGRATIONS = [
   '20261205160200_recurring_frequency_posting.sql',
   '20261205160300_atomic_split_transactions.sql',
   '20261205160400_workspace_ledger_lifecycle.sql',
+  // 7 Des malam: check constraint saldo awal diganti trigger supaya
+  // rename dompet legacy bersaldo awal negatif tidak ditolak.
+  '20261207221500_wallet_rename_legacy_negative_opening.sql',
 ];
 
 const TABLES_26 = [
@@ -144,7 +147,7 @@ test('2. pohon migrasi README.md mencantumkan semua file (tidak ada yang hilang)
   }
 });
 
-test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3–53)', () => {
+test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3–54)', () => {
   for (const f of EXPECTED_MIGRATIONS) {
     assert.ok(
       README.includes(`-- Jalankan isi file: supabase/migrations/${f}`),
@@ -166,6 +169,7 @@ test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3–53)
   assert.ok(README.includes('#### Step 42'), 'Step 42 (financial idempotency) hilang');
   assert.ok(README.includes('#### Step 43'), 'Step 43 (financial precision) hilang');
   assert.ok(README.includes('#### Step 44'), 'Step 44 (restore integrity) hilang');
+  assert.ok(README.includes('#### Step 54'), 'Step 54 (rename dompet legacy) hilang');
 });
 
 /* ============================================================
