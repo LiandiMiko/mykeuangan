@@ -83,6 +83,18 @@
   };
   // Jeda minimum antar bunyi sejenis: klik cepat beruntun tidak
   // menumpuk jadi berisik; koin/hapus/gagal tidak berulang rapat.
+  // Tema Materia (v3.22.0): blip menu RPG sintesis orisinal —
+  // sine lembut naik (pilih), dua nada konfirmasi, turun (batal).
+  // BUKAN SFX FFVII/materia-ui (aset Square Enix tidak dipakai).
+  var MATERIA_SFX_NOTES = {
+    click: { type: 'sine', notes: [[1047, 0, 0.06]] },
+    coin: { type: 'sine', notes: [[784, 0, 0.08], [1047, 0.08, 0.08], [1319, 0.16, 0.16]] },
+    delete: { type: 'sine', notes: [[659, 0, 0.08], [494, 0.08, 0.12]] },
+    error: { type: 'triangle', notes: [[262, 0, 0.1], [233, 0.1, 0.14]] }
+  };
+  function sfxNotesForTheme(theme) {
+    return theme === 'theme-materia' ? MATERIA_SFX_NOTES : SFX_NOTES;
+  }
   var SFX_THROTTLE_MS = { click: 90, coin: 400, delete: 400, error: 400 };
   // Getar hanya untuk konfirmasi penting (bukan klik): pola web
   // fallback dalam md; native memakai Capacitor Haptics.
@@ -102,7 +114,7 @@
   }
   function shouldPlaySfx(state) {
     return Boolean(state)
-      && state.theme === 'theme-pixel'
+      && (state.theme === 'theme-pixel' || state.theme === 'theme-materia')
       && !state.muted
       && state.sfxEnabled !== false
       && state.interacted === true
@@ -115,7 +127,7 @@
     // Getar bukan bunyi: tidak ikut tombol Bisu/volume, tetapi ikut
     // sakelar efek, tema Pixel, layar kunci, dan reduced-motion.
     return Boolean(state)
-      && state.theme === 'theme-pixel'
+      && (state.theme === 'theme-pixel' || state.theme === 'theme-materia')
       && state.sfxEnabled !== false
       && state.visible !== false
       && !state.locked
@@ -129,6 +141,8 @@
     SFX_KEY: SFX_KEY,
     DEFAULT_VOLUME: DEFAULT_VOLUME,
     SFX_NOTES: SFX_NOTES,
+    MATERIA_SFX_NOTES: MATERIA_SFX_NOTES,
+    sfxNotesForTheme: sfxNotesForTheme,
     SFX_THROTTLE_MS: SFX_THROTTLE_MS,
     HAPTIC_PATTERNS: HAPTIC_PATTERNS,
     CLICK_ACTIONS: CLICK_ACTIONS,
@@ -166,7 +180,9 @@
     try {
       var cls = root.document && root.document.documentElement && root.document.documentElement.classList;
       if (cls && typeof cls.contains === 'function') {
-        return cls.contains('theme-pixel') ? 'theme-pixel' : (storageGet('theme') || '');
+        if (cls.contains('theme-pixel')) return 'theme-pixel';
+      if (cls.contains('theme-materia')) return 'theme-materia';
+      return storageGet('theme') || '';
       }
     } catch (_) { /* abaikan */ }
     return storageGet('theme') || '';
@@ -340,7 +356,7 @@
   }
 
   function playSfx(kind) {
-    var spec = SFX_NOTES[kind];
+    var spec = sfxNotesForTheme(sfxState().theme)[kind];
     if (!spec || !shouldPlaySfx(sfxState())) return false;
     var nowMs = Date.now();
     var throttle = SFX_THROTTLE_MS[kind] || 250;

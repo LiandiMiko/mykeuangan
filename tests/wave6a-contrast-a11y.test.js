@@ -118,7 +118,7 @@ test('U5: ketujuh tombol tema tidak lagi memakai focus:outline-none', () => {
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
   // Forest ke-1 (default), Pink ke-2, Blue ke-3, Pixel ke-4, Ramp ke-5
   // (lihat tests/tema-pixel.test.js dan tests/tema-ramp.test.js).
-  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema (Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 6, `harus ada 6 tombol tema (Materia ditambah v3.22.0; Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
   themeBtns.forEach((btn) => assert.doesNotMatch(btn, /focus:outline-none/));
   assert.doesNotMatch(indexHtml, /data-theme-btn[^>]*focus:outline-none/);
 });

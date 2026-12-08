@@ -87,7 +87,7 @@ test('wave v3.19 app update checker compares semver, evaluates force/soft update
   assert.equal(soft.notes.length, 2);
 
   const forced = sandbox.evaluateRemoteVersion('3.19.0', {
-    version: '3.21.2',
+    version: '3.22.0',
     minSupportedVersion: '3.20.0',
     androidUrl: 'javascript:alert(1)'
   });

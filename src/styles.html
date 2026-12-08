@@ -185,10 +185,10 @@
 
   /* Sprint 1 UX: Plus Jakarta Sans untuk judul (bukan badan teks) —
     kecuali tema Pixel/Mission yang punya font judul sendiri. */
-  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) h1,
-  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) h2,
-  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) h3,
-  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp) .mk-heading {
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp):not(.theme-materia) h1,
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp):not(.theme-materia) h2,
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp):not(.theme-materia) h3,
+  html:not(.theme-pixel):not(.theme-mission):not(.theme-ramp):not(.theme-materia) .mk-heading {
     font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
   }
 
@@ -5989,5 +5989,159 @@
   @media (prefers-reduced-motion: reduce) {
     .mk-cycle-fill::after, .mk-empty-icon, .mk-fill-bar,
     .swal2-popup, .swal2-toast, .mk-just-saved { animation: none !important; }
+  }
+  /* ================= TEMA MATERIA (menu RPG biru, v3.22.0) =================
+     Terinspirasi materia-ui (bruceblay/materia-ui, kode MIT) atas
+     permintaan Liandi 8 Des 2026. AUDIT LISENSI: kode library MIT,
+     TAPI font Reactor7 di dalamnya CC BY-NC-SA (non-komersial),
+     sprite orb/tangan + SFX bundel + bgm adalah aset rasa FFVII
+     (merek Square Enix) — semuanya TIDAK dipakai. Library-nya
+     React 19 sedangkan MyKeuGuech vanilla JS, jadi tema ini CSS
+     orisinal sendiri yang meniru BAHASA VISUAL menu RPG 1997:
+     window gradasi biru + bevel berlapis, kursor segitiga, bar
+     HP/MP, label Gil dekoratif. SFX sintesis orisinal di
+     web/ui-pixel-bgm.js. Bukan afiliasi Square Enix/materia-ui.
+     Audit skill: frontend-design (satu elemen berani = window
+     bevel, sisanya disiplin; angka keuangan tetap paling jelas),
+     UI/UX Pro Max (kontras AA, target 44px, fokus terlihat),
+     motion-design (kursor bergeser transform saja, reduced-motion
+     diam), copywriting (label Gil hanya dekorasi, format Rp utuh).
+     Palet: window #0000b0→#000040, bevel #d8e4ff/#4040a0, teks
+     #ffffff (di #0000b0 = 11,9:1), muted #b8c8ff (di #000080 =
+     8,6:1), aksen cyan #38c8e8, mako #5ce46c, emas #f8d838. */
+  .theme-materia {
+    --color-brand: #38c8e8;
+    --color-brand-hover: #5cd4f0;
+    --color-brand-accent: #5ce46c;
+    --color-brand-light: rgba(56, 200, 232, 0.16);
+    --color-brand-ink: #8fe3f7;
+    --color-brand-rgb: 56 200 232;
+    --mk-surface-canvas: #000028;
+    --mk-surface-card: #0000a0;
+    --mk-surface-elevated: #0000c0;
+    --mk-outline-subtle: rgba(216, 228, 255, 0.35);
+    --mk-card-shadow: inset 0 0 0 2px #d8e4ff, inset 0 0 0 4px #4040a0, 0 4px 0 rgba(0, 0, 16, 0.55);
+    --mk-text: #ffffff;
+    --mk-text-secondary: #d8e4ff;
+    --mk-text-muted: #b8c8ff;
+    --mk-border: rgba(216, 228, 255, 0.35);
+    --mk-success: #5ce46c;
+    --mk-success-soft: rgba(92, 228, 108, 0.16);
+    --mk-warning: #f8d838;
+    --mk-warning-soft: rgba(248, 216, 56, 0.16);
+    --mk-danger: #ff9a9a;
+    --mk-danger-soft: rgba(255, 106, 106, 0.18);
+    --mk-radius-sm: 4px; --mk-radius-md: 6px; --mk-radius-lg: 8px;
+    --mk-page-radius: 8px; --mk-panel-radius: 8px; --mk-control-radius: 4px;
+    --mk-page-edge: 2px;
+    --mt-window: linear-gradient(160deg, #0000c8 0%, #0000a0 45%, #000050 100%);
+    --mt-bevel: inset 0 0 0 2px #d8e4ff, inset 0 0 0 4px #4040a0;
+  }
+  .dark.theme-materia, .dark .theme-materia {
+    --mk-surface-canvas: #000018;
+    --mk-surface-card: #000080;
+    --mk-surface-elevated: #0000a0;
+    --mt-window: linear-gradient(160deg, #0000a8 0%, #000078 45%, #000038 100%);
+  }
+  /* Swatch: kotak window biru bevel + orb mako. */
+  [data-theme-btn="theme-materia"] .theme-swatch {
+    border-radius: 4px; border: 2px solid #d8e4ff;
+    background: radial-gradient(circle at 50% 50%, #5ce46c 0 22%, transparent 24%),
+      linear-gradient(160deg, #0000c8, #000050);
+    box-shadow: inset 0 0 0 2px #4040a0;
+  }
+  /* Kanvas + tipografi: teks putih berbayang khas menu PS1,
+     judul condensed sistem (tanpa font unduhan baru). */
+  html.theme-materia body {
+    background: radial-gradient(120% 90% at 50% 0%, #000060 0%, #000028 55%, #000010 100%) fixed;
+    color: #ffffff;
+  }
+  .theme-materia h1, .theme-materia h2, .theme-materia h3, .theme-materia .mk-heading {
+    font-family: 'Arial Narrow', 'Helvetica Neue Condensed', ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0.02em; color: #ffffff; text-shadow: 2px 2px 0 rgba(0,0,0,0.65);
+  }
+  .theme-materia #mainContent, .theme-materia #sidebar, .theme-materia #mobileBottomNav {
+    text-shadow: 1px 1px 0 rgba(0,0,0,0.55);
+  }
+  /* Window klasik: SEMUA kartu jadi panel bevel. */
+  html.theme-materia .mk-card-surface,
+  html.theme-materia #sidebar,
+  html.theme-materia #mobileBottomNav,
+  html.theme-materia .swal2-popup {
+    background: var(--mt-window) !important;
+    border: 2px solid #d8e4ff !important;
+    border-radius: 8px !important;
+    box-shadow: var(--mt-bevel), 0 4px 0 rgba(0,0,16,0.55) !important;
+    color: #ffffff;
+  }
+  html.theme-materia #sidebar { border-radius: 0 8px 8px 0 !important; }
+  html.theme-materia #mobileBottomNav { border-radius: 8px 8px 0 0 !important; }
+  /* Hero dashboard = window status party; label Gil dekoratif
+     sesudah saldo aktif — angka & format Rp tidak berubah. */
+  html.theme-materia #view-dashboard > div.brand-gradient {
+    background: var(--mt-window) !important;
+    border: 2px solid #d8e4ff; border-radius: 8px;
+    box-shadow: var(--mt-bevel), 0 4px 0 rgba(0,0,16,0.55);
+  }
+  .theme-materia #dash-saldo-aktif::after {
+    content: " Gil"; color: #f8d838; font-size: 0.72em; font-weight: 800;
+  }
+  /* Teks slate tailwind dipetakan ke putih/muted window. */
+  html.theme-materia :is(.text-slate-900,.text-slate-800,.text-slate-700,.dark\:text-white) { color: #ffffff !important; }
+  html.theme-materia :is(.text-slate-600,.text-slate-500) { color: #b8c8ff !important; }
+  html.theme-materia .text-slate-400 {
+    color: #b8c8ff !important; }
+  html.theme-materia :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-emerald-50,.bg-rose-50,.bg-amber-50,.bg-blue-50,.bg-indigo-50,.bg-pink-50) { background-color: rgba(0,0,64,0.55) !important; }
+  html.theme-materia :is(.bg-slate-50\/70,.bg-slate-200\/80,.bg-blue-100,.bg-rose-100,.bg-emerald-100,.bg-amber-100) { background-color: rgba(0,0,64,0.55) !important; }
+  html.theme-materia :is(.border-slate-100,.border-slate-200,.border-slate-300) { border-color: rgba(216,228,255,0.35) !important; }
+  /* Menu + kursor segitiga orisinal (CSS border, bukan sprite):
+     muncul di item aktif/hover/fokus sidebar & bottom nav. */
+  .theme-materia .nav-btn, .theme-materia #mobileBottomNav button { position: relative; color: #d8e4ff; }
+  .theme-materia .nav-btn::before, .theme-materia #mobileBottomNav button::before {
+    content: ""; position: absolute; left: 2px; top: 50%;
+    border: 6px solid transparent; border-left: 9px solid #ffffff;
+    transform: translate(-4px,-50%); opacity: 0;
+    transition: opacity 120ms ease, transform 120ms ease;
+    filter: drop-shadow(1px 1px 0 rgba(0,0,0,0.7));
+  }
+  .theme-materia .nav-btn:hover::before, .theme-materia .nav-btn:focus-visible::before,
+  .theme-materia .active-nav::before,
+  .theme-materia #mobileBottomNav button:hover::before,
+  .theme-materia #mobileBottomNav .mobile-nav-active::before {
+    opacity: 1; transform: translate(0,-50%);
+  }
+  .theme-materia .active-nav, .theme-materia #mobileBottomNav .mobile-nav-active {
+    color: #ffffff !important; background: rgba(56,200,232,0.18) !important;
+  }
+  /* Bar HP/MP: track gelap berbingkai, isi gradasi mako→cyan. */
+  .theme-materia [role="progressbar"] {
+    background: #000028 !important; border: 2px solid #d8e4ff;
+    border-radius: 3px; box-shadow: inset 0 0 0 1px #4040a0; overflow: hidden;
+  }
+  .theme-materia [role="progressbar"] > span, .theme-materia .mk-fill-bar {
+    background: linear-gradient(90deg, #2ea84a, #5ce46c 55%, #a8ffb0) !important;
+  }
+  .theme-materia .mk-cycle-track { background: #000028; border: 2px solid #d8e4ff; border-radius: 3px; }
+  .theme-materia .mk-cycle-fill { background: linear-gradient(90deg, #1898c8, #38c8e8, #a8ecff) !important; }
+  /* Tombol & input ala menu: bevel, sudut kecil, target 44px. */
+  html.theme-materia button[class~="bg-brand"], html.theme-materia a[class~="bg-brand"],
+  html.theme-materia button[class~="brand-gradient"] {
+    background: linear-gradient(180deg, #0030a0, #000060) !important;
+    color: #ffffff !important; border: 2px solid #d8e4ff; border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #4040a0; min-height: 44px;
+  }
+  html.theme-materia :is(input, select, textarea) {
+    background: #000040 !important; color: #ffffff !important;
+    border: 2px solid #d8e4ff !important; border-radius: 6px;
+  }
+  html.theme-materia :is(input, textarea)::placeholder { color: #b8c8ff; }
+  .theme-materia :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
+    outline: 3px solid #f8d838; outline-offset: 2px;
+  }
+  .theme-materia .text-brand { color: #8fe3f7 !important; }
+  html.theme-materia [class~="bg-brand"] { color: #000040; }
+  html.theme-materia button[class~="bg-brand"], html.theme-materia a[class~="bg-brand"] { color: #ffffff !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .theme-materia .nav-btn::before, .theme-materia #mobileBottomNav button::before { transition: none; }
   }
 </style>

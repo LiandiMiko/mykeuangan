@@ -102,7 +102,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp'];
+  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp', 'theme-materia'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -143,9 +143,9 @@ test('tema-ramp (1): tombol Ramp ada di palet Index + Pengaturan, ke-5 sesudah P
   for (const [label, html] of [['Index', indexHtml], ['Pengaturan', settingsHtml]]) {
     const themeBtns = html.match(/<button[^>]*data-theme-btn[^>]*>/g);
     assert.ok(themeBtns, `tombol tema tidak ditemukan di ${label}`);
-    assert.equal(themeBtns.length, 5, `${label} harus punya 5 tombol tema (Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
+    assert.equal(themeBtns.length, 6, `${label} harus punya 6 tombol tema (Materia ditambah v3.22.0; Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
     const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-    assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
+    assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp', 'theme-materia']);
     const rampBtn = themeBtns[4];
     assert.match(rampBtn, /data-action="setTheme"/);
     assert.match(rampBtn, /data-args='\["theme-ramp"\]'/);
@@ -171,8 +171,8 @@ test('tema-ramp (2+3): setTheme() mengaktifkan Ramp, persist, lalu pindah tema m
   // tema Ramp menempel saat pindah ke tema lain; dan Ramp wajib ada di
   // DEFAULT_THEMES (selalu tersedia, seperti Pink — bukan opsional
   // katalog admin).
-  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp'\)/);
-  assert.match(uiShellJs, /const DEFAULT_THEMES = \['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'\];/);
+  assert.match(uiShellJs, /rootCls\.remove\('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp', 'theme-materia'\)/);
+  assert.match(uiShellJs, /const DEFAULT_THEMES = \['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp', 'theme-materia'\];/);
   const { sandbox, classSet, store, buttons } = makeThemeSandbox();
   const byName = (name) => buttons.find((b) => b.getAttribute('data-theme-btn') === name);
 
@@ -197,7 +197,7 @@ test('tema-ramp (2+3): setTheme() mengaktifkan Ramp, persist, lalu pindah tema m
 
   // Kembali ke Default (string kosong = Forest): tidak ada class tema.
   sandbox.setTheme('');
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp', 'theme-materia']) {
     assert.equal(classSet.has(name), false, `class ${name} harus hilang di tema Default`);
   }
   assert.equal(store.get('theme'), '');
@@ -255,7 +255,7 @@ test('tema-ramp (4): snapshot token terang + gelap, Inter 400, tanpa script/CDN 
   assert.match(rampBlock, /\.theme-ramp h1,[\s\S]*?font-family: 'Inter'/);
   assert.match(rampBlock, /font-weight: 400;/);
   // Judul dikecualikan dari Plus Jakarta Sans (aturan judul umum).
-  assert.match(stylesHtml, /html:not\(\.theme-pixel\):not\(\.theme-mission\):not\(\.theme-ramp\) h1,/);
+  assert.match(stylesHtml, /html:not\(\.theme-pixel\):not\(\.theme-mission\):not\(\.theme-ramp\):not\(\.theme-materia\) h1,/);
   // Ramp tidak menambah tag <script> ke styles.html (tetap 4 lama).
   assert.equal((stylesHtml.match(/<script/g) || []).length, 5, 'styles.html harus 5 tag <script> (4 lama + GSAP audit+rombak 7 Des 2026) — Ramp tidak boleh menambah script');
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);

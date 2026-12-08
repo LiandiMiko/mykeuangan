@@ -4,19 +4,20 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 // Gelombang 9 — widget Android dirombak + pilihan tema.
-// Guard: tepat 5 tema resmi, snapshot v1 aditif membawa tema +
+// Guard: tepat 6 tema resmi (Materia v3.22.0), snapshot v1 aditif membawa tema +
 // pengeluaran hari ini, masked menutup semua nominal (termasuk
 // kunci biometrik-saja G7), kontras AA tiap tema, tanpa Supabase/
 // jaringan di jalur widget, copy ID+EN, Pengaturan memilih tema.
 
-const THEMES = ['forest', 'pink', 'blue', 'pixel', 'ramp'];
+const THEMES = ['forest', 'pink', 'blue', 'pixel', 'ramp', 'materia']; // Materia ditambah v3.22.0
 // Palet yang sama dengan MkWidgetProvider.paletteFor + drawable.
 const PALETTE = {
   forest: { bg: '#F2F7F3', brand: '#176B4D', ink: '#17241E', muted: '#5F7166', chip: '#176B4D', chipText: '#ffffff', aman: '#047857' },
   pink: { bg: '#FFF5F9', brand: '#BE185D', ink: '#422338', muted: '#765066', chip: '#BE185D', chipText: '#ffffff', aman: '#047857' },
   blue: { bg: '#F2F8FE', brand: '#1D4ED8', ink: '#172F4B', muted: '#465F7A', chip: '#2563EB', chipText: '#ffffff', aman: '#047857' },
   pixel: { bg: '#E7EDCF', brand: '#306230', ink: '#0F380F', muted: '#425629', chip: '#306230', chipText: '#ffffff', aman: '#306230' },
-  ramp: { bg: '#FFFFFF', brand: '#0C0A08', ink: '#0C0A08', muted: '#6D6C6B', chip: '#E4F222', chipText: '#0C0A08', aman: '#047857' }
+  ramp: { bg: '#FFFFFF', brand: '#0C0A08', ink: '#0C0A08', muted: '#6D6C6B', chip: '#E4F222', chipText: '#0C0A08', aman: '#047857' },
+  materia: { bg: '#0000A0', brand: '#8FE3F7', ink: '#FFFFFF', muted: '#B8C8FF', chip: '#38C8E8', chipText: '#000040', aman: '#5CE46C', hati: '#F8D838', defisit: '#FF9A9A' }
 };
 
 function lum(hex) {
@@ -72,7 +73,7 @@ const baseStubs = (extra) => ({
   ...extra
 });
 
-test('G9 tema: tepat 5 tema resmi, normalisasi menolak Indigo/Mission/aneh', () => {
+test('G9 tema: tepat 6 tema resmi (Materia v3.22.0), normalisasi menolak Indigo/Mission/aneh', () => {
   const ws = loadWidgetModule({}).__mkWidgetSnapshot;
   assert.deepEqual([...ws.WIDGET_THEMES], THEMES);
   for (const t of THEMES) assert.equal(ws.normalizeWidgetTheme(t), t);
@@ -142,7 +143,7 @@ test('G9 privasi: kunci biometrik-saja (tanpa hash PIN) tetap termask saat terku
   assert.equal(data.saldo, 45200000);
 });
 
-test('G9 native: provider menerapkan 5 tema, masked menutup hari ini, snapshot lama aman', () => {
+test('G9 native: provider menerapkan 6 tema, masked menutup hari ini, snapshot lama aman', () => {
   const java = fs.readFileSync('scripts/android-widget/java/MkWidgetProvider.java', 'utf8');
   for (const t of THEMES) {
     assert.match(java, new RegExp(`mk_widget_bg_${t}`), `latar ${t}`);
@@ -167,7 +168,7 @@ test('G9 kontras: semua teks tiap tema lolos WCAG AA 4,5:1', () => {
     for (const [role, fg, bg] of [
       ['brand', p.brand, p.bg], ['ink', p.ink, p.bg], ['muted', p.muted, p.bg],
       ['chip', p.chipText, p.chip], ['runway-aman', p.aman, p.bg],
-      ['runway-hati', '#92400E', p.bg], ['runway-defisit', '#BE123C', p.bg]
+      ['runway-hati', p.hati || '#92400E', p.bg], ['runway-defisit', p.defisit || '#BE123C', p.bg]
     ]) {
       assert.ok(contrast(fg, bg) >= 4.5, `${t}/${role} ${fg} di ${bg} = ${contrast(fg, bg).toFixed(2)}:1 harus >= 4,5:1`);
     }
@@ -203,7 +204,7 @@ test('G9 layout: hierarki jelas, teks tidak terpotong, dua ukuran masuk akal', (
   assert.doesNotMatch(l22, /mk_widget_record/, '2x2 tanpa chip (ruang sempit)');
 });
 
-test('G9 Pengaturan: pemilih 5 tema persisten + push snapshot; copy ID+EN ada', () => {
+test('G9 Pengaturan: pemilih 6 tema persisten + push snapshot; copy ID+EN ada', () => {
   const account = fs.readFileSync('web/ui-feat-account.js', 'utf8');
   assert.match(account, /name="acc-widget-theme"/, 'radio tema widget di Pengaturan');
   for (const t of THEMES) assert.match(account, new RegExp(`'${t}'`), `opsi ${t}`);
@@ -216,7 +217,7 @@ test('G9 Pengaturan: pemilih 5 tema persisten + push snapshot; copy ID+EN ada', 
   assert.match(i18n, /Tema widget/);
 });
 
-test('G9 patch: drawable 5 tema ikut disalin ke android/', () => {
+test('G9 patch: drawable 6 tema ikut disalin ke android/', () => {
   const patch = fs.readFileSync('scripts/patch-android-project.mjs', 'utf8');
   assert.match(patch, /mk_widget_bg_\$\{theme\}/);
   assert.match(patch, /mk_widget_chip_\$\{theme\}/);

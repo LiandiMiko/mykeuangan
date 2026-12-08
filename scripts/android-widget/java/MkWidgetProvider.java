@@ -118,24 +118,27 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    // G9: palet per tema resmi (Forest/Pink/Blue/Pixel/Ramp — tepat 5;
+    // G9: palet per tema resmi (Forest/Pink/Blue/Pixel/Ramp/Materia — 6 sejak v3.22.0;
     // Indigo/Mission sengaja dihapus, jangan hidupkan). Warna teks
     // dipilih lolos WCAG AA >= 4,5:1 di atas latar temanya (diuji
     // statis di tests/widget-g9.test.js). Indeks: brand, ink, muted,
-    // chipText, runwayAman.
+    // chipText, runwayAman, runwayHati, runwayDefisit.
     private static String[] paletteFor(String theme) {
         switch (theme) {
             case "pink":
-                return new String[]{"#BE185D", "#422338", "#765066", "#ffffff", "#047857"};
+                return new String[]{"#BE185D", "#422338", "#765066", "#ffffff", "#047857", "#92400E", "#BE123C"};
             case "blue":
-                return new String[]{"#1D4ED8", "#172F4B", "#465F7A", "#ffffff", "#047857"};
+                return new String[]{"#1D4ED8", "#172F4B", "#465F7A", "#ffffff", "#047857", "#92400E", "#BE123C"};
             case "pixel":
-                return new String[]{"#306230", "#0F380F", "#425629", "#ffffff", "#306230"};
+                return new String[]{"#306230", "#0F380F", "#425629", "#ffffff", "#306230", "#92400E", "#BE123C"};
             case "ramp":
-                return new String[]{"#0C0A08", "#0C0A08", "#6D6C6B", "#0C0A08", "#047857"};
+                return new String[]{"#0C0A08", "#0C0A08", "#6D6C6B", "#0C0A08", "#047857", "#92400E", "#BE123C"};
+            case "materia":
+                // Window biru: teks putih/muted terang, chip cyan berteks navy.
+                return new String[]{"#8FE3F7", "#FFFFFF", "#B8C8FF", "#000040", "#5CE46C", "#F8D838", "#FF9A9A"};
             case "forest":
             default:
-                return new String[]{"#176B4D", "#17241E", "#5F7166", "#ffffff", "#047857"};
+                return new String[]{"#176B4D", "#17241E", "#5F7166", "#ffffff", "#047857", "#92400E", "#BE123C"};
         }
     }
 
@@ -145,6 +148,7 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
             case "blue": return R.drawable.mk_widget_bg_blue;
             case "pixel": return R.drawable.mk_widget_bg_pixel;
             case "ramp": return R.drawable.mk_widget_bg_ramp;
+            case "materia": return R.drawable.mk_widget_bg_materia;
             case "forest":
             default: return R.drawable.mk_widget_bg_forest;
         }
@@ -156,6 +160,7 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
             case "blue": return R.drawable.mk_widget_chip_blue;
             case "pixel": return R.drawable.mk_widget_chip_pixel;
             case "ramp": return R.drawable.mk_widget_chip_ramp;
+            case "materia": return R.drawable.mk_widget_chip_materia;
             case "forest":
             default: return R.drawable.mk_widget_chip_forest;
         }
@@ -164,7 +169,7 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
     /** Tema tak dikenal/absen (snapshot lama) -> forest. */
     static String normalizeTheme(String raw) {
         String t = raw == null ? "" : raw.toLowerCase(Locale.US);
-        if ("pink".equals(t) || "blue".equals(t) || "pixel".equals(t) || "ramp".equals(t)) {
+        if ("pink".equals(t) || "blue".equals(t) || "pixel".equals(t) || "ramp".equals(t) || "materia".equals(t)) {
             return t;
         }
         return "forest";
@@ -213,10 +218,10 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
                 String label = "Aman";
                 if ("caution".equals(status)) {
                     label = "Hati-hati";
-                    runwayColor = Color.parseColor("#92400E");
+                    runwayColor = Color.parseColor(pal[5]);
                 } else if ("deficit".equals(status)) {
                     label = "Defisit";
-                    runwayColor = Color.parseColor("#BE123C");
+                    runwayColor = Color.parseColor(pal[6]);
                 }
                 String safeDailyText = (masked || rw.isNull("safeDaily"))
                         ? "\u2022\u2022\u2022\u2022"

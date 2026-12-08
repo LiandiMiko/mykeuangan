@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema widget Materia (v3.22.0): window biru gradasi + bevel terang,
+     CSS/drawable orisinal terinspirasi menu RPG 1997 (tanpa aset FFVII). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient android:startColor="#0000C8" android:centerColor="#0000A0"
+        android:endColor="#000050" android:angle="315" />
+    <stroke android:width="2dp" android:color="#D8E4FF" />
+    <corners android:radius="8dp" />
+</shape>

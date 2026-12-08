@@ -1,7 +1,7 @@
 /* tests/ux-dashboard-forest.test.js — Sprint 1 UX (v3.20.34):
    Dashboard Modern Fintech Premium, Forest jadi default baru.
    (1) token Forest di :root + Indigo pindah ke .theme-indigo (snapshot);
-   (2) kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema (terburuk
+   (2) kontras teks vs brand/hover >= 4,5:1 di SEMUA 10 tema (Materia v3.22.0) (terburuk
    Pink 4,60:1; Ramp memakai ink di atas lime, bukan putih); (3) migrasi preferensi tema lama ('' -> theme-indigo,
    sekali, tidak untuk pengguna baru); (4) 5 swatch urut, Forest pertama;
    (5) layout desktop: sidebar 240px + konten maks 1440px; (6) bottom nav
@@ -134,18 +134,18 @@ test('ux-forest (1): token Forest di :root + Indigo pindah ke .theme-indigo (sna
   assert.ok(contrast('#BE3A40', '#ffffff') >= 4.5, 'danger pengganti harus >= 4,5:1');
 });
 
-test('ux-forest (2): kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema', () => {
+test('ux-forest (2): kontras teks vs brand/hover >= 4,5:1 di SEMUA 10 tema (Materia v3.22.0)', () => {
   const themes = [[':root (Forest)', stylesHtml.match(/:root \{([\s\S]*?)\}/)[1]]];
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
+  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp', 'theme-materia']) {
     themes.push([name, lightThemeBlock(name)]);
   }
-  assert.equal(themes.length, 9, 'harus ada 9 tema (Forest + 8 lama)');
+  assert.equal(themes.length, 10, 'harus ada 10 tema (Forest + 8 lama + Materia)');
   for (const [name, block] of themes) {
     const vars = themeVars(block, name);
     // Ramp membalik polaritas: brand-nya lime #e4f222 (putih di atasnya
     // hanya 1,23:1) — teks di atas brand/hover adalah INK #0c0a08,
     // bukan putih (D-R4, tests/tema-ramp.test.js). Tema lain tetap putih.
-    const fg = name === 'theme-ramp' ? '#0c0a08' : '#ffffff';
+    const fg = name === 'theme-ramp' ? '#0c0a08' : name === 'theme-materia' ? '#000040' : '#ffffff'; // Materia: teks navy di atas cyan brand
     const brandC = contrast(fg, vars['--color-brand']);
     const hoverC = contrast(fg, vars['--color-brand-hover']);
     assert.ok(brandC >= 4.5, `${name}: ${fg} vs brand ${brandC.toFixed(2)}:1 < 4,5:1`);
@@ -175,12 +175,12 @@ test('ux-forest (3): tanpa fallback Indigo — tema lama dikoersi ke Forest', ()
   assert.match(uiShellJs, /setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
-test('ux-forest (4): 5 swatch tema urut — Forest pertama (Indigo+Mission sengaja dihapus Liandi)', () => {
+test('ux-forest (4): 6 swatch tema urut (Materia v3.22.0) — Forest pertama (Indigo+Mission sengaja dihapus Liandi)', () => {
   const themeBtns = indexHtml.match(/<button[^>]*data-theme-btn[^>]*>/g);
   assert.ok(themeBtns, 'tombol tema tidak ditemukan');
-  assert.equal(themeBtns.length, 5, `harus ada 5 tombol tema (Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 6, `harus ada 6 tombol tema (Materia ditambah v3.22.0; Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
   const order = themeBtns.map((b) => b.match(/data-theme-btn="([^"]*)"/)[1]);
-  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']);
+  assert.deepEqual(order, ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp', 'theme-materia']);
   // Forest: swatch inline #176B4D (bukan class Tailwind) — gayanya ada
   // di <span> dalam tombol, jadi periksa elemen tombol utuh.
   const forestBtn = indexHtml.match(/<button[^>]*data-theme-btn=""[^>]*>([\s\S]*?)<\/button>/);
@@ -228,7 +228,7 @@ test('ux-forest (7): Pengaturan adalah view sungguhan dengan baris yang diharapk
   }
   // 5 swatch juga di Pengaturan (bukan hanya sidebar).
   const swatches = settingsHtml.match(/data-theme-btn/g) || [];
-  assert.equal(swatches.length, 5, `Pengaturan harus punya 5 swatch tema, ketemu ${swatches.length}`);
+  assert.equal(swatches.length, 6, `Pengaturan harus punya 6 swatch tema (Materia v3.22.0), ketemu ${swatches.length}`);
 });
 
 test('ux-forest (8): B3 — flag wizard HANYA ditulis setelah langkah 3 selesai', () => {

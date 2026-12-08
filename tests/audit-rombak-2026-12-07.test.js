@@ -119,12 +119,12 @@ test('keamanan: verify_jwt terdeklarasi untuk ketujuh Edge Function', () => {
 
 test('tampilan: tema Indigo + Mission TIDAK bisa dipilih (sengaja dihapus Liandi)', () => {
   const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
-  assert.match(shell, /DEFAULT_THEMES = \['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'\]/);
+  assert.match(shell, /DEFAULT_THEMES = \['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp', 'theme-materia'\]/);
   for (const file of ['src/settings.html', 'src/Index.html']) {
     const html = fs.readFileSync(file, 'utf8');
     assert.doesNotMatch(html, /data-theme-btn="theme-indigo"/, `${file} tanpa tombol Indigo`);
     assert.doesNotMatch(html, /data-theme-btn="theme-mission"/, `${file} tanpa tombol Mission`);
-    assert.equal((html.match(/<button[^>]*data-theme-btn/g) || []).length, 5, `${file} tepat 5 swatch tema`);
+    assert.equal((html.match(/<button[^>]*data-theme-btn/g) || []).length, 6, `${file} tepat 6 swatch tema (Materia ditambah v3.22.0)`);
   }
 });
 

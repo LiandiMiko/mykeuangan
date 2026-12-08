@@ -40,16 +40,17 @@
   var RUNWAY_STATUS_OK = ['aman', 'caution', 'deficit'];
   var WIDGET_SHOW_BALANCE_KEY = 'mk_widget_show_balance';
   var MASKED_TEXT = '••••';
-  // G9: pilihan tema widget — tepat 5 tema resmi aplikasi.
+  // G9: pilihan tema widget — tema resmi aplikasi (6 sejak Materia v3.22.0).
   // Indigo/Mission sengaja dihapus Liandi, JANGAN dihidupkan lagi.
   var WIDGET_THEME_KEY = 'mk_widget_theme';
-  var WIDGET_THEMES = ['forest', 'pink', 'blue', 'pixel', 'ramp'];
+  var WIDGET_THEMES = ['forest', 'pink', 'blue', 'pixel', 'ramp', 'materia'];
   var WIDGET_THEME_META = {
     forest: { label: 'Forest', bg: '#F2F7F3', accent: '#176B4D', ink: '#17241E' },
     pink: { label: 'Pink', bg: '#FFF5F9', accent: '#BE185D', ink: '#422338' },
     blue: { label: 'Blue', bg: '#F2F8FE', accent: '#2563EB', ink: '#172F4B' },
     pixel: { label: 'Pixel', bg: '#E7EDCF', accent: '#306230', ink: '#0F380F' },
-    ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' }
+    ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' },
+    materia: { label: 'Materia', bg: '#0000B0', accent: '#38C8E8', ink: '#FFFFFF' }
   };
   function normalizeWidgetTheme(value) {
     var v = String(value || '').toLowerCase();

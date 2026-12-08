@@ -60,7 +60,7 @@ test('sidebar-mobile (4): halaman Pengaturan tetap lengkap — satu-satunya temp
   const langBtns = settingsHtml.match(/<button[^>]*data-lang-btn[^>]*>/g) || [];
   assert.equal(langBtns.length, 2, `Pengaturan harus punya 2 tombol bahasa, ketemu ${langBtns.length}`);
   const themeBtns = settingsHtml.match(/<button[^>]*data-theme-btn[^>]*>/g) || [];
-  assert.equal(themeBtns.length, 5, `Pengaturan harus punya 5 swatch tema (Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
+  assert.equal(themeBtns.length, 6, `Pengaturan harus punya 6 swatch tema (Materia ditambah v3.22.0; Indigo+Mission sengaja dihapus Liandi), ketemu ${themeBtns.length}`);
   for (const marker of ['settingPayrollDay', 'openTelegramPairingModal', 'installPwaApp', 'logout']) {
     assert.ok(settingsHtml.includes(marker), `settings.html harus berisi ${marker}`);
   }

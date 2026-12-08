@@ -113,7 +113,7 @@
   // keliru menghidupkannya lagi di v3.20.60). CSS lamanya boleh
   // tertinggal, tapi keduanya TIDAK boleh masuk daftar ini lagi —
   // preferensi tersimpan keduanya dikoersi ke Forest ('').
-  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'];
+  const DEFAULT_THEMES = ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp', 'theme-materia'];
   const OPTIONAL_THEMES = { 'theme-blue': 'Blue', 'theme-pixel': 'Pixel' };
   let availableThemes = new Set(DEFAULT_THEMES);
   let savingTheme = false;
@@ -176,7 +176,7 @@
       }
     } catch (_) { /* abaikan */ }
     const rootCls = document.documentElement.classList;
-    rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
+    rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp', 'theme-materia');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
     if (theme) rootCls.add(theme);
     localStorage.setItem('theme', theme);

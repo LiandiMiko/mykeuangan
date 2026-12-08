@@ -867,7 +867,7 @@
       pixel: { label: 'Pixel', bg: '#E7EDCF', accent: '#306230', ink: '#0F380F' },
       ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' }
     };
-    const widgetThemeOptions = ['forest', 'pink', 'blue', 'pixel', 'ramp'].map((key) => {
+    const widgetThemeOptions = ['forest', 'pink', 'blue', 'pixel', 'ramp', 'materia'].map((key) => {
       const meta = widgetThemeMeta[key];
       const checked = widgetTheme === key;
       return `<label class="flex-1 cursor-pointer" style="min-width:56px">

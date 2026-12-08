@@ -496,8 +496,8 @@ const WIDGET_RES_FILES = [
   ['res-xml', 'mk_widget_info_2x2.xml', path.join('app', 'src', 'main', 'res', 'xml')],
   ['res-drawable', 'mk_widget_background.xml', path.join('app', 'src', 'main', 'res', 'drawable')],
   ['res-drawable', 'mk_widget_chip.xml', path.join('app', 'src', 'main', 'res', 'drawable')],
-  // G9: latar + chip per 5 tema resmi widget.
-  ...['forest', 'pink', 'blue', 'pixel', 'ramp'].flatMap((theme) => [
+  // G9: latar + chip per tema resmi widget (6 sejak Materia v3.22.0).
+  ...['forest', 'pink', 'blue', 'pixel', 'ramp', 'materia'].flatMap((theme) => [
     ['res-drawable', `mk_widget_bg_${theme}.xml`, path.join('app', 'src', 'main', 'res', 'drawable')],
     ['res-drawable', `mk_widget_chip_${theme}.xml`, path.join('app', 'src', 'main', 'res', 'drawable')]
   ])
