@@ -358,7 +358,7 @@ test('I: widget logout termask, cache AI session, admin delete struk, copy/kontr
   const i18n = read('src/i18n.html');
   assert.match(i18n, /'settings\.theme_sub': 'Forest, Pink, Blue, Pixel dan Ramp'/);
   assert.match(i18n, /'settings\.theme_sub': 'Forest, Pink, Blue, Pixel and Ramp'/);
-  assert.match(i18n, /getar tidak ikut Bisu/);
+  assert.match(i18n, /tetap bunyi walau slider musik dikecilkan/);
   assert.match(i18n, /'rec\.day_prefix': 'On day'/);
   assert.doesNotMatch(read('src/settings.html'), /Indigo tetap tersedia/);
   assert.doesNotMatch(read('web/ui-shell.js'), /migrateLegacyThemePreference/);

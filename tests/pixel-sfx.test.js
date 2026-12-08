@@ -1,8 +1,9 @@
 // Efek suara pixel + getar halus — Gelombang 8 update besar
 // (8 Des 2026): klik 8-bit aksi utama, koin saat tersimpan, bunyi
-// hapus/gagal, getar Capacitor/web. Hanya tema Pixel, ikut tombol
-// Bisu + volume backsound, sakelar efek terpisah persisten,
-// throttle anti-spam, reduced-motion mematikan getar.
+// hapus/gagal, getar Capacitor/web. Hanya tema Pixel, sakelar efek
+// terpisah persisten, throttle anti-spam, reduced-motion
+// mematikan getar. Koreksi Liandi 8 Des 2026: bunyi pencet ikut
+// volume HP saja — slider + Bisu hanya musik, SFX gain tetap.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,6 +14,7 @@ function loadSfx(opts) {
   const store = Object.assign({}, o.storage);
   const listeners = {};
   const oscillators = [];
+  const peakGains = [];
   const vibrateCalls = [];
   const hapticCalls = [];
   class FakeAudioContext {
@@ -22,7 +24,8 @@ function loadSfx(opts) {
         gain: {
           value: 0,
           setValueAtTime() {}, linearRampToValueAtTime() {},
-          exponentialRampToValueAtTime() {}, cancelScheduledValues() {}
+          exponentialRampToValueAtTime(v) { if (v > 0.001) peakGains.push(v); },
+          cancelScheduledValues() {}
         },
         connect() {}
       };
@@ -67,10 +70,10 @@ function loadSfx(opts) {
   vm.runInContext(fs.readFileSync('web/ui-pixel-bgm.js', 'utf8'), sandbox);
   // Sentuhan pertama pengguna (syarat autoplay).
   if (listeners.pointerdown) listeners.pointerdown();
-  return { sandbox, store, listeners, oscillators, vibrateCalls, hapticCalls };
+  return { sandbox, store, listeners, oscillators, vibrateCalls, hapticCalls, peakGains };
 }
 
-test('pixel-sfx: helper murni — hanya Pixel, bisu/sakelar/volume menjaga bunyi', () => {
+test('pixel-sfx: helper murni — hanya Pixel, sakelar menjaga bunyi, slider/Bisu musik tidak', () => {
   const { sandbox } = loadSfx();
   const pure = sandbox.__mkPixelBgmPure;
   const ok = {
@@ -82,9 +85,9 @@ test('pixel-sfx: helper murni — hanya Pixel, bisu/sakelar/volume menjaga bunyi
     assert.equal(pure.shouldPlaySfx({ ...ok, theme }), false, `tema ${theme || 'Forest'} tidak boleh berbunyi`);
     assert.equal(pure.shouldHaptic({ ...ok, theme }), false, `tema ${theme || 'Forest'} tidak boleh bergetar`);
   }
-  assert.equal(pure.shouldPlaySfx({ ...ok, muted: true }), false, 'bisu = tidak bunyi');
+  assert.equal(pure.shouldPlaySfx({ ...ok, muted: true }), true, 'Bisu musik saja, SFX tetap bunyi');
   assert.equal(pure.shouldPlaySfx({ ...ok, sfxEnabled: false }), false, 'sakelar efek mati = tidak bunyi');
-  assert.equal(pure.shouldPlaySfx({ ...ok, volume: 0 }), false, 'volume 0 = tidak bunyi');
+  assert.equal(pure.shouldPlaySfx({ ...ok, volume: 0 }), true, 'slider musik 0, SFX tetap bunyi');
   assert.equal(pure.shouldPlaySfx({ ...ok, interacted: false }), false, 'sebelum sentuhan pertama dilarang');
   assert.equal(pure.shouldPlaySfx({ ...ok, visible: false }), false);
   assert.equal(pure.shouldPlaySfx({ ...ok, locked: true }), false, 'layar kunci = diam');
@@ -95,10 +98,9 @@ test('pixel-sfx: helper murni — hanya Pixel, bisu/sakelar/volume menjaga bunyi
   assert.equal(pure.shouldHaptic({ ...ok, sfxEnabled: false }), false);
   assert.equal(pure.shouldHaptic({ ...ok, reducedMotion: true }), false, 'reduced-motion = tanpa getar');
   assert.equal(pure.shouldHaptic({ ...ok, locked: true }), false);
-  // Gain kecil di semua posisi slider.
-  assert.ok(pure.sfxGainForVolume(30) < 0.08);
-  assert.ok(pure.sfxGainForVolume(100) <= 0.22);
-  assert.equal(pure.sfxGainForVolume(0), 0);
+  // Gain SFX tetap 0,08, tidak fungsi slider musik.
+  assert.equal(pure.SFX_GAIN, 0.08);
+  assert.equal(pure.sfxGainForVolume, undefined);
   // Semua bunyi pendek (< 350 md) dan klik paling pendek.
   for (const [kind, spec] of Object.entries(pure.SFX_NOTES)) {
     const total = Math.max(...spec.notes.map((n) => n[1] + n[2]));
@@ -106,19 +108,24 @@ test('pixel-sfx: helper murni — hanya Pixel, bisu/sakelar/volume menjaga bunyi
   }
 });
 
-test('pixel-sfx: koin bunyi + getar; bisu menghentikan bunyi; tema lain diam total', () => {
+test('pixel-sfx: koin bunyi + getar; Bisu/slider 0 tidak menghentikan SFX; tema lain diam', () => {
   const a = loadSfx();
   const r1 = a.sandbox.mkPixelFeedback('coin');
   assert.equal(r1.heard, true);
   assert.equal(r1.felt, true);
   assert.equal(a.oscillators.length, 2, 'koin = dua nada');
   assert.equal(JSON.stringify(a.vibrateCalls), '[[12]]', 'getar web fallback halus');
-  // Bisu: bunyi berhenti (getar tetap, bukan bunyi).
+  assert.ok(a.peakGains.length > 0 && a.peakGains.every((g) => g === 0.08), 'peak SFX tetap 0,08');
+  // Bisu musik + slider 0: SFX tetap bunyi (ikut volume HP).
+  a.sandbox.setPixelBgmVolume(0);
   a.sandbox.togglePixelBgmMute();
+  assert.equal(a.sandbox.mkPixelBgm.getState().muted, true);
+  assert.equal(a.sandbox.mkPixelBgm.getState().volume, 0);
   const before = a.oscillators.length;
   const r2 = a.sandbox.mkPixelFeedback('delete');
-  assert.equal(r2.heard, false, 'bisu tidak boleh bunyi');
-  assert.equal(a.oscillators.length, before);
+  assert.equal(r2.heard, true, 'Bisu + slider 0 tidak mematikan SFX');
+  assert.ok(a.oscillators.length > before);
+  assert.ok(a.peakGains.every((g) => g === 0.08), 'peak tidak berubah oleh slider/Bisu');
   // Tema non-Pixel: tidak bunyi, tidak getar.
   const b = loadSfx({ theme: 'theme-blue' });
   const r3 = b.sandbox.mkPixelFeedback('coin');
@@ -192,6 +199,13 @@ test('pixel-sfx: kontrol Pengaturan + i18n ID/EN + kait form + tanpa berkas ekst
   for (const key of ['settings.pixel_sfx', 'settings.pixel_sfx_sub', 'settings.pixel_sfx_on', 'settings.pixel_sfx_off']) {
     assert.equal((i18n.match(new RegExp(`'${key.replace('.', '\\.')}':`, 'g')) || []).length, 2, `kunci ${key} ID + EN`);
   }
+  assert.match(i18n, /Slider di bawah hanya volume musik/);
+  assert.match(i18n, /bunyi pencet mengikuti volume HP/);
+  assert.match(i18n, /The slider below is music volume only/);
+  assert.match(i18n, /tap sounds follow your phone volume/);
+  const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
+  assert.match(shell, /Slider hanya volume musik; bunyi pencet ikut volume HP/);
+  assert.match(shell, /Slider is music volume only; tap sounds follow phone volume/);
   const form = fs.readFileSync('web/ui-form.js', 'utf8');
   assert.match(form, /mkPixelFeedback\('coin'\)/, 'koin saat transaksi tersimpan');
   assert.match(form, /mkPixelFeedback\('delete'\)/, 'bunyi hapus setelah terhapus');
