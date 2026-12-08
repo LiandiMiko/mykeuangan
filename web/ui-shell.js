@@ -287,7 +287,17 @@
           <button type="button" data-action="resetDemoMode" class="min-h-9 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold hover:border-brand">${escapeHtmlJS(en ? 'Reset' : 'Reset Demo')}</button>
           <button type="button" data-action="exitDemoMode" data-args='["register"]' class="min-h-9 px-3 py-1 rounded-xl bg-brand text-white font-bold hover:bg-brand-hover">${escapeHtmlJS(en ? 'Sign Up Free' : 'Daftar Gratis')}</button>
         </div>
+        <div class="flex flex-wrap items-center gap-2 w-full">
+          <span class="font-bold text-slate-700 dark:text-slate-200">${escapeHtmlJS(en ? 'Pixel Theme Backsound' : 'Backsound Tema Pixel')}</span>
+          <button type="button" id="demoPixelBgmMuteBtn" data-action="togglePixelBgmMute" aria-pressed="false" class="min-h-9 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold inline-flex items-center gap-1.5">
+            <i id="demoPixelBgmMuteIcon" class="ph ph-speaker-high text-base" aria-hidden="true"></i>
+            <span id="demoPixelBgmMuteLabel">${escapeHtmlJS(en ? 'Sound' : 'Bunyi')}</span>
+          </button>
+          <input type="range" id="demoPixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="${escapeHtmlJS(en ? 'Pixel backsound volume' : 'Volume backsound Pixel')}" class="w-32 min-h-9 accent-emerald-600">
+        </div>
       </div>`);
+    // Kontrol demo baru dirender: sinkronkan label/volume tersimpan.
+    if (root.mkPixelBgm && typeof root.mkPixelBgm.syncSettingsUi === 'function') root.mkPixelBgm.syncSettingsUi();
   }
 
   function showDemoFeatureGateDialog() {
