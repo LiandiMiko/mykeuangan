@@ -120,7 +120,7 @@
     if (nativeBio && typeof nativeBio.isAvailable === 'function') {
       try {
         const res = await nativeBio.isAvailable();
-        if (res && res.isAvailable) return { supported: true, mode: 'native', reason: 'available' };
+        if (res && res.isAvailable) return { supported: true, mode: 'native', reason: 'available', strongAvailable: typeof res.strongAvailable === 'boolean' ? res.strongAvailable : undefined, strongReason: res.strongReason || null };
         if (isNative) return { supported: false, mode: 'native', reason: (res && res.reason) || 'unavailable' };
       } catch (err) {
         if (isNative) return { supported: false, mode: 'native', reason: (err && (err.code || err.message)) || 'unavailable' };
@@ -1218,6 +1218,12 @@
   async function checkBiolockAvailability() {
     if (nativeBiolockPlugin()) {
       const avail = await checkBiometricAvailability();
+      // Kunci kripto native wajib biometrik kelas 3 (CryptoObject);
+      // biometrik lemah saja tidak cukup — jujur tidak didukung,
+      // pengguna jatuh ke password akun.
+      if (avail.supported && avail.strongAvailable === false) {
+        return { supported: false, method: 'native', reason: avail.strongReason || 'strong_unavailable' };
+      }
       return { supported: Boolean(avail.supported), method: 'native', reason: avail.reason };
     }
     if (isNativePlatform()) return { supported: false, method: 'native', reason: 'native_plugin_missing' };
