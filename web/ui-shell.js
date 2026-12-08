@@ -281,6 +281,7 @@
             <span id="demoPixelBgmMuteLabel">${escapeHtmlJS(en ? 'Sound' : 'Bunyi')}</span>
           </button>
           <input type="range" id="demoPixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="${escapeHtmlJS(en ? 'Pixel backsound volume' : 'Volume backsound Pixel')}" class="w-32 min-h-9 accent-emerald-600">
+          <span class="text-slate-500 dark:text-slate-400">${escapeHtmlJS(en ? 'Slider is music volume only; tap sounds follow phone volume.' : 'Slider hanya volume musik; bunyi pencet ikut volume HP.')}</span>
         </div>
       </div>`);
     // Kontrol demo baru dirender: sinkronkan label/volume tersimpan.
