@@ -59,8 +59,11 @@ public class NativeBiometricPlugin extends Plugin {
     public void isAvailable(PluginCall call) {
         BiometricManager manager = BiometricManager.from(getContext());
         int statusCode = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        int strongStatusCode = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG);
         JSObject result = new JSObject();
         result.put("isAvailable", statusCode == BiometricManager.BIOMETRIC_SUCCESS);
+        result.put("strongAvailable", strongStatusCode == BiometricManager.BIOMETRIC_SUCCESS);
+        result.put("strongReason", mapStatusReason(strongStatusCode));
         result.put("statusCode", statusCode);
         result.put("reason", mapStatusReason(statusCode));
         call.resolve(result);
@@ -145,9 +148,11 @@ public class NativeBiometricPlugin extends Plugin {
     // hanya bisa dipakai sesudah sidik jari/wajah yang benar.
     // Kunci tidak valid lagi bila sidik jari/wajah baru ditambah
     // (setInvalidatedByBiometricEnrollment) — JS jatuh ke password
-    // akun lalu mendaftarkan ulang. BIOMETRIC_WEAK = sidik jari
-    // ATAU wajah (kelas 2); perangkat tanpa sidik jari tetap bisa
-    // memakai verifikasi muka.
+    // akun lalu mendaftarkan ulang. CryptoObject hanya sah untuk
+    // biometrik KELAS 3 (sidik jari / wajah kuat); wajah kelas 2
+    // tidak bisa membuka cipher Keystore. Perangkat yang hanya
+    // punya biometrik lemah jatuh ke password akun (jujur, tidak
+    // pura-pura terkunci kripto).
     // ============================================================
     private static final String LOCK_KEY_ALIAS = "mk_biometric_lock_key_v1";
 
@@ -168,7 +173,7 @@ public class NativeBiometricPlugin extends Plugin {
                 .setInvalidatedByBiometricEnrollment(true);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             builder.setUserAuthenticationParameters(0,
-                    KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_BIOMETRIC_WEAK);
+                    KeyProperties.AUTH_BIOMETRIC_STRONG);
         } else {
             builder.setUserAuthenticationValidityDurationSeconds(-1);
         }
@@ -183,9 +188,9 @@ public class NativeBiometricPlugin extends Plugin {
             return;
         }
         BiometricManager manager = BiometricManager.from(activity);
-        int statusCode = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK);
+        int statusCode = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG);
         if (statusCode != BiometricManager.BIOMETRIC_SUCCESS) {
-            call.reject("Biometric unavailable", mapStatusReason(statusCode));
+            call.reject("Strong biometric unavailable", mapStatusReason(statusCode));
             return;
         }
         String rawSubtitle = call.getString("subtitle", "");
@@ -237,7 +242,7 @@ public class NativeBiometricPlugin extends Plugin {
                 });
                 BiometricPrompt.PromptInfo.Builder builder = new BiometricPrompt.PromptInfo.Builder()
                         .setTitle("MyKeuGuech")
-                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                        .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
                         .setNegativeButtonText(negativeText);
                 if (!subtitle.isEmpty()) builder.setSubtitle(subtitle);
                 prompt.authenticate(builder.build(), new BiometricPrompt.CryptoObject(cipher));

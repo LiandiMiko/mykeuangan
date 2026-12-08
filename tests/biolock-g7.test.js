@@ -265,7 +265,9 @@ test('G7 native: plugin Keystore CryptoObject + invalidasi biometrik baru', () =
   assert.match(patchJs, /setUserAuthenticationRequired\(true\)/);
   assert.match(patchJs, /setInvalidatedByBiometricEnrollment\(true\)/);
   assert.match(patchJs, /new BiometricPrompt\.CryptoObject\(cipher\)/);
-  assert.match(patchJs, /AUTH_BIOMETRIC_STRONG \| KeyProperties\.AUTH_BIOMETRIC_WEAK/);
+  assert.match(patchJs, /AUTH_BIOMETRIC_STRONG\);/);
+  assert.doesNotMatch(patchJs, /AUTH_BIOMETRIC_WEAK/, 'simbol itu tidak ada di KeyProperties — build APK CI gagal karenanya');
+  assert.match(patchJs, /strongAvailable/);
   assert.match(patchJs, /wrapLockSecret/);
   assert.match(patchJs, /unwrapLockSecret/);
   assert.match(patchJs, /key_invalidated/);
