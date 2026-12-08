@@ -40,6 +40,30 @@
   var RUNWAY_STATUS_OK = ['aman', 'caution', 'deficit'];
   var WIDGET_SHOW_BALANCE_KEY = 'mk_widget_show_balance';
   var MASKED_TEXT = '••••';
+  // G9: pilihan tema widget — tepat 5 tema resmi aplikasi.
+  // Indigo/Mission sengaja dihapus Liandi, JANGAN dihidupkan lagi.
+  var WIDGET_THEME_KEY = 'mk_widget_theme';
+  var WIDGET_THEMES = ['forest', 'pink', 'blue', 'pixel', 'ramp'];
+  var WIDGET_THEME_META = {
+    forest: { label: 'Forest', bg: '#F2F7F3', accent: '#176B4D', ink: '#17241E' },
+    pink: { label: 'Pink', bg: '#FFF5F9', accent: '#BE185D', ink: '#422338' },
+    blue: { label: 'Blue', bg: '#F2F8FE', accent: '#2563EB', ink: '#172F4B' },
+    pixel: { label: 'Pixel', bg: '#E7EDCF', accent: '#306230', ink: '#0F380F' },
+    ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' }
+  };
+  function normalizeWidgetTheme(value) {
+    var v = String(value || '').toLowerCase();
+    return WIDGET_THEMES.indexOf(v) >= 0 ? v : 'forest';
+  }
+  function getWidgetTheme() {
+    try { return normalizeWidgetTheme(localStorage.getItem(WIDGET_THEME_KEY)); }
+    catch (_) { return 'forest'; }
+  }
+  function setWidgetTheme(value) {
+    var theme = normalizeWidgetTheme(value);
+    try { localStorage.setItem(WIDGET_THEME_KEY, theme); } catch (_) { /* ignore */ }
+    return theme;
+  }
 
   // v3.20.30 (A1) — PRIVASI SALDO WIDGET. Saldo di widget HARUS
   // disembunyikan ("••••") bila SALAH SATU benar:
@@ -55,9 +79,20 @@
   function isPinActive() {
     try { return Boolean(localStorage.getItem('mk_app_pin_hash')); } catch (_) { return false; }
   }
+  // G9 (audit privasi): kunci aplikasi kini bisa biometrik-saja
+  // (G7) — hash PIN lama dihapus saat migrasi, jadi cek hash saja
+  // membuat widget pengguna biolock TIDAK termask saat terkunci.
+  // Kunci aktif = hash PIN lama ATAU blob biolock terdaftar.
+  function isAppLockActive() {
+    try {
+      if (localStorage.getItem('mk_app_pin_hash')) return true;
+      var blob = JSON.parse(localStorage.getItem('mk_biolock_v1') || 'null');
+      return Boolean(blob && blob.format === 'mk-biolock-v1');
+    } catch (_) { return isPinActive(); }
+  }
   function isPinLocked() {
     try {
-      return isPinActive() && sessionStorage.getItem('mk_pin_unlocked') !== '1';
+      return isAppLockActive() && sessionStorage.getItem('mk_pin_unlocked') !== '1';
     } catch (_) { return false; }
   }
   function isWidgetBalanceShown() {
@@ -66,7 +101,7 @@
       if (v === '1') return true;
       if (v === '0') return false;
     } catch (_) { /* ignore */ }
-    return !isPinActive();
+    return !isAppLockActive();
   }
   function isWidgetBalanceMasked() {
     try { if (root.hideNominal) return true; } catch (_) { /* ignore */ }
@@ -154,16 +189,26 @@
       }
     }
     var updatedAt = Number(src.updatedAt) > 0 ? Math.round(Number(src.updatedAt)) : Date.now();
+    // G9: field aditif di snapshot v1 (tema + pengeluaran hari ini
+    // IDR). Native lama mengabaikan field tak dikenal; native baru
+    // memberi default aman bila field absen — kontrak v1 utuh,
+    // versi TIDAK dinaikkan supaya plugin APK lama tetap menerima.
+    var theme = normalizeWidgetTheme(src.theme);
+    var todayExpense = null;
+    if (src.todayExpense !== null && src.todayExpense !== undefined &&
+        Number.isFinite(Number(src.todayExpense))) {
+      todayExpense = Math.max(0, Math.round(Number(src.todayExpense)));
+    }
     if (masked) {
       // Nominal disembunyikan: saldo + safeDaily harian dikosongkan,
       // status runway + sisa hari + nama dompet tetap tampil (bukan
       // nominal). `masked: true` dibaca sisi native (MkWidgetProvider)
       // untuk menampilkan "••••".
       if (runway) runway.safeDaily = null;
-      return { v: SNAPSHOT_VERSION, saldo: null, runway: runway, masked: true, updatedAt: updatedAt };
+      return { v: SNAPSHOT_VERSION, saldo: null, runway: runway, masked: true, theme: theme, todayExpense: null, updatedAt: updatedAt };
     }
     if (saldo === null && runway === null) return null;
-    return { v: SNAPSHOT_VERSION, saldo: saldo, runway: runway, updatedAt: updatedAt };
+    return { v: SNAPSHOT_VERSION, saldo: saldo, runway: runway, theme: theme, todayExpense: todayExpense, updatedAt: updatedAt };
   }
 
   function collectWidgetSnapshotData() {
@@ -174,7 +219,15 @@
       if (typeof root.walletBalances === 'function') {
         try {
           var wb = root.walletBalances() || {};
+          // G5: widget menampilkan saldo Rupiah saja; saldo valas
+          // tidak dicampur (kontrak snapshot v1 tidak berubah).
+          var idrIds = {};
+          var hasWallets = Array.isArray(db.wallets) && db.wallets.length > 0;
+          (db.wallets || []).forEach(function (w) {
+            if (String((w && w.currency) || 'IDR').toUpperCase() === 'IDR') idrIds[w.id] = true;
+          });
           saldo = Object.keys(wb).reduce(function (acc, key) {
+            if (hasWallets && !idrIds[key]) return acc;
             var v = Number(wb[key]);
             return acc + (Number.isFinite(v) ? v : 0);
           }, 0);
@@ -201,7 +254,26 @@
       // Bila saldo DAN runway dua-duanya kosong → null, KECUALI
       // termask: snapshot termask tetap dikembalikan supaya menimpa
       // snapshot lama yang berisi saldo (A1).
-      return buildWidgetSnapshot({ saldo: saldo, runway: runway, masked: isWidgetBalanceMasked(), updatedAt: Date.now() });
+      // G9: pengeluaran hari ini (IDR saja, G5 — valas tidak
+      // dicampur/dikonversi; widget berlabel "Saldo Rupiah").
+      var todayExpense = null;
+      try {
+        var today = typeof root.localToday === 'function' ? root.localToday() : null;
+        if (today && Array.isArray(db.transactions)) {
+          var walletCur = {};
+          (db.wallets || []).forEach(function (w) {
+            walletCur[w.id] = String((w && w.currency) || 'IDR').toUpperCase();
+          });
+          todayExpense = db.transactions.reduce(function (acc, tx) {
+            if (!tx || tx.tipe !== 'Pengeluaran' || tx.tanggal !== today) return acc;
+            var cur = String(tx.currency || walletCur[tx.walletId] || 'IDR').toUpperCase();
+            if (cur !== 'IDR') return acc;
+            var n = Number(tx.nominal);
+            return acc + (Number.isFinite(n) && n > 0 ? n : 0);
+          }, 0);
+        }
+      } catch (_) { todayExpense = null; }
+      return buildWidgetSnapshot({ saldo: saldo, runway: runway, masked: isWidgetBalanceMasked(), theme: getWidgetTheme(), todayExpense: todayExpense, updatedAt: Date.now() });
     } catch (_) {
       return null;
     }
@@ -369,6 +441,13 @@
     buildWidgetSnapshot: buildWidgetSnapshot,
     collectWidgetSnapshotData: collectWidgetSnapshotData,
     // v3.20.30 (A1): predikat privasi saldo widget.
+    WIDGET_THEME_KEY: WIDGET_THEME_KEY,
+    WIDGET_THEMES: WIDGET_THEMES,
+    WIDGET_THEME_META: WIDGET_THEME_META,
+    normalizeWidgetTheme: normalizeWidgetTheme,
+    getWidgetTheme: getWidgetTheme,
+    setWidgetTheme: setWidgetTheme,
+    isAppLockActive: isAppLockActive,
     isPinActive: isPinActive,
     isPinLocked: isPinLocked,
     isWidgetBalanceShown: isWidgetBalanceShown,

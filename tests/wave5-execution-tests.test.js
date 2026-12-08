@@ -998,8 +998,8 @@ test('5.1 S27: filterNewBackupWallets — nama duplikat dilewati tapi pemetaan i
     { id: 'old-kosong', name: '   ', kind: 'bank' },
   ], EXISTING_WALLETS);
   assert.equal(added.length, 2);
-  assert.deepEqual(added[0], { name: 'BNI', kind: 'ewallet', openingBalance: 0 }, 'saldo negatif dijepit ke 0');
-  assert.deepEqual(added[1], { name: 'Kartu', kind: 'credit_card', openingBalance: 0, creditLimit: 50000.25 }, 'kind dan limit kredit tetap utuh');
+  assert.deepEqual(added[0], { name: 'BNI', kind: 'ewallet', currency: 'IDR', openingBalance: 0 }, 'saldo negatif dijepit ke 0');
+  assert.deepEqual(added[1], { name: 'Kartu', kind: 'credit_card', currency: 'IDR', openingBalance: 0, creditLimit: 50000.25 }, 'kind dan limit kredit tetap utuh');
   assert.equal(skipped, 2, 'BCA duplikat + nama kosong');
   assert.equal(walletNameByOldId['old-bca'], 'BCA', 'dompet yang sudah ada tetap terpetakan untuk restore transaksi');
   assert.equal(walletNameByOldId['old-baru'], 'BNI');

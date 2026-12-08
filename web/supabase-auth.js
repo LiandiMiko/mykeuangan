@@ -85,7 +85,10 @@
     // sehingga lockout/throttle lokal tidak lagi melindungi apa pun
     // (pola yang sama dengan mk_pin_lock_state_v1 di atas).
     'mk_dismissed_update_version',
-    'mk_biometric_lock_state_v1'
+    'mk_biometric_lock_state_v1',
+    // Gelombang 7: blob kunci biometrik ikut terhapus saat logout.
+    'mk_biolock_v1',
+    'mk_biolock_migration_snooze'
   ];
 
   const showAuthNotice = (title, msg) => showCoreNotice(title, msg, { closable: true });
@@ -149,7 +152,7 @@
     if (admNav) admNav.style.display = window.sessionRole === 'admin' ? 'flex' : 'none';
   }
 
-  const QUEUE_PIN_KEYS = ['mk_app_pin_hash','mk_app_pin_salt','mk_pin_data_key_wrap'];
+  const QUEUE_PIN_KEYS = ['mk_app_pin_hash','mk_app_pin_salt','mk_pin_data_key_wrap','mk_biolock_v1'];
   const queuePinArchiveKey = (uid) => 'mk_offline_pin_archive_v2:' + encodeURIComponent(uid || 'legacy');
   function archiveQueuePin(uid) {
     const saved = {};
@@ -182,7 +185,7 @@
       const feat=window.__mkFeat||{};
       if (typeof feat.clearPinDataKey==='function') await feat.clearPinDataKey();
       if (typeof feat.clearPinSessionKey==='function') feat.clearPinSessionKey();
-      for (const k of [...QUEUE_PIN_KEYS,'mk_session_pin_bound','mk_biometric_pin_enabled','mk_biometric_cred_id','mk_biometric_lock_state_v1','mk_pin_lock_state_v1']) localStorage.removeItem(k);
+      for (const k of [...QUEUE_PIN_KEYS,'mk_session_pin_bound','mk_biometric_pin_enabled','mk_biometric_cred_id','mk_biometric_lock_state_v1','mk_pin_lock_state_v1','mk_biolock_migration_snooze']) localStorage.removeItem(k);
       sessionStorage.removeItem('mk_pin_unlocked');
     }
     if (!localStorage.getItem('mk_pin_data_key_wrap') && localStorage.getItem('mk_offline_pin_disabled_v2:'+encodeURIComponent(uid))!=='1') {
@@ -871,7 +874,7 @@
 
   async function purgeDeletedAccountLocalData(deletingUid) {
     try { localStorage.removeItem('mk_last_user_id'); } catch (_) { /* ignore */ }
-    try { localStorage.removeItem('mk_widget_show_balance'); } catch (_) { /* ignore */ }
+    try { localStorage.removeItem('mk_widget_show_balance'); localStorage.removeItem('mk_widget_theme'); } catch (_) { /* ignore */ }
     if (deletingUid) {
       const encUid = encodeURIComponent(deletingUid);
       try {

@@ -198,6 +198,14 @@
     async api_deleteTransaction(id, expectedVersion) {
       const resolved = await resolveExpectedVersion('transactions', id, trxVersionColumns, expectedVersion);
       if (resolved.expected === null) return { deletedTransactionId: id, alreadyDeleted: true };
+      // Gelombang 2: catat path foto struk SEBELUM hapus (baris metadata
+      // ikut cascade, jadi sesudahnya path tidak bisa dicari lagi).
+      // Tabel mungkin belum terpasang -> abaikan.
+      let receiptPaths = [];
+      try {
+        const att = await sb.from('transaction_attachments').select('storage_path').eq('transaction_id', id);
+        if (!att.error && Array.isArray(att.data)) receiptPaths = att.data.map((r) => r.storage_path).filter(Boolean);
+      } catch (_) { receiptPaths = []; }
       const { data, error } = await sb.from('transactions').delete().eq('id', id).eq('version', resolved.expected).select('id').maybeSingle();
       fail(error);
       if (!data) {
@@ -208,7 +216,12 @@
           op: 'api_deleteTransaction', args: [id]
         });
       }
-      return { deletedTransactionId: data.id };
+      let receiptFileCleanupFailed = false;
+      if (receiptPaths.length) {
+        const removed = await sb.storage.from(core.receiptBucket || 'receipt-attachments').remove(receiptPaths);
+        receiptFileCleanupFailed = Boolean(removed.error);
+      }
+      return { deletedTransactionId: data.id, receiptFilesRemoved: receiptPaths.length, receiptFileCleanupFailed };
     },
 
     async api_importTransactions(items) {

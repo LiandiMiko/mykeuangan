@@ -849,6 +849,8 @@
     let latestWallets = null;
     let latestPeriod = '';
     const extraRefresh = {};
+    const flushedReceiptAttachments = [];
+    const flushedDeletedReceiptIds = [];
     // §7b: item yang gagal (server menolak / dekripsi gagal setelah
     // retry habis) memblokir item lain untuk TARGET YANG SAMA di flush
     // ini — update/delete tidak boleh menyalip add yang gagal untuk
@@ -921,6 +923,28 @@
             ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
+            if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
+            if (res.deletedReceiptAttachmentId) flushedDeletedReceiptIds.push(String(res.deletedReceiptAttachmentId));
+          }
+          // Gelombang 2: transaksi offline baru saja dapat id asli —
+          // unggahan foto yang mengantre dengan localId-nya ditulis
+          // ulang ke id asli (persisten + salinan di memori flush ini),
+          // supaya foto menempel ke transaksi yang benar walau flush
+          // terputus di tengah.
+          const realTxId = (op === 'api_addTransaction' && res && res.transaction && res.transaction.id)
+            || (op === 'api_addSplitTransaction' && res && Array.isArray(res.addedTransactions) &&
+                res.addedTransactions[0] && res.addedTransactions[0].id) || '';
+          if (realTxId && String(realTxId) !== String(item.localId)) {
+            for (const queued of pendingItems) {
+              if (queued.op !== 'api_uploadReceiptAttachment' || !queued.payload) continue;
+              const queuedPayload = await decryptQueuePayload(queued);
+              if (!queuedPayload || !Array.isArray(queuedPayload.args) || !queuedPayload.args[0] ||
+                  String(queuedPayload.args[0].transactionId) !== String(item.localId)) continue;
+              const rewritten = { args: [Object.assign({}, queuedPayload.args[0], { transactionId: String(realTxId) })] };
+              queued.payload = rewritten;
+              queued.targetId = String(realTxId);
+              try { await saveOfflineQueueItem(queued, owner); } catch (_) { /* salinan memori tetap dipakai flush ini */ }
+            }
           }
           try {
             const ack=await removeOfflineQueueItem(item.localId,owner);
@@ -968,6 +992,12 @@
         }
       }
       if (queueOwner()===owner && synced > 0 && typeof refreshFromServer === 'function') {
+        if (flushedReceiptAttachments.length || flushedDeletedReceiptIds.length) {
+          const byId = new Map(((typeof DB !== 'undefined' && DB.receiptAttachments) || []).map((a) => [String(a.id), a]));
+          flushedReceiptAttachments.forEach((a) => byId.set(String(a.id), a));
+          flushedDeletedReceiptIds.forEach((id) => byId.delete(id));
+          extraRefresh.receiptAttachments = Array.from(byId.values());
+        }
         await refreshFromServer({
           addedTransactions,
           deletedTransactionIds,
@@ -1043,7 +1073,10 @@
     'api_addWallet', 'api_addCategory', 'api_saveBudget', 'api_saveGoal',
     'api_saveRecurring', 'api_addAssetV2', 'api_deleteTransfer',
     'api_saveDebtDueDates', 'api_savePayrollDay', 'api_savePrimaryBankWallet',
-    'api_savePeriod'
+    'api_savePeriod',
+    // Gelombang 2: unggah/hapus foto struk ikut antrean (payload foto
+    // terenkripsi PIN sama seperti mutasi lain).
+    'api_uploadReceiptAttachment', 'api_deleteReceiptAttachment'
   ]);
 
   // Kunci ordering untuk op generik (dipakai pemblokiran per-target
@@ -1059,6 +1092,10 @@
     if (op === 'api_savePayrollDay') return 'payrollDay';
     if (op === 'api_savePrimaryBankWallet') return 'primaryBankWallet';
     if (op === 'api_savePeriod') return 'period';
+    // Target unggah foto = id transaksinya: bila add transaksi offline
+    // gagal di flush, unggahnya ikut terblokir (tidak menyalip).
+    if (op === 'api_uploadReceiptAttachment') return String((a[0] && a[0].transactionId) || '');
+    if (op === 'api_deleteReceiptAttachment') return 'receipt:' + String(a[0] || '');
     return '';
   }
 
@@ -1286,6 +1323,20 @@
         if (idx !== -1 && payload) Object.assign(res.transactions[idx], payload);
       } else if (op === 'api_deleteTransaction' && Array.isArray(res.transactions)) {
         res.transactions = res.transactions.filter((x) => String(x.id) !== String(item.targetId));
+      } else if (op === 'api_uploadReceiptAttachment' && payload && Array.isArray(payload.args) && payload.args[0]) {
+        // Foto yang masih mengantre tampil sebagai "menunggu sinkron"
+        // dengan thumbnail lokalnya, bukan hilang dari pandangan.
+        res.receiptAttachments = Array.isArray(res.receiptAttachments) ? res.receiptAttachments : [];
+        const a = payload.args[0];
+        if (!res.receiptAttachments.some((x) => String(x.id) === String(a.attachmentId))) {
+          res.receiptAttachments.push({
+            id: a.attachmentId, transactionId: String(a.transactionId || ''), storagePath: '',
+            mimeType: 'image/jpeg', sizeBytes: 0, width: Number(a.width) || 0,
+            height: Number(a.height) || 0, pending: true, dataUrl: String(a.dataUrl || '')
+          });
+        }
+      } else if (op === 'api_deleteReceiptAttachment' && payload && Array.isArray(payload.args) && Array.isArray(res.receiptAttachments)) {
+        res.receiptAttachments = res.receiptAttachments.filter((x) => String(x.id) !== String(payload.args[0]));
       } else if (op === 'api_addTransfer' && Array.isArray(res.transfers) && !res.transfers.some((x) => x.id === item.localId)) {
         res.transfers.push({ id: item.localId, ...payload, keterangan: ((payload && payload.keterangan) || '') + ' [Offline Queue]' });
       }

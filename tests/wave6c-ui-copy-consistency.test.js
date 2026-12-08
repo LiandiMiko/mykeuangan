@@ -66,8 +66,8 @@ test('6C/U9 tidak ada pesan error mentah (String(e.message…)) di Swal error we
 
 test('6C/U9 sanitasi dipakai: toUserErrorMessage / showActionError di situs lama', () => {
   const wallets = read('web/ui-wallets.js');
-  assert.equal((wallets.match(/showActionError\(e\);/g) || []).length, 7,
-    'ui-wallets.js: 4 situs Swal mentah diganti showActionError + 2 yang sudah ada + 1 reconcileWalletBalance');
+  assert.equal((wallets.match(/showActionError\(e\);/g) || []).length, 8,
+    'ui-wallets.js: 7 situs lama + 1 modal kurs manual G5');
   assert.match(read('web/ui-budget.js'), /showActionError\(e\);/);
   assert.match(read('web/ui-recurring.js'), /showActionError\(e\);/);
   assert.match(read('web/ui-feat-modals.js'), /showActionError\(e\);/);
@@ -547,7 +547,8 @@ test('UB/i18n tidak ada lagi txMsg di web/*.js; Ya, Putuskan ber-i18n', () => {
   assert.doesNotMatch(admin, /'Ya, Putuskan'/, 'Ya, Putuskan hardcode harus hilang dari ui-admin.js');
   // Tiga pasangan txMsg memakai kunci yang sudah ada (deduplikasi).
   const account = read('web/ui-feat-account.js');
-  assert.match(account, /t\('rec\.active'\)/);
+  // Gelombang 7: status kunci memakai biolock.status_on (rec.active pensiun dari seksi ini).
+  assert.match(account, /t\('biolock\.status_on'\)/);
   assert.match(account, /t\('dash\.btn_pengeluaran'\)/);
   assert.match(account, /t\('dash\.btn_pemasukan'\)/);
   assert.match(account, /t\('akun\.delete_keyword'\)/);

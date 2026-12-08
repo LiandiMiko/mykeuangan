@@ -402,9 +402,10 @@ test('T1: wrapper renderAll menahan render saat PIN terkunci, lanjut setelah unl
 });
 
 test('teks UI PIN jujur: enkripsi data lokal + backoff bertingkat + verifikasi password', () => {
-  // Teks jujur PIN dulu txMsg di ui-feat-account.js, kini kunci kamus
-  // pin.app_hint (Update Besar Paket Aman) — isinya tetap sama.
-  assert.match(accountJs, /t\('pin\.app_hint'\)/);
+  // Gelombang 7: seksi Pengaturan kini kunci biometrik
+  // (biolock.settings_hint); teks jujur PIN lama tetap di kamus
+  // untuk pengguna PIN yang belum migrasi.
+  assert.match(accountJs, /t\('biolock\.settings_hint'\)/);
   const i18nHtml = fs.readFileSync('src/i18n.html', 'utf8');
   assert.match(i18nHtml, /mengenkripsi snapshot/);
   assert.match(i18nHtml, /AES-GCM 256-bit/);

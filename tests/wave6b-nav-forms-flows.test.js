@@ -91,7 +91,7 @@ test('6B-U11 walletOptions menampilkan saldo bila diminta; tanpa saldo bila tida
   assert.match(withBalance, /BCA \(Bank\) — Rp 1\.000\.000/);
   assert.match(withBalance, /Tunai \(Tunai\) — Rp 50\.000/);
   const plain = sandbox.walletOptions('w1');
-  assert.match(plain, /BCA \(Bank\)</);
+  assert.match(plain, /BCA \(Bank\) · IDR</);
   assert.doesNotMatch(plain, /Rp/);
   // Modal transfer memakai opsi bersaldo + peringatan inline + validasi
   // pre-submit (nominal + biaya vs saldo dompet asal).

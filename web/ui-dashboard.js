@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js, ui-motion.js
-/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatShortIDR, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, getPeriodRange, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
+/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, formatTxMoney, txCurrencyOf, formatShortIDR, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, getPeriodRange, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
 /* ============================================================
    DASHBOARD & FINANCIAL GOALS
    ============================================================ */
@@ -72,8 +72,12 @@
           </div>
         </div>
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
-          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${formatRupiah(tx.nominal).replace(',00', '')}</p>
-          <div class="flex gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+          ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
+          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
+          <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+            <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${safeCatHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
+              <i class="ph ph-copy text-base" aria-hidden="true"></i>
+            </button>
             <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
               <i class="ph ph-pencil text-base" aria-hidden="true"></i>
             </button>
@@ -128,6 +132,7 @@
       tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
       tx.tipe === 'Pemasukan' ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
       buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
+    if (root.mkReceipt) root.mkReceipt.hydrateThumbs(recentEl);
     if (root.mkMotion) root.mkMotion.staggerIn(recentEl);
   }
 
@@ -450,6 +455,50 @@
       </div>`);
   }
 
+  // G5: panel saldo valas terpisah di hero. Kekayaan bersih di
+  // atas tetap IDR; estimasi konversi hanya muncul bila kurs
+  // manual pengguna ada, selalu berlabel sumber+tanggal kurs.
+  function renderCurrencyPanel() {
+    const panel = document.getElementById('dashCurrencyPanel');
+    if (!panel) return;
+    const core = root.FinanceAnalysisCore;
+    if (!core || typeof core.walletTotalsByCurrency !== 'function' ||
+        typeof walletBalances !== 'function') { panel.classList.add('hide'); return; }
+    const totals = core.walletTotalsByCurrency(DB.wallets || [], walletBalances());
+    const foreign = totals.filter((r) => r.currency !== 'IDR');
+    if (!foreign.length) { panel.classList.add('hide'); panel.textContent = ''; return; }
+    const conv = core.convertTotalsToIdr(totals, DB.currencyRates || {});
+    const fmt = (n, c) => (typeof formatMoney === 'function' ? formatMoney(n, c) : formatRupiah(n));
+    const rows = foreign.map((r) => {
+      const c = conv.converted.find((x) => x.currency === r.currency);
+      const convText = c
+        ? '≈ ' + formatRupiah(c.idr) + ' · ' + t('currency.rate_label')
+            .replace('{cur}', r.currency)
+            .replace('{rate}', formatRupiah(c.rate).replace(',00', ''))
+            .replace('{date}', c.updatedAt || '-')
+        : t('currency.no_rate').replace('{cur}', r.currency);
+      return `<div class="flex items-center justify-between gap-3 py-1.5">
+        <span class="text-xs font-bold text-white">${escapeHtmlJS(r.currency)}</span>
+        <span class="text-right min-w-0">
+          <span class="block text-sm font-extrabold text-white tabular-nums mk-privacy-target">${escapeHtmlJS(fmt(r.total, r.currency))}</span>
+          <span class="block text-xs font-semibold text-white tabular-nums">${escapeHtmlJS(convText)}</span>
+        </span>
+      </div>`;
+    }).join('');
+    const estimate = conv.converted.length
+      ? `<p class="mt-2 pt-2 border-t border-white/15 text-xs font-semibold text-white tabular-nums">${escapeHtmlJS(t('currency.estimate_total'))}: ≈ ${escapeHtmlJS(formatRupiah(conv.convertedIdr))}${conv.missing.length ? ' · ' + escapeHtmlJS(t('currency.estimate_partial').replace('{cur}', conv.missing.join(', '))) : ''}</p>`
+      : '';
+    panel.classList.remove('hide');
+    renderHtml(panel, `<div class="bg-white/10 rounded-2xl px-4 py-3">
+      <div class="flex items-center justify-between gap-3">
+        <p class="text-xs font-bold text-white">${escapeHtmlJS(t('currency.panel_title'))}</p>
+        <button type="button" data-action="openCurrencyRatesModal" class="min-h-11 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0">${escapeHtmlJS(t('currency.edit_rates'))}</button>
+      </div>
+      ${rows}${estimate}
+      <p class="mt-1 text-xs font-semibold text-white">${escapeHtmlJS(t('currency.panel_note'))}</p>
+    </div>`);
+  }
+
   function renderDashboard() {
     const period = DB.currentPeriod;
     const totals = computeDashboardTotals();
@@ -463,6 +512,9 @@
     let monthOut = 0;
     txs.forEach((tx) => {
       if (String(tx.kategori || '').startsWith('Utang') || String(tx.kategori || '').startsWith('Piutang')) return;
+      // G5: strip hero berbasis IDR; transaksi valas tampil di
+      // panel mata uang terpisah, tidak dicampur ke sini.
+      if (typeof txCurrencyOf === 'function' && txCurrencyOf(tx) !== 'IDR') return;
       if (tx.tipe === 'Pemasukan') monthIn += tx.nominal;
       else monthOut += tx.nominal;
     });
@@ -475,6 +527,7 @@
       const prevPeriod = FinanceAnalysis.shiftPeriod(period, -1);
       (DB.transactions || []).forEach((tx) => {
         if (!isInPeriod(tx.tanggal, prevPeriod)) return;
+        if (typeof txCurrencyOf === 'function' && txCurrencyOf(tx) !== 'IDR') return;
         if (String(tx.kategori).startsWith('Utang') || String(tx.kategori).startsWith('Piutang')) return;
         if (tx.tipe === 'Pemasukan') prevIn += tx.nominal;
         else prevOut += tx.nominal;
@@ -510,6 +563,7 @@
 
     lastNetWorth = totals.netWorth;
     applyHeroNominal();
+    try { renderCurrencyPanel(); } catch (e) { console.error('renderCurrencyPanel err:', e); }
     try { renderCycleRibbon(); } catch (e) { console.error('renderCycleRibbon err:', e); }
     setMoney('dash-saldo-aktif', totals.saldoKas);
     setMoney('dash-total-investasi', totals.totalInvestasi);
@@ -545,6 +599,7 @@
       if (outData.length > shown.length) listOut.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(outData.length));
       if (root.mkMotion) root.mkMotion.staggerIn(listOut);
     }
+    if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
 
     // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
     // sendiri supaya kegagalan satu widget tidak menggagalkan render

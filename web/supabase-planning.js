@@ -240,7 +240,30 @@
       const anchorRaw = String(d.anchorDate || '').slice(0, 10);
       const anchorMs = /^\d{4}-\d{2}-\d{2}$/.test(anchorRaw) ? Date.parse(anchorRaw + 'T00:00:00Z') : NaN;
       const anchorDate = Number.isFinite(anchorMs) && new Date(anchorMs).toISOString().slice(0, 10) === anchorRaw ? anchorRaw : null;
-      if (frequency !== 'monthly' && !anchorDate) throw new Error('Isi tanggal acuan untuk jadwal rutin nonbulanan.');
+      // Gelombang 4: interval fleksibel + tanggal berakhir + skip.
+      const intervalRaw = Math.trunc(Number(d.intervalCount ?? d.interval_count) || 1);
+      const intervalCount = Number.isFinite(intervalRaw) ? Math.max(1, Math.min(12, intervalRaw)) : 1;
+      const parseDay = (v) => {
+        const raw = String(v || '').slice(0, 10);
+        const ms = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? Date.parse(raw + 'T00:00:00Z') : NaN;
+        return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === raw ? raw : null;
+      };
+      const endsOn = parseDay(d.endsOn ?? d.ends_on);
+      if ((d.endsOn ?? d.ends_on) && !endsOn) throw new Error('Tanggal berakhir jadwal rutin tidak valid.');
+      if (endsOn && anchorDate && endsOn < anchorDate) {
+        throw new Error('Tanggal berakhir tidak boleh sebelum tanggal acuan.');
+      }
+      const skippedInput = d.skippedDates ?? d.skipped_dates ?? [];
+      if (!Array.isArray(skippedInput) || skippedInput.length > 366) {
+        throw new Error('Daftar periode dilewati tidak valid.');
+      }
+      const skippedDates = Array.from(new Set(skippedInput.map(parseDay).filter(Boolean))).sort();
+      if (skippedDates.length !== new Set(skippedInput.map((x) => String(x).slice(0, 10))).size) {
+        throw new Error('Tanggal periode dilewati tidak valid.');
+      }
+      if ((frequency !== 'monthly' || intervalCount > 1) && !anchorDate) {
+        throw new Error('Isi tanggal acuan untuk jadwal rutin nonbulanan atau interval lebih dari 1.');
+      }
       if (tipe !== 'Pemasukan' && tipe !== 'Pengeluaran') throw new Error('Tipe transaksi rutin tidak valid.');
       if (!kategori) throw new Error('Kategori transaksi rutin wajib diisi.');
       if (!Number.isFinite(nominal) || nominal <= 0) throw new Error('Nominal harus lebih dari 0.');
@@ -256,11 +279,16 @@
       const extRow = Object.assign({}, row, {
         frequency,
         is_subscription: isSubscription,
-        anchor_date: anchorDate
+        anchor_date: anchorDate,
+        interval_count: intervalCount,
+        ends_on: endsOn,
+        skipped_dates: skippedDates
       });
-      const isMissingExtCol = (err) => err && ['PGRST204', '42703'].includes(err.code) && /frequency|is_subscription|anchor_date/i.test(String(err.message || err));
+      const isMissingExtCol = (err) => err && ['PGRST204', '42703'].includes(err.code) && /frequency|is_subscription|anchor_date|interval_count|ends_on|skipped_dates/i.test(String(err.message || err));
       const assertLegacyRecurringCompatible = () => {
-        if (frequency !== 'monthly' || isSubscription || anchorDate) throw new Error('Database belum mendukung pengaturan jadwal ini. Pengaturan tidak disimpan.');
+        if (frequency !== 'monthly' || isSubscription || anchorDate || intervalCount > 1 || endsOn || skippedDates.length) {
+          throw new Error('Database belum mendukung pengaturan jadwal ini. Pengaturan tidak disimpan.');
+        }
       };
       // Optimistic locking (Gelombang 7c): insert tanpa cek; update
       // bersyarat versi (pola yang sama dengan api_saveGoal).
@@ -277,7 +305,8 @@
       const mine = {
         id: d.id, tipe: row.tipe, kategori: row.kategori, nominal: row.nominal,
         keterangan: row.keterangan, dayOfMonth: row.day_of_month,
-        frequency, isSubscription, anchorDate: anchorDate || '', active: row.active
+        frequency, isSubscription, anchorDate: anchorDate || '', intervalCount, endsOn: endsOn || '',
+        skippedDates, active: row.active
       };
       const resolved = await resolveExpectedVersion('recurring', d.id, recurringVersionColumns, expectedVersion);
       if (resolved.expected === null) {
@@ -328,6 +357,44 @@
         if (data) return fetchRecurringOnly();
         // 0 baris: versi bergerak di antara baca dan tulis — coba
         // sekali lagi dengan versi segar.
+      }
+      throw new Error('Jadwal rutin sudah berubah. Coba lagi.');
+    },
+
+    // Gelombang 4: lewati / batalkan lewati SATU kemunculan tanpa
+    // menghapus jadwal. Update bersyarat versi + satu retry segar
+    // (pola toggle); tanggal divalidasi sebagai kemunculan nyata
+    // oleh pemanggil UI dan constraint DB menjaga bentuknya.
+    async api_skipRecurringOccurrence(id, occurrenceDate, skip) {
+      const date = String(occurrenceDate || '').slice(0, 10);
+      const ms = /^\d{4}-\d{2}-\d{2}$/.test(date) ? Date.parse(date + 'T00:00:00Z') : NaN;
+      if (!Number.isFinite(ms) || new Date(ms).toISOString().slice(0, 10) !== date) {
+        throw new Error('Tanggal kemunculan tidak valid.');
+      }
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        let current;
+        try {
+          current = await loadVersionedRow('recurring', id, 'id,version,skipped_dates');
+        } catch (err) {
+          if (err && /skipped_dates|column|schema cache|PGRST/i.test(String(err.message || err))) {
+            throw new Error('Fitur lewati periode belum tersedia sampai migrasi database selesai.');
+          }
+          throw err;
+        }
+        if (!current) throw new Error('Jadwal rutin tidak ditemukan.');
+        const existing = Array.isArray(current.skipped_dates)
+          ? current.skipped_dates.map((d) => String(d).slice(0, 10)) : [];
+        const next = skip === false
+          ? existing.filter((d) => d !== date)
+          : Array.from(new Set(existing.concat(date))).sort();
+        if (next.length > 366) throw new Error('Terlalu banyak periode dilewati pada jadwal ini.');
+        const { data, error } = await sb.from('recurring').update({ skipped_dates: next })
+          .eq('id', id).eq('version', Number(current.version) || 1).select('id').maybeSingle();
+        if (error && ['PGRST204', '42703'].includes(error.code)) {
+          throw new Error('Fitur lewati periode belum tersedia sampai migrasi database selesai.');
+        }
+        fail(error);
+        if (data) return fetchRecurringOnly();
       }
       throw new Error('Jadwal rutin sudah berubah. Coba lagi.');
     },

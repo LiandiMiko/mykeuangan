@@ -426,8 +426,8 @@
       button.addEventListener('click', () => {
         const user = usersById.get(button.dataset.userId);
         if (!user) return;
-        if (button.dataset.adminAction === 'status') toggleUserStatus(user.id, button.dataset.value);
-        else if (button.dataset.adminAction === 'role') toggleUserRole(user.id, button.dataset.value);
+        if (button.dataset.adminAction === 'status') toggleUserStatus(user.id, button.dataset.value, user.email);
+        else if (button.dataset.adminAction === 'role') toggleUserRole(user.id, button.dataset.value, user.email);
         else if (button.dataset.adminAction === 'password') resetUserPassword(user.id, user.email || '');
         else if (button.dataset.adminAction === 'unlink_telegram') adminUnlinkUserTelegram(user.id, user.email || '');
         else if (button.dataset.adminAction === 'delete') adminDeleteUserAccount(user.id, user.email || '');
@@ -459,6 +459,105 @@
     bindAdminActionButtons(mobileList, usersById);
   }
 
+// --- Re-auth segar operasi admin destruktif (Gelombang 6) -------
+  // Modal menyebut aksi + target secara eksplisit; batal = tidak
+  // ada apa pun yang dikirim. Password admin sendiri ATAU passkey;
+  // passkey gagal tidak menutup modal — password tetap tersedia
+  // sebagai cadangan. Token bukti sekali pakai dari server
+  // diteruskan ke operasi; server yang memverifikasi ikatannya.
+  function buildAdminReauthHtml(opts, status) {
+    const actionLabel = admT('adm.reauth_action_' + opts.adminAction);
+    const target = escapeHtmlJS(opts.email || opts.uid);
+    const detailLabel = opts.detailLabel ? ' (' + escapeHtmlJS(opts.detailLabel) + ')' : '';
+    const hasPassword = !status || status.hasPassword !== false;
+    const hasWebAuthn = Boolean(status && status.hasWebAuthn);
+    return '<div class="text-left space-y-3">'
+      + '<p class="text-sm text-slate-700 dark:text-slate-200">'
+      + escapeHtmlJS(admT('adm.reauth_body')) + ' <strong>' + escapeHtmlJS(actionLabel)
+      + '</strong> ' + escapeHtmlJS(admT('adm.reauth_for')) + ' <strong>' + target + '</strong>'
+      + detailLabel + '.</p>'
+      + '<p class="text-xs text-slate-500 dark:text-slate-400">' + escapeHtmlJS(admT('adm.reauth_why')) + '</p>'
+      + (hasWebAuthn
+        ? '<button type="button" id="admin-reauth-passkey" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">'
+          + escapeHtmlJS(admT('adm.reauth_passkey')) + '</button>'
+        : '')
+      + (hasPassword
+        ? '<div><label for="admin-reauth-password" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">'
+          + escapeHtmlJS(admT('adm.reauth_password_label')) + '</label>'
+          + '<input id="admin-reauth-password" type="password" class="swal2-input" style="margin:0;width:100%" autocomplete="current-password" placeholder="'
+          + escapeHtmlJS(admT('adm.reauth_password_ph')) + '"></div>'
+        : '')
+      + '</div>';
+  }
+
+  async function promptAdminReauth(opts) {
+    let status = null;
+    try { status = await callServer('api_adminReauthStatus'); } catch (_) { status = null; }
+    if (status && status.lockedOut) {
+      await Swal.fire({ icon: 'warning', title: admT('adm.reauth_title'), text: admT('adm.reauth_locked'), customClass: { popup: getSwalClass() } });
+      return null;
+    }
+    if (status && status.isGoogleOnly && !status.hasWebAuthn) {
+      await Swal.fire({ icon: 'info', title: admT('adm.reauth_title'), text: admT('adm.reauth_google_only'), customClass: { popup: getSwalClass() } });
+      return null;
+    }
+    const hasPassword = !status || status.hasPassword !== false;
+    let passkeyToken = null;
+    const result = await Swal.fire({
+      icon: 'warning',
+      title: admT('adm.reauth_title'),
+      html: buildAdminReauthHtml(opts, status),
+      showCancelButton: true,
+      showConfirmButton: hasPassword,
+      confirmButtonText: admT('adm.reauth_confirm'),
+      cancelButtonText: t('btn.batal'),
+      focusConfirm: false,
+      customClass: { popup: getSwalClass() },
+      didOpen: () => {
+        const btn = document.getElementById('admin-reauth-passkey');
+        if (btn) {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+              const webauthn = root.__mkFeat && root.__mkFeat.webauthn;
+              if (!webauthn || typeof webauthn.adminReauthWithWebAuthn !== 'function') {
+                throw new Error('passkey unavailable');
+              }
+              passkeyToken = await webauthn.adminReauthWithWebAuthn(opts.adminAction, opts.uid, opts.detail || '');
+              Swal.close();
+            } catch (_) {
+              btn.disabled = false;
+              Swal.showValidationMessage(admT('adm.reauth_passkey_failed'));
+            }
+          });
+        }
+        const input = document.getElementById('admin-reauth-password');
+        if (input) input.focus();
+      },
+      preConfirm: async () => {
+        const input = document.getElementById('admin-reauth-password');
+        const password = input ? input.value : '';
+        if (!password) {
+          Swal.showValidationMessage(admT('adm.reauth_password_label'));
+          return false;
+        }
+        try {
+          return await callServer('api_adminReauthIssue', opts.adminAction, opts.uid, opts.detail || '', password);
+        } catch (err) {
+          Swal.showValidationMessage(toUserErrorMessage(err));
+          return false;
+        }
+      }
+    });
+    if (passkeyToken) return passkeyToken;
+    return result && result.isConfirmed && result.value ? result.value : null;
+  }
+
+  async function sha256HexClient(text) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
   async function confirmAndApplyAdminChange(opts) {
     const confirm = await Swal.fire({
       title: opts.title,
@@ -470,8 +569,13 @@
       customClass: { popup: getSwalClass() }
     });
     if (!confirm.isConfirmed) return;
+    const reauthToken = await promptAdminReauth({
+      adminAction: opts.adminAction, uid: opts.uid, email: opts.email,
+      detail: opts.value, detailLabel: opts.value
+    });
+    if (!reauthToken) return;
     try {
-      await callServer(opts.apiMethod, opts.uid, opts.value);
+      await callServer(opts.apiMethod, opts.uid, opts.value, reauthToken);
       if (!await loadAdminData()) {
         await Swal.fire({
           icon: 'warning',
@@ -487,7 +591,7 @@
     }
   }
 
-  function toggleUserStatus(uid, status) {
+  function toggleUserStatus(uid, status, email) {
     const actionText = status === 'suspended' ? 'menonaktifkan (suspend)' : 'mengaktifkan kembali';
     return confirmAndApplyAdminChange({
       title: 'Konfirmasi Status',
@@ -495,21 +599,23 @@
       icon: 'warning',
       confirmText: 'Ya, Lanjutkan',
       apiMethod: 'api_setUserStatus',
-      uid,
+      adminAction: 'set_user_status',
+      uid, email,
       value: status,
       reloadWarningTitle: 'Status tersimpan',
       successText: 'Status pengguna telah diperbarui.'
     });
   }
 
-  function toggleUserRole(uid, role) {
+  function toggleUserRole(uid, role, email) {
     return confirmAndApplyAdminChange({
       title: 'Konfirmasi Peran',
       text: `Ubah hak akses pengguna ini menjadi ${role.toUpperCase()}?`,
       icon: 'question',
       confirmText: 'Ubah Role',
       apiMethod: 'api_setUserRole',
-      uid,
+      adminAction: 'set_user_role',
+      uid, email,
       value: role,
       reloadWarningTitle: 'Role tersimpan',
       successText: 'Role pengguna telah diperbarui.'
@@ -718,8 +824,10 @@
       customClass: { popup: getSwalClass() }
     });
     if (!conf.isConfirmed) return;
+    const reauthToken = await promptAdminReauth({ adminAction: 'unlink_telegram', uid, email, detail: '' });
+    if (!reauthToken) return;
     try {
-      await callServer('api_adminUnlinkTelegram', uid);
+      await callServer('api_adminUnlinkTelegram', uid, reauthToken);
       await loadAdminData();
       Swal.fire({ icon: 'success', title: 'Tautan Telegram Diputus', timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (e) {
@@ -749,8 +857,10 @@
       }
     });
     if (!conf.isConfirmed || !conf.value) return;
+    const reauthToken = await promptAdminReauth({ adminAction: 'delete_user', uid, email, detail: '' });
+    if (!reauthToken) return;
     try {
-      await callServer('api_adminDeleteUser', uid, conf.value);
+      await callServer('api_adminDeleteUser', uid, conf.value, reauthToken);
       await loadAdminData();
       Swal.fire({ icon: 'success', title: 'Akun Pengguna Dihapus', timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
     } catch (e) {
@@ -761,8 +871,12 @@
   async function resetUserPassword(uid, email) {
     const password = await promptNewPassword(`Atur password untuk ${escapeHtmlJS(email)}`, { email });
     if (!password) return;
+    const reauthToken = await promptAdminReauth({
+      adminAction: 'reset_password', uid, email, detail: await sha256HexClient(password)
+    });
+    if (!reauthToken) return;
     try {
-      await callServer('api_adminSetPassword', uid, password);
+      await callServer('api_adminSetPassword', uid, password, reauthToken);
       await Swal.fire({ icon: 'success', title: 'Password pengguna berhasil diatur ulang.', customClass: { popup: getSwalClass() } });
     } catch (err) {
       await Swal.fire({ icon: 'error', title: 'Gagal mengatur password', text: toUserErrorMessage(err), customClass: { popup: getSwalClass() } });
@@ -973,6 +1087,7 @@
     buildAdminNotificationHtml,
     renderAdminNotifications
   };
+  root.__mkFeat.adminReauth = { buildAdminReauthHtml, promptAdminReauth };
   // Helper kesehatan cron diekspos untuk tes (tests/cron-health-admin.test.js).
   root.__mkFeat.cronHealth = {
     CRON_HEALTH_WARN_AFTER_MS,

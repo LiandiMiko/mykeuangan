@@ -266,6 +266,14 @@
   }
 
   async function promptVerifyCurrentPin(title) {
+    // Gelombang 7: kunci biometrik terdaftar -> re-auth sidik
+    // jari/wajah, cadangan password akun. PIN tidak lagi ditanya.
+    if (getBiolock()) {
+      const secret = await reauthLockSecret(title);
+      if (!secret) return false;
+      lastVerifiedPin = secret;
+      return true;
+    }
     const savedHash = localStorage.getItem('mk_app_pin_hash');
     if (!savedHash) return true;
     // S6: after the cut-off, a legacy hash can no longer be "verified"
@@ -830,10 +838,6 @@
   }
 
   function buildAccountSettingsHtml(hasPin) {
-    const pinStatus = hasPin ? t('rec.active') : t('pin.not_set');
-    const pinPlaceholder = hasPin
-      ? t('pin.keep_or_new')
-      : t('pin.example');
     // A1: saklar "Tampilkan saldo di widget". Default-nya mengikuti
     // aturan widget-snapshot.js (tampil bila tanpa PIN, sembunyi bila
     // PIN aktif) bila pengguna belum pernah memilih.
@@ -849,16 +853,45 @@
       } catch (_) { /* ignore */ }
       return !hasPin;
     })();
+    // G9: pemilih tema widget (5 tema resmi). Meta warna dari
+    // widget-snapshot.js supaya swatch Pengaturan = warna widget.
+    const widgetTheme = (() => {
+      const ws = root.__mkWidgetSnapshot || {};
+      try { return typeof ws.getWidgetTheme === 'function' ? ws.getWidgetTheme() : 'forest'; }
+      catch (_) { return 'forest'; }
+    })();
+    const widgetThemeMeta = (root.__mkWidgetSnapshot || {}).WIDGET_THEME_META || {
+      forest: { label: 'Forest', bg: '#F2F7F3', accent: '#176B4D', ink: '#17241E' },
+      pink: { label: 'Pink', bg: '#FFF5F9', accent: '#BE185D', ink: '#422338' },
+      blue: { label: 'Blue', bg: '#F2F8FE', accent: '#2563EB', ink: '#172F4B' },
+      pixel: { label: 'Pixel', bg: '#E7EDCF', accent: '#306230', ink: '#0F380F' },
+      ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' }
+    };
+    const widgetThemeOptions = ['forest', 'pink', 'blue', 'pixel', 'ramp'].map((key) => {
+      const meta = widgetThemeMeta[key];
+      const checked = widgetTheme === key;
+      return `<label class="flex-1 cursor-pointer" style="min-width:56px">
+          <input type="radio" name="acc-widget-theme" value="${key}" class="sr-only" ${checked ? 'checked' : ''}>
+          <span class="block rounded-xl border-2 px-2 py-2 text-center font-bold ${checked ? 'border-brand' : 'border-slate-200 dark:border-slate-700'}" style="background:${meta.bg};color:${meta.ink}">
+            <span class="mx-auto mb-1 block w-8 rounded-full" style="height:12px;background:${meta.accent};border:1px solid rgba(0,0,0,0.12)"></span>${meta.label}
+          </span>
+        </label>`;
+    }).join('');
     return `
       <div class="text-left space-y-3 text-xs">
         <div>
           <label for="acc-display-name" class="block font-bold text-slate-500 mb-1">${t('akun.display_name')}</label>
           <input id="acc-display-name" class="swal2-input" style="margin:0;width:100%" maxlength="60" value="${escapeHtmlJS(root.sessionUser || '')}">
         </div>
-        <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
-          <label for="acc-pin-input" class="block font-bold text-slate-500 mb-1">${t('pin.app_label')} ${pinStatus})</label>
-          <input id="acc-pin-input" type="password" inputmode="numeric" maxlength="6" class="swal2-input" style="margin:0;width:100%" placeholder="${pinPlaceholder}">
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('pin.app_hint')}</p>
+        <div class="pt-2 border-t border-slate-200 dark:border-slate-700" id="acc-biolock-section">
+          <span class="block font-bold text-slate-500 mb-1">${t('biolock.settings_label')} (${getBiolock() ? t('biolock.status_on') : hasPin ? t('biolock.status_pin') : t('biolock.status_off')})</span>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('biolock.settings_hint')}</p>
+          <div class="flex flex-wrap gap-2 mt-2.5">
+            ${getBiolock()
+              ? `<button type="button" id="acc-biolock-disable-btn" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${t('biolock.disable')}</span></button>`
+              : `<button type="button" id="acc-biolock-enable-btn" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-fingerprint" aria-hidden="true"></i> <span>${hasPin ? t('biolock.migrate_yes') : t('biolock.enable')}</span></button>`}
+            <button type="button" id="acc-biolock-guide-btn" class="min-h-11 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 font-bold inline-flex items-center justify-center gap-1.5">${t('biolock.guide')}</button>
+          </div>
         </div>
         <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
           <label for="acc-widget-balance" class="flex items-start gap-2 cursor-pointer">
@@ -868,10 +901,13 @@
               <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${t('widget.show_balance_hint')}</span>
             </span>
           </label>
+          <span class="block font-bold text-slate-500 mt-3 mb-1.5">${t('widget.theme')}</span>
+          <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="${t('widget.theme')}">${widgetThemeOptions}</div>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('widget.theme_hint')}</span>
         </div>
         <div class="flex flex-wrap gap-2 pt-2">
           <button type="button" data-action="swalClose|changeOwnPassword" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 inline-flex items-center justify-center gap-1.5"><i class="ph ph-key" aria-hidden="true"></i> <span>${t('akun.change_password')}</span></button>
-          ${hasPin ? `<button type="button" id="acc-clear-pin-btn" class="min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${t('pin.remove')}</span></button>` : ''}
+          ${hasPin && !getBiolock() ? `<button type="button" id="acc-clear-pin-btn" class="min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${t('pin.remove')}</span></button>` : ''}
         </div>
         <div class="pt-3 border-t border-slate-200 dark:border-slate-700 space-y-2">
           <p class="text-xs text-slate-500 dark:text-slate-400">
@@ -887,6 +923,16 @@
   }
 
   function bindAccountModalEvents() {
+    // G9: sorot tema widget terpilih seketika (tanpa class peer-*).
+    document.querySelectorAll('input[name="acc-widget-theme"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        document.querySelectorAll('input[name="acc-widget-theme"]').forEach((r) => {
+          const card = r.nextElementSibling;
+          if (card) card.style.borderColor = r.checked ? '' : 'transparent';
+          if (card) card.classList.toggle('border-brand', r.checked);
+        });
+      });
+    });
     const clr = document.getElementById('acc-clear-pin-btn');
     if (clr) {
       clr.addEventListener('click', async () => {
@@ -916,6 +962,12 @@
         Swal.fire({ icon: 'info', title: t('pin.removed'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       });
     }
+    const bioEnable = document.getElementById('acc-biolock-enable-btn');
+    if (bioEnable) bioEnable.addEventListener('click', async () => { Swal.close(); await enableBiolockFlow(); });
+    const bioDisable = document.getElementById('acc-biolock-disable-btn');
+    if (bioDisable) bioDisable.addEventListener('click', async () => { Swal.close(); await disableBiolockFlow(); });
+    const bioGuide = document.getElementById('acc-biolock-guide-btn');
+    if (bioGuide) bioGuide.addEventListener('click', () => { Swal.close(); if (typeof root.openOnboardingWizard === 'function') root.openOnboardingWizard(true); });
     const delBtn = document.getElementById('acc-delete-account-btn');
     if (delBtn) delBtn.addEventListener('click', () => { Swal.close(); deleteOwnAccountFlow(); });
     if (root.__mkFeat && typeof root.__mkFeat.decorateAccountBiometricRow === 'function') {
@@ -935,7 +987,8 @@
       didOpen: bindAccountModalEvents,
       preConfirm: () => {
         const displayName = (document.getElementById('acc-display-name').value || '').trim();
-        const pin = (document.getElementById('acc-pin-input').value || '').trim();
+        const pinEl = document.getElementById('acc-pin-input');
+        const pin = pinEl ? (pinEl.value || '').trim() : '';
         const widgetBalanceEl = document.getElementById('acc-widget-balance');
         if (displayName.length < 2) {
           Swal.showValidationMessage(t('akun.name_min'));
@@ -945,7 +998,8 @@
           Swal.showValidationMessage(checkPinPolicy(pin));
           return false;
         }
-        return { displayName, pin, widgetBalance: widgetBalanceEl ? Boolean(widgetBalanceEl.checked) : null };
+        const widgetThemeEl = document.querySelector('input[name="acc-widget-theme"]:checked');
+        return { displayName, pin, widgetBalance: widgetBalanceEl ? Boolean(widgetBalanceEl.checked) : null, widgetTheme: widgetThemeEl ? widgetThemeEl.value : null };
       }
     });
     if (!res.isConfirmed || !res.value) return;
@@ -1013,6 +1067,16 @@
       // default "mati bila PIN aktif" tidak menimpa pilihan pengguna.
       if (typeof val.widgetBalance === 'boolean') {
         try { localStorage.setItem('mk_widget_show_balance', val.widgetBalance ? '1' : '0'); } catch (_) { /* ignore */ }
+        pushWidgetSnapshotAfterPinChange();
+      }
+      // G9: tema widget persisten; snapshot berikutnya membawanya ke
+      // native (push paksa supaya widget langsung berganti tema).
+      if (typeof val.widgetTheme === 'string') {
+        const ws = root.__mkWidgetSnapshot || {};
+        if (typeof ws.setWidgetTheme === 'function') ws.setWidgetTheme(val.widgetTheme);
+        else {
+          try { localStorage.setItem('mk_widget_theme', val.widgetTheme); } catch (_) { /* ignore */ }
+        }
         pushWidgetSnapshotAfterPinChange();
       }
       Swal.fire({ icon: 'success', title: t('akun.saved'), timer: 1300, showConfirmButton: false, customClass: { popup: getSwalClass() } });
@@ -1386,7 +1450,7 @@
         '<div class="w-16 h-16 brand-gradient brand-border-glow rounded-3xl flex items-center justify-center shrink-0">' +
         '<i class="ph ph-wallet text-3xl text-white" aria-hidden="true"></i></div>' +
         '<p class="font-extrabold text-lg text-slate-900 dark:text-white tracking-tight">' + t('pin.app_locked') + '</p>' +
-        '<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center leading-relaxed">' + t('pin.enter_to_continue') + '</p>';
+        '<p class="text-xs font-semibold text-slate-500 dark:text-slate-400 text-center leading-relaxed">' + (getBiolock() ? t('biolock.enter_to_continue') : t('pin.enter_to_continue')) + '</p>';
       pinLockOverlayEl = ov;
     }
     if (!document.body.contains(pinLockOverlayEl)) document.body.appendChild(pinLockOverlayEl);
@@ -1425,6 +1489,12 @@
   }
 
   async function verifyAppPinIfEnabledInner() {
+    // Gelombang 7: kunci biometrik terdaftar = jalur utama. PIN
+    // tidak ditanya lagi; gagal biometrik -> password akun.
+    if (getBiolock()) {
+      const bioResult = await verifyBiolockIfEnrolled();
+      if (bioResult !== null) return bioResult;
+    }
     const savedHash = localStorage.getItem('mk_app_pin_hash');
     // v3.20.30 (B1): JANGAN langsung return true bila hash hilang.
     // Hash hilang + sesi terikat PIN = persis bypass audit B1 (hapus
@@ -1552,6 +1622,9 @@
           }
           await unlockPinSession(pin);
           await markPinUnlocked();
+          // Tawaran pindah ke biometrik sesudah masuk (tidak
+          // memblokir boot; ditunda 7 hari bila ditolak).
+          setTimeout(() => { maybeOfferBiolockMigration(); }, 600);
           break;
         }
         const st = await recordFailedPinAttempt();
@@ -1752,9 +1825,337 @@
     return true;
   }
 
+
+  /* ============================================================
+     GELOMBANG 7 — ORKESTRASI KUNCI BIOMETRIK TANPA PIN
+     Bahan kunci internal (hash verifikasi, wrap DEK, envelope
+     sesi) memakai rahasia acak 256-bit menggantikan PIN, sehingga
+     seluruh enkripsi lokal existing (snapshot, antrean offline,
+     kunci Gemini, sesi, widget termask) tetap berlaku persis.
+     Rahasia hanya bisa dibuka biometrik terikat kripto atau
+     password akun (lihat ui-feat-native-ux.js __mkFeat.biolock).
+     ============================================================ */
+  function getBiolock() {
+    const feat = root.__mkFeat || {};
+    return feat.biolock && typeof feat.biolock.readBiolock === 'function' ? feat.biolock.readBiolock() : null;
+  }
+  function biolockApi() { return (root.__mkFeat && root.__mkFeat.biolock) || null; }
+
+  // Buka DEK + sesi dengan rahasia. Hash yang belum sempat diganti
+  // (crash di tengah migrasi) diperbaiki di sini bila DEK terbukti
+  // bisa dibuka rahasia — pemulihan mandiri, bukan jalan buntu.
+  async function unlockWithLockSecret(secret) {
+    if (!secret) return false;
+    lastVerifiedPin = secret;
+    if (!(await ensurePinDataKeyAfterUnlock(secret))) return false;
+    await unlockPinSession(secret);
+    const savedHash = localStorage.getItem('mk_app_pin_hash');
+    if (!savedHash || !(await verifyPinMatches(secret, savedHash))) {
+      try { localStorage.setItem('mk_app_pin_hash', await hashPin(secret)); } catch (_) { /* diperbaiki unlock berikut */ }
+    }
+    await markPinUnlocked();
+    return true;
+  }
+
+  async function promptBiolockPassword(blob) {
+    if (!blob || !blob.passwordWrap) return null;
+    const res = await Swal.fire({
+      ...basePinLockAlertOpts(),
+      title: t('biolock.password_title'),
+      html: `<p class="text-xs text-left">${t('biolock.password_text')}</p>`,
+      input: 'password',
+      inputAttributes: { autocomplete: 'current-password' },
+      inputPlaceholder: t('akun.password'),
+      showCancelButton: true,
+      confirmButtonText: t('pin.unlock'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (res.isDenied) return 'signout';
+    if (!res.isConfirmed || !res.value) return null;
+    const api = biolockApi();
+    const secret = api ? await api.unwrapSecretWithPassword(blob, String(res.value)) : null;
+    if (!secret) {
+      await recordFailedPinAttempt();
+      await Swal.fire({ icon: 'error', title: t('pin.wrong_password'), text: t('biolock.password_wrong'), customClass: { popup: getSwalClass() } });
+      return null;
+    }
+    return secret;
+  }
+
+  // Re-auth untuk aksi sensitif di Pengaturan (matikan kunci dll):
+  // biometrik dulu, password akun sebagai cadangan. Tidak pernah
+  // mengunci permanen: password selalu bisa dicoba lagi.
+  async function reauthLockSecret(title) {
+    const blob = getBiolock();
+    const api = biolockApi();
+    if (!blob || !api) return null;
+    const secret = await api.unwrapSecretWithBiometric(blob);
+    if (secret) return secret;
+    const res = await Swal.fire({
+      title: title || t('biolock.reauth_title'),
+      text: t('biolock.reauth_text'),
+      showCancelButton: Boolean(blob.passwordWrap),
+      confirmButtonText: blob.passwordWrap ? t('biolock.use_password') : t('btn.tutup'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!res.isConfirmed || !blob.passwordWrap) return null;
+    const pw = await promptBiolockPassword(blob);
+    return pw && pw !== 'signout' ? pw : null;
+  }
+
+  // Layar kunci biometrik. Urutan: overlay opaque tampil DULU,
+  // prompt biometrik sesudahnya (animasi masuk/boot tidak menutupi
+  // prompt — lihat ui-shell showPixelBootScreen). Gagal/batal ->
+  // dialog pilihan coba lagi / password / keluar, berulang tanpa
+  // lockout permanen.
+  async function verifyBiolockIfEnrolled() {
+    const blob = getBiolock();
+    const api = biolockApi();
+    if (!blob || !api) return null;
+    if (sessionStorage.getItem('mk_pin_unlocked') === '1' && hasPinDataKey() && (!hasPinBoundSession() || hasPinSessionKey())) return true;
+    pinPromptShown = true;
+    const mainEl = document.getElementById('mainContent');
+    if (mainEl) mainEl.classList.add('blur-md', 'pointer-events-none');
+    showPinLockOverlay();
+    try {
+      let firstTry = true;
+      while (true) {
+        if (firstTry) {
+          firstTry = false;
+          const secret = await api.unwrapSecretWithBiometric(blob);
+          if (secret && (await unlockWithLockSecret(secret))) return true;
+          if (secret) {
+            await Swal.fire({ icon: 'error', title: t('biolock.recovery_title'), text: t('biolock.recovery_text'), customClass: { popup: getSwalClass() } });
+            return false;
+          }
+        }
+        const waitSec = api && root.__mkFeat.biometricLock ? root.__mkFeat.biometricLock.getBiometricCooldownSeconds() : 0;
+        const res = await Swal.fire({
+          ...basePinLockAlertOpts(),
+          icon: 'info',
+          title: t('biolock.locked_title'),
+          text: waitSec > 0 ? t('biolock.cooldown_text').replace('{n}', waitSec) : t('biolock.locked_text'),
+          showCancelButton: Boolean(blob.passwordWrap),
+          confirmButtonText: t('biolock.retry_biometric'),
+          cancelButtonText: t('biolock.use_password'),
+          customClass: { popup: getSwalClass() }
+        });
+        if (res.isDenied) { if (typeof root.logout === 'function') root.logout(); return false; }
+        if (res.dismiss === (Swal.DismissReason && Swal.DismissReason.cancel) || (!res.isConfirmed && blob.passwordWrap)) {
+          const pw = await promptBiolockPassword(blob);
+          if (pw === 'signout') { if (typeof root.logout === 'function') root.logout(); return false; }
+          if (pw && (await unlockWithLockSecret(pw))) {
+            // Kunci biometrik lama tidak valid (mis. sidik jari baru
+            // ditambah): tawarkan pendaftaran ulang sesudah masuk,
+            // tanpa memblokir pemulihan.
+            try {
+              if (sessionStorage.getItem('mk_biolock_key_invalidated') === '1') {
+                sessionStorage.removeItem('mk_biolock_key_invalidated');
+                sessionStorage.setItem('mk_biolock_reenroll_offer', '1');
+              }
+            } catch (_) { /* abaikan */ }
+            return true;
+          }
+          continue;
+        }
+        const secret = await api.unwrapSecretWithBiometric(blob);
+        if (secret && (await unlockWithLockSecret(secret))) return true;
+      }
+    } finally {
+      pinPromptShown = false;
+      hidePinLockOverlay();
+      if (mainEl) mainEl.classList.remove('blur-md', 'pointer-events-none');
+    }
+  }
+
+  async function currentAccountIsGoogleOnly() {
+    const sb = getAuthClient();
+    try {
+      if (sb && sb.auth && typeof sb.auth.getUser === 'function') {
+        const { data } = await sb.auth.getUser();
+        return Boolean(data && data.user && isGoogleOnlyAccount(data.user));
+      }
+    } catch (_) { /* abaikan */ }
+    return false;
+  }
+
+  // Aktifkan / migrasi ke kunci biometrik. Pengguna ber-PIN:
+  // verifikasi PIN lama SEKALI (di pemanggil / di sini), lalu PIN
+  // pensiun. Pengguna tanpa kunci: hanya atas persetujuan eksplisit
+  // di Pengaturan/onboarding, tidak pernah dipaksa tiba-tiba.
+  // Semua bungkus dibuat + DIBUKTIKAN bisa dibuka sebelum bahan
+  // kunci diganti; gagal di titik mana pun sebelum commit =
+  // keadaan lama utuh.
+  async function enableBiolockFlow() {
+    const api = biolockApi();
+    if (!api) return false;
+    const avail = await api.checkBiolockAvailability();
+    if (!avail.supported) {
+      await Swal.fire({ icon: 'warning', title: t('biolock.unsupported_title'), text: t('biolock.unsupported_text'), customClass: { popup: getSwalClass() } });
+      return false;
+    }
+    const hasPin = Boolean(localStorage.getItem('mk_app_pin_hash')) && !getBiolock();
+    let oldPin = lastVerifiedPin || '';
+    if (hasPin && !oldPin) {
+      if (!(await promptVerifyCurrentPin(t('biolock.verify_pin_once')))) return false;
+      oldPin = lastVerifiedPin;
+    }
+    const googleOnly = await currentAccountIsGoogleOnly();
+    let password = '';
+    if (!googleOnly) {
+      const res = await Swal.fire({
+        title: t('biolock.setup_password_title'),
+        html: `<p class="text-xs text-left">${t('biolock.setup_password_text')}</p>`,
+        input: 'password',
+        inputAttributes: { autocomplete: 'current-password' },
+        inputPlaceholder: t('akun.password'),
+        showCancelButton: true,
+        confirmButtonText: t('btn.lanjut'),
+        cancelButtonText: t('btn.batal'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (!res.isConfirmed || !res.value) return false;
+      password = String(res.value);
+      // Password pemulihan WAJIB terbukti benar sekarang (online
+      // sekali); bungkus dari password salah = jalan pulang palsu.
+      const sb = getAuthClient();
+      let email = '';
+      try { const { data } = await sb.auth.getUser(); email = (data && data.user && data.user.email) || ''; } catch (_) { /* abaikan */ }
+      if (!sb || !email) {
+        await Swal.fire({ icon: 'warning', title: t('pin.pw_unavailable_title'), text: t('biolock.setup_needs_online'), customClass: { popup: getSwalClass() } });
+        return false;
+      }
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        await Swal.fire({ icon: 'error', title: t('pin.wrong_password'), text: t('biolock.setup_password_wrong'), customClass: { popup: getSwalClass() } });
+        return false;
+      }
+    } else {
+      const res = await Swal.fire({
+        icon: 'warning', title: t('biolock.google_only_title'), text: t('biolock.google_only_text'),
+        showCancelButton: true, confirmButtonText: t('btn.lanjut'), cancelButtonText: t('btn.batal'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (!res.isConfirmed) return false;
+    }
+    const secret = api.randomSecret();
+    let bioPart;
+    try {
+      bioPart = await api.createBiometricWrap(secret);
+    } catch (err) {
+      const code = String((err && err.code) || '');
+      await Swal.fire({
+        icon: 'warning',
+        title: code === 'prf_unsupported' || code === 'native_plugin_missing' ? t('biolock.unsupported_title') : t('biolock.setup_failed_title'),
+        text: code === 'prf_unsupported' || code === 'native_plugin_missing' ? t('biolock.unsupported_text') : t('biolock.setup_failed_text'),
+        customClass: { popup: getSwalClass() }
+      });
+      return false;
+    }
+    const passwordWrap = password ? await api.wrapSecretWithPassword(secret, password) : null;
+    const blob = Object.assign({ format: 'mk-biolock-v1', createdAt: Date.now(), passwordWrap }, bioPart);
+    // Buktikan kedua jalan bisa membuka rahasia SEBELUM commit.
+    const provenBio = await api.unwrapSecretWithBiometric(blob);
+    const provenPw = passwordWrap ? await api.unwrapSecretWithPassword(blob, password) : secret;
+    if (provenBio !== secret || provenPw !== secret) {
+      await Swal.fire({ icon: 'error', title: t('biolock.setup_failed_title'), text: t('biolock.setup_failed_text'), customClass: { popup: getSwalClass() } });
+      return false;
+    }
+    // Commit: blob dulu (jalan pemulihan bila crash di tengah),
+    // arsip bahan lama, ikat sesi, bungkus ulang DEK yang sama,
+    // hash terakhir. Unlock biometrik memperbaiki hash bila perlu.
+    const feat = root.__mkFeat || {};
+    try { if (typeof feat.archiveQueuePin === 'function') feat.archiveQueuePin(root.__mkAuthUserId); } catch (_) { /* arsip best-effort */ }
+    api.writeBiolock(blob);
+    if ((await bindCurrentSessionToPin(secret)) === 'failed') {
+      await Swal.fire({ icon: 'error', title: t('biolock.setup_failed_title'), text: t('pin.session_bind_failed_text'), customClass: { popup: getSwalClass() } });
+      return false;
+    }
+    if (localStorage.getItem(PIN_DATA_KEY_WRAP_KEY)) {
+      if (!pinDataKey && oldPin) await unwrapPinDataKey(oldPin);
+      if (!pinDataKey || !(await rewrapPinDataKey(oldPin, secret))) {
+        await Swal.fire({ icon: 'error', title: t('biolock.recovery_title'), text: t('biolock.recovery_text'), customClass: { popup: getSwalClass() } });
+        return false;
+      }
+    } else {
+      await createPinDataKey(secret);
+      await migrateLocalDataToEncrypted();
+    }
+    localStorage.setItem('mk_app_pin_hash', await hashPin(secret));
+    if (root.__mkAuthUserId) localStorage.removeItem('mk_offline_pin_disabled_v2:' + encodeURIComponent(root.__mkAuthUserId));
+    try { localStorage.removeItem('mk_biolock_migration_snooze'); } catch (_) { /* abaikan */ }
+    lastVerifiedPin = secret;
+    await markPinUnlocked();
+    pushWidgetSnapshotAfterPinChange();
+    await Swal.fire({ icon: 'success', title: t('biolock.enabled_title'), text: t('biolock.enabled_text'), customClass: { popup: getSwalClass() } });
+    return true;
+  }
+
+  // Matikan kunci: re-auth biometrik/password, data lokal kembali
+  // plaintext, sesi kembali plaintext, semua bahan kunci dihapus.
+  async function disableBiolockFlow() {
+    const api = biolockApi();
+    const secret = await reauthLockSecret(t('biolock.disable_title'));
+    if (!secret) return false;
+    if (!pinDataKey && !(await unwrapPinDataKey(secret))) {
+      await Swal.fire({ icon: 'error', title: t('biolock.recovery_title'), text: t('biolock.recovery_text'), customClass: { popup: getSwalClass() } });
+      return false;
+    }
+    try { await migrateLocalDataToPlaintext(); } catch (err) {
+      if (typeof showActionError === 'function') showActionError(err);
+      return false;
+    }
+    const feat = root.__mkFeat || {};
+    if (typeof feat.archiveQueuePin === 'function') feat.archiveQueuePin(root.__mkAuthUserId);
+    if (root.__mkAuthUserId) localStorage.setItem('mk_offline_pin_disabled_v2:' + encodeURIComponent(root.__mkAuthUserId), '1');
+    localStorage.removeItem('mk_app_pin_hash');
+    localStorage.removeItem('mk_app_pin_salt');
+    localStorage.removeItem(PIN_DATA_KEY_WRAP_KEY);
+    localStorage.removeItem('mk_biometric_pin_enabled');
+    localStorage.removeItem('mk_biometric_cred_id');
+    if (api) { api.clearBiolock(); await api.deleteNativeLockKey(); }
+    clearPinDataKey();
+    await unbindSessionFromPin();
+    await writePinLockState({ attempts: 0, lockedUntil: 0, lockoutCount: 0, failuresTotal: 0, passwordResetRequired: false });
+    sessionStorage.removeItem('mk_pin_unlocked');
+    pushWidgetSnapshotAfterPinChange();
+    await Swal.fire({ icon: 'info', title: t('biolock.disabled_title'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+    return true;
+  }
+
+  // Tawaran migrasi untuk pengguna PIN lama: sesudah PIN benar,
+  // tidak memblokir masuk, bisa ditunda 7 hari.
+  async function maybeOfferBiolockMigration() {
+    try {
+      if (getBiolock() || !localStorage.getItem('mk_app_pin_hash')) return;
+      const snooze = Number(localStorage.getItem('mk_biolock_migration_snooze') || 0);
+      if (snooze && Date.now() - snooze < 7 * 24 * 60 * 60 * 1000) return;
+      const api = biolockApi();
+      if (!api) return;
+      const avail = await api.checkBiolockAvailability();
+      if (!avail.supported) return;
+      const res = await Swal.fire({
+        icon: 'info', title: t('biolock.migrate_title'), text: t('biolock.migrate_text'),
+        showCancelButton: true, confirmButtonText: t('biolock.migrate_yes'), cancelButtonText: t('biolock.migrate_later'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (!res.isConfirmed) {
+        try { localStorage.setItem('mk_biolock_migration_snooze', String(Date.now())); } catch (_) { /* abaikan */ }
+        return;
+      }
+      await enableBiolockFlow();
+    } catch (_) { /* tawaran best-effort, tidak boleh merusak masuk */ }
+  }
+
   Object.assign(root, { openAccountSettingsModal, deleteOwnAccountFlow, openQuickAddMenu, installPwaApp });
   root.__mkFeat = root.__mkFeat || {};
   root.__mkFeat.saveInitialAppPin = saveInitialAppPin;
+  root.__mkFeat.enableBiolockFlow = enableBiolockFlow;
+  root.__mkFeat.disableBiolockFlow = disableBiolockFlow;
+  root.__mkFeat.maybeOfferBiolockMigration = maybeOfferBiolockMigration;
+  root.__mkFeat.biolockFlow = { getBiolock, unlockWithLockSecret, verifyBiolockIfEnrolled, reauthLockSecret, promptBiolockPassword };
   // Hotfix P0: dipakai tests/hotfix-p0-ambiguous-id.test.js (regresi hasPin).
   root.__mkFeat.applyAccountSettingsUpdate = applyAccountSettingsUpdate;
   // Gelombang 4: dipakai toggleBiometricUnlock() saat mematikan biometrik.

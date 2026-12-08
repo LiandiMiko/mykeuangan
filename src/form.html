@@ -26,6 +26,11 @@
       <input type="hidden" id="tr_action">
       <input type="hidden" id="tr_row">
 
+      <!-- Gelombang 3: penjelasan duplikat (tanggal hari ini, belum
+        tersimpan, foto struk tidak ikut). Diisi duplicateTransaction,
+        disembunyikan lagi saat form dibuka biasa/edit. -->
+      <div id="tr_duplicate_notice" role="status" class="hide mb-4 sm:mb-6 space-y-1.5 p-3.5 rounded-2xl bg-brand/10 border border-brand/30 text-xs font-semibold text-slate-700 dark:text-slate-200"></div>
+
       <!-- Sprint 1 UX (v3.20.34) Fase 4 — segmented control tipe di
         DALAM form: ganti Pemasukan/Pengeluaran tanpa keluar form
         (dulu harus tutup form → buka lagi dari tombol lain). -->
@@ -73,7 +78,7 @@
         </div>
       </div>
       <div class="mb-4 sm:mb-6">
-        <label for="tr_nominal" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-600 dark:text-slate-400" data-i18n="form.nominal">Nominal Transaksi (Rp)</label>
+        <label for="tr_nominal" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-600 dark:text-slate-400" data-i18n="form.nominal">Nominal Transaksi</label>
         <div class="relative">
           <span class="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 font-bold text-slate-500 dark:text-slate-400">Rp</span>
           <input type="text" id="tr_nominal" inputmode="decimal" enterkeyhint="done" autocomplete="off" required placeholder="0 atau 25000+15000" aria-describedby="tr_nominal_error" class="w-full pl-12 sm:pl-14 pr-5 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand text-2xl sm:text-3xl font-black text-slate-800 dark:text-white tabular-nums">
@@ -105,6 +110,29 @@
           </div>
           <p id="tr_split_cat_error" role="alert" class="hide text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
         </div>
+      </div>
+      <!-- Gelombang 2: lampiran foto struk persisten (maks 3/transaksi).
+        Terlihat langsung, bukan di Lanjutan: bukti belanja adalah bagian
+        dari mencatat, bukan opsi tersembunyi. -->
+      <div id="tr_receipt_box" class="mb-4 sm:mb-6 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">
+        <div class="flex items-center gap-2">
+          <i class="ph ph-receipt text-base text-brand dark:text-brand-ink" aria-hidden="true"></i>
+          <p class="text-xs font-bold text-slate-700 dark:text-slate-200" data-i18n="receipt.title">Foto Struk</p>
+        </div>
+        <div id="tr_receipt_list" class="mt-3 flex flex-wrap gap-2.5"></div>
+        <div id="tr_receipt_add" class="mt-3 flex flex-wrap gap-2">
+          <button type="button" data-action="pickReceipt" data-args='["camera"]' class="min-h-11 px-3.5 py-2 rounded-xl bg-brand/10 hover:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+            <i class="ph ph-camera text-base" aria-hidden="true"></i>
+            <span data-i18n="receipt.take_photo">Ambil Foto</span>
+          </button>
+          <button type="button" data-action="pickReceipt" data-args='["gallery"]' class="min-h-11 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
+            <i class="ph ph-upload-simple text-base" aria-hidden="true"></i>
+            <span data-i18n="receipt.from_gallery">Dari Galeri</span>
+          </button>
+          <input type="file" id="tr_receipt_camera_input" accept="image/jpeg,image/png,image/webp" capture="environment" class="hidden" data-action="handleReceiptFile" data-args='["$event"]' data-action-on="change">
+          <input type="file" id="tr_receipt_gallery_input" accept="image/jpeg,image/png,image/webp" class="hidden" data-action="handleReceiptFile" data-args='["$event"]' data-action-on="change">
+        </div>
+        <p id="tr_receipt_hint" class="mt-2 text-xs text-slate-500 dark:text-slate-400" aria-live="polite"></p>
       </div>
       <!-- Sprint 1 UX (v3.20.34) Fase 4 — "Lanjutan" sebagai disclosure:
         catatan/tag, Split Bill, dan kalkulator tersembunyi sampai

@@ -25,10 +25,10 @@
     const today = demoTodayIso();
     const curPeriod = today.slice(0, 7);
     const wallets = [
-      { id: 'demo-w-bca', name: 'BCA (m-banking)', kind: 'bank', openingBalance: 8500000, creditLimit: null, billingDay: null, dueDay: null, sort: 1, version: 1 },
-      { id: 'demo-w-gopay', name: 'GoPay', kind: 'ewallet', openingBalance: 950000, creditLimit: null, billingDay: null, dueDay: null, sort: 2, version: 1 },
-      { id: 'demo-w-cash', name: 'Tunai', kind: 'cash', openingBalance: 450000, creditLimit: null, billingDay: null, dueDay: null, sort: 3, version: 1 },
-      { id: 'demo-w-cc', name: 'Kartu Kredit BCA', kind: 'credit_card', openingBalance: 0, creditLimit: 10000000, billingDay: 20, dueDay: 5, sort: 4, version: 1 }
+      { id: 'demo-w-bca', name: 'BCA (m-banking)', kind: 'bank', currency: 'IDR', openingBalance: 8500000, creditLimit: null, billingDay: null, dueDay: null, sort: 1, version: 1 },
+      { id: 'demo-w-gopay', name: 'GoPay', kind: 'ewallet', currency: 'IDR', openingBalance: 950000, creditLimit: null, billingDay: null, dueDay: null, sort: 2, version: 1 },
+      { id: 'demo-w-cash', name: 'Tunai', kind: 'cash', currency: 'IDR', openingBalance: 450000, creditLimit: null, billingDay: null, dueDay: null, sort: 3, version: 1 },
+      { id: 'demo-w-cc', name: 'Kartu Kredit BCA', kind: 'credit_card', currency: 'IDR', openingBalance: 0, creditLimit: 10000000, billingDay: 20, dueDay: 5, sort: 4, version: 1 }
     ];
     const transactions = [];
     for (let i = 11; i >= 1; i -= 1) {
@@ -39,6 +39,15 @@
         { id: `demo-tx-out2-${i}`, tanggal: `${p}-18`, tipe: 'Pengeluaran', kategori: 'Transport', nominal: 520000 + ((i % 3) * 90000), keterangan: 'BBM & Commuter', walletId: 'demo-w-cash', version: 1 }
       );
     }
+    // Gelombang 4 demo: pola ganti oli tiap 2 bulan supaya kartu
+    // rekomendasi recurring muncul dari data demo itu sendiri.
+    [8, 6, 4, 2].forEach((back, idx) => {
+      transactions.push({
+        id: 'demo-tx-oli-' + idx, tanggal: shiftIsoMonths(curPeriod, -back) + '-10',
+        tipe: 'Pengeluaran', kategori: 'Transport', nominal: 150000 + (idx % 2) * 5000,
+        keterangan: 'Ganti oli motor', walletId: 'demo-w-cash', version: 1
+      });
+    });
     transactions.push(
       { id: 'demo-tx-cur-1', tanggal: `${curPeriod}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 10500000, keterangan: 'Gaji Bulan Ini (Demo)', walletId: 'demo-w-bca', version: 1 },
       { id: 'demo-tx-cur-2', tanggal: `${curPeriod}-02`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 680000, keterangan: 'Belanja Groceries Mingguan', walletId: 'demo-w-gopay', version: 1 },
@@ -73,8 +82,10 @@
       snapshots: [],
       recurring: [],
       debtDueDates: {},
+      receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
+      currencyRates: {},
       payrollDay: 1
     };
   }
@@ -110,10 +121,17 @@
       snapshots: s.snapshots,
       recurring: s.recurring,
       debtDueDates: s.debtDueDates,
+      receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
+      currencyRates: s.currencyRates || {},
       payrollDay: s.payrollDay
     });
+  }
+
+  function demoWalletCurrency(s, walletId) {
+    const w = s.wallets.find((x) => String(x.id) === String(walletId));
+    return String((w && w.currency) || 'IDR').toUpperCase();
   }
 
   const demoHandlers = {
@@ -129,6 +147,7 @@
         nominal: Number(d.nominal) || 0,
         keterangan: String(d.keterangan || '').trim(),
         walletId: d.walletId || (s.wallets[0] && s.wallets[0].id) || '',
+        currency: demoWalletCurrency(s, d.walletId || (s.wallets[0] && s.wallets[0].id)),
         ...(d.splitGroupId ? { splitGroupId: d.splitGroupId } : {}),
         version: 1
       };
@@ -158,6 +177,7 @@
       const addedTransactions = d.rows.map((row) => ({
         id: 'demo-tx-' + (++s.seq), tanggal: d.tanggal, tipe: d.tipe, kategori: row.kategori.trim(),
         nominal: Number(row.nominal), keterangan: String(row.keterangan || ''), walletId,
+        currency: demoWalletCurrency(s, walletId),
         splitGroupId: d.splitGroupId, version: 1
       }));
       s.transactions.push(...addedTransactions);
@@ -175,6 +195,7 @@
           nominal: Number(d.nominal) || s.transactions[idx].nominal,
           keterangan: String(d.keterangan ?? s.transactions[idx].keterangan),
           walletId: d.walletId || s.transactions[idx].walletId,
+          currency: demoWalletCurrency(s, d.walletId || s.transactions[idx].walletId),
           version: (Number(s.transactions[idx].version) || 1) + 1
         });
       }
@@ -183,14 +204,44 @@
     api_deleteTransaction: (id) => {
       const s = ensureDemoState();
       s.transactions = s.transactions.filter((t) => String(t.id) !== String(id));
-      return cloneVal({ transactions: s.transactions });
+      s.receiptAttachments = (s.receiptAttachments || []).filter((a) => String(a.transactionId) !== String(id));
+      return cloneVal({ transactions: s.transactions, receiptAttachments: s.receiptAttachments });
     },
+    // Gelombang 2 demo: foto struk hidup di memori sesi demo saja
+    // (dataUrl), tidak pernah ke server.
+    api_uploadReceiptAttachment: (d) => {
+      const s = ensureDemoState();
+      s.receiptAttachments = s.receiptAttachments || [];
+      const existing = s.receiptAttachments.find((a) => a.id === d.attachmentId);
+      if (existing) return cloneVal({ receiptAttachment: existing });
+      if (s.receiptAttachments.filter((a) => String(a.transactionId) === String(d.transactionId)).length >= 3) {
+        throw new Error('Maksimal 3 foto struk per transaksi.');
+      }
+      const att = {
+        id: d.attachmentId, transactionId: String(d.transactionId), storagePath: '',
+        mimeType: 'image/jpeg', sizeBytes: Math.floor(String(d.dataUrl || '').length * 3 / 4),
+        width: Number(d.width) || 0, height: Number(d.height) || 0, dataUrl: String(d.dataUrl || '')
+      };
+      s.receiptAttachments.push(att);
+      return cloneVal({ receiptAttachment: att });
+    },
+    api_deleteReceiptAttachment: (id) => {
+      const s = ensureDemoState();
+      s.receiptAttachments = (s.receiptAttachments || []).filter((a) => String(a.id) !== String(id));
+      return { deletedReceiptAttachmentId: String(id) };
+    },
+    api_getReceiptSignedUrl: () => ({ signedUrl: '', expiresInSeconds: 600 }),
     api_addWallet: (d) => {
       const s = ensureDemoState();
+      const currency = String(d.currency || 'IDR').trim().toUpperCase();
+      if (!['IDR', 'USD', 'SGD', 'EUR', 'GBP', 'AUD', 'JPY', 'MYR', 'CNY', 'USDT', 'USDC'].includes(currency)) {
+        throw new Error('Mata uang dompet tidak didukung.');
+      }
       s.wallets.push({
         id: 'demo-w-' + (++s.seq),
         name: String(d.name || 'Dompet Baru').trim(),
         kind: String(d.kind || 'bank'),
+        currency,
         openingBalance: Number(d.openingBalance) || 0,
         creditLimit: d.creditLimit ?? null,
         billingDay: d.billingDay ?? null,
@@ -203,6 +254,10 @@
     api_updateWallet: (id, d) => {
       const s = ensureDemoState();
       const w = s.wallets.find((x) => String(x.id) === String(id));
+      if (w && d.currency !== undefined && d.currency !== null &&
+          String(d.currency).trim().toUpperCase() !== String(w.currency || 'IDR').toUpperCase()) {
+        throw new Error('Mata uang dompet tidak bisa diubah setelah dompet dibuat. Buat dompet baru dengan mata uang yang benar, lalu transfer saldonya.');
+      }
       if (w) {
         if (d.name !== undefined) w.name = String(d.name).trim();
         if (d.kind !== undefined) w.kind = String(d.kind);
@@ -217,7 +272,15 @@
     api_deleteWallet: (id) => {
       const s = ensureDemoState();
       if (s.wallets.length < 2) throw new Error('Minimal sisakan 1 dompet.');
-      const fallbackId = (s.wallets.find((w) => String(w.id) !== String(id)) || {}).id || '';
+      const deletedWallet = s.wallets.find((w) => String(w.id) === String(id));
+      const fallback = s.wallets.find((w) => String(w.id) !== String(id) &&
+        String(w.currency || 'IDR').toUpperCase() === String((deletedWallet && deletedWallet.currency) || 'IDR').toUpperCase())
+        || s.wallets.find((w) => String(w.id) !== String(id)) || {};
+      const fallbackId = fallback.id || '';
+      if (deletedWallet && s.transactions.some((t) => String(t.walletId) === String(id)) &&
+          String(fallback.currency || 'IDR').toUpperCase() !== String(deletedWallet.currency || 'IDR').toUpperCase()) {
+        throw new Error('Dompet ini punya transaksi ' + String(deletedWallet.currency || 'IDR') + ' dan tidak ada dompet pengganti semata uang. Buat dompet ' + String(deletedWallet.currency || 'IDR') + ' lain dulu sebelum menghapus.');
+      }
       s.wallets = s.wallets.filter((w) => String(w.id) !== String(id));
       s.transactions.forEach((t) => { if (String(t.walletId) === String(id)) t.walletId = fallbackId; });
       if (s.primaryBankWalletId === id) s.primaryBankWalletId = '';
@@ -230,17 +293,35 @@
     },
     api_addTransfer: (d) => {
       const s = ensureDemoState();
+      const fromCurrency = demoWalletCurrency(s, d.fromWallet);
+      const toCurrency = d.toWallet ? demoWalletCurrency(s, d.toWallet) : fromCurrency;
+      const cross = Boolean(d.toWallet) && fromCurrency !== toCurrency;
+      const nominal = Number(d.nominal) || 0;
+      const toNominal = cross ? Number(d.toNominal) : null;
+      if (cross && (!Number.isFinite(toNominal) || toNominal <= 0)) {
+        throw new Error('Transfer beda mata uang wajib mengisi nominal yang masuk ke dompet tujuan (' + toCurrency + ').');
+      }
       s.transfers.push({
         id: 'demo-tf-' + (++s.seq),
         tanggal: String(d.tanggal || demoTodayIso()).slice(0, 10),
         kind: d.kind || 'transfer',
         fromWallet: d.fromWallet,
         toWallet: d.toWallet || '',
-        nominal: Number(d.nominal) || 0,
+        nominal,
         fee: Number(d.fee) || 0,
-        keterangan: String(d.keterangan || '').trim()
+        keterangan: String(d.keterangan || '').trim(),
+        toNominal: cross ? toNominal : null,
+        fromCurrency, toCurrency,
+        exchangeRate: cross && nominal > 0 ? toNominal / nominal : null
       });
       return cloneVal({ wallets: s.wallets, transfers: s.transfers });
+    },
+    api_saveCurrencyRates: (rates) => {
+      const s = ensureDemoState();
+      const coreApi = root.FinanceAnalysisCore;
+      s.currencyRates = coreApi && typeof coreApi.normalizeManualRates === 'function'
+        ? coreApi.normalizeManualRates(rates) : {};
+      return cloneVal({ currencyRates: s.currencyRates });
     },
     api_deleteTransfer: (id) => {
       const s = ensureDemoState();
@@ -306,6 +387,59 @@
       const key = tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran';
       s.categories[key] = s.categories[key].filter((c) => c !== name);
       return cloneVal({ categories: s.categories });
+    },
+    // Gelombang 4 demo: jadwal rutin hidup di memori sesi demo.
+    api_saveRecurring: (d) => {
+      const s = ensureDemoState();
+      const item = {
+        id: (d && d.id) || ('demo-rec-' + (++s.seq)),
+        tipe: d.tipe, kategori: d.kategori, nominal: Number(d.nominal) || 0,
+        keterangan: d.keterangan || '', dayOfMonth: Number(d.dayOfMonth) || 1,
+        frequency: d.frequency || 'monthly', isSubscription: Boolean(d.isSubscription),
+        anchorDate: d.anchorDate || '', intervalCount: Math.max(1, Math.min(12, Number(d.intervalCount) || 1)),
+        endsOn: d.endsOn || '', skippedDates: Array.isArray(d.skippedDates) ? d.skippedDates.slice() : [],
+        lastRun: '', active: String(d.active !== false), version: 1
+      };
+      const idx = s.recurring.findIndex((r) => String(r.id) === String(item.id));
+      if (idx >= 0) { item.lastRun = s.recurring[idx].lastRun || ''; s.recurring[idx] = item; }
+      else s.recurring.push(item);
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_toggleRecurring: (id, active) => {
+      const s = ensureDemoState();
+      s.recurring.forEach((r) => { if (String(r.id) === String(id)) r.active = String(Boolean(active)); });
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_deleteRecurring: (id) => {
+      const s = ensureDemoState();
+      s.recurring = s.recurring.filter((r) => String(r.id) !== String(id));
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_skipRecurringOccurrence: (id, occurrenceDate, skip) => {
+      const s = ensureDemoState();
+      s.recurring.forEach((r) => {
+        if (String(r.id) !== String(id)) return;
+        const cur = Array.isArray(r.skippedDates) ? r.skippedDates : [];
+        r.skippedDates = skip === false
+          ? cur.filter((d) => d !== occurrenceDate)
+          : Array.from(new Set(cur.concat(occurrenceDate))).sort();
+      });
+      return cloneVal({ recurring: s.recurring });
+    },
+    api_postRecurringOccurrence: (id, occurrenceDate, postDate, walletId) => {
+      const s = ensureDemoState();
+      const rec = s.recurring.find((r) => String(r.id) === String(id));
+      if (!rec) throw new Error('Jadwal rutin tidak ditemukan.');
+      const tx = {
+        id: 'demo-tx-' + (++s.seq), tanggal: postDate, tipe: rec.tipe,
+        kategori: rec.kategori, nominal: rec.nominal,
+        keterangan: (rec.keterangan ? rec.keterangan + ' ' : '') + '(rutin)',
+        walletId: walletId || 'demo-w-bca',
+        currency: demoWalletCurrency(s, walletId || 'demo-w-bca'), version: 1
+      };
+      s.transactions.push(tx);
+      rec.lastRun = occurrenceDate;
+      return cloneVal({ transaction: tx, created: true, recurringPostStatus: 'recorded', recurring: s.recurring, transactions: s.transactions });
     },
     api_getWorkspaces: () => ({ workspaces: [], migrationNeeded: false })
   };

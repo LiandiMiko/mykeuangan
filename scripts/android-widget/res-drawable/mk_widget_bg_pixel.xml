@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G9 tema widget pixel: latar + radius mengikuti identitas tema aplikasi. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#E7EDCF" />
+    <stroke android:width="2dp" android:color="#0F380F" />
+    <corners android:radius="0dp" />
+</shape>

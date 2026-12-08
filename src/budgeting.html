@@ -25,6 +25,7 @@
           <span data-i18n="budget.subtitle">Alokasi dana per kategori</span>
           <span class="text-brand dark:text-brand-ink font-bold" id="budgetMonthLabel">—</span>
         </p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="currency.budget_note">Budget, target, dan runway berbasis Rupiah — pengeluaran dompet mata uang asing tidak ikut dihitung di sini.</p>
         <div class="mt-2.5 hidden sm:flex items-center gap-2">
           <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                   aria-label="Bulan sebelumnya"
@@ -145,13 +146,14 @@
         </span>
         <div>
           <h3 id="recurringTitle" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="rec.title_lead">Tagihan</span> <span class="mk-tt-rest" data-i18n="rec.title_rest">&amp; Transaksi Rutin</span></h3>
-          <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="rec.subtitle">Jadwal pemasukan atau pengeluaran otomatis setiap bulan.</p>
+          <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="rec.subtitle">Jadwal pemasukan atau pengeluaran otomatis: mingguan, bulanan, atau tiap beberapa bulan.</p>
         </div>
       </div>
       <button type="button" data-action="openRecurringForm" class="min-h-11 px-4 py-2 bg-brand text-white rounded-2xl text-xs font-bold hover:bg-brand-hover flex items-center justify-center gap-2 shadow-sm transition-colors">
         <i class="ph-bold ph-plus" aria-hidden="true"></i> <span data-i18n="rec.add">Tambah Jadwal Rutin</span>
       </button>
     </div>
+    <div id="recurringRecommendations" class="hide mb-4"></div>
     <div id="subscriptionRadarCard" class="hide mb-4"></div>
     <div id="recurringList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"></div>
   </section>

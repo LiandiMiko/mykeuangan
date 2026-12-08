@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.20.62** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.21.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.20.62-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.21.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -101,7 +101,9 @@ mykeuangan/
 │   ├── functions/
 │   │   ├── account-cleanup/ # Cron hapus akun dormant (service_role, pg_cron)
 │   │   │   └── index.ts
-│   │   ├── admin-password/ # Admin-only password reset (JWT required)
+│   │   ├── admin-password/ # Admin-only password reset (JWT + bukti re-auth segar)
+│   │   │   └── index.ts
+│   │   ├── admin-reauth/ # Penerbit bukti re-auth segar operasi admin (JWT required)
 │   │   │   └── index.ts
 │   │   ├── admin-user-ops/ # Admin-only hapus akun user & putus Telegram (JWT + audit log)
 │   │   │   └── index.ts
@@ -168,7 +170,11 @@ mykeuangan/
 │       ├── 20261205160300_atomic_split_transactions.sql
 │       ├── 20261205160400_workspace_ledger_lifecycle.sql
 │       ├── 20261207221500_wallet_rename_legacy_negative_opening.sql
-│       └── 20261207235000_financial_aggregates.sql
+│       ├── 20261207235000_financial_aggregates.sql
+│       ├── 20261208010000_receipt_attachments.sql
+│       ├── 20261208020000_recurring_flexible.sql
+│       ├── 20261208030000_multi_currency_wallets.sql
+│       └── 20261208040000_admin_reauth.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -680,6 +686,38 @@ Check constraint saldo awal diganti trigger penjaga: saldo awal yang baru dibuat
 
 RPC read-only `get_financial_aggregates()` (saldo per dompet, total kas, total + per-entitas utang/piutang) plus indeks `(user_id, tanggal)`. Klien memakainya sebagai pembanding bayangan; angka tampil tetap dari hitungan klien sampai paritas terbukti. Aman dijalankan sebelum/sesudah web baru — tanpa migrasi ini aplikasi jalan seperti sebelumnya.
 
+#### Step 56 — Lampiran foto struk (bucket privat)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208010000_receipt_attachments.sql
+```
+
+Bucket privat `receipt-attachments` (hanya JPEG hasil kompres klien, maks 1,5 MiB/berkas) + tabel `transaction_attachments` ber-RLS own-rows. Path wajib `<user_id>/<transaction_id>/<attachment_id>.jpg`; trigger menegakkan kepemilikan transaksi, maks 3 foto/transaksi, dan kuota 1.000 berkas/300 MiB per pengguna; policy storage menolak berkas tanpa baris metadata. Wajib dijalankan sebelum fitur foto dipakai — tanpa migrasi ini aplikasi jalan seperti sebelumnya dan unggahan foto ditolak dengan pesan ramah. Setelah migrasi, deploy ulang Edge Function `delete-account` + `account-cleanup` (pembersihan berkas saat akun dihapus).
+
+#### Step 57 — Recurring fleksibel (interval, berakhir, lewati)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208020000_recurring_flexible.sql
+```
+
+Kolom `interval_count` (1–12), `ends_on`, dan `skipped_dates` pada `recurring` + kalender kemunculan server yang sama dengan klien (interval N minggu/bulan, berhenti sesudah tanggal berakhir, kemunculan yang dilewati tidak diposting). Jadwal lama tidak berubah arti. Tanpa migrasi ini aplikasi jalan seperti sebelumnya dan pengaturan interval/berakhir/lewati ditolak dengan pesan ramah.
+
+#### Step 58 — Multi-mata-uang per dompet
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208030000_multi_currency_wallets.sql
+```
+
+Kolom `currency` pada `wallets`/`transactions` (default `IDR`, dompet lama tidak bergeser) + `to_nominal`/`from_currency`/`to_currency`/`exchange_rate` pada `transfers`. Mata uang dompet dikunci sejak dibuat (trigger), transaksi mewarisi mata uang dompetnya di server, transfer beda mata uang wajib nominal masuk, agregat server memisahkan total per mata uang (`wallets_total` = IDR saja). Konversi tampilan hanya memakai kurs manual pengguna (settings `currencyRatesManual`). Tanpa migrasi ini aplikasi jalan seperti sebelumnya; membuat dompet valas/transfer beda mata uang ditolak dengan pesan ramah.
+
+#### Step 59 — Re-auth segar operasi admin destruktif
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208040000_admin_reauth.sql
+```
+
+Hapus user, ubah role/status, putus Telegram, dan reset password user lain kini wajib bukti segar sekali pakai (TTL 5 menit, terikat aksi+target+detail) dari password admin sendiri / passkey / OAuth segar akun Google-only — sesi login lama saja ditolak server (`401 reauth_required`). Tabel `admin_reauth_proofs` (hash token saja) + `admin_reauth_attempts` (rate-limit ≥5 gagal/15 menit) deny-all untuk klien; challenge WebAuthn purpose `admin_reauth` terikat aksi admin; audit `reauth_failed`/`reauth_lockout`; EXECUTE `admin_unlink_user_telegram` + `admin_log_action` dicabut dari `authenticated`. URUTAN DEPLOY WAJIB: migrasi ini dulu, lalu deploy Edge Function `admin-reauth` (baru) + `admin-user-ops` + `admin-password` + `webauthn`, baru web/APK baru — web lama terhadap fungsi baru akan ditolak untuk operasi destruktif (aman, bukan bypass), dan fungsi lama terhadap web baru mengabaikan token bukti.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -721,6 +759,8 @@ supabase functions deploy telegram-bot --no-verify-jwt
 # Reset password, operasi admin (hapus user / putus Telegram) & hapus akun mandiri tetap memakai verifikasi JWT bawaan
 supabase functions deploy admin-password
 supabase functions deploy admin-user-ops
+supabase functions deploy admin-reauth
+supabase functions deploy webauthn
 supabase functions deploy delete-account
 ```
 
@@ -803,11 +843,11 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.20.62-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.20.62-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.20.62-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.21.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.21.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.21.0-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.20.62 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---
@@ -844,9 +884,22 @@ Data teks di-escape untuk konteks HTML. Event handler tidak boleh dibentuk denga
 
 ## 📝 Changelog — What's New in v2.0
 
-### 7 Desember 2026: Update v3.20.62 (Tema Lama Dihapus Lagi + Animasi Diperbanyak)
+### 8 Desember 2026: Update Besar v3.21.0 (Gelombang 2–9 Roadmap)
+- **Versi minor, bukan patch**: delapan gelombang fitur sekaligus di satu rilis (keputusan Liandi 8 Des: sisa gelombang digabung satu update besar), jadi 3.20.62 → **3.21.0** (versionCode 3021000, monoton di atas 3020062; update menimpa tanpa uninstall).
+- **G2 Foto struk** (`af979a3`): lampiran permanen per transaksi (maks 3, kuota 1000 berkas/300MiB ditegakkan trigger DB), kompres+encode ulang JPEG di klien (EXIF/GPS terbuang), bucket privat `receipt-attachments` path `uid/tx/attachment.jpg`, RLS own-rows + policy storage hanya folder sendiri untuk baris metadata tercatat, signed URL 600 detik sebagai blob (CSP tetap ketat), thumbnail histori/dashboard, viewer, ganti/hapus, hapus transaksi+akun membersihkan berkas, antrean offline existing, backup JSON metadata saja. Migrasi `20261208010000` (Step 56).
+- **G3 Duplikat transaksi** (`066470c`): satu ketuk dari histori/terakhir/laporan/kalender/transfer membuka form BARU terisi salinan bertanggal hari ini (belum tersimpan sampai Simpan ditekan). Pecah kategori utuh se-grup; split/reimburse hanya bila pasangan Piutang tepat satu (ambigu = transaksi biasa + peringatan, tidak menebak); transfer dua sisi + biaya; foto struk TIDAK ikut tersalin + banner pemberitahuan.
+- **G4 Recurring fleksibel + rekomendasi pola** (`718cd08`): interval N minggu (1–4) / N bulan (1,2,3,6,12; contoh ganti oli 2 bulan sekali) dengan tanggal acuan fase, tanggal berakhir, lewati satu kemunculan (bisa dibatalkan); jadwal lama tidak berubah arti. Rekomendasi kandidat dihitung klien-side dari data pengguna itu sendiri (≥3 kemunculan, irama konsisten, nominal rapat di median; transfer/utang-piutang/split/reimburse/hasil posting dikecualikan), satu klik membuka form terisi untuk diedit, Abaikan tersimpan lokal per pengguna. Migrasi `20261208020000` (Step 57).
+- **G5 Multi-mata-uang dompet** (`4f5a14a`): IDR/USD/SGD/EUR/GBP/AUD/JPY/MYR/CNY/USDT/USDC, mata uang dikunci sejak dompet dibuat, saldo valas terpisah dari total Rupiah (kekayaan bersih/budget/target/runway tetap IDR dan dilabeli), transaksi mewarisi mata uang dompet via trigger server, transfer beda mata uang mencatat nominal keluar+masuk+kurs tersirat, konversi hanya kurs manual pengguna berlabel sumber+tanggal, backup/restore/ekspor membawa mata uang, widget tetap saldo IDR. Migrasi `20261208030000` (Step 58).
+- **G6 Re-auth admin destruktif** (`d35fedd`): hapus user/ubah role-status/putus Telegram/reset password user lain wajib bukti segar sekali pakai TTL 5 menit terikat actor+aksi+target+detail, diterbitkan Edge Function baru `admin-reauth` (password admin / OAuth segar Google-only) atau `webauthn` purpose `admin_reauth`, dikonsumsi atomik `admin-user-ops`/`admin-password`; sesi lama saja ditolak `401 reauth_required`, replay/kedaluwarsa/beda ikatan ditolak generik, rate-limit ≥5 gagal/15 menit, audit `reauth_failed`/`reauth_lockout`/`reauth_method`, bypass RPC klien dicabut. Migrasi `20261208040000` (Step 59).
+- **G7 Kunci biometrik tanpa PIN** (`17f6ade`): sidik jari utama, verifikasi wajah bila sidik jari tidak didukung, PIN tidak lagi perlu dihafal — bahan kunci internal rahasia acak 256-bit terbungkus kunci Android Keystore terikat biometrik (`BiometricPrompt.CryptoObject`, invalidated saat enrollment berubah) / WebAuthn PRF di web, pemulihan password akun (bekerja offline sesudah pendaftaran); authenticator tanpa PRF = pendaftaran gagal jujur dan PIN lama dipertahankan. Audit + desain: `docs/audit-g7-kunci-biometrik.md`. Java native baru di `scripts/patch-android-project.mjs` — **belum terkompilasi lokal, CI APK yang membuktikan**.
+- **G8 Efek suara pixel + getar** (`57ef950`): bunyi koin simpan, klik 8-bit aksi utama, bunyi hapus/gagal, getar halus konfirmasi penting; hanya tema Pixel, sakelar Pengaturan, diam saat terkunci/tersembunyi, `prefers-reduced-motion` mematikan getar.
+- **G9 Widget Android + tema** (`105e6af`): widget 2x2/4x2 dirombak, pilihan tema mengikuti 5 tema resmi (Forest/Pink/Blue/Pixel/Ramp), saldo tersamar saat terkunci termasuk biolock G7 (regresi antar-gelombang yang ditemukan & diperbaiki di gelombang ini), snapshot-push tetap (tidak langsung ke Supabase).
+- **Tes**: suite penuh **1161/1161 lolos di WIB dan UTC** (1074 + 87 tes baru delapan gelombang); `check:syntax` + build sukses (v3.21.0/3021000); Playwright demo dashboard/form/histori/budgeting-recurring/pengaturan tanpa page error. Audit akhir skill: agency_agents code-reviewer menyerang diff keseluruhan, frontend-design/ui-ux-pro-max cek konsistensi, webapp-testing smoke demo, konoha bounded.
+- **Setelah merge (berurutan, belum dikerjakan)**: migrasi `20261208010000` → `20261208020000` → `20261208030000` → `20261208040000`; deploy Edge Functions `delete-account`+`account-cleanup` (G2), lalu `admin-reauth` (baru)+`admin-user-ops`+`admin-password`+`webauthn` (G6, migrasi dulu); probe akun demo wajib sesudah migrasi (RLS foto struk dua pengguna, re-auth admin); APK v3.21.0 baru wajib (Java biometrik G7 + widget G9). Detail: `docs/roadmap-2026-12-07.md`.
+
+### 7 Desember 2026: Update v3.20.61 (Tema Lama Dihapus Lagi + Animasi Diperbanyak)
 - **Regresi tema diperbaiki**: audit v3.20.60 keliru menghidupkan lagi Indigo + Mission Control yang memang sengaja dihapus Liandi. Pemilih tema kembali 5 (Forest/Pink/Blue/Pixel/Ramp), `DEFAULT_THEMES` dikembalikan, preferensi tersimpan kedua tema dikoersi ke Forest, guard test + koreksi `docs/audit-2026-12-07.md` supaya tidak terulang.
-- **Tes**: suite penuh **1062/1062 lolos di WIB dan UTC** (1060 + 2 tes animasi baru); `check:syntax` + build sukses (v3.20.62/3020061). APK publik masih v3.20.60.
+- **Tes**: suite penuh **1062/1062 lolos di WIB dan UTC** (1060 + 2 tes animasi baru); `check:syntax` + build sukses (v3.20.61/3020061). APK publik masih v3.20.60.
 - **Animasi diperbanyak** atas permintaan Liandi ("animasinya kurang banyak"): transisi antar-view searah navigasi, ikon tab aktif pop, stagger daftar lebih kaya (12 item), count-up pemasukan/pengeluaran/saldo/investasi/hutang/piutang saat berubah, bar budget/target `scaleX` terisi, kilau pita siklus, umpan balik tekan, modal/toast springy, sorot item baru, animasi keluar item dihapus, shimmer skeleton, ikon empty melayang, transisi warna ganti tema. Transform/opacity saja, cepat, `prefers-reduced-motion` = tanpa gerak.
 
 ### 7 Desember 2026: Update v3.20.60 (Audit Menyeluruh + Rombak Tampilan & Animasi GSAP)

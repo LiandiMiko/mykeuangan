@@ -215,8 +215,13 @@ test('3.2 §3: admin_log_action() hanya mengizinkan aksi yang benar-benar dipaka
   assert.match(adminOps, /role_\$\{newValue\}|`role_\$\{newValue\}`/);
   assert.match(adminOps, /unlink_telegram/);
   assert.match(adminOps, /delete_user/);
+  // Gelombang 6: klien tidak lagi mencatat audit sendiri
+  // (logAdminActionSafe dihapus, grant authenticated dicabut) —
+  // reset_password diaudit server oleh admin-password.
+  const adminPw = fs.readFileSync('supabase/functions/admin-password/index.ts', 'utf8');
+  assert.match(adminPw, /p_action: 'reset_password'/);
   const adminJs = fs.readFileSync('web/supabase-admin.js', 'utf8');
-  assert.match(adminJs, /logAdminActionSafe\('reset_password'/);
+  assert.doesNotMatch(adminJs, /rpc\('admin_log_action'/);
 });
 
 test('3.2 §3: admin_log_action() tetap bisa dipanggil service_role (dengan actor eksplisit)', () => {

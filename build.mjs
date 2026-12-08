@@ -122,6 +122,8 @@ const UI_FEATURES_MODULES = [
   'ui-feat-account.js',
   'ui-feat-recurring.js',
   'ui-feat-hooks.js',
+  // Gelombang 2: lampiran foto struk (setelah hooks: memakai alur submit).
+  'ui-feat-receipt.js',
   'ui-feat-native-ux.js',
   'ui-feat-onboarding.js',
   'ui-feat-settings.js'
@@ -165,6 +167,7 @@ const SUPABASE_MODULES = [
   'supabase-auth-ui.js',
   'supabase-auth.js',
   'supabase-records.js',
+  'supabase-receipts.js',
   'supabase-planning.js',
   'supabase-portfolio.js',
   'supabase-admin.js',

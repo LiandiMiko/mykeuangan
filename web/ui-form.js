@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, txCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
 /* ============================================================
    TRANSACTION FORM & CATEGORY MANAGEMENT
    ============================================================ */
@@ -108,7 +108,39 @@
     renderCategoryChips();
   }
 
+  // G5: nominal form mengikuti mata uang dompet terpilih.
+  function formWalletCurrency() {
+    const id = (document.getElementById('tr_wallet') || {}).value || '';
+    const w = (DB.wallets || []).find((x) => String(x.id) === String(id));
+    return typeof walletCurrencyOf === 'function' ? walletCurrencyOf(w) : 'IDR';
+  }
+  function parseFormNominal(raw) {
+    const core = root.FinanceAnalysisCore;
+    return core && typeof core.parseMoneyInput === 'function'
+      ? core.parseMoneyInput(raw, formWalletCurrency())
+      : parseFormattedNominal(raw);
+  }
+  function nominalInputText(amount, currency) {
+    const n = Number(amount) || 0;
+    if (!currency || currency === 'IDR') return formatNominalInputValue(n);
+    const parts = n.toFixed(2).split('.');
+    return formatNominalInputValue(Number(parts[0])) + ',' + parts[1];
+  }
+  function updateNominalCurrencyLabel() {
+    const cur = formWalletCurrency();
+    const label = document.querySelector('label[for="tr_nominal"]');
+    if (label) label.textContent = t('form.nominal_cur').replace('{cur}', cur);
+    const input = document.getElementById('tr_nominal');
+    if (input) input.dataset.currencyDecimal = cur === 'IDR' ? '' : '1';
+  }
+
   function bindNominalFormatters() {
+    const walletSel = document.getElementById('tr_wallet');
+    if (walletSel && walletSel.dataset.currencyBound !== '1') {
+      walletSel.dataset.currencyBound = '1';
+      walletSel.addEventListener('change', updateNominalCurrencyLabel);
+    }
+    updateNominalCurrencyLabel();
     bindNominalInputs(['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount', 'budgetJumlah']);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl && noteEl.dataset.growBound !== '1') {
@@ -163,14 +195,28 @@
     }
   }
 
+  // Gelombang 3: banner penjelasan duplikat (disembunyikan lagi
+  // setiap form dibuka biasa/edit — lihat openForm/editTransaction).
+  function setDuplicateNotice(lines) {
+    const box = document.getElementById('tr_duplicate_notice');
+    if (!box) return;
+    const clean = (lines || []).filter(Boolean);
+    if (!clean.length) { box.classList.add('hide'); box.textContent = ''; return; }
+    renderHtml(box, clean.map((line) =>
+      `<p class="flex items-start gap-2"><i class="ph ph-copy text-base shrink-0 mt-px" aria-hidden="true"></i><span>${escapeHtmlJS(line)}</span></p>`).join(''));
+    box.classList.remove('hide');
+  }
+
   function openForm(action) {
     switchView('form-transaction');
     bindNominalFormatters();
     clearFormErrors();
+    setDuplicateNotice([]);
     document.getElementById('formTransaction').reset();
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl) noteEl.style.height = '';
     document.getElementById('tr_row').value = '';
+    if (root.mkReceipt) root.mkReceipt.resetFormReceipts('');
     const tipeKey = action === 'Pemasukan' ? 'form.pemasukan' : 'form.pengeluaran';
     setTwoToneHeading(document.getElementById('formTitle'), t('form.title_add'), t(tipeKey));
     document.getElementById('tr_action').value = 'Tambah';
@@ -192,6 +238,7 @@
     // Fase 4: dompet default = Dompet Utama (primaryBankWalletId),
     // fallback dompet pertama (di dalam fillWalletSelect).
     fillWalletSelect('tr_wallet', (DB.primaryBankWalletId || '') || undefined);
+    updateNominalCurrencyLabel();
     const wl = document.getElementById('tr_wallet_label');
     if (wl) wl.innerText = tipe === 'Pemasukan' ? t('form.wallet_in') : t('form.wallet_out');
 
@@ -348,7 +395,8 @@
       tanggal,
       tipe: document.getElementById('tr_tipe').value,
       kategori: document.getElementById('tr_kategori').value,
-      nominal: parseFormattedNominal(document.getElementById('tr_nominal').value),
+      nominal: parseFormNominal(document.getElementById('tr_nominal').value),
+      currency: formWalletCurrency(),
       keterangan: document.getElementById('tr_keterangan').value,
       walletId: (document.getElementById('tr_wallet') || {}).value || ''
     };
@@ -388,7 +436,13 @@
       setFormFieldError('tr_nominal', 'tr_nominal_error', 'Masukkan nominal lebih dari 0.');
       if (!firstInvalid) firstInvalid = document.getElementById('tr_nominal');
     }
-    if (firstInvalid) { firstInvalid.focus(); return; }
+    if (firstInvalid) {
+      // Gelombang 8: bunyi gagal validasi (hanya tema Pixel);
+      // fokus ke kolom salah tetap umpan balik utamanya.
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('error'); } catch (_) { /* abaikan */ } }
+      firstInvalid.focus();
+      return;
+    }
 
     // Sprint 1 UX (v3.20.34) Fase 4 — peringatan duplikat SEBELUM
     // simpan: kategori + nominal + tipe sama di tanggal yang sama
@@ -401,7 +455,7 @@
       const conf = await Swal.fire({
         icon: 'question',
         title: t('form.duplicate_title'),
-        text: t('form.duplicate_text').replace('{cat}', p.kategori).replace('{amt}', formatRupiah(p.nominal).replace(',00', '')),
+        text: t('form.duplicate_text').replace('{cat}', p.kategori).replace('{amt}', typeof formatMoney === 'function' ? formatMoney(p.nominal, p.currency) : formatRupiah(p.nominal).replace(',00', '')),
         showCancelButton: true,
         confirmButtonText: t('form.duplicate_save'),
         cancelButtonText: t('btn.batal'),
@@ -449,13 +503,22 @@
         }
       }
       await refreshFromServer(data);
+      // Gelombang 2: foto struk pending ikut terunggah/mengantre
+      // setelah transaksi benar-benar tersimpan.
+      if (root.mkReceipt && root.mkReceipt.pendingCount() > 0) {
+        const targetId = (data.transaction && data.transaction.id) || rowId;
+        await root.mkReceipt.attachPendingToTransaction(targetId);
+      }
       // Fase 4: ingat kategori terakhir per tipe (untuk default +
       // chip di form berikutnya).
       rememberCategory(p.tipe, p.kategori);
+      // Gelombang 8: bunyi koin + getar halus (hanya tema Pixel),
+      // tepat saat transaksi benar-benar tersimpan.
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
       Swal.fire({
         icon: 'success',
         title: 'Tersimpan!',
-        html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${formatRupiah(p.nominal)}</b> berhasil dicatat.`,
+        html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${escapeHtmlJS(typeof formatMoney === 'function' ? formatMoney(p.nominal, p.currency) : formatRupiah(p.nominal))}</b> berhasil dicatat.`,
         timer: 1500,
         showConfirmButton: false,
         timerProgressBar: true,
@@ -468,6 +531,7 @@
       }, 350);
     } catch (err) {
       console.error('[submitTransaction] error:', err);
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('error'); } catch (_) { /* abaikan */ } }
       Swal.fire({ icon: 'error', title: 'Gagal menyimpan', text: toUserErrorMessage(err), customClass: { popup: getSwalClass() } });
     } finally {
       if (submitBtn) {
@@ -654,7 +718,7 @@
     document.getElementById('tr_action').value = 'Edit';
     document.getElementById('tr_row').value = tx.id;
     selectCategorySafely(document.getElementById('tr_kategori'), tx.kategori);
-    document.getElementById('tr_nominal').value = formatNominalInputValue(tx.nominal);
+    document.getElementById('tr_nominal').value = nominalInputText(tx.nominal, typeof txCurrencyOf === 'function' ? txCurrencyOf(tx) : tx.currency);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl) {
       noteEl.value = tx.keterangan || '';
@@ -667,11 +731,228 @@
     if (det && String(tx.keterangan || '').trim()) det.open = true;
     renderCategoryChips();
     fillWalletSelect('tr_wallet', tx.walletId);
+    updateNominalCurrencyLabel();
     if (root.fpTanggal) {
       try { root.fpTanggal.setDate(tx.tanggal, true); } catch (_) { /* ignore */ }
     }
     const inputTgl = document.getElementById('tr_tanggal');
     if (inputTgl) inputTgl.value = tx.tanggal;
+    if (root.mkReceipt) root.mkReceipt.resetFormReceipts(tx.id);
+  }
+
+  // ============================================================
+  // GELOMBANG 3 — DUPLIKAT TRANSAKSI SATU KETUK.
+  // Satu ketuk membuka form catat BARU (tr_row kosong, jadi simpan
+  // selalu membuat transaksi baru — angka tidak bergerak sebelum
+  // pengguna menekan Simpan) yang terisi salinan transaksi asal
+  // dengan tanggal HARI INI. planDuplicateTransaction murni (tanpa
+  // DOM) supaya kasus tepi bisa dites langsung:
+  // - Pecah Kategori: semua baris se-grup splitGroupId disalin utuh
+  //   (total = jumlah baris), bukan hanya baris yang diketuk.
+  // - Split Bill / Reimburse tersimpan sebagai DUA baris tak
+  //   terhubung (porsi pribadi berpenanda "[Split Bill dengan X]" /
+  //   "[Reimburse ke X]" + baris "Piutang - X"). Pasangan hanya
+  //   direkonstruksi bila TEPAT SATU kandidat cocok (orang, tanggal,
+  //   dompet sama); nol/lebih dari satu → salinan transaksi biasa
+  //   TANPA Piutang + peringatan, tidak menebak pasangan.
+  // - Reimburse penuh hanya satu baris Piutang "Reimburse <kategori>"
+  //   → form Reimburse terisi penuh.
+  // - Piutang/Utang biasa, hasil recurring, dan hasil AI/OCR tidak
+  //   membawa penanda khusus: disalin sebagai transaksi biasa
+  //   (duplikat BUKAN jadwal rutin baru).
+  // - Foto struk TIDAK pernah ikut: openForm mereset lampiran form
+  //   ke kosong dan duplicateTransaction memberi tahu pengguna.
+  // ============================================================
+  function planDuplicateTransaction(tx, allTxs, expenseCategories) {
+    const all = Array.isArray(allTxs) ? allTxs : [];
+    const note = String(tx.keterangan || '');
+    const plain = (keterangan, notices) => ({
+      kind: 'plain', tipe: tx.tipe, kategori: tx.kategori,
+      nominal: Number(tx.nominal) || 0, keterangan: keterangan ?? note,
+      walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: notices || []
+    });
+    const sameDayWallet = (x) => String(x.id) !== String(tx.id) &&
+      String(x.tanggal).slice(0, 10) === String(tx.tanggal).slice(0, 10) &&
+      String(x.walletId || '') === String(tx.walletId || '');
+
+    if (tx.splitGroupId) {
+      const siblings = all.filter((x) => String(x.splitGroupId || '') === String(tx.splitGroupId));
+      if (siblings.length >= 2) {
+        const notes = siblings.map((x) => String(x.keterangan || ''));
+        // Saat disimpan, keterangan tiap baris = "<catatan utama> · <catatan baris>".
+        const prefixes = notes.map((n) => (n.includes(' · ') ? n.slice(0, n.indexOf(' · ')) : null));
+        const shared = prefixes[0] && prefixes.every((p) => p === prefixes[0]) ? prefixes[0] : '';
+        return {
+          kind: 'split_category', tipe: tx.tipe, kategori: siblings[0].kategori,
+          nominal: siblings.reduce((sum, x) => sum + (Number(x.nominal) || 0), 0),
+          keterangan: shared, walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'],
+          splitRows: siblings.map((x, i) => ({
+            kategori: x.kategori, nominal: Number(x.nominal) || 0,
+            keterangan: shared ? notes[i].slice(shared.length + 3)
+              : (notes[i] === 'Split Kategori' ? '' : notes[i])
+          }))
+        };
+      }
+      return plain(note, ['pair_missing']);
+    }
+
+    const isPiutang = /^Piutang - (.+)$/.exec(String(tx.kategori || ''));
+    const splitPersonal = /^(.*?)\s*\[Split Bill dengan (.+)\]$/.exec(note);
+    const reimbursePersonal = /^(.*?)\s*\[Reimburse ke (.+)\]$/.exec(note);
+
+    if (tx.tipe === 'Pengeluaran' && !isPiutang && (splitPersonal || reimbursePersonal)) {
+      const isSplit = Boolean(splitPersonal);
+      const person = (isSplit ? splitPersonal[2] : reimbursePersonal[2]).trim();
+      const cleanNote = (isSplit ? splitPersonal[1] : reimbursePersonal[1]).trim();
+      const candidates = all.filter((x) => sameDayWallet(x) && x.tipe === 'Pengeluaran' &&
+        String(x.kategori) === 'Piutang - ' + person &&
+        (isSplit ? String(x.keterangan || '').startsWith('Patungan:')
+          : String(x.keterangan || '').startsWith('Reimburse ' + tx.kategori)));
+      if (candidates.length !== 1) {
+        return plain(cleanNote, [candidates.length ? 'pair_ambiguous' : 'pair_missing']);
+      }
+      const share = Number(candidates[0].nominal) || 0;
+      return {
+        kind: isSplit ? 'split_bill' : 'reimburse', tipe: 'Pengeluaran',
+        kategori: tx.kategori, nominal: (Number(tx.nominal) || 0) + share,
+        keterangan: cleanNote, walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'],
+        person, share
+      };
+    }
+
+    if (tx.tipe === 'Pengeluaran' && isPiutang) {
+      const person = isPiutang[1].trim();
+      const patungan = /^Patungan:\s*([\s\S]*)$/.exec(note);
+      if (patungan) {
+        const candidates = all.filter((x) => sameDayWallet(x) && x.tipe === 'Pengeluaran' &&
+          !/^Piutang - /.test(String(x.kategori || '')) &&
+          new RegExp('\\[Split Bill dengan ' + person.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]$').test(String(x.keterangan || '')));
+        if (candidates.length !== 1) return plain(note, [candidates.length ? 'pair_ambiguous' : 'pair_missing']);
+        const personal = candidates[0];
+        const personalNote = String(personal.keterangan || '').replace(/\s*\[Split Bill dengan .+\]$/, '').trim();
+        return {
+          kind: 'split_bill', tipe: 'Pengeluaran', kategori: personal.kategori,
+          nominal: (Number(personal.nominal) || 0) + (Number(tx.nominal) || 0),
+          keterangan: personalNote || (patungan[1].trim() === String(personal.kategori) ? '' : patungan[1].trim()),
+          walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'], person,
+          share: Number(tx.nominal) || 0
+        };
+      }
+      if (note.startsWith('Reimburse ')) {
+        const rest = note.slice('Reimburse '.length);
+        // Kategori boleh mengandung ": " — pilih kategori dikenal terpanjang
+        // yang menjadi awalan; tanpa itu, pisah di ": " pertama.
+        const known = (expenseCategories || [])
+          .filter((c) => rest === c || rest.startsWith(c + ': '))
+          .sort((a, b) => b.length - a.length)[0];
+        const kategori = known || rest.split(': ')[0];
+        const reimburseNote = known
+          ? (rest === known ? '' : rest.slice(known.length + 2))
+          : (rest.includes(': ') ? rest.slice(rest.indexOf(': ') + 2) : '');
+        const candidates = all.filter((x) => sameDayWallet(x) && x.tipe === 'Pengeluaran' &&
+          String(x.kategori) === kategori &&
+          new RegExp('\\[Reimburse ke ' + person.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\]$').test(String(x.keterangan || '')));
+        if (candidates.length > 1) return plain(note, ['pair_ambiguous']);
+        if (candidates.length === 1) {
+          const personal = candidates[0];
+          return {
+            kind: 'reimburse', tipe: 'Pengeluaran', kategori,
+            nominal: (Number(personal.nominal) || 0) + (Number(tx.nominal) || 0),
+            keterangan: String(personal.keterangan || '').replace(/\s*\[Reimburse ke .+\]$/, '').trim() || reimburseNote,
+            walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'], person,
+            share: Number(tx.nominal) || 0
+          };
+        }
+        // Tanpa porsi pribadi = reimburse penuh satu baris.
+        return {
+          kind: 'reimburse', tipe: 'Pengeluaran', kategori,
+          nominal: Number(tx.nominal) || 0, keterangan: reimburseNote,
+          walletId: tx.walletId || '', currency: tx.currency || 'IDR', notices: ['split'], person,
+          share: Number(tx.nominal) || 0
+        };
+      }
+    }
+
+    return plain();
+  }
+
+  function duplicateTransaction(id) {
+    const tx = (DB.transactions || []).find((x) => String(x.id) === String(id));
+    if (!tx) return;
+    const plan = planDuplicateTransaction(tx, DB.transactions || [],
+      (DB.categories && DB.categories.pengeluaran) || []);
+    // openForm = form BARU: tr_row kosong, tanggal hari ini, lampiran
+    // foto kosong. Isi salinan ditimpa di atasnya; belum ada yang
+    // tersimpan sampai pengguna menekan Simpan.
+    openForm(plan.tipe);
+    setTwoToneHeading(document.getElementById('formTitle'),
+      t('form.title_duplicate_lead'), t('form.title_duplicate_rest'));
+    selectCategorySafely(document.getElementById('tr_kategori'), plan.kategori);
+    document.getElementById('tr_nominal').value = nominalInputText(plan.nominal, plan.currency);
+    const noteEl = document.getElementById('tr_keterangan');
+    if (noteEl) {
+      noteEl.value = plan.keterangan || '';
+      noteEl.style.height = 'auto';
+      noteEl.style.height = Math.min(256, noteEl.scrollHeight) + 'px';
+    }
+    renderCategoryChips();
+    const walletExists = (DB.wallets || []).some((w) => String(w.id) === String(plan.walletId));
+    if (walletExists) fillWalletSelect('tr_wallet', plan.walletId);
+    updateNominalCurrencyLabel();
+    const todayStr = typeof localToday === 'function' ? localToday() : '';
+    const inputTgl = document.getElementById('tr_tanggal');
+    if (inputTgl && todayStr) inputTgl.value = todayStr;
+    if (root.fpTanggal) { try { root.fpTanggal.setDate('today', true); } catch (_) { /* ignore */ } }
+
+    const det = document.getElementById('tr_advanced_details');
+    if (plan.kind === 'split_category') {
+      applySplitCategoryItems(plan.splitRows);
+    } else if (plan.kind === 'split_bill' || plan.kind === 'reimburse') {
+      if (det) det.open = true;
+      if (plan.kind === 'split_bill') {
+        const chk = document.getElementById('tr_split_enable');
+        if (chk) chk.checked = true;
+        if (typeof root.toggleSplitBillFields === 'function') root.toggleSplitBillFields();
+        else document.getElementById('tr_split_fields')?.classList.remove('hide');
+        const personEl = document.getElementById('tr_split_person');
+        if (personEl) personEl.value = plan.person || '';
+        const amountEl = document.getElementById('tr_split_amount');
+        if (amountEl) amountEl.value = formatNominalInputValue(plan.share);
+      } else {
+        const chk = document.getElementById('tr_reimburse_enable');
+        if (chk) chk.checked = true;
+        if (typeof root.toggleReimburseFields === 'function') root.toggleReimburseFields();
+        else document.getElementById('tr_reimburse_fields')?.classList.remove('hide');
+        const personEl = document.getElementById('tr_reimburse_person');
+        if (personEl) personEl.value = plan.person || '';
+        const amountEl = document.getElementById('tr_reimburse_amount');
+        if (amountEl) {
+          amountEl.value = formatNominalInputValue(plan.share);
+          // Jumlah asal dipertahankan walau nominal total diubah —
+          // sama seperti pengguna mengeditnya manual.
+          amountEl.dataset.manual = '1';
+        }
+      }
+    } else if (det && String(plan.keterangan || '').trim()) {
+      det.open = true;
+    }
+
+    const receiptCount = root.mkReceipt ? root.mkReceipt.attachmentsFor(tx.id).length : 0;
+    const lines = [t('form.duplicate_notice').replace('{date}', String(tx.tanggal).slice(0, 10))];
+    if (plan.notices.includes('split')) lines.push(t('form.duplicate_split_notice'));
+    if (plan.notices.includes('pair_missing')) lines.push(t('form.duplicate_pair_missing'));
+    if (plan.notices.includes('pair_ambiguous')) lines.push(t('form.duplicate_pair_ambiguous'));
+    if (!walletExists && plan.walletId) lines.push(t('form.duplicate_wallet_missing'));
+    if (receiptCount) lines.push(t('form.duplicate_receipt_notice').replace('{count}', String(receiptCount)));
+    setDuplicateNotice(lines);
+
+    // Fokus nominal + teks terpilih: pengguna langsung bisa menimpa
+    // angka (kasus tersering) atau langsung Simpan.
+    setTimeout(() => {
+      const n = document.getElementById('tr_nominal');
+      const view = document.getElementById('view-form-transaction');
+      if (n && view && !view.classList.contains('hide')) { n.focus({ preventScroll: true }); n.select(); }
+    }, 80);
   }
 
   function showUndoDeleteToast(txSnapshot) {
@@ -749,9 +1030,11 @@
     const txLabel = targetTx
       ? `${targetTx.kategori || 'Transaksi'} (${formatRupiah(targetTx.nominal).replace(',00', '')})`
       : 'transaksi ini';
+    const receiptCount = root.mkReceipt ? root.mkReceipt.attachmentsFor(id).length : 0;
     Swal.fire({
       title: 'Hapus Transaksi?',
-      text: `Hapus ${txLabel}? Kamu masih bisa membatalkannya lewat Undo selama 6 detik setelah dihapus.`,
+      text: `Hapus ${txLabel}? Kamu masih bisa membatalkannya lewat Undo selama 6 detik setelah dihapus.` +
+        (receiptCount ? ` ${receiptCount} foto struknya ikut terhapus permanen dan tidak kembali lewat Undo.` : ''),
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',
@@ -772,6 +1055,8 @@
       try {
         const res = await callServer('api_deleteTransaction', id, targetTx ? targetTx.version : undefined);
         await refreshFromServer(res);
+        // Gelombang 8: bunyi hapus + getar halus (hanya tema Pixel).
+        if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('delete'); } catch (_) { /* abaikan */ } }
         // Sudah dihapus perangkat lain sebelum hapusan ini sampai:
         // sukses idempotent — tanpa toast Undo (undo atas hapusan
         // perangkat lain tidak masuk akal).
@@ -797,6 +1082,7 @@
   Object.assign(root, {
     openForm, setFormType, pickFormCategory, renderCategoryChips, setFormFieldError, clearFormErrors, addQuickNominalAmount, resetQuickNominalAmount,
     promptAddCategory, syncFormCategorySelect, openManageCategoriesModal, renameCategoryUI,
-    deleteCategoryUI, toggleSplitCategoryFields, addSplitCategoryRow, updateSplitCategoryRemaining, readSplitCategoryRows, applySplitCategoryItems, submitTransaction, editTransaction, deleteTransaction
+    deleteCategoryUI, toggleSplitCategoryFields, addSplitCategoryRow, updateSplitCategoryRemaining, readSplitCategoryRows, applySplitCategoryItems, submitTransaction, editTransaction, deleteTransaction,
+    planDuplicateTransaction, duplicateTransaction
   });
 })(typeof window !== 'undefined' ? window : globalThis);

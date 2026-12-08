@@ -81,7 +81,8 @@
         tanggal, tipe, kategori, nominal,
         keterangan: String(t.keterangan || '').trim(),
         walletId: t.walletId ? String(t.walletId) : '',
-        walletName: walletNameOf(t.walletId)
+        walletName: walletNameOf(t.walletId),
+        currency: core.normalizeCurrency(t.currency)
       };
       const splitGroup = t.splitGroupId ?? t.split_group_id;
       if (splitGroup !== undefined && splitGroup !== null && splitGroup !== '') {
@@ -116,7 +117,7 @@
       const w = (Array.isArray(existingWallets) ? existingWallets : []).find((x) => String(x.id) === String(walletId || ''));
       return w ? String(w.name || '').trim() : String(walletId || '');
     };
-    const trSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.kind || 'transfer')}|${String(t.fromWalletName || '').trim().toLowerCase()}|${String(t.toWalletName || '').trim().toLowerCase()}|${(Number(t.nominal) || 0).toFixed(2)}|${(Number(t.fee) || 0).toFixed(2)}|${String(t.keterangan || '').trim().toLowerCase()}`;
+    const trSig = (t) => `${String(t.tanggal || '').slice(0, 10)}|${String(t.kind || 'transfer')}|${String(t.fromWalletName || '').trim().toLowerCase()}|${String(t.toWalletName || '').trim().toLowerCase()}|${(Number(t.nominal) || 0).toFixed(2)}|${(Number(t.toNominal) || 0).toFixed(2)}|${(Number(t.fee) || 0).toFixed(2)}|${String(t.keterangan || '').trim().toLowerCase()}`;
     const seenIds = new Set((existingTransfers || []).flatMap((t) => [t.id,t.legacyId,t.legacy_id].map(v => String(v || '')).filter(Boolean)));
     const seen = new Set((existingTransfers || []).map((t) => trSig({
       ...t,
@@ -155,12 +156,23 @@
         return;
       }
       if (fromWalletName.toLowerCase() === toWalletName.toLowerCase() && kind !== 'investasi') { skipped += 1; return; }
+      const fromCurrency = core.normalizeCurrency(x.fromCurrency);
+      const toCurrency = core.normalizeCurrency(x.toCurrency || x.fromCurrency);
+      const cross = kind !== 'investasi' && fromCurrency !== toCurrency;
+      const toNominal = (x.toNominal !== null && x.toNominal !== undefined && x.toNominal !== '')
+        ? Number(x.toNominal) : null;
+      if (cross && (!Number.isFinite(toNominal) || toNominal <= 0 || toNominal > MAX_NOMINAL)) {
+        throw new Error('Transfer beda mata uang pada backup tidak memiliki nominal masuk yang valid.');
+      }
       const item = {
         id: stableId, legacyId: stableId, tanggal, kind, nominal, fee,
         keterangan: String(x.keterangan || '').trim(),
         fromWallet: x.fromWallet ? String(x.fromWallet) : '',
         toWallet: x.toWallet ? String(x.toWallet) : '',
-        fromWalletName, toWalletName
+        fromWalletName, toWalletName,
+        toNominal: cross ? toNominal : null,
+        fromCurrency, toCurrency,
+        exchangeRate: cross ? toNominal / nominal : null
       };
       if (!stableId) {
         const sig = trSig(item);
@@ -294,7 +306,11 @@
       const kind = rawKind || 'bank';
       if (!BACKUP_WALLET_KINDS.includes(kind)) throw new Error('Jenis dompet pada backup tidak didukung: ' + kind);
       const openingBalance = Math.max(0, Number(w.openingBalance ?? w.opening_balance) || 0);
-      const item = { name, kind, openingBalance };
+      const rawCurrency = String(w.currency || 'IDR').trim().toUpperCase();
+      if (!core.isSupportedCurrency(rawCurrency)) {
+        throw new Error('Mata uang dompet pada backup tidak didukung: ' + rawCurrency);
+      }
+      const item = { name, kind, currency: rawCurrency, openingBalance };
       if ('creditLimit' in w || 'credit_limit' in w) {
         item.creditLimit = optionalBackupNumber(w.creditLimit ?? w.credit_limit, MAX_NOMINAL, 'Limit kredit', false);
       }
@@ -308,6 +324,9 @@
       if (matchingWallet) {
         if (rawKind && matchingWallet.kind && rawKind !== matchingWallet.kind) {
           throw new Error('Jenis dompet pada backup berbeda dari dompet dengan nama yang sama: ' + name);
+        }
+        if (core.normalizeCurrency(matchingWallet.currency) !== rawCurrency) {
+          throw new Error('Mata uang dompet pada backup berbeda dari dompet dengan nama yang sama: ' + name);
         }
         if (w.id) walletNameByOldId[String(w.id)] = String(matchingWallet.name).trim();
         skipped += 1;
@@ -323,7 +342,7 @@
   function filterNewBackupRecurring(rawRecurring, existingRecurring) {
     const sigFn = (r) => `${String(r.tipe || '').trim()}|${String(r.kategori || '').trim().toLowerCase()}|${(Number(r.nominal) || 0).toFixed(2)}|${Math.trunc(Number(r.dayOfMonth ?? r.day_of_month) || 0)}|${String(r.keterangan || '').trim().toLowerCase()}`;
     const recs = Array.isArray(existingRecurring) ? existingRecurring : [];
-    const scheduleSig = (r) => `${sigFn(r)}|${String(r.frequency ?? 'monthly').trim().toLowerCase()}|${String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10)}`;
+    const scheduleSig = (r) => `${sigFn(r)}|${String(r.frequency ?? 'monthly').trim().toLowerCase()}|${String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10)}|${Math.trunc(Number(r.intervalCount ?? r.interval_count) || 1)}|${String(r.endsOn ?? r.ends_on ?? '').slice(0, 10)}`;
     const seen = new Set(recs.map(sigFn));
     const seenSchedules = new Set(recs.map(scheduleSig));
     const seenIds = new Set(recs.map((r) => r.id).filter(Boolean).map(String));
@@ -350,8 +369,23 @@
         item.anchorDate = String(r.anchorDate ?? r.anchor_date ?? '');
         if (item.anchorDate && !validBackupDate(item.anchorDate)) throw new Error('Tanggal acuan jadwal rutin pada backup tidak valid.');
       }
+      if ('intervalCount' in r || 'interval_count' in r) {
+        item.intervalCount = optionalBackupNumber(r.intervalCount ?? r.interval_count, 12, 'Interval jadwal rutin', true);
+      }
+      if ('endsOn' in r || 'ends_on' in r) {
+        item.endsOn = String(r.endsOn ?? r.ends_on ?? '');
+        if (item.endsOn && !validBackupDate(item.endsOn)) throw new Error('Tanggal berakhir jadwal rutin pada backup tidak valid.');
+      }
+      if ('skippedDates' in r || 'skipped_dates' in r) {
+        const rawSkipped = r.skippedDates ?? r.skipped_dates;
+        if (!Array.isArray(rawSkipped) || rawSkipped.length > 366 ||
+            rawSkipped.some((d) => !validBackupDate(String(d || '')))) {
+          throw new Error('Tanggal dilewati jadwal rutin pada backup tidak valid.');
+        }
+        item.skippedDates = rawSkipped.map(String);
+      }
       const sig = sigFn(item);
-      const scheduled = item.frequency !== undefined || item.anchorDate !== undefined;
+      const scheduled = item.frequency !== undefined || item.anchorDate !== undefined || item.intervalCount !== undefined || item.endsOn !== undefined;
       const schedule = scheduleSig(item);
       if ((r.id && seenIds.has(String(r.id))) || (scheduled ? seenSchedules.has(schedule) : seen.has(sig))) {
         skipped += 1;
@@ -420,6 +454,7 @@
       newDebtDueDates: {}, skippedDebtDueDates: 0,
       newTransfers: [], skippedTransfers: 0, unmappedTransfers: [],
       newEntities: [], skippedEntities: 0,
+      newCurrencyRates: {},
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -463,7 +498,20 @@
     const catRes = filterNewBackupCategories(rawCategories, existing.categories);
     const assetRes = filterNewBackupAssets(rawAssets, existing.assets);
     const dueRes = filterNewBackupDebtDueDates(rawDueDates, existing.debtDueDates);
-    const transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets);
+    let transferRes;
+    try {
+      transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets);
+    } catch (err) {
+      return { ...empty, error: err.message };
+    }
+    // Kurs manual dari backup hanya mengisi mata uang yang belum
+    // punya kurs di akun ini — kurs pengguna saat ini tidak ditimpa.
+    const backupRates = core.normalizeManualRates(src.currencyRates);
+    const existingRates = core.normalizeManualRates(existing.currencyRates);
+    const newCurrencyRates = {};
+    Object.keys(backupRates).forEach((code) => {
+      if (!existingRates[code]) newCurrencyRates[code] = backupRates[code];
+    });
     const entityRes = filterNewBackupEntities(rawEntities, existing.entities);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
@@ -490,6 +538,7 @@
       newTransfers: transferRes.added, skippedTransfers: transferRes.skipped,
       unmappedTransfers: transferRes.unmapped,
       newEntities: entityRes.added, skippedEntities: entityRes.skipped,
+      newCurrencyRates,
       unmappedTransactions
     };
   }
@@ -553,37 +602,19 @@
     return (v === 'weekly' || v === 'biweekly' || v === 'yearly') ? v : 'monthly';
   }
 
-  function collectCycleDueDates(rec, recDay, payDay, range, startYm, endYm, startDays, endDays) {
-    const freq = normalizeRecFrequency(rec.frequency);
-    if (freq === 'monthly') {
-      const d = resolveDueDateInCycle(recDay, payDay, startYm, endYm, startDays, endDays);
-      return (d >= range.start && d <= range.end) ? [d] : [];
+  // Gelombang 4: satu kalender kemunculan bersama (core) untuk
+  // interval fleksibel, tanggal berakhir, dan skip. Jadwal klasik
+  // bulanan tanpa acuan berperilaku persis seperti sebelumnya.
+  function collectCycleDueDates(rec, range) {
+    const rule = core.normalizeRecurringRule(rec);
+    const classicMonthly = rule.frequency === 'monthly' && rule.intervalCount === 1 && !rule.anchorDate;
+    const postingStartsOn = String(rec.postingStartsOn ?? rec.posting_starts_on ?? '').slice(0, 10);
+    let floor = range.start;
+    if (!classicMonthly && core.isValidIsoDay(postingStartsOn) && postingStartsOn > floor) {
+      floor = postingStartsOn;
     }
-    const rawAnchor = String(rec.anchorDate ?? rec.anchor_date ?? '').slice(0, 10);
-    const anchorMs = /^\d{4}-\d{2}-\d{2}$/.test(rawAnchor) ? Date.parse(rawAnchor + 'T00:00:00Z') : NaN;
-    if (!Number.isFinite(anchorMs) || new Date(anchorMs).toISOString().slice(0, 10) !== rawAnchor || rawAnchor > range.end) return [];
-    const floor = [range.start, rawAnchor, String(rec.postingStartsOn ?? rec.posting_starts_on ?? '').slice(0, 10)].sort().pop();
-    if (freq === 'yearly') {
-      const anchorMonth = Number(rawAnchor.slice(5, 7));
-      const anchorDay = Number(rawAnchor.slice(8, 10));
-      const years = Array.from(new Set([Number(range.start.slice(0, 4)), Number(range.end.slice(0, 4))]));
-      const out = [];
-      years.forEach((yr) => {
-        const dim = new Date(Date.UTC(yr, anchorMonth, 0)).getUTCDate();
-        const dd = `${yr}-${String(anchorMonth).padStart(2, '0')}-${String(Math.min(anchorDay, dim)).padStart(2, '0')}`;
-        if (dd >= floor && dd <= range.end) out.push(dd);
-      });
-      return out;
-    }
-    const stepDays = freq === 'weekly' ? 7 : 14;
-    const distance = (Date.parse(floor + 'T00:00:00Z') - anchorMs) / 86400000;
-    let cursor = addDaysIso(rawAnchor, Math.ceil(distance / stepDays) * stepDays);
-    const out = [];
-    while (cursor <= range.end) {
-      out.push(cursor);
-      cursor = addDaysIso(cursor, stepDays);
-    }
-    return out;
+    if (floor > range.end) return [];
+    return core.recurringOccurrencesBetween(rec, floor, range.end);
   }
 
   function getDueRecurringBills(recurringList, transactions, todayStr, period, payrollDay) {
@@ -614,7 +645,7 @@
       const freq = normalizeRecFrequency(rec.frequency);
       const isSubscription = Boolean(rec.isSubscription ?? rec.is_subscription);
       const lastRunDate = String(rec.lastRun ?? rec.last_run ?? '').slice(0, 10);
-      const candidates = collectCycleDueDates(rec, recDay, payDay, range, startYm, endYm, startDays, endDays)
+      const candidates = collectCycleDueDates(rec, range)
         .filter((d) => d <= curDateStr);
 
       if (freq === 'monthly' || freq === 'yearly') {
@@ -629,7 +660,8 @@
           dueBills.push({
             id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
             keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate,
-            frequency: freq, isSubscription
+            frequency: freq, isSubscription,
+            intervalCount: core.normalizeRecurringRule(rec).intervalCount
           });
           totalDueAmount += recNominal;
         }
@@ -648,7 +680,8 @@
           dueBills.push({
             id: rec.id, tipe: rec.tipe, kategori: rec.kategori, nominal: recNominal,
             keterangan: rec.keterangan || '', dayOfMonth: recDay, dueDate,
-            frequency: freq, isSubscription
+            frequency: freq, isSubscription,
+            intervalCount: core.normalizeRecurringRule(rec).intervalCount
           });
           totalDueAmount += recNominal;
         }
@@ -666,7 +699,8 @@
         const nominal = Math.max(0, Math.round(Number(r.nominal) || 0));
         const frequency = normalizeRecFrequency(r.frequency);
         const active = String(r.active) !== 'false' && r.active !== false;
-        const factor = ANNUAL_FACTOR[frequency] || 12;
+        const intervalCount = core.normalizeRecurringRule(r).intervalCount;
+        const factor = (ANNUAL_FACTOR[frequency] || 12) / intervalCount;
         const annualEstimate = nominal * factor;
         const monthlyEquivalent = Math.round(annualEstimate / 12);
         return {
@@ -679,6 +713,7 @@
           active,
           dayOfMonth: r.dayOfMonth ?? r.day_of_month ?? 1,
           anchorDate: String(r.anchorDate ?? r.anchor_date ?? '').slice(0, 10),
+          intervalCount,
           monthlyEquivalent,
           annualEstimate
         };

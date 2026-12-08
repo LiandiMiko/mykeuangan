@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, renderAll, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, getPeriodLabel, t, mkActionAttrs */
+/* global DB, Swal, callServer, refreshFromServer, renderAll, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, getPeriodLabel, t, mkActionAttrs, FinanceAnalysis, localToday */
 /* ============================================================
    PAYROLL CYCLE & RECURRING TRANSACTIONS
    ============================================================ */
@@ -63,6 +63,135 @@
     yearly: 'Tahunan'
   };
 
+
+  // Gelombang 4: interval fleksibel, tanggal berakhir, skip, dan
+  // rekomendasi pola. Hitungan tanggal dari FinanceAnalysis (murni,
+  // identik WIB/UTC); UI hanya menampilkan.
+  function recToday() {
+    if (typeof root.recurringToday === 'function') return root.recurringToday();
+    if (typeof localToday === 'function') return localToday();
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function fillTpl(str, vars) {
+    return String(str || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
+  }
+  function intervalLabel(r) {
+    const freq = FREQ_LABELS[r.frequency] ? r.frequency : 'monthly';
+    const n = Math.max(1, Math.min(12, Math.trunc(Number(r.intervalCount) || 1)));
+    if (freq === 'biweekly') return FREQ_LABELS.biweekly;
+    if (n === 1) return FREQ_LABELS[freq];
+    if (freq === 'weekly') return fillTpl(t('rec.every_n_weeks'), { n });
+    if (freq === 'monthly') return fillTpl(t('rec.every_n_months'), { n });
+    return FREQ_LABELS[freq];
+  }
+  function nextOccurrenceOf(r, fromDate, ignoreSkip) {
+    if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.nextRecurringOccurrence !== 'function') return null;
+    return FinanceAnalysis.nextRecurringOccurrence(r, fromDate || recToday(), { ignoreSkip: Boolean(ignoreSkip) });
+  }
+  function lastOccurrenceOf(r) {
+    if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.lastRecurringOccurrence !== 'function') return null;
+    return FinanceAnalysis.lastRecurringOccurrence(r);
+  }
+  // Penolakan rekomendasi disimpan lokal per pengguna di perangkat
+  // ini — tidak dikirim ke server, tidak mengganggu lagi.
+  function recoDismissedKey() {
+    const uid = (typeof root !== 'undefined' && root.__mkAuthUserId) || 'demo';
+    return 'mk_rec_reco_dismissed:' + encodeURIComponent(String(uid));
+  }
+  function readDismissedReco() {
+    try {
+      const raw = localStorage.getItem(recoDismissedKey());
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.map(String) : [];
+    } catch (_) { return []; }
+  }
+  function dismissRecurringRecommendation(key) {
+    try {
+      const next = Array.from(new Set(readDismissedReco().concat(String(key)))).slice(-200);
+      localStorage.setItem(recoDismissedKey(), JSON.stringify(next));
+    } catch (_) { /* penyimpanan lokal tidak tersedia: abaikan */ }
+    renderRecurringRecommendations();
+  }
+  let recoCandidates = [];
+  function renderRecurringRecommendations() {
+    const el = document.getElementById('recurringRecommendations');
+    if (!el) return;
+    if (!root.isDataReady || typeof FinanceAnalysis === 'undefined' ||
+        typeof FinanceAnalysis.detectRecurringCandidates !== 'function') {
+      el.classList.add('hide'); renderHtml(el, ''); recoCandidates = []; return;
+    }
+    recoCandidates = FinanceAnalysis.detectRecurringCandidates(
+      DB.transactions || [], DB.recurring || [],
+      { today: recToday(), dismissedKeys: readDismissedReco(), limit: 3 });
+    if (!recoCandidates.length) {
+      el.classList.add('hide'); renderHtml(el, ''); return;
+    }
+    el.classList.remove('hide');
+    const cards = recoCandidates.map((c, idx) => {
+      const freqLabel = intervalLabel(c).toLocaleLowerCase();
+      const body = fillTpl(t('rec.reco_body'), {
+        name: c.name, count: c.occurrences, freq: freqLabel,
+        amount: formatRupiah(c.nominal).replace(',00', ''), last: c.lastDate
+      });
+      return `
+        <article class="rounded-2xl border border-brand/30 bg-brand/5 dark:bg-brand/10 p-4">
+          <p class="text-sm text-slate-700 dark:text-slate-200">${escapeHtmlJS(body)}</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(fillTpl(t('rec.reco_next'), { date: c.nextDate }))}</p>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" ${mkActionAttrs('acceptRecurringRecommendation', [idx])} class="min-h-11 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover">${escapeHtmlJS(t('rec.reco_accept'))}</button>
+            <button type="button" ${mkActionAttrs('dismissRecurringRecommendation', [c.key])} class="min-h-11 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">${escapeHtmlJS(t('rec.reco_dismiss'))}</button>
+          </div>
+        </article>`;
+    }).join('');
+    renderHtml(el, `
+      <div class="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
+        <h4 class="text-sm font-extrabold text-slate-800 dark:text-white">${escapeHtmlJS(t('rec.reco_title'))}</h4>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-3">${escapeHtmlJS(t('rec.reco_subtitle'))}</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">${cards}</div>
+      </div>`);
+  }
+  function acceptRecurringRecommendation(idx) {
+    const c = recoCandidates[Number(idx)];
+    if (!c) return;
+    // Satu klik membuka form yang sudah terisi pola terdeteksi;
+    // pengguna bisa mengubah apa pun sebelum menekan Simpan.
+    openRecurringForm(null, {
+      tipe: c.tipe, kategori: c.kategori, nominal: c.nominal,
+      dayOfMonth: c.dayOfMonth, frequency: c.frequency,
+      intervalCount: c.intervalCount, anchorDate: c.anchorDate,
+      keterangan: c.keterangan || '', endsOn: '', skippedDates: [],
+      isSubscription: false, active: true
+    });
+  }
+  async function skipNextRecurringOccurrence(id) {
+    const item = (DB.recurring || []).find((x) => String(x.id) === String(id));
+    if (!item) return;
+    const target = nextOccurrenceOf(item, recToday(), false);
+    if (!target) return;
+    const after = nextOccurrenceOf(
+      Object.assign({}, item, { skippedDates: (item.skippedDates || []).concat(target) }),
+      recToday(), false);
+    const conf = await Swal.fire({
+      icon: 'question',
+      title: fillTpl(t('rec.skip_title'), { date: target }),
+      text: fillTpl(t('rec.skip_text'), { next: after || '—' }),
+      showCancelButton: true,
+      confirmButtonText: t('rec.skip'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!conf.isConfirmed) return;
+    try {
+      await refreshFromServer(await callServer('api_skipRecurringOccurrence', id, target, true));
+    } catch (e) { showActionError(e); }
+  }
+  async function unskipRecurringOccurrence(id, date) {
+    try {
+      await refreshFromServer(await callServer('api_skipRecurringOccurrence', id, date, false));
+    } catch (e) { showActionError(e); }
+  }
+
   function buildRecurringCardHtml(r) {
     const isActive = String(r.active) !== 'false' && r.active !== false;
     const isIncome = r.tipe === 'Pemasukan';
@@ -80,22 +209,51 @@
       ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Langganan</span>'
       : '';
 
+    const todayStr = recToday();
+    const nextDate = isActive ? nextOccurrenceOf(r, todayStr, false) : null;
+    const lastDate = r.endsOn ? lastOccurrenceOf(r) : null;
+    const upcomingSkipped = (Array.isArray(r.skippedDates) ? r.skippedDates : [])
+      .filter((d) => d >= todayStr).sort()[0] || '';
+    const metaParts = [];
+    if (isActive && nextDate) metaParts.push(fillTpl(t('rec.next_on'), { date: nextDate }));
+    if (isActive && r.endsOn && !nextDate) metaParts.push(t('rec.ended'));
+    if (lastDate) metaParts.push(fillTpl(t('rec.last_on'), { date: lastDate }));
+    const metaHtml = (metaParts.length || upcomingSkipped)
+      ? '<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">' +
+        escapeHtmlJS(metaParts.join(' · ')) +
+        (upcomingSkipped
+          ? (metaParts.length ? ' · ' : '') + escapeHtmlJS(fillTpl(t('rec.skipped_on'), { date: upcomingSkipped })) +
+            ' <button type="button" ' + mkActionAttrs('unskipRecurringOccurrence', [r.id, upcomingSkipped]) +
+            ' class="min-h-11 px-2 font-bold text-brand dark:text-brand-ink underline">' +
+            escapeHtmlJS(t('rec.skip_undo')) + '</button>'
+          : '') +
+        '</p>'
+      : '';
+    const skipBtn = (isActive && nextDate)
+      ? '<button type="button" ' + mkActionAttrs('skipNextRecurringOccurrence', [r.id]) +
+        ' aria-label="' + escapeHtmlJS(t('rec.skip')) + ' ' + catHtml + '" title="' + escapeHtmlJS(t('rec.skip')) +
+        '" class="min-h-11 px-2.5 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center justify-center gap-1 hover:bg-amber-100"><i class="ph ph-calendar-blank" aria-hidden="true"></i><span>' +
+        escapeHtmlJS(t('rec.skip')) + '</span></button>'
+      : '';
+
     return `
       <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 flex items-center justify-between gap-3">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-1.5">
             <h4 class="font-bold text-slate-800 dark:text-white text-sm truncate" title="${catHtml}">${catHtml}</h4>
             <span class="px-2 py-0.5 rounded-full text-xs font-bold ${badgeClass}">${escapeHtmlJS(isActive ? t('rec.active') : t('rec.paused'))}</span>
-            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">${escapeHtmlJS(FREQ_LABELS[freq])}</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">${escapeHtmlJS(intervalLabel(r))}</span>
             ${subBadge}
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${scheduleLabel}${r.keterangan ? ' · ' + escapeHtmlJS(r.keterangan) : ''}</p>
+          ${metaHtml}
           <p class="font-black text-sm mt-1 tabular-nums ${amountClass}">${isIncome ? '+' : '-'}${formatRupiah(r.nominal)}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="h-10 px-2.5 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
             <i class="ph-bold ph-lightning" aria-hidden="true"></i> <span>Catat</span>
           </button>
+          ${skipBtn}
           <button type="button" ${mkActionAttrs('toggleRecurringItem', [r.id, !isActive])} aria-label="${isActive ? 'Jeda' : 'Aktifkan'} jadwal ${catHtml}" title="${isActive ? 'Jeda' : 'Aktifkan'}" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700">
             <i class="ph ph-${isActive ? 'pause' : 'play'}" aria-hidden="true"></i>
           </button>
@@ -156,6 +314,7 @@
   }
 
   function renderRecurring() {
+    renderRecurringRecommendations();
     renderSubscriptionRadar();
     const container = document.getElementById('recurringList');
     if (!container) return;
@@ -167,15 +326,17 @@
     renderHtml(container, list.map(buildRecurringCardHtml).join(''));
   }
 
-  async function openRecurringForm(id) {
+  async function openRecurringForm(id, prefill) {
     const item = (DB.recurring || []).find((x) => String(x.id) === String(id));
-    const cur = item || { tipe: 'Pengeluaran', kategori: '', nominal: '', dayOfMonth: 1, frequency: 'monthly', isSubscription: false, anchorDate: '', keterangan: '', active: true };
+    const cur = item || Object.assign(
+      { tipe: 'Pengeluaran', kategori: '', nominal: '', dayOfMonth: 1, frequency: 'monthly', intervalCount: 1, isSubscription: false, anchorDate: '', endsOn: '', skippedDates: [], keterangan: '', active: true },
+      (prefill && typeof prefill === 'object') ? prefill : {});
     const curKey = String(cur.kategori || '').trim().toLocaleLowerCase();
     const curFreq = FREQ_LABELS[cur.frequency] ? cur.frequency : 'monthly';
     const getCatList = (tipe) => {
       const raw = tipe === 'Pemasukan' ? (DB.categories.pemasukan || []) : (DB.categories.pengeluaran || []);
       const list = raw.length ? raw.slice() : ['Lainnya'];
-      if (item && cur.kategori && !list.some((c) => String(c || '').trim().toLocaleLowerCase() === curKey)) {
+      if (cur.kategori && !list.some((c) => String(c || '').trim().toLocaleLowerCase() === curKey)) {
         list.push(String(cur.kategori).trim());
       }
       return list;
@@ -185,11 +346,20 @@
       return `<option value="${escapeHtmlJS(c)}" ${selected ? 'selected' : ''}>${escapeHtmlJS(c)}</option>`;
     }).join('');
 
+    const curInterval = Math.max(1, Math.min(12, Math.trunc(Number(cur.intervalCount) || 1)));
+    const intervalOptionsFor = (freq, selected) => {
+      const options = freq === 'weekly' ? [1, 2, 3, 4]
+        : freq === 'monthly' ? [1, 2, 3, 6, 12] : [1];
+      if (!options.includes(selected)) options.push(selected);
+      return options.sort((a, b) => a - b).map((n) =>
+        '<option value="' + n + '"' + (n === selected ? ' selected' : '') + '>' +
+        escapeHtmlJS(intervalLabel({ frequency: freq, intervalCount: n })) + '</option>').join('');
+    };
     const res = await Swal.fire({
       title: item ? 'Edit Jadwal Rutin' : t('rec.add'),
       html: `
         <div class="text-left space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label for="rec-tipe" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tipe</label>
               <select id="rec-tipe" class="swal2-input" style="margin-top:0.35rem">
@@ -202,9 +372,13 @@
               <select id="rec-freq" class="swal2-input" style="margin-top:0.35rem">
                 <option value="monthly" ${curFreq === 'monthly' ? 'selected' : ''}>Bulanan</option>
                 <option value="weekly" ${curFreq === 'weekly' ? 'selected' : ''}>Mingguan</option>
-                <option value="biweekly" ${curFreq === 'biweekly' ? 'selected' : ''}>Setiap 2 Minggu</option>
+                ${curFreq === 'biweekly' ? '<option value="biweekly" selected>Setiap 2 Minggu</option>' : ''}
                 <option value="yearly" ${curFreq === 'yearly' ? 'selected' : ''}>Tahunan</option>
               </select>
+            </div>
+            <div>
+              <label for="rec-interval" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('rec.interval'))}</label>
+              <select id="rec-interval" class="swal2-input" style="margin-top:0.35rem">${intervalOptionsFor(curFreq === 'biweekly' ? 'weekly' : curFreq, curFreq === 'biweekly' ? 2 : curInterval)}</select>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -213,9 +387,15 @@
               <input id="rec-day" type="number" min="1" max="31" value="${escapeHtmlJS(cur.dayOfMonth || 1)}" class="swal2-input tabular-nums" style="margin-top:0.35rem">
             </div>
             <div>
-              <label for="rec-anchor" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal Acuan (opsional)</label>
+              <label for="rec-anchor" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Tanggal Acuan</label>
               <input id="rec-anchor" type="date" value="${escapeHtmlJS(cur.anchorDate || '')}" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+              <p id="rec-anchor-hint" class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('rec.anchor_required'))}</p>
             </div>
+          </div>
+          <div>
+            <label for="rec-ends" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('rec.ends_on'))}</label>
+            <input id="rec-ends" type="date" value="${escapeHtmlJS(cur.endsOn || '')}" class="swal2-input tabular-nums" style="margin-top:0.35rem">
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('rec.ends_hint'))}</p>
           </div>
           <div>
             <label for="rec-kat" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Kategori</label>
@@ -251,6 +431,33 @@
             }
           });
         }
+        const freqSel = document.getElementById('rec-freq');
+        const intervalSel = document.getElementById('rec-interval');
+        const syncInterval = () => {
+          if (!freqSel || !intervalSel) return;
+          const freq = freqSel.value === 'biweekly' ? 'weekly' : freqSel.value;
+          const keep = freqSel.value === 'biweekly' ? 2 : (Number(intervalSel.value) || 1);
+          renderSelectOptions(intervalSel,
+            (freq === 'weekly' ? [1, 2, 3, 4] : freq === 'monthly' ? [1, 2, 3, 6, 12] : [1])
+              .map((n) => ({ value: String(n), label: intervalLabel({ frequency: freq, intervalCount: n }) })),
+            null, String(keep));
+          intervalSel.disabled = freqSel.value === 'biweekly' || freq === 'yearly';
+          // Interval >1 butuh fase: isi acuan dari tanggal eksekusi
+          // berikutnya supaya pengguna tidak menebak.
+          if (anchorEl && !anchorEl.value && (freq !== 'monthly' || keep > 1)) {
+            const day = Math.max(1, Math.min(31, Number(dayEl && dayEl.value) || 1));
+            const today = recToday();
+            let candidate = today.slice(0, 8) + String(Math.min(day, 28)).padStart(2, '0');
+            if (candidate < today && typeof FinanceAnalysis !== 'undefined') {
+              candidate = FinanceAnalysis.addMonthsClamped(candidate, 1);
+            }
+            anchorEl.value = candidate;
+            if (dayEl) dayEl.value = String(Number(candidate.slice(8, 10)));
+          }
+        };
+        if (freqSel) freqSel.addEventListener('change', syncInterval);
+        if (intervalSel) intervalSel.addEventListener('change', syncInterval);
+        syncInterval();
         if (tipeSel && katSel) {
           tipeSel.addEventListener('change', () => {
             const list = getCatList(tipeSel.value);
@@ -265,9 +472,22 @@
         const nominal = Math.round(parseFormattedNominal(document.getElementById('rec-nom').value));
         const dayOfMonth = parseInt(document.getElementById('rec-day').value, 10);
         const frequency = document.getElementById('rec-freq').value || 'monthly';
+        const intervalCount = frequency === 'biweekly' ? 2
+          : Math.max(1, Math.min(12, Number(document.getElementById('rec-interval').value) || 1));
         const anchorDate = document.getElementById('rec-anchor').value || '';
-        if (frequency !== 'monthly' && !anchorDate) {
-          Swal.showValidationMessage('Isi tanggal acuan untuk jadwal mingguan, dua mingguan, atau tahunan.');
+        const endsOn = document.getElementById('rec-ends').value || '';
+        if ((frequency !== 'monthly' || intervalCount > 1) && !anchorDate) {
+          Swal.showValidationMessage(t('rec.anchor_required'));
+          return false;
+        }
+        if (endsOn && anchorDate && endsOn < anchorDate) {
+          Swal.showValidationMessage('Tanggal berakhir tidak boleh sebelum tanggal acuan.');
+          return false;
+        }
+        if (endsOn && typeof FinanceAnalysis !== 'undefined' &&
+            !FinanceAnalysis.nextRecurringOccurrence(
+              { frequency, intervalCount, anchorDate, dayOfMonth, endsOn }, recToday())) {
+          Swal.showValidationMessage('Tanggal berakhir membuat jadwal ini tidak punya kemunculan berikutnya.');
           return false;
         }
         const isSubscription = Boolean(document.getElementById('rec-sub').checked);
@@ -278,7 +498,9 @@
         }
         return {
           id: item ? item.id : undefined,
-          tipe, kategori, nominal, dayOfMonth, frequency, anchorDate, isSubscription, keterangan,
+          tipe, kategori, nominal, dayOfMonth, frequency, intervalCount, anchorDate,
+          endsOn, skippedDates: Array.isArray(cur.skippedDates) ? cur.skippedDates : [],
+          isSubscription, keterangan,
           active: String(cur.active) !== 'false' && cur.active !== false
         };
       }
@@ -350,6 +572,11 @@
   Object.assign(root, {
     settingPayrollDay,
     renderRecurring,
+    renderRecurringRecommendations,
+    acceptRecurringRecommendation,
+    dismissRecurringRecommendation,
+    skipNextRecurringOccurrence,
+    unskipRecurringOccurrence,
     openRecurringForm,
     toggleRecurringItem,
     deleteRecurringItem

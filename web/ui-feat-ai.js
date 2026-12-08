@@ -35,6 +35,9 @@
       const rawText = (res && res.text) || (typeof extractGeminiText === 'function' ? extractGeminiText(res && res.json) : '');
       const parsed = FinanceAnalysis.parseReceiptOcrResponse(rawText, todayStr);
       applyParsedReceiptToForm(parsed);
+      // Gelombang 2: foto hasil scan ikut dilampirkan ke transaksi
+      // (terlihat di kotak Foto Struk, bisa dibatalkan sebelum Simpan).
+      if (root.mkReceipt) { try { await root.mkReceipt.addPendingFromBase64(mimeType, base64); } catch (_) { /* abaikan */ } }
       if (typeof root.triggerHaptic === 'function') root.triggerHaptic('success');
       const amtLabel = typeof formatNominalInputValue === 'function' ? formatNominalInputValue(parsed.nominal) : String(parsed.nominal);
       Swal.fire({

@@ -27,6 +27,11 @@ verify_jwt = false
 [functions.admin-password]
 verify_jwt = true
 
+# Penerbit bukti re-auth segar (Gelombang 6): JWT + admin aktif +
+# password/OAuth segar diverifikasi di handler.
+[functions.admin-reauth]
+verify_jwt = true
+
 [functions.admin-user-ops]
 verify_jwt = true
 

@@ -123,8 +123,9 @@
   function resolveDefaultRecurringWalletId() {
     const ws = DB.wallets || [];
     const primary = String(DB.primaryBankWalletId || '').trim();
-    if (primary && ws.some((w) => String(w.id) === primary)) return primary;
-    return (ws[0] && ws[0].id) || '';
+    const idr = ws.filter((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
+    if (primary && idr.some((w) => String(w.id) === primary)) return primary;
+    return (idr[0] && idr[0].id) || '';
   }
 
   function recurringToday() {

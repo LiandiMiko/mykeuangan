@@ -170,6 +170,56 @@ async function notifyUserByTelegram(
   }
 }
 
+// --- Bukti re-auth segar (Gelombang 6) ----------------------------------
+// Operasi destruktif wajib bukti sekali pakai dari admin-reauth /
+// webauthn (purpose admin_reauth): terikat actor+aksi+target+detail,
+// kedaluwarsa 5 menit, hanya hash-nya tersimpan. Konsumsi ATOMIK:
+// satu UPDATE ... WHERE used_at IS NULL AND expires_at > now()
+// AND ikatan cocok — replay, bukti kedaluwarsa, beda aksi/target/
+// detail, dan bukti admin lain semuanya menghasilkan 0 baris dan
+// ditolak dengan pesan generik yang sama (tidak membocorkan cek
+// mana yang gagal). Diduplikasi di admin-password dengan sengaja
+// (fungsi tidak berbagi kode; deploy per direktori).
+async function consumeReauthProof(
+  adminClient: ReturnType<typeof createClient>,
+  proofToken: unknown,
+  actorUserId: string,
+  action: string,
+  targetUserId: string,
+  detail: string,
+  pepper: string,
+): Promise<string | null> {
+  if (typeof proofToken !== 'string' || proofToken.length < 20 || proofToken.length > 200) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(proofToken));
+  const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  // Detail tersimpan ber-pepper (lihat admin-reauth) — transformasi
+  // yang sama di sini supaya hash password baru tidak pernah
+  // dibandingkan/dicari dalam bentuk polos.
+  const detailDigest = await crypto.subtle.digest(
+    'SHA-256', new TextEncoder().encode(detail + ':' + actorUserId + ':' + pepper));
+  const storedDetail = Array.from(new Uint8Array(detailDigest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { data, error } = await adminClient.from('admin_reauth_proofs')
+    .update({ used_at: new Date().toISOString() })
+    .eq('token_hash', tokenHash)
+    .eq('actor_user_id', actorUserId)
+    .eq('action', action)
+    .eq('target_user_id', targetUserId)
+    .eq('detail', storedDetail)
+    .is('used_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .select('method');
+  if (error) {
+    console.error('konsumsi bukti re-auth gagal', error.message);
+    return null;
+  }
+  return Array.isArray(data) && data.length === 1 ? String(data[0].method || '') : null;
+}
+
+const REAUTH_REQUIRED_BODY = {
+  error: 'Verifikasi ulang diperlukan untuk aksi ini. Konfirmasi identitas Anda, lalu coba lagi.',
+  code: 'reauth_required',
+};
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
@@ -247,6 +297,13 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Gelombang 6: bukti segar terikat aksi+target+nilai baru,
+    // dikonsumsi sebelum mutasi (validasi murah di atas tidak
+    // membakar bukti).
+    const reauthMethod = await consumeReauthProof(
+      adminClient, body.reauthToken, authData.user.id, action, userId, newValue, serviceRoleKey);
+    if (!reauthMethod) return jsonResponse(req, REAUTH_REQUIRED_BODY, 401);
+
     const patch = isRoleChange ? { role: newValue } : { status: newValue };
     const { error: updateError } = await adminClient.from('profiles').update(patch).eq('id', userId);
     if (updateError) return jsonResponse(req, { error: updateError.message || 'Gagal memperbarui akun pengguna.' }, 500);
@@ -266,8 +323,8 @@ Deno.serve(async (req) => {
       userId,
       target.email || '',
       isRoleChange
-        ? { old_role: target.role, new_role: newValue, telegram_notified: notify.notified, telegram_reason: notify.reason }
-        : { old_status: target.status, new_status: newValue, telegram_notified: notify.notified, telegram_reason: notify.reason },
+        ? { old_role: target.role, new_role: newValue, reauth_method: reauthMethod, telegram_notified: notify.notified, telegram_reason: notify.reason }
+        : { old_status: target.status, new_status: newValue, reauth_method: reauthMethod, telegram_notified: notify.notified, telegram_reason: notify.reason },
       authData.user.id,
       requester.email || '',
     );
@@ -278,6 +335,9 @@ Deno.serve(async (req) => {
   }
 
   if (action === 'unlink_telegram') {
+    const reauthMethod = await consumeReauthProof(
+      adminClient, body.reauthToken, authData.user.id, action, userId, '', serviceRoleKey);
+    if (!reauthMethod) return jsonResponse(req, REAUTH_REQUIRED_BODY, 401);
     // Ambil baris bot personal SEBELUM dihapus, supaya webhook bot itu
     // bisa dicabut (deleteWebhook). Tanpa ini, webhook tetap terpasang
     // di Telegram dan update-nya terus datang (ditolak 404) setelah unlink.
@@ -306,7 +366,7 @@ Deno.serve(async (req) => {
     // ter-cache akan dipakai untuk kiriman berikutnya).
     await invalidateBotTokenCache(supabaseUrl, userId);
     const auditError = await logAdminAction(adminClient, 'unlink_telegram', userId, target.email || '', {
-      chats_removed: (deletedChats || []).length, bots_removed: botRow ? 1 : 0,
+      chats_removed: (deletedChats || []).length, bots_removed: botRow ? 1 : 0, reauth_method: reauthMethod,
     }, authData.user.id, requester.email || '');
     if (auditError) {
       return jsonResponse(req, { error: 'Tautan Telegram berhasil diputus, tetapi pencatatan audit gagal. Hubungi admin — kejadian ini harus dicatat manual.' }, 500);
@@ -327,6 +387,9 @@ Deno.serve(async (req) => {
       return jsonResponse(req, { error: 'Tidak dapat menghapus satu-satunya admin aktif.' }, 400);
     }
   }
+  const reauthMethod = await consumeReauthProof(
+    adminClient, body.reauthToken, authData.user.id, action, userId, '', serviceRoleKey);
+  if (!reauthMethod) return jsonResponse(req, REAUTH_REQUIRED_BODY, 401);
   // S14: beri tahu pemilik akun DAHULU — telegram_chats ikut terhapus
   // (ON DELETE CASCADE) begitu auth user dihapus, jadi setelah delete
   // tidak ada lagi jalur notifikasi. Lalu audit lewat RPC, baru hapus.
@@ -338,7 +401,7 @@ Deno.serve(async (req) => {
     '🗑️ <b>Akun Anda telah dihapus oleh admin.</b>\n\nBila ini bukan permintaan Anda, segera hubungi admin MyKeuGuech.',
   );
   const auditError = await logAdminAction(adminClient, 'delete_user', userId, target.email || '', {
-    target_role: target.role, telegram_notified: notify.notified, telegram_reason: notify.reason,
+    target_role: target.role, reauth_method: reauthMethod, telegram_notified: notify.notified, telegram_reason: notify.reason,
   }, authData.user.id, requester.email || '');
   if (auditError) {
     return jsonResponse(req, { error: 'Pencatatan audit gagal. Akun belum dihapus.' }, 500);

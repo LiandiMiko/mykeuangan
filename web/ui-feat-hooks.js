@@ -70,6 +70,9 @@
         }
       }
       await refreshFromServer(mergedPayload);
+      if (root.mkReceipt && root.mkReceipt.pendingCount() > 0 && expensePayload && expensePayload.transaction) {
+        await root.mkReceipt.attachPendingToTransaction(expensePayload.transaction.id);
+      }
       Swal.fire({
         icon: 'success',
         title: 'Split Bill Tercatat!',
@@ -201,6 +204,9 @@
         }
       }
       await refreshFromServer(mergedPayload);
+      if (root.mkReceipt && root.mkReceipt.pendingCount() > 0 && addedTransactions.length) {
+        await root.mkReceipt.attachPendingToTransaction(addedTransactions[0].id);
+      }
       Swal.fire({
         icon: 'success',
         title: 'Reimburse Tercatat!',
@@ -483,6 +489,15 @@
             }
             if (outcome._offlineQueued) {
               try { switchView('dashboard'); } catch (_) { /* the queue receipt is still durable */ }
+            }
+            // Gelombang 2: foto menempel ke baris split pertama; saat
+            // offline targetnya localId antrean split (di-rewrite ke id
+            // asli saat flush, lihat ui-feat-offline.js).
+            if (root.mkReceipt && root.mkReceipt.pendingCount() > 0) {
+              const targetId = outcome._offlineQueued
+                ? outcome.localId
+                : (outcome.addedTransactions && outcome.addedTransactions[0] && outcome.addedTransactions[0].id);
+              if (targetId) await root.mkReceipt.attachPendingToTransaction(targetId);
             }
             Swal.fire({
               icon: outcome._offlineQueued ? 'info' : refreshFailed ? 'warning' : 'success',

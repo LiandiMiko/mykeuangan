@@ -527,7 +527,7 @@ test('prepareBackupRestorePayload supports 10 collections additively and removes
     { tipe: 'Pengeluaran', name: 'Internet' }
   ]);
   assert.equal(plan.skippedCategories, 2);
-  assert.deepEqual(plan.newWallets, [{ name: 'OVO', kind: 'ewallet', openingBalance: 250000 }]);
+  assert.deepEqual(plan.newWallets, [{ name: 'OVO', kind: 'ewallet', currency: 'IDR', openingBalance: 250000 }]);
   assert.equal(plan.skippedWallets, 1);
   assert.equal(plan.walletNameByOldId['old-ovo'], 'OVO');
   assert.equal(plan.newRecurring.length, 1);
