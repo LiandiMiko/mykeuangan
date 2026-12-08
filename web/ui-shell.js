@@ -280,7 +280,7 @@
             <i id="demoPixelBgmMuteIcon" class="ph ph-speaker-high text-base" aria-hidden="true"></i>
             <span id="demoPixelBgmMuteLabel">${escapeHtmlJS(en ? 'Sound' : 'Bunyi')}</span>
           </button>
-          <input type="range" id="demoPixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="${escapeHtmlJS(en ? 'Pixel backsound volume' : 'Volume backsound Pixel')}" class="w-32 min-h-9 accent-emerald-600">
+          <input type="range" id="demoPixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="${escapeHtmlJS(en ? 'Pixel backsound music volume' : 'Volume musik backsound Pixel')}" class="w-32 min-h-9 accent-emerald-600">
         </div>
       </div>`);
     // Kontrol demo baru dirender: sinkronkan label/volume tersimpan.

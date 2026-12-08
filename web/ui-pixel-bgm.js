@@ -31,9 +31,11 @@
    koin saat transaksi tersimpan, bunyi beda untuk hapus dan
    gagal validasi/simpan, getar halus pada simpan/hapus/gagal.
    Suara orisinal disintesis lokal (oscillator square/triangle,
-   tanpa berkas eksternal), menumpang konteks + tombol Bisu +
-   volume backsound di atas (satu kontrol bunyi), dengan sakelar
-   efek terpisah yang persisten. Audit skill: motion-design
+   tanpa berkas eksternal). Koreksi Liandi 8 Des 18:52 WIB: SFX
+   pencet TIDAK ikut slider volume musik maupun tombol Bisu musik
+   — slider/Bisu hanya untuk backsound; SFX di gain tetap yang
+   wajar, keras-lembutnya mengikuti volume HP/sistem. Sakelar
+   efek terpisah yang persisten mematikan SFX + getar. Audit skill: motion-design
    (umpan balik mikro 80–120 md, sukses ringkas), UI/UX Pro Max
    (getar hanya konfirmasi penting, jangan tiap ketukan),
    GSAP/reduced-motion (getar mati, bunyi lembut tetap), agency
@@ -108,20 +110,19 @@
     switchView: true, openForm: true, openTransferModal: true,
     openQuickAddMenu: true, openCommandPalette: true
   };
-  function sfxGainForVolume(v) {
-    // Puncak kecil: slider 30 ≈ 0,066, slider penuh pun 0,22.
-    return 0.22 * (clampVolume(v) / 100);
-  }
+  // Gain SFX TETAP, tidak membaca slider musik (koreksi Liandi
+  // 8 Des 18:52 WIB): mengecilkan musik tidak boleh mengecilkan
+  // bunyi pencet. 0,08 ≈ level lama di slider 36 — terdengar jelas
+  // tanpa mengagetkan; keras-lembut akhir ikut volume HP/sistem.
+  var SFX_GAIN = 0.08;
   function shouldPlaySfx(state) {
     return Boolean(state)
       && (state.theme === 'theme-pixel' || state.theme === 'theme-materia')
-      && !state.muted
       && state.sfxEnabled !== false
       && state.interacted === true
       && state.visible !== false
       && !state.locked
-      && state.ready === true
-      && clampVolume(state.volume) > 0;
+      && state.ready === true;
   }
   function shouldHaptic(state) {
     // Getar bukan bunyi: tidak ikut tombol Bisu/volume, tetapi ikut
@@ -148,7 +149,7 @@
     CLICK_ACTIONS: CLICK_ACTIONS,
     clampVolume: clampVolume,
     gainForVolume: gainForVolume,
-    sfxGainForVolume: sfxGainForVolume,
+    SFX_GAIN: SFX_GAIN,
     shouldPlay: shouldPlay,
     shouldPlaySfx: shouldPlaySfx,
     shouldHaptic: shouldHaptic
@@ -338,7 +339,6 @@
   function sfxState() {
     var state = desiredState();
     state.sfxEnabled = sfxEnabled;
-    state.volume = volume;
     state.reducedMotion = reducedMotion();
     return state;
   }
@@ -373,7 +373,7 @@
       context.resume().catch(function () { /* abaikan */ });
     }
     lastSfxAt[kind] = nowMs;
-    var peak = sfxGainForVolume(volume);
+    var peak = SFX_GAIN;
     var startAt = context.currentTime;
     var total = 0;
     try {
@@ -437,7 +437,7 @@
     sfxEnabled = Boolean(next);
     storageSet(SFX_KEY, sfxEnabled ? '1' : '0');
     syncSettingsUi();
-    // Menyalakan efek = pratinjau klik sekali (bila tidak bisu),
+    // Menyalakan efek = pratinjau klik sekali,
     // supaya pengguna langsung tahu bunyinya seperti apa.
     if (sfxEnabled) { markInteracted(); feedback('click'); }
   }

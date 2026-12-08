@@ -6006,6 +6006,14 @@
      UI/UX Pro Max (kontras AA, target 44px, fokus terlihat),
      motion-design (kursor bergeser transform saja, reduced-motion
      diam), copywriting (label Gil hanya dekorasi, format Rp utuh).
+     Koreksi Liandi 8 Des 18:53 WIB "kurang pixelated khas ff":
+     font pixel OFL yang SUDAH di repo (Press Start 2P judul/label
+     pendek + VT323 besar badan/angka, web/pixel/pixel.css, lazy),
+     border window chunky bersudut siku stepped, dithering +
+     scanline halus, bayangan teks keras offset pixel, kursor
+     segitiga pixelated bergerigi, bar HP/MP bersegmen kotak.
+     Angka panjang memakai VT323 (terbaca), Press Start hanya
+     judul/label pendek supaya keterbacaan keuangan tetap nomor 1.
      Palet: window #0000b0→#000040, bevel #d8e4ff/#4040a0, teks
      #ffffff (di #0000b0 = 11,9:1), muted #b8c8ff (di #000080 =
      8,6:1), aksen cyan #38c8e8, mako #5ce46c, emas #f8d838. */
@@ -6020,7 +6028,7 @@
     --mk-surface-card: #0000a0;
     --mk-surface-elevated: #0000c0;
     --mk-outline-subtle: rgba(216, 228, 255, 0.35);
-    --mk-card-shadow: inset 0 0 0 2px #d8e4ff, inset 0 0 0 4px #4040a0, 0 4px 0 rgba(0, 0, 16, 0.55);
+    --mk-card-shadow: inset 0 0 0 3px #4040a0, inset 0 0 0 6px #000040, 4px 4px 0 rgba(0, 0, 16, 0.6);
     --mk-text: #ffffff;
     --mk-text-secondary: #d8e4ff;
     --mk-text-muted: #b8c8ff;
@@ -6031,37 +6039,74 @@
     --mk-warning-soft: rgba(248, 216, 56, 0.16);
     --mk-danger: #ff9a9a;
     --mk-danger-soft: rgba(255, 106, 106, 0.18);
-    --mk-radius-sm: 4px; --mk-radius-md: 6px; --mk-radius-lg: 8px;
-    --mk-page-radius: 8px; --mk-panel-radius: 8px; --mk-control-radius: 4px;
+    --mk-radius-sm: 0px; --mk-radius-md: 0px; --mk-radius-lg: 0px;
+    --mk-page-radius: 0px; --mk-panel-radius: 0px; --mk-control-radius: 0px;
     --mk-page-edge: 2px;
-    --mt-window: linear-gradient(160deg, #0000c8 0%, #0000a0 45%, #000050 100%);
-    --mt-bevel: inset 0 0 0 2px #d8e4ff, inset 0 0 0 4px #4040a0;
+    /* Dithering checker 4px + gradasi window: tekstur PS1, alpha
+       sangat rendah supaya teks/angka tetap paling jelas. */
+    --mt-window: repeating-conic-gradient(rgba(255,255,255,0.045) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px,
+      linear-gradient(160deg, #0000c8 0%, #0000a0 45%, #000050 100%);
+    --mt-bevel: inset 0 0 0 3px #4040a0, inset 0 0 0 6px #000040;
   }
   .dark.theme-materia, .dark .theme-materia {
     --mk-surface-canvas: #000018;
     --mk-surface-card: #000080;
     --mk-surface-elevated: #0000a0;
-    --mt-window: linear-gradient(160deg, #0000a8 0%, #000078 45%, #000038 100%);
+    --mt-window: repeating-conic-gradient(rgba(255,255,255,0.045) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px,
+      linear-gradient(160deg, #0000a8 0%, #000078 45%, #000038 100%);
   }
   /* Swatch: kotak window biru bevel + orb mako. */
   [data-theme-btn="theme-materia"] .theme-swatch {
-    border-radius: 4px; border: 2px solid #d8e4ff;
+    border-radius: 0; border: 3px solid #d8e4ff;
     background: radial-gradient(circle at 50% 50%, #5ce46c 0 22%, transparent 24%),
       linear-gradient(160deg, #0000c8, #000050);
-    box-shadow: inset 0 0 0 2px #4040a0;
+    box-shadow: inset 0 0 0 3px #4040a0;
   }
-  /* Kanvas + tipografi: teks putih berbayang khas menu PS1,
-     judul condensed sistem (tanpa font unduhan baru). */
+  /* Kanvas + tipografi pixel: VT323 besar untuk badan/angka
+     (terbaca), Press Start 2P hanya judul/label pendek. Font OFL
+     sudah di repo + lazy (web/pixel/pixel.css) — bukan Reactor7. */
   html.theme-materia body {
     background: radial-gradient(120% 90% at 50% 0%, #000060 0%, #000028 55%, #000010 100%) fixed;
     color: #ffffff;
   }
-  .theme-materia h1, .theme-materia h2, .theme-materia h3, .theme-materia .mk-heading {
-    font-family: 'Arial Narrow', 'Helvetica Neue Condensed', ui-sans-serif, system-ui, sans-serif;
-    letter-spacing: 0.02em; color: #ffffff; text-shadow: 2px 2px 0 rgba(0,0,0,0.65);
+  .theme-materia #mainContent, .theme-materia #sidebar,
+  .theme-materia #mobileBottomNav, .theme-materia .swal2-popup {
+    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    text-shadow: 2px 2px 0 rgba(0,0,0,0.7);
   }
-  .theme-materia #mainContent, .theme-materia #sidebar, .theme-materia #mobileBottomNav {
-    text-shadow: 1px 1px 0 rgba(0,0,0,0.55);
+  .theme-materia .text-xs { font-size: 15px; line-height: 1.35; }
+  .theme-materia .text-sm { font-size: 17px; line-height: 1.4; }
+  .theme-materia h1, .theme-materia h2, .theme-materia h3, .theme-materia .mk-heading {
+    font-family: 'Press Start 2P', 'VT323', ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: 0; color: #ffffff; text-shadow: 3px 3px 0 rgba(0,0,0,0.75);
+    line-height: 1.5;
+  }
+  .theme-materia h1 { font-size: clamp(13px, 3.6vw, 17px); }
+  .theme-materia h2 { font-size: clamp(12px, 3.4vw, 15px); }
+  .theme-materia h3, .theme-materia h3.text-sm, .theme-materia h3.text-xs { font-size: 11px; }
+  .theme-materia .nav-btn {
+    font-family: 'Press Start 2P', 'VT323', ui-sans-serif, system-ui, sans-serif;
+    font-size: 10px; line-height: 1.5;
+  }
+  /* Label bottom nav sempit: VT323 besar supaya tidak terpotong. */
+  .theme-materia #mobileBottomNav button {
+    font-family: 'VT323', ui-sans-serif, system-ui, sans-serif;
+    font-size: 16px; line-height: 1.2;
+  }
+  /* Semua sudut siku: pil/tombol/kartu dalam ikut kotak pixel. */
+  html.theme-materia :is(.rounded,.rounded-sm,.rounded-md,.rounded-lg,.rounded-xl,.rounded-2xl,.rounded-3xl,.rounded-full),
+  html.theme-materia #view-dashboard > div.brand-gradient * {
+    border-radius: 0 !important;
+  }
+  .theme-materia #sidebar .uppercase, .theme-materia #view-dashboard .uppercase { font-size: 10px; }
+  /* Angka keuangan: VT323 besar monospace, bukan Press Start. */
+  .theme-materia #dash-saldo-aktif { font-size: clamp(34px, 9vw, 44px); line-height: 1.1; }
+  /* Scanline CRT halus di seluruh viewport (seperti tema Pixel):
+     di bawah modal Swal, tidak menangkap sentuhan. */
+  html.theme-materia::after {
+    content: ""; position: fixed; inset: 0; z-index: 95;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(0deg, rgba(0,0,16,0.14) 0 1px, transparent 1px 3px);
   }
   /* Window klasik: SEMUA kartu jadi panel bevel. */
   html.theme-materia .mk-card-surface,
@@ -6069,22 +6114,22 @@
   html.theme-materia #mobileBottomNav,
   html.theme-materia .swal2-popup {
     background: var(--mt-window) !important;
-    border: 2px solid #d8e4ff !important;
-    border-radius: 8px !important;
-    box-shadow: var(--mt-bevel), 0 4px 0 rgba(0,0,16,0.55) !important;
+    border: 3px solid #d8e4ff !important;
+    border-radius: 0 !important;
+    box-shadow: var(--mt-bevel), 4px 4px 0 rgba(0,0,16,0.6) !important;
     color: #ffffff;
   }
-  html.theme-materia #sidebar { border-radius: 0 8px 8px 0 !important; }
-  html.theme-materia #mobileBottomNav { border-radius: 8px 8px 0 0 !important; }
+  html.theme-materia #sidebar, html.theme-materia #mobileBottomNav { border-radius: 0 !important; }
   /* Hero dashboard = window status party; label Gil dekoratif
      sesudah saldo aktif — angka & format Rp tidak berubah. */
   html.theme-materia #view-dashboard > div.brand-gradient {
     background: var(--mt-window) !important;
-    border: 2px solid #d8e4ff; border-radius: 8px;
-    box-shadow: var(--mt-bevel), 0 4px 0 rgba(0,0,16,0.55);
+    border: 3px solid #d8e4ff; border-radius: 0;
+    box-shadow: var(--mt-bevel), 4px 4px 0 rgba(0,0,16,0.6);
   }
   .theme-materia #dash-saldo-aktif::after {
-    content: " Gil"; color: #f8d838; font-size: 0.72em; font-weight: 800;
+    content: " Gil"; color: #f8d838; font-size: 0.55em;
+    font-family: 'Press Start 2P', 'VT323', sans-serif;
   }
   /* Teks slate tailwind dipetakan ke putih/muted window. */
   html.theme-materia :is(.text-slate-900,.text-slate-800,.text-slate-700,.dark\:text-white) { color: #ffffff !important; }
@@ -6098,11 +6143,13 @@
      muncul di item aktif/hover/fokus sidebar & bottom nav. */
   .theme-materia .nav-btn, .theme-materia #mobileBottomNav button { position: relative; color: #d8e4ff; }
   .theme-materia .nav-btn::before, .theme-materia #mobileBottomNav button::before {
-    content: ""; position: absolute; left: 2px; top: 50%;
-    border: 6px solid transparent; border-left: 9px solid #ffffff;
+    /* Segitiga pixelated bergerigi (clip-path stepped, bukan sprite). */
+    content: ""; position: absolute; left: 1px; top: 50%;
+    width: 12px; height: 14px; background: #ffffff;
+    clip-path: polygon(0 0, 34% 0, 34% 14%, 67% 14%, 67% 29%, 100% 29%, 100% 71%, 67% 71%, 67% 86%, 34% 86%, 34% 100%, 0 100%);
     transform: translate(-4px,-50%); opacity: 0;
     transition: opacity 120ms ease, transform 120ms ease;
-    filter: drop-shadow(1px 1px 0 rgba(0,0,0,0.7));
+    filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.8));
   }
   .theme-materia .nav-btn:hover::before, .theme-materia .nav-btn:focus-visible::before,
   .theme-materia .active-nav::before,
@@ -6115,28 +6162,35 @@
   }
   /* Bar HP/MP: track gelap berbingkai, isi gradasi mako→cyan. */
   .theme-materia [role="progressbar"] {
-    background: #000028 !important; border: 2px solid #d8e4ff;
-    border-radius: 3px; box-shadow: inset 0 0 0 1px #4040a0; overflow: hidden;
+    background: #000028 !important; border: 3px solid #d8e4ff;
+    border-radius: 0; box-shadow: inset 0 0 0 2px #4040a0; overflow: hidden;
   }
   .theme-materia [role="progressbar"] > span, .theme-materia .mk-fill-bar {
-    background: linear-gradient(90deg, #2ea84a, #5ce46c 55%, #a8ffb0) !important;
+    /* Segmen kotak 8px dipisah garis gelap 2px ala bar HP/MP. */
+    background: repeating-linear-gradient(90deg, #5ce46c 0 8px, #2ea84a 8px 10px) !important;
+    border-radius: 0 !important;
   }
-  .theme-materia .mk-cycle-track { background: #000028; border: 2px solid #d8e4ff; border-radius: 3px; }
-  .theme-materia .mk-cycle-fill { background: linear-gradient(90deg, #1898c8, #38c8e8, #a8ecff) !important; }
+  .theme-materia .mk-cycle-track { background: #000028; border: 3px solid #d8e4ff; border-radius: 0; }
+  .theme-materia .mk-cycle-fill {
+    background: repeating-linear-gradient(90deg, #38c8e8 0 8px, #1898c8 8px 10px) !important;
+    border-radius: 0 !important;
+  }
   /* Tombol & input ala menu: bevel, sudut kecil, target 44px. */
   html.theme-materia button[class~="bg-brand"], html.theme-materia a[class~="bg-brand"],
   html.theme-materia button[class~="brand-gradient"] {
     background: linear-gradient(180deg, #0030a0, #000060) !important;
-    color: #ffffff !important; border: 2px solid #d8e4ff; border-radius: 6px;
-    box-shadow: inset 0 0 0 2px #4040a0; min-height: 44px;
+    color: #ffffff !important; border: 3px solid #d8e4ff; border-radius: 0;
+    box-shadow: inset 0 0 0 3px #4040a0, 3px 3px 0 rgba(0,0,16,0.6); min-height: 44px;
+    font-family: 'Press Start 2P', 'VT323', ui-sans-serif, system-ui, sans-serif;
+    font-size: 11px; line-height: 1.6;
   }
   html.theme-materia :is(input, select, textarea) {
     background: #000040 !important; color: #ffffff !important;
-    border: 2px solid #d8e4ff !important; border-radius: 6px;
+    border: 3px solid #d8e4ff !important; border-radius: 0;
   }
   html.theme-materia :is(input, textarea)::placeholder { color: #b8c8ff; }
   .theme-materia :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
-    outline: 3px solid #f8d838; outline-offset: 2px;
+    outline: 3px solid #f8d838; outline-offset: 2px; border-radius: 0;
   }
   .theme-materia .text-brand { color: #8fe3f7 !important; }
   html.theme-materia [class~="bg-brand"] { color: #000040; }

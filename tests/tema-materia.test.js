@@ -44,12 +44,21 @@ test('materia (1): pemilih tepat 6 tema, Materia ada, Indigo/Mission tidak hidup
 });
 
 test('materia (2): struktur window bevel + kursor + bar HP/MP + Gil dekoratif', () => {
-  assert.match(styles, /\.theme-materia \{[\s\S]*?--mt-window: linear-gradient/);
-  assert.match(styles, /html\.theme-materia \.mk-card-surface[\s\S]*?border: 2px solid #d8e4ff/);
-  assert.match(styles, /\.theme-materia \.nav-btn::before[\s\S]*?border-left: 9px solid #ffffff/, 'kursor segitiga CSS orisinal');
+  assert.match(styles, /\.theme-materia \{[\s\S]*?--mt-window: repeating-conic-gradient[\s\S]*?linear-gradient\(160deg, #0000c8/);
+  assert.match(styles, /html\.theme-materia \.mk-card-surface[\s\S]*?border: 3px solid #d8e4ff/, 'border window chunky');
+  assert.match(styles, /\.theme-materia \.nav-btn::before[\s\S]*?clip-path: polygon\(0 0, 34% 0/, 'kursor segitiga pixelated stepped');
   assert.match(styles, /\.theme-materia \[role="progressbar"\] > span[\s\S]*?#5ce46c/, 'bar HP/MP mako');
   assert.match(styles, /\.theme-materia #dash-saldo-aktif::after \{\s*content: " Gil"/);
   assert.match(styles, /prefers-reduced-motion: reduce\) \{\s*\.theme-materia \.nav-btn::before/);
+  // Pixelated khas FF PS1 (koreksi Liandi 8 Des 18:53 WIB): font
+  // pixel OFL yang sudah di repo, sudut siku, dither/scanline,
+  // bar bersegmen — tanpa Reactor7/aset materia-ui.
+  assert.match(styles, /\.theme-materia h1[\s\S]*?'Press Start 2P'/, 'judul Press Start 2P');
+  assert.match(styles, /\.theme-materia #mainContent[\s\S]*?'VT323'/, 'badan/angka VT323 terbaca');
+  assert.match(styles, /\.theme-materia \{[^}]*--mk-radius-lg: 0px/, 'sudut siku pixel');
+  assert.match(styles, /repeating-conic-gradient/, 'dithering window');
+  assert.match(styles, /html\.theme-materia::after[\s\S]*?repeating-linear-gradient/, 'scanline halus');
+  assert.match(styles, /\.theme-materia \[role="progressbar"\] > span[\s\S]*?repeating-linear-gradient\(90deg/, 'bar HP/MP bersegmen kotak');
   // Tanpa aset pihak ketiga: tidak ada url() eksternal di blok materia.
   const block = styles.slice(styles.indexOf('.theme-materia {')).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(block, /url\(https?:/);
@@ -65,7 +74,7 @@ test('materia (3): kontras teks di atas window lolos WCAG AA', () => {
   assert.ok(contrast('#000040', '#38C8E8') >= 4.5, 'chip widget navy di cyan');
 });
 
-test('materia (4): SFX sintesis orisinal, ikut kontrol yang sama, tema lain diam', () => {
+test('materia (4): SFX sintesis orisinal, lepas dari bisu/slider musik, tema lain diam', () => {
   const sandbox = { console, setTimeout: () => 0, document: { addEventListener: () => {}, getElementById: () => null, visibilityState: 'visible' }, localStorage: { getItem: () => null, setItem: () => {} } };
   sandbox.window = sandbox;
   vm.runInNewContext(bgm, sandbox);
@@ -76,7 +85,7 @@ test('materia (4): SFX sintesis orisinal, ikut kontrol yang sama, tema lain diam
   const base = { muted: false, sfxEnabled: true, interacted: true, visible: true, locked: false, ready: true, volume: 30, reducedMotion: false };
   assert.equal(pure.shouldPlaySfx({ ...base, theme: 'theme-materia' }), true);
   assert.equal(pure.shouldPlaySfx({ ...base, theme: 'theme-ramp' }), false);
-  assert.equal(pure.shouldPlaySfx({ ...base, theme: 'theme-materia', muted: true }), false);
+  assert.equal(pure.shouldPlaySfx({ ...base, theme: 'theme-materia', muted: true, volume: 0 }), true, 'Bisu/slider musik tidak membungkam blip Materia');
   assert.equal(pure.shouldHaptic({ ...base, theme: 'theme-materia' }), true);
   // Backsound Pixel tidak ikut menyala di Materia.
   assert.equal(pure.shouldPlay({ ...base, theme: 'theme-materia' }), false);

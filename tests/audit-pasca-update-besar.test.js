@@ -358,7 +358,7 @@ test('I: widget logout termask, cache AI session, admin delete struk, copy/kontr
   const i18n = read('src/i18n.html');
   assert.match(i18n, /'settings\.theme_sub': 'Forest, Pink, Blue, Pixel, Ramp dan Materia'/);
   assert.match(i18n, /'settings\.theme_sub': 'Forest, Pink, Blue, Pixel, Ramp and Materia'/);
-  assert.match(i18n, /getar tidak ikut Bisu/);
+  assert.match(i18n, /slider di atas hanya volume musik/, 'copy jujur: SFX lepas dari slider/Bisu musik (koreksi Liandi 8 Des 18:52)');
   assert.match(i18n, /'rec\.day_prefix': 'On day'/);
   assert.doesNotMatch(read('src/settings.html'), /Indigo tetap tersedia/);
   assert.doesNotMatch(read('web/ui-shell.js'), /migrateLegacyThemePreference/);
