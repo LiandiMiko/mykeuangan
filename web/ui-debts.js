@@ -155,9 +155,11 @@
       : (type === 'add' ? `Beri pinjaman ke ${name}` : `Terima bayaran dari ${name}`);
 
     const affectsCash = !(isDebtGroup && type === 'add');
-    const walletSel = affectsCash && (DB.wallets || []).length
-      ? `<div><label for="swal-wallet" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">${isIncome ? 'Masuk ke dompet' : 'Dibayar dari dompet'}</label><select id="swal-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions('')}</select></div>`
-      : '';
+    // Utang/piutang berbasis Rupiah: pemilih dompet hanya IDR.
+    const hasIdrWallet = (DB.wallets || []).some((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
+    const walletSel = affectsCash && hasIdrWallet
+      ? `<div><label for="swal-wallet" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">${isIncome ? 'Masuk ke dompet (Rupiah)' : 'Dibayar dari dompet (Rupiah)'}</label><select id="swal-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions('', false, { idrOnly: true })}</select></div>`
+      : (affectsCash ? '<p class="text-xs text-amber-700 dark:text-amber-300">Belum ada dompet Rupiah; transaksi ini dicatat tanpa dompet. Buat dompet IDR agar saldo kas ikut bergerak.</p>' : '');
 
     const { value: formVals } = await Swal.fire({
       title: escapeHtmlJS(title),

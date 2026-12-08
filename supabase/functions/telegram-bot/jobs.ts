@@ -1,7 +1,7 @@
 import {
   Any, CRON_SECRET, CG_KEY, sb, esc, rp, today, safeEqual, fetchAll,
   isActiveUser, isFlow, normalizeCatKey, syncPeriod, streak, streakEmoji, send, mainKb,
-  clearBotTokenCache,
+  clearBotTokenCache, isIdrTxBot,
 } from './core.ts';
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
@@ -282,13 +282,13 @@ async function dailyReminder() {
   let sent = 0;
   for (const ch of await chatsOf()) {
     if (!activeIds.has(ch.user_id)) continue;
-    const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal', ch.user_id, ['tanggal', 'id'], ['tanggal', cutoff366]);
+    const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal,currency', ch.user_id, ['tanggal', 'id'], ['tanggal', cutoff366]);
     const todayTx = trx.filter((x) => String(x.tanggal).slice(0, 10) === end);
     const st = streak(trx);
-    const total = todayTx.filter((x) => x.tipe === 'Pengeluaran' && isFlow(x.kategori)).reduce((a, x) => a + Number(x.nominal), 0);
+    const total = todayTx.filter((x) => isIdrTxBot(x) && x.tipe === 'Pengeluaran' && isFlow(x.kategori)).reduce((a, x) => a + Number(x.nominal), 0);
     const msg = todayTx.length === 0
       ? `⏰ <b>Pengingat Malam</b>\n\nBelum ada catatan hari ini.\n🔥 Streak: <b>${st} hari</b> ${streakEmoji(st)}`
-      : `✅ <b>Rekap Hari Ini</b>\n\n📝 Transaksi: <b>${todayTx.length}</b> · 💵 Pengeluaran: <b>${rp(total)}</b>\n🔥 Streak: <b>${st} hari</b> ${streakEmoji(st)}`;
+      : `✅ <b>Rekap Hari Ini</b>\n\n📝 Transaksi: <b>${todayTx.length}</b> · 💵 Pengeluaran (IDR): <b>${rp(total)}</b>\n🔥 Streak: <b>${st} hari</b> ${streakEmoji(st)}`;
     await send(ch.chat_id, msg, mainKb());
     sent++;
   }
@@ -304,13 +304,13 @@ async function weeklyReport() {
   let sent = 0;
   for (const ch of await chatsOf()) {
     if (!activeIds.has(ch.user_id)) continue;
-    const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal', ch.user_id, ['tanggal', 'id'], ['tanggal', start]);
+    const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal,currency', ch.user_id, ['tanggal', 'id'], ['tanggal', start]);
     const weekTx = trx.filter((x) => { const t = String(x.tanggal).slice(0, 10); return t >= start && t <= end; });
     if (weekTx.length === 0) continue;
     let tIn = 0, tOut = 0;
     const byCat = new Map<string, { label: string; total: number }>();
     for (const x of weekTx) {
-      if (!isFlow(x.kategori)) continue;
+      if (!isIdrTxBot(x) || !isFlow(x.kategori)) continue;
       const n = Number(x.nominal);
       if (x.tipe === 'Pemasukan') tIn += n;
       else {
@@ -328,7 +328,7 @@ async function weeklyReport() {
     }
     const top = Array.from(byCat.values()).sort((a, b) => b.total - a.total).slice(0, 5);
     const sel = tIn - tOut;
-    const msg = `📊 <b>Laporan Minggu Ini</b> (${start.slice(5)}..${end.slice(5)})\n📥 ${rp(tIn)} · 📤 ${rp(tOut)} · 💵 ${sel >= 0 ? '+' : ''}${rp(sel)}\n` +
+    const msg = `📊 <b>Laporan Minggu Ini (IDR)</b> (${start.slice(5)}..${end.slice(5)})\n📥 ${rp(tIn)} · 📤 ${rp(tOut)} · 💵 ${sel >= 0 ? '+' : ''}${rp(sel)}\n` +
       (top.length ? '\n🔝 ' + top.map((it) => `${esc(it.label)} (${rp(it.total)})`).join(', ') : '');
     await send(ch.chat_id, msg, mainKb());
     sent++;

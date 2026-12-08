@@ -58,6 +58,16 @@
 // jadi passkey gagal tidak mengunci admin permanen.
 //
 // Keamanan: semua aksi butuh Bearer token pengguna yang valid
+// Audit pasca update besar (F, P1): enrollment passkey akun ADMIN
+// wajib bukti segar di begin DAN finish-enrollment — password admin
+// sendiri terverifikasi server-side, atau (admin Google-only) token
+// OAuth segar pola amr+iat admin-reauth. Tanpa itu, sesi admin yang
+// dicuri bisa mendaftarkan passkey penyerang lalu memakainya untuk
+// admin_reauth. Passkey lama TIDAK dipilih sebagai bukti enrollment:
+// assertion dua tahap menambah kompleksitas dan admin yang kehilangan
+// passkey lama tetap punya jalur password/Google. Non-admin tidak
+// berubah. Kegagalan dicatat + lockout yang sama dengan re-auth.
+//
 // (verify_jwt tetap true di config); service role hanya dipakai untuk
 // membaca/menulis tabel WebAuthn. Kunci privat tidak pernah menyentuh
 // server — hanya JWK publik hasil parse attestation yang disimpan.
@@ -350,6 +360,59 @@ export function isValidAdminReauthBinding(action: unknown, targetUserId: unknown
   return d === '';
 }
 
+export const OAUTH_FRESH_WINDOW_SECONDS = 600;
+const OAUTH_CLOCK_SKEW_SECONDS = 60;
+
+export function isFreshOauthTimestamp(value: unknown, nowSeconds: number): boolean {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return false;
+  return value <= nowSeconds + OAUTH_CLOCK_SKEW_SECONDS &&
+    nowSeconds - value <= OAUTH_FRESH_WINDOW_SECONDS;
+}
+
+export function providersOfUser(user: unknown): string[] {
+  if (!isRecord(user)) return [];
+  const meta = user.app_metadata;
+  if (!isRecord(meta)) return [];
+  if (Array.isArray(meta.providers)) return meta.providers.filter((p): p is string => typeof p === 'string');
+  if (typeof meta.provider === 'string' && meta.provider) return [meta.provider];
+  return [];
+}
+
+// Bukti segar yang wajib untuk enrollment: 'none' non-admin,
+// 'oauth' admin Google-only, 'password' admin lainnya.
+export function enrollmentProofRequirement(
+  role: unknown, providers: string[],
+): 'none' | 'password' | 'oauth' {
+  if (role !== 'admin') return 'none';
+  return providers.length === 1 && providers[0] === 'google' ? 'oauth' : 'password';
+}
+
+export function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  const parts = token.split('.');
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob(padded);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+// Klaim token OAuth segar untuk user yang sama (pola admin-reauth).
+export function hasFreshOauthClaims(
+  claims: Record<string, unknown> | null, userId: string, nowSeconds: number,
+): boolean {
+  if (!claims || claims.sub !== userId) return false;
+  const amr = Array.isArray(claims.amr) ? claims.amr : [];
+  const entry = amr.find((e) => isRecord(e) && e.method === 'oauth');
+  return isFreshOauthTimestamp(isRecord(entry) ? entry.timestamp : undefined, nowSeconds) &&
+    isFreshOauthTimestamp(claims.iat, nowSeconds);
+}
+
 export async function sha256HexText(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -421,10 +484,10 @@ async function handleRequest(req: Request): Promise<Response> {
   }
 
   async function recordAdminReauthAttempt(
-    success: boolean, adminAction: string, targetUserId: string,
+    success: boolean, adminAction: string, targetUserId: string, method = 'webauthn',
   ): Promise<void> {
     const { error } = await adminClient.from('admin_reauth_attempts').insert({
-      actor_user_id: userId, method: 'webauthn', success,
+      actor_user_id: userId, method, success,
       action: adminAction, target_user_id: targetUserId,
     });
     if (error) console.error('webauthn: gagal mencatat percobaan re-auth', error.message);
@@ -437,7 +500,7 @@ async function handleRequest(req: Request): Promise<Response> {
         p_action: 'reauth_failed',
         p_target_user_id: targetUserId,
         p_target_email: (target && target.email) || '',
-        p_details: { method: 'webauthn', admin_action: adminAction },
+        p_details: { method, admin_action: adminAction },
         p_actor_user_id: userId,
         p_actor_email: (actor && actor.email) || '',
       });
@@ -445,11 +508,67 @@ async function handleRequest(req: Request): Promise<Response> {
     }
   }
 
+  // Bukti segar enrollment admin (F). Mengembalikan Response error
+  // bila wajib tapi tidak lolos; null bila boleh lanjut.
+  async function verifyEnrollmentProof(): Promise<Response | null> {
+    const { data: profile, error: profileError } = await adminClient.from('profiles')
+      .select('role,status').eq('id', userId).maybeSingle();
+    if (profileError) {
+      console.error('webauthn: gagal membaca profil', profileError.message);
+      return jsonResponse(req, { error: 'Tidak dapat memverifikasi pendaftaran.' }, 500);
+    }
+    const requirement = enrollmentProofRequirement(
+      profile && profile.role, providersOfUser(authData.user));
+    if (requirement === 'none') return null;
+    if (await adminReauthLockedOut()) {
+      return jsonResponse(req, {
+        error: 'Terlalu banyak percobaan verifikasi gagal. Tunggu beberapa menit, lalu coba lagi.',
+        code: 'reauth_locked',
+      }, 429);
+    }
+    let verified = false;
+    if (requirement === 'password') {
+      const password = typeof body.password === 'string' ? body.password : '';
+      if (body.proofMethod === 'password' && password && authData.user.email) {
+        const { error: passwordError } = await userClient.auth.signInWithPassword({
+          email: authData.user.email, password,
+        });
+        verified = !passwordError;
+        if (verified) {
+          try { await userClient.auth.signOut({ scope: 'local' }); } catch { /* best-effort */ }
+        }
+      }
+    } else {
+      const oauthToken = typeof body.oauth_token === 'string' ? body.oauth_token : '';
+      if (body.proofMethod === 'oauth' && oauthToken) {
+        const { data: oauthData, error: oauthError } = await userClient.auth.getUser(oauthToken);
+        verified = !oauthError && !!oauthData.user && oauthData.user.id === userId &&
+          providersOfUser(oauthData.user).includes('google') &&
+          hasFreshOauthClaims(decodeJwtPayload(oauthToken), userId, Math.floor(Date.now() / 1000));
+      }
+    }
+    await recordAdminReauthAttempt(verified, 'enroll_passkey', userId, requirement);
+    if (!verified) {
+      return jsonResponse(req, {
+        error: requirement === 'oauth'
+          ? 'Pendaftaran passkey admin wajib login ulang Google yang segar. Keluar, masuk lagi dengan Google, lalu daftarkan passkey dalam 10 menit.'
+          : 'Pendaftaran passkey admin wajib verifikasi password akun Anda terlebih dahulu.',
+        code: 'enrollment_proof_required',
+        proofMethod: requirement,
+      }, 403);
+    }
+    return null;
+  }
+
   // --- begin: terbitkan challenge sekali pakai (5 menit) ---
   if (action === 'begin') {
     const purpose = body.purpose === 'enrollment' ? 'enrollment'
       : body.purpose === 'admin_reauth' ? 'admin_reauth' : 'assertion';
     let binding: Record<string, unknown> = {};
+    if (purpose === 'enrollment') {
+      const proofError = await verifyEnrollmentProof();
+      if (proofError) return proofError;
+    }
     if (purpose === 'admin_reauth') {
       const adminAction = typeof body.adminAction === 'string' ? body.adminAction.trim() : '';
       const targetUserId = typeof body.targetUserId === 'string' ? body.targetUserId.trim() : '';
@@ -521,6 +640,8 @@ async function handleRequest(req: Request): Promise<Response> {
       || typeof clientDataJSON !== 'string' || !clientDataJSON) {
       return jsonResponse(req, { error: 'Data pendaftaran tidak lengkap.' }, 400);
     }
+    const proofError = await verifyEnrollmentProof();
+    if (proofError) return proofError;
     let parsed: ParsedAttestation;
     let clientData: Record<string, unknown>;
     try {

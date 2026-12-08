@@ -370,6 +370,23 @@
     return Number.isFinite(total) && total >= 0 ? Math.round(total) : NaN;
   }
 
+  // Teks input nominal sadar mata uang: sen dipertahankan persis
+  // (USD 12,34), mata uang tanpa desimal (IDR/JPY) bilangan bulat.
+  // formatNominalInputValue lama membulatkan — jangan pakai untuk valas.
+  function formatMoneyInputValue(amount, currency) {
+    const core = root.FinanceAnalysisCore;
+    const cur = core && typeof core.normalizeCurrency === 'function'
+      ? core.normalizeCurrency(currency) : String(currency || 'IDR').toUpperCase();
+    const decimals = core && typeof core.currencyDecimals === 'function' ? core.currencyDecimals(cur) : (cur === 'IDR' ? 0 : 2);
+    const n = Number(amount) || 0;
+    if (!decimals) return formatNominalInputValue(Math.round(n));
+    const fixed = n.toFixed(decimals);
+    const dot = fixed.indexOf('.');
+    const intPart = dot < 0 ? fixed : fixed.slice(0, dot);
+    const fracPart = dot < 0 ? '' : fixed.slice(dot + 1);
+    return (formatNominalInputValue(intPart) || '0') + (fracPart ? ',' + fracPart : '');
+  }
+
   function parseFormattedNominal(raw) {
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : NaN;
     const str = String(raw || '').trim();
@@ -694,6 +711,7 @@
     mkActionAttrs,
     renderSelectOptions,
     formatNominalInputValue,
+    formatMoneyInputValue,
     parseFormattedNominal,
     evaluateNominalExpression,
     insertNominalCalcOp,

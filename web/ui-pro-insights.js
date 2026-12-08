@@ -226,6 +226,25 @@
     renderAiChatThread([]);
   }
 
+  // Cache analisis mengikuti pola chat: kunci aktif = sessionStorage
+  // saja + hapus salinan localStorage lama.
+  function writeAiAnalysisCache(value) {
+    const pro = root.__mkPro || {};
+    try {
+      aiChatStorage().setItem(pro.KEYS.AI_ANALYSIS_CACHE, JSON.stringify(value));
+      if (aiChatStorage() !== localStorage) localStorage.removeItem(pro.KEYS.AI_ANALYSIS_CACHE);
+    } catch (_) { /* abaikan */ }
+  }
+  function readAiAnalysisCache() {
+    const pro = root.__mkPro || {};
+    try {
+      const raw = aiChatStorage().getItem(pro.KEYS.AI_ANALYSIS_CACHE);
+      if (raw) return JSON.parse(raw);
+      if (aiChatStorage() !== localStorage) localStorage.removeItem(pro.KEYS.AI_ANALYSIS_CACHE);
+    } catch (_) { /* abaikan */ }
+    return null;
+  }
+
   function saveAiAnalysisCache(parsed, payload, meta) {
     const pro = root.__mkPro || {};
     if (!parsed || !payload || !payload.period) return;
@@ -235,7 +254,7 @@
     // localStorage — itu melewati enkripsi PIN yang melindungi
     // snapshot offline/antrean/kunci Gemini. Cukup hasil analisis
     // (parsed); payload dibangun ulang dari DB saat restore.
-    pro.safeWriteJson(pro.KEYS.AI_ANALYSIS_CACHE, { period: payload.period, savedAt, meta: meta || null, parsed });
+    writeAiAnalysisCache({ period: payload.period, savedAt, meta: meta || null, parsed });
     const box = document.getElementById('aiAnalysisResult');
     if (box) box.dataset.cachedPeriod = payload.period;
   }
@@ -270,7 +289,7 @@
     const pro = root.__mkPro || {};
     const box = document.getElementById('aiAnalysisResult');
     if (!box || !root.isDataReady) return;
-    const cached = pro.safeReadJson(pro.KEYS.AI_ANALYSIS_CACHE, null);
+    const cached = readAiAnalysisCache();
     if (cached && cached.period === DB.currentPeriod && typeof renderAiCashflowResult === 'function') {
       if (box.dataset.cachedPeriod !== DB.currentPeriod || !box.hasChildNodes()) {
         box.classList.remove('hide');

@@ -94,7 +94,8 @@ test('keamanan: bot Telegram menolak chat non-pribadi (grup/kanal)', () => {
 
 test('keamanan: cache analisis AI tidak menyimpan payload keuangan', () => {
   const src = fs.readFileSync('web/ui-pro-insights.js', 'utf8');
-  assert.match(src, /AI_ANALYSIS_CACHE, \{ period: payload\.period, savedAt, meta: meta \|\| null, parsed \}\)/, 'cache hanya menyimpan hasil analisis, bukan payload snapshot');
+  assert.match(src, /writeAiAnalysisCache\(\{ period: payload\.period, savedAt, meta: meta \|\| null, parsed \}\)/, 'cache hanya menyimpan hasil analisis, bukan payload snapshot');
+  assert.match(src, /aiChatStorage\(\)\.setItem\(pro\.KEYS\.AI_ANALYSIS_CACHE/, 'kunci aktif = cache analisis hanya sessionStorage');
   assert.match(src, /buildEnrichedAiSnapshot\(DB, DB\.currentPeriod/, 'payload dibangun ulang dari DB saat restore');
   assert.match(src, /function aiChatStorage\(\)/, 'riwayat chat AI sadar PIN');
   assert.match(src, /mk_app_pin_hash'\)\) return sessionStorage/, 'PIN aktif = riwayat chat hanya sessionStorage');

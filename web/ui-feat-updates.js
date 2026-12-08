@@ -234,17 +234,22 @@
         Swal.fire({ icon: 'info', title: 'Tidak ada kejadian jatuh tempo', timer: 1600, showConfirmButton: false });
         return;
       }
-      const ws = DB.wallets || [];
+      const ws = (DB.wallets || []).filter((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
       const primary = String(DB.primaryBankWalletId || '').trim();
       const targetWalletId = (primary && ws.some((w) => String(w.id) === primary))
         ? primary
         : ((ws[0] && ws[0].id) || '');
+      if (!targetWalletId) {
+        Swal.fire({ icon: 'warning', title: 'Belum Ada Dompet Rupiah', text: 'Jadwal rutin dicatat dalam Rupiah. Buat dompet IDR dulu; dompet valas tidak bisa menjadi tujuan pencatatan rutin.', customClass: { popup: getSwalClass() } });
+        return;
+      }
       const data = await callServer('api_postRecurringOccurrence', item.id, occurrence, todayStr, targetWalletId);
       let needsRefresh = data.recurringRefreshPending;
       try { await refreshFromServer(data); }
       catch (_) { needsRefresh = true; }
       const notice = data.created ? 'Jadwal rutin dicatat!'
-        : data.recurringPostStatus === 'already_recorded' ? 'Jadwal ini sudah dicatat.' : 'Jadwal tidak dicatat.';
+        : data.recurringPostStatus === 'already_recorded' ? 'Jadwal ini sudah dicatat.'
+        : (data.recurringPostMessage || 'Jadwal tidak dicatat.');
       Swal.fire({ icon: data.created ? 'success' : 'info', title: notice,
         text: needsRefresh ? 'Muat ulang untuk memperbarui tampilan.' : '', timer: 1600,
         showConfirmButton: false, customClass: { popup: getSwalClass() } });

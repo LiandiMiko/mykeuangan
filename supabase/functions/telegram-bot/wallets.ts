@@ -1,15 +1,23 @@
 import {
   Any, Ctx, Tx, Wallet, sb, esc, rp, today, parseNominal, validateNominal, fetchAll, getSettings,
   isPiutang, isUtang, balances, saveTx, send, mainKb,
+  normCurrency, isIdrCurrency, isIdrTxBot, moneyBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG,
 } from './core.ts';
 
 export async function getWallets(uid: string): Promise<Wallet[]> {
-  const rows = await fetchAll('wallets', 'id,name,kind,opening_balance,sort', uid, ['sort', 'name']);
-  return rows.map((r) => ({ ...r, opening_balance: Number(r.opening_balance) || 0 }));
+  const rows = await fetchAll('wallets', 'id,name,kind,currency,opening_balance,sort', uid, ['sort', 'name']);
+  return rows.map((r) => ({ ...r, currency: normCurrency(r.currency), opening_balance: Number(r.opening_balance) || 0 }));
 }
 
-export const walletByKind = (ws: Wallet[], kind: 'bank' | 'cash' | 'ewallet'): Wallet | undefined =>
-  ws.find((w) => w.kind === kind) ?? ws[0];
+// Bot hanya mencatat Rupiah: semua pemilih dompet pencatatan hanya
+// melihat dompet IDR; default = dompet IDR pertama.
+export const idrWallets = (ws: Wallet[]): Wallet[] => ws.filter((w) => isIdrCurrency(w.currency));
+export const defaultIdrWallet = (ws: Wallet[]): Wallet | undefined => idrWallets(ws)[0];
+
+export const walletByKind = (ws: Wallet[], kind: 'bank' | 'cash' | 'ewallet'): Wallet | undefined => {
+  const idr = idrWallets(ws);
+  return idr.find((w) => w.kind === kind) ?? idr[0];
+};
 
 export function detectWalletKind(text: string): 'bank' | 'cash' | 'ewallet' | null {
   if (/\b(cash|tunai)\b/i.test(text)) return 'cash';
@@ -18,10 +26,22 @@ export function detectWalletKind(text: string): 'bank' | 'cash' | 'ewallet' | nu
   return null;
 }
 
+// Dompet valas yang disebut eksplisit di teks: pemanggil menolak
+// dengan pesan jelas, bukan diam-diam mengalihkan ke dompet IDR.
+export function explicitForeignWallet(ws: Wallet[], text: string): Wallet | undefined {
+  const words = String(text || '').toLowerCase().split(/\s+/).filter(Boolean);
+  return ws.find((w) => !isIdrCurrency(w.currency) && words.some((tok) => {
+    const full = String(w.name || '').trim().toLowerCase();
+    const short = full.split(/[\s(/]+/)[0];
+    return tok.length >= 2 && (tok === full || tok === short);
+  }));
+}
+
 export function matchWalletFromText(ws: Wallet[], text: string): Wallet | undefined {
-  if (!ws.length) return undefined;
+  const idr = idrWallets(ws);
+  if (!idr.length) return undefined;
   const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  for (const w of ws) {
+  for (const w of idr) {
     const fullLower = String(w.name || '').trim().toLowerCase();
     const shortWord = fullLower.split(/[\s(/]+/)[0];
     if (words.some((tok) => tok.length >= 2 && (tok === fullLower || tok === shortWord))) {
@@ -29,14 +49,16 @@ export function matchWalletFromText(ws: Wallet[], text: string): Wallet | undefi
     }
   }
   const kind = detectWalletKind(text);
-  return kind ? walletByKind(ws, kind) : ws[0];
+  return kind ? walletByKind(ws, kind) : idr[0];
 }
 
 export function walletBalancesBot(ws: Wallet[], trx: Any[], transfers: Any[]): Map<string, number> {
   const bal = new Map<string, number>(ws.map((w) => [w.id, w.opening_balance]));
-  const def = ws[0]?.id;
+  const def = defaultIdrWallet(ws)?.id;
   for (const t of trx) {
-    const id = t.wallet_id && bal.has(t.wallet_id) ? t.wallet_id : def;
+    // Transaksi tanpa dompet hanya diatribusikan ke default IDR bila
+    // transaksinya sendiri IDR; valas yatim tidak masuk dompet mana pun.
+    const id = t.wallet_id && bal.has(t.wallet_id) ? t.wallet_id : (isIdrTxBot(t) ? def : undefined);
     if (!id) continue;
     const n = Number(t.nominal) || 0;
     const eff = isPiutang(t.kategori) ? (t.tipe === 'Pengeluaran' ? -n : n)
@@ -47,27 +69,31 @@ export function walletBalancesBot(ws: Wallet[], trx: Any[], transfers: Any[]): M
   for (const x of transfers) {
     const n = Number(x.nominal) || 0, f = Number(x.fee) || 0;
     if (x.from_wallet && bal.has(x.from_wallet)) bal.set(x.from_wallet, (bal.get(x.from_wallet) ?? 0) - n - f);
-    if (x.to_wallet && bal.has(x.to_wallet)) bal.set(x.to_wallet, (bal.get(x.to_wallet) ?? 0) + n);
+    const toN = x.to_nominal !== null && x.to_nominal !== undefined ? Number(x.to_nominal) || 0 : n;
+    if (x.to_wallet && bal.has(x.to_wallet)) bal.set(x.to_wallet, (bal.get(x.to_wallet) ?? 0) + toN);
   }
   return bal;
 }
 
 export async function loadMoney(uid: string) {
   const [trx, assets, st, ws, transfers] = await Promise.all([
-    fetchAll('transactions', 'tanggal,tipe,kategori,nominal,wallet_id', uid, ['tanggal', 'id']),
+    fetchAll('transactions', 'tanggal,tipe,kategori,nominal,wallet_id,currency', uid, ['tanggal', 'id']),
     fetchAll('assets', 'value', uid, ['id']),
     getSettings(uid),
     getWallets(uid),
-    fetchAll('transfers', 'from_wallet,to_wallet,nominal,fee', uid, ['id']),
+    fetchAll('transfers', 'from_wallet,to_wallet,nominal,fee,to_nominal,from_currency,to_currency', uid, ['id']),
   ]);
   const b = balances(trx, assets);
   let walletLines = '';
   let bal = new Map<string, number>();
   if (ws.length) {
     bal = walletBalancesBot(ws, trx, transfers);
-    b.kas = [...bal.values()].reduce((a, v) => a + v, 0);
+    // Total kas bot = IDR saja; saldo valas tampil terpisah per dompet
+    // dengan label mata uangnya, tidak dijumlahkan ke Rupiah.
+    b.kas = idrWallets(ws).reduce((a, w) => a + (bal.get(w.id) ?? 0), 0);
     b.net = b.kas + b.investasi + b.piutang - b.utang;
-    walletLines = ws.map((w) => `   ◦ ${esc(w.name)}: <b>${rp(bal.get(w.id) ?? 0)}</b>`).join('\n') + '\n';
+    walletLines = ws.map((w) => `   ◦ ${esc(w.name)} (${esc(normCurrency(w.currency))}): <b>${moneyBot(bal.get(w.id) ?? 0, w.currency)}</b>`).join('\n') + '\n'
+      + (ws.some((w) => !isIdrCurrency(w.currency)) ? '   <i>Total kas & kekayaan bersih di atas hanya Rupiah (IDR); saldo valas terpisah.</i>\n' : '');
   }
   return { trx, assets, st, b, ws, bal, walletLines };
 }
@@ -88,12 +114,16 @@ export async function handleTarik(c: Ctx, arg: string) {
   }
   const [ws, st] = await Promise.all([getWallets(c.uid), getSettings(c.uid)]);
   const primaryId = String(st.primaryBankWalletId || '').trim();
-  const bank = (primaryId ? ws.find((w) => w.id === primaryId && w.kind === 'bank') : undefined) || ws.find((w) => w.kind === 'bank');
-  const cash = ws.find((w) => w.kind === 'cash');
-  if (!bank || !cash) return send(c.chat, '❌ Dompet BCA dan Cash belum ada. Buka website sekali agar dibuat otomatis.', mainKb());
+  const bank = (primaryId ? ws.find((w) => w.id === primaryId && w.kind === 'bank' && isIdrCurrency(w.currency)) : undefined)
+    || ws.find((w) => w.kind === 'bank' && isIdrCurrency(w.currency));
+  const cash = ws.find((w) => w.kind === 'cash' && isIdrCurrency(w.currency));
+  if (!bank || !cash) {
+    const hasForeign = ws.some((w) => !isIdrCurrency(w.currency) && (w.kind === 'bank' || w.kind === 'cash'));
+    return send(c.chat, hasForeign ? `❌ ${FOREIGN_WALLET_MSG}` : '❌ Dompet bank dan Cash Rupiah belum ada. Buka website sekali agar dibuat otomatis.', mainKb());
+  }
   const { error } = await sb.from('transfers').insert({
     user_id: c.uid, tanggal: today(), kind: 'tarik_tunai', from_wallet: bank.id, to_wallet: cash.id,
-    nominal: parsedAmt, fee, keterangan: 'Via Telegram',
+    nominal: parsedAmt, fee, keterangan: 'Via Telegram', from_currency: 'IDR', to_currency: 'IDR', to_nominal: null,
   });
   if (error) throw error;
   const m = await loadMoney(c.uid);
@@ -120,15 +150,18 @@ export async function handleTransfer(c: Ctx, arg: string) {
   const matchW = (q: string) => ws.find((w) => w.name.toLowerCase().includes(q) || w.kind.toLowerCase() === q);
   const fromW = matchW(parts[0].toLowerCase()), toW = matchW(parts[1].toLowerCase());
   if (!fromW || !toW) {
-    const listNames = ws.map((w) => `• <b>${esc(w.name)}</b> (${esc(w.kind)})`).join('\n');
+    const listNames = ws.map((w) => `• <b>${esc(w.name)}</b> (${esc(w.kind)} · ${esc(normCurrency(w.currency))})`).join('\n');
     return send(c.chat, `❌ Dompet tidak ditemukan.\n\nDaftar dompet Anda:\n${listNames}`, mainKb());
   }
   if (fromW.id === toW.id) return send(c.chat, '❌ Dompet asal dan tujuan harus berbeda.', mainKb());
+  if (!isIdrCurrency(fromW.currency) || !isIdrCurrency(toW.currency)) {
+    return send(c.chat, `❌ ${FOREIGN_WALLET_MSG}`, mainKb());
+  }
 
   const kind = (fromW.kind === 'bank' && toW.kind === 'cash') ? 'tarik_tunai' : 'transfer';
   const { error } = await sb.from('transfers').insert({
     user_id: c.uid, tanggal: today(), kind, from_wallet: fromW.id, to_wallet: toW.id,
-    nominal, fee: 0, keterangan: notes || 'Via Telegram',
+    nominal, fee: 0, keterangan: notes || 'Via Telegram', from_currency: 'IDR', to_currency: 'IDR', to_nominal: null,
   });
   if (error) throw error;
   const m = await loadMoney(c.uid);
@@ -160,9 +193,14 @@ export async function handleDebtCommand(c: Ctx, arg: string, kind: 'utang' | 'pi
   if (entErr) console.warn('entities upsert', entErr.message);
 
   const tipe: 'Pemasukan' | 'Pengeluaran' = (isUtangCmd ? isAddAction : isPayAction) ? 'Pemasukan' : 'Pengeluaran';
+  // Utang/piutang bot berbasis Rupiah: atribusikan ke dompet IDR
+  // pertama, jangan pernah ke dompet valas.
+  const idrWallet = defaultIdrWallet(await getWallets(c.uid));
+  if (!idrWallet) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
   const p: Tx = {
     tanggal: today(), tipe, kategori: `${grp} - ${person}`, nominal,
     keterangan: notes ? `${notes} (via Telegram)` : `${isUtangCmd ? 'Utang' : 'Piutang'} ${person} via Telegram`,
+    wallet_id: idrWallet.id, walletName: idrWallet.name,
   };
   await saveTx(c, p);
 

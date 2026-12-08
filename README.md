@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.21.1** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.21.2** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.21.1-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.21.2-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -174,7 +174,9 @@ mykeuangan/
 │       ├── 20261208010000_receipt_attachments.sql
 │       ├── 20261208020000_recurring_flexible.sql
 │       ├── 20261208030000_multi_currency_wallets.sql
-│       └── 20261208040000_admin_reauth.sql
+│       ├── 20261208040000_admin_reauth.sql
+│       ├── 20261208050000_recurring_idr_wallet_guard.sql
+│       └── 20261208060000_grant_hardening.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -718,6 +720,22 @@ Kolom `currency` pada `wallets`/`transactions` (default `IDR`, dompet lama tidak
 
 Hapus user, ubah role/status, putus Telegram, dan reset password user lain kini wajib bukti segar sekali pakai (TTL 5 menit, terikat aksi+target+detail) dari password admin sendiri / passkey / OAuth segar akun Google-only — sesi login lama saja ditolak server (`401 reauth_required`). Tabel `admin_reauth_proofs` (hash token saja) + `admin_reauth_attempts` (rate-limit ≥5 gagal/15 menit) deny-all untuk klien; challenge WebAuthn purpose `admin_reauth` terikat aksi admin; audit `reauth_failed`/`reauth_lockout`; EXECUTE `admin_unlink_user_telegram` + `admin_log_action` dicabut dari `authenticated`. URUTAN DEPLOY WAJIB: migrasi ini dulu, lalu deploy Edge Function `admin-reauth` (baru) + `admin-user-ops` + `admin-password` + `webauthn`, baru web/APK baru — web lama terhadap fungsi baru akan ditolak untuk operasi destruktif (aman, bukan bypass), dan fungsi lama terhadap web baru mengabaikan token bukti.
 
+#### Step 60 — Penjaga dompet Rupiah untuk posting recurring
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208050000_recurring_idr_wallet_guard.sql
+```
+
+`post_recurring_occurrence_v2` kini hanya memposting ke dompet Rupiah: dompet bawaan adalah dompet IDR pertama, `p_wallet_id` valas ditolak dengan status `foreign_wallet_rejected`, dan akun tanpa dompet IDR mendapat status `no_idr_wallet` (jadwal tidak maju, tidak jatuh diam-diam ke dompet valas). Jalankan sesudah Step 57–59; klien v3.21.2 aman sebelum migrasi ini, perlindungan server penuh aktif sesudahnya.
+
+#### Step 61 — Hardening grant (cabut akses anon bawaan)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261208060000_grant_hardening.sql
+```
+
+Mencabut seluruh grant `anon` pada tabel/sequence `public` lama, mencabut EXECUTE `public`/`anon` pada lima fungsi workspace SECURITY DEFINER, merapikan `transaction_attachments` menjadi hanya `select, insert, delete` untuk `authenticated`, dan mengubah default privileges agar objek baru tidak otomatis terbuka untuk `anon`/`authenticated`. Konsekuensi untuk migrasi berikutnya: setiap tabel/fungsi baru WAJIB memberi grant eksplisit seminimal mungkin + RLS — lupa grant akan gagal lantang (aman), bukan terbuka diam-diam. Jalankan sesudah Step 60.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -843,9 +861,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.21.1-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.21.1-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.21.1-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.21.2-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.21.2-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.21.2-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

@@ -2,9 +2,10 @@ import {
   Ctx, Tx, TZ, sb, esc, rp, today, parseNominal, validateNominal, isValidCalendarDate, fetchAll,
   getSettings, getCategories, normalizeCatKey, resolveUserCategory, cycleFor, inPeriod, periodLabel, syncPeriod,
   isFlow, streak, streakEmoji, setTemp, getTemp, delTemp, saveTx, savedMsg,
+  isIdrTxBot, moneyBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG,
   send, mainKb, kategoriKb, statusKb,
 } from './core.ts';
-import { getWallets, matchWalletFromText, loadMoney } from './wallets.ts';
+import { getWallets, matchWalletFromText, explicitForeignWallet, defaultIdrWallet, loadMoney } from './wallets.ts';
 import { parseWithAI, confirmPreview, consumeGeminiQuota, GEMINI_QUOTA_MESSAGE, GEMINI_PARSE_LIMIT_PER_HOUR } from './ai.ts';
 import { checkBudgetAlert } from './planning.ts';
 
@@ -12,8 +13,8 @@ export async function handleStatus(c: Ctx) {
   const { trx, st, b, walletLines } = await loadMoney(c.uid);
   const pd = Number(st.payrollDay) || 1;
   const period = st.currentPeriod || cycleFor(today(), pd);
-  const todayOutTx = trx.filter((t) => String(t.tanggal).slice(0, 10) === today() && t.tipe === 'Pengeluaran' && isFlow(t.kategori));
-  const monthTx = trx.filter((t) => inPeriod(String(t.tanggal), period, pd));
+  const todayOutTx = trx.filter((t) => isIdrTxBot(t) && String(t.tanggal).slice(0, 10) === today() && t.tipe === 'Pengeluaran' && isFlow(t.kategori));
+  const monthTx = trx.filter((t) => isIdrTxBot(t) && inPeriod(String(t.tanggal), period, pd));
   let mIn = 0, mOut = 0;
   for (const t of monthTx) {
     if (!isFlow(t.kategori)) continue;
@@ -25,9 +26,9 @@ export async function handleStatus(c: Ctx) {
 
   let s = `👋 Halo <b>${esc(c.name)}</b>!\n📅 ${tglStr}\n\n`;
   s += `━━━━━━━━━━━━━━━━\n💰 <b>KEKAYAAN BERSIH</b>\n━━━━━━━━━━━━━━━━\n<b>${rp(b.net)}</b>\n\n`;
-  s += `• Saldo Kas: <b>${rp(b.kas)}</b>\n${walletLines}• Investasi: <b>${rp(b.investasi)}</b>\n• Piutang: <b>${rp(b.piutang)}</b>\n• Utang: <b>-${rp(b.utang)}</b>\n\n`;
+  s += `• Saldo Kas (IDR): <b>${rp(b.kas)}</b>\n${walletLines}• Investasi: <b>${rp(b.investasi)}</b>\n• Piutang: <b>${rp(b.piutang)}</b>\n• Utang: <b>-${rp(b.utang)}</b>\n\n`;
   s += `━━━━━━━━━━━━━━━━\n📊 <b>${periodLabel(period, pd).toUpperCase()}</b>\n━━━━━━━━━━━━━━━━\n`;
-  s += `📥 Pemasukan: <b>${rp(mIn)}</b>\n📤 Pengeluaran: <b>${rp(mOut)}</b>\n💵 Selisih: <b>${sel >= 0 ? '+' : ''}${rp(sel)}</b>\n📝 ${monthTx.length} transaksi\n\n`;
+  s += `📥 Pemasukan (IDR): <b>${rp(mIn)}</b>\n📤 Pengeluaran: <b>${rp(mOut)}</b>\n💵 Selisih: <b>${sel >= 0 ? '+' : ''}${rp(sel)}</b>\n📝 ${monthTx.length} transaksi\n\n`;
   s += `🔥 <b>Hari ini:</b> ${todayOutTx.length === 0 ? 'belum ada pengeluaran' : rp(todayOutTx.reduce((a, t) => a + Number(t.nominal), 0))}\n`;
   s += `🔥 <b>Streak:</b> ${st2} hari ${streakEmoji(st2)}`;
   await send(c.chat, s, statusKb());
@@ -39,17 +40,17 @@ export async function handleSaldo(c: Ctx) {
   const period = st.currentPeriod || cycleFor(today(), pd);
   let tIn = 0, tOut = 0;
   for (const t of trx) {
-    if (!inPeriod(String(t.tanggal), period, pd) || !isFlow(t.kategori)) continue;
+    if (!isIdrTxBot(t) || !inPeriod(String(t.tanggal), period, pd) || !isFlow(t.kategori)) continue;
     if (t.tipe === 'Pemasukan') tIn += Number(t.nominal); else tOut += Number(t.nominal);
   }
   await send(c.chat,
     `💰 <b>Saldo & Ringkasan</b>\nSiklus: <code>${periodLabel(period, pd)}</code>\n\n` +
-    `📥 Pemasukan: <b>${rp(tIn)}</b>\n📤 Pengeluaran: <b>${rp(tOut)}</b>\n💵 Selisih: <b>${rp(tIn - tOut)}</b>\n\n` +
-    `💼 <b>Saldo Kas:</b> <b>${rp(b.kas)}</b>\n${walletLines}📈 Investasi: <b>${rp(b.investasi)}</b>\n🏦 <b>Net Worth:</b> <b>${rp(b.net)}</b>`, mainKb());
+    `📥 Pemasukan (IDR): <b>${rp(tIn)}</b>\n📤 Pengeluaran: <b>${rp(tOut)}</b>\n💵 Selisih: <b>${rp(tIn - tOut)}</b>\n\n` +
+    `💼 <b>Saldo Kas (IDR):</b> <b>${rp(b.kas)}</b>\n${walletLines}📈 Investasi: <b>${rp(b.investasi)}</b>\n🏦 <b>Net Worth:</b> <b>${rp(b.net)}</b>`, mainKb());
 }
 
 export async function handleBulan(c: Ctx) {
-  const [trx, st] = await Promise.all([fetchAll('transactions', 'tanggal,tipe,kategori,nominal', c.uid, ['tanggal', 'id']), getSettings(c.uid)]);
+  const [trx, st] = await Promise.all([fetchAll('transactions', 'tanggal,tipe,kategori,nominal,currency', c.uid, ['tanggal', 'id']), getSettings(c.uid)]);
   const pd = Number(st.payrollDay) || 1;
   const period = st.currentPeriod || cycleFor(today(), pd);
   const txs = trx.filter((t) => inPeriod(String(t.tanggal), period, pd)).reverse();
@@ -57,7 +58,7 @@ export async function handleBulan(c: Ctx) {
   if (txs.length === 0) s += 'Belum ada transaksi.';
   else {
     for (const t of txs.slice(0, 15)) {
-      s += `${t.tipe === 'Pemasukan' ? '🟢' : '🔴'} <code>${String(t.tanggal).slice(5, 10)}</code> ${esc(t.kategori)} — <b>${rp(Number(t.nominal))}</b>\n`;
+      s += `${t.tipe === 'Pemasukan' ? '🟢' : '🔴'} <code>${String(t.tanggal).slice(5, 10)}</code> ${esc(t.kategori)} — <b>${moneyBot(Number(t.nominal), t.currency)}</b>\n`;
     }
     if (txs.length > 15) s += `\n... +${txs.length - 15} lainnya.`;
   }
@@ -75,7 +76,9 @@ export async function handleTambah(c: Ctx, arg: string) {
   const nominal = parts.length >= 3 ? parseNominal(parts[parts.length - 1]) : 0;
   const nominalCheck = validateNominal(nominal);
   if (!nominalCheck.ok) return send(c.chat, `❌ ${nominalCheck.error}`, mainKb());
-  const w = trailingHint ? matchWalletFromText(ws, trailingHint) : ws[0];
+  if (trailingHint && explicitForeignWallet(ws, trailingHint)) return send(c.chat, `❌ ${FOREIGN_WALLET_MSG}`, mainKb());
+  const w = trailingHint ? matchWalletFromText(ws, trailingHint) : defaultIdrWallet(ws);
+  if (!w) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
   const kategori = await resolveUserCategory(c.uid, tipe, parts.slice(1, -1).join(' '));
   const p: Tx = { tanggal: today(), tipe, kategori, nominal, keterangan: 'Via Telegram', wallet_id: w?.id ?? null, walletName: w?.name };
   await saveTx(c, p);
@@ -90,7 +93,10 @@ export async function handleFreeText(c: Ctx, text: string) {
   }
   try {
     const p = await parseWithAI(c, text);
-    const w = matchWalletFromText(await getWallets(c.uid), text);
+    const ws = await getWallets(c.uid);
+    if (explicitForeignWallet(ws, text)) return send(c.chat, `❌ ${FOREIGN_WALLET_MSG}`, mainKb());
+    const w = matchWalletFromText(ws, text);
+    if (!w) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
     const pend = { ...p, originalText: text, wallet_id: w?.id ?? null, walletName: w?.name ?? '' };
     await setTemp(c.chat, 'pending', pend);
     await confirmPreview(c.chat, pend);
@@ -127,7 +133,7 @@ export async function handleKategori(c: Ctx, arg: string) {
 
 export async function handleHapus(c: Ctx) {
   const { data, error } = await sb.from('transactions')
-    .select('id,tanggal,tipe,kategori,nominal,keterangan,wallet_id')
+    .select('id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,currency')
     .eq('user_id', c.uid).order('created_at', { ascending: false }).limit(1);
   if (error) throw error;
   const last = data?.[0];
@@ -197,7 +203,8 @@ export async function handleBatch(c: Ctx, fullText: string) {
     getCategories(c.uid, 'pengeluaran'),
     getWallets(c.uid),
   ]);
-  const defaultWalletId = ws[0]?.id ?? null;
+  const defaultWalletId = defaultIdrWallet(ws)?.id ?? null;
+  if (!defaultWalletId) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
   const resolveBatchCat = (tipe: Tx['tipe'], rawCat: string) => {
     const clean = String(rawCat || '').trim();
     const pool = tipe === 'Pemasukan' ? inc : exp;
@@ -217,16 +224,17 @@ export async function handleBatch(c: Ctx, fullText: string) {
 export async function handleCari(c: Ctx, arg: string) {
   const q = String(arg || '').trim();
   if (!q) return send(c.chat, '🔍 Format: <code>/cari [kata kunci]</code>\nContoh: <code>/cari laundry</code>', mainKb());
-  const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal,keterangan', c.uid, ['tanggal', 'id']);
+  const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal,keterangan,currency', c.uid, ['tanggal', 'id']);
   const qLow = q.toLowerCase();
   const hits = trx.filter((t) => `${t.kategori || ''} ${t.keterangan || ''}`.toLowerCase().includes(qLow)).reverse();
   if (!hits.length) return send(c.chat, `🔎 Tidak ditemukan transaksi untuk "<b>${esc(q)}</b>".`, mainKb());
-  const total = hits.reduce((sum, t) => sum + (Number(t.nominal) || 0), 0);
+  const idrHits = hits.filter((t) => isIdrTxBot(t));
+  const total = idrHits.reduce((sum, t) => sum + (Number(t.nominal) || 0), 0);
   const lines = hits.slice(0, 12).map((t) => {
     const icon = t.tipe === 'Pemasukan' ? '🟢' : '🔴';
     const note = t.keterangan && t.keterangan !== 'Via Telegram' ? ` · <i>${esc(String(t.keterangan).slice(0, 32))}</i>` : '';
-    return `${icon} <code>${String(t.tanggal).slice(0, 10)}</code> <b>${esc(t.kategori)}</b> ${rp(Number(t.nominal))}${note}`;
+    return `${icon} <code>${String(t.tanggal).slice(0, 10)}</code> <b>${esc(t.kategori)}</b> ${moneyBot(Number(t.nominal), t.currency)}${note}`;
   });
   const more = hits.length > 12 ? `\n\n... +${hits.length - 12} transaksi lainnya.` : '';
-  await send(c.chat, `🔍 <b>Hasil Cari "${esc(q)}"</b> (${hits.length} trx · ${rp(total)})\n\n${lines.join('\n')}${more}`, mainKb());
+  await send(c.chat, `🔍 <b>Hasil Cari "${esc(q)}"</b> (${hits.length} trx · total IDR ${rp(total)})\n\n${lines.join('\n')}${more}`, mainKb());
 }

@@ -3,7 +3,7 @@ import {
   setTemp, getTemp, delTemp, saveTx, savedMsg, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
   decryptBotToken, getBotRowByLink,
 } from './core.ts';
-import { getWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
+import { getWallets, idrWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
 import { confirmPreview, handleMediaMessage, handleInsight } from './ai.ts';
 import { handleBudget, checkBudgetAlert, handleRecurring } from './planning.ts';
 import {
@@ -41,7 +41,7 @@ async function handleCallback(c: Ctx, cbq: Any) {
   }
   if (data === 'confirm_back') return confirmPreview(c.chat, pending);
   if (data === 'confirm_wallet') {
-    const ws = await getWallets(c.uid);
+    const ws = idrWallets(await getWallets(c.uid)); // ganti dompet hanya sesama IDR
     if (ws.length >= 2) {
       const next = ws[(ws.findIndex((w) => w.id === pending.wallet_id) + 1) % ws.length];
       pending.wallet_id = next.id;

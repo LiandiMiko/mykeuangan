@@ -679,7 +679,7 @@ test('3.4 batch parser: tolak nominal raksasa & tanggal kalender tidak valid; te
 });
 
 test('3.4 /batch 51 baris: hanya 50 diproses, sisanya error per baris; batch ke-2 dalam 1 menit ditolak', async () => {
-  const db = createFakeDb({ categories: [], wallets: [], settings: [] });
+  const db = createFakeDb({ categories: [], wallets: [{ id: 'w1', user_id: 'u1', name: 'BCA', kind: 'bank', currency: 'IDR', opening_balance: 0, sort: 1 }], settings: [] });
   const fetchStub = createFetchStub(() => okJson({ ok: true }));
   const { commands } = loadBotModules(db, fetchStub, {});
   const ctx = { chat: 999, uid: 'u1', name: 'T' };
@@ -698,7 +698,7 @@ test('3.4 /batch 51 baris: hanya 50 diproses, sisanya error per baris; batch ke-
 });
 
 test('3.4 /tambah menolak nominal di atas batas; /transfer di wallets.ts juga', async () => {
-  const db = createFakeDb({ categories: [], wallets: [] });
+  const db = createFakeDb({ categories: [], wallets: [{ id: 'w1', user_id: 'u1', name: 'BCA', kind: 'bank', currency: 'IDR', opening_balance: 0, sort: 1 }] });
   const fetchStub = createFetchStub(() => okJson({ ok: true }));
   const { commands, wallets } = loadBotModules(db, fetchStub, {});
   const ctx = { chat: 777, uid: 'u1', name: 'T' };

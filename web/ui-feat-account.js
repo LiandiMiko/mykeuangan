@@ -1093,6 +1093,7 @@
   // supabase/functions/delete-account/index.ts). Klien hanya memutuskan
   // JALUR mana yang ditampilkan; server yang memutuskan boleh/tidak.
   const DELETE_ACCOUNT_GOOGLE_PENDING_KEY = 'mk_delete_account_google_pending_v1';
+  const BIOLOCK_GOOGLE_RESET_PENDING_KEY = 'mk_biolock_google_reset_pending_v1';
   const GOOGLE_REAUTH_FRESH_MS = 10 * 60 * 1000;
 
   function getAuthClient() {
@@ -1905,15 +1906,141 @@
     return pw && pw !== 'signout' ? pw : null;
   }
 
+  // Audit G (P1): akun Google-only tanpa passwordWrap yang kunci
+  // biometriknya rusak tidak punya jalan pulang (tidak ada password
+  // akun untuk dibuka). Jalan pulangnya: login ulang Google segar
+  // (amr+iat), lalu reset bahan kunci LOKAL. Data server utuh;
+  // antrean offline lokal yang terenkripsi DEK lama bisa hilang.
+  function shouldOfferBiolockGoogleReset(blob, googleOnly) {
+    return Boolean(blob && !blob.passwordWrap && googleOnly);
+  }
+  function resetLocalBiolockMaterial(storage, uid) {
+    const encUid = encodeURIComponent(uid || '');
+    const keys = ['mk_biolock_v1', 'mk_app_pin_hash', 'mk_app_pin_salt',
+      'mk_pin_data_key_wrap', 'mk_session_pin_bound', 'mk_biometric_pin_enabled',
+      'mk_biometric_cred_id', 'mk_biometric_lock_state_v1', 'mk_pin_lock_state_v1',
+      'mk_biolock_migration_snooze'];
+    keys.forEach((k) => storage.removeItem(k));
+    if (uid) {
+      for (let i = storage.length - 1; i >= 0; i -= 1) {
+        const k = storage.key(i);
+        if (typeof k !== 'string') continue;
+        if (k === 'mk_offline_pin_archive_v2:' + encUid
+          || k.startsWith('mk_offline_pin_archive_v2:' + encUid + ':')
+          || k.startsWith('mk_offline_pin_retired_v2:' + encUid + ':')) {
+          storage.removeItem(k);
+        }
+      }
+      // Cegah switchQueueIdentity memulihkan arsip/blob rusak saat
+      // login berikutnya.
+      storage.setItem('mk_offline_pin_disabled_v2:' + encUid, '1');
+    }
+  }
+  async function performBiolockGoogleReset(uid) {
+    const api = biolockApi();
+    resetLocalBiolockMaterial(localStorage, uid);
+    try { sessionStorage.removeItem('mk_pin_unlocked'); } catch (_) { /* abaikan */ }
+    try { sessionStorage.removeItem(BIOLOCK_GOOGLE_RESET_PENDING_KEY); } catch (_) { /* abaikan */ }
+    clearPinDataKey();
+    if (api && typeof api.clearBiolock === 'function') api.clearBiolock();
+    if (api && typeof api.deleteNativeLockKey === 'function') {
+      try { await api.deleteNativeLockKey(); } catch (_) { /* best-effort */ }
+    }
+    await Swal.fire({
+      icon: 'success', title: t('biolock.google_reset_done_title'),
+      text: t('biolock.google_reset_done_text'),
+      customClass: { popup: getSwalClass() }
+    });
+    return true;
+  }
+  // Dipanggil di awal gerbang kunci: kembali dari redirect Google.
+  async function maybeResumeBiolockGoogleReset() {
+    let pending = null;
+    try {
+      const raw = sessionStorage.getItem(BIOLOCK_GOOGLE_RESET_PENDING_KEY);
+      pending = raw ? JSON.parse(raw) : null;
+    } catch (_) { pending = null; }
+    if (!pending || !pending.uid || typeof pending.startedAt !== 'number') return null;
+    if (Date.now() - pending.startedAt > 30 * 60 * 1000) {
+      try { sessionStorage.removeItem(BIOLOCK_GOOGLE_RESET_PENDING_KEY); } catch (_) { /* abaikan */ }
+      return null;
+    }
+    const sb = getAuthClient();
+    if (!sb || !sb.auth || typeof sb.auth.getSession !== 'function') return null;
+    let session = null;
+    try {
+      const { data } = await sb.auth.getSession();
+      session = (data && data.session) || null;
+    } catch (_) { session = null; }
+    if (!session || !session.user || String(session.user.id) !== String(pending.uid)
+      || !isGoogleOnlyAccount(session.user)
+      || !isFreshGoogleSessionToken(session.access_token)) {
+      // Belum segar / akun beda: jangan reset; dialog kunci akan
+      // menawarkan jalan ini lagi.
+      return null;
+    }
+    return performBiolockGoogleReset(String(pending.uid));
+  }
+  async function startBiolockGoogleReset() {
+    const sb = getAuthClient();
+    let user = null; let session = null;
+    try {
+      const { data } = await sb.auth.getSession();
+      session = (data && data.session) || null;
+      user = session && session.user;
+    } catch (_) { /* di bawah ditolak jelas */ }
+    if (!user || !isGoogleOnlyAccount(user)) return null;
+    const confirmRes = await Swal.fire({
+      icon: 'warning',
+      title: t('biolock.google_reset_title'),
+      html: `<div class="text-left text-xs space-y-2"><p>${t('biolock.google_reset_text')}</p><p><strong>${t('biolock.google_reset_queue_warn')}</strong></p></div>`,
+      showCancelButton: true,
+      confirmButtonText: t('biolock.google_reset_btn'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!confirmRes.isConfirmed) return null;
+    if (session && isFreshGoogleSessionToken(session.access_token)) {
+      return performBiolockGoogleReset(String(user.id));
+    }
+    try {
+      sessionStorage.setItem(BIOLOCK_GOOGLE_RESET_PENDING_KEY,
+        JSON.stringify({ uid: String(user.id), startedAt: Date.now() }));
+    } catch (_) { /* tanpa penanda, resume tidak jalan */ }
+    const redirectTo = window.location.origin + window.location.pathname;
+    const useNativeOAuth = typeof root.isNativeApp === 'function' && root.isNativeApp() &&
+      typeof root.startNativeOAuth === 'function';
+    try {
+      if (useNativeOAuth) {
+        const { error } = await root.startNativeOAuth(sb, 'google');
+        if (error) throw error;
+      } else {
+        const { error } = await sb.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo, queryParams: { prompt: 'select_account' } }
+        });
+        if (error) throw error;
+      }
+    } catch (err) {
+      try { sessionStorage.removeItem(BIOLOCK_GOOGLE_RESET_PENDING_KEY); } catch (_) { /* abaikan */ }
+      await Swal.fire({ icon: 'error', title: t('akun.google_start_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });
+      return null;
+    }
+    return 'redirect';
+  }
+
   // Layar kunci biometrik. Urutan: overlay opaque tampil DULU,
   // prompt biometrik sesudahnya (animasi masuk/boot tidak menutupi
   // prompt — lihat ui-shell showPixelBootScreen). Gagal/batal ->
   // dialog pilihan coba lagi / password / keluar, berulang tanpa
   // lockout permanen.
   async function verifyBiolockIfEnrolled() {
+    const resumed = await maybeResumeBiolockGoogleReset();
+    if (resumed === true) return true;
     const blob = getBiolock();
     const api = biolockApi();
     if (!blob || !api) return null;
+    const offerGoogleReset = shouldOfferBiolockGoogleReset(blob, await currentAccountIsGoogleOnly());
     if (sessionStorage.getItem('mk_pin_unlocked') === '1' && hasPinDataKey() && (!hasPinBoundSession() || hasPinSessionKey())) return true;
     pinPromptShown = true;
     const mainEl = document.getElementById('mainContent');
@@ -1937,12 +2064,18 @@
           icon: 'info',
           title: t('biolock.locked_title'),
           text: waitSec > 0 ? t('biolock.cooldown_text').replace('{n}', waitSec) : t('biolock.locked_text'),
-          showCancelButton: Boolean(blob.passwordWrap),
+          showCancelButton: Boolean(blob.passwordWrap) || offerGoogleReset,
           confirmButtonText: t('biolock.retry_biometric'),
-          cancelButtonText: t('biolock.use_password'),
+          cancelButtonText: blob.passwordWrap ? t('biolock.use_password') : t('biolock.google_reset_btn'),
           customClass: { popup: getSwalClass() }
         });
         if (res.isDenied) { if (typeof root.logout === 'function') root.logout(); return false; }
+        if (offerGoogleReset && (res.dismiss === (Swal.DismissReason && Swal.DismissReason.cancel) || !res.isConfirmed)) {
+          const reset = await startBiolockGoogleReset();
+          if (reset === true) return true;
+          if (reset === 'redirect') return false; // halaman beralih ke Google
+          continue;
+        }
         if (res.dismiss === (Swal.DismissReason && Swal.DismissReason.cancel) || (!res.isConfirmed && blob.passwordWrap)) {
           const pw = await promptBiolockPassword(blob);
           if (pw === 'signout') { if (typeof root.logout === 'function') root.logout(); return false; }
@@ -2230,6 +2363,12 @@
   // saat ini) + dengarkan SIGNED_IN (callback yang selesai belakangan,
   // mis. deep link native). Sekali-jalan dijaga
   // maybeResumeGoogleDeleteAccount (flag + penanda dibersihkan saat resume).
+  root.__mkFeat.biolockGoogleReset = {
+    shouldOfferBiolockGoogleReset,
+    resetLocalBiolockMaterial,
+    maybeResumeBiolockGoogleReset,
+    pendingKey: BIOLOCK_GOOGLE_RESET_PENDING_KEY
+  };
   root.__mkFeat.googleDelete = {
     isGoogleOnlyAccount,
     isFreshGoogleSessionToken,

@@ -1,6 +1,6 @@
 import {
   Ctx, Tx, sb, esc, rp, pad, parseNominal, validateNominal, fetchAll, getCategories, normalizeCatKey, resolveUserCategory,
-  periodLabel, isFlow, inPeriod, loadCore, actualFor, getBudgets, setTemp, getTemp, delTemp, send, mainKb,
+  periodLabel, isFlow, inPeriod, loadCore, actualFor, getBudgets, setTemp, getTemp, delTemp, send, mainKb, isIdrTxBot,
 } from './core.ts';
 
 // UUID lengkap — pola yang sama dipakai admin-password/index.ts.
@@ -31,7 +31,7 @@ async function showBudgets(c: Ctx) {
   }
   const budgetedKeys = new Set(budgets.map((b) => normalizeCatKey(b.kategori)));
   const unbudgetedTx = trx.filter((t) =>
-    t.tipe === 'Pengeluaran' && isFlow(t.kategori) &&
+    isIdrTxBot(t) && t.tipe === 'Pengeluaran' && isFlow(t.kategori) &&
     inPeriod(String(t.tanggal), period, pd) && !budgetedKeys.has(normalizeCatKey(t.kategori))
   );
   const totalPct = totalPlan > 0 ? (totalActual / totalPlan) * 100 : 0;
@@ -62,7 +62,7 @@ async function budgetDetail(c: Ctx, kategori: string) {
   const actual = actualFor(trx, b.kategori, period, pd);
   const pct = plan > 0 ? (actual / plan) * 100 : 0;
   const sisa = plan - actual;
-  const n = trx.filter((t) => t.tipe === 'Pengeluaran' && normalizeCatKey(t.kategori) === normalizeCatKey(b.kategori) && isFlow(t.kategori) && inPeriod(String(t.tanggal), period, pd)).length;
+  const n = trx.filter((t) => isIdrTxBot(t) && t.tipe === 'Pengeluaran' && normalizeCatKey(t.kategori) === normalizeCatKey(b.kategori) && isFlow(t.kategori) && inPeriod(String(t.tanggal), period, pd)).length;
   const status = pct > 100 ? '🔴 Over' : pct >= 80 ? '🟡 Mendekati' : '🟢 Aman';
   await send(c.chat,
     `📊 <b>${esc(b.kategori)}</b>\n📅 ${periodLabel(period, pd)}\n━━━━━━━━━━━━━━━━\n\n` +

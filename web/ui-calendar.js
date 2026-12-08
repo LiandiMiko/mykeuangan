@@ -106,7 +106,13 @@
       if (!byDay[day]) {
         byDay[day] = { inAmt: 0, outAmt: 0, flowIn: 0, flowOut: 0, inCount: 0, outCount: 0, count: 0 };
       }
-      const amt = Number(tx.nominal) || 0;
+      // Total harian/footer kalender = Rupiah saja; transaksi valas
+      // tetap terhitung sebagai aktivitas hari itu dan tampil di
+      // modal hari dengan mata uangnya sendiri.
+      const isIdr = typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.isIdrTx === 'function'
+        ? FinanceAnalysis.isIdrTx(tx, DB.wallets || [])
+        : String(tx.currency || 'IDR').toUpperCase() === 'IDR';
+      const amt = isIdr ? (Number(tx.nominal) || 0) : 0;
       const cat = String(tx.kategori || '');
       const isDebt = typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.isDebtCategory === 'function'
         ? FinanceAnalysis.isDebtCategory(cat)

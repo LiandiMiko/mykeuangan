@@ -102,7 +102,7 @@
                 <h3 class="text-sm font-extrabold text-slate-800 dark:text-white">${due.count} <span data-i18n="dash.recurring_due">${escapeHtmlJS(t('dash.recurring_due'))}</span></h3>
                 <span class="px-2 py-0.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-200 dark:bg-amber-500/30 text-amber-900 dark:text-amber-300">Siap Catat</span>
               </div>
-              <p class="text-xs text-slate-700 dark:text-slate-300 mt-1 tabular-nums">Total tagihan: <strong>${formatRupiah(due.totalDueAmount).replace(',00', '')}</strong> pada siklus ini dan belum tercatat.</p>
+              <p class="text-xs text-slate-700 dark:text-slate-300 mt-1 tabular-nums">${dueTotalsText(due)} pada siklus ini dan belum tercatat.</p>
               <div class="flex flex-wrap items-center gap-1.5 mt-2.5">${previewChips}${moreText}</div>
             </div>
           </div>
@@ -120,6 +120,25 @@
     maybeAutoPostDueRecurring();
   }
 
+  // Total masuk dan keluar dipisah: menjumlahkan gaji + tagihan jadi
+  // satu "total tagihan" menyesatkan.
+  function dueTotals(due) {
+    let totalIn = 0; let totalOut = 0;
+    (due.dueBills || []).forEach((b) => {
+      if (b.tipe === 'Pemasukan') totalIn += Number(b.nominal) || 0;
+      else totalOut += Number(b.nominal) || 0;
+    });
+    return { totalIn, totalOut };
+  }
+  function dueTotalsText(due) {
+    const { totalIn, totalOut } = dueTotals(due);
+    const fmt = (n) => formatRupiah(n).replace(',00', '');
+    const parts = [];
+    if (totalOut > 0) parts.push(`Keluar: <strong>${fmt(totalOut)}</strong>`);
+    if (totalIn > 0) parts.push(`Masuk: <strong>${fmt(totalIn)}</strong>`);
+    return parts.join(' · ') || `Total: <strong>${fmt(0)}</strong>`;
+  }
+
   function resolveDefaultRecurringWalletId() {
     const ws = DB.wallets || [];
     const primary = String(DB.primaryBankWalletId || '').trim();
@@ -133,7 +152,7 @@
   }
 
   async function postRecurringBillsBatch(bills, targetWalletId, todayStr) {
-    const result = { created: 0, skipped: 0, failed: 0, refreshPending: false };
+    const result = { created: 0, skipped: 0, failed: 0, refreshPending: false, walletBlocked: 0 };
     const transactions = new Map();
     const blockedRules = new Set();
     let lastPayload = {};
@@ -144,7 +163,10 @@
         if (outcome.transaction?.id) transactions.set(outcome.transaction.id, outcome.transaction);
         if (outcome.recurringRefreshPending) result.refreshPending = true;
         if (outcome.created) result.created++;
-        else result.skipped++;
+        else {
+          result.skipped++;
+          if (outcome.recurringPostStatus === 'no_idr_wallet' || outcome.recurringPostStatus === 'foreign_wallet_rejected') result.walletBlocked++;
+        }
         Object.assign(lastPayload, outcome);
       } catch (error) {
         blockedRules.add(bill.id);
@@ -214,13 +236,18 @@
       </div>`;
     }).join('');
     const defaultWalletId = resolveDefaultRecurringWalletId();
-    const walletSelectHtml = (typeof walletOptions === 'function' && (DB.wallets || []).length)
-      ? `<div class="mt-3 text-left"><label for="batch-rec-wallet" class="block text-xs font-bold text-slate-500 mb-1">Dompet pencatatan</label><select id="batch-rec-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions(defaultWalletId)}</select></div>`
+    const hasIdrWallet = (DB.wallets || []).some((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
+    if (!hasIdrWallet) {
+      Swal.fire({ icon: 'warning', title: 'Belum Ada Dompet Rupiah', text: 'Jadwal rutin dicatat dalam Rupiah. Buat dompet IDR dulu; dompet valas tidak bisa menjadi tujuan pencatatan rutin.', customClass: { popup: getSwalClass() } });
+      return;
+    }
+    const walletSelectHtml = (typeof walletOptions === 'function')
+      ? `<div class="mt-3 text-left"><label for="batch-rec-wallet" class="block text-xs font-bold text-slate-500 mb-1">Dompet pencatatan (Rupiah)</label><select id="batch-rec-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions(defaultWalletId, false, { idrOnly: true })}</select></div>`
       : '';
 
     const res = await Swal.fire({
       title: 'Catat Semua Tagihan Jatuh Tempo?',
-      html: `<p class="text-xs text-slate-600 dark:text-slate-300 mb-3 text-left tabular-nums">Terdapat <strong>${due.count} tagihan</strong> dengan total <strong>${formatRupiah(due.totalDueAmount).replace(',00', '')}</strong> yang akan langsung dicatat sebagai transaksi hari ini (${todayStr}).</p><div class="space-y-1.5 max-h-52 overflow-y-auto text-left mb-2">${itemsHtml}</div>${walletSelectHtml}`,
+      html: `<p class="text-xs text-slate-600 dark:text-slate-300 mb-3 text-left tabular-nums">Terdapat <strong>${due.count} jadwal</strong> (${dueTotalsText(due)}) yang akan langsung dicatat sebagai transaksi hari ini (${todayStr}).</p><div class="space-y-1.5 max-h-52 overflow-y-auto text-left mb-2">${itemsHtml}</div>${walletSelectHtml}`,
       icon: 'question',
       showCancelButton: true,
       confirmButtonText: 'Ya, Catat Semua',
@@ -237,6 +264,7 @@
       const result = await postRecurringBillsBatch(due.dueBills, targetWalletId, todayStr);
       if (result.failed && !result.created && !result.skipped && result.firstError) throw result.firstError;
       const detail = `${result.created} dicatat, ${result.skipped} dilewati, ${result.failed} belum dapat dikonfirmasi.`
+        + (result.walletBlocked ? ' Sebagian dilewati karena dompet tujuan bukan Rupiah/tidak ada dompet IDR.' : '')
         + (result.refreshPending ? ' Muat ulang untuk memperbarui tampilan.' : '');
       Swal.fire({ icon: result.failed ? 'warning' : 'success', title: 'Hasil Pencatatan Rutin', text: detail, customClass: { popup: getSwalClass() } });
     } catch (err) {

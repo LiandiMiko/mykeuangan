@@ -502,9 +502,9 @@ test('tema-pixel (9): LOCK v3 — CRT TOTAL: scanlines tebal, vignette, flicker,
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}\.style\b/);
   assert.doesNotMatch(uiShellJs, /showPixelBootScreen[\s\S]{0,2000}setAttribute\('style'/);
   assert.match(uiShellJs, /if \(document\.getElementById\('mkPxBootOverlay'\)\) return;/);
-  // Sprint 1 UX (v3.20.34): migrasi preferensi tema lama berjalan
-  // SEBELUM setTheme pertama — pengguna lama (theme '') tetap Indigo.
-  assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
+  // setTheme pertama sebelum boot screen; tanpa fallback Indigo
+  // (audit pasca update besar I).
+  assert.match(uiShellJs, /setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);\s*showPixelBootScreen\(\);/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?z-index: 1050;/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?pointer-events: none;/);
   assert.match(stylesHtml, /html\.theme-pixel #mkPxBootOverlay \{[\s\S]*?animation: mk-px-crt-on 380ms steps\(6, end\) both;/);
