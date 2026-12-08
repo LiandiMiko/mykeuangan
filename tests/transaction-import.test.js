@@ -215,12 +215,12 @@ test('7c/CSV dompet pilihan tidak valid → fallback aman + penanda fallback', (
   // Tidak gagal diam-diam dan tidak masuk ke dompet yang salah:
   // semua baris masuk ke default (dompet utama) dan fallback dilaporkan.
   assert.equal(res.targetWalletId, 'w-bca');
-  assert.deepEqual(res.walletFallback, { requested: 'w-terhapus', used: 'w-bca' });
+  assert.deepEqual(res.walletFallback, { requested: 'w-terhapus', used: 'w-bca', reason: 'not_found' });
   assert.ok(res.valid.every((tx) => tx.walletId === 'w-bca'));
   // Tanpa dompet utama pun fallback tetap aman (dompet pertama).
   const noPrimary = parseTransactionCsv(BANK_CSV_7C, [], WALLETS_7C, { targetWalletId: 'w-asing' });
   assert.equal(noPrimary.targetWalletId, 'w-cash');
-  assert.deepEqual(noPrimary.walletFallback, { requested: 'w-asing', used: 'w-cash' });
+  assert.deepEqual(noPrimary.walletFallback, { requested: 'w-asing', used: 'w-cash', reason: 'not_found' });
   assert.ok(noPrimary.valid.every((tx) => tx.walletId === 'w-cash'));
   // Pilihan eksplisit yang valid tidak menghasilkan fallback.
   assert.equal(resolveImportTargetWallet(WALLETS_7C, { targetWalletId: 'w-dana' }).walletFallback, null);
@@ -259,7 +259,7 @@ test('7c/UI impor: pemilih dompet tampil sebelum file, pilihan diteruskan ke par
   // SEBELUM pemilih file — bukan sesudah parse.
   assert.match(reports, /async function promptImportWallet\(\)/);
   assert.match(reports, /csvImportWalletSelect/);
-  assert.match(reports, /walletOptions\(defaultId, true\)/);
+  assert.match(reports, /walletOptions\(defaultId, true, \{ idrOnly: true \}\)/, 'pemilih impor hanya dompet IDR');
   assert.match(reports, /const walletId = await promptImportWallet\(\);/);
   assert.match(reports, /pendingImportWalletId = walletId;/);
   // Pilihan + dompet utama diteruskan ke parser; parser yang memvalidasi.

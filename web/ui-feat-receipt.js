@@ -154,16 +154,16 @@
             class="block w-20 h-20 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
             <img data-receipt-thumb="${escapeAttrJS(att.id)}" src="${PLACEHOLDER}" alt="" class="w-full h-full object-cover">
           </button>
-          ${att.pending ? `<span class="absolute left-1 bottom-1 px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">${escapeHtmlJS(tt('receipt.pending', 'Menunggu sinkron'))}</span>` : ''}
+          ${att.pending ? `<span class="absolute left-1 bottom-1 px-1.5 py-0.5 rounded-full bg-amber-800 text-white text-[10px] font-bold">${escapeHtmlJS(tt('receipt.pending', 'Menunggu sinkron'))}</span>` : ''}
           <div class="flex gap-1 mt-1">
             <button type="button" ${mkActionAttrs('replaceReceiptAttachment', [att.id])}
               aria-label="${escapeAttrJS(tt('receipt.replace', 'Ganti foto'))}" title="${escapeAttrJS(tt('receipt.replace', 'Ganti foto'))}"
-              class="flex-1 min-h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink transition-colors">
+              class="flex-1 min-h-11 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink transition-colors">
               <i class="ph ph-arrows-clockwise text-sm" aria-hidden="true"></i>
             </button>
             <button type="button" ${mkActionAttrs('deleteReceiptAttachmentUI', [att.id])}
               aria-label="${escapeAttrJS(tt('receipt.delete', 'Hapus foto'))}" title="${escapeAttrJS(tt('receipt.delete', 'Hapus foto'))}"
-              class="flex-1 min-h-9 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors">
+              class="flex-1 min-h-11 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors">
               <i class="ph ph-trash text-sm" aria-hidden="true"></i>
             </button>
           </div>
@@ -181,7 +181,7 @@
           <div class="flex gap-1 mt-1">
             <button type="button" ${mkActionAttrs('removePendingReceipt', [p.attachmentId])}
               aria-label="${escapeAttrJS(tt('receipt.remove_pending', 'Batalkan foto ini'))}" title="${escapeAttrJS(tt('receipt.remove_pending', 'Batalkan foto ini'))}"
-              class="flex-1 min-h-9 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors">
+              class="flex-1 min-h-11 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100 transition-colors">
               <i class="ph ph-x text-sm" aria-hidden="true"></i>
             </button>
           </div>

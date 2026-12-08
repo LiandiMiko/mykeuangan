@@ -121,11 +121,25 @@ export type Tx = {
   tanggal: string; tipe: 'Pemasukan' | 'Pengeluaran'; kategori: string; nominal: number; keterangan?: string;
   wallet_id?: string | null; walletName?: string;
 };
-export type Wallet = { id: string; name: string; kind: string; opening_balance: number; sort: number };
+export type Wallet = { id: string; name: string; kind: string; currency: string; opening_balance: number; sort: number };
 
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 export const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export const rp = (n: number) => (n < 0 ? '-' : '') + 'Rp ' + Math.abs(Math.round(n)).toLocaleString('id-ID');
+// Audit pasca update besar (A): bot hanya mencatat Rupiah. Mata uang
+// transaksi/dompet dibaca eksplisit; total bot tidak pernah mencampur
+// valas ke angka Rp.
+export const normCurrency = (v: unknown) => String(v || 'IDR').trim().toUpperCase() || 'IDR';
+export const isIdrCurrency = (v: unknown) => normCurrency(v) === 'IDR';
+export const isIdrTxBot = (t: Any) => isIdrCurrency(t && t.currency);
+export const moneyBot = (n: number, currency: unknown) => {
+  const cur = normCurrency(currency);
+  if (cur === 'IDR') return rp(n);
+  const v = Number(n) || 0;
+  return `${cur} ${v.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+export const FOREIGN_WALLET_MSG = 'Dompet mata uang asing tidak bisa dicatat lewat bot Telegram (bot hanya Rupiah). Catat transaksi/transfer valas lewat aplikasi MyKeuGuech supaya nominal masuk dan kursnya tercatat benar.';
+export const NO_IDR_WALLET_MSG = 'Belum ada dompet Rupiah (IDR), jadi bot tidak bisa mencatat. Buat dompet Rupiah dulu di aplikasi MyKeuGuech; dompet valas dicatat lewat aplikasi.';
 export const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date());
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -330,6 +344,7 @@ export const isFlow = (k: unknown) => !isUtang(k) && !isPiutang(k);
 export function balances(trx: Any[], assets: Any[]) {
   let kas = 0, utang = 0, piutang = 0;
   for (const t of trx) {
+    if (!isIdrTxBot(t)) continue; // valas tidak masuk kas/utang/piutang IDR
     const n = Number(t.nominal) || 0;
     if (isPiutang(t.kategori)) {
       if (t.tipe === 'Pengeluaran') { piutang += n; kas -= n; } else { piutang -= n; kas += n; }
@@ -380,6 +395,16 @@ export async function saveTx(c: Ctx, p: Tx) {
   // bisa menulis angka raksasa ke DB.
   const check = validateNominal(p.nominal);
   if (!check.ok) throw new Error(check.error);
+  // Pertahanan terakhir mata uang: dompet tujuan wajib IDR. Ini
+  // menutup semua jalur (tambah, AI, utang/piutang, undo, confirm)
+  // walau pemanggil lupa menyaring dompet valas.
+  if (p.wallet_id) {
+    const { data: w, error: wErr } = await sb.from('wallets')
+      .select('currency').eq('id', p.wallet_id).eq('user_id', c.uid).maybeSingle();
+    if (wErr) throw wErr;
+    if (!w) throw new Error('Dompet tidak ditemukan.');
+    if (!isIdrCurrency((w as Any).currency)) throw new Error(FOREIGN_WALLET_MSG);
+  }
   const { error } = await sb.from('transactions').insert({
     user_id: c.uid, tanggal: p.tanggal, tipe: p.tipe, kategori: p.kategori,
     nominal: p.nominal, keterangan: p.keterangan || 'Via Telegram', source: 'telegram',
@@ -395,7 +420,7 @@ export const savedMsg = (title: string, p: Tx) =>
 
 export async function loadCore(uid: string) {
   const [trx, st] = await Promise.all([
-    fetchAll('transactions', 'tanggal,tipe,kategori,nominal', uid, ['tanggal', 'id']),
+    fetchAll('transactions', 'tanggal,tipe,kategori,nominal,currency', uid, ['tanggal', 'id']),
     getSettings(uid),
   ]);
   const pd = Number(st.payrollDay) || 1;
@@ -405,7 +430,7 @@ export async function loadCore(uid: string) {
 export function actualFor(trx: Any[], kategori: string, period: string, pd: number): number {
   const targetKey = normalizeCatKey(kategori);
   return trx
-    .filter((t) => t.tipe === 'Pengeluaran' && normalizeCatKey(t.kategori) === targetKey && isFlow(t.kategori) && inPeriod(String(t.tanggal), period, pd))
+    .filter((t) => isIdrTxBot(t) && t.tipe === 'Pengeluaran' && normalizeCatKey(t.kategori) === targetKey && isFlow(t.kategori) && inPeriod(String(t.tanggal), period, pd))
     .reduce((a, t) => a + Number(t.nominal), 0);
 }
 

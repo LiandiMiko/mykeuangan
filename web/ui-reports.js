@@ -306,20 +306,22 @@
       && typeof TransactionImport.resolveDefaultImportWalletId === 'function') {
       return TransactionImport.resolveDefaultImportWalletId(DB.wallets, DB.primaryBankWalletId);
     }
+    const idr = (DB.wallets || []).filter((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
     const primary = String(DB.primaryBankWalletId || '');
-    if (primary && (DB.wallets || []).some((w) => w.id === primary && String(w.kind || '') === 'bank')) return primary;
-    return (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
+    if (primary && idr.some((w) => w.id === primary && String(w.kind || '') === 'bank')) return primary;
+    return (idr[0] && idr[0].id) || '';
   }
 
   async function promptImportWallet() {
-    if (!(DB.wallets || []).length) {
-      showActionError(new Error(t('lap.import_no_wallet')));
+    const idrWallets = (DB.wallets || []).filter((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
+    if (!idrWallets.length) {
+      showActionError(new Error(t('lap.import_no_idr_wallet')));
       return '';
     }
     const defaultId = resolveImportWalletDefault();
     const optionsHtml = typeof walletOptions === 'function'
-      ? walletOptions(defaultId, true)
-      : (DB.wallets || []).map((w) => `<option value="${escapeAttrJS(w.id)}" ${w.id === defaultId ? 'selected' : ''}>${escapeHtmlJS(w.name)}</option>`).join('');
+      ? walletOptions(defaultId, true, { idrOnly: true })
+      : idrWallets.map((w) => `<option value="${escapeAttrJS(w.id)}" ${w.id === defaultId ? 'selected' : ''}>${escapeHtmlJS(w.name)}</option>`).join('');
     const confirmation = await Swal.fire({
       icon: 'question',
       title: t('lap.import_wallet_title'),

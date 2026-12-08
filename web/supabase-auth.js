@@ -988,6 +988,11 @@
         return;
       }
     }
+    try {
+      if (typeof window.pushWidgetSnapshot === 'function') {
+        await window.pushWidgetSnapshot({ force: true, masked: true });
+      }
+    } catch (_) { /* widget best-effort, logout tetap jalan */ }
     window.__mkAuthUserId='';
     try {
       await sb.auth.signOut();

@@ -75,9 +75,8 @@ function loadI18nDictionary() {
   return vm.runInNewContext(`${scriptMatch[1]}\n({ id: I18N.id, en: I18N.en });`, sandbox);
 }
 
-/* Sandbox migrasi tema — pola yang sama dengan makeThemeSandbox di
-   tests/tema-pixel.test.js, tapi hanya untuk migrateLegacyThemePreference
-   (diekspos di Object.assign ui-shell.js). */
+/* Sandbox tema — pola yang sama dengan makeThemeSandbox di
+   tests/tema-pixel.test.js, untuk setTheme (Object.assign ui-shell.js). */
 function makeMigrationSandbox(seed) {
   const store = new Map(Object.entries(seed || {}));
   const classSet = new Set();
@@ -158,27 +157,22 @@ test('ux-forest (2): kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema', () =
     `Pink brand harus ~4,60:1, ketemu ${contrast('#ffffff', pink['--color-brand']).toFixed(2)}:1`);
 });
 
-test('ux-forest (3): migrasi preferensi tema lama — sekali, hanya untuk pengguna lama', () => {
-  // A: pengguna lama (theme '') tanpa marker -> jadi theme-indigo.
-  const a = makeMigrationSandbox({ theme: '' });
-  a.sandbox.migrateLegacyThemePreference();
-  assert.equal(a.store.get('theme'), 'theme-indigo', 'pengguna lama theme "" harus jadi theme-indigo');
-  assert.equal(a.store.get('mk_theme_migrated_v1'), '1', 'marker harus ditulis');
-  // Idempotent: migrasi kedua tidak mengubah apa pun.
-  a.sandbox.migrateLegacyThemePreference();
-  assert.equal(a.store.get('theme'), 'theme-indigo', 'migrasi kedua harus tidak mengubah tema');
-  // B: pengguna Forest yang menyimpan '' + marker sudah ada -> tetap ''.
-  const b = makeMigrationSandbox({ theme: '', mk_theme_migrated_v1: '1' });
-  b.sandbox.migrateLegacyThemePreference();
-  assert.equal(b.store.get('theme'), '', 'pengguna Forest (marker ada) harus tetap ""');
-  // C: pengguna baru (tanpa kunci theme) -> tetap tanpa kunci (Forest),
-  // marker tetap ditulis supaya tidak dimigrasi nanti.
-  const c = makeMigrationSandbox({});
-  c.sandbox.migrateLegacyThemePreference();
-  assert.equal(c.store.get('theme'), undefined, 'pengguna baru harus tetap tanpa kunci theme (Forest)');
-  assert.equal(c.store.get('mk_theme_migrated_v1'), '1', 'marker harus ditulis untuk pengguna baru');
-  // Migrasi dipanggil SEBELUM setTheme pertama di DOMContentLoaded.
-  assert.match(uiShellJs, /migrateLegacyThemePreference\(\);\s*setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
+test('ux-forest (3): tanpa fallback Indigo — tema lama dikoersi ke Forest', () => {
+  // Audit pasca update besar (I): migrasi legacy Indigo dihapus.
+  assert.doesNotMatch(uiShellJs, /migrateLegacyThemePreference/);
+  assert.doesNotMatch(uiShellJs, /mk_theme_migrated_v1/);
+  // Preferensi theme-indigo lama -> Forest ('') lewat setTheme.
+  const a = makeMigrationSandbox({ theme: 'theme-indigo' });
+  a.sandbox.setTheme('theme-indigo');
+  assert.equal(a.store.get('theme'), '', 'theme-indigo lama harus dikoersi ke Forest');
+  // Theme '' tetap Forest, tema resmi tetap.
+  const b = makeMigrationSandbox({ theme: '' });
+  b.sandbox.setTheme('');
+  assert.equal(b.store.get('theme'), '');
+  const c = makeMigrationSandbox({ theme: 'theme-ramp' });
+  c.sandbox.setTheme('theme-ramp');
+  assert.equal(c.store.get('theme'), 'theme-ramp');
+  assert.match(uiShellJs, /setTheme\(localStorage\.getItem\('theme'\) \|\| ''\);/);
 });
 
 test('ux-forest (4): 5 swatch tema urut — Forest pertama (Indigo+Mission sengaja dihapus Liandi)', () => {

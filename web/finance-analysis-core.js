@@ -132,6 +132,7 @@
     return Boolean(CURRENCY_BY_CODE[String(code || '').trim().toUpperCase()]);
   }
   function currencyDecimals(code) { return CURRENCY_BY_CODE[normalizeCurrency(code)].decimals; }
+  function currencySymbol(code) { return CURRENCY_BY_CODE[normalizeCurrency(code)].symbol; }
   function walletCurrency(wallet) { return normalizeCurrency(wallet && wallet.currency); }
   // Mata uang transaksi: snapshot kolom currency (diisi server dari
   // dompetnya); fallback dompet pemiliknya; terakhir IDR (data lama).
@@ -948,6 +949,9 @@
     const groups = new Map();
     (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
       if (!tx || (tx.tipe !== 'Pengeluaran' && tx.tipe !== 'Pemasukan')) return;
+      // Rekomendasi jadwal rutin berbasis Rupiah: pola valas tidak
+      // boleh membentuk kandidat recurring IDR.
+      if (!isIdrTx(tx, opts.wallets)) return;
       const tanggal = String(tx.tanggal || '').slice(0, 10);
       const nominal = Number(tx.nominal) || 0;
       const kategori = cleanCategoryLabel(tx.kategori);
@@ -1049,7 +1053,7 @@
   }
 
   const coreApi = {
-    SUPPORTED_CURRENCIES, normalizeCurrency, isSupportedCurrency, currencyDecimals,
+    SUPPORTED_CURRENCIES, normalizeCurrency, isSupportedCurrency, currencyDecimals, currencySymbol,
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,

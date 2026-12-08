@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatNominalInputValue, escapeHtmlJS, renderHtml, renderSelectOptions, parseFormattedNominal, getSwalClass, showActionError, cycleOfDate, switchView, openForm, toggleHideNominal, openWalletDetailModal, openDebtDetailModal, renderBudgetCharts, renderBudgetAnomalyBanner, renderFinancialRatios, renderAssetAllocation, renderNetWorthChart, checkAndRenderDueRecurringBanner, filterHistoriView, refreshNotificationBell */
+/* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, formatMoneyInputValue, walletCurrencyOf, formatNominalInputValue, escapeHtmlJS, renderHtml, renderSelectOptions, parseFormattedNominal, getSwalClass, showActionError, cycleOfDate, switchView, openForm, toggleHideNominal, openWalletDetailModal, openDebtDetailModal, renderBudgetCharts, renderBudgetAnomalyBanner, renderFinancialRatios, renderAssetAllocation, renderNetWorthChart, checkAndRenderDueRecurringBanner, filterHistoriView, refreshNotificationBell */
 /* ============================================================
    FEATURES — HOOK ORCHESTRATION, SPLIT BILL & GLOBAL SHORTCUTS
    ============================================================ */
@@ -19,6 +19,21 @@
     return String(Math.floor(cents / 100)) + '.' + String(cents % 100).padStart(2, '0');
   }
 
+  function formCurrency() {
+    const id = (document.getElementById('tr_wallet') || {}).value || '';
+    const w = (DB.wallets || []).find((x) => String(x.id) === String(id));
+    return typeof walletCurrencyOf === 'function' ? walletCurrencyOf(w) : 'IDR';
+  }
+  function parseFormMoney(raw) {
+    const core = root.FinanceAnalysisCore;
+    return core && typeof core.parseMoneyInput === 'function'
+      ? core.parseMoneyInput(raw, formCurrency())
+      : parseFormattedNominal(raw);
+  }
+  function moneyText(amount) {
+    return typeof formatMoney === 'function' ? formatMoney(amount, formCurrency()) : formatRupiah(amount);
+  }
+
   function readSplitBillForm() {
     let tanggal = (document.getElementById('tr_tanggal') || {}).value;
     if (!tanggal && root.fpTanggal && root.fpTanggal.selectedDates && root.fpTanggal.selectedDates.length) {
@@ -27,8 +42,8 @@
     }
     return {
       tanggal,
-      totalNominal: parseFormattedNominal((document.getElementById('tr_nominal') || {}).value),
-      friendShare: parseFormattedNominal((document.getElementById('tr_split_amount') || {}).value),
+      totalNominal: parseFormMoney((document.getElementById('tr_nominal') || {}).value),
+      friendShare: parseFormMoney((document.getElementById('tr_split_amount') || {}).value),
       person: ((document.getElementById('tr_split_person') || {}).value || '').trim(),
       kategori: (document.getElementById('tr_kategori') || {}).value,
       note: ((document.getElementById('tr_keterangan') || {}).value || '').trim(),
@@ -76,7 +91,7 @@
       Swal.fire({
         icon: 'success',
         title: 'Split Bill Tercatat!',
-        html: `Porsi Anda <b>${formatRupiah(myPortion)}</b> + Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${formatRupiah(f.friendShare)}</b> tersimpan.`,
+        html: `Porsi Anda <b>${moneyText(myPortion)}</b> + Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${moneyText(f.friendShare)}</b> tersimpan.`,
         timer: 1800,
         showConfirmButton: false,
         customClass: { popup: getSwalClass() }
@@ -164,7 +179,7 @@
         ((document.getElementById('tr_reimburse_person') || {}).value || '').trim(),
         (DB.entities && DB.entities.Piutang) || []
       ),
-      amount: parseFormattedNominal(amountEl ? amountEl.value : ''),
+      amount: parseFormMoney(amountEl ? amountEl.value : ''),
       amountManual: !!(amountEl && amountEl.dataset.manual === '1'),
       kategori: base.kategori,
       note: base.note,
@@ -211,8 +226,8 @@
         icon: 'success',
         title: 'Reimburse Tercatat!',
         html: personalPortion > 0
-          ? `Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${formatRupiah(amount)}</b> + porsi pribadi <b>${formatRupiah(personalPortion)}</b> tersimpan.`
-          : `Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${formatRupiah(amount)}</b> tersimpan.`,
+          ? `Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${moneyText(amount)}</b> + porsi pribadi <b>${moneyText(personalPortion)}</b> tersimpan.`
+          : `Piutang <b>${escapeHtmlJS(f.person)}</b> sebesar <b>${moneyText(amount)}</b> tersimpan.`,
         timer: 1800,
         showConfirmButton: false,
         customClass: { popup: getSwalClass() }
@@ -234,9 +249,9 @@
     const chk = document.getElementById('tr_reimburse_enable');
     const amountEl = document.getElementById('tr_reimburse_amount');
     if (!chk || !chk.checked || !amountEl || amountEl.dataset.manual === '1') return;
-    const total = parseFormattedNominal((document.getElementById('tr_nominal') || {}).value);
-    amountEl.value = total > 0 && typeof formatNominalInputValue === 'function'
-      ? formatNominalInputValue(total) : '';
+    const total = parseFormMoney((document.getElementById('tr_nominal') || {}).value);
+    amountEl.value = total > 0 && typeof formatMoneyInputValue === 'function'
+      ? formatMoneyInputValue(total, formCurrency()) : '';
   }
 
   function toggleReimburseFields() {

@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, t, mkActionAttrs */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, formatMoneyInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, t, mkActionAttrs */
 /* ============================================================
    WALLETS, TRANSFERS & DATE HELPERS
    ============================================================ */
@@ -144,9 +144,13 @@
   // (dari walletBalances() — data yang sudah dimuat, tanpa fetch baru).
   // Default mati: pemakaian lain (bayar utang, top-up aset, dsb.) tetap
   // memakai label nama + jenis seperti sebelumnya.
-  const walletOptions = (selectedId, showBalance) => {
+  // options.idrOnly: jalur pencatatan Rupiah (utang/piutang, batch
+  // recurring, impor CSV) hanya menawarkan dompet IDR. Transfer
+  // antar dompet tetap semua mata uang (tanpa opsi ini).
+  const walletOptions = (selectedId, showBalance, options) => {
     const balances = showBalance ? walletBalances() : null;
-    return (DB.wallets || [])
+    const list = (DB.wallets || []).filter((w) => !(options && options.idrOnly) || currencyOf(w) === 'IDR');
+    return list
       .map((w) => {
         const balText = balances ? ` — ${moneyOf(balances[w.id] || 0, currencyOf(w))}` : ` · ${currencyOf(w)}`;
         return `<option value="${escapeHtmlJS(w.id)}" ${w.id === selectedId ? 'selected' : ''}>${escapeHtmlJS(w.name)} (${walletKindLabel(w.kind)})${balText}</option>`;
@@ -694,12 +698,15 @@
       : (kind === 'tarik_tunai'
         ? (ws.find((w) => w.kind === 'cash' && w.id !== fromWallet.id) || ws.find((w) => w.id !== fromWallet.id))
         : ws.find((w) => w.id !== fromWallet.id)));
+    const moneyInput = (amount, wallet) => (typeof formatMoneyInputValue === 'function'
+      ? formatMoneyInputValue(amount, currencyOf(wallet))
+      : formatNominalInputValue(Number(amount) || 0));
     const initNom = preset && Number(preset.nominal) > 0
-      ? formatNominalInputValue(Number(preset.nominal))
-      : ((isPayCredit && Number(presetAmount) > 0) ? formatNominalInputValue(Math.round(Number(presetAmount))) : '');
-    const initFee = preset && Number(preset.fee) > 0 ? formatNominalInputValue(Number(preset.fee)) : '';
+      ? moneyInput(Number(preset.nominal), fromWallet)
+      : ((isPayCredit && Number(presetAmount) > 0) ? moneyInput(Number(presetAmount), fromWallet) : '');
+    const initFee = preset && Number(preset.fee) > 0 ? moneyInput(Number(preset.fee), fromWallet) : '';
     const initToNom = preset && Number(preset.toNominal) > 0
-      ? String(Number(preset.toNominal)).replace('.', ',') : '';
+      ? moneyInput(Number(preset.toNominal), toWallet) : '';
     const initKet = preset ? String(preset.keterangan || '') : (isPayCredit ? ('Bayar tagihan ' + walletName(presetToId)) : '');
 
     const res = await Swal.fire({

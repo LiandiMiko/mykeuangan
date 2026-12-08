@@ -19,8 +19,13 @@
   // daftar dompet dan berjenis bank); bila tidak ada/tidak valid,
   // dompet pertama dalam daftar — persis perilaku lama yang dikunci
   // tes bank-statement (dulu: selalu wallets[0]).
+  // Impor CSV berbasis Rupiah: default dan pilihan dompet hanya IDR.
+  function isIdrImportWallet(w) {
+    return String((w && w.currency) || 'IDR').trim().toUpperCase() === 'IDR';
+  }
+
   function resolveDefaultImportWalletId(wallets, primaryBankWalletId) {
-    const list = Array.isArray(wallets) ? wallets : [];
+    const list = (Array.isArray(wallets) ? wallets : []).filter(isIdrImportWallet);
     const primaryId = typeof primaryBankWalletId === 'string' ? primaryBankWalletId.trim() : '';
     if (primaryId) {
       const primary = list.find((w) => String(w && w.id || '') === primaryId);
@@ -40,10 +45,11 @@
     const requested = typeof opts.targetWalletId === 'string' ? opts.targetWalletId.trim() : '';
     if (!requested) return { targetWalletId: fallbackId, walletFallback: null };
     const list = Array.isArray(wallets) ? wallets : [];
-    if (list.some((w) => String(w && w.id || '') === requested)) {
+    const found = list.find((w) => String(w && w.id || '') === requested);
+    if (found && isIdrImportWallet(found)) {
       return { targetWalletId: requested, walletFallback: null };
     }
-    return { targetWalletId: fallbackId, walletFallback: { requested, used: fallbackId } };
+    return { targetWalletId: fallbackId, walletFallback: { requested, used: fallbackId, reason: found ? 'foreign_currency' : 'not_found' } };
   }
 
   function isKnownImportCategory(rawCat, tipe, options) {
@@ -338,6 +344,7 @@
       } else {
         const wallet = walletByName.get(walletName.toLocaleLowerCase());
         if (!wallet) errors.push('Dompet tidak ditemukan: ' + walletName);
+        else if (!isIdrImportWallet(wallet)) errors.push('Dompet ' + walletName + ' bukan Rupiah (IDR); impor CSV hanya untuk dompet Rupiah (baris ' + line + ').');
         else transaction.walletId = String(wallet.id || '');
       }
     } else {
@@ -347,6 +354,7 @@
       // perilaku lama yang dikunci tes bank-statement). Pemilih
       // dompet di UI impor (Gelombang 7c Item 4) menutup
       // penyimpangan §9c yang dulu didokumentasikan di sini.
+      if (!defaultWalletId) errors.push('Tidak ada dompet Rupiah (IDR) sebagai tujuan impor; buat dompet IDR dulu (baris ' + line + ').');
       transaction.walletId = defaultWalletId;
     }
 
@@ -418,7 +426,7 @@
     };
   }
 
-  const api = { parseRows, parseTransactionCsv, normalizeDateString, parseAmountAndDirection, resolveDefaultImportWalletId, resolveImportTargetWallet, MAX_DATA_ROWS, MAX_NOMINAL };
+  const api = { parseRows, parseTransactionCsv, normalizeDateString, parseAmountAndDirection, resolveDefaultImportWalletId, resolveImportTargetWallet, isIdrImportWallet, MAX_DATA_ROWS, MAX_NOMINAL };
   root.TransactionImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

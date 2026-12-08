@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, txCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, walletCurrencyOf, txCurrencyOf, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, formatMoneyInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, switchView, fillWalletSelect, cycleOfDate, t, mkActionAttrs, toUserErrorMessage, localToday, setTwoToneHeading */
 /* ============================================================
    TRANSACTION FORM & CATEGORY MANAGEMENT
    ============================================================ */
@@ -121,24 +121,62 @@
       : parseFormattedNominal(raw);
   }
   function nominalInputText(amount, currency) {
-    const n = Number(amount) || 0;
-    if (!currency || currency === 'IDR') return formatNominalInputValue(n);
-    const parts = n.toFixed(2).split('.');
-    return formatNominalInputValue(Number(parts[0])) + ',' + parts[1];
+    if (typeof formatMoneyInputValue === 'function') return formatMoneyInputValue(amount, currency || 'IDR');
+    return formatNominalInputValue(Number(amount) || 0);
   }
   function updateNominalCurrencyLabel() {
     const cur = formWalletCurrency();
+    const core = root.FinanceAnalysisCore;
+    const decimals = core && typeof core.currencyDecimals === 'function' ? core.currencyDecimals(cur) : (cur === 'IDR' ? 0 : 2);
     const label = document.querySelector('label[for="tr_nominal"]');
     if (label) label.textContent = t('form.nominal_cur').replace('{cur}', cur);
-    const input = document.getElementById('tr_nominal');
-    if (input) input.dataset.currencyDecimal = cur === 'IDR' ? '' : '1';
+    const prefix = document.getElementById('tr_nominal_prefix');
+    if (prefix) prefix.textContent = core && typeof core.currencySymbol === 'function' ? core.currencySymbol(cur) : cur;
+    // Chip +25rb..+500rb hanya masuk akal untuk Rupiah.
+    document.querySelectorAll('[data-action="addQuickNominalAmount"]').forEach((btn) => {
+      btn.classList.toggle('hide', cur !== 'IDR');
+    });
+    ['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.dataset.currencyDecimal = decimals > 0 ? '1' : '';
+        el.setAttribute('inputmode', decimals > 0 ? 'decimal' : 'numeric');
+      }
+    });
+    const splitLabel = document.getElementById('tr_split_amount_label');
+    if (splitLabel) splitLabel.textContent = t('form.split_share_cur').replace('{cur}', cur);
+    const reimburseLabel = document.getElementById('tr_reimburse_amount_label');
+    if (reimburseLabel) reimburseLabel.textContent = t('form.reimburse_amount_cur').replace('{cur}', cur);
+    const walletSel = document.getElementById('tr_wallet');
+    if (walletSel) walletSel.dataset.currency = cur;
+  }
+  // Ganti dompet oleh pengguna saat angka terisi dan mata uang beda:
+  // kosongkan nominal/porsi agar angka lama tidak diam-diam berubah
+  // arti (Rp50.000 menjadi $50.000). Pemanggilan programatik
+  // (openForm/edit/duplikat) hanya memperbarui label lewat
+  // updateNominalCurrencyLabel, tidak lewat handler ini.
+  function handleFormWalletChange() {
+    const walletSel = document.getElementById('tr_wallet');
+    const prevCur = walletSel ? String(walletSel.dataset.currency || '') : '';
+    const nextCur = formWalletCurrency();
+    if (prevCur && prevCur !== nextCur) {
+      const filled = ['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount']
+        .map((id) => document.getElementById(id))
+        .filter((el) => el && String(el.value || '').trim() !== '');
+      if (filled.length) {
+        filled.forEach((el) => { el.value = ''; delete el.dataset.manual; });
+        setFormFieldError('tr_nominal', 'tr_nominal_error',
+          t('form.currency_changed_cleared').replace('{from}', prevCur).replace('{to}', nextCur));
+      }
+    }
+    updateNominalCurrencyLabel();
   }
 
   function bindNominalFormatters() {
     const walletSel = document.getElementById('tr_wallet');
     if (walletSel && walletSel.dataset.currencyBound !== '1') {
       walletSel.dataset.currencyBound = '1';
-      walletSel.addEventListener('change', updateNominalCurrencyLabel);
+      walletSel.addEventListener('change', handleFormWalletChange);
     }
     updateNominalCurrencyLabel();
     bindNominalInputs(['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount', 'budgetJumlah']);
@@ -179,7 +217,7 @@
 
   function addQuickNominalAmount(delta) {
     const input = document.getElementById('tr_nominal');
-    if (!input) return;
+    if (!input || formWalletCurrency() !== 'IDR') return;
     const current = parseFormattedNominal(input.value);
     const next = (Number.isFinite(current) && current > 0 ? current : 0) + (Number(delta) || 0);
     input.value = next > 0 ? formatNominalInputValue(next) : '';
@@ -625,7 +663,7 @@
     nomInp.inputMode = 'decimal';
     nomInp.dataset.splitDecimal = '1';
     nomInp.autocomplete = 'off';
-    nomInp.placeholder = 'Nominal (Rp)';
+    nomInp.placeholder = 'Nominal (' + formWalletCurrency() + ')';
     nomInp.setAttribute('aria-label', 'Nominal baris split');
     nomInp.className = 'mk-split-cat-nominal w-full min-h-10 px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand tabular-nums';
     if (preset && Number(preset.nominal) > 0) nomInp.value = String(Number(preset.nominal)).replace('.', ',');
@@ -696,11 +734,11 @@
 
   function readSplitCategoryRows() {
     const rowsEl = document.getElementById('tr_split_cat_rows');
-    const totalNominal = parseFormattedNominal((document.getElementById('tr_nominal') || {}).value) || 0;
+    const totalNominal = parseFormNominal((document.getElementById('tr_nominal') || {}).value) || 0;
     const rows = rowsEl
       ? Array.from(rowsEl.querySelectorAll('.mk-split-cat-row')).map((r) => ({
         kategori: String((r.querySelector('.mk-split-cat-select') || {}).value || '').trim(),
-        nominal: parseFormattedNominal((r.querySelector('.mk-split-cat-nominal') || {}).value) || 0,
+        nominal: parseFormNominal((r.querySelector('.mk-split-cat-nominal') || {}).value) || 0,
         note: String((r.querySelector('.mk-split-cat-note') || {}).value || '').trim()
       }))
       : [];
@@ -917,7 +955,7 @@
         const personEl = document.getElementById('tr_split_person');
         if (personEl) personEl.value = plan.person || '';
         const amountEl = document.getElementById('tr_split_amount');
-        if (amountEl) amountEl.value = formatNominalInputValue(plan.share);
+        if (amountEl) amountEl.value = nominalInputText(plan.share, plan.currency);
       } else {
         const chk = document.getElementById('tr_reimburse_enable');
         if (chk) chk.checked = true;
@@ -927,7 +965,7 @@
         if (personEl) personEl.value = plan.person || '';
         const amountEl = document.getElementById('tr_reimburse_amount');
         if (amountEl) {
-          amountEl.value = formatNominalInputValue(plan.share);
+          amountEl.value = nominalInputText(plan.share, plan.currency);
           // Jumlah asal dipertahankan walau nominal total diubah —
           // sama seperti pengguna mengeditnya manual.
           amountEl.dataset.manual = '1';

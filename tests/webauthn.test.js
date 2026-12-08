@@ -86,11 +86,22 @@ function createFakeDb(seed = {}) {
     return {
       __label: label,
       from: (table) => new Builder(table),
+      rpc: async () => ({ data: null, error: null }),
       auth: {
         getUser: async (token) => {
-          if (token === 'user-token') return { data: { user: { id: USER_ID, email: 'user@example.com' } }, error: null };
+          if (token === 'user-token') return { data: { user: { id: USER_ID, email: 'user@example.com', app_metadata: { providers: ['email'] } } }, error: null };
+          if (token === 'admin-token') return { data: { user: { id: USER_ID, email: 'admin@example.com', app_metadata: { providers: ['email'] } } }, error: null };
+          // Token OAuth Google = JWT 3 bagian (klaim dibaca handler).
+          if (typeof token === 'string' && token.split('.').length === 3) {
+            return { data: { user: { id: USER_ID, email: 'admin@example.com', app_metadata: { providers: ['google'] } } }, error: null };
+          }
           return { data: { user: null }, error: { message: 'invalid token' } };
         },
+        signInWithPassword: async ({ password }) => (
+          password === 'password-benar'
+            ? { data: { user: { id: USER_ID } }, error: null }
+            : { data: { user: null }, error: { message: 'invalid credentials' } }),
+        signOut: async () => ({ error: null }),
       },
     };
   }
@@ -861,4 +872,89 @@ test('Konoha Wave 1 P1: webauthn fail-closed CORS menolak origin tak terdaftar, 
     body: { action: 'begin', purpose: 'assertion' },
   });
   assert.equal(starPost.status, 403);
+});
+
+/* ============================================================
+   Audit F — enrollment passkey admin wajib bukti segar
+   ============================================================ */
+
+function fakeJwt(claims) {
+  const enc = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return enc({ alg: 'none' }) + '.' + enc(claims) + '.sig';
+}
+const ADMIN_PROFILE = [{ id: USER_ID, role: 'admin', status: 'active', email: 'admin@example.com' }];
+
+test('F: admin begin enrollment tanpa bukti segar ditolak, tidak ada challenge', async () => {
+  const db = createFakeDb({ profiles: ADMIN_PROFILE });
+  const { handler, mod } = loadWebAuthnModule(db);
+  assert.equal(mod.enrollmentProofRequirement('admin', ['email']), 'password');
+  assert.equal(mod.enrollmentProofRequirement('admin', ['google']), 'oauth');
+  assert.equal(mod.enrollmentProofRequirement('user', ['email']), 'none');
+  const res = await postReq(handler, { token: 'admin-token', body: { action: 'begin', purpose: 'enrollment' } });
+  assert.equal(res.status, 403);
+  assert.equal(res.body.code, 'enrollment_proof_required');
+  assert.equal(res.body.proofMethod, 'password');
+  assert.equal((db.tables.webauthn_challenges || []).length, 0);
+  const wrong = await postReq(handler, {
+    token: 'admin-token',
+    body: { action: 'begin', purpose: 'enrollment', proofMethod: 'password', password: 'salah' },
+  });
+  assert.equal(wrong.status, 403);
+  assert.equal((db.tables.webauthn_challenges || []).length, 0);
+  assert.ok((db.tables.admin_reauth_attempts || []).some((a) => a.success === false && a.action === 'enroll_passkey'),
+    'kegagalan bukti enrollment dicatat untuk lockout');
+});
+
+test('F: admin password benar begin+finish; finish tanpa bukti tidak menyimpan kredensial', async () => {
+  const db = createFakeDb({ profiles: ADMIN_PROFILE });
+  const { handler } = loadWebAuthnModule(db);
+  const proof = { proofMethod: 'password', password: 'password-benar' };
+  const begun = await postReq(handler, { token: 'admin-token', body: { action: 'begin', purpose: 'enrollment', ...proof } });
+  assert.equal(begun.status, 200, JSON.stringify(begun.body));
+  const { jwk } = await makeKeyPair();
+  const credId = new TextEncoder().encode('cred-admin-1');
+  const att = await makeAttestation({ jwk, challenge: begun.body.challenge, credId });
+  const finishBody = {
+    action: 'finish-enrollment', credentialId: b64url(credId),
+    attestationObject: b64url(att.attestationObject), clientDataJSON: b64url(att.clientData),
+    transports: ['internal'],
+  };
+  const noProof = await postReq(handler, { token: 'admin-token', body: finishBody });
+  assert.equal(noProof.status, 403);
+  assert.equal((db.tables.webauthn_credentials || []).length, 0,
+    'kredensial baru tidak tersimpan tanpa bukti segar di finish');
+  // Challenge belum terkonsumsi oleh penolakan bukti: finish ber-bukti lolos.
+  const done = await postReq(handler, { token: 'admin-token', body: { ...finishBody, ...proof } });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  assert.equal((db.tables.webauthn_credentials || []).length, 1);
+});
+
+test('F: admin Google-only wajib OAuth segar (amr+iat); token basi ditolak', async () => {
+  const db = createFakeDb({ profiles: ADMIN_PROFILE });
+  const { handler } = loadWebAuthnModule(db);
+  const now = Math.floor(Date.now() / 1000);
+  const stale = fakeJwt({ sub: USER_ID, iat: now - 3600, amr: [{ method: 'oauth', timestamp: now - 3600 }] });
+  const staleRes = await postReq(handler, {
+    token: stale, body: { action: 'begin', purpose: 'enrollment', proofMethod: 'oauth', oauth_token: stale },
+  });
+  assert.equal(staleRes.status, 403);
+  assert.equal(staleRes.body.proofMethod, 'oauth');
+  const fresh = fakeJwt({ sub: USER_ID, iat: now, amr: [{ method: 'oauth', timestamp: now }] });
+  const begun = await postReq(handler, {
+    token: fresh, body: { action: 'begin', purpose: 'enrollment', proofMethod: 'oauth', oauth_token: fresh },
+  });
+  assert.equal(begun.status, 200, JSON.stringify(begun.body));
+  const { jwk } = await makeKeyPair();
+  const credId = new TextEncoder().encode('cred-admin-google');
+  const att = await makeAttestation({ jwk, challenge: begun.body.challenge, credId });
+  const done = await postReq(handler, {
+    token: fresh,
+    body: {
+      action: 'finish-enrollment', credentialId: b64url(credId),
+      attestationObject: b64url(att.attestationObject), clientDataJSON: b64url(att.clientData),
+      transports: ['internal'], proofMethod: 'oauth', oauth_token: fresh,
+    },
+  });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
 });

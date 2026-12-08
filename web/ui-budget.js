@@ -15,6 +15,13 @@
     return String(value || '').trim().toLocaleLowerCase();
   }
 
+  function isIdrBudgetTx(tx) {
+    if (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.isIdrTx === 'function') {
+      return FinanceAnalysis.isIdrTx(tx, DB.wallets || []);
+    }
+    return String((tx && tx.currency) || 'IDR').toUpperCase() === 'IDR';
+  }
+
   function isDebtBudgetTx(tx) {
     if (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.isDebtCategory === 'function') {
       return FinanceAnalysis.isDebtCategory(tx && tx.kategori);
@@ -363,7 +370,7 @@
     const selisihColor = selisih >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
     const isExpanded = expandedBudgets.has(b.id);
     const catTxns = txs
-      .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && normalizeBudgetCatKey(tx.kategori) === catKey)
+      .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && isIdrBudgetTx(tx) && normalizeBudgetCatKey(tx.kategori) === catKey)
       .sort((a, bTx) => String(bTx.tanggal).localeCompare(String(a.tanggal)));
     const txnListHtml = isExpanded ? buildBudgetTxListHtml(catTxns, false) : '';
     const rolloverBadge = rolloverAmount > 0
@@ -516,14 +523,14 @@
     const txs = (DB.transactions || []).filter((tx) => isInPeriod(tx.tanggal, period));
     const actualByCat = {};
     txs.forEach((tx) => {
-      if (tx.tipe !== 'Pengeluaran' || isDebtBudgetTx(tx)) return;
+      if (tx.tipe !== 'Pengeluaran' || isDebtBudgetTx(tx) || !isIdrBudgetTx(tx)) return;
       const key = normalizeBudgetCatKey(tx.kategori);
       actualByCat[key] = (actualByCat[key] || 0) + (Number(tx.nominal) || 0);
     });
 
     const budgetedKeys = new Set(budgets.map((b) => normalizeBudgetCatKey(b.kategori)).filter(Boolean));
     const unbudgetedTxs = txs
-      .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && !budgetedKeys.has(normalizeBudgetCatKey(tx.kategori)))
+      .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && isIdrBudgetTx(tx) && !budgetedKeys.has(normalizeBudgetCatKey(tx.kategori)))
       .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
     const unbudgetedHtml = buildUnbudgetedSectionHtml(unbudgetedTxs);
 

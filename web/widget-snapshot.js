@@ -315,7 +315,11 @@
         lastResult = { ok: false, reason: 'debounce', at: now };
         return false;
       }
-      var snapshot = buildWidgetSnapshot(collectWidgetSnapshotData());
+      // Audit I: logout mendorong snapshot TERMASK eksplisit agar
+      // saldo akun sebelumnya tidak tertinggal di widget.
+      var snapshot = opts.masked
+        ? buildWidgetSnapshot({ masked: true, theme: getWidgetTheme(), updatedAt: now })
+        : buildWidgetSnapshot(collectWidgetSnapshotData());
       if (!snapshot) {
         lastResult = { ok: false, reason: 'tidak ada data snapshot', at: now };
         return false;

@@ -46,7 +46,24 @@
     return existing ? String(existing.name || '').trim() : '';
   }
 
-  function filterNewBackupTransactions(rawTx, existingTxList, walletNameByOldId, existingWallets) {
+  // Mata uang backup: field yang ADA wajib dikenal (jangan
+  // dinormalisasi diam-diam ke IDR); field kosong = backup lama = IDR.
+  function backupCurrency(value, label) {
+    const raw = String(value === null || value === undefined ? '' : value).trim().toUpperCase();
+    if (!raw) return 'IDR';
+    if (!core.isSupportedCurrency(raw)) {
+      throw new Error('Mata uang ' + label + ' pada backup tidak didukung: ' + raw + '. Restore dibatalkan.');
+    }
+    return raw;
+  }
+  function targetWalletByName(name, wallets) {
+    const key = String(name || '').trim().toLowerCase();
+    if (!key) return null;
+    return (Array.isArray(wallets) ? wallets : [])
+      .find((w) => String(w && w.name || '').trim().toLowerCase() === key) || null;
+  }
+
+  function filterNewBackupTransactions(rawTx, existingTxList, walletNameByOldId, existingWallets, targetWallets) {
     // Dedup UTAMA berdasarkan id stabil (id/legacy_id dari ekspor).
     // Dulu hanya ada signature kasar tanggal|tipe|kategori|nominal|
     // keterangan — kopi identik harian yang sah dianggap duplikat.
@@ -74,6 +91,19 @@
         skipped += 1;
         return;
       }
+      // Tolak keras mata uang tak dikenal / tidak cocok dengan dompet
+      // tujuan: server mengisi currency dari dompet, jadi mismatch di
+      // backup berarti nominal akan berubah arti saat direstore.
+      const txCurrency = backupCurrency(t.currency, 'transaksi');
+      const walletName = walletNameOf(t.walletId);
+      const targetWallet = targetWalletByName(walletName, targetWallets || existingWallets);
+      if (targetWallet && core.normalizeCurrency(targetWallet.currency) !== txCurrency) {
+        throw new Error('Mata uang transaksi pada backup (' + txCurrency + ') tidak cocok dengan mata uang dompet tujuan '
+          + walletName + ' (' + core.normalizeCurrency(targetWallet.currency) + '). Restore dibatalkan agar nominal tidak berubah arti.');
+      }
+      if (!t.walletId && txCurrency !== 'IDR') {
+        throw new Error('Transaksi ' + txCurrency + ' pada backup tidak memiliki dompet tujuan. Restore dibatalkan agar nominal tidak berubah arti.');
+      }
       const stableId = String(t.legacyId || t.legacy_id || t.id || '').trim();
       if (stableId && (seenIds.has(stableId) || seenIds.has(String(t.id || '')))) { skipped += 1; return; }
       const item = {
@@ -81,8 +111,8 @@
         tanggal, tipe, kategori, nominal,
         keterangan: String(t.keterangan || '').trim(),
         walletId: t.walletId ? String(t.walletId) : '',
-        walletName: walletNameOf(t.walletId),
-        currency: core.normalizeCurrency(t.currency)
+        walletName,
+        currency: txCurrency
       };
       const splitGroup = t.splitGroupId ?? t.split_group_id;
       if (splitGroup !== undefined && splitGroup !== null && splitGroup !== '') {
@@ -105,7 +135,7 @@
     return { added, skipped };
   }
 
-  function filterNewBackupTransfers(rawTransfers, existingTransfers, walletNameByOldId, existingWallets) {
+  function filterNewBackupTransfers(rawTransfers, existingTransfers, walletNameByOldId, existingWallets, targetWallets) {
     // Koleksi ke-9 yang dulu hilang dari restore (§1): transfer antar
     // dompet tidak pernah dibaca dari backup. Validasi tanggal/jenis/
     // nominal/biaya; dompet dipetakan BERDASARKAN NAMA (id lama tidak
@@ -156,8 +186,18 @@
         return;
       }
       if (fromWalletName.toLowerCase() === toWalletName.toLowerCase() && kind !== 'investasi') { skipped += 1; return; }
-      const fromCurrency = core.normalizeCurrency(x.fromCurrency);
-      const toCurrency = core.normalizeCurrency(x.toCurrency || x.fromCurrency);
+      const fromCurrency = backupCurrency(x.fromCurrency, 'transfer');
+      const toCurrency = backupCurrency(x.toCurrency || x.fromCurrency, 'transfer');
+      const fromTarget = targetWalletByName(fromWalletName, targetWallets || existingWallets);
+      if (fromTarget && core.normalizeCurrency(fromTarget.currency) !== fromCurrency) {
+        throw new Error('Mata uang asal transfer pada backup (' + fromCurrency + ') tidak cocok dengan dompet '
+          + fromWalletName + ' (' + core.normalizeCurrency(fromTarget.currency) + '). Restore dibatalkan.');
+      }
+      const toTarget = kind === 'investasi' ? null : targetWalletByName(toWalletName, targetWallets || existingWallets);
+      if (toTarget && core.normalizeCurrency(toTarget.currency) !== toCurrency) {
+        throw new Error('Mata uang tujuan transfer pada backup (' + toCurrency + ') tidak cocok dengan dompet '
+          + toWalletName + ' (' + core.normalizeCurrency(toTarget.currency) + '). Restore dibatalkan.');
+      }
       const cross = kind !== 'investasi' && fromCurrency !== toCurrency;
       const toNominal = (x.toNominal !== null && x.toNominal !== undefined && x.toNominal !== '')
         ? Number(x.toNominal) : null;
@@ -490,7 +530,8 @@
       walletRes = filterNewBackupWallets(rawWallets, existingWallets);
       budgetRes = filterNewBackupBudgets(rawBudgets, existing.budgets);
       recRes = filterNewBackupRecurring(rawRecurring, existing.recurring);
-      txRes = filterNewBackupTransactions(rawTx, existingTxList, walletRes.walletNameByOldId, existingWallets);
+      const targetWallets = existingWallets.concat(walletRes.added);
+      txRes = filterNewBackupTransactions(rawTx, existingTxList, walletRes.walletNameByOldId, existingWallets, targetWallets);
     } catch (err) {
       return { ...empty, error: err.message };
     }
@@ -500,7 +541,7 @@
     const dueRes = filterNewBackupDebtDueDates(rawDueDates, existing.debtDueDates);
     let transferRes;
     try {
-      transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets);
+      transferRes = filterNewBackupTransfers(rawTransfers, existingTransfers, walletRes.walletNameByOldId, existingWallets, existingWallets.concat(walletRes.added));
     } catch (err) {
       return { ...empty, error: err.message };
     }

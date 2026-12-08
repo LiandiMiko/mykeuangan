@@ -1,9 +1,9 @@
 import {
   Any, Ctx, Tx, TOKEN, GEMINI_KEY, GEMINI_MODEL, GEMINI_INSIGHT_MODEL, MAX_NOMINAL,
   esc, rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
-  inPeriod, getTemp, setTemp, send, mainKb,
+  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG,
 } from './core.ts';
-import { getWallets, matchWalletFromText } from './wallets.ts';
+import { getWallets, matchWalletFromText, explicitForeignWallet } from './wallets.ts';
 
 // --- Pembatas panggilan Gemini per pengguna (Gelombang 3.3, S15) ------------
 // Sebelumnya satu-satunya kontrol preventif adalah lock insight 30 detik
@@ -220,7 +220,10 @@ export async function handleMediaMessage(c: Ctx, msg: Any) {
   const base64 = bytesToBase64(new Uint8Array(await fileRes.arrayBuffer()));
   const caption = String(msg.caption || '').trim();
   const p = await parseMediaWithAI(c, photo ? 'image/jpeg' : (voice?.mime_type || 'audio/ogg'), base64, caption);
-  const w = matchWalletFromText(await getWallets(c.uid), caption + ' ' + p.keterangan);
+  const ws = await getWallets(c.uid);
+  if (explicitForeignWallet(ws, caption + ' ' + p.keterangan)) return send(c.chat, `❌ ${FOREIGN_WALLET_MSG}`, mainKb());
+  const w = matchWalletFromText(ws, caption + ' ' + p.keterangan);
+  if (!w) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
   const pend = { ...p, originalText: caption || '[Media AI]', wallet_id: w?.id ?? null, walletName: w?.name ?? '' };
   await setTemp(c.chat, 'pending', pend);
   await confirmPreview(c.chat, pend);
@@ -302,7 +305,7 @@ export async function handleInsight(c: Ctx) {
   await setTemp(c.chat, 'lock', { at: Date.now() }, 30);
 
   const { trx, pd, period } = await loadCore(c.uid);
-  const monthTx = trx.filter((t) => inPeriod(String(t.tanggal), period, pd));
+  const monthTx = trx.filter((t) => isIdrTxBot(t) && inPeriod(String(t.tanggal), period, pd));
   if (monthTx.length === 0) return send(c.chat, '📭 Belum ada transaksi bulan ini untuk dianalisis.', mainKb());
 
   // S15: kuota insight dicek SETELAH terbukti ada data untuk dianalisis

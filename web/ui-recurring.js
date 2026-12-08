@@ -56,12 +56,13 @@
     }
   }
 
-  const FREQ_LABELS = {
-    weekly: 'Mingguan',
-    biweekly: '2 Minggu',
-    monthly: 'Bulanan',
-    yearly: 'Tahunan'
+  const FREQ_KEYS = {
+    weekly: 'rec.freq_weekly',
+    biweekly: 'rec.freq_biweekly',
+    monthly: 'rec.freq_monthly',
+    yearly: 'rec.freq_yearly'
   };
+  const freqLabel = (freq) => t(FREQ_KEYS[freq] || FREQ_KEYS.monthly);
 
 
   // Gelombang 4: interval fleksibel, tanggal berakhir, skip, dan
@@ -77,13 +78,13 @@
     return String(str || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
   }
   function intervalLabel(r) {
-    const freq = FREQ_LABELS[r.frequency] ? r.frequency : 'monthly';
+    const freq = FREQ_KEYS[r.frequency] ? r.frequency : 'monthly';
     const n = Math.max(1, Math.min(12, Math.trunc(Number(r.intervalCount) || 1)));
-    if (freq === 'biweekly') return FREQ_LABELS.biweekly;
-    if (n === 1) return FREQ_LABELS[freq];
+    if (freq === 'biweekly') return freqLabel('biweekly');
+    if (n === 1) return freqLabel(freq);
     if (freq === 'weekly') return fillTpl(t('rec.every_n_weeks'), { n });
     if (freq === 'monthly') return fillTpl(t('rec.every_n_months'), { n });
-    return FREQ_LABELS[freq];
+    return freqLabel(freq);
   }
   function nextOccurrenceOf(r, fromDate, ignoreSkip) {
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.nextRecurringOccurrence !== 'function') return null;
@@ -123,7 +124,7 @@
     }
     recoCandidates = FinanceAnalysis.detectRecurringCandidates(
       DB.transactions || [], DB.recurring || [],
-      { today: recToday(), dismissedKeys: readDismissedReco(), limit: 3 });
+      { today: recToday(), dismissedKeys: readDismissedReco(), limit: 3, wallets: DB.wallets || [] });
     if (!recoCandidates.length) {
       el.classList.add('hide'); renderHtml(el, ''); return;
     }
@@ -195,7 +196,7 @@
   function buildRecurringCardHtml(r) {
     const isActive = String(r.active) !== 'false' && r.active !== false;
     const isIncome = r.tipe === 'Pemasukan';
-    const freq = FREQ_LABELS[r.frequency] ? r.frequency : 'monthly';
+    const freq = FREQ_KEYS[r.frequency] ? r.frequency : 'monthly';
     const isSub = Boolean(r.isSubscription);
     const badgeClass = isActive
       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400'
@@ -250,17 +251,17 @@
           <p class="font-black text-sm mt-1 tabular-nums ${amountClass}">${isIncome ? '+' : '-'}${formatRupiah(r.nominal)}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="h-10 px-2.5 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
+          <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="min-h-11 px-2.5 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
             <i class="ph-bold ph-lightning" aria-hidden="true"></i> <span>Catat</span>
           </button>
           ${skipBtn}
-          <button type="button" ${mkActionAttrs('toggleRecurringItem', [r.id, !isActive])} aria-label="${isActive ? 'Jeda' : 'Aktifkan'} jadwal ${catHtml}" title="${isActive ? 'Jeda' : 'Aktifkan'}" class="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700">
+          <button type="button" ${mkActionAttrs('toggleRecurringItem', [r.id, !isActive])} aria-label="${isActive ? 'Jeda' : 'Aktifkan'} jadwal ${catHtml}" title="${isActive ? 'Jeda' : 'Aktifkan'}" class="w-11 h-11 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700">
             <i class="ph ph-${isActive ? 'pause' : 'play'}" aria-hidden="true"></i>
           </button>
-          <button type="button" ${mkActionAttrs('openRecurringForm', [r.id])} aria-label="Edit jadwal ${catHtml}" title="Edit" class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center hover:bg-blue-100">
+          <button type="button" ${mkActionAttrs('openRecurringForm', [r.id])} aria-label="Edit jadwal ${catHtml}" title="Edit" class="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center hover:bg-blue-100">
             <i class="ph ph-pencil" aria-hidden="true"></i>
           </button>
-          <button type="button" ${mkActionAttrs('deleteRecurringItem', [r.id])} aria-label="Hapus jadwal ${catHtml}" title="Hapus" class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100">
+          <button type="button" ${mkActionAttrs('deleteRecurringItem', [r.id])} aria-label="Hapus jadwal ${catHtml}" title="Hapus" class="w-11 h-11 rounded-xl bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center hover:bg-rose-100">
             <i class="ph ph-trash" aria-hidden="true"></i>
           </button>
         </div>
@@ -332,7 +333,7 @@
       { tipe: 'Pengeluaran', kategori: '', nominal: '', dayOfMonth: 1, frequency: 'monthly', intervalCount: 1, isSubscription: false, anchorDate: '', endsOn: '', skippedDates: [], keterangan: '', active: true },
       (prefill && typeof prefill === 'object') ? prefill : {});
     const curKey = String(cur.kategori || '').trim().toLocaleLowerCase();
-    const curFreq = FREQ_LABELS[cur.frequency] ? cur.frequency : 'monthly';
+    const curFreq = FREQ_KEYS[cur.frequency] ? cur.frequency : 'monthly';
     const getCatList = (tipe) => {
       const raw = tipe === 'Pemasukan' ? (DB.categories.pemasukan || []) : (DB.categories.pengeluaran || []);
       const list = raw.length ? raw.slice() : ['Lainnya'];
@@ -370,10 +371,10 @@
             <div>
               <label for="rec-freq" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Frekuensi</label>
               <select id="rec-freq" class="swal2-input" style="margin-top:0.35rem">
-                <option value="monthly" ${curFreq === 'monthly' ? 'selected' : ''}>Bulanan</option>
-                <option value="weekly" ${curFreq === 'weekly' ? 'selected' : ''}>Mingguan</option>
-                ${curFreq === 'biweekly' ? '<option value="biweekly" selected>Setiap 2 Minggu</option>' : ''}
-                <option value="yearly" ${curFreq === 'yearly' ? 'selected' : ''}>Tahunan</option>
+                <option value="monthly" ${curFreq === 'monthly' ? 'selected' : ''}>${escapeHtmlJS(freqLabel('monthly'))}</option>
+                <option value="weekly" ${curFreq === 'weekly' ? 'selected' : ''}>${escapeHtmlJS(freqLabel('weekly'))}</option>
+                ${curFreq === 'biweekly' ? `<option value="biweekly" selected>${escapeHtmlJS(t('rec.freq_biweekly_every'))}</option>` : ''}
+                <option value="yearly" ${curFreq === 'yearly' ? 'selected' : ''}>${escapeHtmlJS(freqLabel('yearly'))}</option>
               </select>
             </div>
             <div>

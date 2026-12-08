@@ -501,8 +501,51 @@
     }
     return data;
   }
-  async function beginWebAuthnServerChallenge(purpose) {
-    return callWebAuthnFunction('begin', { purpose });
+  async function beginWebAuthnServerChallenge(purpose, extra) {
+    return callWebAuthnFunction('begin', Object.assign({ purpose }, extra || {}));
+  }
+  // Audit F: enrollment passkey admin wajib bukti segar (server
+  // memeriksa di begin + finish). Admin ber-password memasukkan
+  // passwordnya; admin Google-only memakai token sesi Google yang
+  // masih segar (amr+iat <=10 menit), selain itu diminta login ulang.
+  async function collectAdminEnrollmentProof() {
+    if (root.sessionRole !== 'admin') return {};
+    const sb = (root.__mkSb && root.__mkSb.sb) || null;
+    let providers = [];
+    try {
+      const { data } = await sb.auth.getUser();
+      const meta = (data && data.user && data.user.app_metadata) || {};
+      providers = Array.isArray(meta.providers) ? meta.providers : (meta.provider ? [meta.provider] : []);
+    } catch (_) { /* server tetap penentu akhir */ }
+    if (providers.length === 1 && providers[0] === 'google') {
+      let token = '';
+      try {
+        const { data } = await sb.auth.getSession();
+        token = (data && data.session && data.session.access_token) || '';
+      } catch (_) { /* di bawah ditolak jelas */ }
+      const freshCheck = root.__mkFeat && root.__mkFeat.isFreshGoogleSessionToken;
+      if (!token || (typeof freshCheck === 'function' && !freshCheck(token))) {
+        throw new Error(msg(
+          'Pendaftaran passkey admin wajib login ulang Google yang segar. Keluar, masuk lagi dengan Google, lalu daftarkan passkey dalam 10 menit.',
+          'Admin passkey enrollment needs a fresh Google sign-in. Sign out, sign in with Google again, then enroll within 10 minutes.'));
+      }
+      return { proofMethod: 'oauth', oauth_token: token };
+    }
+    const res = await Swal.fire({
+      title: msg('Verifikasi Admin', 'Admin Verification'),
+      text: msg('Masukkan password akun Anda untuk mendaftarkan passkey admin.',
+        'Enter your account password to enroll an admin passkey.'),
+      input: 'password',
+      inputAttributes: { autocomplete: 'current-password' },
+      showCancelButton: true,
+      confirmButtonText: msg('Lanjut', 'Continue'),
+      cancelButtonText: msg('Batal', 'Cancel'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!res.isConfirmed || !res.value) {
+      throw new Error(msg('Pendaftaran passkey dibatalkan.', 'Passkey enrollment cancelled.'));
+    }
+    return { proofMethod: 'password', password: String(res.value) };
   }
   async function finishWebAuthnServerEnrollment(payload) {
     return callWebAuthnFunction('finish-enrollment', payload);
@@ -565,7 +608,8 @@
     // Function; rpId server dipakai bila ada (server-lah yang
     // memverifikasi rpIdHash, jadi nilainya harus sama).
     if (WEBAUTHN_SERVER_ENABLED) {
-      const begun = await beginWebAuthnServerChallenge('enrollment');
+      const proof = await collectAdminEnrollmentProof();
+      const begun = await beginWebAuthnServerChallenge('enrollment', proof);
       if (!begun || !begun.challenge) throw new Error('Challenge server tidak tersedia.');
       const userBytes = new TextEncoder().encode(String(root.sessionUser || 'mykeuguech-user').slice(0, 48));
       const serverRpId = (begun.rpId && String(begun.rpId)) || rpId;
@@ -581,12 +625,12 @@
         }
       });
       if (!cred || !cred.rawId) return '';
-      const done = await finishWebAuthnServerEnrollment({
+      const done = await finishWebAuthnServerEnrollment(Object.assign({}, proof, {
         credentialId: responseToBase64Url(cred.rawId),
         attestationObject: responseToBase64Url(cred.response && cred.response.attestationObject),
         clientDataJSON: responseToBase64Url(cred.response && cred.response.clientDataJSON),
         transports: (cred.response && cred.response.getTransports && cred.response.getTransports()) || ['internal']
-      });
+      }));
       if (!done || !done.verified) throw new Error('Verifikasi server gagal.');
       return bytesToBase64Url(new Uint8Array(cred.rawId));
     }

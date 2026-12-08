@@ -107,6 +107,32 @@ async function invalidateBotTokenCache(supabaseUrl: string, uid: string): Promis
 // mencatat manual" (pesan respons menyatakan itu). Untuk delete_user,
 // audit dipanggil SEBELUM penghapusan, jadi 500 berarti akun belum
 // dihapus. Mengembalikan pesan error (string) atau null bila sukses.
+// Audit I: hapus berkas foto struk target sebelum akun dihapus
+// (pola delete-account) — baris transaction_attachments ikut cascade,
+// tetapi objek storage tidak; tanpa ini berkas yatim tertinggal.
+// Best-effort + log, sama seperti delete-account.
+async function removeReceiptFiles(
+  client: ReturnType<typeof createClient>, userId: string,
+): Promise<void> {
+  try {
+    const { data: rows, error } = await client
+      .from('transaction_attachments')
+      .select('storage_path')
+      .eq('user_id', userId)
+      .limit(1000);
+    if (error || !rows || rows.length === 0) return;
+    const paths = rows.map((r: { storage_path?: string }) => r.storage_path).filter(Boolean) as string[];
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error: removeError } = await client.storage
+        .from('receipt-attachments')
+        .remove(paths.slice(i, i + 100));
+      if (removeError) console.error('receipt cleanup failed', removeError.message);
+    }
+  } catch (e) {
+    console.error('receipt cleanup failed', e);
+  }
+}
+
 async function logAdminAction(
   adminClient: ReturnType<typeof createClient>,
   action: string,
@@ -407,6 +433,7 @@ Deno.serve(async (req) => {
     return jsonResponse(req, { error: 'Pencatatan audit gagal. Akun belum dihapus.' }, 500);
   }
 
+  await removeReceiptFiles(adminClient, userId);
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
   if (deleteError) return jsonResponse(req, { error: deleteError.message || 'Gagal menghapus pengguna.' }, 500);
   return jsonResponse(req, { success: true });

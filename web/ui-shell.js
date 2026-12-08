@@ -104,23 +104,10 @@
     if (typeof root.syncNativeSystemBars === 'function') root.syncNativeSystemBars(isDark);
   }
 
-  // Sprint 1 UX (v3.20.34) — migrasi preferensi tema SEKALI (marker
-  // mk_theme_migrated_v1): forest jadi default baru (''), Indigo lama
-  // pindah ke class eksplisit 'theme-indigo'. Pengguna lama yang
-  // tersimpan theme == '' berarti Indigo (default lama) — migrasikan ke
-  // 'theme-indigo' supaya tampilannya TIDAK berubah. Pengguna tanpa
-  // kunci tersimpan (baru) mendapat forest. Marker mencegah migrasi
-  // ulang: pengguna forest yang memilih '' (forest) tidak boleh
-  // diubah jadi Indigo saat reload berikutnya.
-  const THEME_MIGRATION_KEY = 'mk_theme_migrated_v1';
-  function migrateLegacyThemePreference() {
-    try {
-      if (localStorage.getItem(THEME_MIGRATION_KEY) === '1') return;
-      localStorage.setItem(THEME_MIGRATION_KEY, '1');
-      if (localStorage.getItem('theme') === '') localStorage.setItem('theme', 'theme-indigo');
-    } catch (_) { /* abaikan */ }
-  }
-
+  // Audit I: migrasi legacy Indigo dihapus — tema '' adalah Forest,
+  // dan preferensi 'theme-indigo' lama dikoersi ke Forest oleh
+  // setTheme (daftar DEFAULT_THEMES di bawah). Tidak ada fallback
+  // Indigo lagi.
   // Indigo + Mission Control SENGAJA dihapus Liandi dari pemilih tema
   // (keputusan produk; dikonfirmasi ulang 7 Des 2026 setelah audit
   // keliru menghidupkannya lagi di v3.20.60). CSS lamanya boleh
@@ -748,8 +735,7 @@
     if (localStorage.getItem('mode') === 'dark') {
       document.documentElement.classList.add('dark');
     }
-    migrateLegacyThemePreference();
-    setTheme(localStorage.getItem('theme') || '');
+        setTheme(localStorage.getItem('theme') || '');
     showPixelBootScreen();
 
     const uEl = document.getElementById('ui-username');
@@ -764,7 +750,6 @@
   Object.assign(root, {
     setTheme,
     toggleCatalogTheme,
-    migrateLegacyThemePreference,
     toggleDarkMode,
     toggleSidebar,
     switchView,

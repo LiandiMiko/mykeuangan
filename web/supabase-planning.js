@@ -433,7 +433,8 @@
       const outcome = {
         transaction: data.transaction ? trxFromRow(data.transaction) : null,
         created: data.created,
-        recurringPostStatus: data.status
+        recurringPostStatus: data.status,
+        recurringPostMessage: data.message || ''
       };
       try { Object.assign(outcome, await fetchRecurringOnly()); }
       catch (_) { outcome.recurringRefreshPending = true; }
