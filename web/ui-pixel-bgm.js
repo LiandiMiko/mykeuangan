@@ -2,9 +2,13 @@
 /* ============================================================
    BACKSOUND TEMA PIXEL — v3.20.61 (permintaan Liandi 7 Des 2026)
 
-   Musik chiptune orisinal buatan Paijo (mix tiga preview: Warung
-   Santai + Kota Kecil Ceria + Arcade Nabung, diaransemen ulang jadi
-   satu loop 46,5 detik; aman lisensi, bukan karya pihak ketiga).
+   Musik chiptune orisinal buatan Paijo. Sejak v3.21.1 (8 Des 2026,
+   koreksi Liandi): tiga lagu asli diputar BERURUTAN satu per satu
+   utuh — Kota Kecil Ceria → Warung Santai → Arcade Nabung, jeda
+   0,6 detik antarlagu, total loop 47,8 detik. Mix lama yang
+   mengaransemen ulang tiga melodi jadi satu ditolak Liandi karena
+   terasa menumpuk dan temponya ngawur. Aman lisensi, bukan karya
+   pihak ketiga.
    Berkas: web/pixel/pixel-backsound.mp3 → build menyalinnya ke
    dist/vendor/pixel/ dan service worker mem-precache-nya, jadi
    jalan offline di PWA + Capacitor tanpa CDN.
@@ -425,21 +429,27 @@
   function syncSettingsUi() {
     var doc = root.document;
     if (!doc || typeof doc.getElementById !== 'function') return;
-    var btn = doc.getElementById('pixelBgmMuteBtn');
-    if (btn) {
+    // Dua set kontrol: Pengaturan + banner demo (v3.21.1, supaya
+    // pengguna demo bisa mengatur bunyi tanpa membuka gerbang akun).
+    [['pixelBgmMuteBtn', 'pixelBgmMuteLabel', 'pixelBgmMuteIcon'],
+     ['demoPixelBgmMuteBtn', 'demoPixelBgmMuteLabel', 'demoPixelBgmMuteIcon']].forEach(function (ids) {
+      var btn = doc.getElementById(ids[0]);
+      if (!btn) return;
       btn.setAttribute('aria-pressed', String(muted));
-      var label = doc.getElementById('pixelBgmMuteLabel');
+      var label = doc.getElementById(ids[1]);
       if (label) {
         var key = muted ? 'settings.pixel_bgm_off' : 'settings.pixel_bgm_on';
         label.textContent = typeof root.t === 'function' ? root.t(key) : (muted ? 'Bisu' : 'Bunyi');
       }
-      var icon = doc.getElementById('pixelBgmMuteIcon');
+      var icon = doc.getElementById(ids[2]);
       if (icon) icon.className = 'ph ' + (muted ? 'ph-speaker-slash' : 'ph-speaker-high') + ' text-lg';
-    }
-    var slider = doc.getElementById('pixelBgmVolume');
-    if (slider && doc.activeElement !== slider && Number(slider.value) !== volume) {
-      slider.value = String(volume);
-    }
+    });
+    ['pixelBgmVolume', 'demoPixelBgmVolume'].forEach(function (id) {
+      var slider = doc.getElementById(id);
+      if (slider && doc.activeElement !== slider && Number(slider.value) !== volume) {
+        slider.value = String(volume);
+      }
+    });
     var sfxBtn = doc.getElementById('pixelSfxToggleBtn');
     if (sfxBtn) {
       sfxBtn.setAttribute('aria-pressed', String(sfxEnabled));
@@ -500,6 +510,7 @@
     setMuted: setMuted,
     setVolume: setVolume,
     setSfxEnabled: setSfxEnabled,
+    syncSettingsUi: syncSettingsUi,
     playSfx: playSfx,
     feedback: feedback,
     getState: function () {

@@ -101,3 +101,31 @@ test('pixel-bgm: aset terdaftar di build/precache, kontrol Pengaturan + i18n + C
   assert.match(fs.readFileSync('web/ui-shell.js', 'utf8'), /mkPixelBgm\.sync\(theme\)/,
     'ganti tema harus menyinkronkan backsound');
 });
+
+test('pixel-bgm v3.21.1: tiga lagu BERURUTAN, bukan mix menumpuk', () => {
+  // Koreksi Liandi 8 Des 2026: mix lama mengaransemen tiga melodi
+  // jadi satu (terasa menumpuk, tempo ngawur). Aset baru = tiga lagu
+  // asli utuh bergantian, jeda 0,6 dtk, loop 47,8 dtk.
+  const bgm = fs.readFileSync('web/ui-pixel-bgm.js', 'utf8');
+  assert.match(bgm, /BERURUTAN satu per satu/);
+  assert.match(bgm, /Kota Kecil Ceria → Warung Santai → Arcade Nabung/);
+  assert.match(bgm, /47,8 detik/);
+  assert.doesNotMatch(bgm, /46,5 detik/, 'komentar mix lama harus hilang');
+  const asset = fs.statSync('web/pixel/pixel-backsound.mp3');
+  assert.equal(asset.size, 574320, 'aset berurutan 47,78 dtk 96 kbps mono');
+});
+
+test('pixel-bgm v3.21.1: kontrol backsound terjangkau di demo tanpa membuka gerbang akun', () => {
+  const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
+  assert.match(shell, /id="demoPixelBgmMuteBtn"[^>]*data-action="togglePixelBgmMute"/,
+    'tombol Bunyi/Bisu di banner demo');
+  assert.match(shell, /id="demoPixelBgmVolume"[^>]*data-action="setPixelBgmVolume"/,
+    'slider volume di banner demo');
+  assert.match(shell, /mkPixelBgm\.syncSettingsUi\(\)/, 'banner menyinkronkan label/volume tersimpan');
+  // Gerbang demo TIDAK dilonggarkan: Pengaturan/akun tetap terkunci.
+  const allowed = shell.match(/DEMO_ALLOWED_VIEWS = new Set\(\[([^\]]+)\]\)/);
+  assert.ok(allowed && !allowed[1].includes("'settings'"), 'view settings tetap digerbang di demo');
+  const bgm = fs.readFileSync('web/ui-pixel-bgm.js', 'utf8');
+  assert.match(bgm, /demoPixelBgmMuteBtn/, 'syncSettingsUi menangani kontrol demo');
+  assert.match(bgm, /demoPixelBgmVolume/, 'syncSettingsUi menangani slider demo');
+});
