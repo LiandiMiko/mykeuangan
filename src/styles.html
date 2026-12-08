@@ -5997,159 +5997,143 @@
      sprite orb/tangan + SFX bundel + bgm adalah aset rasa FFVII
      (merek Square Enix) — semuanya TIDAK dipakai. Library-nya
      React 19 sedangkan MyKeuGuech vanilla JS, jadi tema ini CSS
-     orisinal sendiri yang meniru BAHASA VISUAL menu RPG 1997:
-     window gradasi biru + bevel berlapis, kursor segitiga, bar
-     HP/MP, label Gil dekoratif. SFX sintesis orisinal di
-     web/ui-pixel-bgm.js. Bukan afiliasi Square Enix/materia-ui.
+     orisinal sendiri yang meniru BAHASA VISUAL menu RPG 1997.
+     Bukan afiliasi Square Enix/materia-ui.
+     ROMBAK TOTAL 8 Des 22:19 WIB (Liandi: versi pixelated
+     "jelek gitu" — font pixel di mana-mana, window ramai/berat,
+     teks susah dibaca): meniru materia-ui lebih dekat. Menu
+     FFVII asli itu BERSIH — kanvas hitam, window biru tua
+     gradasi halus, border ganda tipis terang, teks putih rapi
+     terbaca, judul cyan, spacing lega, aksen pixel hanya kecil
+     (kursor segitiga + label Gil). Font badan/angka Plus
+     Jakarta Sans yang sudah ada di repo; TIDAK ada scanline,
+     dithering, sudut siku paksa, atau bayangan teks keras.
      Audit skill: frontend-design (satu elemen berani = window
-     bevel, sisanya disiplin; angka keuangan tetap paling jelas),
+     biru di kanvas hitam, sisanya tenang; angka paling jelas),
      UI/UX Pro Max (kontras AA, target 44px, fokus terlihat),
-     motion-design (kursor bergeser transform saja, reduced-motion
-     diam), copywriting (label Gil hanya dekorasi, format Rp utuh).
-     Koreksi Liandi 8 Des 18:53 WIB "kurang pixelated khas ff":
-     font pixel OFL yang SUDAH di repo (Press Start 2P judul/label
-     pendek + VT323 besar badan/angka, web/pixel/pixel.css, lazy),
-     border window chunky bersudut siku stepped, dithering +
-     scanline halus, bayangan teks keras offset pixel, kursor
-     segitiga pixelated bergerigi, bar HP/MP bersegmen kotak.
-     Angka panjang memakai VT323 (terbaca), Press Start hanya
-     judul/label pendek supaya keterbacaan keuangan tetap nomor 1.
-     Palet: window #0000b0→#000040, bevel #d8e4ff/#4040a0, teks
-     #ffffff (di #0000b0 = 11,9:1), muted #b8c8ff (di #000080 =
-     8,6:1), aksen cyan #38c8e8, mako #5ce46c, emas #f8d838. */
+     motion-design (kursor transform saja, reduced-motion diam),
+     copywriting (Gil hanya dekorasi, format Rp utuh).
+     Palet: kanvas #000005, window #00009e→#00003a, border
+     #dfe6f2, teks #ffffff (di #00009e = 14,1:1), muted #c3cdea
+     (di #00009e = 8,9:1), cyan #35d3f4, mako #63e68a, emas
+     #ffd94d. SFX sintesis orisinal di web/ui-pixel-bgm.js. */
   .theme-materia {
-    --color-brand: #38c8e8;
-    --color-brand-hover: #5cd4f0;
-    --color-brand-accent: #5ce46c;
-    --color-brand-light: rgba(56, 200, 232, 0.16);
+    --color-brand: #35d3f4;
+    --color-brand-hover: #63ddf7;
+    --color-brand-accent: #63e68a;
+    --color-brand-light: rgba(53, 211, 244, 0.14);
     --color-brand-ink: #8fe3f7;
-    --color-brand-rgb: 56 200 232;
-    --mk-surface-canvas: #000028;
-    --mk-surface-card: #0000a0;
-    --mk-surface-elevated: #0000c0;
-    --mk-outline-subtle: rgba(216, 228, 255, 0.35);
-    --mk-card-shadow: inset 0 0 0 3px #4040a0, inset 0 0 0 6px #000040, 4px 4px 0 rgba(0, 0, 16, 0.6);
+    --color-brand-rgb: 53 211 244;
+    --mk-surface-canvas: #000005;
+    --mk-surface-card: #00006e;
+    --mk-surface-elevated: #00009e;
+    --mk-outline-subtle: rgba(223, 230, 242, 0.28);
+    --mk-card-shadow: inset 0 0 0 2px #101028, inset 0 0 0 3px rgba(255,255,255,0.28), 0 10px 24px rgba(0,0,0,0.55);
     --mk-text: #ffffff;
-    --mk-text-secondary: #d8e4ff;
-    --mk-text-muted: #b8c8ff;
-    --mk-border: rgba(216, 228, 255, 0.35);
-    --mk-success: #5ce46c;
-    --mk-success-soft: rgba(92, 228, 108, 0.16);
-    --mk-warning: #f8d838;
-    --mk-warning-soft: rgba(248, 216, 56, 0.16);
-    --mk-danger: #ff9a9a;
-    --mk-danger-soft: rgba(255, 106, 106, 0.18);
-    --mk-radius-sm: 0px; --mk-radius-md: 0px; --mk-radius-lg: 0px;
-    --mk-page-radius: 0px; --mk-panel-radius: 0px; --mk-control-radius: 0px;
+    --mk-text-secondary: #e6ebff;
+    --mk-text-muted: #c3cdea;
+    --mk-border: rgba(223, 230, 242, 0.28);
+    --mk-success: #63e68a;
+    --mk-success-soft: rgba(99, 230, 138, 0.14);
+    --mk-warning: #ffd94d;
+    --mk-warning-soft: rgba(255, 217, 77, 0.14);
+    --mk-danger: #ffa3a3;
+    --mk-danger-soft: rgba(255, 122, 122, 0.16);
+    --mk-radius-sm: 6px; --mk-radius-md: 8px; --mk-radius-lg: 10px;
+    --mk-page-radius: 10px; --mk-panel-radius: 10px; --mk-control-radius: 6px;
     --mk-page-edge: 2px;
-    /* Dithering checker 4px + gradasi window: tekstur PS1, alpha
-       sangat rendah supaya teks/angka tetap paling jelas. */
-    --mt-window: repeating-conic-gradient(rgba(255,255,255,0.045) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px,
-      linear-gradient(160deg, #0000c8 0%, #0000a0 45%, #000050 100%);
-    --mt-bevel: inset 0 0 0 3px #4040a0, inset 0 0 0 6px #000040;
+    /* Window FFVII: gradasi biru halus, terang di atas gelap di
+       bawah, tanpa tekstur — kebersihan adalah cirinya. */
+    --mt-window: linear-gradient(180deg, #00009e 0%, #00006e 52%, #00003a 100%);
+    --mt-frame: inset 0 0 0 2px #101028, inset 0 0 0 3px rgba(255,255,255,0.28);
   }
   .dark.theme-materia, .dark .theme-materia {
-    --mk-surface-canvas: #000018;
-    --mk-surface-card: #000080;
-    --mk-surface-elevated: #0000a0;
-    --mt-window: repeating-conic-gradient(rgba(255,255,255,0.045) 0% 25%, transparent 0% 50%) 0 0 / 4px 4px,
-      linear-gradient(160deg, #0000a8 0%, #000078 45%, #000038 100%);
+    --mk-surface-canvas: #000005;
+    --mk-surface-card: #00005e;
+    --mk-surface-elevated: #000088;
+    --mt-window: linear-gradient(180deg, #000088 0%, #00005e 52%, #00002e 100%);
   }
-  /* Swatch: kotak window biru bevel + orb mako. */
+  /* Swatch: mini window biru berbingkai terang + orb mako. */
   [data-theme-btn="theme-materia"] .theme-swatch {
-    border-radius: 0; border: 3px solid #d8e4ff;
-    background: radial-gradient(circle at 50% 50%, #5ce46c 0 22%, transparent 24%),
-      linear-gradient(160deg, #0000c8, #000050);
-    box-shadow: inset 0 0 0 3px #4040a0;
+    border-radius: 6px; border: 2px solid #dfe6f2;
+    background: radial-gradient(circle at 50% 50%, #63e68a 0 20%, transparent 23%),
+      linear-gradient(180deg, #00009e, #00003a);
+    box-shadow: inset 0 0 0 2px #101028;
   }
-  /* Kanvas + tipografi pixel: VT323 besar untuk badan/angka
-     (terbaca), Press Start 2P hanya judul/label pendek. Font OFL
-     sudah di repo + lazy (web/pixel/pixel.css) — bukan Reactor7. */
-  html.theme-materia body {
-    background: radial-gradient(120% 90% at 50% 0%, #000060 0%, #000028 55%, #000010 100%) fixed;
+  /* Kanvas hitam pekat seperti layar menu; tipografi rapi. */
+  html.theme-materia body.bg-slate-50 {
+    /* !important: body membawa class bg-slate-50 yang ikut kena
+       aturan panel-dalam di bawah bila tidak dikunci di sini. */
+    background: #000005 !important;
     color: #ffffff;
   }
+  /* Panel/tombol dalam: radius dibatasi 8px — window FFVII
+     membulat halus, bukan pil modern. */
+  html.theme-materia :is(.rounded-2xl,.rounded-3xl,.rounded-full) { border-radius: 8px !important; }
   .theme-materia #mainContent, .theme-materia #sidebar,
   .theme-materia #mobileBottomNav, .theme-materia .swal2-popup {
-    font-family: 'VT323', 'Inter', ui-sans-serif, system-ui, sans-serif;
-    text-shadow: 2px 2px 0 rgba(0,0,0,0.7);
+    font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
   }
-  .theme-materia .text-xs { font-size: 15px; line-height: 1.35; }
-  .theme-materia .text-sm { font-size: 17px; line-height: 1.4; }
   .theme-materia h1, .theme-materia h2, .theme-materia h3, .theme-materia .mk-heading {
-    font-family: 'Press Start 2P', 'VT323', ui-sans-serif, system-ui, sans-serif;
-    letter-spacing: 0; color: #ffffff; text-shadow: 3px 3px 0 rgba(0,0,0,0.75);
-    line-height: 1.5;
+    font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700; letter-spacing: 0.01em; color: #ffffff;
   }
-  .theme-materia h1 { font-size: clamp(13px, 3.6vw, 17px); }
-  .theme-materia h2 { font-size: clamp(12px, 3.4vw, 15px); }
-  .theme-materia h3, .theme-materia h3.text-sm, .theme-materia h3.text-xs { font-size: 11px; }
-  .theme-materia .nav-btn {
-    font-family: 'Press Start 2P', 'VT323', ui-sans-serif, system-ui, sans-serif;
-    font-size: 10px; line-height: 1.5;
-  }
-  /* Label bottom nav sempit: VT323 besar supaya tidak terpotong. */
-  .theme-materia #mobileBottomNav button {
-    font-family: 'VT323', ui-sans-serif, system-ui, sans-serif;
-    font-size: 16px; line-height: 1.2;
-  }
-  /* Semua sudut siku: pil/tombol/kartu dalam ikut kotak pixel. */
-  html.theme-materia :is(.rounded,.rounded-sm,.rounded-md,.rounded-lg,.rounded-xl,.rounded-2xl,.rounded-3xl,.rounded-full),
-  html.theme-materia #view-dashboard > div.brand-gradient * {
-    border-radius: 0 !important;
-  }
-  .theme-materia #sidebar .uppercase, .theme-materia #view-dashboard .uppercase { font-size: 10px; }
-  /* Angka keuangan: VT323 besar monospace, bukan Press Start. */
-  .theme-materia #dash-saldo-aktif { font-size: clamp(34px, 9vw, 44px); line-height: 1.1; }
-  /* Scanline CRT halus di seluruh viewport (seperti tema Pixel):
-     di bawah modal Swal, tidak menangkap sentuhan. */
-  html.theme-materia::after {
-    content: ""; position: fixed; inset: 0; z-index: 95;
-    pointer-events: none;
-    background-image: repeating-linear-gradient(0deg, rgba(0,0,16,0.14) 0 1px, transparent 1px 3px);
-  }
-  /* Window klasik: SEMUA kartu jadi panel bevel. */
+  /* Label kecil uppercase jadi cyan seperti judul menu FFVII. */
+  .theme-materia .uppercase { color: #35d3f4; letter-spacing: 0.08em; }
+  .theme-materia #dash-saldo-aktif { letter-spacing: -0.01em; }
+  /* Window klasik: kartu/sidebar/nav/modal = panel biru
+     berbingkai ganda tipis, sudut membulat halus. */
   html.theme-materia .mk-card-surface,
   html.theme-materia #sidebar,
   html.theme-materia #mobileBottomNav,
   html.theme-materia .swal2-popup {
     background: var(--mt-window) !important;
-    border: 3px solid #d8e4ff !important;
-    border-radius: 0 !important;
-    box-shadow: var(--mt-bevel), 4px 4px 0 rgba(0,0,16,0.6) !important;
+    border: 2px solid #dfe6f2 !important;
+    border-radius: 10px !important;
+    box-shadow: var(--mt-frame), 0 10px 24px rgba(0,0,0,0.55) !important;
     color: #ffffff;
   }
-  html.theme-materia #sidebar, html.theme-materia #mobileBottomNav { border-radius: 0 !important; }
+  html.theme-materia #sidebar { border-radius: 0 10px 10px 0 !important; }
+  /* Banner demo ikut jadi window supaya demo tidak belang. */
+  html.theme-materia #mkDemoBanner > div {
+    background: var(--mt-window) !important;
+    border: 2px solid #dfe6f2 !important; border-radius: 10px !important;
+    box-shadow: var(--mt-frame) !important;
+  }
+  html.theme-materia #mobileBottomNav { border-radius: 10px 10px 0 0 !important; }
   /* Hero dashboard = window status party; label Gil dekoratif
-     sesudah saldo aktif — angka & format Rp tidak berubah. */
+     sesudah saldo aktif — angka & format Rp tidak berubah.
+     Satu-satunya aksen pixel: label Gil kecil VT323 (OFL). */
   html.theme-materia #view-dashboard > div.brand-gradient {
     background: var(--mt-window) !important;
-    border: 3px solid #d8e4ff; border-radius: 0;
-    box-shadow: var(--mt-bevel), 4px 4px 0 rgba(0,0,16,0.6);
+    border: 2px solid #dfe6f2; border-radius: 10px;
+    box-shadow: var(--mt-frame), 0 10px 24px rgba(0,0,0,0.55);
   }
   .theme-materia #dash-saldo-aktif::after {
-    content: " Gil"; color: #f8d838; font-size: 0.55em;
-    font-family: 'Press Start 2P', 'VT323', sans-serif;
+    content: " Gil"; color: #ffd94d; font-size: 15px;
+    font-family: 'VT323', ui-monospace, monospace; letter-spacing: 0.04em;
   }
   /* Teks slate tailwind dipetakan ke putih/muted window. */
   html.theme-materia :is(.text-slate-900,.text-slate-800,.text-slate-700,.dark\:text-white) { color: #ffffff !important; }
-  html.theme-materia :is(.text-slate-600,.text-slate-500) { color: #b8c8ff !important; }
+  html.theme-materia :is(.text-slate-600,.text-slate-500) { color: #c3cdea !important; }
   html.theme-materia .text-slate-400 {
-    color: #b8c8ff !important; }
-  html.theme-materia :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-emerald-50,.bg-rose-50,.bg-amber-50,.bg-blue-50,.bg-indigo-50,.bg-pink-50) { background-color: rgba(0,0,64,0.55) !important; }
-  html.theme-materia :is(.bg-slate-50\/70,.bg-slate-200\/80,.bg-blue-100,.bg-rose-100,.bg-emerald-100,.bg-amber-100) { background-color: rgba(0,0,64,0.55) !important; }
-  html.theme-materia :is(.border-slate-100,.border-slate-200,.border-slate-300) { border-color: rgba(216,228,255,0.35) !important; }
-  /* Menu + kursor segitiga orisinal (CSS border, bukan sprite):
-     muncul di item aktif/hover/fokus sidebar & bottom nav. */
-  .theme-materia .nav-btn, .theme-materia #mobileBottomNav button { position: relative; color: #d8e4ff; }
+    color: #c3cdea !important; }
+  /* Panel dalam: biru sangat gelap transparan, bukan kotak terang
+     — hierarki window di dalam window tetap tenang. */
+  html.theme-materia :is(.bg-white,.bg-slate-50,.bg-slate-100,.bg-emerald-50,.bg-rose-50,.bg-amber-50,.bg-blue-50,.bg-indigo-50,.bg-pink-50) { background-color: rgba(0,0,32,0.42) !important; }
+  html.theme-materia :is(.bg-slate-50\/70,.bg-slate-200\/80,.bg-blue-100,.bg-rose-100,.bg-emerald-100,.bg-amber-100) { background-color: rgba(0,0,32,0.42) !important; }
+  html.theme-materia :is(.border-slate-100,.border-slate-200,.border-slate-300) { border-color: rgba(223,230,242,0.22) !important; }
+  /* Menu + kursor segitiga kecil orisinal (CSS clip-path, bukan
+     sprite tangan): muncul di item aktif/hover/fokus. */
+  .theme-materia .nav-btn, .theme-materia #mobileBottomNav button { position: relative; color: #e6ebff; }
   .theme-materia .nav-btn::before, .theme-materia #mobileBottomNav button::before {
-    /* Segitiga pixelated bergerigi (clip-path stepped, bukan sprite). */
-    content: ""; position: absolute; left: 1px; top: 50%;
-    width: 12px; height: 14px; background: #ffffff;
-    clip-path: polygon(0 0, 34% 0, 34% 14%, 67% 14%, 67% 29%, 100% 29%, 100% 71%, 67% 71%, 67% 86%, 34% 86%, 34% 100%, 0 100%);
-    transform: translate(-4px,-50%); opacity: 0;
+    content: ""; position: absolute; left: 2px; top: 50%;
+    width: 9px; height: 12px; background: #ffffff;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+    transform: translate(-3px,-50%); opacity: 0;
     transition: opacity 120ms ease, transform 120ms ease;
-    filter: drop-shadow(2px 2px 0 rgba(0,0,0,0.8));
+    filter: drop-shadow(1px 1px 0 rgba(0,0,0,0.6));
   }
   .theme-materia .nav-btn:hover::before, .theme-materia .nav-btn:focus-visible::before,
   .theme-materia .active-nav::before,
@@ -6158,39 +6142,37 @@
     opacity: 1; transform: translate(0,-50%);
   }
   .theme-materia .active-nav, .theme-materia #mobileBottomNav .mobile-nav-active {
-    color: #ffffff !important; background: rgba(56,200,232,0.18) !important;
+    color: #ffffff !important; background: rgba(53,211,244,0.16) !important;
   }
-  /* Bar HP/MP: track gelap berbingkai, isi gradasi mako→cyan. */
+  /* Bar HP/MP bersih: track gelap berbingkai tipis, isi gradasi
+     glossy mako (HP) / cyan (siklus) seperti gauge materia-ui. */
   .theme-materia [role="progressbar"] {
-    background: #000028 !important; border: 3px solid #d8e4ff;
-    border-radius: 0; box-shadow: inset 0 0 0 2px #4040a0; overflow: hidden;
+    background: #0a0a18 !important; border: 1px solid #cfd8ea;
+    border-radius: 3px; overflow: hidden;
   }
   .theme-materia [role="progressbar"] > span, .theme-materia .mk-fill-bar {
-    /* Segmen kotak 8px dipisah garis gelap 2px ala bar HP/MP. */
-    background: repeating-linear-gradient(90deg, #5ce46c 0 8px, #2ea84a 8px 10px) !important;
-    border-radius: 0 !important;
+    background: linear-gradient(180deg, #b8ffd0 0%, #35c759 55%, #1d8a43 100%) !important;
+    border-radius: 2px !important;
   }
-  .theme-materia .mk-cycle-track { background: #000028; border: 3px solid #d8e4ff; border-radius: 0; }
+  .theme-materia .mk-cycle-track { background: #0a0a18; border: 1px solid #cfd8ea; border-radius: 3px; }
   .theme-materia .mk-cycle-fill {
-    background: repeating-linear-gradient(90deg, #38c8e8 0 8px, #1898c8 8px 10px) !important;
-    border-radius: 0 !important;
+    background: linear-gradient(180deg, #a8ecff 0%, #35d3f4 55%, #1288b8 100%) !important;
+    border-radius: 2px !important;
   }
-  /* Tombol & input ala menu: bevel, sudut kecil, target 44px. */
+  /* Tombol & input ala menu: window kecil berbingkai, target 44px. */
   html.theme-materia button[class~="bg-brand"], html.theme-materia a[class~="bg-brand"],
   html.theme-materia button[class~="brand-gradient"] {
-    background: linear-gradient(180deg, #0030a0, #000060) !important;
-    color: #ffffff !important; border: 3px solid #d8e4ff; border-radius: 0;
-    box-shadow: inset 0 0 0 3px #4040a0, 3px 3px 0 rgba(0,0,16,0.6); min-height: 44px;
-    font-family: 'Press Start 2P', 'VT323', ui-sans-serif, system-ui, sans-serif;
-    font-size: 11px; line-height: 1.6;
+    background: linear-gradient(180deg, #0000b8, #00005e) !important;
+    color: #ffffff !important; border: 2px solid #dfe6f2; border-radius: 6px;
+    box-shadow: inset 0 0 0 2px #101028; min-height: 44px; font-weight: 700;
   }
   html.theme-materia :is(input, select, textarea) {
-    background: #000040 !important; color: #ffffff !important;
-    border: 3px solid #d8e4ff !important; border-radius: 0;
+    background: #00002e !important; color: #ffffff !important;
+    border: 1.5px solid rgba(223,230,242,0.55) !important; border-radius: 6px;
   }
-  html.theme-materia :is(input, textarea)::placeholder { color: #b8c8ff; }
+  html.theme-materia :is(input, textarea)::placeholder { color: #c3cdea; }
   .theme-materia :is(button, a[href], input, select, textarea, summary, [role="button"], [role="tab"]):focus-visible {
-    outline: 3px solid #f8d838; outline-offset: 2px; border-radius: 0;
+    outline: 2px solid #ffd94d; outline-offset: 2px;
   }
   .theme-materia .text-brand { color: #8fe3f7 !important; }
   html.theme-materia [class~="bg-brand"] { color: #000040; }

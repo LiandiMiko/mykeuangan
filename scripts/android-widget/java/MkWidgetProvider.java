@@ -135,7 +135,7 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
                 return new String[]{"#0C0A08", "#0C0A08", "#6D6C6B", "#0C0A08", "#047857", "#92400E", "#BE123C"};
             case "materia":
                 // Window biru: teks putih/muted terang, chip cyan berteks navy.
-                return new String[]{"#8FE3F7", "#FFFFFF", "#B8C8FF", "#000040", "#5CE46C", "#F8D838", "#FF9A9A"};
+                return new String[]{"#8FE3F7", "#FFFFFF", "#C3CDEA", "#000040", "#63E68A", "#FFD94D", "#FFA3A3"};
             case "forest":
             default:
                 return new String[]{"#176B4D", "#17241E", "#5F7166", "#ffffff", "#047857", "#92400E", "#BE123C"};

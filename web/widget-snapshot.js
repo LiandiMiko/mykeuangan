@@ -50,7 +50,7 @@
     blue: { label: 'Blue', bg: '#F2F8FE', accent: '#2563EB', ink: '#172F4B' },
     pixel: { label: 'Pixel', bg: '#E7EDCF', accent: '#306230', ink: '#0F380F' },
     ramp: { label: 'Ramp', bg: '#FFFFFF', accent: '#E4F222', ink: '#0C0A08' },
-    materia: { label: 'Materia', bg: '#0000B0', accent: '#38C8E8', ink: '#FFFFFF' }
+    materia: { label: 'Materia', bg: '#00006E', accent: '#35D3F4', ink: '#FFFFFF' }
   };
   function normalizeWidgetTheme(value) {
     var v = String(value || '').toLowerCase();

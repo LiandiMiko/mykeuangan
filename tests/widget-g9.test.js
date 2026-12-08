@@ -17,7 +17,7 @@ const PALETTE = {
   blue: { bg: '#F2F8FE', brand: '#1D4ED8', ink: '#172F4B', muted: '#465F7A', chip: '#2563EB', chipText: '#ffffff', aman: '#047857' },
   pixel: { bg: '#E7EDCF', brand: '#306230', ink: '#0F380F', muted: '#425629', chip: '#306230', chipText: '#ffffff', aman: '#306230' },
   ramp: { bg: '#FFFFFF', brand: '#0C0A08', ink: '#0C0A08', muted: '#6D6C6B', chip: '#E4F222', chipText: '#0C0A08', aman: '#047857' },
-  materia: { bg: '#0000A0', brand: '#8FE3F7', ink: '#FFFFFF', muted: '#B8C8FF', chip: '#38C8E8', chipText: '#000040', aman: '#5CE46C', hati: '#F8D838', defisit: '#FF9A9A' }
+  materia: { bg: '#00009E', brand: '#8FE3F7', ink: '#FFFFFF', muted: '#C3CDEA', chip: '#35D3F4', chipText: '#000040', aman: '#63E68A', hati: '#FFD94D', defisit: '#FFA3A3' } // rombak bersih 8 Des 22:19 WIB
 };
 
 function lum(hex) {
