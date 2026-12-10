@@ -364,11 +364,13 @@ test('cleanup: index.ts TIDAK lagi memakai Resend — peringatan via notifikasi 
   assert.match(indexTs, /return \{ ok: false, error: error\.message \};/);
   // Tidak ada console.log (hanya console.error untuk pesan singkat).
   assert.doesNotMatch(indexTs, /console\.log\(/);
-  // Flag peringatan HANYA diset bila notifikasi tertulis.
-  const notifIdx = indexTs.indexOf('warningNotification(user, lastChange, c.daysInactive, delDate)');
+  // Flag peringatan HANYA diset bila notifikasi PENGGUNA tertulis
+  // (audit 10 Des 2026 Kritis 1: jalur utama kini user_notifications,
+  // salinan admin sesudah flag).
+  const notifIdx = indexTs.indexOf('userWarningNotification(user, lastChange, c.daysInactive, delDate)');
   const flagIdx = indexTs.indexOf('deletion_warning_sent_at: now.toISOString()');
-  assert.ok(notifIdx > 0 && flagIdx > 0 && notifIdx < flagIdx, 'tulis notifikasi dulu, baru set flag');
-  assert.match(indexTs, /if \(!made\.ok\) \{[\s\S]*?continue; \/\/ jangan set flag/);
+  assert.ok(notifIdx > 0 && flagIdx > 0 && notifIdx < flagIdx, 'tulis notifikasi pengguna dulu, baru set flag');
+  assert.match(indexTs, /if \(!madeUser\.ok\) \{[\s\S]*?continue; \/\/ jangan set flag/);
   // Invariant fail-closed: penghapusan mensyaratkan peringatan dibuat.
   assert.match(indexTs, /tidak-aktif-7-hari-belum-diperingatkan/);
   assert.match(indexTs, /nextDayDate\(now\)/);

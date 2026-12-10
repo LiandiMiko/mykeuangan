@@ -1,16 +1,17 @@
 // supabase/functions/account-cleanup/logic.ts
 // ============================================================
 // Logika MURNI fitur admin: hapus otomatis akun dormant +
-// NOTIFIKASI IN-APP khusus admin (Gelombang admin, fitur
-// "last change" — worker Edge Function).
+// peringatan H-1 ke PENGGUNA sendiri + salinan notifikasi admin
+// (audit semua skill 10 Des 2026, Kritis 1).
 //
-// Peringatan H-1 dan konfirmasi hapus semula dikirim via email;
-// sejak 2026-11-28 jalur email DIBATALKAN Liandi dan
-// diganti notifikasi in-app yang hanya terlihat oleh admin
-// (ditulis edge function ke tabel admin_notifications,
-// dibaca panel admin lewat RPC get_admin_notifications).
-// File ini membangun isi notifikasi itu (title + body, Bahasa
-// Indonesia ramah awam); penulisan ke tabel tinggal di index.ts.
+// Peringatan semula hanya masuk admin_notifications (hanya
+// terlihat admin) — pengguna yang akan dihapus tidak pernah
+// diperingatkan. Sekarang peringatan utama ditulis ke
+// user_notifications milik pengguna (dibaca di aplikasi) dan
+// dikirim juga lewat bot Telegram bila terpasang; admin tetap
+// menerima salinannya di admin_notifications. Penulisan ke
+// tabel/pengiriman tinggal di index.ts; file ini membangun isi
+// pesannya (Bahasa Indonesia ramah awam).
 //
 // File ini SENGAJA tanpa import dan tanpa Deno/global lain: hanya
 // Date + Intl. Sintaks TypeScript-nya erasable saja (tanpa enum,
@@ -38,6 +39,16 @@
 //   diperingatkan. Konsekuensinya: bila insert notifikasi selalu
 //   gagal, flag tidak pernah diset, dan tidak ada akun yang
 //   dihapus — fail-closed, bukan hapus diam-diam.
+// - Aktivitas yang terhitung: login/sinkronisasi aplikasi
+//   (touch_own_activity) DAN setiap tulis transaksi/transfer —
+//   termasuk lewat bot Telegram dan eksekusi recurring server —
+//   lewat trigger database (migrasi 20261210010000). Keduanya
+//   juga mereset deletion_warning_sent_at.
+// - Flag peringatan BASI (deletion_warning_sent_at lebih tua dari
+//   perubahan terakhir pengguna) TIDAK berlaku: pengguna yang
+//   aktif lagi sesudah diperingatkan harus diperingatkan ulang
+//   dari awal pada masa dorman berikutnya, bukan langsung dihapus
+//   berdasarkan peringatan lama.
 // - "Hari" dihitung sebagai hari KALENDER di WIB (Asia/Jakarta),
 //   bukan 24 jam mentah: akun yang terakhir aktif kemarin pukul
 //   23:30 WIB sudah dihitung 1 hari tidak aktif keesokan paginya.
@@ -45,6 +56,9 @@
 // ============================================================
 
 export const APP_TIMEZONE = 'Asia/Jakarta';
+// Ambang dorman (hari kalender WIB). Keputusan Liandi soal ambang
+// ini masih menyusul (audit 10 Des 2026) — ubah HANYA di sini,
+// dan sesuaikan pengungkapan di web/privacy.html + web/terms.html.
 export const WARNING_DAY = 6;
 export const DELETE_DAY = 7;
 
@@ -85,6 +99,26 @@ export interface AdminNotification {
   body: string;
 }
 
+/** Isi satu baris user_notifications milik pengguna. */
+export interface UserNotification {
+  type: 'deletion_warning';
+  title: string;
+  body: string;
+}
+
+/**
+ * Peringatan dianggap SAH hanya bila dibuat sesudah perubahan
+ * terakhir pengguna. Flag yang lebih tua dari lastChange adalah
+ * sisa masa dorman sebelumnya (pengguna sempat aktif lagi) dan
+ * tidak boleh dipakai untuk menghapus tanpa peringatan baru.
+ */
+export function hasValidWarning(user: CleanupUser, lastChange: Date): boolean {
+  if (!user.deletion_warning_sent_at) return false;
+  const warnedAt = new Date(user.deletion_warning_sent_at);
+  if (Number.isNaN(warnedAt.getTime())) return false;
+  return warnedAt.getTime() >= lastChange.getTime();
+}
+
 /** Tanggal kalender 'YYYY-MM-DD' dari sebuah Date, di zona WIB. */
 export function wibDateString(d: Date): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIMEZONE }).format(d);
@@ -119,7 +153,7 @@ export function daysInactive(lastChange: Date, now: Date): number {
   return Math.floor((b - a) / 86_400_000);
 }
 
-/** Tanggal penghapusan = perubahan terakhir + 7 hari kalender. */
+/** Tanggal penghapusan = perubahan terakhir + DELETE_DAY hari kalender. */
 export function deletionDate(lastChange: Date): Date {
   return new Date(lastChange.getTime() + DELETE_DAY * 86_400_000);
 }
@@ -165,14 +199,15 @@ export function classifyUser(user: CleanupUser, now: Date): Classification {
     return { action: 'skip', daysInactive: -1, lastChange: null, reason: 'tanggal-perubahan-tidak-diketahui' };
   }
   const days = daysInactive(lastChange, now);
+  const warned = hasValidWarning(user, lastChange);
   if (days >= DELETE_DAY) {
-    if (!user.deletion_warning_sent_at) {
+    if (!warned) {
       return { action: 'warn', daysInactive: days, lastChange, reason: 'tidak-aktif-7-hari-belum-diperingatkan' };
     }
     return { action: 'delete', daysInactive: days, lastChange, reason: 'tidak-aktif-7-hari' };
   }
   if (days >= WARNING_DAY) {
-    if (user.deletion_warning_sent_at) {
+    if (warned) {
       return { action: 'skip', daysInactive: days, lastChange, reason: 'sudah-diperingatkan' };
     }
     return { action: 'warn', daysInactive: days, lastChange, reason: 'tidak-aktif-6-hari' };
@@ -228,6 +263,47 @@ export function warningNotification(
 }
 
 /**
+ * Peringatan H-1 untuk PENGGUNA sendiri (baris user_notifications,
+ * ditampilkan di aplikasi saat pengguna masuk). Nada ramah awam:
+ * sebut apa yang terjadi, kapan, dan cara mempertahankan akun —
+ * termasuk bahwa mencatat lewat bot Telegram dan transaksi rutin
+ * otomatis juga terhitung aktivitas.
+ */
+export function userWarningNotification(
+  user: CleanupUser,
+  lastChange: Date,
+  daysInactive: number,
+  delDate: Date,
+): UserNotification {
+  const lastActive = formatTanggalId(lastChange);
+  const delDateStr = formatTanggalId(delDate);
+  return {
+    type: 'deletion_warning',
+    title: 'Akunmu akan dihapus besok bila tidak ada aktivitas',
+    body: [
+      `Halo, akun MyKeuGuech kamu (${user.email}) sudah ${daysInactive} hari tidak ada aktivitas. Terakhir aktif pada ${lastActive}.`,
+      '',
+      `Supaya akun yang benar-benar ditinggalkan tidak menumpuk, akun yang tidak aktif selama ${DELETE_DAY} hari akan dihapus otomatis pada ${delDateStr}, beserta seluruh datanya (transaksi, dompet, dan pengaturan) secara permanen dan tidak bisa dikembalikan.`,
+      '',
+      'Mempertahankan akun ini gampang: cukup buka aplikasi MyKeuGuech dan masuk sebelum tanggal itu. Mencatat transaksi — termasuk lewat bot Telegram — atau transaksi rutin otomatis yang berjalan juga terhitung aktivitas dan membatalkan penghapusan ini.',
+      '',
+      'Kalau kamu memang sudah tidak memakai akun ini, abaikan saja pesan ini. Kamu juga bisa mengekspor datamu dulu lewat menu Laporan & Ekspor di aplikasi.',
+    ].join('\n'),
+  };
+}
+
+/** Teks peringatan yang sama untuk bot Telegram (teks polos). */
+export function telegramWarningText(
+  user: CleanupUser,
+  lastChange: Date,
+  daysInactive: number,
+  delDate: Date,
+): string {
+  const notif = userWarningNotification(user, lastChange, daysInactive, delDate);
+  return `⚠️ ${notif.title}\n\n${notif.body}`;
+}
+
+/**
  * Notifikasi konfirmasi sesudah akun dihapus (dibuat SETELAH
  * admin.deleteUser sukses; target_email dicatat SEBELUM
  * penghapusan karena setelah itu alamat sudah tidak ada di
@@ -240,7 +316,7 @@ export function deletionNotification(user: CleanupUser, lastChange: Date): Admin
     type: 'deletion_done',
     title: `Akun ${user.email} sudah dihapus`,
     body: [
-      `Akun ${user.email} sudah dihapus otomatis karena tidak ada perubahan selama 7 hari. Terakhir aktif pada ${lastActive}.`,
+      `Akun ${user.email} sudah dihapus otomatis karena tidak ada perubahan selama ${DELETE_DAY} hari. Terakhir aktif pada ${lastActive}.`,
       '',
       'Seluruh data akun (transaksi, dompet, dan pengaturan) ikut terhapus secara permanen dan tidak bisa dikembalikan.',
       '',
