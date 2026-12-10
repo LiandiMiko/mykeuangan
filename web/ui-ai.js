@@ -464,7 +464,18 @@
   function renderAiCashflowResult(parsed, payload, meta) {
     const box = document.getElementById('aiAnalysisResult');
     if (!box) return;
-    const score = parsed.healthScore;
+    // Audit 10 Des 2026 Kritis 3: skor dari rumus deterministik
+    // atas data periode, bukan angka karangan model AI.
+    const health = typeof FinanceAnalysis.computeHealthScore === 'function'
+      ? FinanceAnalysis.computeHealthScore(payload)
+      : { score: null, label: '', components: [], reason: '' };
+    const score = health.score;
+    const scoreLabel = health.label || 'Hasil Analisis';
+    const scoreBasis = score !== null
+      ? 'Skor dihitung aplikasi dari data periode ini (bukan tebakan AI): '
+        + health.components.map((c) => `${c.label} ${c.value}${c.unit} → ${c.score} (bobot ${c.weight})`).join(' · ')
+        + '.'
+      : (health.reason || 'Skor kesehatan belum bisa dihitung dari data periode ini.');
     const scoreColor = score === null ? 'bg-brand text-white' : score >= 75 ? 'bg-emerald-700 text-white' : score >= 50 ? 'bg-amber-700 text-white' : 'bg-rose-600 text-white';
     const activeModel = (meta && meta.model) || getGeminiModel();
     const hr = (payload && payload.healthRatios) || {};
@@ -472,7 +483,7 @@
 
     lastCashflowSummaryText = [
       `Analisis Keuangan MyKeuGuech (${payload.period}) · Model: ${activeModel}`,
-      score !== null ? `Skor Kesehatan: ${score}/100 (${parsed.statusLabel || 'Hasil'})` : '',
+      score !== null ? `Skor Kesehatan: ${score}/100 (${scoreLabel}) — ${scoreBasis}` : scoreBasis,
       parsed.ringkasan || '',
       parsed.sorotan?.length ? '\nSorotan:\n- ' + parsed.sorotan.join('\n- ') : '',
       parsed.bocorAnggaran?.length ? '\nPeringatan:\n- ' + parsed.bocorAnggaran.join('\n- ') : '',
@@ -497,7 +508,8 @@
                 <p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 tabular-nums">${escapeSafe(t('ai.score'))} · ${escapeSafe(payload.period)}</p>
                 <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-brand/10 text-brand dark:text-brand-ink">${escapeSafe(activeModel)}</span>
               </div>
-              <p class="text-base font-bold text-slate-800 dark:text-white">${escapeSafe(parsed.statusLabel || 'Hasil Analisis')} <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">(Savings: ${escapeSafe(payload.savingsRate)}%${runwayText ? ' · Dana Darurat: ' + escapeSafe(runwayText) : ''}${hr.debtToAssetPct !== undefined ? ' · Rasio Utang: ' + escapeSafe(hr.debtToAssetPct) + '%' : ''})</span></p>
+              <p class="text-base font-bold text-slate-800 dark:text-white">${escapeSafe(scoreLabel)} <span class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">(Savings: ${escapeSafe(payload.savingsRate)}%${runwayText ? ' · Dana Darurat: ' + escapeSafe(runwayText) : ''}${hr.debtToAssetPct !== undefined ? ' · Rasio Utang: ' + escapeSafe(hr.debtToAssetPct) + '%' : ''})</span></p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeSafe(scoreBasis)}</p>
             </div>
           </div>
           <div class="flex items-center gap-2 self-start sm:self-center shrink-0">

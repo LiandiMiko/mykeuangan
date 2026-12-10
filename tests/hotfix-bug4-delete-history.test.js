@@ -263,8 +263,12 @@ test('§4 tidak ada trigger DELETE lain yang INSERT ke tabel ber-user_id: hanya 
     .map((t) => t.name))].sort();
   assert.deepEqual(
     deleteTriggers,
-    ['trg_asset_value_history', 'trg_financial_goal_history'],
-    'trigger AFTER DELETE di repo harus tepat 2 (riwayat aset + goal)',
+    // Audit 10 Des 2026 Kritis 1: dua trigger sentuh-aktivitas ikut
+    // AFTER DELETE di transactions/transfers, tapi fungsinya hanya
+    // UPDATE profiles.last_activity_at (tanpa INSERT baris ber-FK
+    // user_id), jadi bukan jalur gagal cascade yang dijaga tes ini.
+    ['trg_asset_value_history', 'trg_financial_goal_history', 'trg_transactions_touch_activity', 'trg_transfers_touch_activity'],
+    'trigger AFTER DELETE di repo harus tepat 4 (2 riwayat aset + goal, 2 sentuh-aktivitas tanpa INSERT)',
   );
   // trg_prevent_admin_lockout (BEFORE DELETE di profiles) hanya
   // melempar bila menghapus admin aktif TERAKHIR — bukan pemblokir

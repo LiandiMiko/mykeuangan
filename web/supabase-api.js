@@ -441,6 +441,113 @@
       rec.lastRun = occurrenceDate;
       return cloneVal({ transaction: tx, created: true, recurringPostStatus: 'recorded', recurring: s.recurring, transactions: s.transactions });
     },
+    // Audit 10 Des 2026 Kritis 4 (E2E): reimburse/split-bill di demo
+    // memanggil api_addEntity — tanpa handler ini form inti demo
+    // gagal "Fitur demo terbatas". Cermin validasi api_addEntity asli.
+    api_addEntity: (group, name) => {
+      const s = ensureDemoState();
+      const grp = String(group || '').trim();
+      const clean = String(name || '').trim();
+      if (!['UtangApp', 'UtangPerson', 'Piutang'].includes(grp)) throw new Error('Grup entitas tidak valid.');
+      if (!clean || clean.length > 80) throw new Error('Nama entitas wajib diisi maksimal 80 karakter.');
+      s.entities[grp] = Array.isArray(s.entities[grp]) ? s.entities[grp] : [];
+      if (!s.entities[grp].some((e) => String(e).toLocaleLowerCase() === clean.toLocaleLowerCase())) {
+        s.entities[grp].push(clean);
+      }
+      return cloneVal({ entities: s.entities });
+    },
+    // Restore backup di demo: terapkan payload RPC ke state demo
+    // (memori sesi saja, tidak ke server). Dompet dipetakan by name
+    // seperti restore asli; transaksi tanpa dompet terpetakan
+    // ditolak di plan UI sebelum sampai sini.
+    api_restoreBackup: (payload) => {
+      const s = ensureDemoState();
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+        throw new Error('Payload restore tidak valid.');
+      }
+      if (payload.schemaVersion !== undefined && payload.schemaVersion !== 2) {
+        throw new Error('Versi skema restore tidak didukung.');
+      }
+      const walletIdByName = new Map(s.wallets.map((w) => [String(w.name).toLocaleLowerCase(), w.id]));
+      (Array.isArray(payload.wallets) ? payload.wallets : []).forEach((w) => {
+        const name = String((w && w.name) || '').trim();
+        if (!name || walletIdByName.has(name.toLocaleLowerCase())) return;
+        const id = 'demo-w-' + (++s.seq);
+        s.wallets.push({
+          id, name, kind: w.kind || 'cash', currency: w.currency || 'IDR',
+          openingBalance: Number(w.openingBalance) || 0,
+          creditLimit: w.creditLimit ?? null, billingDay: w.billingDay ?? null, dueDay: w.dueDay ?? null,
+          sort: s.wallets.length + 1, version: 1
+        });
+        walletIdByName.set(name.toLocaleLowerCase(), id);
+      });
+      (Array.isArray(payload.categories) ? payload.categories : []).forEach((c) => {
+        const tipe = c && c.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran';
+        const name = String((c && c.name) || '').trim();
+        if (name && !s.categories[tipe].includes(name)) s.categories[tipe].push(name);
+      });
+      (Array.isArray(payload.entities) ? payload.entities : []).forEach((e) => {
+        const grp = String((e && e.grp) || '');
+        const name = String((e && e.name) || '').trim();
+        if (!['UtangApp', 'UtangPerson', 'Piutang'].includes(grp) || !name) return;
+        s.entities[grp] = Array.isArray(s.entities[grp]) ? s.entities[grp] : [];
+        if (!s.entities[grp].some((x) => String(x).toLocaleLowerCase() === name.toLocaleLowerCase())) {
+          s.entities[grp].push(name);
+        }
+      });
+      (Array.isArray(payload.transactions) ? payload.transactions : []).forEach((t) => {
+        const walletId = walletIdByName.get(String((t && t.walletName) || '').toLocaleLowerCase())
+          || (s.wallets[0] && s.wallets[0].id) || '';
+        s.transactions.push({
+          id: 'demo-tx-' + (++s.seq),
+          tanggal: String((t && t.tanggal) || demoTodayIso()).slice(0, 10),
+          tipe: t && t.tipe === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran',
+          kategori: String((t && t.kategori) || 'Lainnya'),
+          nominal: Number(t && t.nominal) || 0,
+          keterangan: String((t && t.keterangan) || ''),
+          walletId,
+          currency: demoWalletCurrency(s, walletId),
+          version: 1
+        });
+      });
+      (Array.isArray(payload.transfers) ? payload.transfers : []).forEach((x) => {
+        s.transfers.push({
+          id: 'demo-tf-' + (++s.seq),
+          tanggal: String((x && x.tanggal) || demoTodayIso()).slice(0, 10),
+          kind: (x && x.kind) || 'transfer',
+          fromWallet: walletIdByName.get(String((x && x.fromWalletName) || '').toLocaleLowerCase()) || null,
+          toWallet: walletIdByName.get(String((x && x.toWalletName) || '').toLocaleLowerCase()) || null,
+          nominal: Number(x && x.nominal) || 0,
+          fee: Number(x && x.fee) || 0,
+          keterangan: String((x && x.keterangan) || '')
+        });
+      });
+      (Array.isArray(payload.budgets) ? payload.budgets : []).forEach((b) => {
+        s.budgets.push({
+          id: 'demo-b-' + (++s.seq), kategori: String((b && b.kategori) || 'Lainnya'),
+          bulan: String((b && b.bulan) || s.currentPeriod), jumlah: Number(b && b.jumlah) || 0,
+          rolloverEnabled: !!(b && b.rolloverEnabled), rolloverCap: (b && b.rolloverCap) ?? null, version: 1
+        });
+      });
+      (Array.isArray(payload.goals) ? payload.goals : []).forEach((g) => {
+        s.goals.push({
+          id: 'demo-g-' + (++s.seq), name: String((g && g.name) || 'Target'),
+          targetAmount: Number(g && g.targetAmount) || 0,
+          currentAmount: Number(g && g.currentAmount) || 0,
+          targetDate: String((g && g.targetDate) || '')
+        });
+      });
+      (Array.isArray(payload.recurring) ? payload.recurring : []).forEach((r) => {
+        s.recurring.push(Object.assign({ id: 'demo-r-' + (++s.seq) }, r));
+      });
+      (Array.isArray(payload.assets) ? payload.assets : []).forEach((a) => {
+        s.assets.push(Object.assign({ id: 'demo-a-' + (++s.seq) }, a));
+      });
+      if (payload.debtDueDates && typeof payload.debtDueDates === 'object') {
+        s.debtDueDates = Object.assign({}, s.debtDueDates, payload.debtDueDates);
+      }
+      return { restored: true };
+    },
     api_getWorkspaces: () => ({ workspaces: [], migrationNeeded: false })
   };
 

@@ -151,12 +151,15 @@ test('buildAiCashflowPayload computes net cashflow, savings rate, wallets, debts
 test('buildGeminiCashflowPrompt and parseGeminiCashflowResponse handle JSON fences and fallback text', () => {
   const promptId = buildGeminiCashflowPrompt({ period: '2026-03' }, 'id');
   const promptEn = buildGeminiCashflowPrompt({ period: '2026-03' }, 'en');
-  assert.match(promptId, /"healthScore"/);
+  // Audit 10 Des 2026 Kritis 3: skor tidak diminta dari model dan
+  // angka skor karangan model diabaikan parser.
+  assert.doesNotMatch(promptId, /"healthScore": bilangan/);
+  assert.match(promptId, /JANGAN mengeluarkan angka skor/);
   assert.match(promptEn, /Return ONLY a valid JSON object/);
 
   const fenced = parseGeminiCashflowResponse('```json\n{"healthScore": 140, "statusLabel": "Sehat", "ringkasan": "Surplus bagus", "sorotan": ["A"], "bocorAnggaran": [], "rekomendasi": ["B"]}\n```');
-  assert.equal(fenced.healthScore, 100);
-  assert.equal(fenced.statusLabel, 'Sehat');
+  assert.equal(fenced.healthScore, null);
+  assert.equal(fenced.statusLabel, '');
   assert.equal(fenced.ringkasan, 'Surplus bagus');
   assert.deepEqual(fenced.sorotan, ['A']);
   assert.deepEqual(fenced.rekomendasi, ['B']);

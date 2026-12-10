@@ -282,6 +282,30 @@
     // Setelah login/session restore berhasil: catat aktivitas
     // sendiri (best-effort, fire-and-forget — jangan tahan resolveReady).
     try { touchOwnActivity(); } catch (_) { /* abaikan */ }
+    // Audit 10 Des 2026 Kritis 1: tampilkan peringatan penghapusan
+    // akun yang belum dibaca. Pengguna yang masuk lagi sudah
+    // membatalkan penghapusan (touchOwnActivity mereset flag di
+    // server) — pesan ini memberi tahu bahwa akunnya sempat
+    // terancam dan sekarang aman. Best-effort: tabel belum ada di
+    // mode demo / migrasi belum terpasang -> diam saja.
+    (async () => {
+      try {
+        const { data, error } = await sb.from('user_notifications')
+          .select('id,title,body,created_at')
+          .eq('user_id', user.id)
+          .eq('type', 'deletion_warning')
+          .is('read_at', null)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (error || !data) return;
+        if (window.__mkAuthUserId !== user.id) return;
+        await showAuthNotice(data.title, data.body + '\n\nKabar baiknya: karena kamu sudah masuk lagi, penghapusan ini dibatalkan dan akunmu aman.');
+        await sb.from('user_notifications')
+          .update({ read_at: new Date().toISOString() })
+          .eq('id', data.id);
+      } catch (_) { /* abaikan — peringatan bukan jalur kritis login */ }
+    })();
     resolveReady();
     if (wasDataReady) location.reload();
   }

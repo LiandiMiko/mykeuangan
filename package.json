@@ -1,6 +1,6 @@
 {
   "name": "mykeuangan",
-  "version": "3.21.3",
+  "version": "3.21.4",
   "private": true,
   "description": "MyKeuGuech — Personal Finance SaaS, PWA & Android App powered by Vanilla JS, Supabase, and Capacitor 8",
   "appUpdate": {
@@ -26,7 +26,8 @@
     "cap:apk:release": "node scripts/build-android.mjs release-apk",
     "cap:aab": "node scripts/build-android.mjs release-aab",
     "cap:keystore": "node scripts/setup-android-keystore.mjs",
-    "cap:open": "npx cap open android"
+    "cap:open": "npx cap open android",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",
@@ -43,6 +44,7 @@
     "@capacitor/android": "8.6.3",
     "@capacitor/assets": "4.0.0",
     "@capacitor/cli": "8.6.3",
+    "@playwright/test": "1.65.2",
     "esbuild": "0.28.2"
   },
   "overrides": {

@@ -28,9 +28,12 @@
 //   3. Kandidat HANYA status='active' dan role != 'admin'
 //      (lihat logic.ts: admin dan suspended dikecualikan).
 //   4. Tidak aktif 6 hari & belum diperingatkan -> tulis
-//      notifikasi peringatan ke admin_notifications; HANYA bila
-//      insert sukses, set deletion_warning_sent_at = now()
-//      (gagal -> run besok mencoba lagi, jangan set flag).
+//      peringatan ke user_notifications MILIK PENGGUNA (jalur
+//      utama, audit 10 Des 2026 Kritis 1) + kirim lewat bot
+//      Telegram bila terpasang + salinan ke admin_notifications;
+//      HANYA bila insert notifikasi pengguna sukses, set
+//      deletion_warning_sent_at = now() (gagal -> run besok
+//      mencoba lagi, jangan set flag).
 //   5. Tidak aktif >= 7 hari DAN sudah pernah diperingatkan ->
 //      cabut webhook bot personal dulu (best-effort, pola
 //      delete-account), lalu admin.deleteUser (ON DELETE CASCADE
@@ -61,9 +64,11 @@ import {
   lastChangeAt,
   nextDayDate,
   selectCandidates,
+  telegramWarningText,
+  userWarningNotification,
   warningNotification,
 } from './logic.ts';
-import type { AdminNotification, CleanupUser } from './logic.ts';
+import type { AdminNotification, CleanupUser, UserNotification } from './logic.ts';
 
 // --- CORS fail-closed (pola delete-account/index.ts) ----------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing
@@ -203,6 +208,73 @@ async function insertAdminNotification(
   }
 }
 
+// --- Peringatan ke pengguna sendiri (audit 10 Des 2026, Kritis 1) --------
+// Jalur utama peringatan H-1: baris user_notifications milik
+// pengguna (RLS own-rows, dibaca di aplikasi). Flag peringatan
+// HANYA diset bila insert ini sukses — fail-closed dipertahankan,
+// sekarang terhadap peringatan yang benar-benar bisa dilihat
+// pengguna, bukan hanya admin.
+async function insertUserNotification(
+  client: ReturnType<typeof createClient>,
+  user: CleanupUser,
+  notif: UserNotification,
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const { error } = await client.from('user_notifications').insert({
+      user_id: user.id,
+      type: notif.type,
+      title: notif.title,
+      body: notif.body,
+    });
+    if (error) {
+      console.error('account-cleanup: gagal menulis notifikasi pengguna', user.id, error.message);
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  } catch (e) {
+    console.error('account-cleanup: gagal menulis notifikasi pengguna', user.id, e);
+    return { ok: false, error: String((e as Error).message || e) };
+  }
+}
+
+// Peringatan lewat bot Telegram bila pengguna memasangkan bot:
+// chat dari telegram_chats, token dari bot personal pengguna
+// (didekripsi, pola revokeBotWebhook) atau fallback token env
+// bersama bila belum memasang bot personal. Best-effort: gagal
+// kirim dicatat, tetapi tidak membatalkan peringatan in-app yang
+// sudah tertulis — pengguna tetap diperingatkan di aplikasi.
+async function sendTelegramWarning(user: CleanupUser, text: string): Promise<boolean> {
+  try {
+    const client = getAdminClient();
+    const { data: chatRow } = await client.from('telegram_chats')
+      .select('chat_id').eq('user_id', user.id).maybeSingle();
+    if (!chatRow) return false;
+    let token = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
+    const { data: botRow } = await client.from('telegram_bots')
+      .select('token_encrypted,token_iv').eq('user_id', user.id).maybeSingle();
+    if (botRow) {
+      // Bot personal ada: wajib tokennya sendiri, jangan diam-diam
+      // memakai bot bersama (pesan dari bot yang salah).
+      token = await decryptBotToken(botRow.token_iv, botRow.token_encrypted);
+    }
+    if (!token) return false;
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatRow.chat_id, text }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      console.error('account-cleanup: gagal kirim peringatan Telegram', user.id, res.status);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error('account-cleanup: gagal kirim peringatan Telegram', user.id, e);
+    return false;
+  }
+}
+
 // --- Klien Supabase (dibuat sekali, sesudah env dicek di handler) ---------
 let sb: ReturnType<typeof createClient>;
 
@@ -318,6 +390,7 @@ Deno.serve(async (req) => {
   const now = new Date();
   const errors: string[] = [];
   let warned = 0;
+  let telegramWarned = 0;
   let deleted = 0;
   let notificationsSent = 0;
   let skipped = 0;
@@ -332,8 +405,10 @@ Deno.serve(async (req) => {
     const { warn, delete: toDelete, skipped: skippedCount } = selectCandidates(users, now);
     skipped = skippedCount;
 
-    // 1) Peringatan H-1 — flag HANYA diset bila notifikasi
-    //    benar-benar tertulis ke admin_notifications.
+    // 1) Peringatan H-1 — jalur utama ke PENGGUNA sendiri
+    //    (user_notifications + bot Telegram bila terpasang),
+    //    salinan ke admin. Flag HANYA diset bila notifikasi
+    //    pengguna benar-benar tertulis (fail-closed).
     //    Peringatan terlambat (sudah >= 7 hari tapi belum pernah
     //    diperingatkan) memakai tanggal hapus = run besok, bukan
     //    tanggal yang sudah lewat.
@@ -344,12 +419,12 @@ Deno.serve(async (req) => {
       const delDate = c.reason === 'tidak-aktif-7-hari-belum-diperingatkan'
         ? nextDayDate(now)
         : deletionDate(lastChange);
-      const made = await insertAdminNotification(
+      const madeUser = await insertUserNotification(
         getAdminClient(), user,
-        warningNotification(user, lastChange, c.daysInactive, delDate),
+        userWarningNotification(user, lastChange, c.daysInactive, delDate),
       );
-      if (!made.ok) {
-        errors.push(`peringatan ${user.id}: ${made.error ?? 'gagal-tulis-notifikasi'}`);
+      if (!madeUser.ok) {
+        errors.push(`peringatan-pengguna ${user.id}: ${madeUser.error ?? 'gagal-tulis-notifikasi'}`);
         continue; // jangan set flag — run besok mencoba lagi
       }
       notificationsSent++;
@@ -361,6 +436,19 @@ Deno.serve(async (req) => {
         continue;
       }
       warned++;
+      // Salinan admin + Telegram: best-effort sesudah peringatan
+      // pengguna tercatat. Kegagalannya dicatat, tidak membatalkan
+      // peringatan yang sudah sampai ke pengguna.
+      const madeAdmin = await insertAdminNotification(
+        getAdminClient(), user,
+        warningNotification(user, lastChange, c.daysInactive, delDate),
+      );
+      if (madeAdmin.ok) notificationsSent++;
+      else errors.push(`salinan-admin ${user.id}: ${madeAdmin.error ?? 'gagal-tulis-notifikasi'}`);
+      if (await sendTelegramWarning(user, telegramWarningText(user, lastChange, c.daysInactive, delDate))) {
+        telegramWarned++;
+        notificationsSent++;
+      }
     }
 
     // 2) Hapus akun dormant >= 7 hari YANG SUDAH diperingatkan.
@@ -407,6 +495,7 @@ Deno.serve(async (req) => {
       job: 'account-cleanup',
       timezone: APP_TIMEZONE,
       warned,
+      telegram_warned: telegramWarned,
       deleted,
       skipped,
       notifications_sent: notificationsSent,
