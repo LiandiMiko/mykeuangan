@@ -244,12 +244,15 @@ test('privasi EN: ringkasan mencakup poin wajib yang sama', () => {
   }
 });
 
-test('instrumentasi langkah 8: agregat anonim opt-out + penanda cabut', () => {
+test('instrumentasi langkah 8: agregat anonim opt-out (sudah dibangun langkah 8)', () => {
   assert.match(privacy, /LANGKAH8-INSTRUMENTASI-MULAI/);
   assert.match(privacy, /LANGKAH8-INSTRUMENTASI-SELESAI/);
   assert.match(privacy, /hitungan agregat anonim/);
-  assert.match(privacy, /tidak memuat isi keuangan, nominal, keterangan transaksi, alamat email, atau identitas akun/);
-  assert.match(privacy, /mematikannya \(opt-out\) di Pengaturan/);
+  // Langkah 8 memperbarui redaksi persis bentuk akhir (8 langkah,
+  // hanya nama langkah terkirim, bawaan nyala, opt-out Pengaturan).
+  assert.match(privacy, /hanya nama langkahnya/);
+  assert.match(privacy, /tanpa nama, alamat email, identitas akun\/perangkat, alamat IP, isi keuangan, nominal, kategori, atau keterangan transaksi/);
+  assert.match(privacy, /mematikannya kapan saja \(opt-out\) di <strong>Pengaturan/);
   assert.match(privacy, /Anonymous aggregate counts/);
   assert.match(terms, /LANGKAH8-INSTRUMENTASI-MULAI/);
   assert.match(terms, /Hitungan Agregat Anonim/);

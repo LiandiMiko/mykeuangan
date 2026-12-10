@@ -532,7 +532,10 @@
   async function applyQuickTemplate(idx) {
     const tpl = cachedQuickTemplates[idx];
     if (!tpl || quickRecordBusy) return;
-    if (!(Number(tpl.nominal) > 0)) { openTemplateForm(tpl); return; }
+    if (!(Number(tpl.nominal) > 0)) {
+      try { if (root.mkActivation) root.mkActivation.countActivationStep('first_template_use'); } catch (_) { /* abaikan */ }
+      openTemplateForm(tpl); return;
+    }
     const { walletId, walletGone } = resolveTemplateWalletId(tpl);
     if (!walletId) {
       Swal.fire(swalOpt({ icon: 'warning', title: tplT('tpl.no_wallet', 'Belum ada dompet. Buat dompet dulu, lalu catat lagi.') }));
@@ -548,6 +551,7 @@
         keterangan: tpl.keterangan || tpl.label,
         walletId
       });
+      try { if (root.mkActivation) root.mkActivation.countActivationStep('first_template_use'); } catch (_) { /* abaikan */ }
       const txId = data && data.transaction && data.transaction.id;
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
       if (txId) {

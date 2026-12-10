@@ -721,6 +721,9 @@
       if (has('goalHistory')) root.DB.goalHistory = payload.goalHistory || [];
     }
     if (typeof updateDashboardTitle === 'function') updateDashboardTitle();
+    // Langkah 8: transisi dompet/transaksi/aktivasi pertama
+    // terdeteksi dari potret DB (semua jalur catat tercakup).
+    try { if (root.mkActivation) root.mkActivation.observeActivationData(root.DB); } catch (e) { /* abaikan */ }
     renderAll();
     if (typeof root.saveOfflineSnapshot === 'function' && root.isDataReady) root.saveOfflineSnapshot(root.DB);
   }

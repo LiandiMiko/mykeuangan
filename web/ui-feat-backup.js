@@ -497,7 +497,13 @@
       + (plan.newTransfers || []).length + (plan.newEntities || []).length
       + (plan.newQuickTemplates || []).length + (plan.newCategoryRules || []).length
       + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0)
-      + (plan.newReminderSettings ? 1 : 0);
+      + (plan.newReminderSettings ? 1 : 0)
+      // Langkah 8: usulan langganan yang ditolak + kurs manual
+      // juga data baru yang benar-benar digabung saat restore —
+      // dulu tidak terhitung, jadi restore yang hanya membawa
+      // keduanya keliru dijawab "semua sudah tersimpan".
+      + (plan.newSubscriptionDismissed || []).length
+      + Object.keys(plan.newCurrencyRates || {}).length;
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];

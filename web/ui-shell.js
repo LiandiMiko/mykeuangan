@@ -434,6 +434,7 @@
     try { if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
     try { if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet(); } catch (e) { console.error('renderSettingsPrimaryWallet err:', e); }
     try { if (typeof root.renderReminderSettings === 'function') root.renderReminderSettings(); } catch (e) { console.error('renderReminderSettings err:', e); }
+    try { if (typeof root.renderActivationSettings === 'function') root.renderActivationSettings(); } catch (e) { console.error('renderActivationSettings err:', e); }
   }
 
   let controlsInitialized = false;
@@ -463,6 +464,9 @@
       ? data.zakatSettings : (DB.zakatSettings || null);
     DB.reminderSettings = data.reminderSettings && typeof data.reminderSettings === 'object'
       ? data.reminderSettings : (DB.reminderSettings || null);
+    // Langkah 8: observasi aktivasi anonim (baseline diam untuk
+    // pengguna lama; demo dilewati di dalam modulnya).
+    try { if (root.mkActivation) root.mkActivation.observeActivationData(DB); } catch (e) { /* hitungan tidak boleh mengganggu muat */ }
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');
     if (uEl) { uEl.innerText = root.sessionUser; uEl.title = root.sessionUser; }

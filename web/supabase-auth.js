@@ -427,6 +427,8 @@
         authUi.focusAuthErrorField(el, 'mkEmail', false);
         return;
       }
+      // Langkah 8: pendaftaran selesai (anonim, hanya nama langkah).
+      try { if (window.mkActivation) window.mkActivation.countActivationStep('signup_done'); } catch (_) { /* abaikan */ }
       if (data.session) {
         el.remove();
         activeLoginEl = null;
@@ -500,6 +502,9 @@
         demoBtn.onclick = (ev) => {
           ev.preventDefault();
           if (isSubmitting || typeof window.startDemoMode !== 'function') return;
+          // Langkah 8: klik demo dihitung SEBELUM mode demo
+          // menyala; dari dalam demo tidak ada kiriman apa pun.
+          try { if (window.mkActivation) window.mkActivation.countActivationStep('demo_start'); } catch (_) { /* abaikan */ }
           window.startDemoMode();
         };
       }

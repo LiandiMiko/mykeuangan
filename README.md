@@ -178,7 +178,8 @@ mykeuangan/
 │       ├── 20261208050000_recurring_idr_wallet_guard.sql
 │       ├── 20261208060000_grant_hardening.sql
 │       ├── 20261210010000_user_notifications_activity.sql
-│       └── 20261210020000_reminder_deliveries.sql
+│       ├── 20261210020000_reminder_deliveries.sql
+│       └── 20261210030000_activation_counts.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -753,6 +754,14 @@ Membuat `public.user_notifications` (RLS own-rows, klien hanya `select, update`;
 ```
 
 Membuat `public.reminder_deliveries` (PK `user_id, kind, period_key`; RLS aktif tanpa policy klien, hanya `service_role`) sebagai penanda terkirim pengingat opt-in bot Telegram — edge function mengklaim baris sebelum mengirim, jadi job yang tumpang tindih tidak mengirim dobel. Pengaturan opt-in-nya sendiri di `settings` per pengguna (tanpa migrasi). Sesudah migrasi: deploy ulang Edge Function `telegram-bot`, lalu jalankan ulang `supabase/schedule.sql` (job `mk-reminders` tiap jam menggantikan `mk-daily-reminder`/`mk-weekly-report` lama yang mengirim tanpa opt-in). Tanpa migrasi ini pengingat fail-closed (tidak dikirim). Jalankan sesudah Step 62.
+
+#### Step 64 — Hitungan aktivasi anonim (langkah 8 Catat Cepat)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261210030000_activation_counts.sql
+```
+
+Membuat `public.activation_counts` (PK `day, step`; hanya tanggal WIB + nama langkah funnel + hitungan — tanpa user_id/email/IP/device/isi keuangan; RLS aktif tanpa policy klien + revoke eksplisit). Klien hanya bisa memanggil RPC `count_activation_step` sebagai `anon` dengan anon key publik (allowlist 8 langkah, plafon 10.000/langkah/hari, retensi ~400 hari); membaca agregat hanya admin lewat `get_activation_funnel` (`is_admin()`). Tanpa migrasi ini hitungan gagal diam-diam di klien dan panel funnel admin menampilkan pesan gagal — fitur lain tidak terpengaruh. Jalankan sesudah Step 63.
 
 ### Impor transaksi CSV
 

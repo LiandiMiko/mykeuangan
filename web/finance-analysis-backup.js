@@ -441,7 +441,16 @@
 
   function filterNewBackupAssets(rawAssets, existingAssets) {
     const VALID_TYPES = ['Crypto', 'Emas', 'USD', 'Saham', 'Cash', 'Other'];
-    const sigFn = (a) => `${String(a.type || 'Other').trim().toLowerCase()}|${String(a.name || '').trim().toLowerCase()}|${String(a.symbol || '').trim().toUpperCase()}`;
+    // Langkah 8 (tambal E2E backup-restore): tipe aset di data
+    // nyata/demo bisa huruf kecil ('emas' dari seed demo langkah
+    // 5). Dulu tipe backup 'emas' tidak cocok daftar kapital ->
+    // dinormalisasi 'Other', sementara signature aset existing
+    // memakai 'emas' mentah, jadi aset yang SAMA selalu dianggap
+    // baru dan restore file yang sama minta konfirmasi. Samakan
+    // normalisasi di kedua sisi: cocokkan tanpa peduli kapital.
+    const normalizeType = (raw) => VALID_TYPES.find(
+      (v) => v.toLowerCase() === String(raw || '').trim().toLowerCase()) || 'Other';
+    const sigFn = (a) => `${normalizeType(a.type).toLowerCase()}|${String(a.name || '').trim().toLowerCase()}|${String(a.symbol || '').trim().toUpperCase()}`;
     const seen = new Set((Array.isArray(existingAssets) ? existingAssets : []).map(sigFn));
     const added = [];
     let skipped = 0;
@@ -449,7 +458,7 @@
       if (!a || typeof a !== 'object') { skipped += 1; return; }
       const name = String(a.name || '').trim().slice(0, 80);
       if (!name) { skipped += 1; return; }
-      const type = VALID_TYPES.includes(String(a.type || '')) ? String(a.type) : 'Other';
+      const type = normalizeType(a.type);
       const item = {
         name, type,
         symbol: String(a.symbol || '').trim().toUpperCase().slice(0, 16),

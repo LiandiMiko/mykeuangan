@@ -130,7 +130,10 @@ const UI_FEATURES_MODULES = [
   'ui-feat-onboarding.js',
   'ui-feat-settings.js',
   // Langkah 6 Catat Cepat: panel pengingat opt-in bot Telegram.
-  'ui-reminders.js'
+  'ui-reminders.js',
+  // Langkah 8 Catat Cepat: instrumentasi aktivasi anonim +
+  // sakelar opt-out Pengaturan (panel dirender modul ini).
+  'ui-activation.js'
 ];
 
 const UI_PRO_MODULES = [
