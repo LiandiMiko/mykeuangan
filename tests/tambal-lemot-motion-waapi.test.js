@@ -59,6 +59,7 @@ test('waapi: enterView menganimasikan anak via el.animate, arah+stagger lama, ta
 
 test('waapi: staggerIn + fillBars terdaftar, maks 12/24, delay berurutan', () => {
   const { mkMotion } = loadMotion();
+  mkMotion.armUserMotion();
   const rows = Array.from({ length: 15 }, () => fakeEl());
   const container = { querySelectorAll: () => rows };
   assert.equal(mkMotion.staggerIn(container), true);
@@ -91,6 +92,7 @@ test('waapi: animasi baru membatalkan mk-motion lama saja, bukan animasi CSS', (
 
 test('waapi: reduced-motion mematikan masuk/stagger/fill/count, state akhir tetap terpasang', () => {
   const { mkMotion } = loadMotion({ matchMedia: () => ({ matches: true }) });
+  mkMotion.armUserMotion(); // gerbang terbuka, reduced-motion tetap menang
   const kid = fakeEl();
   assert.equal(mkMotion.enterView({ children: [kid] }, 1), false);
   const row = fakeEl();
@@ -146,5 +148,59 @@ test('waapi: tidak ada GSAP / overwrite auto tersisa di jalur motion', () => {
   assert.doesNotMatch(motion, /overwrite:\s*['"]auto['"]/);
   for (const f of ['web/ui-shell.js', 'web/ui-dashboard.js', 'web/ui-budget.js', 'web/ui-feat-account.js']) {
     assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /gsap\./i, `${f} tanpa panggilan GSAP`);
+  }
+});
+
+test('gerbang: stagger/fill diam di render latar, jalan sesudah arm aksi pengguna', () => {
+  const { mkMotion } = loadMotion();
+  const row = fakeEl();
+  const bar = fakeEl();
+  // Render latar (sync/perubahan data/timer): belum ada arm.
+  assert.equal(mkMotion.userMotionArmed(), false);
+  assert.equal(mkMotion.staggerIn({ querySelectorAll: () => [row] }), false, 'stagger latar diam');
+  assert.equal(mkMotion.fillBars({ querySelectorAll: () => [bar] }), false, 'fill latar diam');
+  assert.equal(row.calls.length + bar.calls.length, 0, 'nol el.animate di render latar');
+  // Aksi pengguna (switchView/FAB/ganti periode): arm membuka jendela.
+  mkMotion.armUserMotion();
+  assert.equal(mkMotion.userMotionArmed(), true);
+  assert.equal(mkMotion.staggerIn({ querySelectorAll: () => [row] }), true);
+  assert.equal(mkMotion.fillBars({ querySelectorAll: () => [bar] }), true);
+  assert.equal(row.calls.length, 1);
+  assert.equal(bar.calls.length, 1);
+  // Jendela habis -> kembali diam (arm(0) = tutup sekarang).
+  mkMotion.armUserMotion(0);
+  assert.equal(mkMotion.userMotionArmed(), false);
+  assert.equal(mkMotion.staggerIn({ querySelectorAll: () => [row] }), false);
+  assert.equal(row.calls.length, 1, 'tidak ada animasi baru sesudah jendela tutup');
+});
+
+test('gerbang: enterView/countMoney/pop tidak digerbangi (tab + umpan balik tetap hidup)', () => {
+  const queue = [];
+  const { mkMotion } = loadMotion({ requestAnimationFrame: (cb) => queue.push(cb) });
+  const kid = fakeEl();
+  assert.equal(mkMotion.enterView({ children: [kid] }, 1), true, 'pindah tab tetap beranimasi');
+  assert.equal(mkMotion.pop(fakeEl()), true);
+  assert.equal(mkMotion.countMoney(fakeEl(), 0, 10, String), true, 'count hanya saat nilai berubah, tetap jalan');
+});
+
+test('gerbang: titik arm hanya di aksi eksplisit, bukan renderAll/refresh latar', () => {
+  const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
+  const switchIdx = shell.indexOf('function switchView(id)');
+  const renderAllIdx = shell.indexOf('function renderAll()');
+  const armIdx = shell.indexOf('armUserMotion()');
+  assert.ok(armIdx > switchIdx && armIdx < renderAllIdx, 'arm di dalam switchView');
+  assert.equal((shell.match(/armUserMotion\(\)/g) || []).length, 1, 'ui-shell arm tepat sekali (switchView)');
+  assert.match(shell, /mkMotion\.fillBars\(target\)/, 'bar view tujuan terisi saat pindah tab');
+  for (const [file, why] of [
+    ['web/ui-feat-account.js', 'buka Catat Kilat'],
+    ['web/ui-state.js', 'ganti periode'],
+    ['web/ui-budget.js', 'expand budget'],
+    ['web/ui-dashboard.js', 'tampil-semua histori']
+  ]) {
+    assert.match(fs.readFileSync(file, 'utf8'), /armUserMotion\(\)/, `${file} arm saat ${why}`);
+  }
+  // Jalur latar tidak boleh meng-arm: refresh/sync/timer.
+  for (const file of ['web/ui-feat-offline.js', 'web/ui-feat-hooks.js', 'web/ui-pro-hooks.js', 'web/widget-snapshot.js']) {
+    assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /armUserMotion/, `${file} (latar) tanpa arm`);
   }
 });

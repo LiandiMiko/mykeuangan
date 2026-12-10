@@ -1685,6 +1685,7 @@
         // Catat Kilat masuk berurutan (WAAPI, hormat reduced-motion).
         const fabIcon = document.querySelector('#mobileFabBtn i');
         if (root.mkMotion) {
+          root.mkMotion.armUserMotion();
           root.mkMotion.fabSpin(fabIcon, true);
           root.mkMotion.staggerIn(popup, '#fab-out, #fab-in, #fab-ocr, #fab-tf');
         }

@@ -347,9 +347,16 @@
     // root.__mkUserNavigated diset listener klik/keydown pertama.
     if (target && root.mkMotion) {
       try {
+        // Pindah tab = aksi pengguna: arm gerbang stagger/fill supaya
+        // render yang menyusul (termasuk renderAll pertama sesudah
+        // boot) boleh beranimasi; renderAll latar tidak meng-arm.
+        root.mkMotion.armUserMotion();
         const dir = root.__mkMotionPure
           ? root.__mkMotionPure.viewDirection(lastViewId, id, VIEW_ORDER) : 0;
         root.mkMotion.enterView(target, dir);
+        // Bar di view tujuan terisi saat tiba (render sebelumnya bisa
+        // sudah lama saat panel tersembunyi) — WAAPI murah, maks 24.
+        root.mkMotion.fillBars(target);
       } catch (_) { /* abaikan */ }
     }
     lastViewId = id;

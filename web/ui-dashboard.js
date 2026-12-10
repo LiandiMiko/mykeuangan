@@ -303,6 +303,7 @@
   }
   function showAllHistori() {
     root.__mkHistoriShowAll = true;
+    if (root.mkMotion) root.mkMotion.armUserMotion();
     renderDashboard();
     if (typeof root.filterHistoriView === 'function') {
       try { root.filterHistoriView(); } catch (_) { /* abaikan */ }

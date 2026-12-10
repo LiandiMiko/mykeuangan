@@ -49,6 +49,26 @@
     return !reducedMotion();
   }
 
+  // Gerbang aksi pengguna (tambal lemot langkah 2): staggerIn dan
+  // fillBars hanya jalan dalam jendela singkat sesudah aksi eksplisit
+  // pengguna — pindah tab (switchView), buka Catat Kilat, ganti
+  // periode, expand budget, tampil-semua histori. renderAll latar
+  // (sync, perubahan data, timer, sesudah catat transaksi) TIDAK
+  // meng-arm, jadi daftar/bar tidak berkedip animasi ulang penuh tiap
+  // data berubah; state akhir CSS (--mk-fill) tetap benar tanpa
+  // animasi. enterView tidak digerbangi: pemanggil satu-satunya
+  // switchView. countMoney/cycleRibbon/pop/shake/fabSpin/exitItem/
+  // highlight tidak digerbangi: satu elemen, murah, dan count hanya
+  // jalan bila nilai benar-benar berubah (shouldCountMoney).
+  var userMotionUntil = 0;
+  function armUserMotion(ms) {
+    userMotionUntil = ms === 0 ? 0 : Date.now() + (Number(ms) > 0 ? Number(ms) : 1500);
+    return true;
+  }
+  function userMotionArmed() {
+    return Date.now() <= userMotionUntil;
+  }
+
   // Pasang satu animasi WAAPI berlabel mk-motion; batalkan animasi
   // mk-motion lama pada elemen yang sama supaya tidak menumpuk.
   // Mengembalikan Animation atau null (reduced-motion / tanpa WAAPI /
@@ -161,7 +181,7 @@
 
   // Daftar (histori/transaksi terakhir): stagger maks 12 baris pertama.
   function staggerIn(container, selector) {
-    if (!container || !motionReady() || !container.querySelectorAll) return false;
+    if (!container || !motionReady() || !userMotionArmed() || !container.querySelectorAll) return false;
     var items = Array.prototype.slice.call(
       container.querySelectorAll(selector || ':scope > *'), 0, 12);
     if (!items.length) return false;
@@ -253,7 +273,7 @@
   // via scaleX. Tanpa WAAPI/reduced-motion: CSS --mk-fill sudah state
   // akhir, jadi tidak ada yang perlu dilakukan.
   function fillBars(container) {
-    if (!container || !motionReady() || !container.querySelectorAll) return false;
+    if (!container || !motionReady() || !userMotionArmed() || !container.querySelectorAll) return false;
     var bars = Array.prototype.slice.call(container.querySelectorAll('.mk-fill-bar'), 0, 24);
     if (!bars.length) return false;
     var started = false;
@@ -303,6 +323,8 @@
 
   root.mkMotion = {
     reducedMotion: reducedMotion,
+    armUserMotion: armUserMotion,
+    userMotionArmed: userMotionArmed,
     enterView: enterView,
     staggerIn: staggerIn,
     countMoney: countMoney,

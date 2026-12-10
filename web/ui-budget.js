@@ -212,6 +212,7 @@
   function toggleBudgetExpand(id) {
     if (expandedBudgets.has(id)) expandedBudgets.delete(id);
     else expandedBudgets.add(id);
+    if (typeof root !== 'undefined' && root.mkMotion) root.mkMotion.armUserMotion();
     renderBudgeting();
   }
 
