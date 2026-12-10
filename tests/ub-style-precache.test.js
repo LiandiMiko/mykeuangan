@@ -103,7 +103,9 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // build (node build.mjs: 100 entri, 35 vendor, 59 app, missing: []).
   // Tambal lemot v3.22.1 langkah 1: GSAP dicabut dari muatan awal
   // (fetch-vendors + build) → precache 111 - 1 = 110 entri.
-  assert.equal(inv.entries.length, 110, `precache harus 110 entri (111 sebelumnya; - gsap.min.js dicabut tambal lemot v3.22.1), ketemu ${inv.entries.length}`);
+  // Tambal lag 2 langkah 3: +1 app/i18n-en.js (kamus EN malas,
+  // tetap ter-precache supaya offline) → 111 entri.
+  assert.equal(inv.entries.length, 111, `precache harus 111 entri (110 sebelumnya; + i18n-en.js kamus malas tambal lag 2 langkah 3), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

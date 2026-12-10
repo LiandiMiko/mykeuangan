@@ -97,9 +97,12 @@
   diverifikasi saat fetch dan saat build. Setelah rewrite ke ./vendor/,
   atribut integrity tetap menempel dan tetap valid karena bytes file lokal
   identik dengan bytes CDN yang di-hash. -->
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"
-  integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY"
-  crossorigin="anonymous"></script>
+<!-- Tambal lag 2 langkah 3 (cold start): SweetAlert2 (~71 KB)
+  TIDAK lagi dimuat eager di sini. web/lazy-vendors.js memasang
+  stub window.Swal sejak awal; file vendor lokal yang sama dimuat
+  malas saat dialog pertama dibuka (atau dipanaskan saat idle
+  sesudah boot), dengan SRI yang sama seperti tag lama. Jangan
+  tambahkan lagi tag statis SweetAlert2 di sini. -->
 <!-- Tambal lemot 10 Des 2026: GSAP dicabut dari muatan awal — sistem
   motion (web/ui-motion.js) kini WAAPI/rAF murni sesudah diagnosis
   membuktikan gsap.fromTo pola masuk/stagger makan 511 ms sinkron

@@ -7,6 +7,7 @@
 // 'unsafe-inline'/'unsafe-eval' tanpa mengubah perilaku runtime.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import {
@@ -260,11 +261,35 @@ function updatesPlaceholder(updatesHtml) {
 // dist/app/i18n-dict.js. Tag <script src> yang dikembalikan dipasang di
 // <head> SEBELUM semua modul — `const I18N` di script klasik tetap
 // terlihat oleh script klasik berikutnya asal urutan dijaga.
+//
+// Tambal lag 2 langkah 3 (cold start): kamus bahasa tak aktif
+// (EN, ~separuh dari 132 KB kamus) TIDAK lagi ikut parse jalur
+// muat pertama. i18n-dict.js eager hanya membawa kamus ID
+// (default) + helper bahasa; kamus EN ditulis ke
+// dist/app/i18n-en.js TANPA tag <script> (tetap ter-precache SW
+// lewat appAssets, jadi offline/lokal di APK) dan dimuat malas
+// oleh ensureLangDict() di helper saat EN aktif/dipilih.
+// Pemisahan memakai evaluasi blok sumber di sandbox build
+// (localStorage/document stub) + JSON.stringify kamus — paritas
+// kunci ID/EN tetap dijaga tes i18n-build dari sumber yang sama.
 function emitI18nDict() {
   const html = read('i18n');
   const m = html.match(/<script>([\s\S]*?)<\/script>/);
   if (!m) throw new Error('src/i18n.html tidak memuat blok <script> kamus I18N.');
-  return emitAppScript('i18n-dict.js', minifyModule(m[1], 'i18n-dict.js'));
+  const script = m[1];
+  const helpersAt = script.indexOf('/* ============================================================\n   LANGUAGE STATE & HELPERS');
+  if (helpersAt < 0) throw new Error('src/i18n.html tidak memuat blok helper LANGUAGE STATE & HELPERS.');
+  const dictCode = script.slice(0, helpersAt);
+  const helpers = script.slice(helpersAt);
+  const sandbox = {
+    localStorage: { getItem: () => 'id', setItem: () => {} },
+    document: { addEventListener: () => {}, querySelectorAll: () => [] }
+  };
+  const dicts = vm.runInNewContext(`${dictCode}\n({ id: I18N.id, en: I18N.en });`, sandbox);
+  if (!dicts || !dicts.id || !dicts.en) throw new Error('Kamus I18N id/en tidak terbaca dari src/i18n.html.');
+  appFiles.set('app/i18n-en.js', minifyModule(`I18N.en = ${JSON.stringify(dicts.en)};`, 'i18n-en.js'));
+  const eager = `const I18N = { id: ${JSON.stringify(dicts.id)} };\n${helpers}`;
+  return emitAppScript('i18n-dict.js', minifyModule(eager, 'i18n-dict.js'));
 }
 
 // Wave 3.4 / S24–S25: vendor WAJIB ada + terverifikasi. Tidak ada fallback

@@ -118,12 +118,37 @@
     } catch (_) { /* ignore unsupported bar call */ }
   }
 
+  // Tambal lag 2 langkah 3 (cold start APK): splash TIDAK lagi
+  // ditahan durasi tetap (capacitor.config.json launchAutoHide:
+  // false, launchShowDuration dicabut). Splash disembunyikan JS
+  // sesudah render pertama (finishReadyUiState di ui-shell.js,
+  // form auth di supabase-auth.js, overlay PIN di
+  // ui-feat-account.js). Fallback di bawah adalah pengaman wajib:
+  // bila render pertama macet/gagal (jaringan lambat, error boot),
+  // splash tetap hilang sendiri — tidak boleh menggantung
+  // selamanya menutupi aplikasi.
+  const SPLASH_FALLBACK_MS = 4000;
+  let splashHidden = false;
+  let splashFallbackTimer = null;
+
   async function hideNativeSplash() {
+    if (splashHidden) return;
+    splashHidden = true;
+    if (splashFallbackTimer !== null) {
+      if (typeof clearTimeout === 'function') clearTimeout(splashFallbackTimer);
+      splashFallbackTimer = null;
+    }
     if (!isNativeApp()) return;
     const SplashScreen = getCapPlugin('SplashScreen');
     if (SplashScreen && typeof SplashScreen.hide === 'function') {
       try { await SplashScreen.hide(); } catch (_) { /* ignore */ }
     }
+  }
+
+  function armSplashFallback() {
+    if (!isNativeApp() || splashHidden || splashFallbackTimer !== null) return;
+    if (typeof setTimeout !== 'function') return;
+    splashFallbackTimer = setTimeout(() => { hideNativeSplash(); }, SPLASH_FALLBACK_MS);
   }
 
   async function triggerHaptic(kind) {
@@ -406,6 +431,10 @@
 
   function initNativeBridge() {
     if (!isNativeApp()) return;
+    // Pasang fallback splash sedini mungkin (modul ini defer urutan
+    // awal): jam 4 detik berjalan sejak bridge dieksekusi, bukan
+    // sejak render pertama yang mungkin macet.
+    armSplashFallback();
     const htmlEl = root.document && root.document.documentElement;
     if (htmlEl) htmlEl.classList.add('mk-native-app', `mk-platform-${getNativePlatform()}`);
     if (root.__mkNativeBridgeReady) return;
@@ -444,6 +473,8 @@
     isSafeExternalUrl,
     syncNativeSystemBars,
     hideNativeSplash,
+    armSplashFallback,
+    SPLASH_FALLBACK_MS,
     triggerHaptic,
     captureReceiptNative,
     scheduleNativeDailyReminder,

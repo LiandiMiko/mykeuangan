@@ -488,8 +488,13 @@
       if (langToggle) {
         langToggle.onclick = () => {
           if (isSubmitting) return;
+          const nextLang = isAuthEn() ? 'id' : 'en';
           try {
-            localStorage.setItem('lang', isAuthEn() ? 'id' : 'en');
+            // Lewat setLang supaya currentLang ikut berubah dan
+            // kamus EN yang malas termuat sebelum dashboard tampil
+            // (dulu hanya localStorage: UI sesudah login tetap ID).
+            if (typeof setLang === 'function') setLang(nextLang);
+            else localStorage.setItem('lang', nextLang);
           } catch (_) { /* ignore */ }
           renderForm();
         };

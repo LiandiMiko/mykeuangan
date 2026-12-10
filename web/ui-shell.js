@@ -752,6 +752,11 @@
       root.__mkInitialLoadInFlight = false;
       const loader = document.getElementById('appLoader');
       if (loader) loader.classList.add('hide');
+      // Tambal lag 2 langkah 3: jalur mana pun yang mengakhiri muat
+      // awal (sukses, banner error, snapshot offline, tetap
+      // terkunci PIN) harus melepas splash native — render pertama
+      // sudah terjadi atau layar kunci/error yang tampil.
+      if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
     }
   }
 

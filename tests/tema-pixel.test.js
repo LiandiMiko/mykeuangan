@@ -395,13 +395,13 @@ test('tema-pixel (8): LOCK v2 — bezel konsol, HUD, quest log, dialog box, boot
   assert.match(stylesHtml, /\.theme-pixel div:has\(> #mkAuthForm\)::before \{\s*content: "▶ PRESS START";/);
   assert.match(stylesHtml, /\.theme-pixel div:has\(> #mkAuthForm\)::after \{\s*content: "INSERT COIN";/);
   // v2 tidak menambah inline style/script: styles.html tetap berisi
-  // tepat 4 tag <script> lama (Tailwind CDN + tailwind.config inline
-  // + SweetAlert2 + Phosphor — semuanya sudah ada sebelum v2, dicek
+  // tepat 3 tag <script> lama (Tailwind CDN + tailwind.config inline
+  // + Phosphor — semuanya sudah ada sebelum v2, dicek
   // ke induk 06129f9); pixel.css tidak punya <script> sama sekali;
   // tidak ada atribut style="..." di kedua file.
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus 4 tag <script> (GSAP dicabut tambal lemot 10 Des 2026, motion WAAPI) — v2 tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 3, 'styles.html harus 3 tag <script> (GSAP dicabut tambal lemot, SweetAlert2 malas tambal lag 2 langkah 3) — v2 tidak boleh menambah script');
   assert.match(stylesHtml, /<script src="https:\/\/cdn\.tailwindcss\.com"/);
-  assert.match(stylesHtml, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11\.14\.5\/dist\/sweetalert2\.all\.min\.js"/);
+  assert.doesNotMatch(stylesHtml, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11\.14\.5\/dist\/sweetalert2\.all\.min\.js"/, 'SweetAlert2 malas lewat lazy-vendors, bukan tag eager');
   assert.match(stylesHtml, /<script src="https:\/\/unpkg\.com\/@phosphor-icons\/web@2\.1\.1"/);
   assert.doesNotMatch(pixelCss, /<script/i);
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);

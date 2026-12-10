@@ -205,14 +205,14 @@ test('3.4f setiap tag resource eksternal yang tersisa membawa integrity + crosso
   // ./vendor/plus-jakarta/plus-jakarta.css) — total 7.
   const styles = fs.readFileSync(path.join(REPO_ROOT, 'src', 'styles.html'), 'utf8');
   const srcTags = [...styles.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com)[^"]*"[^>]*>/gi)];
-  assert.equal(srcTags.length, 7, `tag CDN SRI-eligible di src/styles.html harus 7 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel; +2 jangkar fontsource tema Mission; +1 jangkar fontsource Plus Jakarta Sans v3.20.34; GSAP dicabut tambal lemot 10 Des 2026), ketemu ${srcTags.length}`);
+  assert.equal(srcTags.length, 6, `tag CDN SRI-eligible di src/styles.html harus 6 (7 sebelumnya; SweetAlert2 malas tambal lag 2 langkah 3 — SRI-nya pindah ke lazy-vendors.js), ketemu ${srcTags.length}`);
   for (const [tag] of srcTags) {
     assert.match(tag, /integrity="sha384-[^"]+"/, `tag CDN source tanpa SRI: ${tag}`);
     assert.match(tag, /crossorigin="anonymous"/, `tag CDN source tanpa crossorigin: ${tag}`);
   }
   // Gelombang 7d: SRI file lazy-load harus tetap ada di lazy-vendors.js.
   const lazyVendors = fs.readFileSync(path.join(REPO_ROOT, 'web', 'lazy-vendors.js'), 'utf8');
-  for (const file of ['jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js', 'chart.umd.min.js', 'flatpickr.min.js', 'monthSelect-index.js', 'flatpickr-id.js', 'flatpickr.min.css', 'monthSelect-style.css']) {
+  for (const file of ['sweetalert2.all.min.js', 'jspdf.umd.min.js', 'jspdf.plugin.autotable.min.js', 'chart.umd.min.js', 'flatpickr.min.js', 'monthSelect-index.js', 'flatpickr-id.js', 'flatpickr.min.css', 'monthSelect-style.css']) {
     assert.ok(lazyVendors.includes(`'${file}'`), `lazy-vendors.js harus memuat ${file}`);
     const hashMatch = lazyVendors.match(new RegExp(`'${file.replace(/\./g, '\\.')}'\\s*:\\s*'(sha384-[^']+)'`));
     assert.ok(hashMatch, `lazy-vendors.js harus membawa SRI untuk ${file}`);

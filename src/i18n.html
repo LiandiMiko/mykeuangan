@@ -2514,8 +2514,37 @@ const I18N = {
    ============================================================ */
 let currentLang = localStorage.getItem('lang') || 'id';
 
+// Tambal lag 2 langkah 3 (cold start): kamus bahasa tak aktif
+// tidak lagi ikut parse jalur muat pertama. Build hanya
+// mengirim kamus ID (default) di i18n-dict.js eager; kamus EN
+// ditulis ke app/i18n-en.js (ter-precache SW / lokal di APK)
+// dan dimuat malas oleh ensureLangDict() saat bahasa EN aktif
+// atau dipilih. Selama kamus EN belum tiba, t() jatuh ke teks
+// ID (bukan kunci mentah) lalu applyTranslations() diulang
+// begitu kamusnya datang.
+const __mkLangDictPending = {};
+function ensureLangDict(lang) {
+  if (lang !== 'id' && lang !== 'en') return Promise.resolve(false);
+  if (I18N[lang]) return Promise.resolve(true);
+  if (__mkLangDictPending[lang]) return __mkLangDictPending[lang];
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function' || !document.head) {
+    return Promise.resolve(false);
+  }
+  const p = new Promise((resolve) => {
+    const s = document.createElement('script');
+    s.src = './app/i18n-' + lang + '.js';
+    s.onload = () => resolve(Boolean(I18N[lang]));
+    s.onerror = () => { delete __mkLangDictPending[lang]; resolve(false); };
+    document.head.appendChild(s);
+  });
+  __mkLangDictPending[lang] = p;
+  return p;
+}
+
 function t(key) {
-  return (I18N[currentLang] && I18N[currentLang][key]) || key;
+  return (I18N[currentLang] && I18N[currentLang][key])
+    || (I18N.id && I18N.id[key])
+    || key;
 }
 
 /* Dua-nada Ramp (D-R1, revisi PR #64): isi judul dengan dua span —
@@ -2545,19 +2574,31 @@ function setTwoToneHeading(el, lead, rest) {
 }
 
 function setLang(lang) {
-  if (lang !== 'id' && lang !== 'en') return;
+  if (lang !== 'id' && lang !== 'en') return Promise.resolve(false);
   currentLang = lang;
   localStorage.setItem('lang', lang);
   // Sprint 1 UX (v3.20.34) — B6: <html lang> statis 'id' membuat
   // screen reader melafalkan teks EN dengan aturan ID. Ikuti bahasa
   // aktif supaya pelafalan + pemeriksa ejaan mengikuti.
   document.documentElement.lang = lang;
-  applyTranslations();
-  if (typeof updateEyeIcon === 'function') updateEyeIcon();
-  if (typeof renderAll === 'function' && isDataReady) {
-    renderAll();
-  }
   updateLangUI();
+  const apply = () => {
+    if (currentLang !== lang) return; // pengguna sudah ganti lagi
+    applyTranslations();
+    if (typeof updateEyeIcon === 'function') updateEyeIcon();
+    if (typeof renderAll === 'function' && isDataReady) {
+      renderAll();
+    }
+    updateLangUI();
+  };
+  if (I18N[lang]) {
+    apply();
+    return Promise.resolve(true);
+  }
+  // Kamus bahasa tujuan belum termuat (EN malas): tampilkan ID
+  // sementara, terapkan EN begitu file kamusnya tiba.
+  applyTranslations();
+  return ensureLangDict(lang).then((ok) => { if (ok) apply(); return ok; });
 }
 
 function updateLangUI() {
@@ -2608,6 +2649,18 @@ function applyTranslations() {
    ============================================================ */
 document.addEventListener('DOMContentLoaded', function() {
   document.documentElement.lang = currentLang;
+  // Bahasa aktif EN: kamusnya malas — muat sekarang (file lokal /
+  // cache SW), terapkan ulang begitu tiba. ID sementara dari t().
+  if (!I18N[currentLang]) {
+    ensureLangDict(currentLang).then(function(ok) {
+      if (!ok) return;
+      applyTranslations();
+      updateLangUI();
+      if (typeof renderAll === 'function' && typeof isDataReady !== 'undefined' && isDataReady) {
+        renderAll();
+      }
+    });
+  }
   setTimeout(function() {
     applyTranslations();
     updateLangUI();
