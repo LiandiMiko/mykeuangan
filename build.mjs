@@ -688,7 +688,10 @@ const buildHash = crypto.createHash('sha256').update(html);
 for (const rel of [...appAssets, ...vendorAssets].sort()) {
   buildHash.update(rel).update('\0').update(fs.readFileSync(path.join(OUT, rel))).update('\0');
 }
-for (const name of ['sw.js', 'manifest.webmanifest']) {
+// Langkah 7 gelombang Catat Cepat (F6): aset publik landing/SEO ikut
+// di-hash supaya perubahan landing/OG/manifest mengganti cache SW
+// (landing sendiri network-first, tidak di-precache — pola privacy.html).
+for (const name of ['sw.js', 'manifest.webmanifest', 'landing.html', 'robots.txt', 'sitemap.xml', 'og-image.png', 'landing-demo.jpg', 'privacy.html', 'terms.html']) {
   const file = path.join(WEB,name);
   if (fs.existsSync(file)) buildHash.update(name).update(fs.readFileSync(file));
 }
@@ -713,7 +716,9 @@ if (fs.existsSync(iconsSrc)) {
   }
 }
 
-for (const staticPage of ['privacy.html', 'terms.html']) {
+// Landing publik + SEO (langkah 7 F6): root dist/index.html TETAP
+// aplikasi; landing adalah halaman statis terpisah tanpa JS/tracking.
+for (const staticPage of ['privacy.html', 'terms.html', 'landing.html', 'robots.txt', 'sitemap.xml', 'og-image.png', 'landing-demo.jpg']) {
   const srcPage = path.join(WEB, staticPage);
   if (fs.existsSync(srcPage)) fs.copyFileSync(srcPage, path.join(OUT, staticPage));
 }

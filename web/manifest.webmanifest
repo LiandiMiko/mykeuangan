@@ -1,7 +1,19 @@
 {
   "name": "MyKeuGuech — Kelola Finansial Cerdas",
   "short_name": "MyKeuGuech",
-  "description": "Aplikasi pencatatan keuangan pribadi, budgeting, portofolio aset, dan manajemen utang/piutang.",
+  "description": "Aplikasi pencatatan keuangan pribadi dengan budget mengikuti siklus gajian, template transaksi 1-ketuk, pelacak langganan, zakat, portofolio aset, dan manajemen utang/piutang.",
+  "lang": "id",
+  "dir": "ltr",
+  "categories": ["finance", "productivity"],
+  "screenshots": [
+    {
+      "src": "landing-demo.jpg",
+      "sizes": "780x1688",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Dashboard MyKeuGuech dalam Mode Demo dengan data contoh"
+    }
+  ],
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",

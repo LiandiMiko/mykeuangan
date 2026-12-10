@@ -300,6 +300,8 @@
         <a href="privacy.html" target="_blank" rel="noopener noreferrer" style="${theme.linkStyle}">${en ? 'Privacy Policy' : 'Kebijakan Privasi'}</a>
         ·
         <a href="terms.html" target="_blank" rel="noopener noreferrer" style="${theme.linkStyle}">${en ? 'Terms' : 'Syarat & Ketentuan'}</a>
+        ·
+        <a href="landing.html" target="_blank" rel="noopener noreferrer" style="${theme.linkStyle}">${en ? 'About' : 'Tentang'}</a>
       </p>`;
   }
 

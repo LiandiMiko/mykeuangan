@@ -4,11 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Kebijakan Privasi MyKeuGuech: data yang dikumpulkan, foto struk di Supabase Storage, lokasi server, subprosesor, retensi dan penghapusan otomatis akun tidak aktif 7 hari, serta hak ekspor dan hapus akun.">
+  <link rel="canonical" href="https://liandimiko.github.io/mykeuangan/privacy.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyKeuGuech">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:title" content="Kebijakan Privasi — MyKeuGuech">
+  <meta property="og:description" content="Data apa yang disimpan, di mana, siapa yang bisa mengakses, dan kendali yang Anda miliki atas akun MyKeuGuech.">
+  <meta property="og:url" content="https://liandimiko.github.io/mykeuangan/privacy.html">
+  <meta property="og:image" content="https://liandimiko.github.io/mykeuangan/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
   <title>Kebijakan Privasi — MyKeuGuech</title>
   <style>
-    :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --brand:#4f46e5; }
+    :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --brand:#176b4d; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg:#020617; --card:#0f172a; --text:#f8fafc; --muted:#94a3b8; --border:#1e293b; --brand:#818cf8; }
+      :root { --bg:#020617; --card:#0f172a; --text:#f8fafc; --muted:#94a3b8; --border:#1e293b; --brand:#4ade80; }
     }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
@@ -19,7 +29,7 @@
     p, li { color:var(--muted); font-size:14.5px; }
     ul { padding-left:20px; }
     .top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
-    .badge { display:inline-block; padding:4px 10px; border-radius:999px; background:rgba(79,70,229,0.12); color:var(--brand); font-size:12px; font-weight:700; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; background:rgba(23,107,77,0.12); color:var(--brand); font-size:12px; font-weight:700; }
     a { color:var(--brand); font-weight:600; text-decoration:none; }
     a:hover { text-decoration:underline; }
   </style>
@@ -37,18 +47,27 @@
       <h2>1. Data yang Dikumpulkan</h2>
       <ul>
         <li><strong>Identitas Akun:</strong> Alamat email serta nama tampilan (*display name*) saat mendaftar lewat email atau Google Sign-In.</li>
-        <li><strong>Catatan Keuangan Pribadi:</strong> Data yang Anda masukkan sendiri berupa transaksi, kategori, dompet &amp; transfer, anggaran bulanan, jadwal rutin, target keuangan, aset portofolio, serta catatan utang/piutang.</li>
+        <li><strong>Catatan Keuangan Pribadi:</strong> Data yang Anda masukkan sendiri berupa transaksi, kategori, dompet &amp; transfer, anggaran bulanan, jadwal rutin, target keuangan, aset portofolio, serta catatan utang/piutang. Termasuk di dalamnya pengaturan fitur yang Anda buat sendiri: template transaksi, aturan auto-kategori, tanda langganan, pengaturan zakat, dan pilihan pengingat.</li>
+        <li><strong>Foto Struk:</strong> Foto yang Anda lampirkan sendiri ke transaksi (lihat bagian 2). Melampirkan foto bersifat opsional.</li>
         <li><strong>Workspace Bersama:</strong> peran dan nama tampilan anggota, serta transaksi dan catatan yang sengaja dimasukkan ke workspace. Anggota tidak diberi alamat email akun anggota lain oleh daftar anggota.</li>
         <li><strong>Integrasi Opsional:</strong> ID chat Telegram dan pengaturan terkait jika Anda menautkan akun via kode OTP pairing.</li>
       </ul>
 
-      <h2>2. Penyimpanan Lokal &amp; Offline Cache</h2>
+      <h2>2. Foto Struk di Supabase Storage</h2>
+      <ul>
+        <li><strong>Apa yang disimpan:</strong> berkas gambar JPG hasil kompres aplikasi (maksimal 1,5 MB per berkas, maksimal 3 foto per transaksi) di bucket privat <code>receipt-attachments</code> pada Supabase Storage, beserta metadata berupa ukuran berkas, dimensi gambar, dan waktu unggah. Foto dikompres dan di-encode ulang di perangkat Anda sebelum diunggah, sehingga metadata bawaan foto seperti EXIF/GPS tidak ikut terunggah.</li>
+        <li><strong>Siapa yang bisa mengakses:</strong> bucket bersifat privat (bukan tautan publik). Baris metadata dan berkas dilindungi <em>Row Level Security (RLS)</em> dan policy storage per folder akun, sehingga hanya akun pemilik yang dapat membaca, mengunggah, dan menghapus fotonya lewat aplikasi. Foto dibuka melalui tautan bertanda tangan (<em>signed URL</em>) yang kedaluwarsa dalam 10 menit. Seperti data tersinkron lain, ini <strong>bukan enkripsi end-to-end</strong>: server dan pengelola layanan secara teknis dapat mengakses berkas untuk menjalankan layanan.</li>
+        <li><strong>Penghapusan:</strong> menghapus lampiran menghapus metadata dan berkasnya. Menghapus transaksi ikut menghapus metadata lampirannya dan membersihkan berkasnya. Menghapus akun &mdash; termasuk penghapusan otomatis akun tidak aktif pada bagian 8 &mdash; ikut menghapus berkas foto struk akun tersebut.</li>
+        <li><strong>Pemindaian struk dengan AI</strong> adalah fitur terpisah dan opsional: gambar yang Anda pilih untuk dipindai dikirim ke Google Gemini sesuai bagian 5. Melampirkan foto tanpa memindainya tidak mengirim foto ke Gemini.</li>
+      </ul>
+
+      <h2>3. Penyimpanan Lokal &amp; Offline Cache</h2>
       <p>Aplikasi menyimpan salinan lokal sementara di perangkat Anda (<code>IndexedDB</code>, <code>localStorage</code>, dan <code>Service Worker</code> cache) untuk antrean transaksi offline, cache bacaan terakhir saat tanpa internet, preferensi tema/bahasa, serta PIN kunci lokal opsional. Jika Anda mengisi API Key Gemini secara opsional, key disimpan lokal di perangkat Anda dan hanya dikirim ke <code>generativelanguage.googleapis.com</code> saat aplikasi memanggil Gemini untuk fitur yang Anda jalankan.</p>
 
-      <h2>3. Isolasi Data &amp; Tidak Ada Penjualan Data</h2>
-      <p>Data yang disinkronkan di Supabase dilindungi <em>Row Level Security (RLS)</em> dan dikirim melalui HTTPS. Data pribadi dibatasi per akun; catatan yang Anda masukkan ke workspace bersama dapat dibaca anggota yang berizin. Perlindungan ini <strong>bukan enkripsi end-to-end</strong>: server dapat membaca data Anda untuk keperluan sinkronisasi dan fitur yang Anda jalankan. Salinan lokal di perangkat Anda dapat dienkripsi dengan PIN aplikasi bila Anda mengaktifkannya. MyKeuGuech tidak menjual data transaksi atau membagikannya untuk periklanan. Fitur opsional di bawah melibatkan penyedia layanan eksternal.</p>
+      <h2>4. Isolasi Data &amp; Tidak Ada Penjualan Data</h2>
+      <p>Data yang disinkronkan di Supabase dilindungi <em>Row Level Security (RLS)</em> dan dikirim melalui HTTPS. Data pribadi dibatasi per akun; catatan yang Anda masukkan ke workspace bersama dapat dibaca anggota yang berizin. Perlindungan ini <strong>bukan enkripsi end-to-end</strong>: server dapat membaca data Anda untuk keperluan sinkronisasi dan fitur yang Anda jalankan. Salinan lokal di perangkat Anda dapat dienkripsi dengan PIN aplikasi bila Anda mengaktifkannya. MyKeuGuech tidak menjual data transaksi atau membagikannya untuk periklanan, dan tidak memasang analitik atau pelacak iklan pihak ketiga. Fitur opsional di bawah melibatkan penyedia layanan eksternal.</p>
 
-      <h2>4. Pemrosesan Opsional oleh Telegram, Google Gemini, dan Layanan Suara</h2>
+      <h2>5. Pemrosesan Opsional oleh Telegram, Google Gemini, dan Layanan Suara</h2>
       <ul>
         <li><strong>Gemini di web/aplikasi:</strong> Saat memakai Analisis atau Chat AI, perangkat mengirim pertanyaan dan ringkasan keuangan yang dibutuhkan ke Google Gemini. Saat memindai struk dengan Gemini, perangkat mengirim gambar yang Anda pilih serta konteks terkait. Anda bisa memakai pencatatan manual tanpa Gemini, atau menghapus API key melalui pengaturan AI.</li>
         <li><strong>Pengingat opt-in bot Telegram:</strong> Ringkasan mingguan, pengingat tagihan, pengingat catat, dan pengingat haul zakat hanya dikirim bila Anda menyalakannya sendiri per jenis di Pengaturan (bawaan mati semua), ke bot Telegram milik Anda sendiri, berisi data keuangan Anda sendiri. Matikan kapan saja di Pengaturan atau lewat <code>/pengingat</code> di bot. Pengingat berhenti bila akun tidak aktif 6 hari (yang tersisa hanya peringatan penghapusan hari ke-6 di bawah).</li>
@@ -57,18 +76,46 @@
       </ul>
       <p>Aplikasi meminta Gemini untuk tidak menyimpan interaksi melalui opsi <code>store: false</code>. Ini tidak menjamin tidak ada retensi oleh Google atau Telegram. Penyimpanan dan penggunaan data oleh penyedia mengikuti kebijakan, konfigurasi, dan jenis layanan penyedia. Memutus tautan atau menghapus API key tidak menghapus salinan yang sudah berada di layanan lain; kelola riwayat dan pengaturannya langsung pada layanan tersebut. Hindari memasukkan kata sandi, nomor kartu, atau data pribadi lain yang tidak diperlukan.</p>
 
-      <h2>5. Hak Ekspor &amp; Penghapusan Akun Permanen</h2>
+      <h2>6. Subprosesor &amp; Lokasi Server</h2>
       <ul>
-        <li><strong>Akun tidak aktif dihapus otomatis:</strong> Akun yang tidak ada aktivitas selama <strong>7 hari kalender</strong> akan dihapus otomatis beserta seluruh datanya secara permanen. Aktivitas yang terhitung meliputi masuk ke aplikasi, mencatat/mengubah transaksi atau transfer (termasuk lewat bot Telegram), dan transaksi rutin otomatis yang berjalan. Pada hari ke-6 tidak aktif, kami mengirim peringatan ke dalam aplikasi dan — bila Anda memasang bot Telegram — lewat bot tersebut; penghapusan hanya terjadi sesudah peringatan itu dibuat, dan aktivitas apa pun sebelum tanggal penghapusan membatalkannya. Bila Anda berencana lama tidak membuka aplikasi, ekspor data Anda terlebih dahulu lewat menu <strong>Laporan &amp; Ekspor</strong>.</li>
-        <li>Anda dapat mengekspor data pribadi lewat menu <strong>Laporan &amp; Ekspor</strong>. Backup JSON pribadi tidak mencakup workspace bersama.</li>
+        <li><strong>Supabase</strong> (wilayah <code>ap-southeast-2</code>, Sydney, Australia): basis data, autentikasi, penyimpanan foto struk (Storage), dan fungsi server (Edge Functions) untuk sinkronisasi, bot Telegram, pengingat, dan penghapusan akun.</li>
+        <li><strong>GitHub Pages</strong> (GitHub): hosting berkas statis aplikasi web dan halaman ini. GitHub dapat mencatat log akses server (mis. alamat IP dan user-agent) sesuai kebijakannya. Pemeriksaan versi APK memakai API GitHub Releases.</li>
+        <li><strong>Google</strong>: Google Sign-In bila Anda memakainya, dan Google Gemini hanya untuk fitur AI opsional yang Anda jalankan dengan API key milik Anda sendiri (BYOK).</li>
+        <li><strong>Telegram</strong>: hanya bila Anda menautkan bot Telegram milik Anda sendiri; pesan dan notifikasi melewati layanan Telegram.</li>
+        <li><strong>CoinGecko</strong>: harga pasar kripto/emas untuk portofolio. Yang dikirim adalah identitas aset yang harganya diminta, bukan saldo atau catatan transaksi Anda; seperti permintaan HTTPS pada umumnya, alamat IP perangkat Anda terlihat oleh penyedia.</li>
+        <li><strong>Layanan kurs valas</strong> (currency-api melalui jsDelivr / Cloudflare Pages): nilai tukar mata uang, dengan pola yang sama &mdash; tanpa saldo atau catatan transaksi Anda.</li>
+      </ul>
+      <p>Tidak ada subprosesor periklanan atau analitik pihak ketiga.</p>
+
+      <!-- LANGKAH8-INSTRUMENTASI-MULAI: teks ini hanya berlaku bila instrumentasi
+           agregat anonim langkah 8 gelombang Catat Cepat benar-benar dibangun.
+           Bila langkah 8 terblokir/dibatalkan, hapus seluruh bagian 7 ini
+           (ID + ringkasan EN) sebelum rilis. -->
+      <h2>7. Hitungan Agregat Anonim (Bisa Dimatikan)</h2>
+      <p>Untuk mengetahui di langkah mana pengguna baru berhenti (mis. membuka demo, membuat dompet pertama, mencatat transaksi pertama), aplikasi mencatat <strong>hitungan agregat anonim</strong> langkah aktivasi tersebut. Hitungan ini tidak memuat isi keuangan, nominal, keterangan transaksi, alamat email, atau identitas akun, dan tidak dikirim ke pihak ketiga. Anda dapat mematikannya (opt-out) di Pengaturan; mematikan hitungan ini tidak mengurangi fitur apa pun.</p>
+      <!-- LANGKAH8-INSTRUMENTASI-SELESAI -->
+
+      <h2>8. Retensi, Hak Ekspor &amp; Penghapusan Akun Permanen</h2>
+      <ul>
+        <li><strong>Retensi:</strong> data akun dan catatan keuangan disimpan selama akun Anda aktif, agar sinkronisasi antarperangkat berjalan. Draf bot Telegram disimpan sementara untuk konfirmasi. Tautan foto struk bertanda tangan kedaluwarsa dalam 10 menit. Penghapusan akun menghapus data dari sistem aktif; salinan cadangan penyedia infrastruktur, bila ada, kedaluwarsa mengikuti kebijakan penyedia tersebut dan tidak dipakai untuk menghidupkan kembali akun yang sudah dihapus.</li>
+        <li><strong>Akun tidak aktif dihapus otomatis:</strong> Akun yang tidak ada aktivitas selama <strong>7 hari kalender</strong> akan dihapus otomatis beserta seluruh datanya secara permanen, termasuk foto struk. Aktivitas yang terhitung meliputi masuk ke aplikasi, mencatat/mengubah transaksi atau transfer (termasuk lewat bot Telegram), dan transaksi rutin otomatis yang berjalan. Pada hari ke-6 tidak aktif, kami mengirim peringatan ke dalam aplikasi dan — bila Anda memasang bot Telegram — lewat bot tersebut; penghapusan hanya terjadi sesudah peringatan itu dibuat, dan aktivitas apa pun sebelum tanggal penghapusan membatalkannya. Bila Anda berencana lama tidak membuka aplikasi, ekspor data Anda terlebih dahulu lewat menu <strong>Laporan &amp; Ekspor</strong>.</li>
+        <li>Anda dapat mengekspor data pribadi lewat menu <strong>Laporan &amp; Ekspor</strong> (CSV, Excel, PDF, atau backup JSON). Backup JSON pribadi tidak mencakup workspace bersama.</li>
         <li>Anda dapat menghapus akun dan data finansial pribadinya secara permanen lewat menu <strong>Pengaturan Akun &amp; PIN &rarr; Hapus Akun Permanen</strong> di dalam aplikasi, atau melalui halaman web <a href="./delete-account.html">Hapus Akun MyKeuGuech</a>.</li>
         <li><strong>Workspace bersama:</strong> Hapus akun mencabut akses dan menghapus tautan akun dari entri bersama, tetapi histori transaksi tetap ada bagi anggota yang masih berizin. Jika pemilik menghapus akun tanpa mengalihkan kepemilikan, workspace menjadi hanya-baca untuk anggota yang tersisa. Nama atau rincian pribadi yang diketik dalam catatan bebas tidak otomatis dihapus; jangan masukkan data identitas yang tidak perlu ke catatan bersama.</li>
       </ul>
 
-      <h2>6. Summary in English</h2>
-      <p><strong>MyKeuGuech</strong> collects your email, display name, and user-entered personal finance records to sync personal finance data using HTTPS and access controls. This is <strong>not end-to-end encryption</strong>: the server can read your data to provide sync and the features you run. The local copy on your device can be encrypted with the app PIN if you enable it. We do not sell data. Optional Gemini and Telegram features send selected inputs through those providers, whose retention policies apply. Telegram reminders (weekly summary, bill, recording nudge, zakat haul) are sent only if you turn each kind on yourself in Settings (all off by default), to your own bot, and can be turned off anytime in Settings or with /pengingat in the bot. You may export personal data or delete your account via <a href="./delete-account.html">the Account Deletion page</a>. Shared transaction history is retained for remaining authorized members without a link to a deleted account; an ownerless workspace becomes read-only. <strong>Inactive accounts are deleted automatically:</strong> an account with no activity for <strong>7 calendar days</strong> is permanently deleted together with all its data. Activity includes signing in, recording or editing transactions or transfers (including via the Telegram bot), and automatic recurring transactions. On day 6 of inactivity we send a warning inside the app and — if you connected the Telegram bot — through the bot; deletion only happens after that warning has been created, and any activity before the deletion date cancels it.</p>
+      <h2>9. Kontak Privasi</h2>
+      <p>Saat ini MyKeuGuech <strong>belum memiliki alamat email khusus privasi</strong>. Kanal kontak yang benar-benar ada adalah repositori publik proyek di <a href="https://github.com/LiandiMiko/mykeuangan">github.com/LiandiMiko/mykeuangan</a>. Karena kanal itu publik, <strong>jangan menuliskan data keuangan, kata sandi, API key, atau data pribadi lain di sana</strong> &mdash; cukup jelaskan jenis masalahnya. Untuk ekspor dan penghapusan data, gunakan menu mandiri di dalam aplikasi atau halaman <a href="./delete-account.html">Hapus Akun</a>; keduanya tidak memerlukan menghubungi siapa pun.</p>
 
-      <p style="margin-top:22px"><a href="./terms.html">Baca Syarat &amp; Ketentuan &rarr;</a></p>
+      <h2>10. Summary in English</h2>
+      <p><strong>MyKeuGuech</strong> collects your email, display name, and user-entered personal finance records to sync personal finance data using HTTPS and access controls. This is <strong>not end-to-end encryption</strong>: the server can read your data to provide sync and the features you run. The local copy on your device can be encrypted with the app PIN if you enable it. We do not sell data, and there is no third-party advertising or analytics tracking.</p>
+      <p><strong>Receipt photos</strong> you attach are stored as compressed JPG files (max 1.5 MB each, max 3 per transaction) in a private Supabase Storage bucket, re-encoded on your device so EXIF/GPS metadata is not uploaded. Row Level Security and per-account storage policies limit access to your own account, photos open through signed URLs that expire in 10 minutes, and deleting the attachment, the transaction, or your account (including automatic deletion below) deletes the files.</p>
+      <p><strong>Where data lives and who processes it:</strong> Supabase in the <code>ap-southeast-2</code> (Sydney) region hosts the database, authentication, receipt storage, and server functions; GitHub Pages hosts the static web app. Optional features involve Google (Sign-In, and Gemini only with your own API key), Telegram (only through your own bot), CoinGecko (market prices; asset identifiers only, not your balances or transactions), and a currency-rate service. Optional Gemini and Telegram features send selected inputs through those providers, whose retention policies apply. Telegram reminders (weekly summary, bill, recording nudge, zakat haul) are sent only if you turn each kind on yourself in Settings (all off by default), to your own bot, and can be turned off anytime in Settings or with /pengingat in the bot.</p>
+      <!-- LANGKAH8-INSTRUMENTASI-EN: hapus paragraf ini bila langkah 8 tidak dibangun. -->
+      <p><strong>Anonymous aggregate counts:</strong> the app records anonymous aggregate activation counts (for example demo opened, first wallet, first transaction) without financial content, amounts, notes, email, or account identity, and sends them to no third party. You can opt out in Settings without losing any feature.</p>
+      <p><strong>Retention and your rights:</strong> data is kept while your account is active. You may export personal data (CSV, Excel, PDF, JSON backup) or delete your account via <a href="./delete-account.html">the Account Deletion page</a>. Shared transaction history is retained for remaining authorized members without a link to a deleted account; an ownerless workspace becomes read-only. <strong>Inactive accounts are deleted automatically:</strong> an account with no activity for <strong>7 calendar days</strong> is permanently deleted together with all its data, including receipt photos. Activity includes signing in, recording or editing transactions or transfers (including via the Telegram bot), and automatic recurring transactions. On day 6 of inactivity we send a warning inside the app and — if you connected the Telegram bot — through the bot; deletion only happens after that warning has been created, and any activity before the deletion date cancels it. <strong>Privacy contact:</strong> there is currently no dedicated privacy email address; the existing public channel is the project repository at <a href="https://github.com/LiandiMiko/mykeuangan">github.com/LiandiMiko/mykeuangan</a> &mdash; never post financial data, passwords, or API keys there. Export and deletion are self-service in the app.</p>
+
+      <p style="margin-top:22px"><a href="./terms.html">Baca Syarat &amp; Ketentuan &rarr;</a> &middot; <a href="./landing.html">Tentang MyKeuGuech</a></p>
     </article>
   </main>
 </body>
