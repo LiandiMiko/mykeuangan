@@ -208,6 +208,18 @@
     return { text: full, title: full };
   }
 
+  // Tambal lemot langkah 3: total investasi di view Aset dulu hanya
+  // ditulis renderDashboard; panel malas Aset memanggil ini supaya
+  // angkanya mutakhir tanpa menggambar seluruh dashboard.
+  function renderAssetsTotalInvestasi() {
+    const el = document.getElementById('assets-total-investasi');
+    if (!el) return;
+    const total = (DB.assets || []).reduce((a, b) => a + Number(b.value || 0), 0);
+    const d = moneyDisplay(total);
+    el.innerText = d.text;
+    el.title = d.title;
+  }
+
   let heroNominalExpanded = false;
   let lastNetWorth = 0;
   let prevNetWorth = null;
@@ -235,7 +247,7 @@
     // (boot pertama dari 0, ganti periode, simpan transaksi, harga
     // aset bergerak) — render ulang biasa tidak memutar angka.
     // aria-label/title sudah nilai akhir sejak awal; teks berputar
-    // hanya visual. Reduced-motion/tanpa GSAP = teks final langsung.
+    // hanya visual. Reduced-motion/tanpa rAF = teks final langsung.
     const from = prevNetWorth === null ? 0 : prevNetWorth;
     prevNetWorth = lastNetWorth;
     const canCount = root.mkMotion && root.__mkMotionPure
@@ -303,6 +315,7 @@
   }
   function showAllHistori() {
     root.__mkHistoriShowAll = true;
+    if (root.mkMotion) root.mkMotion.armUserMotion();
     renderDashboard();
     if (typeof root.filterHistoriView === 'function') {
       try { root.filterHistoriView(); } catch (_) { /* abaikan */ }
@@ -824,6 +837,7 @@
     showAllHistori,
     showNetWorthInfo,
     renderFinancialGoals,
+    renderAssetsTotalInvestasi,
     openGoalForm,
     deleteGoal,
     buildEmptyTxPlaceholder

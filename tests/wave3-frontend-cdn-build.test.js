@@ -205,7 +205,7 @@ test('3.4f setiap tag resource eksternal yang tersisa membawa integrity + crosso
   // ./vendor/plus-jakarta/plus-jakarta.css) — total 7.
   const styles = fs.readFileSync(path.join(REPO_ROOT, 'src', 'styles.html'), 'utf8');
   const srcTags = [...styles.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com)[^"]*"[^>]*>/gi)];
-  assert.equal(srcTags.length, 8, `tag CDN SRI-eligible di src/styles.html harus 8 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel; +2 jangkar fontsource tema Mission; +1 jangkar fontsource Plus Jakarta Sans v3.20.34; +1 jangkar GSAP 3.13 audit+rombak 7 Des 2026), ketemu ${srcTags.length}`);
+  assert.equal(srcTags.length, 7, `tag CDN SRI-eligible di src/styles.html harus 7 (Gelombang 7d: 8 tag lazy-load dihapus; +1 jangkar fontsource tema Pixel; +2 jangkar fontsource tema Mission; +1 jangkar fontsource Plus Jakarta Sans v3.20.34; GSAP dicabut tambal lemot 10 Des 2026), ketemu ${srcTags.length}`);
   for (const [tag] of srcTags) {
     assert.match(tag, /integrity="sha384-[^"]+"/, `tag CDN source tanpa SRI: ${tag}`);
     assert.match(tag, /crossorigin="anonymous"/, `tag CDN source tanpa crossorigin: ${tag}`);
@@ -247,5 +247,5 @@ test('3.4h fetch-vendors cache-hit memverifikasi hash dan exit 0', (t) => {
   const dir = makeTempRepo(t);
   const result = runNode(['scripts/fetch-vendors.mjs'], dir);
   assert.equal(result.status, 0, `fetch cache-hit harus berhasil:\n${combinedOutput(result)}`);
-  assert.match(result.stdout, /0 downloaded, 18 cached/, 'semua 18 vendor (termasuk GSAP sejak audit+rombak 7 Des 2026) harus lolos verifikasi hash dari cache');
+  assert.match(result.stdout, /0 downloaded, 17 cached/, 'semua 17 vendor (GSAP dicabut tambal lemot 10 Des 2026) harus lolos verifikasi hash dari cache');
 });

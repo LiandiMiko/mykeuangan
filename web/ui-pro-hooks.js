@@ -149,16 +149,29 @@
         if (id === 'ai' && typeof restoreAiAnalysisCache === 'function') restoreAiAnalysisCache();
       };
     }
+    // Tambal lemot langkah 3: panel pro didaftarkan malas ke view
+    // pemiliknya (template cepat=dashboard, tag bar=histori+
+    // laporan, cache AI=ai). Modul lazy (palette/insights) hanya
+    // digambar bila sudah termuat, sama seperti sebelumnya.
+    if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
+      root.mkLazyRender.register('dashboard', 'renderQuickTemplates', () => renderQuickTemplates());
+      const tagBars = () => { if (typeof renderTagBars === 'function') renderTagBars(); };
+      root.mkLazyRender.register('histori', 'renderTagBars', tagBars);
+      root.mkLazyRender.register('laporan', 'renderTagBars', tagBars);
+      root.mkLazyRender.register('ai', 'restoreAiAnalysisCache', () => {
+        if (typeof restoreAiAnalysisCache === 'function') restoreAiAnalysisCache();
+      });
+    }
     if (typeof root.renderAll === 'function' && !root._proRenderAllHooked) {
       root._proRenderAllHooked = true;
       const prevRenderAll = root.renderAll;
       root.renderAll = function () {
         prevRenderAll();
-        renderQuickTemplates();
-        // Gelombang 1: renderTagBars (ui-pro-palette) + restoreAiAnalysisCache
-        // (ui-pro-insights) kini modul lazy — hanya bila sudah dimuat.
-        if (typeof renderTagBars === 'function') renderTagBars();
-        if (typeof restoreAiAnalysisCache === 'function') restoreAiAnalysisCache();
+        if (!root.mkLazyRender) {
+          renderQuickTemplates();
+          if (typeof renderTagBars === 'function') renderTagBars();
+          if (typeof restoreAiAnalysisCache === 'function') restoreAiAnalysisCache();
+        }
         maybeNotifyBrowserSummary();
       };
     }

@@ -21,7 +21,10 @@ test('initial load after login renders the current transaction data through the 
   window.renderAll = () => seen.push(DB.transactions[0], DB.currentPeriod);
   await window.retryInitialAppLoad();
   assert.equal(window.isDataReady, true);
-  assert.deepEqual(seen, ['dashboard', transaction, '2026-12']);
+  // Tambal lemot langkah 3 (render malas): renderAll dulu dengan
+  // view awal terpreset (panel aktif digambar sekali), baru
+  // switchView untuk nav/motion — data tetap yang terbaru.
+  assert.deepEqual(seen, [transaction, '2026-12', 'dashboard']);
 });
 
 test('initial load that hangs shows the retry banner instead of an eternal skeleton', async () => {

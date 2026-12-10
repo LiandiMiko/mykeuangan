@@ -399,7 +399,7 @@ test('tema-pixel (8): LOCK v2 — bezel konsol, HUD, quest log, dialog box, boot
   // + SweetAlert2 + Phosphor — semuanya sudah ada sebelum v2, dicek
   // ke induk 06129f9); pixel.css tidak punya <script> sama sekali;
   // tidak ada atribut style="..." di kedua file.
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 5, 'styles.html harus 5 tag <script> (4 lama + GSAP audit+rombak 7 Des 2026) — v2 tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus 4 tag <script> (GSAP dicabut tambal lemot 10 Des 2026, motion WAAPI) — v2 tidak boleh menambah script');
   assert.match(stylesHtml, /<script src="https:\/\/cdn\.tailwindcss\.com"/);
   assert.match(stylesHtml, /<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/sweetalert2@11\.14\.5\/dist\/sweetalert2\.all\.min\.js"/);
   assert.match(stylesHtml, /<script src="https:\/\/unpkg\.com\/@phosphor-icons\/web@2\.1\.1"/);

@@ -114,17 +114,63 @@
     } catch (_) { /* penyimpanan lokal tidak tersedia: abaikan */ }
     renderRecurringRecommendations();
   }
+  // Tambal lemot langkah 4: cache deteksi pola per versi data.
+  // Deteksi langganan + rekomendasi rutin memindai seluruh riwayat
+  // (regex per transaksi, 810 ms @20.000); hasil hanya berubah
+  // bila masukan berubah, jadi kunci cache = sidik jari murah atas
+  // SEMUA masukan: pemilik akun, hari ini, field transaksi yang
+  // dipakai pengelompokan pola (urutan ikut di-hash), recurring,
+  // tracker langganan, dan dompet (id/nama/mata uang). Edit satu
+  // transaksi di tempat (rename kategori) ikut mengubah sidik
+  // jari; ganti akun tidak pernah memakai cache akun lain.
+  let patternCache = { recoKey: null, reco: null, subKey: null, summary: null, proposals: null };
+  function patternDataKey() {
+    let h = 2166136261;
+    const mix = (s) => {
+      const str = String(s == null ? '' : s);
+      for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+      h = Math.imul(h ^ 0x2c, 16777619);
+    };
+    const txs = DB.transactions || [];
+    mix(txs.length);
+    for (const tx of txs) {
+      if (!tx) { mix(''); continue; }
+      mix(tx.tipe); mix(tx.tanggal); mix(tx.nominal); mix(tx.kategori);
+      mix(tx.keterangan); mix(tx.walletId); mix(tx.currency); mix(tx.source);
+      mix(tx.splitGroupId || tx.split_group_id || tx.transferId || (tx.isTransfer ? 1 : ''));
+    }
+    const owner = root.__mkAuthUserId || root.sessionUser || (root.__mkDemoMode ? 'demo' : '');
+    return [owner, recToday(), (h >>> 0).toString(36),
+      JSON.stringify(DB.recurring || []),
+      JSON.stringify(DB.subscriptionTracker || null),
+      JSON.stringify((DB.wallets || []).map((w) => [w && w.id, w && w.name, w && w.currency]))
+    ].join('|');
+  }
+  function patternCacheFor(slot, key) {
+    if (patternCache[slot + 'Key'] !== key) {
+      patternCache[slot + 'Key'] = key;
+      if (slot === 'reco') patternCache.reco = null;
+      else { patternCache.summary = null; patternCache.proposals = null; }
+    }
+    return patternCache;
+  }
+
   let recoCandidates = [];
-  function renderRecurringRecommendations() {
+  function renderRecurringRecommendations(baseKey) {
     const el = document.getElementById('recurringRecommendations');
     if (!el) return;
     if (!root.isDataReady || typeof FinanceAnalysis === 'undefined' ||
         typeof FinanceAnalysis.detectRecurringCandidates !== 'function') {
       el.classList.add('hide'); renderHtml(el, ''); recoCandidates = []; return;
     }
-    recoCandidates = FinanceAnalysis.detectRecurringCandidates(
-      DB.transactions || [], DB.recurring || [],
-      { today: recToday(), dismissedKeys: readDismissedReco(), limit: 3, wallets: DB.wallets || [] });
+    const dismissed = readDismissedReco();
+    const cache = patternCacheFor('reco', (baseKey || patternDataKey()) + '|reco:' + dismissed.join(','));
+    if (!cache.reco) {
+      cache.reco = FinanceAnalysis.detectRecurringCandidates(
+        DB.transactions || [], DB.recurring || [],
+        { today: recToday(), dismissedKeys: dismissed, limit: 3, wallets: DB.wallets || [] });
+    }
+    recoCandidates = cache.reco;
     if (!recoCandidates.length) {
       el.classList.add('hide'); renderHtml(el, ''); return;
     }
@@ -344,29 +390,39 @@
         <div class="flex flex-wrap items-center gap-2 mt-3">${actions}</div>
       </article>`;
   }
-  function renderSubscriptionPanel() {
+  function renderSubscriptionPanel(baseKey) {
     const el = document.getElementById('subscriptionPanel');
     if (!el) return;
     const fp = root.FinancePro;
     if (!root.isDataReady || !fp || typeof fp.buildSubscriptionSummary !== 'function') {
-      el.classList.add('hide'); renderHtml(el, ''); subProposals = []; subSummaryCache = null; return;
+      el.classList.add('hide'); renderHtml(el, ''); subProposals = []; subSummaryCache = null;
+      patternCache.subKey = null; patternCache.summary = null; patternCache.proposals = null;
+      return;
     }
-    const summary = fp.buildSubscriptionSummary({
-      recurring: DB.recurring || [],
-      tracker: DB.subscriptionTracker || { confirmed: [], dismissed: [] },
-      transactions: DB.transactions || [],
-      wallets: DB.wallets || [],
-      today: recToday(),
-      nextDateForRecurring: (r, today) => nextOccurrenceOf(r, today, false)
-    });
+    // Cache langkah 4: ringkasan + deteksi pola hanya dihitung
+    // ulang bila sidik jari data berubah; hasil cache identik
+    // dengan hitung segar karena semua masukan ada di kunci.
+    const cache = patternCacheFor('sub', baseKey || patternDataKey());
+    if (!cache.summary || !cache.proposals) {
+      cache.summary = fp.buildSubscriptionSummary({
+        recurring: DB.recurring || [],
+        tracker: DB.subscriptionTracker || { confirmed: [], dismissed: [] },
+        transactions: DB.transactions || [],
+        wallets: DB.wallets || [],
+        today: recToday(),
+        nextDateForRecurring: (r, today) => nextOccurrenceOf(r, today, false)
+      });
+      cache.proposals = fp.detectSubscriptionPatterns(DB.transactions || [], {
+        today: recToday(),
+        wallets: DB.wallets || [],
+        recurring: DB.recurring || [],
+        tracker: DB.subscriptionTracker || { confirmed: [], dismissed: [] },
+        limit: 5
+      });
+    }
+    const summary = cache.summary;
     subSummaryCache = summary;
-    subProposals = fp.detectSubscriptionPatterns(DB.transactions || [], {
-      today: recToday(),
-      wallets: DB.wallets || [],
-      recurring: DB.recurring || [],
-      tracker: DB.subscriptionTracker || { confirmed: [], dismissed: [] },
-      limit: 5
-    });
+    subProposals = cache.proposals;
     el.classList.remove('hide');
     const totals = Object.values(summary.totalsByCurrency)
       .sort((a, b) => (a.currency === 'IDR' ? -1 : b.currency === 'IDR' ? 1 : a.currency.localeCompare(b.currency)));
@@ -531,8 +587,9 @@
   }
 
   function renderRecurring() {
-    renderRecurringRecommendations();
-    renderSubscriptionPanel();
+    const baseKey = root.isDataReady ? patternDataKey() : null;
+    renderRecurringRecommendations(baseKey);
+    renderSubscriptionPanel(baseKey);
     const container = document.getElementById('recurringList');
     if (!container) return;
     const list = (DB.recurring || []).slice().sort((a, b) => Number(a.dayOfMonth) - Number(b.dayOfMonth));

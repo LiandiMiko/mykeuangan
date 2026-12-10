@@ -593,6 +593,9 @@
     const prevCalYear = typeof root.kalenderYear !== 'undefined' ? root.kalenderYear : null;
     const prevCalMonth = typeof root.kalenderMonth !== 'undefined' ? root.kalenderMonth : null;
     root.DB.currentPeriod = period;
+    // Ganti periode = aksi eksplisit pengguna: stagger/fill render
+    // berikutnya boleh beranimasi (gerbang tambal lemot langkah 2).
+    if (root.mkMotion) root.mkMotion.armUserMotion();
     const periodMatch = /^(\d{4})-(\d{2})$/.exec(String(period || ''));
     if (periodMatch) {
       root.kalenderYear = Number(periodMatch[1]);
