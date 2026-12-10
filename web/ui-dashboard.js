@@ -12,7 +12,10 @@
     let piutangTotal = 0;
     if (root.FinanceAnalysisCore?.aggregateWalletAndPeriodFlows) {
       const period = /^\d{4}-\d{2}$/.test(DB.currentPeriod || '') ? DB.currentPeriod : '2000-01';
-      const flows = root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(DB.transactions || [], DB.wallets || [], DB.transfers || [], period, DB.payrollDay || 1);
+      // Tambal lag 2: flows ter-cache per versi data, dibagi
+      // dengan runway/widget — bukan pindai ulang tiap panel.
+      const flows = root.mkAgg ? root.mkAgg.flows(period)
+        : root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(DB.transactions || [], DB.wallets || [], DB.transfers || [], period, DB.payrollDay || 1);
       saldoKas = flows.walletsTotal;
       utangTotal = flows.utangTotal;
       piutangTotal = flows.piutangTotal;
@@ -520,15 +523,16 @@
     </div>`);
   }
 
-  function renderDashboard() {
-    const period = DB.currentPeriod;
-    const totals = computeDashboardTotals();
-
+  // Tambal lag 2: daftar transaksi periode + total masuk/keluar
+  // siklus ini & lalu = satu agregat ter-cache per versi data +
+  // periode (dulu: map+filter+sort seluruh riwayat + pindai
+  // periode lalu di SETIAP renderDashboard, termasuk render
+  // langsung "tampilkan semua" tanpa perubahan data).
+  function computeDashboardPeriod(period) {
     const txs = DB.transactions
       .map((tx, i) => ({ ...tx, _idx: i }))
       .filter((tx) => isInPeriod(tx.tanggal, period))
       .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || (b._idx - a._idx));
-
     let monthIn = 0;
     let monthOut = 0;
     txs.forEach((tx) => {
@@ -539,7 +543,6 @@
       if (tx.tipe === 'Pemasukan') monthIn += tx.nominal;
       else monthOut += tx.nominal;
     });
-
     // Sprint 1 UX Fase 1 — perbandingan vs siklus gajian lalu (bukan
     // "bulan lalu" kalender): periode = siklus gajian (keputusan Liandi).
     let prevIn = 0;
@@ -554,6 +557,16 @@
         else prevOut += tx.nominal;
       });
     } catch (_) { /* tanpa data lalu: delta disembunyikan */ }
+    return { txs, monthIn, monthOut, prevIn, prevOut };
+  }
+
+  function renderDashboard() {
+    const period = DB.currentPeriod;
+    const totals = computeDashboardTotals();
+    const periodAgg = root.mkAgg
+      ? root.mkAgg.get('dashPeriod|' + period + '|' + (Number(DB.payrollDay) || 1), () => computeDashboardPeriod(period))
+      : computeDashboardPeriod(period);
+    const { txs, monthIn, monthOut, prevIn, prevOut } = periodAgg;
 
     const setText = (id, val) => {
       const el = document.getElementById(id);

@@ -69,6 +69,17 @@
     return Date.now() <= userMotionUntil;
   }
 
+  // Gambar panel tersembunyi saat idle (prewarm tambal lag 6b)
+  // tidak boleh membakar animasi di balik layar: stagger/fill/
+  // count/cycleRibbon diam selama fn jalan, state akhir tetap
+  // terpasang pemanggil, dan jendela arm pengguna tidak diubah —
+  // animasi masuk saat tab dibuka tetap jalan dari switchView.
+  var motionSuppressed = 0;
+  function withoutMotion(fn) {
+    motionSuppressed += 1;
+    try { return fn(); } finally { motionSuppressed -= 1; }
+  }
+
   // Pasang satu animasi WAAPI berlabel mk-motion; batalkan animasi
   // mk-motion lama pada elemen yang sama supaya tidak menumpuk.
   // Mengembalikan Animation atau null (reduced-motion / tanpa WAAPI /
@@ -181,7 +192,7 @@
 
   // Daftar (histori/transaksi terakhir): stagger maks 12 baris pertama.
   function staggerIn(container, selector) {
-    if (!container || !motionReady() || !userMotionArmed() || !container.querySelectorAll) return false;
+    if (!container || !motionReady() || motionSuppressed || !userMotionArmed() || !container.querySelectorAll) return false;
     var items = Array.prototype.slice.call(
       container.querySelectorAll(selector || ':scope > *'), 0, 12);
     if (!items.length) return false;
@@ -205,7 +216,7 @@
   // tidak dianimasikan — pemanggil wajib memasang teks final sendiri.
   // Panggilan baru pada elemen yang sama membatalkan putaran lama.
   function countMoney(el, from, to, format) {
-    if (!el || typeof format !== 'function' || !motionReady()
+    if (!el || typeof format !== 'function' || !motionReady() || motionSuppressed
       || typeof root.requestAnimationFrame !== 'function') return false;
     var start = Number(from);
     var end = Number(to);
@@ -231,7 +242,7 @@
     if (!fillEl) return false;
     var f = clamp01(fraction);
     fillEl.style.transform = 'scaleX(' + f + ')';
-    return !!waapi(fillEl, [
+    return !motionSuppressed && !!waapi(fillEl, [
       { transform: 'scaleX(0)' },
       { transform: 'scaleX(' + f + ')' }
     ], { duration: 600, easing: EASE_OUT, fill: 'backwards' });
@@ -273,7 +284,7 @@
   // via scaleX. Tanpa WAAPI/reduced-motion: CSS --mk-fill sudah state
   // akhir, jadi tidak ada yang perlu dilakukan.
   function fillBars(container) {
-    if (!container || !motionReady() || !userMotionArmed() || !container.querySelectorAll) return false;
+    if (!container || !motionReady() || motionSuppressed || !userMotionArmed() || !container.querySelectorAll) return false;
     var bars = Array.prototype.slice.call(container.querySelectorAll('.mk-fill-bar'), 0, 24);
     if (!bars.length) return false;
     var started = false;
@@ -321,10 +332,42 @@
     return true;
   }
 
+  // Tambal lag putaran 2 langkah 1: animasi infinite tema (flicker CRT
+  // Pixel selebar layar, kursor/LED berkedip, shimmer) berhenti selama
+  // scroll dan selama halaman tersembunyi — CSS di src/styles.html
+  // mem-pause-nya lewat class .mk-scrolling/.mk-page-hidden di <html>.
+  // Listener passive + capture supaya scroll daftar dalam (histori)
+  // ikut terhitung tanpa menahan scroll; debounce 150 ms sesudah event
+  // terakhir class dilepas dan animasi lanjut. Handler sengaja sekecil
+  // mungkin: ini jalur terpanas di WebView HP.
+  var scrollPauseTimer = 0;
+  function markScrolling() {
+    var el = root.document && root.document.documentElement;
+    if (!el || !el.classList) return;
+    el.classList.add('mk-scrolling');
+    if (scrollPauseTimer) root.clearTimeout(scrollPauseTimer);
+    scrollPauseTimer = root.setTimeout(function () {
+      scrollPauseTimer = 0;
+      el.classList.remove('mk-scrolling');
+    }, 150);
+  }
+  function syncPageHidden() {
+    var el = root.document && root.document.documentElement;
+    if (!el || !el.classList) return;
+    el.classList.toggle('mk-page-hidden', Boolean(root.document.hidden));
+  }
+  if (root.document && typeof root.addEventListener === 'function') {
+    root.addEventListener('scroll', markScrolling, { passive: true, capture: true });
+    if (typeof root.document.addEventListener === 'function') {
+      root.document.addEventListener('visibilitychange', syncPageHidden);
+    }
+  }
+
   root.mkMotion = {
     reducedMotion: reducedMotion,
     armUserMotion: armUserMotion,
     userMotionArmed: userMotionArmed,
+    withoutMotion: withoutMotion,
     enterView: enterView,
     staggerIn: staggerIn,
     countMoney: countMoney,
@@ -343,6 +386,8 @@
     shouldCountMoney: shouldCountMoney,
     viewDirection: viewDirection,
     barFraction: barFraction,
+    markScrolling: markScrolling,
+    syncPageHidden: syncPageHidden,
     DUR: DUR
   };
 })(typeof window !== 'undefined' ? window : globalThis);

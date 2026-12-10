@@ -17,7 +17,9 @@
       return;
     }
     const todayStr = localToday();
-    const rw = FinanceAnalysis.computeCashflowRunway(DB, DB.currentPeriod, DB.payrollDay, todayStr);
+    // Tambal lag 2: runway ter-cache, flows dibagi dashboard.
+    const rw = root.mkAgg ? root.mkAgg.runway(todayStr)
+      : FinanceAnalysis.computeCashflowRunway(DB, DB.currentPeriod, DB.payrollDay, todayStr);
     const toneCls = rw.status === 'deficit'
       ? 'border-rose-200 dark:border-rose-800/70 bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
       : (rw.status === 'caution'

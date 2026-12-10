@@ -362,13 +362,16 @@
   function markViewsDirty(views) {
     (views && views.length ? views : VIEW_ORDER).forEach((v) => dirtyViews.add(v));
   }
+  function pinLocked() {
+    return typeof localStorage !== 'undefined' && !!localStorage.getItem('mk_app_pin_hash')
+      && sessionStorage.getItem('mk_pin_unlocked') !== '1';
+  }
   function renderViewPanels(id) {
     if (!root.isDataReady || !dirtyViews.has(id)) return false;
     // Pagar PIN sama dengan finishReadyUiState: re-lock tengah sesi
     // tidak boleh menggambar data segar di balik blur; view tetap
     // kotor dan digambar sesudah unlock (renderAll wrapper).
-    if (typeof localStorage !== 'undefined' && localStorage.getItem('mk_app_pin_hash')
-      && sessionStorage.getItem('mk_pin_unlocked') !== '1') return false;
+    if (pinLocked()) return false;
     dirtyViews.delete(id);
     let failed = false;
     const run = (name, fn) => {
@@ -504,19 +507,97 @@
     }
   }
 
+  // Tambal lag 2 langkah 2 + 6b: sesudah panel aktif digambar,
+  // panaskan agregat panel kotor di waktu idle, lalu GAMBAR panel
+  // kotor prioritas (Dashboard + Budgeting — dua tab yang masih
+  // di atas gerbang 400 ms sesudah catat pada seed berat) selagi
+  // tersembunyi, supaya buka tab berikutnya tinggal unhide +
+  // paint. Satu panel per idle callback: render panel berat tidak
+  // menumpuk jadi satu long task, dan versi/PIN/scroll dicek
+  // ulang sebelum tiap panel.
+  // Coalesce per versi data: renderAll beruntun hanya menjadwalkan
+  // sekali untuk versi terakhir; versi berubah sebelum idle =
+  // jadwal basi dibuang (renderAll baru menjadwalkan lagi), jadi
+  // panel tidak pernah digambar dari data lama. Versi yang
+  // berubah DI TENGAH render panel (renderAll reentrant dari
+  // panel itu sendiri) menandai view itu kotor lagi.
+  // Motion ditekan selama gambar tersembunyi (withoutMotion):
+  // stagger/fill/count tidak terbakar di balik layar — animasi
+  // masuk (enterView + fillBars switchView) tetap milik aksi
+  // pengguna membuka tab.
+  const PREWARM_VIEWS = ['dashboard', 'budgeting'];
+  let prewarmScheduledVersion = -1;
+  function scheduleAggPrewarm() {
+    if (!root.mkAgg || typeof root.mkAgg.prewarm !== 'function') return;
+    if (pinLocked()) return; // terkunci: jangan hitung/gambar apa pun
+    const version = root.mkAgg.version();
+    if (prewarmScheduledVersion === version) return;
+    prewarmScheduledVersion = version;
+    queueIdlePrewarm(version, true, 0);
+  }
+  function queueIdlePrewarm(version, warmAgg, scrollRetries) {
+    const run = () => {
+      if (!root.isDataReady || !root.mkAgg || root.mkAgg.version() !== version) return;
+      if (pinLocked()) return; // re-lock sesudah jadwal dibuat: buang, unlock menjadwalkan lagi
+      // Jangan gambar panel berat di tengah scroll aktif (class
+      // dari ui-motion, lepas 150 ms sesudah scroll terakhir):
+      // tunda sebentar, maks ±6 dtk, lalu serahkan ke buka tab.
+      const scrolling = typeof document !== 'undefined' && document.documentElement
+        && document.documentElement.classList
+        && document.documentElement.classList.contains('mk-scrolling');
+      if (scrolling) {
+        if (scrollRetries < 20) setTimeout(() => queueIdlePrewarm(version, warmAgg, scrollRetries + 1), 300);
+        return;
+      }
+      if (warmAgg) {
+        const today = typeof root.localToday === 'function' ? root.localToday() : '';
+        root.mkAgg.prewarm(today);
+        if (root.mkAgg.version() !== version) return;
+      }
+      const next = PREWARM_VIEWS.find((id) => id !== activeViewId() && dirtyViews.has(id));
+      if (!next) return;
+      const draw = () => renderViewPanels(next);
+      if (root.mkMotion && typeof root.mkMotion.withoutMotion === 'function') {
+        root.mkMotion.withoutMotion(draw);
+      } else {
+        draw();
+      }
+      if (root.mkAgg.version() !== version) {
+        markViewsDirty([next]); // data berubah di tengah gambar: hasil bisa basi, gambar ulang nanti
+        return;
+      }
+      // Panel prioritas lain masih kotor: idle berikutnya, bukan
+      // sambung sinkron di callback ini.
+      if (PREWARM_VIEWS.some((id) => id !== activeViewId() && dirtyViews.has(id))) {
+        queueIdlePrewarm(version, false, 0);
+      }
+    };
+    if (typeof root.requestIdleCallback === 'function') {
+      root.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      setTimeout(run, 600);
+    }
+  }
+
   function renderAll() {
     if (!root.isDataReady) return;
     // Setiap renderAll = data/konteks berubah (transaksi, dompet,
     // budget, recurring, sync masuk, periode, akun/workspace,
     // restore, tema gelap, sembunyi nominal): semua view kotor,
     // hanya view aktif digambar sekarang.
+    // Tambal lag 2: versi data naik SEBELUM panel mana pun
+    // menggambar — cache agregat lama tidak bisa tampil basi,
+    // termasuk mutasi in-place (push/replace/rename transaksi).
+    if (root.mkAgg) root.mkAgg.bump();
     markViewsDirty();
     renderViewPanels(activeViewId());
+    scheduleAggPrewarm();
   }
 
   let controlsInitialized = false;
 
   function applyLoadedInitialData(data) {
+    if (root.mkAgg) root.mkAgg.bump(); // ganti akun/data awal: agregat akun lama wajib mati
     markViewsDirty(); // muat awal/restore/ganti akun: tak ada panel lama yang boleh dianggap bersih
     DB.transactions = data.transactions || [];
     DB.categories = data.categories || { pemasukan: [], pengeluaran: [] };
@@ -720,6 +801,11 @@
       root.__mkInitialLoadInFlight = false;
       const loader = document.getElementById('appLoader');
       if (loader) loader.classList.add('hide');
+      // Tambal lag 2 langkah 3: jalur mana pun yang mengakhiri muat
+      // awal (sukses, banner error, snapshot offline, tetap
+      // terkunci PIN) harus melepas splash native — render pertama
+      // sudah terjadi atau layar kunci/error yang tampil.
+      if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
     }
   }
 

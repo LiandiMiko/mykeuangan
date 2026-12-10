@@ -14,6 +14,7 @@
   'use strict';
 
   var VENDOR_SRI = {
+    'sweetalert2.all.min.js': 'sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY',
     'jspdf.umd.min.js': 'sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3',
     'jspdf.plugin.autotable.min.js': 'sha384-A77YsHWitrPuAj8E0AuB033EXzymUxIajnWKPzrrzqFoYYSCEpFennDUjMG2R1L3',
     'chart.umd.min.js': 'sha384-NrKB+u6Ts6AtkIhwPixiKTzgSKNblyhlk0Sohlgar9UHUBzai/sgnNNWWd291xqt',
@@ -95,9 +96,90 @@
       .then(function () { return loadScript('flatpickr-id.js'); });
   }
 
+  // Tambal lag 2 langkah 3 (cold start): SweetAlert2 malas.
+  // Ratusan pemanggil memakai Swal.fire(...) sinkron (sebagian
+  // di-await, sebagian fire-and-forget) plus API sinkron
+  // isVisible/close/getPopup/getContainer/showLoading/
+  // showValidationMessage/DismissReason. Stub di bawah menjaga
+  // semua pola itu tetap jalan tanpa mem-parse ~71 KB vendor di
+  // jalur muat pertama:
+  // - fire() memuat vendor dulu lalu mendelegasikan opsi yang sama
+  //   persis; hasilnya Promise hasil dialog asli (await/.then
+  //   pemanggil tidak berubah). Callback didOpen/preConfirm
+  //   pemanggil berjalan sesudah vendor asli menggantikan
+  //   window.Swal, jadi Swal.showLoading() di dalamnya kena yang
+  //   asli.
+  // - API sinkron sebelum vendor termuat: isVisible()=false,
+  //   getPopup/getContainer()=null, close/showLoading/
+  //   showValidationMessage()=no-op. Sesudah termuat semuanya
+  //   mendelegasikan ke vendor asli (stub tetap terpasang hanya
+  //   bila vendor gagal menimpa global — normalnya vendor menimpa
+  //   window.Swal dan stub tidak lagi terlihat pemanggil).
+  // - Gagal muat (vendor hilang — build menjamin file ada +
+  //   ter-precache SW / lokal di APK): fire() resolve sebagai
+  //   dialog dibatalkan, bukan menggantung/reject liar ke
+  //   pemanggil fire-and-forget.
+  var swalStub = null;
+  function realSwal() {
+    return (root.Swal && root.Swal !== swalStub) ? root.Swal : null;
+  }
+  function ensureSwal() {
+    if (realSwal()) return Promise.resolve(realSwal());
+    return loadScript('sweetalert2.all.min.js').then(function () {
+      var real = realSwal();
+      if (!real) throw new Error('SweetAlert2 gagal dimuat');
+      return real;
+    });
+  }
+  function installSwalStub() {
+    if (root.Swal) return;
+    swalStub = {
+      // Nilai enum yang sama dengan SweetAlert2 11.14.5 — pemanggil
+      // membandingkan result.dismiss === Swal.DismissReason.cancel
+      // dsb. sebelum vendor termuat.
+      DismissReason: { cancel: 'cancel', backdrop: 'backdrop', close: 'close', esc: 'esc', timer: 'timer' },
+      fire: function () {
+        var args = arguments;
+        return ensureSwal().then(function (real) {
+          return real.fire.apply(real, args);
+        }).catch(function (err) {
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[swal] dialog gagal dimuat:', err);
+          }
+          return { isConfirmed: false, isDenied: false, isDismissed: true, dismiss: 'close' };
+        });
+      },
+      isVisible: function () { var r = realSwal(); return r ? r.isVisible() : false; },
+      close: function () { var r = realSwal(); if (r) r.close.apply(r, arguments); },
+      getPopup: function () { var r = realSwal(); return r ? r.getPopup() : null; },
+      getContainer: function () { var r = realSwal(); return r ? r.getContainer() : null; },
+      showLoading: function () { var r = realSwal(); if (r) r.showLoading.apply(r, arguments); },
+      showValidationMessage: function () { var r = realSwal(); if (r) r.showValidationMessage.apply(r, arguments); },
+      mixin: function () { return swalStub; }
+    };
+    root.Swal = swalStub;
+    // Panaskan jauh sesudah boot (3,5 dtk + idle) supaya dialog
+    // pertama pengguna tidak membayar muat+parse, tapi parse
+    // tetap benar-benar di luar jalur cold start / render
+    // pertama / splash. Bila pengguna membuka dialog sebelum
+    // pemanasan, fire() memakai janji muat yang sama.
+    var warm = function () { ensureSwal().catch(function () { /* fire() berikutnya mencoba lagi */ }); };
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () {
+        if (typeof root.requestIdleCallback === 'function') {
+          root.requestIdleCallback(warm, { timeout: 8000 });
+        } else {
+          warm();
+        }
+      }, 3500);
+    }
+  }
+  installSwalStub();
+
   Object.assign(root, {
     ensureChart: ensureChart,
     ensureJsPdf: ensureJsPdf,
-    ensureFlatpickr: ensureFlatpickr
+    ensureFlatpickr: ensureFlatpickr,
+    ensureSwal: ensureSwal
   });
 })(window);

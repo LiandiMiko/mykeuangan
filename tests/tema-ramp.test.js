@@ -257,7 +257,7 @@ test('tema-ramp (4): snapshot token terang + gelap, Inter 400, tanpa script/CDN 
   // Judul dikecualikan dari Plus Jakarta Sans (aturan judul umum).
   assert.match(stylesHtml, /html:not\(\.theme-pixel\):not\(\.theme-mission\):not\(\.theme-ramp\) h1,/);
   // Ramp tidak menambah tag <script> ke styles.html (tetap 4 lama).
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus 4 tag <script> (GSAP dicabut tambal lemot 10 Des 2026, motion WAAPI) — Ramp tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 3, 'styles.html harus 3 tag <script> (GSAP dicabut tambal lemot, SweetAlert2 malas tambal lag 2 langkah 3) — Ramp tidak boleh menambah script');
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);
   // Halaman standalone delete-account.html TIDAK memakai sistem tema.
   assert.doesNotMatch(deleteHtml, /theme-ramp/);

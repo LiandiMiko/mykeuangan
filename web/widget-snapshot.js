@@ -37,6 +37,12 @@
   var PLUGIN_NAME = 'WidgetSnapshot';
   var SNAPSHOT_VERSION = 1;
   var PUSH_DEBOUNCE_MS = 5000;
+  // Tambal lag 2 langkah 2: push sesudah renderAll TIDAK lagi
+  // menempel jalur catat. Dijadwalkan idle: tunggu jeda tenang
+  // (catat beruntun menggeser jadwal), lalu requestIdleCallback.
+  // Push paksa (background/logout/masked) tetap seketika.
+  var PUSH_IDLE_DELAY_MS = 6000;
+  var PUSH_IDLE_TIMEOUT_MS = 4000;
   var RUNWAY_STATUS_OK = ['aman', 'caution', 'deficit'];
   var WIDGET_SHOW_BALANCE_KEY = 'mk_widget_show_balance';
   var MASKED_TEXT = '••••';
@@ -239,12 +245,18 @@
         saldo = el ? parseSaldoText(el.innerText || el.textContent || '') : null;
       }
       var runway = null;
-      if (typeof FinanceAnalysis !== 'undefined' && FinanceAnalysis &&
-        typeof FinanceAnalysis.computeCashflowRunway === 'function' &&
-        typeof root.localToday === 'function') {
+      if (typeof root.localToday === 'function') {
         try {
-          runway = FinanceAnalysis.computeCashflowRunway(
-            db, db.currentPeriod, db.payrollDay, root.localToday());
+          // Tambal lag 2: runway ter-cache per versi data (flows
+          // dibagi dashboard) — collect di idle tidak memindai
+          // ulang seluruh transaksi.
+          if (root.mkAgg && typeof root.mkAgg.runway === 'function') {
+            runway = root.mkAgg.runway(root.localToday());
+          } else if (typeof FinanceAnalysis !== 'undefined' && FinanceAnalysis &&
+            typeof FinanceAnalysis.computeCashflowRunway === 'function') {
+            runway = FinanceAnalysis.computeCashflowRunway(
+              db, db.currentPeriod, db.payrollDay, root.localToday());
+          }
         } catch (_) { runway = null; }
       }
       // Kembalikan snapshot v1 yang SUDAH dinormalisasi (runway bentuk
@@ -259,7 +271,8 @@
       var todayExpense = null;
       try {
         var today = typeof root.localToday === 'function' ? root.localToday() : null;
-        if (today && Array.isArray(db.transactions)) {
+        var computeTodayExpense = function () {
+          if (today && Array.isArray(db.transactions)) {
           var walletCur = {};
           (db.wallets || []).forEach(function (w) {
             walletCur[w.id] = String((w && w.currency) || 'IDR').toUpperCase();
@@ -270,8 +283,13 @@
             if (cur !== 'IDR') return acc;
             var n = Number(tx.nominal);
             return acc + (Number.isFinite(n) && n > 0 ? n : 0);
-          }, 0);
-        }
+            }, 0);
+          }
+          return todayExpense;
+        };
+        todayExpense = (root.mkAgg && today)
+          ? root.mkAgg.get('todayExpense|' + today, computeTodayExpense)
+          : computeTodayExpense();
       } catch (_) { todayExpense = null; }
       return buildWidgetSnapshot({ saldo: saldo, runway: runway, masked: isWidgetBalanceMasked(), theme: getWidgetTheme(), todayExpense: todayExpense, updatedAt: Date.now() });
     } catch (_) {
@@ -298,11 +316,53 @@
 
   var lastPushAt = 0;
   var lastResult = { ok: false, reason: 'belum pernah push', at: 0 };
+  // Sidik jari isi snapshot terakhir yang TERKIRIM (tanpa
+  // updatedAt): push idle yang isinya sama persis dilewati —
+  // widget sudah akurat, tidak perlu bangunkan plugin native.
+  var lastPushedFingerprint = null;
+  var scheduledTimer = null;
+  var scheduledIdleId = null;
+  function snapshotFingerprint(snapshot) {
+    if (!snapshot) return null;
+    var copy = {};
+    Object.keys(snapshot).forEach(function (k) {
+      if (k !== 'updatedAt') copy[k] = snapshot[k];
+    });
+    return JSON.stringify(copy);
+  }
+  function cancelScheduledPush() {
+    if (scheduledTimer !== null) { clearTimeout(scheduledTimer); scheduledTimer = null; }
+    if (scheduledIdleId !== null && typeof root.cancelIdleCallback === 'function') {
+      root.cancelIdleCallback(scheduledIdleId);
+    }
+    scheduledIdleId = null;
+  }
+  // Jadwalkan push idle sesudah renderAll. Coalesce: panggilan
+  // berikutnya menggeser jadwal, jadi catat beruntun hanya
+  // menghasilkan satu push sesudah pengguna tenang.
+  function scheduleWidgetSnapshotPush() {
+    if (!isNativeApp()) return false;
+    cancelScheduledPush();
+    scheduledTimer = setTimeout(function () {
+      scheduledTimer = null;
+      var run = function () {
+        scheduledIdleId = null;
+        pushWidgetSnapshot();
+      };
+      if (typeof root.requestIdleCallback === 'function') {
+        scheduledIdleId = root.requestIdleCallback(run, { timeout: PUSH_IDLE_TIMEOUT_MS });
+      } else {
+        run();
+      }
+    }, PUSH_IDLE_DELAY_MS);
+    return true;
+  }
 
   // Dorong snapshot ke native. Tidak pernah throw. Mengembalikan
   // Promise<boolean>: true hanya bila snapshot benar-benar terkirim.
   async function pushWidgetSnapshot(options) {
     var opts = options || {};
+    if (opts.force) cancelScheduledPush();
     try {
       if (!isNativeApp()) { lastResult = { ok: false, reason: 'bukan aplikasi native', at: Date.now() }; return false; }
       var plugin = getWidgetPlugin();
@@ -324,7 +384,13 @@
         lastResult = { ok: false, reason: 'tidak ada data snapshot', at: now };
         return false;
       }
+      var fingerprint = snapshotFingerprint(snapshot);
+      if (!opts.force && fingerprint !== null && fingerprint === lastPushedFingerprint) {
+        lastResult = { ok: false, reason: 'tidak berubah sejak push terakhir', at: now };
+        return false;
+      }
       await plugin.pushSnapshot({ snapshot: JSON.stringify(snapshot) });
+      lastPushedFingerprint = fingerprint;
       lastPushAt = now;
       lastResult = { ok: true, reason: 'terkirim', at: now };
       return true;
@@ -394,7 +460,8 @@
       root.renderAll = function () {
         var out = origRenderAll.apply(this, arguments);
         try { consumeWidgetLaunchAction(); } catch (_) { /* ignore */ }
-        pushWidgetSnapshot();
+        // Tambal lag 2: jangan menempel jalur catat — idle saja.
+        scheduleWidgetSnapshotPush();
         return out;
       };
     }
@@ -459,6 +526,11 @@
     dispatchWidgetAction: dispatchWidgetAction,
     consumeWidgetLaunchAction: consumeWidgetLaunchAction,
     installWidgetSnapshotHooks: installWidgetSnapshotHooks,
+    scheduleWidgetSnapshotPush: scheduleWidgetSnapshotPush,
+    cancelScheduledPush: cancelScheduledPush,
+    snapshotFingerprint: snapshotFingerprint,
+    PUSH_IDLE_DELAY_MS: PUSH_IDLE_DELAY_MS,
+    getLastPushedFingerprint: function () { return lastPushedFingerprint; },
     getLastResult: function () { return lastResult; },
     getLastPushAt: function () { return lastPushAt; }
   };

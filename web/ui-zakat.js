@@ -1,11 +1,17 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, FinancePro, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, getPeriodRange, getPeriodLabel, walletBalances, renderCategoryChips, switchView, t, mkActionAttrs, localToday */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, FinancePro, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, getPeriodRange, getPeriodLabel, walletBalances, renderCategoryChips, switchView, t, mkActionAttrs, localToday, currentLang */
 /* ============================================================
    ZAKAT PENGHASILAN + MAAL (langkah 5 Catat Cepat, F4)
    Panel di halaman Budgeting sesudah Target Keuangan (tanpa
    tab/sidebar baru). Rumus terbuka langkah demi langkah;
-   harga emas/perak SELALU input manual pengguna tersimpan
-   per akun (DB.zakatSettings; demo = state sesi). Tidak ada
+   harga emas diambil OTOMATIS dari CoinGecko (PAX Gold, jalur
+   existing supabase-portfolio) sekali saat panel dibuka —
+   cache harian di localStorage, bukan tiap render — berlabel
+   sumber + waktu ambil. Input manual (DB.zakatSettings; demo
+   = state sesi) hanya override opsional yang menang bila
+   diisi pengguna; harga perak tetap manual. Fetch gagal =
+   harga cache terakhir / manual berlabel jujur, tidak
+   dikarang. Tidak ada
    pencatatan otomatis: "Catat zakat ini" hanya membuka form
    existing terisi kategori zakat + nominal hasil; transaksi
    lahir setelah pengguna menekan Simpan, lalu toast
@@ -21,6 +27,85 @@
   let incomeOverride = null; // null = ikut data siklus berjalan
   let incomeOverridePeriod = '';
   let lastResults = { income: null, maal: null };
+  // Harga emas otomatis: status idle|loading|ok|stale|failed.
+  // attempted = sudah dicoba sesi ini (sukses/gagal/cache segar)
+  // supaya render berulang TIDAK fetch berulang.
+  const GOLD_CACHE_KEY = 'mk_zakat_gold_price_v1';
+  let autoGold = { price: null, fetchedAt: 0, status: 'idle' };
+  let autoGoldAttempted = false;
+
+  function readGoldCache() {
+    try {
+      const raw = root.localStorage && root.localStorage.getItem(GOLD_CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      const fp = root.FinancePro;
+      const price = fp && fp.resolveZakatGoldPrice
+        ? fp.resolveZakatGoldPrice({ autoPrice: parsed && parsed.price }).price : null;
+      const fetchedAt = Number(parsed && parsed.fetchedAt) || 0;
+      if (price && fetchedAt > 0) return { price, fetchedAt };
+    } catch (_) { /* cache rusak = anggap tidak ada */ }
+    return null;
+  }
+  function ensureAutoGoldPrice() {
+    if (autoGoldAttempted) return;
+    autoGoldAttempted = true;
+    const fp = root.FinancePro;
+    const cache = readGoldCache();
+    if (cache && fp && fp.zakatGoldCacheFresh(cache.fetchedAt, Date.now())) {
+      autoGold = { price: cache.price, fetchedAt: cache.fetchedAt, status: 'ok' };
+      return;
+    }
+    const fetcher = root.__mkSb && root.__mkSb.fetchCoinGeckoIdrPrices;
+    if (typeof fetcher !== 'function' || !fp || !fp.zakatGoldPricePerGramFromPaxg) {
+      autoGold = cache
+        ? { price: cache.price, fetchedAt: cache.fetchedAt, status: 'stale' }
+        : { price: null, fetchedAt: 0, status: 'failed' };
+      return;
+    }
+    autoGold = { price: cache ? cache.price : null, fetchedAt: cache ? cache.fetchedAt : 0, status: 'loading' };
+    fetcher([], true).then((prices) => {
+      const price = fp.zakatGoldPricePerGramFromPaxg(prices && prices.PAXG);
+      if (!price) throw new Error('PAXG kosong');
+      autoGold = { price, fetchedAt: Date.now(), status: 'ok' };
+      try {
+        if (root.localStorage) {
+          root.localStorage.setItem(GOLD_CACHE_KEY,
+            JSON.stringify({ price, fetchedAt: autoGold.fetchedAt }));
+        }
+      } catch (_) { /* cache gagal simpan: harga sesi ini tetap dipakai */ }
+    }).catch(() => {
+      // Gagal ambil (offline/demo tanpa jaringan/rate-limit):
+      // pakai cache terakhir berlabel basi, atau tidak ada harga
+      // sama sekali — jangan karang angka.
+      autoGold = cache
+        ? { price: cache.price, fetchedAt: cache.fetchedAt, status: 'stale' }
+        : { price: null, fetchedAt: 0, status: 'failed' };
+    }).then(() => {
+      // Gambar ulang hanya bila panelnya memang sedang tampil.
+      const el = document.getElementById('zakatPanel');
+      if (el && !el.classList.contains('hide')) renderZakatPanel();
+    });
+  }
+  function retryZakatGoldPrice() {
+    autoGoldAttempted = false;
+    ensureAutoGoldPrice();
+    renderZakatPanel();
+  }
+  function useAutoZakatGoldPrice() {
+    const settings = syncDraftFromDb();
+    settings.goldPricePerGram = null;
+    draftDirty = true;
+    renderZakatPanel();
+  }
+  function goldFetchedLabel() {
+    if (!autoGold.fetchedAt) return '';
+    try {
+      const locale = (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en-US' : 'id-ID';
+      return new Date(autoGold.fetchedAt).toLocaleString(locale, {
+        day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+      });
+    } catch (_) { return ''; }
+  }
 
   function fillTpl(str, vars) {
     return String(str || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
@@ -72,20 +157,24 @@
     const fp = root.FinancePro;
     const settings = syncDraftFromDb();
     const cyc = cycleIncome();
+    const gold = fp.resolveZakatGoldPrice({
+      manualPrice: settings.goldPricePerGram,
+      autoPrice: autoGold.price
+    });
     const income = fp.computeZakatIncome({
       income: cyc.income,
       mode: settings.incomeMode,
       basicNeeds: settings.basicNeeds,
-      goldPricePerGram: settings.goldPricePerGram
+      goldPricePerGram: gold.price
     });
     const maal = fp.zakatMaalFromData({
       wallets: DB.wallets || [],
       walletBalances: (typeof walletBalances === 'function') ? walletBalances() : {},
       assets: DB.assets || [],
-      settings
+      settings: Object.assign({}, settings, { goldPricePerGram: gold.price })
     });
     lastResults = { income, maal };
-    return { settings, cyc, income, maal };
+    return { settings, cyc, income, maal, gold };
   }
 
   function stepRow(text, strong) {
@@ -178,10 +267,10 @@
   const inputCls = 'w-full min-h-11 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand font-bold text-slate-800 dark:text-white text-sm tabular-nums';
   const labelCls = 'block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-500 dark:text-slate-400';
   const hintCls = 'text-xs text-slate-500 dark:text-slate-400 mt-1.5';
-  function nominalField(id, field, labelKey, value, hintHtml) {
+  function nominalField(id, field, labelKey, value, hintHtml, placeholder) {
     return `<div class="min-w-0">
       <label for="${id}" class="${labelCls}">${escapeHtmlJS(t(labelKey))}</label>
-      <input type="text" id="${id}" inputmode="numeric" autocomplete="off" placeholder="0"
+      <input type="text" id="${id}" inputmode="numeric" autocomplete="off" placeholder="${escapeAttrJS(placeholder || '0')}"
         value="${escapeAttrJS(value ? formatNominalInputValue(value) : '')}"
         data-action="zakatDraftInput" data-args='["${field}","$value"]' data-action-on="input" class="${inputCls}">
       ${hintHtml || ''}
@@ -207,6 +296,31 @@
     </label>`;
   }
 
+  function goldHintHtml(gold) {
+    const time = goldFetchedLabel();
+    const retryBtn = `<button type="button" ${mkActionAttrs('retryZakatGoldPrice')}
+      class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">${escapeHtmlJS(t('zakat.gold_retry'))}</button>`;
+    let text;
+    let action = '';
+    if (autoGold.status === 'loading') {
+      text = t('zakat.gold_auto_loading');
+    } else if (gold.source === 'manual' && autoGold.price) {
+      text = fillTpl(t('zakat.gold_manual_wins'), { amount: fmt(autoGold.price), time });
+      action = `<button type="button" ${mkActionAttrs('useAutoZakatGoldPrice')}
+        class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">${escapeHtmlJS(t('zakat.gold_use_auto'))}</button>`;
+    } else if (autoGold.status === 'stale' && autoGold.price) {
+      text = fillTpl(t('zakat.gold_auto_stale'), { amount: fmt(autoGold.price), time });
+      action = retryBtn;
+    } else if (autoGold.status === 'failed' || (autoGold.status !== 'ok' && !autoGold.price)) {
+      text = gold.source === 'manual' ? t('zakat.gold_auto_failed_manual') : t('zakat.gold_auto_failed');
+      action = retryBtn;
+    } else {
+      text = fillTpl(t('zakat.gold_auto_source'), { amount: fmt(autoGold.price), time });
+    }
+    return `<p class="${hintCls} tabular-nums">${escapeHtmlJS(text)}</p>
+      ${action ? `<div class="mt-1.5">${action}</div>` : ''}`;
+  }
+
   function renderZakatPanel() {
     renderZakatHaulBanner();
     const el = document.getElementById('zakatPanel');
@@ -215,7 +329,8 @@
     if (!root.isDataReady || !fp || typeof fp.computeZakatIncome !== 'function') {
       el.classList.add('hide'); renderHtml(el, ''); return;
     }
-    const { settings, cyc, income, maal } = computeAll();
+    ensureAutoGoldPrice();
+    const { settings, cyc, income, maal, gold } = computeAll();
     el.classList.remove('hide');
     const rangeLabel = (typeof getPeriodLabel === 'function')
       ? getPeriodLabel(DB.currentPeriod, DB.payrollDay) : DB.currentPeriod;
@@ -260,7 +375,8 @@
           <p class="text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl px-3 py-2.5 mt-3">${escapeHtmlJS(t('zakat.disclaimer'))}</p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
             ${nominalField('zakatGoldPrice', 'goldPricePerGram', 'zakat.gold_price', settings.goldPricePerGram,
-              `<p class="${hintCls}">${escapeHtmlJS(t('zakat.gold_price_hint'))}</p>`)}
+              goldHintHtml(gold),
+              autoGold.price ? formatNominalInputValue(autoGold.price) : '0')}
             ${nominalField('zakatSilverPrice', 'silverPricePerGram', 'zakat.silver_price', settings.silverPricePerGram,
               `<p class="${hintCls}">${escapeHtmlJS(t('zakat.silver_price_hint'))}</p>`)}
           </div>
@@ -519,6 +635,7 @@
 
   Object.assign(root, {
     renderZakatPanel, renderZakatHaulBanner, zakatDraftInput,
-    setZakatIncomeMode, saveZakatSettings, recordZakat, openZakatPanel
+    setZakatIncomeMode, saveZakatSettings, recordZakat, openZakatPanel,
+    retryZakatGoldPrice, useAutoZakatGoldPrice
   });
 })(typeof window !== 'undefined' ? window : globalThis);

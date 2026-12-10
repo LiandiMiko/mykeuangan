@@ -760,6 +760,9 @@
   });
 
   core.fetchDirectMarketPricesIDR = fetchDirectMarketPricesIDR;
+  // Panel zakat memakai jalur CoinGecko yang sama persis (PAXG)
+  // untuk harga emas otomatisnya — satu sumber, tanpa fetch baru.
+  core.fetchCoinGeckoIdrPrices = fetchCoinGeckoIdrPrices;
   core.refreshPricesDirect = refreshPricesDirect;
   core.computeWalletBalanceFromState = computeWalletBalanceFromState;
   core.MAX_NOMINAL = MAX_NOMINAL;

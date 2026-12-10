@@ -135,13 +135,12 @@
         { id: 'demo-rule-kopi', keyword: 'kopi', kategori: 'Makanan', tipe: 'Pengeluaran', walletId: '', active: false }
       ],
       // Langkah 5 Catat Cepat demo: pengaturan zakat contoh —
-      // harga emas Rp1.400.000/gram adalah ANGKA CONTOH demo
-      // (di akun asli pengguna mengisi sendiri; aplikasi tidak
-      // mengambil harga dari internet). Penghasilan demo siklus
-      // ini Rp10,5 jt mencapai nisab bulanan contoh ini, maal
-      // dari saldo dompet + emas 10 gram + piutang - utang.
+      // harga emas SENGAJA kosong supaya panel mengambil harga
+      // otomatis CoinGecko seperti akun asli (gagal ambil =
+      // label jujur + isi manual, demo tetap aman). Maal dari
+      // saldo dompet + emas 10 gram + piutang - utang.
       zakatSettings: {
-        goldPricePerGram: 1400000,
+        goldPricePerGram: null,
         silverPricePerGram: null,
         incomeMode: 'gross',
         basicNeeds: 4000000,

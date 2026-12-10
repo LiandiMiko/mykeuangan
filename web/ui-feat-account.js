@@ -187,6 +187,9 @@
   // membuktikan kepemilikan akun dengan password akun (Supabase Auth).
   // Bila berhasil, semua counter direset; bila batal/gagal, tetap terkunci.
   async function promptAccountPasswordReverify() {
+    // Dialog verifikasi bisa jadi layar pertama (pemulihan PIN) —
+    // splash native tidak boleh menutupinya.
+    if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
     const sb = (root.__mkSb && root.__mkSb.sb) || root.sb || null;
     if (!sb || !sb.auth || typeof sb.auth.signInWithPassword !== 'function' || typeof sb.auth.getUser !== 'function') {
       await Swal.fire({
@@ -1456,6 +1459,10 @@
     }
     if (!document.body.contains(pinLockOverlayEl)) document.body.appendChild(pinLockOverlayEl);
     pinLockOverlayEl.classList.remove('hide');
+    // Tambal lag 2 langkah 3: overlay kunci adalah layar pertama
+    // yang harus dilihat pengguna — splash native (launchAutoHide
+    // false) wajib hilang di sini, bukan menunggu dashboard.
+    if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
   function hidePinLockOverlay() {
     if (pinLockOverlayEl) pinLockOverlayEl.classList.add('hide');

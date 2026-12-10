@@ -1032,7 +1032,9 @@
     return Date.UTC(y, m - 1, d);
   }
 
-  function computeCycleForecast(transactions, budgets, period, payrollDay, todayStr) {
+  // precomputedSummary opsional (tambal lag 2): summarizePeriod
+  // ter-cache lapisan UI untuk periode aktif yang sama.
+  function computeCycleForecast(transactions, budgets, period, payrollDay, todayStr, precomputedSummary) {
     const activePeriod = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(period || ''))
       ? String(period)
       : core.formatDate(new Date()).slice(0, 7);
@@ -1040,7 +1042,7 @@
       ? String(todayStr).slice(0, 10)
       : core.formatDate(new Date());
     const range = core.getPeriodRange(activePeriod, payrollDay);
-    const summary = core.summarizePeriod(budgets, transactions, activePeriod, payrollDay);
+    const summary = precomputedSummary || core.summarizePeriod(budgets, transactions, activePeriod, payrollDay);
     const dayMs = 86400000;
     const totalDays = Math.max(1, Math.round((parseIsoDayMs(range.end) - parseIsoDayMs(range.start)) / dayMs) + 1);
     const isUpcoming = curDate < range.start;

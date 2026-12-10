@@ -338,19 +338,26 @@
     };
   }
 
-  function monthlyTrend(budgets, transactions, endPeriod, payrollDay, count) {
+  // summarizeFn opsional (tambal lag 2): penyedia ringkasan ter-cache
+  // per periode dari lapisan UI (mkAgg); tanpa itu perilaku murni lama.
+  function monthlyTrend(budgets, transactions, endPeriod, payrollDay, count, summarizeFn) {
     const total = Math.max(1, Math.min(60, Math.trunc(Number(count) || 6)));
     parsePeriod(endPeriod);
     return Array.from({ length: total }, (_, index) => {
       const period = shiftPeriod(endPeriod, index - total + 1);
-      return summarizePeriod(budgets, transactions, period, payrollDay);
+      return typeof summarizeFn === 'function'
+        ? summarizeFn(period)
+        : summarizePeriod(budgets, transactions, period, payrollDay);
     });
   }
 
-  function periodInsights(budgets, transactions, period, payrollDay) {
-    const current = summarizePeriod(budgets, transactions, period, payrollDay);
+  function periodInsights(budgets, transactions, period, payrollDay, summarizeFn) {
+    const summarize = typeof summarizeFn === 'function'
+      ? summarizeFn
+      : (target) => summarizePeriod(budgets, transactions, target, payrollDay);
+    const current = summarize(period);
     const previousPeriod = shiftPeriod(period, -1);
-    const previous = summarizePeriod(budgets, transactions, previousPeriod, payrollDay);
+    const previous = summarize(previousPeriod);
     const highestSpending = current.rows
       .filter((row) => row.actual > 0)
       .sort((left, right) => right.actual - left.actual || left.category.localeCompare(right.category))[0] || null;

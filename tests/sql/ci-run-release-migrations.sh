@@ -38,3 +38,4 @@ apply tests/sql/restore-feature-metadata-regression.sql
 apply tests/sql/recurring-frequency-regression.sql
 apply tests/sql/atomic-split-regression.sql
 apply tests/sql/workspace-ledger-regression.sql
+apply tests/sql/initial-data-rpc-regression.sql

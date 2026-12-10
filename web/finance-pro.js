@@ -1196,13 +1196,16 @@
   // Langkah 5 Catat Cepat (F4): ZAKAT PENGHASILAN + ZAKAT MAAL.
   // Rumus TERBUKA dan deterministik, ditampilkan langkah demi
   // langkah di panel: nisab = 85 gram emas, zakat = 2,5% dari
-  // basis bila basis mencapai nisab. Harga emas (dan perak)
-  // SELALU input manual pengguna yang tersimpan per akun di
-  // settings (key 'zakatSettings', RLS own-rows, tanpa migrasi)
-  // — aplikasi tidak mengambil harga dari internet/API dan
-  // tidak mengarang angka. Tanpa harga emas, hasil TIDAK
-  // dihitung: fungsi mengembalikan alasan 'gold_price_missing'
-  // supaya UI meminta pengguna mengisinya. Ini kalkulator
+  // basis bila basis mencapai nisab. Harga emas diambil
+  // OTOMATIS dari CoinGecko (PAX Gold, jalur existing
+  // supabase-portfolio) saat panel dibuka, berlabel sumber +
+  // waktu ambil; input manual pengguna (tersimpan per akun di
+  // settings key 'zakatSettings', RLS own-rows, tanpa migrasi)
+  // adalah override opsional yang MENANG bila diisi. Harga
+  // perak tetap manual. Tanpa harga emas sama sekali (fetch
+  // gagal + tanpa cache/manual), hasil TIDAK dihitung: fungsi
+  // mengembalikan alasan 'gold_price_missing' — angka tidak
+  // pernah dikarang. Ini kalkulator
   // bantu hitung, bukan fatwa; tidak ada pencatatan otomatis —
   // transaksi hanya lahir dari klik "Catat zakat ini" + Simpan
   // pengguna di form existing.
@@ -1247,6 +1250,35 @@
     const n = Number(value);
     if (!Number.isFinite(n) || n <= 0) return null;
     return Math.min(Math.round(n), ZAKAT_MAX_AMOUNT);
+  }
+  // 1 token PAX Gold (PAXG) = 1 troy ounce emas murni, dan harga
+  // CoinGecko-nya Rupiah per token — satuan yang sama yang sudah
+  // dipakai refresh harga aset emas di supabase-portfolio.js
+  // (goldOz / 31.1034768 = harga per gram).
+  const ZAKAT_GRAMS_PER_TROY_OUNCE = 31.1034768;
+  function zakatGoldPricePerGramFromPaxg(paxgIdrPerOunce) {
+    const n = Number(paxgIdrPerOunce);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return zakatCleanPrice(n / ZAKAT_GRAMS_PER_TROY_OUNCE);
+  }
+  // Harga efektif: manual (override pengguna) menang atas
+  // otomatis; tanpa keduanya null (tidak dikarang).
+  function resolveZakatGoldPrice(input) {
+    const opts = input && typeof input === 'object' ? input : {};
+    const manual = zakatCleanPrice(opts.manualPrice);
+    if (manual !== null) return { price: manual, source: 'manual' };
+    const auto = zakatCleanPrice(opts.autoPrice);
+    if (auto !== null) return { price: auto, source: 'auto' };
+    return { price: null, source: 'none' };
+  }
+  // Cache harga otomatis segar = diambil pada hari kalender
+  // lokal yang sama; lewat hari = ambil lagi saat panel dibuka.
+  function zakatGoldCacheFresh(fetchedAt, now) {
+    const a = new Date(Number(fetchedAt) || 0);
+    const b = new Date(Number(now) || 0);
+    if (!Number.isFinite(a.getTime()) || !Number.isFinite(b.getTime()) || a.getTime() <= 0) return false;
+    return a.getFullYear() === b.getFullYear()
+      && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
   // Normalisasi pengaturan zakat (satu sumber kebenaran untuk
   // demo, settings server, backup). Ketat: nilai rusak DITOLAK
@@ -1423,7 +1455,7 @@
   // diisi manual di utang jatuh tempo bila mau dikurangkan;
   // dompet valas tidak ikut karena belum dikonversi), aset
   // tercatat selain emas pada nilai tercatatnya, dan gram emas
-  // dari aset emas (dinilai harga manual pengguna, BUKAN nilai
+  // dari aset emas (dinilai harga efektif (manual/otomatis), BUKAN nilai
   // pasar yang mungkin pernah diambil aplikasi). Sisanya
   // input manual dari pengaturan.
   function zakatMaalFromData(input) {
@@ -1582,7 +1614,8 @@
     normalizeZakatSettings, zakatDefaultSettings, isZakatCategory, resolveZakatCategory,
     zakatIncomeFromTransactions, computeZakatIncome, computeZakatMaal,
     zakatMaalFromData, zakatHistorySummary, zakatHaulStatus,
-    ZAKAT_CATEGORY, ZAKAT_NISAB_GOLD_GRAMS, ZAKAT_RATE,
+    zakatGoldPricePerGramFromPaxg, resolveZakatGoldPrice, zakatGoldCacheFresh,
+    ZAKAT_CATEGORY, ZAKAT_NISAB_GOLD_GRAMS, ZAKAT_RATE, ZAKAT_GRAMS_PER_TROY_OUNCE,
     normalizeReminderSettings, reminderDefaultSettings, anyReminderOn,
     REMINDER_HOURS_WIB, REMINDER_DEFAULT_HOUR_WIB,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance

@@ -206,7 +206,9 @@ test('7d-b dist: SEMUA tag app defer, jumlah = file dist/app minus modul lazy, u
   // ter-precache, tapi SENGAJA tanpa tag — dimuat lazy-modules.js
   // saat view/aksi pertama dipakai.
   const lazyFiles = ['transaction-import.js', 'ui-admin.js', 'ui-ai.js', 'ui-export.js',
-    'ui-feat-backup.js', 'ui-pro-palette.js', 'ui-pro-reports.js', 'ui-pro-insights.js'];
+    'ui-feat-backup.js', 'ui-pro-palette.js', 'ui-pro-reports.js', 'ui-pro-insights.js',
+    // Tambal lag 2 langkah 3: kamus EN malas, dimuat ensureLangDict.
+    'i18n-en.js'];
   assert.equal(deferTags.length, appFiles.length - lazyFiles.length,
     `tag app defer (${deferTags.length}) harus sama dengan file dist/app (${appFiles.length}) minus ${lazyFiles.length} modul lazy`);
   assert.deepEqual([...deferTags].sort(), appFiles.filter((f) => !lazyFiles.includes(f)).sort(),

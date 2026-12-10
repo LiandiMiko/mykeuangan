@@ -472,7 +472,7 @@ test('tema-mission (8): tanpa overlay pemblokir / boot screen, tanpa backdrop-fi
   // Tombol nonaktif tetap terbaca: opacity 1 (bukan diredupkan).
   assert.match(missionBlock, /button:disabled \{[\s\S]*?opacity: 1;/);
   // Mission tidak menambah tag <script> ke styles.html (tetap 4 lama).
-  assert.equal((stylesHtml.match(/<script/g) || []).length, 4, 'styles.html harus 4 tag <script> (GSAP dicabut tambal lemot 10 Des 2026, motion WAAPI) — Mission tidak boleh menambah script');
+  assert.equal((stylesHtml.match(/<script/g) || []).length, 3, 'styles.html harus 3 tag <script> (GSAP dicabut tambal lemot, SweetAlert2 malas tambal lag 2 langkah 3) — Mission tidak boleh menambah script');
   assert.doesNotMatch(missionCss, /<script/i);
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);
 });
