@@ -9,18 +9,100 @@
     ? require('./finance-analysis-portfolio.js')
     : root.FinanceAnalysisPortfolio;
 
+  // Audit 10 Des 2026 Kritis 3: skor kesehatan TIDAK diminta dari
+  // model AI. Angka skor dihitung deterministik oleh
+  // computeHealthScore() dari data periode; AI hanya menulis
+  // narasi (ringkasan/sorotan/peringatan/rekomendasi).
   const CASHFLOW_ANALYSIS_SCHEMA = {
     type: 'object',
     properties: {
-      healthScore: { type: 'integer' },
-      statusLabel: { type: 'string' },
       ringkasan: { type: 'string' },
       sorotan: { type: 'array', items: { type: 'string' } },
       bocorAnggaran: { type: 'array', items: { type: 'string' } },
       rekomendasi: { type: 'array', items: { type: 'string' } }
     },
-    required: ['healthScore', 'statusLabel', 'ringkasan', 'sorotan', 'bocorAnggaran', 'rekomendasi']
+    required: ['ringkasan', 'sorotan', 'bocorAnggaran', 'rekomendasi']
   };
+
+  const clampScore = (v) => Math.max(0, Math.min(100, v));
+
+  /**
+   * Skor kesehatan keuangan deterministik 0..100 dari payload
+   * periode (buildEnrichedAiSnapshot). Rumus terdokumentasi:
+   *  - Rasio tabungan (bobot 35): savingsRate >= 20% = 100,
+   *    linear ke 0 pada 0% (negatif = 0).
+   *  - Dana darurat (bobot 30): runway >= 6 bulan = 100,
+   *    linear dari 0 bulan.
+   *  - Rasio utang/aset (bobot 20): 0% = 100, turun 1 poin per
+   *    1% utang (30% = 70, >= 100% = 0).
+   *  - Kepatuhan anggaran (bobot 15, hanya bila ada budget):
+   *    realisasi <= anggaran = 100, kelebihan 50% = 0.
+   * Komponen tanpa data dilewati dan bobot dinormalisasi ulang.
+   * Data tak cukup (tidak ada pemasukan periode ini, atau kurang
+   * dari 2 komponen) -> score null + alasan, BUKAN angka tebakan.
+   */
+  function computeHealthScore(payload) {
+    const p = payload && typeof payload === 'object' ? payload : {};
+    const hr = p.healthRatios && typeof p.healthRatios === 'object' ? p.healthRatios : {};
+    const components = [];
+
+    const income = Number(p.incomeTotal) || 0;
+    if (income > 0 && Number.isFinite(Number(p.savingsRate))) {
+      const rate = Number(p.savingsRate);
+      components.push({
+        key: 'savingsRate', label: 'Rasio tabungan', weight: 35,
+        value: rate, unit: '%',
+        score: Math.round(clampScore((rate / 20) * 100))
+      });
+    }
+    if (hr.emergencyRunwayMonths !== null && hr.emergencyRunwayMonths !== undefined
+        && Number.isFinite(Number(hr.emergencyRunwayMonths))) {
+      const months = Number(hr.emergencyRunwayMonths);
+      components.push({
+        key: 'emergencyRunway', label: 'Dana darurat', weight: 30,
+        value: months, unit: 'bln',
+        score: Math.round(clampScore((months / 6) * 100))
+      });
+    }
+    if (hr.debtToAssetPct !== null && hr.debtToAssetPct !== undefined
+        && Number.isFinite(Number(hr.debtToAssetPct))) {
+      const pct = Number(hr.debtToAssetPct);
+      components.push({
+        key: 'debtToAsset', label: 'Rasio utang/aset', weight: 20,
+        value: pct, unit: '%',
+        score: Math.round(clampScore(100 - pct))
+      });
+    }
+    const budget = p.budgetSummary && typeof p.budgetSummary === 'object' ? p.budgetSummary : {};
+    const budgetTotal = Number(budget.budgetTotal) || 0;
+    if (budgetTotal > 0) {
+      const actual = Number(budget.actualTotal) || 0;
+      const overRatio = Math.max(0, (actual - budgetTotal) / budgetTotal);
+      components.push({
+        key: 'budgetAdherence', label: 'Kepatuhan anggaran', weight: 15,
+        value: Number(((actual / budgetTotal) * 100).toFixed(1)), unit: '% terpakai',
+        score: Math.round(clampScore(100 - overRatio * 200))
+      });
+    }
+
+    const hasSavings = components.some((c) => c.key === 'savingsRate');
+    if (!hasSavings || components.length < 2) {
+      return {
+        score: null,
+        label: '',
+        components,
+        reason: income <= 0
+          ? 'Belum ada pemasukan tercatat pada periode ini, jadi skor kesehatan belum bisa dihitung.'
+          : 'Data periode ini belum cukup untuk menghitung skor kesehatan.'
+      };
+    }
+    const totalWeight = components.reduce((sum, c) => sum + c.weight, 0);
+    const score = Math.round(
+      components.reduce((sum, c) => sum + c.score * c.weight, 0) / totalWeight
+    );
+    const label = score >= 75 ? 'Sehat' : score >= 50 ? 'Waspada' : 'Perlu Perhatian';
+    return { score, label, components, reason: '' };
+  }
 
   const RECEIPT_OCR_SCHEMA = {
     type: 'object',
@@ -151,9 +233,7 @@
       return [
         'Analyze this personal cashflow & financial health snapshot (in IDR). Factor in healthRatios (emergency runway & debt-to-asset), runway (safeDailyBudget), spendingBehavior (fixed costs & spikes), recentTrend, activeGoals, and activeDebts when present.',
         'Return ONLY a valid JSON object with exact keys:',
-        '- "healthScore": integer 0..100 representing financial health for this cycle',
-        '- "statusLabel": short label (e.g. "Healthy", "Need Attention", "Deficit")',
-        '- "ringkasan": 2-3 concise sentences summarizing income, expenses, savings rate, net cashflow, and cashflow resilience',
+        '- "ringkasan": 2-3 concise sentences summarizing income, expenses, savings rate, net cashflow, and cashflow resilience. Do NOT output a health score number — the app computes it deterministically from the data.',
         '- "sorotan": array of 2-4 concise insight bullet strings with exact IDR numbers from the data',
         '- "bocorAnggaran": array of strings highlighting over-budget categories, high fixed costs, or spending anomalies (empty array if safe)',
         '- "rekomendasi": array of 3 actionable, realistic steps with concrete IDR targets for the next cycle',
@@ -165,9 +245,7 @@
     return [
       'Analisis snapshot arus kas & kesehatan finansial berikut (dalam Rupiah/IDR). Pertimbangkan healthRatios (dana darurat & rasio utang), runway (safeDailyBudget), spendingBehavior (biaya tetap & anomali), recentTrend, activeGoals, dan activeDebts bila tersedia.',
       'Kembalikan HANYA objek JSON yang valid dengan key persis berikut:',
-      '- "healthScore": bilangan bulat 0..100 yang menilai kesehatan arus kas periode ini',
-      '- "statusLabel": label singkat (contoh: "Sehat", "Waspada", "Defisit")',
-      '- "ringkasan": 2-3 kalimat ringkas membahas pemasukan, pengeluaran, savings rate, surplus/defisit, dan ketahanan arus kas',
+      '- "ringkasan": 2-3 kalimat ringkas membahas pemasukan, pengeluaran, savings rate, surplus/defisit, dan ketahanan arus kas. JANGAN mengeluarkan angka skor kesehatan — aplikasi menghitungnya sendiri dari data dengan rumus tetap.',
       '- "sorotan": array berisi 2-4 poin sorotan utama dengan angka IDR spesifik dari data',
       '- "bocorAnggaran": array berisi peringatan kategori yang melewati budget, biaya tetap tinggi, atau lonjakan pengeluaran (array kosong jika aman)',
       '- "rekomendasi": array berisi 3 langkah aksi konkret dan realistis beserta target angka IDR untuk siklus berikutnya',
@@ -188,11 +266,11 @@
     try {
       const parsed = JSON.parse(cleaned);
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const rawScore = Number(parsed.healthScore);
-        const healthScore = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : null;
+        // Angka skor dari model SENGAJA diabaikan (audit Kritis 3):
+        // skor hanya dari computeHealthScore() atas data periode.
         return {
-          healthScore,
-          statusLabel: String(parsed.statusLabel || '').trim(),
+          healthScore: null,
+          statusLabel: '',
           ringkasan: String(parsed.ringkasan || '').trim(),
           sorotan: toStringList(parsed.sorotan),
           bocorAnggaran: toStringList(parsed.bocorAnggaran),
@@ -451,7 +529,7 @@
 
   const aiApi = {
     CASHFLOW_ANALYSIS_SCHEMA, RECEIPT_OCR_SCHEMA, buildEnrichedAiSnapshot, buildGeminiSystemInstruction,
-    buildGeminiCashflowPrompt, parseGeminiCashflowResponse, calculateGoalMonthlySaving,
+    buildGeminiCashflowPrompt, parseGeminiCashflowResponse, computeHealthScore, calculateGoalMonthlySaving,
     buildAppNotifications, buildReceiptOcrPrompt, parseReceiptOcrResponse, buildAiFinancialChatPrompt, buildAiChatSteps
   };
   root.FinanceAnalysisAi = aiApi;
