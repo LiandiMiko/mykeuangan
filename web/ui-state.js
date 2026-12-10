@@ -31,7 +31,10 @@
     payrollDay: 28,
     primaryBankWalletId: '',
     // Gelombang 5: kurs manual per pengguna { USD: {rate, updatedAt, source} }
-    currencyRates: {}
+    currencyRates: {},
+    // Langkah 2 Catat Cepat: template transaksi per pengguna
+    // (settings server; demo = state sesi).
+    quickTemplates: []
   };
 
   root.sessionUser = 'User';
@@ -667,6 +670,7 @@
       if (payload.payrollDay) root.DB.payrollDay = payload.payrollDay;
       if (has('wallets')) root.DB.wallets = payload.wallets || [];
       if (has('currencyRates')) root.DB.currencyRates = payload.currencyRates || {};
+      if (has('quickTemplates')) root.DB.quickTemplates = Array.isArray(payload.quickTemplates) ? payload.quickTemplates : [];
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {

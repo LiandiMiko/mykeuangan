@@ -208,6 +208,7 @@
       }
     }
     await refreshFromServer(data);
+    return data;
   }
 
   async function submitQuickAdd(e) {
@@ -229,7 +230,7 @@
       renderHtml(btn, '<span class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true"></span><span class="hidden sm:inline">Menyimpan...</span>');
     }
     try {
-      await saveQuickTransactionObject({
+      const savedData = await saveQuickTransactionObject({
         tanggal: parsed.tanggal,
         tipe: parsed.tipe,
         kategori: parsed.kategori,
@@ -239,13 +240,18 @@
       });
       input.value = '';
       previewQuickAdd();
-      Swal.fire(swalOpt({
-        icon: 'success',
-        title: 'Tercatat!',
-        text: `${parsed.kategori} · ${formatRupiah(parsed.nominal).replace(',00', '')}`,
-        timer: 1300,
-        showConfirmButton: false
-      }));
+      const quickTxId = savedData && savedData.transaction && savedData.transaction.id;
+      if (quickTxId) {
+        showQuickUndoToast(quickTxId, parsed.keterangan || parsed.kategori, parsed.nominal);
+      } else {
+        Swal.fire(swalOpt({
+          icon: 'success',
+          title: tplT('tpl.recorded', 'Tercatat'),
+          text: `${parsed.kategori} · ${formatRupiah(parsed.nominal).replace(',00', '')}`,
+          timer: 1300,
+          showConfirmButton: false
+        }));
+      }
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
     } finally {
@@ -258,79 +264,300 @@
     }
   }
 
-  function getMergedQuickTemplates() {
-    const pinnedRaw = safeReadJson(KEYS.QUICK_TEMPLATES, []);
-    const pinned = Array.isArray(pinnedRaw) ? pinnedRaw.map((p) => Object.assign({}, p, { pinned: true })) : [];
-    const mined = typeof FinancePro !== 'undefined' && typeof DB !== 'undefined'
-      ? FinancePro.buildFrequentTemplates(DB.transactions || [], 6)
-      : [];
-    const seen = new Set(pinned.map((p) => `${p.tipe}|${String(p.kategori).toLowerCase()}|${p.nominal}`));
-    const merged = [...pinned];
-    mined.forEach((m) => {
-      const sig = `${m.tipe}|${String(m.kategori).toLowerCase()}|${m.nominal}`;
-      if (!seen.has(sig) && merged.length < 7) {
-        seen.add(sig);
-        merged.push(m);
-      }
-    });
-    return merged;
+  /* ============================================================
+     TEMPLATE TRANSAKSI + CATAT 1-KETUK (langkah 2 Catat Cepat)
+     Template tersimpan per pengguna di settings server
+     (DB.quickTemplates; demo = state sesi) — bukan localStorage
+     global lama yang bocor antar akun di perangkat sama.
+     Pagar: tidak ada pencatatan tanpa ketuk pengguna; setiap
+     catat 1-ketuk menampilkan toast Urungkan; saran hanya dari
+     pola transaksi pengguna sendiri dan tidak pernah mencatat
+     sendiri (menyimpan saran pun atas klik pengguna).
+     ============================================================ */
+  const tplT = (key, fallback) => (typeof t === 'function' && t(key) !== key ? t(key) : fallback);
+  let quickRecordBusy = false;
+  let legacyTplMigrationTried = false;
+
+  function getSavedQuickTemplates() {
+    const raw = (typeof DB !== 'undefined' && Array.isArray(DB.quickTemplates)) ? DB.quickTemplates : [];
+    const clean = typeof FinancePro !== 'undefined'
+      ? FinancePro.normalizeQuickTemplates(raw).templates : raw;
+    return typeof FinancePro !== 'undefined' ? FinancePro.sortQuickTemplates(clean) : clean;
+  }
+
+  function templateSig(tpl) {
+    return [tpl.tipe, String(tpl.kategori || '').toLowerCase(),
+      String(tpl.keterangan || '').trim().toLowerCase(), String(tpl.walletId || '')].join('|');
+  }
+
+  function getTemplateSuggestions(saved) {
+    if (typeof FinancePro === 'undefined' || typeof DB === 'undefined') return [];
+    const savedSigs = new Set(saved.map(templateSig));
+    return FinancePro.buildFrequentTemplates(DB.transactions || [], 12)
+      .filter((m) => m.count >= 2 && !savedSigs.has(templateSig(m)))
+      .slice(0, 4)
+      .map((m) => Object.assign({}, m, { kind: 'suggestion' }));
+  }
+
+  // Migrasi sekali template localStorage lama (kunci global) ke
+  // settings akun — HANYA bila pengguna terakhir di perangkat ini
+  // adalah pengguna yang sedang masuk; bila beda akun, kunci lama
+  // dihapus tanpa dimigrasi supaya tidak bocor ke akun lain.
+  async function maybeMigrateLegacyQuickTemplates() {
+    if (legacyTplMigrationTried || root.__mkDemoMode) return;
+    legacyTplMigrationTried = true;
+    let legacy = null;
+    try { legacy = safeReadJson(KEYS.QUICK_TEMPLATES, null); } catch (_) { legacy = null; }
+    if (!Array.isArray(legacy) || !legacy.length) return;
+    const uid = String(root.__mkAuthUserId || '');
+    let lastUid = '';
+    try { lastUid = String(localStorage.getItem('mk_last_user_id') || ''); } catch (_) { lastUid = ''; }
+    const clearLegacy = () => { try { localStorage.removeItem(KEYS.QUICK_TEMPLATES); } catch (_) { /* abaikan */ } };
+    if (!uid) { legacyTplMigrationTried = false; return; }
+    if (lastUid && lastUid !== uid) { clearLegacy(); return; }
+    if (getSavedQuickTemplates().length) { clearLegacy(); return; }
+    const migrated = FinancePro.normalizeQuickTemplates(legacy.map((x) => Object.assign({}, x, {
+      pinned: true,
+      keterangan: x.keterangan || x.label || ''
+    }))).templates;
+    if (!migrated.length) { clearLegacy(); return; }
+    try {
+      await persistQuickTemplates(migrated);
+      clearLegacy();
+      renderQuickTemplates();
+    } catch (_) { /* gagal migrasi: kunci lama dipertahankan, coba lagi sesi berikut */ legacyTplMigrationTried = false; }
+  }
+
+  async function persistQuickTemplates(list) {
+    const clean = FinancePro.normalizeQuickTemplates(list, { strict: true });
+    if (clean.errors.length) throw new Error(clean.errors[0]);
+    const res = await callServer('api_saveQuickTemplates', clean.templates);
+    if (res && Array.isArray(res.quickTemplates)) DB.quickTemplates = res.quickTemplates;
+    else if (res && res._offlineQueued) DB.quickTemplates = clean.templates;
+    else DB.quickTemplates = clean.templates;
+    return DB.quickTemplates;
   }
 
   function renderQuickTemplates() {
     const container = document.getElementById('quickTemplateChips');
     if (!container || !root.isDataReady) return;
-    cachedQuickTemplates = getMergedQuickTemplates();
+    maybeMigrateLegacyQuickTemplates();
+    const saved = getSavedQuickTemplates().map((tpl) => Object.assign({}, tpl, { kind: 'saved' }));
+    const suggestions = getTemplateSuggestions(saved);
+    cachedQuickTemplates = saved.concat(suggestions);
     if (!cachedQuickTemplates.length) {
-      renderHtml(container, '<span class="text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">Template otomatis muncul setelah beberapa transaksi.</span>');
+      renderHtml(container, `<span class="text-xs text-slate-500 dark:text-slate-400 shrink-0 whitespace-nowrap">${escapeHtmlJS(tplT('tpl.empty_chips', 'Belum ada template. Buat lewat Kelola Template, atau simpan saran dari kebiasaanmu.'))}</span>`);
       return;
     }
     renderHtml(container, cachedQuickTemplates.map((tpl, idx) => {
-      const iconHtml = tpl.pinned
-        ? '<i class="ph-fill ph-push-pin text-xs shrink-0" aria-hidden="true"></i>'
-        : '<i class="ph-bold ph-lightning text-xs shrink-0" aria-hidden="true"></i>';
+      const isSuggestion = tpl.kind === 'suggestion';
+      const iconHtml = isSuggestion
+        ? '<i class="ph-bold ph-lightning text-xs shrink-0" aria-hidden="true"></i>'
+        : (tpl.pinned
+          ? '<i class="ph-fill ph-push-pin text-xs shrink-0" aria-hidden="true"></i>'
+          : '<i class="ph ph-star text-xs shrink-0" aria-hidden="true"></i>');
       const tone = tpl.tipe === 'Pemasukan'
         ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-900/40'
         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700';
-      return `<button type="button" ${mkActionAttrs('applyQuickTemplate', [idx])} class="min-h-11 px-3 py-1 rounded-full border text-xs font-bold inline-flex items-center gap-1 hover:border-brand transition-colors shrink-0 whitespace-nowrap tabular-nums ${tone}">${iconHtml}<span>${escapeHtmlJS(tpl.label)} · ${escapeHtmlJS(formatShortIDR(tpl.nominal))}</span></button>`;
+      const amountText = Number(tpl.nominal) > 0
+        ? formatShortIDR(tpl.nominal)
+        : tplT('tpl.fill_amount', 'isi nominal');
+      const mainBtn = `<button type="button" ${mkActionAttrs('applyQuickTemplate', [idx])} title="${escapeHtmlJS(isSuggestion ? tplT('tpl.suggestion', 'Saran dari kebiasaanmu') : tpl.label)}" class="min-h-11 px-3 py-1 rounded-full border text-xs font-bold inline-flex items-center gap-1 hover:border-brand transition-colors shrink-0 whitespace-nowrap tabular-nums ${tone}">${iconHtml}<span>${escapeHtmlJS(tpl.label)} · ${escapeHtmlJS(amountText)}</span></button>`;
+      if (!isSuggestion) return mainBtn;
+      const saveLabel = tplT('tpl.save_suggestion', 'Simpan jadi template');
+      return `<span class="inline-flex items-center gap-1 shrink-0">${mainBtn}<button type="button" ${mkActionAttrs('saveSuggestionAsTemplate', [idx])} title="${escapeHtmlJS(saveLabel)}" aria-label="${escapeHtmlJS(saveLabel)}: ${escapeHtmlJS(tpl.label)}" class="min-w-11 min-h-11 rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 inline-flex items-center justify-center hover:border-brand hover:text-brand dark:hover:text-brand-ink transition-colors"><i class="ph ph-star text-sm" aria-hidden="true"></i></button></span>`;
     }).join(''));
+  }
+
+  function resolveTemplateWalletId(tpl) {
+    const wallets = (typeof DB !== 'undefined' && Array.isArray(DB.wallets)) ? DB.wallets : [];
+    if (tpl.walletId && wallets.some((w) => String(w.id) === String(tpl.walletId))) {
+      return { walletId: tpl.walletId, walletGone: false };
+    }
+    const primary = wallets.find((w) => String(w.id) === String(DB.primaryBankWalletId || ''));
+    const fallback = primary || wallets[0];
+    return { walletId: fallback ? fallback.id : '', walletGone: Boolean(tpl.walletId) };
+  }
+
+  // Toast sukses + Urungkan (menghapus transaksi yang baru dibuat).
+  // Dipakai catat 1-ketuk, Catat Kilat, dan simpan form duplikat/
+  // template nominal kosong (lewat root.showQuickUndoToast).
+  function showQuickUndoToast(txId, label, nominal) {
+    if (!txId || typeof document === 'undefined') return;
+    const prev = document.getElementById('mkQuickUndoToast');
+    if (prev) { if (typeof prev._mkCleanup === 'function') prev._mkCleanup(); prev.remove(); }
+    const toast = document.createElement('div');
+    toast.id = 'mkQuickUndoToast';
+    toast.setAttribute('role', 'status');
+    toast.className = 'mk-toast fixed left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700 dark:border-slate-200';
+    const amount = Number(nominal) > 0 ? ` (${formatRupiah(nominal).replace(',00', '')})` : '';
+    renderHtml(toast, `
+      <div class="p-3.5 flex items-center justify-between gap-3">
+        <span class="text-xs font-semibold truncate tabular-nums" title="${escapeHtmlJS(tplT('tpl.recorded', 'Tercatat'))}: ${escapeHtmlJS(label)}${escapeHtmlJS(amount)}">${escapeHtmlJS(tplT('tpl.recorded', 'Tercatat'))}: ${escapeHtmlJS(label)}${escapeHtmlJS(amount)}</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" id="btnUndoQuickTx" class="px-3 min-h-11 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold transition-colors">${escapeHtmlJS(tplT('tpl.undo', 'Urungkan'))}</button>
+          <button type="button" id="btnDismissQuickTx" aria-label="${escapeHtmlJS(tplT('btn.tutup', 'Tutup'))}" class="w-11 h-11 rounded-lg flex items-center justify-center opacity-80 hover:opacity-100"><i class="ph ph-x" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="h-1 bg-slate-800 dark:bg-slate-200"><div class="mk-toast-progress h-full bg-brand"></div></div>
+    `);
+    document.body.appendChild(toast);
+    if (typeof root.requestAnimationFrame === 'function') {
+      root.requestAnimationFrame(() => { toast.dataset.open = 'true'; });
+    } else {
+      toast.dataset.open = 'true';
+    }
+    let remaining = 8000;
+    let startedAt = Date.now();
+    let timer = null;
+    const closeToast = () => {
+      root.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisChange);
+      delete toast.dataset.open;
+      root.setTimeout(() => toast.remove(), 200);
+    };
+    const pause = () => {
+      if (!timer) return;
+      root.clearTimeout(timer);
+      timer = null;
+      remaining = Math.max(0, remaining - (Date.now() - startedAt));
+      toast.dataset.paused = 'true';
+    };
+    const resume = () => {
+      if (timer || document.hidden) return;
+      delete toast.dataset.paused;
+      startedAt = Date.now();
+      timer = root.setTimeout(closeToast, Math.max(250, remaining));
+    };
+    const onVisChange = () => (document.hidden ? pause() : resume());
+    toast._mkCleanup = () => { root.clearTimeout(timer); document.removeEventListener('visibilitychange', onVisChange); };
+    toast.addEventListener('mouseenter', pause);
+    toast.addEventListener('mouseleave', resume);
+    toast.addEventListener('focusin', pause);
+    toast.addEventListener('focusout', resume);
+    document.addEventListener('visibilitychange', onVisChange);
+    resume();
+
+    document.getElementById('btnDismissQuickTx').onclick = closeToast;
+    document.getElementById('btnUndoQuickTx').onclick = async () => {
+      closeToast();
+      try {
+        const existing = (DB.transactions || []).find((x) => String(x.id) === String(txId));
+        const res = await callServer('api_deleteTransaction', txId, existing ? existing.version : undefined);
+        await refreshFromServer(res);
+        Swal.fire(swalOpt({
+          icon: 'success', title: tplT('tpl.undone', 'Pencatatan dibatalkan.'),
+          timer: 1200, showConfirmButton: false
+        }));
+      } catch (err) {
+        Swal.fire(swalOpt({
+          icon: 'error', title: tplT('tpl.undo_failed', 'Gagal mengurungkan. Hapus transaksinya dari histori.'),
+          text: typeof root.toUserErrorMessage === 'function' ? root.toUserErrorMessage(err) : undefined
+        }));
+      }
+    };
+  }
+
+  // Nominal kosong: buka form terisi — pengguna isi nominal + Simpan.
+  function openTemplateForm(tpl) {
+    if (typeof root.openForm !== 'function') return;
+    root.openForm(tpl.tipe === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran');
+    root.__mkUndoAfterSave = true;
+    const catEl = document.getElementById('tr_kategori');
+    if (catEl && tpl.kategori) {
+      const hasOpt = Array.from(catEl.options || []).some((o) => o.value === tpl.kategori);
+      if (!hasOpt) {
+        const opt = document.createElement('option');
+        opt.value = tpl.kategori;
+        opt.textContent = tpl.kategori;
+        catEl.appendChild(opt);
+      }
+      catEl.value = tpl.kategori;
+      if (typeof root.renderCategoryChips === 'function') root.renderCategoryChips();
+    }
+    const { walletId } = resolveTemplateWalletId(tpl);
+    const walEl = document.getElementById('tr_wallet');
+    if (walEl && walletId) {
+      walEl.value = walletId;
+      walEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const noteEl = document.getElementById('tr_keterangan');
+    if (noteEl) {
+      noteEl.value = tpl.keterangan || tpl.label || '';
+      const det = document.getElementById('tr_advanced_details');
+      if (det && noteEl.value) det.open = true;
+    }
+    const nomEl = document.getElementById('tr_nominal');
+    if (nomEl) {
+      nomEl.value = '';
+      root.setTimeout(() => nomEl.focus({ preventScroll: true }), 90);
+    }
   }
 
   async function applyQuickTemplate(idx) {
     const tpl = cachedQuickTemplates[idx];
-    if (!tpl) return;
-    const todayStr = localToday();
-    const defaultWalletId = (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
+    if (!tpl || quickRecordBusy) return;
+    if (!(Number(tpl.nominal) > 0)) { openTemplateForm(tpl); return; }
+    const { walletId, walletGone } = resolveTemplateWalletId(tpl);
+    if (!walletId) {
+      Swal.fire(swalOpt({ icon: 'warning', title: tplT('tpl.no_wallet', 'Belum ada dompet. Buat dompet dulu, lalu catat lagi.') }));
+      return;
+    }
+    quickRecordBusy = true;
     try {
-      await saveQuickTransactionObject({
-        tanggal: todayStr,
+      const data = await saveQuickTransactionObject({
+        tanggal: localToday(),
         tipe: tpl.tipe || 'Pengeluaran',
         kategori: tpl.kategori || 'Lainnya',
-        nominal: Number(tpl.nominal) || 0,
+        nominal: Number(tpl.nominal),
         keterangan: tpl.keterangan || tpl.label,
-        walletId: tpl.walletId || defaultWalletId
+        walletId
       });
+      const txId = data && data.transaction && data.transaction.id;
+      if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
+      if (txId) {
+        showQuickUndoToast(txId, tpl.label, tpl.nominal);
+        if (walletGone) {
+          root.setTimeout(() => Swal.fire(swalOpt({
+            icon: 'info', title: tplT('tpl.wallet_gone', 'Dompet template sudah tidak ada, dipakai dompet utama.'),
+            timer: 2200, showConfirmButton: false
+          })), 300);
+        }
+      } else {
+        Swal.fire(swalOpt({
+          icon: 'success', title: tplT('tpl.recorded', 'Tercatat'),
+          text: `${tpl.kategori} · ${formatRupiah(tpl.nominal).replace(',00', '')}`,
+          timer: 1500, showConfirmButton: false
+        }));
+      }
+    } catch (err) {
+      // Gagal catat = pesan jelas, tidak ada transaksi setengah
+      // (satu insert atomik di server/demo/antrean offline).
+      if (typeof showActionError === 'function') showActionError(err);
+    } finally {
+      quickRecordBusy = false;
+    }
+  }
+
+  async function saveSuggestionAsTemplate(idx) {
+    const tpl = cachedQuickTemplates[idx];
+    if (!tpl || tpl.kind !== 'suggestion') return;
+    try {
+      const saved = getSavedQuickTemplates();
+      await persistQuickTemplates(saved.concat([{
+        id: 'tpl-' + Date.now().toString(36),
+        label: tpl.label, tipe: tpl.tipe, kategori: tpl.kategori,
+        nominal: tpl.nominal, keterangan: tpl.keterangan || '',
+        walletId: tpl.walletId || '', pinned: false
+      }]));
+      renderQuickTemplates();
       Swal.fire(swalOpt({
-        icon: 'success',
-        title: 'Template dicatat!',
-        text: `${tpl.kategori} · ${formatRupiah(tpl.nominal).replace(',00', '')}`,
-        timer: 1300,
-        showConfirmButton: false
+        icon: 'success', title: tplT('tpl.saved', 'Template tersimpan.'),
+        timer: 1200, showConfirmButton: false
       }));
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
     }
-  }
-
-  function bindTemplateDeleteButtons(pinned) {
-    document.querySelectorAll('[data-del-tpl]').forEach((b) => {
-      b.onclick = () => {
-        const idx = Number(b.getAttribute('data-del-tpl'));
-        safeWriteJson(KEYS.QUICK_TEMPLATES, pinned.filter((_, i) => i !== idx));
-        renderQuickTemplates();
-        Swal.close();
-        openQuickTemplatesModal();
-      };
-    });
   }
 
   function syncTemplateCategorySelect() {
@@ -345,69 +572,167 @@
     renderSelectOptions(catEl, list, null, list.includes(prev) ? prev : list[0]);
   }
 
+  // Mutasi daftar dari modal: pin/urut/hapus/ubah — semua lewat
+  // persistQuickTemplates (server/demo), gagal = pesan + daftar
+  // lama tetap tampil.
+  async function mutateQuickTemplates(mutator, reopen) {
+    try {
+      const next = mutator(getSavedQuickTemplates().slice());
+      if (!next) return false;
+      await persistQuickTemplates(next);
+      renderQuickTemplates();
+      if (reopen !== false) { Swal.close(); openQuickTemplatesModal(); }
+      return true;
+    } catch (err) {
+      if (typeof showActionError === 'function') showActionError(err);
+      return false;
+    }
+  }
+
+  function tplTogglePin(id) {
+    return mutateQuickTemplates((list) => list.map((x) =>
+      String(x.id) === String(id) ? Object.assign({}, x, { pinned: !x.pinned }) : x));
+  }
+
+  function tplMove(id, dir) {
+    return mutateQuickTemplates((list) => {
+      const i = list.findIndex((x) => String(x.id) === String(id));
+      const j = i + (Number(dir) < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= list.length) return null;
+      const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+      return list;
+    });
+  }
+
+  function tplDelete(id) {
+    return mutateQuickTemplates((list) => list.filter((x) => String(x.id) !== String(id)));
+  }
+
+  function tplEdit(id) {
+    const tpl = getSavedQuickTemplates().find((x) => String(x.id) === String(id));
+    if (!tpl) return;
+    const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v; };
+    setVal('tpl-edit-id', tpl.id);
+    setVal('tpl-label', tpl.label);
+    setVal('tpl-tipe', tpl.tipe);
+    syncTemplateCategorySelect();
+    const catEl = document.getElementById('tpl-cat');
+    if (catEl) {
+      if (!Array.from(catEl.options || []).some((o) => o.value === tpl.kategori)) {
+        const opt = document.createElement('option');
+        opt.value = tpl.kategori; opt.textContent = tpl.kategori;
+        catEl.appendChild(opt);
+      }
+      catEl.value = tpl.kategori;
+    }
+    setVal('tpl-amt', Number(tpl.nominal) > 0 ? formatNominalInputValue(tpl.nominal) : '');
+    setVal('tpl-wallet', tpl.walletId || '');
+    setVal('tpl-note', tpl.keterangan || '');
+    const pinEl = document.getElementById('tpl-pin');
+    if (pinEl) pinEl.checked = Boolean(tpl.pinned);
+    const confirmBtn = document.querySelector('.swal2-confirm');
+    if (confirmBtn) confirmBtn.textContent = tplT('tpl.save_changes', 'Simpan Perubahan');
+    const labelEl = document.getElementById('tpl-label');
+    if (labelEl) labelEl.focus();
+  }
+
   async function openQuickTemplatesModal() {
-    const pinned = safeReadJson(KEYS.QUICK_TEMPLATES, []);
-    const listHtml = pinned.length
-      ? pinned.map((p, i) => `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
-            <span class="truncate font-semibold tabular-nums" title="${escapeHtmlJS(p.label)} · ${escapeHtmlJS(formatRupiah(p.nominal).replace(',00', ''))}">${escapeHtmlJS(p.label)} · ${escapeHtmlJS(formatRupiah(p.nominal).replace(',00', ''))}</span>
-            <button type="button" data-del-tpl="${i}" class="min-h-8 px-2.5 py-1 rounded bg-rose-500/10 text-rose-600 font-bold">Hapus</button>
+    const saved = getSavedQuickTemplates();
+    const iconBtn = (action, args, icon, label, cls) =>
+      `<button type="button" ${mkActionAttrs(action, args)} title="${escapeHtmlJS(label)}" aria-label="${escapeHtmlJS(label)}" class="min-w-11 min-h-11 rounded-xl ${cls} inline-flex items-center justify-center shrink-0"><i class="ph ${icon} text-sm" aria-hidden="true"></i></button>`;
+    const listHtml = saved.length
+      ? saved.map((tpl) => `
+          <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
+            <span class="block min-w-0 truncate font-semibold tabular-nums" title="${escapeHtmlJS(tpl.label)}">${tpl.pinned ? '<i class="ph-fill ph-push-pin text-brand dark:text-brand-ink" aria-hidden="true"></i> ' : ''}${escapeHtmlJS(tpl.label)} · ${escapeHtmlJS(Number(tpl.nominal) > 0 ? formatRupiah(tpl.nominal).replace(',00', '') : tplT('tpl.fill_amount', 'isi nominal'))}<span class="block text-slate-500 dark:text-slate-400 truncate">${escapeHtmlJS(tpl.tipe)} · ${escapeHtmlJS(tpl.kategori)}</span></span>
+            <span class="flex items-center justify-end gap-1 mt-1">
+            ${iconBtn('tplTogglePin', [tpl.id], 'ph-star', tplT('tpl.pin_toggle', 'Pin / lepas pin'), 'bg-brand/10 text-brand dark:text-brand-ink')}
+            ${iconBtn('tplMove', [tpl.id, -1], 'ph-caret-down rotate-180 inline-block', tplT('tpl.move_up', 'Naikkan'), 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300')}
+            ${iconBtn('tplMove', [tpl.id, 1], 'ph-caret-down', tplT('tpl.move_down', 'Turunkan'), 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300')}
+            ${iconBtn('tplEdit', [tpl.id], 'ph-pencil', tplT('tpl.edit', 'Ubah'), 'bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400')}
+            ${iconBtn('tplDelete', [tpl.id], 'ph-trash', tplT('tpl.delete', 'Hapus'), 'bg-rose-500/10 text-rose-600 dark:text-rose-400')}
+            </span>
           </div>`).join('')
-      : '<p class="text-xs text-slate-500">Belum ada template yang disematkan.</p>';
+      : `<p class="text-xs text-slate-500">${escapeHtmlJS(tplT('tpl.none_saved', 'Belum ada template tersimpan.'))}</p>`;
 
     const res = await Swal.fire(swalOpt({
-      title: 'Template Transaksi Cepat',
-      width: 520,
+      title: tplT('tpl.title', 'Template Transaksi'),
+      width: 560,
       html: `
         <div class="text-left space-y-3">
-          <div id="tplSavedList" class="space-y-1.5 max-h-36 overflow-y-auto">${listHtml}</div>
+          <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(tplT('tpl.hint', 'Ketuk chip template untuk mencatat hari ini. Nominal kosong berarti form dibuka terisi dan kamu mengisi nominalnya. Template tersimpan di akunmu.'))}</p>
+          <div id="tplSavedList" class="space-y-1.5 max-h-52 overflow-y-auto">${listHtml}</div>
           <div class="border-t border-slate-200 dark:border-slate-700 pt-3 grid grid-cols-2 gap-2 text-xs">
-            <label for="tpl-label" class="sr-only">Nama template</label>
-            <input id="tpl-label" class="swal2-input col-span-2" style="margin:0;width:100%" placeholder="Nama singkat (mis. Kopi Pagi)">
-            <label for="tpl-tipe" class="sr-only">Tipe template</label>
+            <input type="hidden" id="tpl-edit-id" value="">
+            <label class="col-span-2 font-bold text-slate-600 dark:text-slate-300" for="tpl-label">${escapeHtmlJS(tplT('tpl.name', 'Nama template'))}</label>
+            <input id="tpl-label" maxlength="60" class="swal2-input col-span-2" style="margin:0;width:100%" placeholder="${escapeHtmlJS(tplT('tpl.name_ph', 'Nama singkat (mis. Kopi Pagi)'))}">
+            <label class="font-bold text-slate-600 dark:text-slate-300" for="tpl-tipe">${escapeHtmlJS(tplT('tpl.type', 'Jenis'))}</label>
+            <label class="font-bold text-slate-600 dark:text-slate-300" for="tpl-cat">${escapeHtmlJS(tplT('tpl.category', 'Kategori'))}</label>
             <select id="tpl-tipe" class="swal2-select" style="margin:0;width:100%">
               <option value="Pengeluaran">Pengeluaran</option>
               <option value="Pemasukan">Pemasukan</option>
             </select>
-            <label for="tpl-cat" class="sr-only">Kategori template</label>
             <select id="tpl-cat" class="swal2-select" style="margin:0;width:100%"></select>
-            <label for="tpl-amt" class="sr-only">Nominal template (Rp)</label>
-            <input id="tpl-amt" type="text" inputmode="numeric" class="swal2-input col-span-2 tabular-nums" style="margin:0;width:100%" placeholder="Nominal (Rp, mis. 25.000)">
-            <label for="tpl-wallet" class="sr-only">Dompet template</label>
+            <label class="col-span-2 font-bold text-slate-600 dark:text-slate-300" for="tpl-amt">${escapeHtmlJS(tplT('tpl.amount', 'Nominal (opsional)'))}</label>
+            <input id="tpl-amt" type="text" inputmode="numeric" class="swal2-input col-span-2 tabular-nums" style="margin:0;width:100%" placeholder="${escapeHtmlJS(tplT('tpl.amount_ph', 'Kosongkan bila nominal berubah-ubah'))}">
+            <label class="col-span-2 font-bold text-slate-600 dark:text-slate-300" for="tpl-wallet">${escapeHtmlJS(tplT('tpl.wallet', 'Dompet'))}</label>
             <select id="tpl-wallet" class="swal2-select col-span-2" style="margin:0;width:100%">
-              <option value="">Otomatis (dompet utama)</option>
+              <option value="">${escapeHtmlJS(tplT('tpl.wallet_auto', 'Otomatis (dompet utama)'))}</option>
               ${walletOptions('')}
             </select>
+            <label class="col-span-2 font-bold text-slate-600 dark:text-slate-300" for="tpl-note">${escapeHtmlJS(tplT('tpl.note', 'Keterangan'))}</label>
+            <input id="tpl-note" maxlength="200" class="swal2-input col-span-2" style="margin:0;width:100%" placeholder="${escapeHtmlJS(tplT('tpl.note_ph', 'Keterangan transaksi (opsional)'))}">
+            <label class="col-span-2 flex items-center gap-2 font-bold text-slate-600 dark:text-slate-300 cursor-pointer min-h-11">
+              <input type="checkbox" id="tpl-pin" class="w-4 h-4 accent-brand">
+              <span>${escapeHtmlJS(tplT('tpl.pin', 'Pin di depan'))}</span>
+            </label>
           </div>
         </div>
       `,
       showCancelButton: true,
-      confirmButtonText: 'Tambah Template',
+      confirmButtonText: tplT('tpl.add', 'Tambah Template'),
       cancelButtonText: t('btn.tutup'),
       didOpen: () => {
-        bindTemplateDeleteButtons(pinned);
         bindNominalInputs(['tpl-amt']);
         syncTemplateCategorySelect();
         document.getElementById('tpl-tipe')?.addEventListener('change', syncTemplateCategorySelect);
       },
       preConfirm: () => {
         const label = String(document.getElementById('tpl-label').value || '').trim();
-        const tipe = document.getElementById('tpl-tipe').value;
-        const kategori = document.getElementById('tpl-cat').value || 'Lainnya';
-        const nominal = parseFormattedNominal(document.getElementById('tpl-amt').value);
-        const walletId = document.getElementById('tpl-wallet')?.value || '';
-        if (!label || !Number.isFinite(nominal) || nominal <= 0) {
-          Swal.showValidationMessage('Isi nama template dan nominal di atas 0.');
+        if (!label) {
+          Swal.showValidationMessage(tplT('tpl.need_name', 'Isi nama template dulu.'));
           return false;
         }
-        return { label, tipe, kategori, nominal, keterangan: label, walletId };
+        const amtRaw = String(document.getElementById('tpl-amt').value || '').trim();
+        const nominal = amtRaw ? parseFormattedNominal(amtRaw) : null;
+        if (amtRaw && (!Number.isFinite(nominal) || nominal <= 0)) {
+          Swal.showValidationMessage(tplT('tpl.amount_invalid', 'Nominal harus di atas 0, atau kosongkan bila berubah-ubah.'));
+          return false;
+        }
+        return {
+          editId: String(document.getElementById('tpl-edit-id').value || ''),
+          label,
+          tipe: document.getElementById('tpl-tipe').value,
+          kategori: document.getElementById('tpl-cat').value || 'Lainnya',
+          nominal,
+          walletId: document.getElementById('tpl-wallet')?.value || '',
+          keterangan: String(document.getElementById('tpl-note').value || '').trim(),
+          pinned: Boolean(document.getElementById('tpl-pin')?.checked)
+        };
       }
     }));
 
     if (res.isConfirmed && res.value) {
-      pinned.push(res.value);
-      safeWriteJson(KEYS.QUICK_TEMPLATES, pinned);
-      renderQuickTemplates();
+      const v = res.value;
+      const ok = await mutateQuickTemplates((list) => {
+        if (v.editId) {
+          const { editId, ...fields } = v;
+          return list.map((x) => String(x.id) === editId
+            ? Object.assign({}, x, fields, { id: x.id }) : x);
+        }
+        const { editId, ...fields } = v;
+        return list.concat([Object.assign({}, fields, { id: 'tpl-' + Date.now().toString(36) })]);
+      }, false);
+      if (ok) openQuickTemplatesModal();
     }
   }
 
@@ -455,7 +780,10 @@
     startVoiceQuickAdd,
     renderQuickTemplates,
     applyQuickTemplate,
+    saveSuggestionAsTemplate,
     openQuickTemplatesModal,
+    tplTogglePin, tplMove, tplDelete, tplEdit,
+    showQuickUndoToast,
     showPwaUpdateToast
   });
 })(typeof window !== 'undefined' ? window : globalThis);

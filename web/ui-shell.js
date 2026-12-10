@@ -453,6 +453,7 @@
     DB.assetHistory = data.assetHistory || [];
     DB.goalHistory = data.goalHistory || [];
     DB.debtDueDates = data.debtDueDates || DB.debtDueDates || {};
+    DB.quickTemplates = Array.isArray(data.quickTemplates) ? data.quickTemplates : (DB.quickTemplates || []);
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');
     if (uEl) { uEl.innerText = root.sessionUser; uEl.title = root.sessionUser; }

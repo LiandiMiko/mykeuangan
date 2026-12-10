@@ -325,6 +325,21 @@
     }
   }
 
+  // Langkah 2 Catat Cepat: template transaksi tersimpan sebagai JSON
+  // di settings per pengguna (key 'quickTemplates', RLS own-rows di
+  // tabel settings) — tanpa tabel/migrasi baru. Baca longgar: JSON
+  // rusak/entri rusak = daftar bersih, aplikasi tetap jalan.
+  function parseQuickTemplatesSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '[]');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeQuickTemplates === 'function') {
+        return fp.normalizeQuickTemplates(parsed).templates;
+      }
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
   function parseCurrencyRatesSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -571,6 +586,7 @@
       // privat; URL bertanda tangan dibuat saat ditampilkan).
       receiptAttachments: Array.isArray(receiptAttachments) ? receiptAttachments : [],
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
+      quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

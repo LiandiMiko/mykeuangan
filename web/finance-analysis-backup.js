@@ -480,6 +480,48 @@
     return { added, skipped };
   }
 
+  // Langkah 2 Catat Cepat: template dari backup digabung (bukan
+  // menimpa) — dedup per isi, dompet dirujuk nama, total dibatasi
+  // 24 seperti batas simpan. Entri rusak dilewati + dihitung.
+  function filterNewBackupQuickTemplates(rawTemplates, existingTemplates, existingWallets) {
+    const walletNameById = new Map((Array.isArray(existingWallets) ? existingWallets : [])
+      .map((w) => [String(w && w.id), String((w && w.name) || '').trim().toLowerCase()]));
+    const sig = (t, walletName) => [String(t.label || '').trim().toLowerCase(), t.tipe,
+      String(t.kategori || '').trim().toLowerCase(),
+      t.nominal === null || t.nominal === undefined ? '' : Number(t.nominal),
+      String(t.keterangan || '').trim().toLowerCase(), walletName].join('|');
+    const seen = new Set((Array.isArray(existingTemplates) ? existingTemplates : [])
+      .map((t) => sig(t || {}, walletNameById.get(String(t && t.walletId)) || '')));
+    const existingCount = Array.isArray(existingTemplates) ? existingTemplates.length : 0;
+    const added = [];
+    let skipped = 0;
+    (Array.isArray(rawTemplates) ? rawTemplates : []).forEach((raw) => {
+      const t = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+      const label = t ? String(t.label || '').trim().slice(0, 60) : '';
+      const tipe = t && (t.tipe === 'Pemasukan' || t.tipe === 'Pengeluaran') ? t.tipe : '';
+      let nominal = null;
+      if (t && t.nominal !== null && t.nominal !== undefined && t.nominal !== '' && Number(t.nominal) !== 0) {
+        nominal = Number(t.nominal);
+        if (!Number.isFinite(nominal) || nominal <= 0 || nominal > MAX_NOMINAL) nominal = NaN;
+      }
+      if (!label || !tipe || Number.isNaN(nominal) || existingCount + added.length >= 24) { skipped += 1; return; }
+      const clean = {
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(t.id || '')) ? String(t.id) : '',
+        label, tipe,
+        kategori: String(t.kategori || '').trim().slice(0, 80) || 'Lainnya',
+        nominal,
+        keterangan: String(t.keterangan || '').trim().slice(0, 200),
+        walletName: String(t.walletName || '').trim().slice(0, 120),
+        pinned: Boolean(t.pinned)
+      };
+      const key = sig(clean, clean.walletName.toLowerCase());
+      if (seen.has(key)) { skipped += 1; return; }
+      seen.add(key);
+      added.push(clean);
+    });
+    return { added, skipped };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -495,6 +537,7 @@
       newTransfers: [], skippedTransfers: 0, unmappedTransfers: [],
       newEntities: [], skippedEntities: 0,
       newCurrencyRates: {},
+      newQuickTemplates: [], skippedQuickTemplates: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -514,7 +557,8 @@
     const rawDueDates = (src.debtDueDates && typeof src.debtDueDates === 'object' && !Array.isArray(src.debtDueDates)) ? src.debtDueDates : null;
     const rawTransfers = Array.isArray(src.transfers) ? src.transfers : null;
     const rawEntities = src.entities ? src.entities : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities) return empty;
+    const rawQuickTemplates = Array.isArray(src.quickTemplates) ? src.quickTemplates : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -554,6 +598,7 @@
       if (!existingRates[code]) newCurrencyRates[code] = backupRates[code];
     });
     const entityRes = filterNewBackupEntities(rawEntities, existing.entities);
+    const tplRes = filterNewBackupQuickTemplates(rawQuickTemplates, existing.quickTemplates, existingWallets);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -580,6 +625,7 @@
       unmappedTransfers: transferRes.unmapped,
       newEntities: entityRes.added, skippedEntities: entityRes.skipped,
       newCurrencyRates,
+      newQuickTemplates: tplRes.added, skippedQuickTemplates: tplRes.skipped,
       unmappedTransactions
     };
   }

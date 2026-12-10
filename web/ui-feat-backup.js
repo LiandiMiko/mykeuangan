@@ -154,6 +154,11 @@
       goals: DB.goals || [],
       recurring: DB.recurring || [],
       debtDueDates: DB.debtDueDates || {},
+      // Langkah 2 Catat Cepat: template ikut backup; dompet dirujuk
+      // nama supaya restore lintas akun tetap benar.
+      quickTemplates: (DB.quickTemplates || []).map((tpl) => Object.assign({}, tpl, {
+        walletName: ((DB.wallets || []).find((w) => String(w.id) === String(tpl.walletId)) || {}).name || ''
+      })),
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -289,6 +294,33 @@
     const res = await callServer('api_restoreBackup', buildRestoreRpcPayload(plan));
     if (!res || !res.restored) throw new Error('Restore atomik belum dikonfirmasi. Muat ulang data sebelum mencoba kembali.');
     await refreshFromServer(await callServer('getInitialData'));
+    // Template bukan data keuangan inti dan RPC restore tidak
+    // mengenalnya: gabung sesudahnya lewat settings per pengguna,
+    // dompet dipetakan nama -> id akun ini (termasuk dompet yang
+    // baru dipulihkan). Gagal di sini tidak membatalkan restore
+    // utama, tapi dilaporkan apa adanya.
+    const newTpls = Array.isArray(plan.newQuickTemplates) ? plan.newQuickTemplates : [];
+    if (newTpls.length) {
+      try {
+        const walletIdByName = new Map((DB.wallets || [])
+          .map((w) => [String(w.name || '').trim().toLowerCase(), w.id]));
+        const merged = (DB.quickTemplates || []).concat(newTpls.map((tpl) => {
+          const clean = Object.assign({}, tpl, {
+            walletId: walletIdByName.get(String(tpl.walletName || '').trim().toLowerCase()) || ''
+          });
+          delete clean.walletName;
+          if (!clean.id) delete clean.id;
+          return clean;
+        })).slice(0, 24);
+        const saved = await callServer('api_saveQuickTemplates', merged);
+        if (saved && Array.isArray(saved.quickTemplates)) DB.quickTemplates = saved.quickTemplates;
+        else if (saved && saved._offlineQueued) DB.quickTemplates = merged;
+        if (typeof root.renderQuickTemplates === 'function') root.renderQuickTemplates();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi template transaksi gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -303,7 +335,8 @@
       ['Target keuangan baru', plan.newGoals.length, plan.skippedGoals],
       ['Jadwal rutin baru', (plan.newRecurring || []).length, plan.skippedRecurring || 0],
       ['Aset baru', (plan.newAssets || []).length, plan.skippedAssets || 0],
-      ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0]
+      ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0],
+      ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
@@ -356,7 +389,8 @@
     const totalNew = plan.newTransactions.length + plan.newBudgets.length + plan.newGoals.length
       + (plan.newCategories || []).length + (plan.newWallets || []).length
       + (plan.newRecurring || []).length + (plan.newAssets || []).length + dueCount
-      + (plan.newTransfers || []).length + (plan.newEntities || []).length;
+      + (plan.newTransfers || []).length + (plan.newEntities || []).length
+      + (plan.newQuickTemplates || []).length;
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];

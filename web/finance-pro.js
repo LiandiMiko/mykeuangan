@@ -173,34 +173,118 @@
     };
   }
 
+  // Langkah 2 gelombang Catat Cepat (10 Des 2026): saran dari pola
+  // pengguna SENDIRI — grup = jenis+kategori+keterangan+dompet yang
+  // berulang; nominal yang ditawarkan = nominal TERAKHIR (tanggal
+  // terbaru), bukan rata-rata/tebakan. Pemanggil menyaring count>=2
+  // untuk chip saran; fungsi ini tetap mengembalikan semua grup.
   function buildFrequentTemplates(transactions, maxCount) {
     const limit = Math.max(1, Number(maxCount) || 6);
     const list = Array.isArray(transactions) ? transactions : [];
     const groups = new Map();
 
-    list.forEach((tx) => {
+    list.forEach((tx, idx) => {
       if (!tx || !tx.kategori || !(Number(tx.nominal) > 0)) return;
       const cat = String(tx.kategori);
       if (cat.startsWith('Utang') || cat.startsWith('Piutang')) return;
       const note = String(tx.keterangan || '').trim();
-      const key = `${tx.tipe}|${cat.toLowerCase()}|${Math.round(Number(tx.nominal))}|${note.toLowerCase()}`;
+      const walletId = String(tx.walletId || '');
+      const key = `${tx.tipe}|${cat.toLowerCase()}|${note.toLowerCase()}|${walletId}`;
+      const tanggal = String(tx.tanggal || '').slice(0, 10);
       if (!groups.has(key)) {
         groups.set(key, {
-          label: note ? `${cat}: ${note}` : cat,
+          label: note || cat,
           tipe: tx.tipe,
           kategori: cat,
-          nominal: Math.round(Number(tx.nominal)),
+          nominal: Number(tx.nominal),
           keterangan: note,
-          walletId: String(tx.walletId || ''),
-          count: 0
+          walletId,
+          count: 0,
+          lastTanggal: tanggal,
+          lastIdx: idx
         });
       }
-      groups.get(key).count += 1;
+      const g = groups.get(key);
+      g.count += 1;
+      if (tanggal > g.lastTanggal || (tanggal === g.lastTanggal && idx > g.lastIdx)) {
+        g.nominal = Number(tx.nominal);
+        g.lastTanggal = tanggal;
+        g.lastIdx = idx;
+      }
     });
 
     return Array.from(groups.values())
-      .sort((a, b) => b.count - a.count || a.nominal - b.nominal)
-      .slice(0, limit);
+      .sort((a, b) => b.count - a.count || String(b.lastTanggal).localeCompare(String(a.lastTanggal)) || a.nominal - b.nominal)
+      .slice(0, limit)
+      .map(({ lastTanggal, lastIdx, ...rest }) => rest);
+  }
+
+  // Normalisasi template transaksi tersimpan (satu sumber kebenaran:
+  // dipakai UI, handler settings server, demo, dan backup/restore).
+  // nominal null = "isi saat mencatat" (chip membuka form terisi).
+  // Mode strict mengumpulkan alasan penolakan per entri (handler
+  // server menolak, bukan membuang diam-diam); mode longgar membuang
+  // entri rusak saat membaca settings lama.
+  const QUICK_TEMPLATE_MAX = 24;
+  const QUICK_TEMPLATE_MAX_NOMINAL = 999999999999.99;
+  function normalizeQuickTemplates(list, options) {
+    const strict = Boolean(options && options.strict);
+    const errors = [];
+    if (!Array.isArray(list)) {
+      return { templates: [], errors: strict ? ['Daftar template tidak valid.'] : [] };
+    }
+    if (list.length > QUICK_TEMPLATE_MAX) {
+      errors.push(`Maksimal ${QUICK_TEMPLATE_MAX} template. Hapus template lama dulu.`);
+      if (!strict) list = list.slice(0, QUICK_TEMPLATE_MAX);
+    }
+    const seenIds = new Set();
+    const templates = [];
+    list.forEach((raw, i) => {
+      const at = `Template ke-${i + 1}`;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        errors.push(`${at} tidak valid.`);
+        return;
+      }
+      const label = String(raw.label || '').trim().slice(0, 60);
+      if (!label) { errors.push(`${at} belum punya nama.`); return; }
+      const tipe = raw.tipe === 'Pemasukan' ? 'Pemasukan' : (raw.tipe === 'Pengeluaran' ? 'Pengeluaran' : null);
+      if (!tipe) { errors.push(`${at} ("${label}") jenisnya tidak valid.`); return; }
+      const kategori = String(raw.kategori || '').trim().slice(0, 80) || 'Lainnya';
+      let nominal = null;
+      if (raw.nominal !== null && raw.nominal !== undefined && raw.nominal !== '' && Number(raw.nominal) !== 0) {
+        nominal = Number(raw.nominal);
+        if (!Number.isFinite(nominal) || nominal <= 0 || nominal > QUICK_TEMPLATE_MAX_NOMINAL) {
+          errors.push(`${at} ("${label}") nominalnya tidak valid.`);
+          return;
+        }
+        nominal = Math.round(nominal * 100) / 100;
+      }
+      let id = String(raw.id || '').trim().slice(0, 64);
+      if (!/^[A-Za-z0-9_-]+$/.test(id) || seenIds.has(id)) id = `tpl-${i + 1}`;
+      let suffix = 2;
+      while (seenIds.has(id)) { id = `tpl-${i + 1}-${suffix}`; suffix += 1; }
+      seenIds.add(id);
+      templates.push({
+        id,
+        label,
+        tipe,
+        kategori,
+        nominal,
+        keterangan: String(raw.keterangan || '').trim().slice(0, 200),
+        walletId: String(raw.walletId || '').trim().slice(0, 64),
+        pinned: Boolean(raw.pinned)
+      });
+    });
+    return { templates, errors };
+  }
+
+  // Urutan tampil chip: yang dipin dulu, sisanya urutan simpan
+  // pengguna (tombol naik/turun di modal pengelolaan).
+  function sortQuickTemplates(list) {
+    return (Array.isArray(list) ? list.slice() : [])
+      .map((tpl, i) => ({ tpl, i }))
+      .sort((a, b) => (Number(Boolean(b.tpl.pinned)) - Number(Boolean(a.tpl.pinned))) || (a.i - b.i))
+      .map((x) => x.tpl);
   }
 
   function computePeriodIncome(transactions, period, payrollDay, analysisLib) {
@@ -425,7 +509,8 @@
 
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
-    parseQuickTxInput, buildFrequentTemplates, computeAnnualRecap, compareTwoPeriods,
+    parseQuickTxInput, buildFrequentTemplates, normalizeQuickTemplates, sortQuickTemplates,
+    QUICK_TEMPLATE_MAX, computeAnnualRecap, compareTwoPeriods,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance
   };
   root.FinancePro = api;

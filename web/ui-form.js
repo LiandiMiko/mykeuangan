@@ -246,6 +246,7 @@
   }
 
   function openForm(action) {
+    root.__mkUndoAfterSave = false;
     switchView('form-transaction');
     bindNominalFormatters();
     clearFormErrors();
@@ -553,15 +554,21 @@
       // Gelombang 8: bunyi koin + getar halus (hanya tema Pixel),
       // tepat saat transaksi benar-benar tersimpan.
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
-      Swal.fire({
-        icon: 'success',
-        title: 'Tersimpan!',
-        html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${escapeHtmlJS(typeof formatMoney === 'function' ? formatMoney(p.nominal, p.currency) : formatRupiah(p.nominal))}</b> berhasil dicatat.`,
-        timer: 1500,
-        showConfirmButton: false,
-        timerProgressBar: true,
-        customClass: { popup: getSwalClass() + ' mk-swal-success' }
-      });
+      const undoTxId = !rowId && root.__mkUndoAfterSave && data.transaction && data.transaction.id;
+      root.__mkUndoAfterSave = false;
+      if (undoTxId && typeof root.showQuickUndoToast === 'function') {
+        root.showQuickUndoToast(undoTxId, p.keterangan || p.kategori, p.nominal);
+      } else {
+        Swal.fire({
+          icon: 'success',
+          title: 'Tersimpan!',
+          html: `Transaksi <b>${escapeHtmlJS(p.tipe)}</b> sebesar <b>${escapeHtmlJS(typeof formatMoney === 'function' ? formatMoney(p.nominal, p.currency) : formatRupiah(p.nominal))}</b> berhasil dicatat.`,
+          timer: 1500,
+          showConfirmButton: false,
+          timerProgressBar: true,
+          customClass: { popup: getSwalClass() + ' mk-swal-success' }
+        });
+      }
       switchView('dashboard');
       setTimeout(() => {
         const first = document.querySelector('#dashRecentList > *');
@@ -923,6 +930,9 @@
     // foto kosong. Isi salinan ditimpa di atasnya; belum ada yang
     // tersimpan sampai pengguna menekan Simpan.
     openForm(plan.tipe);
+    // Langkah 2 Catat Cepat: salinan yang disimpan bisa diurungkan
+    // lewat toast (menghapus transaksi salinan yang baru dibuat).
+    root.__mkUndoAfterSave = true;
     setTwoToneHeading(document.getElementById('formTitle'),
       t('form.title_duplicate_lead'), t('form.title_duplicate_rest'));
     selectCategorySafely(document.getElementById('tr_kategori'), plan.kategori);

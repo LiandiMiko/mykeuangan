@@ -408,6 +408,21 @@
       return { debtDueDates: clean };
     },
 
+    // Langkah 2 Catat Cepat: simpan template transaksi ke settings
+    // per pengguna (RLS own-rows tabel settings, tanpa migrasi).
+    // Validasi ketat: entri tidak valid DITOLAK dengan alasan,
+    // bukan dibuang diam-diam (pola api_saveDebtDueDates).
+    async api_saveQuickTemplates(list) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeQuickTemplates !== 'function') {
+        throw new Error('Modul template belum siap. Muat ulang aplikasi.');
+      }
+      const { templates, errors } = fp.normalizeQuickTemplates(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('quickTemplates', JSON.stringify(templates));
+      return { quickTemplates: templates };
+    },
+
     // T4: hapus akun wajib autentikasi ulang yang SEGAR. Dua jalur
     // (server `delete-account` yang memutuskan; klien hanya meneruskan
     // bukti yang diminta):

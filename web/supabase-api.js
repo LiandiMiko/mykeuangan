@@ -82,6 +82,13 @@
       snapshots: [],
       recurring: [],
       debtDueDates: {},
+      // Langkah 2 Catat Cepat: contoh template demo — satu nominal
+      // tetap (1 ketuk langsung catat) + satu nominal kosong
+      // (ketuk membuka form terisi). Hidup di memori sesi demo.
+      quickTemplates: [
+        { id: 'demo-tpl-kopi', label: 'Kopi pagi', tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 25000, keterangan: 'Kopi pagi', walletId: 'demo-w-gopay', pinned: true },
+        { id: 'demo-tpl-bensin', label: 'Bensin', tipe: 'Pengeluaran', kategori: 'Transport', nominal: null, keterangan: 'Bensin motor', walletId: 'demo-w-cash', pinned: false }
+      ],
       receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
@@ -121,6 +128,7 @@
       snapshots: s.snapshots,
       recurring: s.recurring,
       debtDueDates: s.debtDueDates,
+      quickTemplates: s.quickTemplates || [],
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -375,6 +383,18 @@
       s.payrollDay = Math.max(1, Math.min(28, Math.trunc(Number(d) || 1)));
       return { payrollDay: s.payrollDay };
     },
+    // Langkah 2 Catat Cepat demo: template hidup di state sesi.
+    api_saveQuickTemplates: (list) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeQuickTemplates !== 'function') {
+        throw new Error('Modul template belum siap. Muat ulang aplikasi.');
+      }
+      const { templates, errors } = fp.normalizeQuickTemplates(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.quickTemplates = templates;
+      return cloneVal({ quickTemplates: s.quickTemplates });
+    },
     api_addCategory: (tipe, name) => {
       const s = ensureDemoState();
       const list = tipe === 'pemasukan' ? s.categories.pemasukan : s.categories.pengeluaran;
@@ -542,6 +562,14 @@
       });
       (Array.isArray(payload.assets) ? payload.assets : []).forEach((a) => {
         s.assets.push(Object.assign({ id: 'demo-a-' + (++s.seq) }, a));
+      });
+      (Array.isArray(payload.quickTemplates) ? payload.quickTemplates : []).forEach((tpl) => {
+        if (!tpl || typeof tpl !== 'object') return;
+        const walletId = walletIdByName.get(String(tpl.walletName || '').toLocaleLowerCase()) || '';
+        const clean = Object.assign({}, tpl, { walletId });
+        delete clean.walletName;
+        s.quickTemplates = Array.isArray(s.quickTemplates) ? s.quickTemplates : [];
+        if (!s.quickTemplates.some((x) => String(x.id) === String(clean.id))) s.quickTemplates.push(clean);
       });
       if (payload.debtDueDates && typeof payload.debtDueDates === 'object') {
         s.debtDueDates = Object.assign({}, s.debtDueDates, payload.debtDueDates);
