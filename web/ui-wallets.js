@@ -218,6 +218,7 @@
     try {
       await callServer('api_savePrimaryBankWallet', id);
       DB.primaryBankWalletId = id;
+      if (root.mkLazyRender) root.mkLazyRender.markDirty('settings', 'dashboard');
       renderWallets();
       if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
       Swal.fire({
@@ -235,6 +236,7 @@
   async function clearPrimaryBankWalletSetting() {
     await callServer('api_savePrimaryBankWallet', '');
     DB.primaryBankWalletId = '';
+    if (root.mkLazyRender) root.mkLazyRender.markDirty('settings', 'dashboard');
     renderWallets();
     if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
   }
@@ -246,6 +248,7 @@
     } catch (e) {
       console.error('clearPrimaryBankWalletSetting', e);
       DB.primaryBankWalletId = '';
+      if (root.mkLazyRender) root.mkLazyRender.markDirty('settings', 'dashboard');
       renderWallets();
       if (typeof root.renderCashflowRunwayStrip === 'function') root.renderCashflowRunwayStrip();
       return e;

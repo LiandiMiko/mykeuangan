@@ -21,8 +21,10 @@ test('calendar initializes from the active financial period', () => {
 });
 
 test('calendar rerenders when dashboard is opened and clears stale cells', () => {
-  assert.match(shellJs, /if \(id === 'dashboard'\)/);
-  assert.match(shellJs, /try \{ renderKalender\(\); \} catch/);
+  // Tambal lemot langkah 3: kalender panel malas dashboard —
+  // digambar switchView saat dashboard dibuka sesudah data berubah.
+  assert.match(shellJs, /dashboard: \[[^\]]*'renderKalender'/);
+  assert.match(shellJs, /renderViewPanels\(id\);/);
   assert.match(calendarJs, /grid\.innerHTML = '';/);
   assert.match(calendarJs, /grid\.classList\.add\('grid', 'grid-cols-7'\)/);
 });

@@ -208,6 +208,18 @@
     return { text: full, title: full };
   }
 
+  // Tambal lemot langkah 3: total investasi di view Aset dulu hanya
+  // ditulis renderDashboard; panel malas Aset memanggil ini supaya
+  // angkanya mutakhir tanpa menggambar seluruh dashboard.
+  function renderAssetsTotalInvestasi() {
+    const el = document.getElementById('assets-total-investasi');
+    if (!el) return;
+    const total = (DB.assets || []).reduce((a, b) => a + Number(b.value || 0), 0);
+    const d = moneyDisplay(total);
+    el.innerText = d.text;
+    el.title = d.title;
+  }
+
   let heroNominalExpanded = false;
   let lastNetWorth = 0;
   let prevNetWorth = null;
@@ -825,6 +837,7 @@
     showAllHistori,
     showNetWorthInfo,
     renderFinancialGoals,
+    renderAssetsTotalInvestasi,
     openGoalForm,
     deleteGoal,
     buildEmptyTxPlaceholder

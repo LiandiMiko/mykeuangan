@@ -329,6 +329,79 @@
 
   let lastViewId = null;
   const VIEW_ORDER = ['dashboard', 'form-transaction', 'histori', 'laporan', 'aset', 'budgeting', 'utang', 'ai', 'settings', 'admin', 'updates'];
+
+  // Tambal lemot langkah 3: render malas per tab. renderAll (semua
+  // jalur perubahan data bermuara ke sana: refreshFromServer,
+  // ganti periode, sync offline, restore, ganti akun/workspace
+  // lewat muat awal) menandai SEMUA view kotor lalu hanya
+  // menggambar view aktif; view lain digambar switchView saat
+  // dibuka, sinkron sebelum paint, jadi tidak pernah tampil basi.
+  // Panel lintas-view yang dulu ikut tergambar renderDashboard/
+  // renderWallets (daftar histori, total+daftar aset, transfer,
+  // target keuangan, banner haul) didaftarkan ke view pemilik
+  // DOM-nya supaya tetap mutakhir saat view itu dibuka.
+  // Bagian global yang selalu terlihat (badge notifikasi header,
+  // snapshot widget dari DB) tetap jalan di wrapper renderAll
+  // ui-feat-hooks/ui-pro-hooks/widget-snapshot, bukan di sini.
+  const VIEW_PANELS = {
+    dashboard: ['renderDashboard', 'renderWallets', 'renderKalender', 'renderZakatHaulBanner'],
+    'form-transaction': [],
+    histori: [],
+    laporan: ['renderLaporan'],
+    aset: ['renderAssets', 'renderWallets', 'renderAssetsTotalInvestasi', 'renderPortfolioChart'],
+    budgeting: ['renderRecurring', 'renderBudgeting', 'renderFinancialGoals', 'renderZakatPanel'],
+    utang: ['renderDebtLists'],
+    ai: ['updateAiKeyStatusUI'],
+    settings: ['renderSettingsPrimaryWallet', 'renderReminderSettings', 'renderActivationSettings'],
+    admin: [],
+    updates: []
+  };
+  const dirtyViews = new Set(VIEW_ORDER);
+  const extraPanels = new Map(); // view -> Map(nama -> fn)
+  function activeViewId() { return lastViewId || 'dashboard'; }
+  function markViewsDirty(views) {
+    (views && views.length ? views : VIEW_ORDER).forEach((v) => dirtyViews.add(v));
+  }
+  function renderViewPanels(id) {
+    if (!root.isDataReady || !dirtyViews.has(id)) return false;
+    // Pagar PIN sama dengan finishReadyUiState: re-lock tengah sesi
+    // tidak boleh menggambar data segar di balik blur; view tetap
+    // kotor dan digambar sesudah unlock (renderAll wrapper).
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('mk_app_pin_hash')
+      && sessionStorage.getItem('mk_pin_unlocked') !== '1') return false;
+    dirtyViews.delete(id);
+    let failed = false;
+    const run = (name, fn) => {
+      if (typeof fn !== 'function') return; // modul lazy belum termuat: paritas lama, callback lazy view menggambarnya
+      try { fn(); } catch (e) { failed = true; console.error(name + ' err:', e); }
+    };
+    (VIEW_PANELS[id] || []).forEach((name) => run(name, root[name]));
+    const extras = extraPanels.get(id);
+    if (extras) extras.forEach((fn, name) => run(name, fn));
+    if (failed) dirtyViews.add(id); // coba lagi saat view dibuka berikutnya
+    return true;
+  }
+  // Panel tambahan dari modul hooks (histori, rasio/alokasi aset,
+  // banner jatuh tempo, template cepat, tag bar, cache AI, daftar
+  // pembaruan) didaftarkan ke view pemiliknya, bukan digambar
+  // membabi buta tiap renderAll.
+  function registerLazyPanel(view, name, fn) {
+    if (!extraPanels.has(view)) extraPanels.set(view, new Map());
+    const map = extraPanels.get(view);
+    if (map.has(name)) return;
+    map.set(name, fn);
+    dirtyViews.add(view);
+    if (root.isDataReady && activeViewId() === view) renderViewPanels(view);
+  }
+  root.mkLazyRender = {
+    register: registerLazyPanel,
+    renderView: renderViewPanels,
+    markDirty: (...views) => markViewsDirty(views),
+    markAllDirty: () => markViewsDirty(),
+    isDirty: (id) => dirtyViews.has(id),
+    activeView: activeViewId
+  };
+
   function switchView(id) {
     if (root.__mkDemoMode && !DEMO_ALLOWED_VIEWS.has(id)) {
       showDemoFeatureGateDialog();
@@ -345,33 +418,35 @@
     // screen reader. Fokus hanya dipindah bila pengguna memang
     // bernavigasi (bukan render awal tanpa interaksi): penanda
     // root.__mkUserNavigated diset listener klik/keydown pertama.
+    const dir = root.__mkMotionPure
+      ? root.__mkMotionPure.viewDirection(lastViewId, id, VIEW_ORDER) : 0;
+    lastViewId = id;
     if (target && root.mkMotion) {
       try {
         // Pindah tab = aksi pengguna: arm gerbang stagger/fill supaya
         // render yang menyusul (termasuk renderAll pertama sesudah
         // boot) boleh beranimasi; renderAll latar tidak meng-arm.
         root.mkMotion.armUserMotion();
-        const dir = root.__mkMotionPure
-          ? root.__mkMotionPure.viewDirection(lastViewId, id, VIEW_ORDER) : 0;
+      } catch (_) { /* abaikan */ }
+    }
+    // Render malas: view kotor digambar sekarang, sinkron sesudah
+    // unhide + arm motion, sebelum animasi masuk/paint — isi
+    // selalu mutakhir dan stagger/fill bekerja di DOM baru.
+    renderViewPanels(id);
+    if (target && root.mkMotion) {
+      try {
         root.mkMotion.enterView(target, dir);
         // Bar di view tujuan terisi saat tiba (render sebelumnya bisa
         // sudah lama saat panel tersembunyi) — WAAPI murah, maks 24.
         root.mkMotion.fillBars(target);
       } catch (_) { /* abaikan */ }
     }
-    lastViewId = id;
     if (target && root.__mkUserNavigated) {
       const heading = target.querySelector('h2');
       if (heading) {
         if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
         try { heading.focus({ preventScroll: true }); } catch (_) { /* abaikan */ }
       }
-    }
-
-    if (id === 'dashboard') {
-      setTimeout(() => {
-        try { renderKalender(); } catch (e) { console.error('renderKalender on switch err:', e); }
-      }, 0);
     }
 
     document.querySelectorAll('.nav-btn').forEach((btn) => {
@@ -429,24 +504,18 @@
 
   function renderAll() {
     if (!root.isDataReady) return;
-    try { renderDashboard(); } catch (e) { console.error('renderDashboard err:', e); }
-    try { renderWallets(); } catch (e) { console.error('renderWallets err:', e); }
-    try { renderRecurring(); } catch (e) { console.error('renderRecurring err:', e); }
-    try { renderLaporan(); } catch (e) { console.error('renderLaporan err:', e); }
-    try { renderDebtLists(); } catch (e) { console.error('renderDebtLists err:', e); }
-    try { renderKalender(); } catch (e) { console.error('renderKalender err:', e); }
-    try { renderBudgeting(); } catch (e) { console.error('renderBudgeting err:', e); }
-    try { if (typeof root.renderZakatPanel === 'function') root.renderZakatPanel(); } catch (e) { console.error('renderZakatPanel err:', e); }
-    try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
-    try { if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
-    try { if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet(); } catch (e) { console.error('renderSettingsPrimaryWallet err:', e); }
-    try { if (typeof root.renderReminderSettings === 'function') root.renderReminderSettings(); } catch (e) { console.error('renderReminderSettings err:', e); }
-    try { if (typeof root.renderActivationSettings === 'function') root.renderActivationSettings(); } catch (e) { console.error('renderActivationSettings err:', e); }
+    // Setiap renderAll = data/konteks berubah (transaksi, dompet,
+    // budget, recurring, sync masuk, periode, akun/workspace,
+    // restore, tema gelap, sembunyi nominal): semua view kotor,
+    // hanya view aktif digambar sekarang.
+    markViewsDirty();
+    renderViewPanels(activeViewId());
   }
 
   let controlsInitialized = false;
 
   function applyLoadedInitialData(data) {
+    markViewsDirty(); // muat awal/restore/ganti akun: tak ada panel lama yang boleh dianggap bersih
     DB.transactions = data.transactions || [];
     DB.categories = data.categories || { pemasukan: [], pengeluaran: [] };
     DB.entities = data.entities || { UtangApp: [], UtangPerson: [], Piutang: [] };
@@ -541,8 +610,13 @@
       monthInput.value = new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric' })
         .format(new Date(year, month - 1, 1));
     }
-    root.switchView(viewFromHash() || 'dashboard');
+    // Render malas: preset view awal supaya renderAll menggambar
+    // view itu sekali saja, lalu switchView (sudah bersih) hanya
+    // mengurus nav/motion/hash — bukan render kedua.
+    const initialView = viewFromHash() || 'dashboard';
+    lastViewId = initialView;
     root.renderAll();
+    root.switchView(initialView);
     // Gelombang 1 muat bertahap: agregat server sebagai pembanding
     // bayangan di latar (tidak memblokir, tidak mengubah angka
     // tampil). Hasil + paritasnya disimpan untuk gelombang

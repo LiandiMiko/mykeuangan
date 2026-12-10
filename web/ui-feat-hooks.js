@@ -585,13 +585,10 @@
   }
 
   function wrapViewRenderHooks() {
-    if (typeof root.renderWallets === 'function' && !root._origRenderWallets) {
-      root._origRenderWallets = root.renderWallets;
-      root.renderWallets = function () {
-        root._origRenderWallets();
-        if (typeof root.renderAssetAllocation === 'function') renderAssetAllocation();
-      };
-    }
+    // Tambal lemot langkah 3: renderWallets tidak lagi ikut
+    // menggambar alokasi aset (panel view Aset, terdaftar malas di
+    // wrapNavigationHooks) — dompet di dashboard tidak boleh
+    // memindai transaksi untuk panel tak terlihat.
     if (typeof root.renderFinancialGoals === 'function' && !root._origRenderFinancialGoals) {
       root._origRenderFinancialGoals = root.renderFinancialGoals;
       root.renderFinancialGoals = function () { root._origRenderFinancialGoals(); decorateGoalBadges(); };
@@ -633,6 +630,19 @@
   }
 
   function wrapNavigationHooks() {
+    // Tambal lemot langkah 3: panel extras didaftarkan ke view
+    // pemilik DOM-nya; renderAll hanya menggambar view aktif,
+    // sisanya saat view dibuka (mkLazyRender di ui-shell.js).
+    if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
+      root.mkLazyRender.register('histori', 'filterHistoriView', () => filterHistoriView());
+      root.mkLazyRender.register('aset', 'renderFinancialRatios', () => renderFinancialRatios());
+      root.mkLazyRender.register('aset', 'renderAssetAllocation', () => renderAssetAllocation());
+      root.mkLazyRender.register('aset', 'renderNetWorthChart', () => renderNetWorthChart());
+      root.mkLazyRender.register('dashboard', 'checkAndRenderDueRecurringBanner', () => checkAndRenderDueRecurringBanner());
+      root.mkLazyRender.register('updates', 'filterUpdatesList', () => {
+        if (typeof root.filterUpdatesList === 'function') root.filterUpdatesList();
+      });
+    }
     if (typeof root.switchView === 'function' && !root._origSwitchView) {
       root._origSwitchView = root.switchView;
       root.switchView = function (id) {
@@ -668,13 +678,17 @@
       var runRenderAllWithExtras = function () {
         const feat = root.__mkFeat || {};
         root._origRenderAll();
-        filterHistoriView();
-        renderFinancialRatios();
-        renderAssetAllocation();
-        renderNetWorthChart();
-        checkAndRenderDueRecurringBanner();
+        if (!root.mkLazyRender) {
+          // Tanpa registry malas (muat parsial/tes): perilaku lama.
+          filterHistoriView();
+          renderFinancialRatios();
+          renderAssetAllocation();
+          renderNetWorthChart();
+          checkAndRenderDueRecurringBanner();
+          if (typeof root.filterUpdatesList === 'function') root.filterUpdatesList();
+        }
+        // Global selalu terlihat: badge notifikasi di header.
         refreshNotificationBell();
-        if (typeof root.filterUpdatesList === 'function') root.filterUpdatesList();
         if (typeof feat.handlePwaShortcutAction === 'function') feat.handlePwaShortcutAction();
         if (root.__mkWidgetSnapshot && typeof root.__mkWidgetSnapshot.consumeWidgetLaunchAction === 'function') {
           root.__mkWidgetSnapshot.consumeWidgetLaunchAction();
