@@ -120,6 +120,9 @@ export type Ctx = { chat: number; uid: string; name: string; token?: string };
 export type Tx = {
   tanggal: string; tipe: 'Pemasukan' | 'Pengeluaran'; kategori: string; nominal: number; keterangan?: string;
   wallet_id?: string | null; walletName?: string;
+  // Langkah 3: penanda aturan pengguna yang mengisi kategori/dompet
+  // di pratinjau konfirmasi (dihapus bila pengguna mengoreksinya).
+  ruleNote?: string;
 };
 export type Wallet = { id: string; name: string; kind: string; currency: string; opening_balance: number; sort: number };
 

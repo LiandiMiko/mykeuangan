@@ -123,10 +123,13 @@ test('U5: ketujuh tombol tema tidak lagi memakai focus:outline-none', () => {
   assert.doesNotMatch(indexHtml, /data-theme-btn[^>]*focus:outline-none/);
 });
 
-test('U6: tombol Hapus aturan minimal 36px dan minta konfirmasi dua ketuk', () => {
-  assert.match(uiPaletteJs, /data-del-rule[^>]*min-h-9 min-w-11/);
-  assert.match(uiPaletteJs, /Yakin\?/);
-  assert.match(uiPaletteJs, /dataset\.armed/);
+test('U6: tombol Hapus aturan minimal 44px dan minta konfirmasi dua ketuk', () => {
+  // Langkah 3 Catat Cepat: modal aturan pindah ke ui-pro-quick.js,
+  // tombol hapus naik 36px -> 44px, konfirmasi dua ketuk tetap.
+  const uiQuickJs = fs.readFileSync('web/ui-pro-quick.js', 'utf8');
+  assert.match(uiQuickJs, /data-del-rule=[\s\S]{0,300}min-w-11 min-h-11/);
+  assert.match(uiQuickJs, /Yakin\?/);
+  assert.match(uiQuickJs, /dataset\.armed/);
 });
 
 test('U16: klaster tombol 36px naik ke 44px', () => {

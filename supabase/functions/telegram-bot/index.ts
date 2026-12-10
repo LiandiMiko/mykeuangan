@@ -46,6 +46,7 @@ async function handleCallback(c: Ctx, cbq: Any) {
       const next = ws[(ws.findIndex((w) => w.id === pending.wallet_id) + 1) % ws.length];
       pending.wallet_id = next.id;
       pending.walletName = next.name;
+      delete pending.ruleNote;
       await setTemp(c.chat, 'pending', pending);
     }
     return confirmPreview(c.chat, pending);
@@ -65,6 +66,7 @@ async function handleCallback(c: Ctx, cbq: Any) {
     const chosen = cats[parseInt(data.slice(8), 10)];
     if (chosen) {
       pending.kategori = chosen;
+      delete pending.ruleNote;
       await setTemp(c.chat, 'pending', pending);
       return confirmPreview(c.chat, pending);
     }

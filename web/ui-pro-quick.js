@@ -39,6 +39,7 @@
       }
       const walEl = document.getElementById('tr_wallet');
       if (walEl && parsed.walletId) walEl.value = parsed.walletId;
+      showCategoryRuleMarker(ruleMarkerText(parsed.ruleInfo));
       if (ketEl) ketEl.value = parsed.keterangan || clean;
     } else if (ketEl) {
       ketEl.value = clean;
@@ -161,9 +162,41 @@
     return Object.assign({ customClass: { popup: typeof getSwalClass === 'function' ? getSwalClass() : '' } }, extra || {});
   }
 
+  // Langkah 3 Catat Cepat: aturan pengguna hidup per akun di
+  // settings server (DB.categoryRules; demo = state sesi), BUKAN
+  // lagi localStorage global yang bocor antar akun. Kunci lama
+  // dimigrasi sekali (lihat maybeMigrateLegacyCategoryRules).
   function getAutoCategoryRules() {
-    const saved = safeReadJson(KEYS.AUTOCAT_RULES, []);
-    return Array.isArray(saved) ? saved : [];
+    const raw = (typeof DB !== 'undefined' && Array.isArray(DB.categoryRules)) ? DB.categoryRules : [];
+    return (typeof FinancePro !== 'undefined' && typeof FinancePro.normalizeCategoryRules === 'function')
+      ? FinancePro.normalizeCategoryRules(raw).rules : raw;
+  }
+
+  // Penanda jujur asal kategori/dompet di form catat (OCR/suara):
+  // pengguna melihat aturan mana yang mengisi dan bisa menggantinya
+  // sebelum Simpan. Teks kosong = penanda disembunyikan.
+  function showCategoryRuleMarker(text) {
+    if (typeof document === 'undefined') return;
+    const el = document.getElementById('trRuleMarker');
+    if (!el) return;
+    if (!text) { el.classList.add('hide'); el.textContent = ''; return; }
+    el.classList.remove('hide');
+    el.textContent = text;
+  }
+
+  function ruleMarkerText(info) {
+    if (!info || !info.source) return '';
+    if (info.source === 'rule') {
+      return tplT('rule.marker_rule', 'Kategori dari aturanmu: keterangan mengandung')
+        + ` "${info.matchedKeyword}"` + (info.walletFromRule
+          ? ' ' + tplT('rule.marker_wallet', '+ dompet dari aturan yang sama') : '')
+        + '. ' + tplT('rule.marker_change', 'Bisa diganti sebelum Simpan.');
+    }
+    if (info.source === 'builtin') {
+      return tplT('rule.marker_builtin', 'Kategori dari aturan bawaan aplikasi:')
+        + ` "${info.matchedKeyword}". ` + tplT('rule.marker_change', 'Bisa diganti sebelum Simpan.');
+    }
+    return '';
   }
 
   function previewQuickAdd() {
@@ -193,6 +226,7 @@
       · <span>${escapeHtmlJS(parsed.kategori)}</span>
       ${parsed.walletName ? ` · <span>${escapeHtmlJS(parsed.walletName)}</span>` : ''}
       · <span class="italic">${escapeHtmlJS(parsed.keterangan)}</span> ${tagsHtml}
+      ${parsed.ruleInfo && parsed.ruleInfo.source ? `<span class="block mt-1 text-brand dark:text-brand-ink font-semibold">${escapeHtmlJS(ruleMarkerText(parsed.ruleInfo))}</span>` : ''}
     `);
   }
 
@@ -342,6 +376,7 @@
     const container = document.getElementById('quickTemplateChips');
     if (!container || !root.isDataReady) return;
     maybeMigrateLegacyQuickTemplates();
+    maybeMigrateLegacyCategoryRules();
     const saved = getSavedQuickTemplates().map((tpl) => Object.assign({}, tpl, { kind: 'saved' }));
     const suggestions = getTemplateSuggestions(saved);
     cachedQuickTemplates = saved.concat(suggestions);
@@ -736,6 +771,299 @@
     }
   }
 
+  /* ============================================================
+     ATURAN AUTO-KATEGORI TRANSPARAN (langkah 3 Catat Cepat, F5)
+     Aturan buatan pengguna, deterministik (bukan AI): keterangan
+     MENGANDUNG kata kunci -> kategori (+ dompet/jenis opsional).
+     Urutan daftar = prioritas. Tersimpan per akun di settings
+     server (DB.categoryRules; demo = state sesi). Penerapan di
+     impor/OCR/Catat Kilat/bot selalu berpenanda dan bisa dikoreksi
+     sebelum Simpan; aturan tidak pernah mencatat sendiri.
+     ============================================================ */
+  let legacyRuleMigrationTried = false;
+
+  async function persistCategoryRules(list) {
+    const clean = FinancePro.normalizeCategoryRules(list, { strict: true });
+    if (clean.errors.length) throw new Error(clean.errors[0]);
+    const res = await callServer('api_saveCategoryRules', clean.rules);
+    if (res && Array.isArray(res.categoryRules)) DB.categoryRules = res.categoryRules;
+    else DB.categoryRules = clean.rules;
+    return DB.categoryRules;
+  }
+
+  // Migrasi sekali aturan localStorage lama (kunci global) ke
+  // settings akun — HANYA bila pengguna terakhir di perangkat ini
+  // adalah yang sedang masuk; beda akun = kunci lama dihapus tanpa
+  // dimigrasi (pola sama dengan template langkah 2).
+  async function maybeMigrateLegacyCategoryRules() {
+    if (legacyRuleMigrationTried || root.__mkDemoMode) return;
+    legacyRuleMigrationTried = true;
+    const legacy = safeReadJson(KEYS.AUTOCAT_RULES, null);
+    if (!Array.isArray(legacy) || !legacy.length) return;
+    const uid = String(root.__mkAuthUserId || '');
+    let lastUid = '';
+    try { lastUid = String(localStorage.getItem('mk_last_user_id') || ''); } catch (_) { lastUid = ''; }
+    const clearLegacy = () => { try { localStorage.removeItem(KEYS.AUTOCAT_RULES); } catch (_) { /* abaikan */ } };
+    if (!uid) { legacyRuleMigrationTried = false; return; }
+    if (lastUid && lastUid !== uid) { clearLegacy(); return; }
+    if (getAutoCategoryRules().length) { clearLegacy(); return; }
+    const migrated = FinancePro.normalizeCategoryRules(legacy).rules;
+    if (!migrated.length) { clearLegacy(); return; }
+    try {
+      await persistCategoryRules(migrated);
+      clearLegacy();
+    } catch (_) { legacyRuleMigrationTried = false; }
+  }
+
+  function ruleSentence(rule) {
+    const wallet = rule.walletId
+      ? ((DB.wallets || []).find((w) => String(w.id) === String(rule.walletId)) || {}).name : '';
+    let text = tplT('rule.sentence', 'Keterangan mengandung')
+      + ` "${rule.keyword.split('|').join('" / "')}" → ${rule.kategori}`;
+    if (wallet) text += ` · ${tplT('rule.wallet', 'Dompet')} ${wallet}`;
+    if (rule.tipe) text += ` · ${tplT('rule.only', 'hanya')} ${rule.tipe}`;
+    return text;
+  }
+
+  async function mutateCategoryRules(mutator, reopen) {
+    try {
+      const next = mutator(getAutoCategoryRules().slice());
+      if (!next) return false;
+      await persistCategoryRules(next);
+      if (reopen !== false) { Swal.close(); openAutoCatRulesModal(); }
+      return true;
+    } catch (err) {
+      if (typeof showActionError === 'function') showActionError(err);
+      return false;
+    }
+  }
+
+  function ruleToggleActive(id) {
+    return mutateCategoryRules((list) => list.map((x) =>
+      String(x.id) === String(id) ? Object.assign({}, x, { active: !x.active }) : x));
+  }
+
+  function ruleMove(id, dir) {
+    return mutateCategoryRules((list) => {
+      const i = list.findIndex((x) => String(x.id) === String(id));
+      const j = i + (Number(dir) < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= list.length) return null;
+      const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+      return list;
+    });
+  }
+
+  // Hapus minta konfirmasi dua ketuk (U6): ketuk pertama
+  // mempersenjatai tombol ("Yakin?"), ketuk kedua baru menghapus.
+  function ruleDelete(id, el) {
+    if (el && el.dataset && !el.dataset.armed) {
+      el.dataset.armed = '1';
+      el.textContent = tplT('rule.delete_sure', 'Yakin?');
+      el.classList.remove('bg-rose-500/10', 'text-rose-600');
+      el.classList.add('bg-rose-600', 'text-white', 'px-3', 'text-xs', 'font-bold');
+      root.setTimeout(() => {
+        if (!el.isConnected || !el.dataset.armed) return;
+        delete el.dataset.armed;
+        renderHtml(el, '<i class="ph ph-trash text-sm" aria-hidden="true"></i>');
+        el.classList.add('bg-rose-500/10', 'text-rose-600');
+        el.classList.remove('bg-rose-600', 'text-white', 'px-3', 'text-xs', 'font-bold');
+      }, 3000);
+      return Promise.resolve(false);
+    }
+    return mutateCategoryRules((list) => list.filter((x) => String(x.id) !== String(id)));
+  }
+
+  function ruleEdit(id) {
+    const rule = getAutoCategoryRules().find((x) => String(x.id) === String(id));
+    if (!rule) return;
+    const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v; };
+    setVal('rule-edit-id', rule.id);
+    setVal('rule-kw', rule.keyword);
+    setVal('rule-tipe', rule.tipe || '');
+    syncRuleCategorySelect(rule.kategori);
+    setVal('rule-wallet', rule.walletId || '');
+    const activeEl = document.getElementById('rule-active');
+    if (activeEl) activeEl.checked = rule.active !== false;
+    const confirmBtn = document.querySelector('.swal2-confirm');
+    if (confirmBtn) confirmBtn.textContent = tplT('rule.save_changes', 'Simpan Perubahan');
+    const kwEl = document.getElementById('rule-kw');
+    if (kwEl) kwEl.focus();
+  }
+
+  // Usulan dari kebiasaan sendiri menjadi aturan HANYA atas klik
+  // pengguna di tombol ini (persetujuan eksplisit).
+  function ruleAcceptSuggestion(idx) {
+    const suggestions = FinancePro.suggestCategoryRules(DB.transactions || [], getAutoCategoryRules(), 4);
+    const sug = suggestions[idx];
+    if (!sug) return Promise.resolve(false);
+    return mutateCategoryRules((list) => list.concat([{
+      id: 'rule-' + Date.now().toString(36),
+      keyword: sug.keyword, kategori: sug.kategori, tipe: sug.tipe,
+      walletId: sug.walletId || '', active: true
+    }]));
+  }
+
+  function syncRuleCategorySelect(keep) {
+    const tipeEl = document.getElementById('rule-tipe');
+    const catEl = document.getElementById('rule-cat');
+    if (!catEl) return;
+    const tipe = tipeEl ? tipeEl.value : '';
+    const list = tipe === 'Pemasukan'
+      ? (DB.categories?.pemasukan || [])
+      : tipe === 'Pengeluaran'
+        ? (DB.categories?.pengeluaran || [])
+        : Array.from(new Set([...(DB.categories?.pengeluaran || []), ...(DB.categories?.pemasukan || [])]));
+    const opts = list.length ? list : ['Lainnya'];
+    const prev = keep || catEl.value;
+    renderSelectOptions(catEl, opts, null, opts.includes(prev) ? prev : opts[0]);
+    if (prev && !opts.includes(prev)) {
+      const opt = document.createElement('option');
+      opt.value = prev; opt.textContent = prev;
+      catEl.appendChild(opt);
+      catEl.value = prev;
+    }
+  }
+
+  function renderRuleTestPreview() {
+    const input = document.getElementById('rule-test');
+    const out = document.getElementById('rule-test-result');
+    if (!input || !out) return;
+    const text = String(input.value || '').trim();
+    if (!text) {
+      out.textContent = tplT('rule.test_hint', 'Ketik contoh keterangan untuk melihat aturan mana yang menang.');
+      return;
+    }
+    const tipeEl = document.getElementById('rule-test-tipe');
+    const tipe = tipeEl ? tipeEl.value : 'Pengeluaran';
+    const explained = FinancePro.explainAutoCategory(text, tipe, getAutoCategoryRules(), DB.categories);
+    if (!explained.kategori) {
+      out.textContent = tplT('rule.test_none', 'Tidak ada aturan yang cocok. Kategori diisi manual / Lainnya.');
+      return;
+    }
+    out.textContent = (explained.source === 'rule'
+      ? tplT('rule.test_rule', 'Aturanmu yang menang:')
+        + ` "${explained.matchedKeyword}" → ${explained.kategori}`
+        + (explained.walletId
+          ? ` · ${tplT('rule.wallet', 'Dompet')} ${((DB.wallets || []).find((w) => String(w.id) === String(explained.walletId)) || {}).name || ''}`
+          : '')
+      : tplT('rule.test_builtin', 'Aturan bawaan aplikasi:')
+        + ` "${explained.matchedKeyword}" → ${explained.kategori}`);
+  }
+
+  async function openAutoCatRulesModal() {
+    await maybeMigrateLegacyCategoryRules();
+    const rules = getAutoCategoryRules();
+    const suggestions = typeof FinancePro !== 'undefined'
+      ? FinancePro.suggestCategoryRules(DB.transactions || [], rules, 4) : [];
+    const iconBtn = (action, args, icon, label, cls) =>
+      `<button type="button" ${mkActionAttrs(action, args)} title="${escapeHtmlJS(label)}" aria-label="${escapeHtmlJS(label)}" class="min-w-11 min-h-11 rounded-xl ${cls} inline-flex items-center justify-center shrink-0"><i class="ph ${icon} text-sm" aria-hidden="true"></i></button>`;
+    const listHtml = rules.length
+      ? rules.map((rule, i) => `
+          <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs ${rule.active ? '' : 'opacity-60'}">
+            <span class="block min-w-0 font-semibold" title="${escapeHtmlJS(ruleSentence(rule))}"><span class="text-brand dark:text-brand-ink font-black">${i + 1}.</span> ${escapeHtmlJS(ruleSentence(rule))}${rule.active ? '' : ` <span class="font-bold text-slate-500">(${escapeHtmlJS(tplT('rule.inactive', 'nonaktif'))})</span>`}</span>
+            <span class="flex items-center justify-end gap-1 mt-1">
+            ${iconBtn('ruleToggleActive', [rule.id], rule.active ? 'ph-eye-slash' : 'ph-eye', rule.active ? tplT('rule.deactivate', 'Nonaktifkan') : tplT('rule.activate', 'Aktifkan'), 'bg-brand/10 text-brand dark:text-brand-ink')}
+            ${iconBtn('ruleMove', [rule.id, -1], 'ph-caret-down rotate-180 inline-block', tplT('rule.move_up', 'Naikkan prioritas'), 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300')}
+            ${iconBtn('ruleMove', [rule.id, 1], 'ph-caret-down', tplT('rule.move_down', 'Turunkan prioritas'), 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300')}
+            ${iconBtn('ruleEdit', [rule.id], 'ph-pencil', tplT('rule.edit', 'Ubah'), 'bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400')}
+            <button type="button" data-del-rule="${escapeHtmlJS(rule.id)}" ${mkActionAttrs('ruleDelete', [rule.id, '$target'])} title="${escapeHtmlJS(tplT('rule.delete', 'Hapus'))}" aria-label="${escapeHtmlJS(tplT('rule.delete', 'Hapus'))}" class="min-w-11 min-h-11 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center shrink-0"><i class="ph ph-trash text-sm" aria-hidden="true"></i></button>
+            </span>
+          </div>`).join('')
+      : `<p class="text-xs text-slate-500">${escapeHtmlJS(tplT('rule.none', 'Belum ada aturan buatanmu. Aturan bawaan aplikasi tetap membantu mengisi kategori, dan selalu ditandai.'))}</p>`;
+    const sugHtml = suggestions.length ? `
+          <div class="space-y-1.5">
+            <p class="text-xs font-bold text-slate-600 dark:text-slate-300">${escapeHtmlJS(tplT('rule.suggestions', 'Usulan dari kebiasaanmu'))}</p>
+            ${suggestions.map((sug, i) => `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-xs">
+              <span class="min-w-0">${escapeHtmlJS(tplT('rule.sentence', 'Keterangan mengandung'))} "${escapeHtmlJS(sug.keyword)}" → <strong>${escapeHtmlJS(sug.kategori)}</strong> <span class="text-slate-500">(${sug.count}×)</span></span>
+              <button type="button" ${mkActionAttrs('ruleAcceptSuggestion', [i])} class="min-h-11 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold shrink-0">${escapeHtmlJS(tplT('rule.make_rule', 'Jadikan aturan'))}</button>
+            </div>`).join('')}
+          </div>` : '';
+
+    const res = await Swal.fire(swalOpt({
+      title: tplT('rule.title', 'Aturan Kategori'),
+      width: 560,
+      html: `
+        <div class="text-left space-y-3">
+          <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(tplT('rule.hint', 'Aturan buatanmu sendiri, bukan AI. Bila keterangan mengandung kata kunci, kategori (dan dompet bila dipilih) terisi otomatis di impor, foto struk, Catat Kilat, dan bot Telegram — selalu ditandai aturan mana yang dipakai, dan bisa kamu ganti sebelum Simpan. Aturan tidak pernah mencatat transaksi sendiri. Urutan dari atas = prioritas: yang di atas menang bila dua aturan cocok.'))}</p>
+          <div id="ruleSavedList" class="space-y-1.5 max-h-52 overflow-y-auto">${listHtml}</div>
+          ${sugHtml}
+          <div class="border-t border-slate-200 dark:border-slate-700 pt-3 space-y-2 text-xs">
+            <label class="block font-bold text-slate-600 dark:text-slate-300" for="rule-test">${escapeHtmlJS(tplT('rule.test', 'Coba aturan'))}</label>
+            <div class="flex gap-2">
+              <input id="rule-test" maxlength="120" class="swal2-input" style="margin:0;flex:1 1 0;width:auto;min-width:0" placeholder="${escapeHtmlJS(tplT('rule.test_ph', 'Contoh: Bayar SPBU Pertamina'))}">
+              <select id="rule-test-tipe" class="swal2-select" style="margin:0;flex:0 0 124px;width:124px" aria-label="${escapeHtmlJS(tplT('rule.type', 'Jenis'))}">
+                <option value="Pengeluaran">Pengeluaran</option>
+                <option value="Pemasukan">Pemasukan</option>
+              </select>
+            </div>
+            <p id="rule-test-result" role="status" class="text-xs font-semibold text-brand dark:text-brand-ink"></p>
+          </div>
+          <div class="border-t border-slate-200 dark:border-slate-700 pt-3 grid grid-cols-2 gap-2 text-xs">
+            <input type="hidden" id="rule-edit-id" value="">
+            <label class="col-span-2 font-bold text-slate-600 dark:text-slate-300" for="rule-kw">${escapeHtmlJS(tplT('rule.keyword', 'Kata kunci (keterangan mengandung)'))}</label>
+            <input id="rule-kw" maxlength="120" class="swal2-input col-span-2" style="margin:0;width:100%" placeholder="${escapeHtmlJS(tplT('rule.keyword_ph', 'Mis. SPBU — beberapa kata kunci pisahkan dengan |'))}">
+            <label class="font-bold text-slate-600 dark:text-slate-300" for="rule-tipe">${escapeHtmlJS(tplT('rule.type', 'Jenis'))}</label>
+            <label class="font-bold text-slate-600 dark:text-slate-300" for="rule-cat">${escapeHtmlJS(tplT('rule.category', 'Kategori tujuan'))}</label>
+            <select id="rule-tipe" class="swal2-select" style="margin:0;width:100%">
+              <option value="">${escapeHtmlJS(tplT('rule.type_any', 'Semua jenis'))}</option>
+              <option value="Pengeluaran">Pengeluaran</option>
+              <option value="Pemasukan">Pemasukan</option>
+            </select>
+            <select id="rule-cat" class="swal2-select" style="margin:0;width:100%"></select>
+            <label class="col-span-2 font-bold text-slate-600 dark:text-slate-300" for="rule-wallet">${escapeHtmlJS(tplT('rule.wallet_opt', 'Dompet tujuan (opsional)'))}</label>
+            <select id="rule-wallet" class="swal2-select col-span-2" style="margin:0;width:100%">
+              <option value="">${escapeHtmlJS(tplT('rule.wallet_none', 'Tidak diatur aturan'))}</option>
+              ${walletOptions('')}
+            </select>
+            <label class="col-span-2 flex items-center gap-2 font-bold text-slate-600 dark:text-slate-300 cursor-pointer min-h-11">
+              <input type="checkbox" id="rule-active" checked class="w-4 h-4 accent-brand">
+              <span>${escapeHtmlJS(tplT('rule.active', 'Aturan aktif'))}</span>
+            </label>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: tplT('rule.add', 'Tambah Aturan'),
+      cancelButtonText: t('btn.tutup'),
+      didOpen: () => {
+        syncRuleCategorySelect();
+        document.getElementById('rule-tipe')?.addEventListener('change', () => syncRuleCategorySelect());
+        document.getElementById('rule-test')?.addEventListener('input', renderRuleTestPreview);
+        document.getElementById('rule-test-tipe')?.addEventListener('change', renderRuleTestPreview);
+        renderRuleTestPreview();
+      },
+      preConfirm: () => {
+        const keyword = String(document.getElementById('rule-kw').value || '').trim();
+        if (!keyword || keyword.split('|').some((x) => x.trim().length < 2)) {
+          Swal.showValidationMessage(tplT('rule.need_keyword', 'Isi kata kunci dulu (minimal 2 huruf).'));
+          return false;
+        }
+        return {
+          editId: String(document.getElementById('rule-edit-id').value || ''),
+          keyword,
+          tipe: document.getElementById('rule-tipe').value || '',
+          kategori: document.getElementById('rule-cat').value || 'Lainnya',
+          walletId: document.getElementById('rule-wallet')?.value || '',
+          active: Boolean(document.getElementById('rule-active')?.checked)
+        };
+      }
+    }));
+
+    if (res.isConfirmed && res.value) {
+      const v = res.value;
+      const ok = await mutateCategoryRules((list) => {
+        const { editId, ...fields } = v;
+        if (editId) {
+          return list.map((x) => String(x.id) === editId
+            ? Object.assign({}, x, fields, { id: x.id }) : x);
+        }
+        return list.concat([Object.assign({}, fields, { id: 'rule-' + Date.now().toString(36) })]);
+      }, false);
+      if (ok) openAutoCatRulesModal();
+    }
+  }
+
   function showPwaUpdateToast(reg) {
     if (document.getElementById('pwaUpdateToast')) return;
     const toast = document.createElement('div');
@@ -783,6 +1111,8 @@
     saveSuggestionAsTemplate,
     openQuickTemplatesModal,
     tplTogglePin, tplMove, tplDelete, tplEdit,
+    openAutoCatRulesModal, ruleToggleActive, ruleMove, ruleDelete, ruleEdit,
+    ruleAcceptSuggestion, showCategoryRuleMarker, ruleMarkerText,
     showQuickUndoToast,
     showPwaUpdateToast
   });

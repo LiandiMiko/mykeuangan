@@ -1,7 +1,7 @@
 // @depends-on: ui-state.js
 /* global DB, FinancePro, FinanceAnalysis, Swal, formatShortIDR, escapeHtmlJS, escapeAttrJS, renderHtml, switchView, openForm, triggerReceiptOcr, toggleDarkMode, setLang, currentLang, filterHistoriView, t, mkActionAttrs */
 /* ============================================================
-   PRO FEATURES — COMMAND PALETTE, #TAGS & AUTO-CATEGORY RULES
+   PRO FEATURES — COMMAND PALETTE & #TAGS
    ============================================================ */
 (function (root) {
   'use strict';
@@ -26,7 +26,7 @@
       { label: 'Scan Struk (AI OCR)', hint: 'Ambil transaksi dari struk', icon: 'ph-camera', run: () => typeof triggerReceiptOcr === 'function' && triggerReceiptOcr() },
       { label: 'Rekap Tahunan & Perbandingan', hint: 'Annual Wrapped 12 siklus', icon: 'ph-calendar-blank', run: () => root.openAnnualRecapModal() },
       { label: 'Kalkulator Finansial', hint: 'Snowball/Avalanche, Compound, Cicilan', icon: 'ph-calculator', run: () => root.openFinancialCalculatorsModal() },
-      { label: 'Aturan Auto-Kategori CSV', hint: 'Kata kunci otomatis', icon: 'ph-magic-wand', run: () => openAutoCatRulesModal() },
+      { label: 'Aturan Auto-Kategori CSV', hint: 'Kata kunci otomatis', icon: 'ph-magic-wand', run: () => root.openAutoCatRulesModal && root.openAutoCatRulesModal() },
       { label: 'Target Rebalance Portofolio', hint: 'Porsi ideal aset', icon: 'ph-scales', run: () => root.openRebalanceTargetsModal() },
       { label: 'Toggle Notifikasi Browser', hint: 'Pengingat opt-in', icon: 'ph-bell-ringing', run: () => root.toggleBrowserNotifications() },
       { label: 'Ganti Tema Gelap / Terang', hint: 'Tampilan', icon: 'ph-moon', run: () => toggleDarkMode() },
@@ -203,96 +203,11 @@
     fillBar('lapTagBar', 'laporan', allTags);
   }
 
-  async function openAutoCatRulesModal() {
-    const pro = root.__mkPro || {};
-    const custom = root.getAutoCategoryRules();
-    const catByKey = new Map();
-    [...(DB.categories?.pengeluaran || []), ...(DB.categories?.pemasukan || [])].forEach((c) => {
-      const clean = String(c || '').trim();
-      if (clean && !catByKey.has(clean.toLocaleLowerCase())) catByKey.set(clean.toLocaleLowerCase(), clean);
-    });
-    const allCats = Array.from(catByKey.values());
-    const catOpts = allCats.map((c) => `<option value="${escapeHtmlJS(c)}">${escapeHtmlJS(c)}</option>`).join('');
-    const customHtml = custom.length
-      ? custom.map((r, i) => `
-          <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
-            <span class="truncate" title="${escapeHtmlJS(r.keyword)} → ${escapeHtmlJS(r.category)} (${escapeHtmlJS(r.tipe)})"><code>${escapeHtmlJS(r.keyword)}</code> → <strong>${escapeHtmlJS(r.category)}</strong> (${escapeHtmlJS(r.tipe)})</span>
-            <button type="button" data-del-rule="${i}" class="min-h-9 min-w-11 px-3 py-1 rounded-lg bg-rose-500/10 text-rose-600 font-bold shrink-0">Hapus</button>
-          </div>`).join('')
-      : '<p class="text-xs text-slate-500">Belum ada aturan kustom (aturan bawaan tetap aktif).</p>';
-
-    const res = await Swal.fire(pro.swalOpt({
-      title: 'Aturan Auto-Kategori (CSV & Kilat)',
-      width: 540,
-      html: `
-        <div class="text-left space-y-3">
-          <p class="text-xs text-slate-500 dark:text-slate-400">Kata kunci dipisahkan dengan <code>|</code> (mis. <code>boba|kopi kenangan</code>).</p>
-          <div class="space-y-1.5 max-h-36 overflow-y-auto">${customHtml}</div>
-          <div class="border-t border-slate-200 dark:border-slate-700 pt-3 grid grid-cols-2 gap-2 text-xs">
-            <input id="rule-kw" class="swal2-input col-span-2" style="margin:0;width:100%" placeholder="Kata kunci (mis. shopee|tokped)">
-            <select id="rule-tipe" class="swal2-select" style="margin:0;width:100%">
-              <option value="Pengeluaran">Pengeluaran</option>
-              <option value="Pemasukan">Pemasukan</option>
-            </select>
-            <select id="rule-cat" class="swal2-select" style="margin:0;width:100%">${catOpts}</select>
-          </div>
-        </div>
-      `,
-      showCancelButton: true,
-      confirmButtonText: 'Simpan Aturan',
-      cancelButtonText: t('btn.tutup'),
-      didOpen: () => {
-        // Gelombang 6 (U6): hapus aturan minta konfirmasi — ketuk pertama
-        // mempersenjatai tombol ("Yakin?"), ketuk kedua baru menghapus.
-        // (Sebelumnya hapus langsung tanpa konfirmasi; salah ketuk = aturan hilang.)
-        document.querySelectorAll('[data-del-rule]').forEach((b) => {
-          b.onclick = () => {
-            if (!b.dataset.armed) {
-              b.dataset.armed = '1';
-              b.textContent = 'Yakin?';
-              b.classList.remove('bg-rose-500/10', 'text-rose-600');
-              b.classList.add('bg-rose-600', 'text-white');
-              window.setTimeout(() => {
-                if (!b.isConnected || !b.dataset.armed) return;
-                delete b.dataset.armed;
-                b.textContent = 'Hapus';
-                b.classList.remove('bg-rose-600', 'text-white');
-                b.classList.add('bg-rose-500/10', 'text-rose-600');
-              }, 3000);
-              return;
-            }
-            const idx = Number(b.getAttribute('data-del-rule'));
-            pro.safeWriteJson(pro.KEYS.AUTOCAT_RULES, custom.filter((_, i) => i !== idx));
-            Swal.close();
-            openAutoCatRulesModal();
-          };
-        });
-      },
-      preConfirm: () => {
-        const keyword = String(document.getElementById('rule-kw').value || '').trim().toLowerCase();
-        const tipe = document.getElementById('rule-tipe').value;
-        const category = document.getElementById('rule-cat').value || 'Lainnya';
-        if (!keyword) {
-          Swal.showValidationMessage('Isi kata kunci aturan terlebih dahulu.');
-          return false;
-        }
-        return { keyword, tipe, category };
-      }
-    }));
-
-    if (res.isConfirmed && res.value) {
-      custom.unshift(res.value);
-      pro.safeWriteJson(pro.KEYS.AUTOCAT_RULES, custom);
-      Swal.fire(pro.swalOpt({ icon: 'success', title: 'Aturan ditambahkan', timer: 1100, showConfirmButton: false }));
-    }
-  }
-
   Object.assign(root, {
     openCommandPalette,
     closeCommandPalette,
     filterCommandPalette,
     applyTagFilter,
-    renderTagBars,
-    openAutoCatRulesModal
+    renderTagBars
   });
 })(typeof window !== 'undefined' ? window : globalThis);

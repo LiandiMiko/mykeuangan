@@ -85,6 +85,160 @@
     return '';
   }
 
+  // Langkah 3 Catat Cepat (F5): aturan auto-kategori TRANSPARAN
+  // buatan pengguna. Deterministik, bukan AI: keterangan MENGANDUNG
+  // kata kunci (case-insensitive, alternatif dipisah '|') -> kategori
+  // tujuan, opsional dompet + pembatas jenis. Urutan daftar =
+  // prioritas (aturan lebih atas menang); aturan nonaktif tidak
+  // pernah diterapkan. Penerapan selalu mengembalikan penanda
+  // (aturan mana yang menang) supaya UI bisa menampilkannya dan
+  // pengguna bisa mengoreksi sebelum Simpan — aturan tidak pernah
+  // mencatat transaksi sendiri.
+  const CATEGORY_RULE_MAX = 50;
+  function normalizeCategoryRules(list, options) {
+    const strict = Boolean(options && options.strict);
+    const errors = [];
+    if (!Array.isArray(list)) {
+      return { rules: [], errors: strict ? ['Daftar aturan tidak valid.'] : [] };
+    }
+    if (list.length > CATEGORY_RULE_MAX) {
+      errors.push(`Maksimal ${CATEGORY_RULE_MAX} aturan. Hapus aturan lama dulu.`);
+      if (!strict) list = list.slice(0, CATEGORY_RULE_MAX);
+    }
+    const seenIds = new Set();
+    const rules = [];
+    list.forEach((raw, i) => {
+      const at = `Aturan ke-${i + 1}`;
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        errors.push(`${at} tidak valid.`);
+        return;
+      }
+      // Format lama localStorage {keyword, category, tipe} diterima
+      // apa adanya (migrasi) dan diubah ke bentuk baru.
+      const keyword = String(raw.keyword || '').trim().replace(/\s+/g, ' ').slice(0, 120);
+      const parts = keyword.split('|').map((x) => x.trim()).filter(Boolean);
+      if (!parts.length || parts.some((x) => x.length < 2)) {
+        errors.push(`${at} kata kuncinya belum valid (minimal 2 huruf per kata kunci).`);
+        return;
+      }
+      if (parts.length > 8) {
+        errors.push(`${at} kata kuncinya terlalu banyak (maksimal 8, dipisah |).`);
+        return;
+      }
+      const kategori = String(raw.kategori || raw.category || '').trim().slice(0, 80);
+      if (!kategori) { errors.push(`${at} ("${keyword}") belum punya kategori tujuan.`); return; }
+      let tipe = '';
+      if (raw.tipe !== undefined && raw.tipe !== null && String(raw.tipe).trim() !== '') {
+        if (raw.tipe === 'Pemasukan' || raw.tipe === 'Pengeluaran') tipe = raw.tipe;
+        else { errors.push(`${at} ("${keyword}") jenisnya tidak valid.`); return; }
+      }
+      let id = String(raw.id || '').trim().slice(0, 64);
+      if (!/^[A-Za-z0-9_-]+$/.test(id) || seenIds.has(id)) id = `rule-${i + 1}`;
+      let suffix = 2;
+      while (seenIds.has(id)) { id = `rule-${i + 1}-${suffix}`; suffix += 1; }
+      seenIds.add(id);
+      rules.push({
+        id,
+        keyword: parts.join('|'),
+        kategori,
+        tipe,
+        walletId: String(raw.walletId || '').trim().slice(0, 64),
+        active: raw.active === undefined ? true : Boolean(raw.active)
+      });
+    });
+    return { rules, errors };
+  }
+
+  // Aturan pengguna pertama (prioritas tertinggi) yang aktif dan
+  // cocok. Mengembalikan penanda lengkap, atau null.
+  function matchCategoryRule(description, tipe, rules, availableCategories) {
+    const text = String(description || '').toLowerCase();
+    if (!text.trim()) return null;
+    const cats = Array.isArray(availableCategories)
+      ? availableCategories
+      : (availableCategories && typeof availableCategories === 'object'
+        ? (tipe === 'Pemasukan' ? availableCategories.pemasukan : availableCategories.pengeluaran) || []
+        : []);
+    const clean = normalizeCategoryRules(rules).rules;
+    for (let i = 0; i < clean.length; i += 1) {
+      const rule = clean[i];
+      if (!rule.active) continue;
+      if (rule.tipe && tipe && rule.tipe !== tipe) continue;
+      const hit = rule.keyword.split('|').find((kw) => text.includes(kw.toLowerCase()));
+      if (!hit) continue;
+      const kategori = cats.length ? resolveAlignedCategory(rule.kategori, cats) : rule.kategori;
+      if (!kategori) continue;
+      return {
+        source: 'rule', rule, ruleId: rule.id, priority: i + 1,
+        matchedKeyword: hit, kategori, walletId: rule.walletId || '', tipe: rule.tipe || ''
+      };
+    }
+    return null;
+  }
+
+  // Penjelasan lengkap asal kategori: aturan pengguna menang, lalu
+  // nama kategori yang disebut persis, lalu aturan bawaan aplikasi.
+  // UI memakai ini untuk penanda jujur di pratinjau impor/OCR/kilat.
+  function explainAutoCategory(description, tipe, customRules, availableCategories) {
+    const text = String(description || '').toLowerCase();
+    if (!text.trim()) return { kategori: '', source: '', matchedKeyword: '', rule: null, walletId: '' };
+    const cats = Array.isArray(availableCategories)
+      ? availableCategories
+      : (availableCategories && typeof availableCategories === 'object'
+        ? (tipe === 'Pemasukan' ? availableCategories.pemasukan : availableCategories.pengeluaran) || []
+        : []);
+    const userHit = matchCategoryRule(description, tipe, customRules, cats);
+    if (userHit) return userHit;
+    const direct = matchDirectUserCategory(text, cats);
+    if (direct) {
+      return { kategori: direct, source: 'category-name', matchedKeyword: direct, rule: null, walletId: '' };
+    }
+    for (const rule of DEFAULT_AUTO_CATEGORY_RULES) {
+      if (rule.tipe && tipe && rule.tipe !== tipe) continue;
+      const parts = String(rule.keyword).toLowerCase().split('|').map((x) => x.trim()).filter(Boolean);
+      const hit = parts.find((kw) => matchesKeywordToken(text, kw));
+      if (!hit) continue;
+      const kategori = cats.length ? resolveAlignedCategory(rule.category, cats) : rule.category;
+      if (kategori) {
+        return { kategori, source: 'builtin', matchedKeyword: hit, rule: null, walletId: '' };
+      }
+    }
+    return { kategori: '', source: '', matchedKeyword: '', rule: null, walletId: '' };
+  }
+
+  // Usulan aturan dari kebiasaan pengguna SENDIRI: keterangan sama
+  // tercatat >=2x dengan kategori+jenis yang selalu sama, dan belum
+  // ada aturan aktif yang menutupinya. Hanya usulan — menjadi
+  // aturan sesudah pengguna menekan tombolnya sendiri.
+  function suggestCategoryRules(transactions, existingRules, maxCount) {
+    const limit = Math.max(1, Number(maxCount) || 4);
+    const groups = new Map();
+    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+      if (!tx || !tx.kategori) return;
+      const cat = String(tx.kategori);
+      if (cat.startsWith('Utang') || cat.startsWith('Piutang')) return;
+      const note = String(tx.keterangan || '').trim().replace(/\s+/g, ' ');
+      if (note.length < 3 || note.length > 40) return;
+      const key = `${tx.tipe}|${note.toLowerCase()}`;
+      if (!groups.has(key)) {
+        groups.set(key, { keyword: note, tipe: tx.tipe, kategori: cat, count: 0, consistent: true, walletId: String(tx.walletId || ''), sameWallet: true });
+      }
+      const g = groups.get(key);
+      g.count += 1;
+      if (g.kategori.toLowerCase() !== cat.toLowerCase()) g.consistent = false;
+      if (g.walletId !== String(tx.walletId || '')) g.sameWallet = false;
+    });
+    return Array.from(groups.values())
+      .filter((g) => g.count >= 2 && g.consistent)
+      .filter((g) => !matchCategoryRule(g.keyword, g.tipe, existingRules, []))
+      .sort((a, b) => b.count - a.count || a.keyword.localeCompare(b.keyword))
+      .slice(0, limit)
+      .map((g) => ({
+        keyword: g.keyword, kategori: g.kategori, tipe: g.tipe,
+        walletId: g.sameWallet ? g.walletId : '', count: g.count
+      }));
+  }
+
   function matchDirectUserCategory(text, cats) {
     const sorted = cats
       .filter((c) => { const k = String(c || '').trim().toLowerCase(); return k && k !== 'lainnya'; })
@@ -93,17 +247,7 @@
   }
 
   function applyAutoCategoryRules(description, tipe, customRules, availableCategories) {
-    const text = String(description || '').toLowerCase();
-    if (!text.trim()) return '';
-    const custom = Array.isArray(customRules) ? customRules : [];
-    const cats = Array.isArray(availableCategories)
-      ? availableCategories
-      : (availableCategories && typeof availableCategories === 'object'
-        ? (tipe === 'Pemasukan' ? availableCategories.pemasukan : availableCategories.pengeluaran) || []
-        : []);
-    return matchRulesPool(text, tipe, custom, cats) ||
-      matchDirectUserCategory(text, cats) ||
-      matchRulesPool(text, tipe, DEFAULT_AUTO_CATEGORY_RULES, cats);
+    return explainAutoCategory(description, tipe, customRules, availableCategories).kategori;
   }
 
   function parseQuickAmountToken(rawStr) {
@@ -154,8 +298,24 @@
       ? (tipe === 'Pemasukan' ? catsObj.pemasukan : catsObj.pengeluaran)
       : [];
 
-    const kategori = applyAutoCategoryRules(cleaned || raw, tipe, customRules, catList) ||
+    // Langkah 3: penanda asal kategori + dompet aturan. Dompet yang
+    // disebut eksplisit di teks menang atas dompet aturan; dompet
+    // aturan hanya mengisi bila pengguna tidak menyebut dompet.
+    const explained = explainAutoCategory(cleaned || raw, tipe, customRules, catList);
+    const kategori = explained.kategori ||
       (catList.find((c) => String(c).trim().toLowerCase() === 'lainnya') || catList[0] || 'Lainnya');
+    let walletId = walletMatch.walletId;
+    let walletName = walletMatch.walletName;
+    let walletFromRule = false;
+    if (!walletMatch.matchedToken && explained.walletId) {
+      const ruleWallet = (Array.isArray(wallets) ? wallets : [])
+        .find((w) => String(w.id) === String(explained.walletId));
+      if (ruleWallet) {
+        walletId = String(ruleWallet.id);
+        walletName = ruleWallet.name;
+        walletFromRule = true;
+      }
+    }
 
     const tags = extractTags(raw);
     return {
@@ -163,8 +323,15 @@
       tipe,
       nominal: amount,
       kategori,
-      walletId: walletMatch.walletId,
-      walletName: walletMatch.walletName,
+      walletId,
+      walletName,
+      ruleInfo: explained.source ? {
+        source: explained.source,
+        matchedKeyword: explained.matchedKeyword,
+        kategori: explained.kategori,
+        walletFromRule,
+        ruleId: explained.ruleId || ''
+      } : null,
       keterangan: cleaned || kategori,
       tags,
       // Gelombang 5.3 (Q10): tanggal hari ini lokal bersama —
@@ -509,6 +676,8 @@
 
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
+    normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules,
+    CATEGORY_RULE_MAX,
     parseQuickTxInput, buildFrequentTemplates, normalizeQuickTemplates, sortQuickTemplates,
     QUICK_TEMPLATE_MAX, computeAnnualRecap, compareTwoPeriods,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance

@@ -423,6 +423,20 @@
       return { quickTemplates: templates };
     },
 
+    // Langkah 3 Catat Cepat: simpan aturan auto-kategori ke settings
+    // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
+    // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
+    async api_saveCategoryRules(list) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeCategoryRules !== 'function') {
+        throw new Error('Modul aturan kategori belum siap. Muat ulang aplikasi.');
+      }
+      const { rules, errors } = fp.normalizeCategoryRules(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('categoryRules', JSON.stringify(rules));
+      return { categoryRules: rules };
+    },
+
     // T4: hapus akun wajib autentikasi ulang yang SEGAR. Dua jalur
     // (server `delete-account` yang memutuskan; klien hanya meneruskan
     // bukti yang diminta):

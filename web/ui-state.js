@@ -34,7 +34,9 @@
     currencyRates: {},
     // Langkah 2 Catat Cepat: template transaksi per pengguna
     // (settings server; demo = state sesi).
-    quickTemplates: []
+    quickTemplates: [],
+    // Langkah 3 Catat Cepat: aturan auto-kategori per pengguna.
+    categoryRules: []
   };
 
   root.sessionUser = 'User';
@@ -671,6 +673,7 @@
       if (has('wallets')) root.DB.wallets = payload.wallets || [];
       if (has('currencyRates')) root.DB.currencyRates = payload.currencyRates || {};
       if (has('quickTemplates')) root.DB.quickTemplates = Array.isArray(payload.quickTemplates) ? payload.quickTemplates : [];
+      if (has('categoryRules')) root.DB.categoryRules = Array.isArray(payload.categoryRules) ? payload.categoryRules : [];
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {

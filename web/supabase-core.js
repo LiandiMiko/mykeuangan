@@ -340,6 +340,20 @@
     } catch (_) { return []; }
   }
 
+  // Langkah 3 Catat Cepat: aturan auto-kategori pengguna, pola sama
+  // persis dengan template (settings per pengguna, RLS own-rows,
+  // tanpa migrasi). Baca longgar.
+  function parseCategoryRulesSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '[]');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeCategoryRules === 'function') {
+        return fp.normalizeCategoryRules(parsed).rules;
+      }
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
   function parseCurrencyRatesSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -587,6 +601,7 @@
       receiptAttachments: Array.isArray(receiptAttachments) ? receiptAttachments : [],
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
       quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
+      categoryRules: parseCategoryRulesSetting(settings.categoryRules),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

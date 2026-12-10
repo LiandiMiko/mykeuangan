@@ -920,7 +920,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -1072,7 +1072,7 @@
     'api_addSplitTransaction',
     'api_addWallet', 'api_addCategory', 'api_saveBudget', 'api_saveGoal',
     'api_saveRecurring', 'api_addAssetV2', 'api_deleteTransfer',
-    'api_saveDebtDueDates', 'api_savePayrollDay', 'api_savePrimaryBankWallet', 'api_saveQuickTemplates',
+    'api_saveDebtDueDates', 'api_savePayrollDay', 'api_savePrimaryBankWallet', 'api_saveQuickTemplates', 'api_saveCategoryRules',
     'api_savePeriod',
     // Gelombang 2: unggah/hapus foto struk ikut antrean (payload foto
     // terenkripsi PIN sama seperti mutasi lain).
@@ -1090,6 +1090,7 @@
     if (op === 'api_addCategory') return 'category:' + String(a[0] || '') + ':' + String(a[1] || '');
     if (op === 'api_saveDebtDueDates') return 'debtDueDates';
     if (op === 'api_saveQuickTemplates') return 'quickTemplates';
+    if (op === 'api_saveCategoryRules') return 'categoryRules';
     if (op === 'api_savePayrollDay') return 'payrollDay';
     if (op === 'api_savePrimaryBankWallet') return 'primaryBankWallet';
     if (op === 'api_savePeriod') return 'period';
@@ -1340,6 +1341,8 @@
         res.receiptAttachments = res.receiptAttachments.filter((x) => String(x.id) !== String(payload.args[0]));
       } else if (op === 'api_saveQuickTemplates' && payload && Array.isArray(payload.args) && Array.isArray(payload.args[0])) {
         res.quickTemplates = payload.args[0];
+      } else if (op === 'api_saveCategoryRules' && payload && Array.isArray(payload.args) && Array.isArray(payload.args[0])) {
+        res.categoryRules = payload.args[0];
       } else if (op === 'api_addTransfer' && Array.isArray(res.transfers) && !res.transfers.some((x) => x.id === item.localId)) {
         res.transfers.push({ id: item.localId, ...payload, keterangan: ((payload && payload.keterangan) || '') + ' [Offline Queue]' });
       }

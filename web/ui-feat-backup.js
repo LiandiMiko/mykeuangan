@@ -159,6 +159,11 @@
       quickTemplates: (DB.quickTemplates || []).map((tpl) => Object.assign({}, tpl, {
         walletName: ((DB.wallets || []).find((w) => String(w.id) === String(tpl.walletId)) || {}).name || ''
       })),
+      // Langkah 3 Catat Cepat: aturan kategori ikut backup; dompet
+      // dirujuk nama supaya restore lintas akun tetap benar.
+      categoryRules: (DB.categoryRules || []).map((rule) => Object.assign({}, rule, {
+        walletName: ((DB.wallets || []).find((w) => String(w.id) === String(rule.walletId)) || {}).name || ''
+      })),
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -321,6 +326,30 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Langkah 3: aturan kategori pola sama — gabung lewat settings
+    // per pengguna sesudah restore utama, dompet nama -> id akun
+    // ini. Gagal dilaporkan jujur, tidak membatalkan restore utama.
+    const newRules = Array.isArray(plan.newCategoryRules) ? plan.newCategoryRules : [];
+    if (newRules.length) {
+      try {
+        const walletIdByName = new Map((DB.wallets || [])
+          .map((w) => [String(w.name || '').trim().toLowerCase(), w.id]));
+        const merged = (DB.categoryRules || []).concat(newRules.map((rule) => {
+          const clean = Object.assign({}, rule, {
+            walletId: walletIdByName.get(String(rule.walletName || '').trim().toLowerCase()) || ''
+          });
+          delete clean.walletName;
+          if (!clean.id) delete clean.id;
+          return clean;
+        })).slice(0, 50);
+        const saved = await callServer('api_saveCategoryRules', merged);
+        if (saved && Array.isArray(saved.categoryRules)) DB.categoryRules = saved.categoryRules;
+        else if (saved && saved._offlineQueued) DB.categoryRules = merged;
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi aturan kategori gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -336,7 +365,8 @@
       ['Jadwal rutin baru', (plan.newRecurring || []).length, plan.skippedRecurring || 0],
       ['Aset baru', (plan.newAssets || []).length, plan.skippedAssets || 0],
       ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0],
-      ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0]
+      ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0],
+      ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`

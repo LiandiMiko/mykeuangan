@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js
-/* global DB, FinanceAnalysis, Swal, getSwalClass, formatNominalInputValue, getGeminiApiKeyAsync, configureGeminiApiKey, callGeminiApi, extractGeminiText, syncFormCategorySelect, localToday, currentLang, t, toUserErrorMessage, setTwoToneHeading */
+/* global DB, FinanceAnalysis, FinancePro, Swal, getSwalClass, formatNominalInputValue, getGeminiApiKeyAsync, configureGeminiApiKey, callGeminiApi, extractGeminiText, syncFormCategorySelect, localToday, currentLang, t, toUserErrorMessage, setTwoToneHeading, getAutoCategoryRules */
 /* ============================================================
    FEATURES — RECEIPT OCR SCANNER & AI CHAT BASE
    ============================================================ */
@@ -34,7 +34,7 @@
       });
       const rawText = (res && res.text) || (typeof extractGeminiText === 'function' ? extractGeminiText(res && res.json) : '');
       const parsed = FinanceAnalysis.parseReceiptOcrResponse(rawText, todayStr);
-      applyParsedReceiptToForm(parsed);
+      const ruleInfo = applyParsedReceiptToForm(parsed);
       // Gelombang 2: foto hasil scan ikut dilampirkan ke transaksi
       // (terlihat di kotak Foto Struk, bisa dibatalkan sebelum Simpan).
       if (root.mkReceipt) { try { await root.mkReceipt.addPendingFromBase64(mimeType, base64); } catch (_) { /* abaikan */ } }
@@ -43,7 +43,11 @@
       Swal.fire({
         icon: 'success',
         title: 'Struk terbaca!',
-        text: `${parsed.kategori} · Rp ${amtLabel} · ${parsed.keterangan || parsed.tanggal}. Periksa lalu klik Simpan.`,
+        text: `${parsed.kategori} · Rp ${amtLabel} · ${parsed.keterangan || parsed.tanggal}.`
+          + (ruleInfo && ruleInfo.source === 'rule'
+            ? ` Kategori dari aturanmu ("${ruleInfo.matchedKeyword}").`
+            : '')
+          + ' Periksa lalu klik Simpan.',
         timer: 2200,
         showConfirmButton: false,
         customClass: { popup: getSwalClass() }
@@ -117,6 +121,30 @@
   }
 
   function applyParsedReceiptToForm(parsed) {
+    // Langkah 3 Catat Cepat: aturan pengguna menang atas tebakan
+    // kategori OCR — deterministik, berpenanda di form, dan tetap
+    // bisa diganti sebelum Simpan. Tanpa aturan cocok, kategori
+    // hasil baca struk dipakai apa adanya.
+    let ruleInfo = null;
+    if (typeof FinancePro !== 'undefined' && typeof getAutoCategoryRules === 'function') {
+      const hit = FinancePro.matchCategoryRule(
+        parsed.keterangan || '', parsed.tipe, getAutoCategoryRules(), DB.categories);
+      if (hit) {
+        parsed.kategori = hit.kategori;
+        ruleInfo = {
+          source: 'rule', matchedKeyword: hit.matchedKeyword,
+          kategori: hit.kategori, walletFromRule: false, ruleId: hit.ruleId
+        };
+        if (hit.walletId && (DB.wallets || []).some((w) => String(w.id) === String(hit.walletId))) {
+          const walEl = document.getElementById('tr_wallet');
+          if (walEl) { walEl.value = hit.walletId; ruleInfo.walletFromRule = true; }
+        }
+      }
+    }
+    if (typeof root.showCategoryRuleMarker === 'function') {
+      root.showCategoryRuleMarker(
+        ruleInfo && typeof root.ruleMarkerText === 'function' ? root.ruleMarkerText(ruleInfo) : '');
+    }
     document.getElementById('tr_tipe').value = parsed.tipe;
     const submitBtn = document.getElementById('btnSubmitTrans');
     if (submitBtn) {
@@ -150,6 +178,7 @@
     if (Array.isArray(parsed.items) && parsed.items.length >= 2 && typeof root.applySplitCategoryItems === 'function') {
       root.applySplitCategoryItems(parsed.items);
     }
+    return ruleInfo;
   }
 
   async function handleReceiptOcrFile(event) {
@@ -175,6 +204,7 @@
   Object.assign(root, {
     triggerReceiptOcr,
     handleReceiptOcrFile,
+    applyParsedReceiptToForm,
     fillAiChatPrompt
   });
 })(typeof window !== 'undefined' ? window : globalThis);

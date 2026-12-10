@@ -522,6 +522,41 @@
     return { added, skipped };
   }
 
+  // Langkah 3 Catat Cepat: aturan kategori dari backup digabung
+  // (bukan menimpa) — dedup per isi, dompet dirujuk nama, total
+  // dibatasi 50 seperti batas simpan. Entri rusak dilewati+dihitung.
+  function filterNewBackupCategoryRules(rawRules, existingRules, existingWallets) {
+    const walletNameById = new Map((Array.isArray(existingWallets) ? existingWallets : [])
+      .map((w) => [String(w && w.id), String((w && w.name) || '').trim().toLowerCase()]));
+    const sig = (r, walletName) => [String(r.keyword || '').trim().toLowerCase(), r.tipe || '',
+      String(r.kategori || r.category || '').trim().toLowerCase(), walletName].join('|');
+    const seen = new Set((Array.isArray(existingRules) ? existingRules : [])
+      .map((r) => sig(r || {}, walletNameById.get(String(r && r.walletId)) || '')));
+    const existingCount = Array.isArray(existingRules) ? existingRules.length : 0;
+    const added = [];
+    let skipped = 0;
+    (Array.isArray(rawRules) ? rawRules : []).forEach((raw) => {
+      const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+      const keyword = r ? String(r.keyword || '').trim().slice(0, 120) : '';
+      const parts = keyword.split('|').map((x) => x.trim()).filter(Boolean);
+      const kategori = r ? String(r.kategori || r.category || '').trim().slice(0, 80) : '';
+      const tipe = r && (r.tipe === 'Pemasukan' || r.tipe === 'Pengeluaran') ? r.tipe : '';
+      if (!parts.length || parts.some((x) => x.length < 2) || parts.length > 8
+        || !kategori || existingCount + added.length >= 50) { skipped += 1; return; }
+      const clean = {
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(r.id || '')) ? String(r.id) : '',
+        keyword: parts.join('|'), kategori, tipe,
+        walletName: String(r.walletName || '').trim().slice(0, 120),
+        active: r.active === undefined ? true : Boolean(r.active)
+      };
+      const key = sig(clean, clean.walletName.toLowerCase());
+      if (seen.has(key)) { skipped += 1; return; }
+      seen.add(key);
+      added.push(clean);
+    });
+    return { added, skipped };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -538,6 +573,7 @@
       newEntities: [], skippedEntities: 0,
       newCurrencyRates: {},
       newQuickTemplates: [], skippedQuickTemplates: 0,
+      newCategoryRules: [], skippedCategoryRules: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -558,7 +594,8 @@
     const rawTransfers = Array.isArray(src.transfers) ? src.transfers : null;
     const rawEntities = src.entities ? src.entities : null;
     const rawQuickTemplates = Array.isArray(src.quickTemplates) ? src.quickTemplates : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates) return empty;
+    const rawCategoryRules = Array.isArray(src.categoryRules) ? src.categoryRules : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -599,6 +636,7 @@
     });
     const entityRes = filterNewBackupEntities(rawEntities, existing.entities);
     const tplRes = filterNewBackupQuickTemplates(rawQuickTemplates, existing.quickTemplates, existingWallets);
+    const ruleRes = filterNewBackupCategoryRules(rawCategoryRules, existing.categoryRules, existingWallets);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -626,6 +664,7 @@
       newEntities: entityRes.added, skippedEntities: entityRes.skipped,
       newCurrencyRates,
       newQuickTemplates: tplRes.added, skippedQuickTemplates: tplRes.skipped,
+      newCategoryRules: ruleRes.added, skippedCategoryRules: ruleRes.skipped,
       unmappedTransactions
     };
   }

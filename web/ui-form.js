@@ -251,6 +251,7 @@
     bindNominalFormatters();
     clearFormErrors();
     setDuplicateNotice([]);
+    if (typeof root.showCategoryRuleMarker === 'function') root.showCategoryRuleMarker('');
     document.getElementById('formTransaction').reset();
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl) noteEl.style.height = '';

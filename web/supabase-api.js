@@ -89,6 +89,12 @@
         { id: 'demo-tpl-kopi', label: 'Kopi pagi', tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 25000, keterangan: 'Kopi pagi', walletId: 'demo-w-gopay', pinned: true },
         { id: 'demo-tpl-bensin', label: 'Bensin', tipe: 'Pengeluaran', kategori: 'Transport', nominal: null, keterangan: 'Bensin motor', walletId: 'demo-w-cash', pinned: false }
       ],
+      // Langkah 3 Catat Cepat: contoh aturan demo (satu aktif, satu
+      // nonaktif supaya keadaan nonaktif terlihat). State sesi demo.
+      categoryRules: [
+        { id: 'demo-rule-spbu', keyword: 'SPBU', kategori: 'Transport', tipe: 'Pengeluaran', walletId: 'demo-w-cash', active: true },
+        { id: 'demo-rule-kopi', keyword: 'kopi', kategori: 'Makanan', tipe: 'Pengeluaran', walletId: '', active: false }
+      ],
       receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
@@ -129,6 +135,7 @@
       recurring: s.recurring,
       debtDueDates: s.debtDueDates,
       quickTemplates: s.quickTemplates || [],
+      categoryRules: s.categoryRules || [],
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -394,6 +401,18 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       s.quickTemplates = templates;
       return cloneVal({ quickTemplates: s.quickTemplates });
+    },
+    // Langkah 3 Catat Cepat demo: aturan hidup di state sesi.
+    api_saveCategoryRules: (list) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeCategoryRules !== 'function') {
+        throw new Error('Modul aturan kategori belum siap. Muat ulang aplikasi.');
+      }
+      const { rules, errors } = fp.normalizeCategoryRules(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.categoryRules = rules;
+      return cloneVal({ categoryRules: s.categoryRules });
     },
     api_addCategory: (tipe, name) => {
       const s = ensureDemoState();
