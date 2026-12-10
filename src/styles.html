@@ -6017,4 +6017,64 @@
       scroll-margin-bottom: 9rem;
     }
   }
+
+  /* ===== Tambal lag putaran 2 langkah 1 (v3.22.2): paint/scroll
+     native. Diagnosis 10 Des 2026: web ringan, lag hanya APK WebView
+     Capacitor; scroll 11–21 FPS di Pixel/Ramp/Forest. =====
+     (1) Header sticky + bottom nav: latarnya SUDAH opak per tema
+     (var(--mk-surface-card) di blok @media screen di atas; Pixel
+     kertas+dither, Ramp putih/charcoal), tetapi class Tailwind
+     backdrop-blur-md tetap membuat WebView menghitung blur latar
+     selebar layar tiap frame scroll. Di native saja blur dimatikan —
+     warna tidak berubah sama sekali di kelima tema (terang+gelap),
+     web tetap blur seperti sekarang. Class .mk-native-app dipasang
+     web/native-bridge.js hanya bila Capacitor.isNativePlatform(). */
+  @media screen {
+    .mk-native-app #appHeader,
+    .mk-native-app #mobileBottomNav {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+
+    /* (2) Panel panjang di luar layar tidak di-render/paint sampai
+       mendekati viewport (content-visibility). contain-intrinsic-size
+       auto = ingat tinggi terakhir sesudah pernah tampil, 420px hanya
+       tebakan pertama. View form dikecualikan: bilah Simpan sticky di
+       dalamnya tidak boleh ikut ter-skip. Pengaturan: panelnya anak
+       dari satu pembungkus, jadi ditarget satu level lebih dalam.
+       Daftar histori sudah punya .mk-long-list sendiri. */
+    .view-section:not(#view-form-transaction) > *,
+    #view-settings > div > * {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 420px;
+    }
+  }
+
+  /* (3) Animasi infinite (flicker CRT Pixel selebar layar, kursor/LED
+     berkedip, shimmer, ikon kosong melayang, kilau pita siklus)
+     berhenti selama scroll dan selama halaman tersembunyi, lanjut
+     lagi sesudah scroll berhenti. Class .mk-scrolling/.mk-page-hidden
+     dipasang web/ui-motion.js (scroll passive+capture, debounce
+     150 ms). Hanya animation-play-state: tidak menghidupkan animasi
+     apa pun, jadi prefers-reduced-motion/sakelar existing tetap
+     menang. Ramp tidak punya animasi infinite — bebannya bayangan
+     statis, ditolong aturan (1)+(2). */
+  html.theme-pixel.mk-scrolling::after,
+  html.theme-pixel.mk-page-hidden::after,
+  html.mk-scrolling #dashTitle::after,
+  html.mk-page-hidden #dashTitle::after,
+  html.mk-scrolling #mkPinLockOverlay::after,
+  html.mk-page-hidden #mkPinLockOverlay::after,
+  html.mk-scrolling .theme-pixel .brand-gradient::after,
+  html.mk-page-hidden .theme-pixel .brand-gradient::after,
+  html.mk-scrolling .mk-px-boot-start,
+  html.mk-page-hidden .mk-px-boot-start,
+  html.mk-scrolling #appLoader .animate-pulse > *::after,
+  html.mk-page-hidden #appLoader .animate-pulse > *::after,
+  html.mk-scrolling .mk-empty-icon,
+  html.mk-page-hidden .mk-empty-icon,
+  html.mk-scrolling .mk-cycle-fill::after,
+  html.mk-page-hidden .mk-cycle-fill::after {
+    animation-play-state: paused !important;
+  }
 </style>

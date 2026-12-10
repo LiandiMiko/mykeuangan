@@ -321,6 +321,37 @@
     return true;
   }
 
+  // Tambal lag putaran 2 langkah 1: animasi infinite tema (flicker CRT
+  // Pixel selebar layar, kursor/LED berkedip, shimmer) berhenti selama
+  // scroll dan selama halaman tersembunyi — CSS di src/styles.html
+  // mem-pause-nya lewat class .mk-scrolling/.mk-page-hidden di <html>.
+  // Listener passive + capture supaya scroll daftar dalam (histori)
+  // ikut terhitung tanpa menahan scroll; debounce 150 ms sesudah event
+  // terakhir class dilepas dan animasi lanjut. Handler sengaja sekecil
+  // mungkin: ini jalur terpanas di WebView HP.
+  var scrollPauseTimer = 0;
+  function markScrolling() {
+    var el = root.document && root.document.documentElement;
+    if (!el || !el.classList) return;
+    el.classList.add('mk-scrolling');
+    if (scrollPauseTimer) root.clearTimeout(scrollPauseTimer);
+    scrollPauseTimer = root.setTimeout(function () {
+      scrollPauseTimer = 0;
+      el.classList.remove('mk-scrolling');
+    }, 150);
+  }
+  function syncPageHidden() {
+    var el = root.document && root.document.documentElement;
+    if (!el || !el.classList) return;
+    el.classList.toggle('mk-page-hidden', Boolean(root.document.hidden));
+  }
+  if (root.document && typeof root.addEventListener === 'function') {
+    root.addEventListener('scroll', markScrolling, { passive: true, capture: true });
+    if (typeof root.document.addEventListener === 'function') {
+      root.document.addEventListener('visibilitychange', syncPageHidden);
+    }
+  }
+
   root.mkMotion = {
     reducedMotion: reducedMotion,
     armUserMotion: armUserMotion,
@@ -343,6 +374,8 @@
     shouldCountMoney: shouldCountMoney,
     viewDirection: viewDirection,
     barFraction: barFraction,
+    markScrolling: markScrolling,
+    syncPageHidden: syncPageHidden,
     DUR: DUR
   };
 })(typeof window !== 'undefined' ? window : globalThis);
