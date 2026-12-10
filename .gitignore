@@ -24,3 +24,7 @@ android/app/build/
 assets/
 playstore-assets/
 release/
+
+# Playwright E2E
+test-results/
+playwright-report/
