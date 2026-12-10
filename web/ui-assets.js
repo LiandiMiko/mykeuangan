@@ -134,7 +134,11 @@
 
     if (snapshots.length < 2) {
       canvas.style.display = 'none';
-      canvas.setAttribute('aria-label', 'Grafik tren nilai portfolio. Belum ada cukup data (butuh minimal 2 hari).');
+      canvas.setAttribute('aria-label', t('chart.portfolio_title') + '. ' + t('chart.portfolio_empty'));
+      if (typeof root.setChartA11yTable === 'function') {
+        root.setChartA11yTable(canvas, t('chart.portfolio_title') + '. ' + t('chart.portfolio_empty'),
+          [t('chart.col_period'), t('chart.col_value')], []);
+      }
       if (placeholder) placeholder.style.display = 'flex';
       return;
     }
@@ -165,10 +169,33 @@
       const firstTotal = Number(snapshots[0].total) || 0;
       const lastTotal = Number(snapshots[snapshots.length - 1].total) || 0;
       const totalPct = firstTotal > 0 ? Math.round(((lastTotal - firstTotal) / firstTotal) * 100) : 0;
-      const totalDir = lastTotal > firstTotal ? 'naik' : (lastTotal < firstTotal ? 'turun' : 'tetap');
-      canvas.setAttribute('aria-label', 'Grafik tren nilai portfolio. Total ' +
-        formatRupiah(firstTotal).replace(',00', '') + ' menjadi ' + formatRupiah(lastTotal).replace(',00', '') +
-        ', ' + totalDir + ' ' + Math.abs(totalPct) + '%.');
+      const totalDir = lastTotal > firstTotal ? t('chart.up') : (lastTotal < firstTotal ? t('chart.down') : t('chart.flat'));
+      const money = (v) => formatRupiah(v).replace(',00', '');
+      canvas.setAttribute('aria-label', t('chart.portfolio_title') + '. ' +
+        t('chart.portfolio_summary')
+          .replace('{first}', () => money(firstTotal))
+          .replace('{last}', () => money(lastTotal))
+          .replace('{dir}', () => totalDir)
+          .replace('{pct}', () => String(Math.abs(totalPct))));
+      // Langkah 9: tabel nilai kunci (awal/terakhir/tertinggi/terendah
+      // + tanggalnya) untuk pembaca layar via aria-describedby.
+      if (typeof root.setChartA11yTable === 'function') {
+        let hi = snapshots[0];
+        let lo = snapshots[0];
+        snapshots.forEach((snap) => {
+          if ((Number(snap.total) || 0) > (Number(hi.total) || 0)) hi = snap;
+          if ((Number(snap.total) || 0) < (Number(lo.total) || 0)) lo = snap;
+        });
+        const day = (snap) => String((snap && snap.tanggal) || '').slice(0, 10);
+        root.setChartA11yTable(canvas, t('chart.portfolio_title'),
+          [t('chart.col_period'), t('chart.col_value')],
+          [
+            [t('chart.first') + ' ' + day(snapshots[0]), money(firstTotal)],
+            [t('chart.last') + ' ' + day(snapshots[snapshots.length - 1]), money(lastTotal)],
+            [t('chart.highest') + ' ' + day(hi), money(Number(hi.total) || 0)],
+            [t('chart.lowest') + ' ' + day(lo), money(Number(lo.total) || 0)],
+          ]);
+      }
     };
     if (typeof root.ensureChart === 'function') {
       root.ensureChart().then(draw).catch(function (err) {

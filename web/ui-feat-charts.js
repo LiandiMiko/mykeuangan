@@ -9,6 +9,66 @@
   let budgetCashflowChartInstance = null;
   const chartRanges = root.__mkChartRanges = Object.assign({ dash: '6m', cashflow: '6m', portfolio: '3m' }, root.__mkChartRanges || {});
 
+  /* Langkah 9 (aksesibilitas): alternatif terbaca pembaca layar untuk
+     grafik canvas — tabel ringkas sr-only berisi nilai kunci, dirujuk
+     canvas lewat aria-describedby (aria-label tetap ringkasan 1
+     kalimat). Dibangun via textContent (nama kategori dari pengguna
+     tidak pernah masuk innerHTML). Nominal lewat formatRupiah, jadi
+     mode sembunyi nominal ikut menutupi tabel ini. */
+  function setChartA11yTable(canvas, caption, headers, rows) {
+    if (!canvas || !canvas.parentNode || typeof document === 'undefined') return null;
+    const id = (canvas.id || 'chart') + '-a11y-table';
+    let table = document.getElementById(id);
+    if (!table) {
+      table = document.createElement('table');
+      table.id = id;
+      table.className = 'sr-only';
+      canvas.parentNode.insertBefore(table, canvas.nextSibling);
+    }
+    table.textContent = '';
+    const cap = document.createElement('caption');
+    cap.textContent = caption;
+    table.appendChild(cap);
+    if (Array.isArray(headers) && headers.length) {
+      const thead = document.createElement('thead');
+      const tr = document.createElement('tr');
+      headers.forEach((h) => {
+        const th = document.createElement('th');
+        th.scope = 'col';
+        th.textContent = h;
+        tr.appendChild(th);
+      });
+      thead.appendChild(tr);
+      table.appendChild(thead);
+    }
+    const tbody = document.createElement('tbody');
+    (Array.isArray(rows) ? rows : []).forEach((row) => {
+      const tr = document.createElement('tr');
+      (Array.isArray(row) ? row : [row]).forEach((cell, i) => {
+        const el = document.createElement(i === 0 ? 'th' : 'td');
+        if (i === 0) el.scope = 'row';
+        el.textContent = String(cell == null ? '' : cell);
+        tr.appendChild(el);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    canvas.setAttribute('aria-describedby', id);
+    return table;
+  }
+
+  function chartMoney(v) {
+    return formatRupiah(v).replace(',00', '');
+  }
+
+  function fillChartTemplate(template, values) {
+    let out = String(template || '');
+    Object.keys(values || {}).forEach((k) => {
+      out = out.replace('{' + k + '}', () => String(values[k]));
+    });
+    return out;
+  }
+
   function getCycleCountForRange(rangeKey) {
     const rk = String(rangeKey || '6m').toLowerCase();
     if (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.resolveChartCycleCount === 'function') {
@@ -581,7 +641,9 @@
     }
     if (!nonZero.length) {
       catCanvas.style.display = 'none';
-      catCanvas.setAttribute('aria-label', 'Grafik proporsi pengeluaran per kategori. Belum ada transaksi pengeluaran di periode ini.');
+      catCanvas.setAttribute('aria-label', t('chart.category_title') + '. ' + t('chart.category_empty'));
+      setChartA11yTable(catCanvas, t('chart.category_title') + '. ' + t('chart.category_empty'),
+        [t('chart.col_category'), t('chart.col_amount'), t('chart.col_share')], []);
       if (catEmpty) catEmpty.classList.remove('hidden');
       return;
     }
@@ -590,14 +652,19 @@
     if (catEmpty) catEmpty.classList.add('hidden');
     const top = nonZero.slice(0, 6);
     const restSum = nonZero.slice(6).reduce((s, r) => s + r.actual, 0);
-    if (restSum > 0) top.push({ category: 'Lainnya', actual: restSum });
+    if (restSum > 0) top.push({ category: t('chart.others'), actual: restSum });
 
     // Gelombang 6 (U20): ringkasan kategori terbesar untuk screen reader.
     const catTotal = nonZero.reduce((s, r) => s + r.actual, 0);
     const topShare = catTotal > 0 ? Math.round((top[0].actual / catTotal) * 100) : 0;
-    catCanvas.setAttribute('aria-label', 'Grafik proporsi pengeluaran per kategori. Kategori terbesar ' +
-      top[0].category + ', ' + formatRupiah(top[0].actual).replace(',00', '') +
-      ' (' + topShare + '% dari total pengeluaran).');
+    catCanvas.setAttribute('aria-label', t('chart.category_title') + '. ' +
+      fillChartTemplate(t('chart.category_top'), {
+        category: top[0].category, amount: chartMoney(top[0].actual), share: topShare,
+      }));
+    setChartA11yTable(catCanvas, t('chart.category_title'),
+      [t('chart.col_category'), t('chart.col_amount'), t('chart.col_share')],
+      top.map((r) => [r.category, chartMoney(r.actual),
+        (catTotal > 0 ? Math.round((r.actual / catTotal) * 100) : 0) + '%']));
     const palette = [theme.brandHex, '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6', '#64748b'];
     const donutCfg = {
       type: 'doughnut',
@@ -641,17 +708,29 @@
     }
     if (!hasAny) {
       cfCanvas.style.display = 'none';
-      cfCanvas.setAttribute('aria-label', 'Grafik arus kas 6 bulan. Belum ada data arus kas.');
+      cfCanvas.setAttribute('aria-label', t('chart.cashflow_title') + '. ' + t('chart.cashflow_empty'));
+      setChartA11yTable(cfCanvas, t('chart.cashflow_title') + '. ' + t('chart.cashflow_empty'),
+        [t('chart.col_period'), t('chart.income'), t('chart.expense'), t('chart.col_net')], []);
       if (cfEmpty) cfEmpty.classList.remove('hidden');
       return;
     }
     // Gelombang 6 (U20): ringkasan siklus terakhir untuk screen reader.
     const lastCf = series[series.length - 1];
     const lastNet = (lastCf.incomeTotal || 0) - (lastCf.expenseTotal || 0);
-    cfCanvas.setAttribute('aria-label', 'Grafik arus kas 6 bulan. Siklus terakhir: pemasukan ' +
-      formatRupiah(lastCf.incomeTotal || 0).replace(',00', '') + ', pengeluaran ' +
-      formatRupiah(lastCf.expenseTotal || 0).replace(',00', '') + ', net ' +
-      (lastNet >= 0 ? '+' : '−') + formatRupiah(Math.abs(lastNet)).replace(',00', '') + '.');
+    cfCanvas.setAttribute('aria-label', t('chart.cashflow_title') + '. ' +
+      fillChartTemplate(t('chart.cashflow_last'), {
+        income: chartMoney(lastCf.incomeTotal || 0),
+        expense: chartMoney(lastCf.expenseTotal || 0),
+        net: (lastNet >= 0 ? '+' : '−') + chartMoney(Math.abs(lastNet)),
+      }));
+    setChartA11yTable(cfCanvas, t('chart.cashflow_title'),
+      [t('chart.col_period'), t('chart.income'), t('chart.expense'), t('chart.col_net')],
+      series.map((m) => {
+        const net = (m.incomeTotal || 0) - (m.expenseTotal || 0);
+        return [getMonthShort(Number(m.period.slice(5, 7)) - 1) + ' ' + m.period.slice(2, 4),
+          chartMoney(m.incomeTotal || 0), chartMoney(m.expenseTotal || 0),
+          (net >= 0 ? '+' : '−') + chartMoney(Math.abs(net))];
+      }));
 
     cfCanvas.style.display = 'block';
     if (cfEmpty) cfEmpty.classList.add('hidden');
@@ -660,8 +739,8 @@
       data: {
         labels: series.map((s) => getMonthShort(Number(s.period.slice(5, 7)) - 1) + ' ' + s.period.slice(2, 4)),
         datasets: [
-          { label: 'Pemasukan', data: series.map((s) => s.incomeTotal), backgroundColor: theme.incomeHex, borderRadius: theme.barRadius },
-          { label: 'Pengeluaran', data: series.map((s) => s.expenseTotal), backgroundColor: theme.expenseHex, borderRadius: theme.barRadius },
+          { label: t('chart.income'), data: series.map((s) => s.incomeTotal), backgroundColor: theme.incomeHex, borderRadius: theme.barRadius },
+          { label: t('chart.expense'), data: series.map((s) => s.expenseTotal), backgroundColor: theme.expenseHex, borderRadius: theme.barRadius },
           { label: 'Budget', data: trend.map((m) => m.budgetTotal), backgroundColor: theme.brandHex + '66', borderColor: theme.brandHex, borderWidth: 1.5, borderRadius: theme.barRadius }
         ]
       },
@@ -733,7 +812,9 @@
 
     const series = FinanceAnalysis.computeNetWorthSeries(DB, DB.currentPeriod, DB.payrollDay, 6);
     if (!series || !series.length) {
-      canvas.setAttribute('aria-label', 'Grafik tren kekayaan bersih 6 siklus. Belum ada data.');
+      canvas.setAttribute('aria-label', t('chart.networth_title') + '. ' + t('chart.networth_empty'));
+      setChartA11yTable(canvas, t('chart.networth_title') + '. ' + t('chart.networth_empty'),
+        [t('chart.col_period'), t('chart.col_value')], []);
       return;
     }
     if (root._netWorthChartInstance) {
@@ -753,10 +834,14 @@
     const firstNW = Number(series[0].estimatedNetWorth) || 0;
     const lastNW = Number(series[series.length - 1].estimatedNetWorth) || 0;
     const pctNW = firstNW !== 0 ? Math.round(((lastNW - firstNW) / Math.abs(firstNW)) * 100) : 0;
-    const dirNW = lastNW > firstNW ? 'naik' : (lastNW < firstNW ? 'turun' : 'tetap');
-    canvas.setAttribute('aria-label', 'Grafik tren kekayaan bersih 6 siklus. Kekayaan bersih ' +
-      formatRupiah(firstNW).replace(',00', '') + ' menjadi ' + formatRupiah(lastNW).replace(',00', '') +
-      ', ' + dirNW + ' ' + Math.abs(pctNW) + '%.');
+    const dirNW = lastNW > firstNW ? t('chart.up') : (lastNW < firstNW ? t('chart.down') : t('chart.flat'));
+    canvas.setAttribute('aria-label', t('chart.networth_title') + '. ' +
+      fillChartTemplate(t('chart.networth_summary'), {
+        first: chartMoney(firstNW), last: chartMoney(lastNW), dir: dirNW, pct: Math.abs(pctNW),
+      }));
+    setChartA11yTable(canvas, t('chart.networth_title'),
+      [t('chart.col_period'), t('chart.col_value')],
+      series.map((m) => [m.period, chartMoney(m.estimatedNetWorth)]));
 
     const netWorthCfg = {
       type: 'line',
@@ -900,6 +985,8 @@
       canvas.style.display = 'none';
       if (sentenceEl) sentenceEl.textContent = '';
       canvas.setAttribute('aria-label', t('dash.trend_no_data'));
+      setChartA11yTable(canvas, t('dash.trend_title') + '. ' + t('dash.trend_no_data'),
+        [t('chart.col_period'), t('chart.income'), t('chart.expense'), t('chart.col_net')], []);
       showOnly(noDataEl);
       return;
     }
@@ -907,6 +994,15 @@
     const sentence = buildDashTrendSentence(series);
     if (sentenceEl) sentenceEl.textContent = sentence;
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
+    // Tabel nilai kunci dipasang sebelum Chart.js dimuat: pembaca
+    // layar tetap dapat data walau grafik visual gagal digambar.
+    setChartA11yTable(canvas, t('dash.trend_title'),
+      [t('chart.col_period'), t('chart.income'), t('chart.expense'), t('chart.col_net')],
+      series.map((m) => {
+        const net = (m.incomeTotal || 0) - (m.expenseTotal || 0);
+        return [m.period, chartMoney(m.incomeTotal || 0), chartMoney(m.expenseTotal || 0),
+          (net >= 0 ? '+' : '−') + chartMoney(Math.abs(net))];
+      }));
     if (typeof Chart === 'undefined') {
       if (dashTrendState === 'loading') return; // sudah menunggu janji yang sama
       if (typeof root.ensureChart !== 'function') {
@@ -1023,5 +1119,5 @@
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isMissionTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, setChartA11yTable, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isMissionTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
 })(typeof window !== 'undefined' ? window : globalThis);

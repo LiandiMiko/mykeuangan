@@ -183,13 +183,16 @@ test('U20: keempat canvas punya role img + aria-label, diperbarui tiap render', 
   assert.match(uiChartsJs, /budgetCashflowChart[\s\S]*?setAttribute\('aria-label'/);
   assert.match(uiChartsJs, /netWorthChart[\s\S]*?setAttribute\('aria-label'/);
   // Label memuat tren naik/turun, bukan teks statis saja.
-  assert.match(uiAssetsJs, /naik' : \(lastTotal < firstTotal \? 'turun'/);
+  // Langkah 9: arah tren lewat i18n chart.up/down (ID+EN).
+  assert.match(uiAssetsJs, /t\('chart\.up'\) : \(lastTotal < firstTotal \? t\('chart\.down'\)/);
   assert.match(uiChartsJs, /dirNW/);
 });
 
 test('U33: sel kalender ber-aria-label tanggal lokal + grid ber-role region', () => {
   assert.match(uiCalendarJs, /Intl\.DateTimeFormat\(dayLocale, \{ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' \}\)/);
-  assert.match(uiCalendarJs, /setAttribute\('aria-label', dayLabel \+/);
+  // Langkah 9: aria-label = tanggal lokal + jumlah + nominal per hari.
+  assert.match(uiCalendarJs, /const ariaLabel = hasData\s*\? dayLabel \+/);
+  assert.match(uiCalendarJs, /setAttribute\('aria-label', ariaLabel\)/);
   assert.doesNotMatch(uiCalendarJs, /setAttribute\('aria-label', dateStr \+/);
   assert.match(dashboardHtml, /id="kalenderGrid"[^>]*role="region"[^>]*aria-label="Kalender transaksi bulanan"/);
 });

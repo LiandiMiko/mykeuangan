@@ -76,9 +76,28 @@
   function formatShortIDR(n) {
     if (root.hideNominal) return '•••';
     const val = Math.abs(Math.round(Number(n) || 0));
-    if (val >= 1000000000) return (val / 1000000000).toFixed(1).replace(/\.0$/, '') + 'M';
-    if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, '') + 'jt';
-    if (val >= 1000) return (val / 1000).toFixed(val >= 10000 ? 0 : 1).replace(/\.0$/, '') + 'rb';
+    // Langkah 9: skala diteruskan ke triliun/kuadriliun — nominal
+    // ekstrem dulu jadi "1000000M" (salah skala + rawan terpotong).
+    // Pembulatan yang mencapai 1000 dipromosikan ke skala berikutnya
+    // (999,95jt -> 1M, bukan 1000jt).
+    const scales = [
+      [1000000000000000, 'KT'], [1000000000000, 'T'], [1000000000, 'M'],
+      [1000000, 'jt'], [1000, 'rb'],
+    ];
+    for (let i = 0; i < scales.length; i++) {
+      const [div, suffix] = scales[i];
+      if (val < div) continue;
+      const scaled = val / div;
+      const text = suffix === 'rb' && val < 10000
+        ? scaled.toFixed(1).replace(/\.0$/, '')
+        : suffix === 'rb'
+          ? scaled.toFixed(0)
+          : scaled.toFixed(1).replace(/\.0$/, '');
+      if (Number(text) >= 1000 && i > 0) {
+        return (val / scales[i - 1][0]).toFixed(1).replace(/\.0$/, '') + scales[i - 1][1];
+      }
+      return text + suffix;
+    }
     return String(val);
   }
 
@@ -89,11 +108,12 @@
   // karena tes U34 (wave6a) mengunci angka sel minimal 12px — keputusan
   // aksesibilitas Wave 6 yang disengaja (11px hanya untuk badge
   // notifikasi 16px); 11px pun tetap tidak memuat "+250rb" penuh.
-  // (1) Tanda +/− dihapus di baris masuk/keluar — warna sudah
-  // membedakannya (emerald = masuk, rose = keluar), sesuai alternatif
-  // audit ("250rb" saja); nilai lengkap bertanda tetap ada di title
-  // dan aria-label sel. (2) Padding horizontal sel HP 4px -> 2px
-  // (px-0.5), jadi isi ~42px: "250rb" (~38px) muat penuh.
+  // (1) Padding horizontal sel HP 4px -> 2px (px-0.5), jadi isi
+  // ~42px. (2) Langkah 9 (aksesibilitas): tanda +/− DIKEMBALIKAN —
+  // warna saja tidak cukup (buta warna / kontras rendah). Tanda
+  // ditampung tracking-tight pada baris angka supaya "+250rb" tetap
+  // muat tanpa turun dari 12px; nilai lengkap bertanda juga ada di
+  // title dan aria-label sel (ID+EN).
   function formatShortIDRCell(n) {
     return formatShortIDR(n).replace(/\s+/g, '');
   }
@@ -172,9 +192,15 @@
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.className = 'text-left align-top min-h-[58px] sm:min-h-[82px] px-0.5 py-1 sm:p-2 border-b border-r border-slate-100 dark:border-slate-800/60 relative transition-colors hover:bg-slate-100/70 dark:hover:bg-slate-800/60 focus-visible:ring-2 focus-visible:ring-brand ' + bgClass;
-    const summaryLabel = mode === 'out'
-      ? ('Keluar: ' + formatRupiah(data.outAmt))
-      : (mode === 'in' ? ('Masuk: ' + formatRupiah(data.inAmt)) : ('Net: ' + formatRupiah(net)));
+    const tt = typeof t === 'function' ? t : (k) => k;
+    const signedNet = (net >= 0 ? '+' : '−') + formatRupiah(Math.abs(net));
+    const summaryParts = [];
+    if (showIn && data.inAmt > 0) summaryParts.push(tt('cal.aria_in').replace('{amount}', formatRupiah(data.inAmt)));
+    if (showOut && data.outAmt > 0) summaryParts.push(tt('cal.aria_out').replace('{amount}', formatRupiah(data.outAmt)));
+    if (mode === 'all' && (data.inAmt > 0 || data.outAmt > 0)) {
+      summaryParts.push(tt('cal.aria_net').replace('{amount}', signedNet));
+    }
+    const summaryLabel = summaryParts.join(', ');
     // Gelombang 6 (U33): aria-label tanggal lokal yang bisa dibaca
     // ("Jumat, 28 November 2026, 3 transaksi"), bukan ISO mentah.
     // new Date(y, m-1, d) memakai komponen lokal — jangan toISOString (UTC).
@@ -182,8 +208,15 @@
     const dayDate = new Date(Number(dateParts[0]), Number(dateParts[1]) - 1, Number(dateParts[2]));
     const dayLocale = (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en-US' : 'id-ID';
     const dayLabel = new Intl.DateTimeFormat(dayLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dayDate);
-    cell.title = hasData ? (dayLabel + ' · ' + visibleCount + ' transaksi · ' + summaryLabel) : ('Lihat atau tambah transaksi ' + dayLabel);
-    cell.setAttribute('aria-label', dayLabel + (hasData ? (', ' + visibleCount + ' transaksi') : ''));
+    // Langkah 9: aria-label memuat nominal per hari (bukan hanya
+    // jumlah transaksi), dalam bahasa aktif; title = teks yang sama.
+    const ariaLabel = hasData
+      ? dayLabel + ', ' + tt('cal.aria_tx_count').replace('{count}', String(visibleCount)) +
+        (summaryLabel ? ', ' + summaryLabel : '')
+      : dayLabel + ', ' + tt('cal.aria_no_tx') + '. ' +
+        tt('cal.aria_open').replace('{date}', dayLabel);
+    cell.title = ariaLabel;
+    cell.setAttribute('aria-label', ariaLabel);
     cell.addEventListener('click', () => openCalendarDayModal(dateStr));
 
     let html = '<div class="flex items-center justify-between mb-1">' +
@@ -193,24 +226,22 @@
     html += '</div>';
 
     if (hasData) {
-      // FASE A1 (saran 5): angka sel tetap 12px (text-xs, kunci U34) +
-      // format padat tanpa tanda +/− (warna membedakan masuk/keluar).
+      // FASE A1 (saran 5): angka sel tetap 12px (text-xs, kunci U34).
+      // Langkah 9: tanda +/− tampil (bukan warna saja), tracking-tight
+      // menampung satu karakter tanda tanpa memotong angka.
       if (showIn && data.inAmt > 0) {
-        html += '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-400 leading-tight truncate tabular-nums">' + formatShortIDRCell(data.inAmt) + '</p>';
+        html += '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-400 leading-tight truncate tabular-nums tracking-tight">+' + formatShortIDRCell(data.inAmt) + '</p>';
       }
       if (showOut && data.outAmt > 0) {
-        html += '<p class="text-xs font-bold text-rose-600 dark:text-rose-400 leading-tight truncate tabular-nums">' + formatShortIDRCell(data.outAmt) + '</p>';
+        html += '<p class="text-xs font-bold text-rose-600 dark:text-rose-400 leading-tight truncate tabular-nums tracking-tight">−' + formatShortIDRCell(data.outAmt) + '</p>';
       }
-      // FASE A1 (saran 5): net harian kini tampil juga di HP — dulu
-      // `hidden sm:block` sehingga pengguna HP tidak melihat net harian
-      // di sel, hanya di baris total bulanan. Tanda net diwakili warna
-      // (emerald/rose) + warna latar sel; net lengkap bertanda ada di
-      // title/aria-label sel. Sel tumbuh sedikit (min-h 58px) bila
-      // in+out+net ketiganya tampil; itu disengaja.
+      // FASE A1 (saran 5): net harian tampil juga di HP. Langkah 9:
+      // tanda net eksplisit +/− (dulu '= ' + warna saja). Sel tumbuh
+      // sedikit (min-h 58px) bila in+out+net ketiganya tampil.
       if (mode === 'all' && data.inAmt > 0 && data.outAmt > 0) {
-        html += '<p class="text-xs font-black mt-0.5 tabular-nums ' +
-          (net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') + '">= ' +
-          formatShortIDRCell(Math.abs(net)) + '</p>';
+        html += '<p class="text-xs font-black mt-0.5 tabular-nums tracking-tight ' +
+          (net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') + '">' +
+          (net >= 0 ? '+' : '−') + formatShortIDRCell(Math.abs(net)) + '</p>';
       }
     }
     renderHtml(cell, html);

@@ -199,7 +199,10 @@
     const full = (sign || '') + formatRupiah(n);
     if (typeof root.hideNominal !== 'undefined' && root.hideNominal) return { text: full, title: full };
     if (full.length > 14 && typeof formatShortIDR === 'function') {
-      const short = (sign || '') + 'Rp' + formatShortIDR(n);
+      // Langkah 9: formatShortIDR memakai nilai absolut — tanda
+      // minus nominal negatif harus ditambahkan eksplisit, jangan
+      // sampai saldo negatif tampil positif dalam bentuk singkat.
+      const short = (sign || (Number(n) < 0 ? '-' : '')) + 'Rp' + formatShortIDR(n);
       return { text: short, title: full };
     }
     return { text: full, title: full };
@@ -212,6 +215,7 @@
     const el = document.getElementById('dash-total-aset');
     if (!el) return;
     if (typeof root.hideNominal !== 'undefined' && root.hideNominal) {
+      el.classList.remove('mk-hero-value-long');
       el.innerText = formatRupiah(lastNetWorth);
       el.title = formatRupiah(lastNetWorth);
       el.setAttribute('aria-label', t('dash.networth'));
@@ -220,7 +224,11 @@
     }
     const full = formatRupiah(lastNetWorth);
     const showFull = heroNominalExpanded || full.length <= 14;
-    const text = showFull ? full : 'Rp' + formatShortIDR(lastNetWorth);
+    const text = showFull ? full : (lastNetWorth < 0 ? '-' : '') + 'Rp' + formatShortIDR(lastNetWorth);
+    // Langkah 9: nominal penuh yang panjang (diperluas via ketuk)
+    // tidak boleh terpotong nowrap/overflow-hidden — kelas long
+    // mengecilkan huruf + mengizinkan wrap (src/styles.html).
+    el.classList.toggle('mk-hero-value-long', text.length > 16);
     el.title = full;
     el.setAttribute('aria-label', t('dash.networth') + ': ' + full + ' — ' + t(showFull ? 'dash.hero_collapse' : 'dash.hero_expand'));
     // Audit+rombak 7 Des 2026: count-up HANYA bila nilai berubah
