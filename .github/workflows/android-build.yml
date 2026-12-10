@@ -175,6 +175,12 @@ jobs:
               -validity 10950 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          # Gerbang fingerprint debug terpin (langkah 9): keystore yang
+          # baru dibuat karena cache hilang TIDAK boleh lolos apalagi
+          # tersimpan ke cache — APK-nya tidak bisa update timpa di HP
+          # pengguna. Gagal keras di sini, sebelum langkah Save cache.
+          keytool -list -v -keystore "$HOME/.android/debug.keystore" -alias androiddebugkey -storepass android > /tmp/debug-keystore.txt
+          node scripts/check-debug-cert.mjs /tmp/debug-keystore.txt
 
       - name: Save persistent CI debug keystore
         if: (steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'all') && steps.debug_ks_cache.outputs.cache-hit != 'true'
@@ -200,6 +206,9 @@ jobs:
           (cd android && ./gradlew assembleDebug --stacktrace --no-daemon)
           APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
           "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk > /tmp/debug-certs.txt
+          # Gerbang fingerprint debug terpin pada APK hasil build
+          # (langkah 9) — khusus debug; signed release tidak digerbangi ini.
+          node scripts/check-debug-cert.mjs /tmp/debug-certs.txt
           ACTUAL_HEX="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' /tmp/debug-certs.txt | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
           if [ -z "$EXPECTED_NORM" ] || [ -z "$ACTUAL_HEX" ] || [ "$ACTUAL_HEX" != "$EXPECTED_NORM" ]; then
             echo "::error::Sertifikat debug APK ($ACTUAL_HEX) tidak cocok dengan keystore persisten ($EXPECTED_NORM)."
