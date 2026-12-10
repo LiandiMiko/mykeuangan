@@ -101,7 +101,9 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // dist/vendor/plus-jakarta/) +1 modul app (ui-feat-settings.js)
   // → 100: 6 shell + 35 vendor + 59 app. Delta terverifikasi dari
   // build (node build.mjs: 100 entri, 35 vendor, 59 app, missing: []).
-  assert.equal(inv.entries.length, 111, `precache harus 111 entri (110 sebelumnya; + ui-activation.js instrumentasi aktivasi anonim, langkah 8 Catat Cepat 10 Des 2026), ketemu ${inv.entries.length}`);
+  // Tambal lemot v3.22.1 langkah 1: GSAP dicabut dari muatan awal
+  // (fetch-vendors + build) → precache 111 - 1 = 110 entri.
+  assert.equal(inv.entries.length, 110, `precache harus 110 entri (111 sebelumnya; - gsap.min.js dicabut tambal lemot v3.22.1), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan
