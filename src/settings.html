@@ -87,19 +87,19 @@
         </span>
       </div>
       <div class="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800">
-        <span class="flex items-center gap-3 min-w-0 mb-2.5">
+        <span class="mk-pixel-bgm-only flex items-center gap-3 min-w-0 mb-2.5">
           <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-music-notes text-lg" aria-hidden="true"></i></span>
           <span class="min-w-0">
             <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.pixel_bgm">Backsound Tema Pixel</span>
             <span class="block text-xs text-slate-500 dark:text-slate-400" data-i18n="settings.pixel_bgm_sub">Musik pixel sederhana, hanya bunyi saat tema Pixel aktif. Slider di bawah hanya volume musik.</span>
           </span>
         </span>
-        <span class="flex items-center gap-3">
+        <span class="mk-pixel-bgm-only flex items-center gap-3">
           <button type="button" id="pixelBgmMuteBtn" data-action="togglePixelBgmMute" aria-pressed="false" class="min-h-11 px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0">
             <i id="pixelBgmMuteIcon" class="ph ph-speaker-high text-lg" aria-hidden="true"></i>
             <span id="pixelBgmMuteLabel" data-i18n="settings.pixel_bgm_on">Bunyi</span>
           </button>
-          <input type="range" id="pixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="Volume backsound Pixel" data-i18n-aria-label="settings.pixel_bgm_volume" class="flex-1 min-h-11 accent-emerald-600">
+          <input type="range" id="pixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="Volume backsound Pixel" data-i18n-aria-label="settings.pixel_bgm_volume" class="flex-1 min-h-11 accent-brand">
         </span>
         <span class="flex items-center gap-3 mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
           <span class="flex-1 min-w-0">
@@ -125,6 +125,9 @@
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
+      <!-- Langkah 6 Catat Cepat: pengingat opt-in bot Telegram
+        (panel dirender web/ui-reminders.js; bawaan mati semua). -->
+      <div id="reminderSettingsPanel" class="border-t border-slate-100 dark:border-slate-800"></div>
       <div id="settingsPwaWrap" class="border-t border-slate-100 dark:border-slate-800">
         <button type="button" data-action="installPwaApp" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
           <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-download-simple text-lg" aria-hidden="true"></i></span>
@@ -134,6 +137,14 @@
           <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
         </button>
       </div>
+    </div>
+
+    <!-- PRIVASI -->
+    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.privacy">Privasi</p>
+      <!-- Langkah 8 Catat Cepat: sakelar opt-out hitungan
+        aktivasi anonim (panel dirender web/ui-activation.js). -->
+      <div id="activationSettingsPanel"></div>
     </div>
 
     <!-- ZONA BERBAHAYA -->

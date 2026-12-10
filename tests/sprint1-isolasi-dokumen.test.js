@@ -92,6 +92,9 @@ const EXPECTED_MIGRATIONS = [
     '20261208050000_recurring_idr_wallet_guard.sql',
     '20261208060000_grant_hardening.sql',
     '20261210010000_user_notifications_activity.sql',
+    // Langkah 6 Catat Cepat: penanda anti-dobel pengingat opt-in.
+    '20261210020000_reminder_deliveries.sql',
+    '20261210030000_activation_counts.sql',
 ];
 
 const TABLES_26 = [

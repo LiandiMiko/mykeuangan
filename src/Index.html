@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.21.4">
+  <meta name="app-version" content="3.22.0">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -23,7 +23,42 @@
     connect-src TETAP: cdn.jsdelivr.net masih sumber utama fetch kurs
     di web/supabase-portfolio.js (fallback currency-api.pages.dev). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://liandimiko.github.io https://cdn.jsdelivr.net https://api.coingecko.com https://latest.currency-api.pages.dev https://api.github.com/repos/LiandiMiko/mykeuangan/releases/latest; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
-  <title>MyKeuGuech — Dashboard</title>
+  <title>MyKeuGuech — Catat Keuangan Ikut Siklus Gajian</title>
+  <!-- Langkah 7 gelombang Catat Cepat (F6 landing/SEO/OG): meta publik
+    di root aplikasi supaya pratinjau tautan WA/Telegram tidak kosong.
+    Root TETAP aplikasi (PWA/APK/pengguna terdaftar tidak terlempar ke
+    landing); halaman penjelasan publik ada di ./landing.html. -->
+  <meta name="description" content="MyKeuGuech adalah aplikasi catat keuangan pribadi gratis dengan budget mengikuti siklus gajian, template transaksi 1-ketuk, pelacak langganan, zakat, dan bot Telegram milikmu sendiri. Coba demo tanpa daftar, ekspor data bebas, tanpa tracking pihak ketiga.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://liandimiko.github.io/mykeuangan/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyKeuGuech">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:title" content="MyKeuGuech — Catat Keuangan Ikut Siklus Gajian">
+  <meta property="og:description" content="Budget mengikuti tanggal gajianmu, catat pengeluaran berulang sekali ketuk, demo tanpa daftar. Gratis, ekspor bebas, tanpa tracking pihak ketiga.">
+  <meta property="og:url" content="https://liandimiko.github.io/mykeuangan/">
+  <meta property="og:image" content="https://liandimiko.github.io/mykeuangan/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MyKeuGuech — catat keuangan ikut siklus gajianmu">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyKeuGuech — Catat Keuangan Ikut Siklus Gajian">
+  <meta name="twitter:description" content="Budget mengikuti tanggal gajianmu, catat pengeluaran berulang sekali ketuk, demo tanpa daftar. Gratis, ekspor bebas, tanpa tracking pihak ketiga.">
+  <meta name="twitter:image" content="https://liandimiko.github.io/mykeuangan/og-image.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "MyKeuGuech",
+    "url": "https://liandimiko.github.io/mykeuangan/",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Web, Android",
+    "inLanguage": "id",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
+    "description": "Aplikasi catat keuangan pribadi gratis dengan budget mengikuti siklus gajian, template transaksi 1-ketuk, pelacak langganan, kalkulator zakat, dan bot Telegram milik pengguna sendiri. Demo tanpa daftar, ekspor data bebas, tanpa tracking pihak ketiga."
+  }
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -145,7 +180,7 @@
             <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
           <span class="flex items-center gap-1.5 pl-8 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.21.4</span>
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.22.0</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>

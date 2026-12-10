@@ -4,11 +4,21 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Syarat & Ketentuan MyKeuGuech: aplikasi pencatatan keuangan pribadi, bukan jasa keuangan; tanggung jawab akun, fitur AI dengan kunci sendiri, zakat bukan fatwa, dan penghapusan otomatis akun tidak aktif 7 hari.">
+  <link rel="canonical" href="https://liandimiko.github.io/mykeuangan/terms.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyKeuGuech">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:title" content="Syarat &amp; Ketentuan — MyKeuGuech">
+  <meta property="og:description" content="Ketentuan penggunaan MyKeuGuech, termasuk kebijakan akun tidak aktif 7 hari.">
+  <meta property="og:url" content="https://liandimiko.github.io/mykeuangan/terms.html">
+  <meta property="og:image" content="https://liandimiko.github.io/mykeuangan/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
   <title>Syarat &amp; Ketentuan — MyKeuGuech</title>
   <style>
-    :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --brand:#4f46e5; }
+    :root { --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --brand:#176b4d; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg:#020617; --card:#0f172a; --text:#f8fafc; --muted:#94a3b8; --border:#1e293b; --brand:#818cf8; }
+      :root { --bg:#020617; --card:#0f172a; --text:#f8fafc; --muted:#94a3b8; --border:#1e293b; --brand:#4ade80; }
     }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.65; }
@@ -19,7 +29,7 @@
     p, li { color:var(--muted); font-size:14.5px; }
     ul { padding-left:20px; }
     .top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px; }
-    .badge { display:inline-block; padding:4px 10px; border-radius:999px; background:rgba(79,70,229,0.12); color:var(--brand); font-size:12px; font-weight:700; }
+    .badge { display:inline-block; padding:4px 10px; border-radius:999px; background:rgba(23,107,77,0.12); color:var(--brand); font-size:12px; font-weight:700; }
     a { color:var(--brand); font-weight:600; text-decoration:none; }
     a:hover { text-decoration:underline; }
   </style>
@@ -40,15 +50,25 @@
       <h2>2. Tanggung Jawab Pengguna &amp; Keamanan Akun</h2>
       <ul>
         <li>Anda bertanggung jawab menjaga kerahasiaan kata sandi, akses akun Google, PIN lokal, dan API Key Gemini pribadi Anda.</li>
-        <li>Fitur analisis AI dan referensi harga pasar (emas/kripto/valas) bersifat informasional semata dan dapat mengalami keterlambatan data.</li>
+        <li>Fitur analisis AI dan referensi harga pasar (emas/kripto/valas, antara lain dari CoinGecko dan layanan kurs) bersifat informasional semata dan dapat mengalami keterlambatan atau kesalahan data. Keputusan keuangan tetap tanggung jawab Anda.</li>
+        <li>Fitur AI bersifat opsional dan memakai API key Gemini milik Anda sendiri (BYOK); biaya dan kuota pemakaian mengikuti akun Google Anda. Bot Telegram berjalan lewat bot milik Anda sendiri.</li>
+        <li>Kalkulator zakat menampilkan rumus secara terbuka sebagai alat hitung bantu, bukan fatwa dan bukan nasihat keagamaan resmi; sesuaikan dengan keyakinan dan lembaga zakat Anda.</li>
+        <li>Foto struk yang Anda lampirkan adalah tanggung jawab Anda; jangan lampirkan dokumen berisi kata sandi, nomor kartu penuh, atau data pribadi pihak lain yang tidak perlu. Cara penyimpanan dan penghapusannya dijelaskan di <a href="./privacy.html">Kebijakan Privasi</a>.</li>
       </ul>
 
-      <h2>3. Penghentian &amp; Penghapusan Akun</h2>
+      <!-- LANGKAH8-INSTRUMENTASI-MULAI: instrumentasi agregat anonim
+           langkah 8 sudah dibangun; rincian persisnya di Privasi §7. -->
+      <h2>3. Hitungan Agregat Anonim</h2>
+      <p>Aplikasi mencatat hitungan agregat anonim delapan langkah aktivasi awal (maksimal satu kali per perangkat; hanya nama langkah yang dikirim, tanpa isi keuangan dan tanpa identitas akun) untuk memperbaiki onboarding. Hitungan ini menyala secara bawaan dan Anda dapat mematikannya kapan saja di Pengaturan &rarr; Privasi tanpa kehilangan fitur apa pun. Rinciannya ada di <a href="./privacy.html">Kebijakan Privasi</a> bagian 7.</p>
+      <!-- LANGKAH8-INSTRUMENTASI-SELESAI -->
+
+      <h2>4. Penghentian &amp; Penghapusan Akun</h2>
       <p>Anda berhak berhenti menggunakan layanan dan menghapus seluruh data secara permanen kapan saja melalui menu Pengaturan Akun di dalam aplikasi atau lewat <a href="./delete-account.html">halaman Hapus Akun</a>.</p>
       <p><strong>Akun tidak aktif:</strong> Akun yang tidak ada aktivitas selama <strong>7 hari kalender</strong> akan dihapus otomatis beserta seluruh datanya secara permanen dan tidak dapat dipulihkan. Aktivitas meliputi masuk ke aplikasi, mencatat/mengubah transaksi atau transfer (termasuk lewat bot Telegram), dan transaksi rutin otomatis. Pada hari ke-6 tidak aktif kami mengirim peringatan di dalam aplikasi dan lewat bot Telegram bila terpasang; aktivitas apa pun sebelum tanggal penghapusan membatalkannya. Ekspor data Anda terlebih dahulu bila berencana lama tidak membuka aplikasi.</p>
 
-      <h2>4. Summary in English</h2>
-      <p>MyKeuGuech is strictly a personal finance and budgeting tracker. It does not offer banking, lending, money transmission, brokerage, or crypto trading services, and financial AI/calculator outputs are informational only. <strong>Inactive accounts:</strong> an account with no activity for <strong>7 calendar days</strong> is automatically and permanently deleted together with all its data. Activity includes signing in, recording or editing transactions or transfers (including via the Telegram bot), and automatic recurring transactions. On day 6 of inactivity we warn you inside the app and via the Telegram bot if connected; any activity before the deletion date cancels it. See our <a href="./privacy.html">Privacy Policy</a> for data handling details.</p>
+      <h2>5. Summary in English</h2>
+      <p>MyKeuGuech is strictly a personal finance and budgeting tracker. It does not offer banking, lending, money transmission, brokerage, or crypto trading services, and financial AI/calculator outputs are informational only. Optional AI uses your own Gemini API key, Telegram runs through your own bot, the zakat calculator is an open-formula aid and not a fatwa, and anonymous aggregate activation counts can be opted out in Settings. <strong>Inactive accounts:</strong> an account with no activity for <strong>7 calendar days</strong> is automatically and permanently deleted together with all its data. Activity includes signing in, recording or editing transactions or transfers (including via the Telegram bot), and automatic recurring transactions. On day 6 of inactivity we warn you inside the app and via the Telegram bot if connected; any activity before the deletion date cancels it. See our <a href="./privacy.html">Privacy Policy</a> for data handling details, including receipt-photo storage and the current privacy contact channel.</p>
+      <p style="margin-top:22px"><a href="./privacy.html">Baca Kebijakan Privasi &rarr;</a> &middot; <a href="./landing.html">Tentang MyKeuGuech</a></p>
     </article>
   </main>
 </body>

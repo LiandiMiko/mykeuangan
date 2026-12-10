@@ -325,6 +325,81 @@
     }
   }
 
+  // Langkah 2 Catat Cepat: template transaksi tersimpan sebagai JSON
+  // di settings per pengguna (key 'quickTemplates', RLS own-rows di
+  // tabel settings) — tanpa tabel/migrasi baru. Baca longgar: JSON
+  // rusak/entri rusak = daftar bersih, aplikasi tetap jalan.
+  function parseQuickTemplatesSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '[]');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeQuickTemplates === 'function') {
+        return fp.normalizeQuickTemplates(parsed).templates;
+      }
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
+  // Langkah 3 Catat Cepat: aturan auto-kategori pengguna, pola sama
+  // persis dengan template (settings per pengguna, RLS own-rows,
+  // tanpa migrasi). Baca longgar.
+  function parseCategoryRulesSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '[]');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeCategoryRules === 'function') {
+        return fp.normalizeCategoryRules(parsed).rules;
+      }
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) { return []; }
+  }
+
+  // Langkah 4 Catat Cepat: penanda langganan (pola terkonfirmasi
+  // + usulan ditolak), pola sama persis dengan template/aturan
+  // (settings per pengguna, RLS own-rows, tanpa migrasi).
+  function parseSubscriptionTrackerSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeSubscriptionTracker === 'function') {
+        return fp.normalizeSubscriptionTracker(parsed).tracker;
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? { confirmed: Array.isArray(parsed.confirmed) ? parsed.confirmed : [],
+            dismissed: Array.isArray(parsed.dismissed) ? parsed.dismissed : [] }
+        : { confirmed: [], dismissed: [] };
+    } catch (_) { return { confirmed: [], dismissed: [] }; }
+  }
+
+  // Langkah 5 Catat Cepat: pengaturan zakat (harga emas/perak
+  // manual, bruto/neto, haul + opt-in, input maal), pola sama
+  // persis (settings per pengguna, RLS own-rows, tanpa migrasi).
+  // Baca longgar: JSON rusak = pengaturan bawaan, aplikasi jalan.
+  function parseZakatSettingsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeZakatSettings === 'function') {
+        return fp.normalizeZakatSettings(parsed).settings;
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
+  // Langkah 6 Catat Cepat: pengingat opt-in bot Telegram
+  // (settings per pengguna, RLS own-rows, tanpa migrasi).
+  // Baca longgar: JSON rusak = semua mati, aplikasi jalan.
+  function parseReminderSettingsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeReminderSettings === 'function') {
+        return fp.normalizeReminderSettings(parsed).settings;
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
   function parseCurrencyRatesSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -571,6 +646,11 @@
       // privat; URL bertanda tangan dibuat saat ditampilkan).
       receiptAttachments: Array.isArray(receiptAttachments) ? receiptAttachments : [],
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
+      quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
+      categoryRules: parseCategoryRulesSetting(settings.categoryRules),
+      subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
+      zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
+      reminderSettings: parseReminderSettingsSetting(settings.reminderSettings),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

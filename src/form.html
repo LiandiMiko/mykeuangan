@@ -21,7 +21,7 @@
         <input type="file" id="trReceiptInput" accept="image/*" capture="environment" class="hidden" data-action="handleReceiptOcrFile" data-args='["$event"]' data-action-on="change">
       </div>
     </div>
-    <form id="formTransaction" novalidate data-action="submitTransaction" data-args='["$event"]' data-action-on="submit">
+    <form id="formTransaction" class="pb-24 sm:pb-0" novalidate data-action="submitTransaction" data-args='["$event"]' data-action-on="submit">
       <input type="hidden" id="tr_tipe">
       <input type="hidden" id="tr_action">
       <input type="hidden" id="tr_row">
@@ -45,6 +45,25 @@
         </div>
       </div>
 
+      <!-- Langkah 1 Catat Cepat (S2): nominal tepat sesudah segmented
+        jenis — angka yang diketik terlihat di atas lipatan HP, sebelum
+        tanggal/kategori/dompet. Urutan DOM = urutan tab. -->
+      <div class="mb-4 sm:mb-6">
+        <label for="tr_nominal" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-600 dark:text-slate-400" data-i18n="form.nominal">Nominal Transaksi</label>
+        <div class="relative">
+          <span id="tr_nominal_prefix" class="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 font-bold text-slate-500 dark:text-slate-400">Rp</span>
+          <input type="text" id="tr_nominal" inputmode="decimal" enterkeyhint="done" autocomplete="off" required placeholder="0 atau 25000+15000" aria-describedby="tr_nominal_error" class="w-full pl-12 sm:pl-14 pr-5 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand text-2xl sm:text-3xl font-black text-slate-800 dark:text-white tabular-nums">
+        </div>
+        <p id="tr_nominal_calc_preview" class="hide mt-1.5 text-xs font-bold text-brand dark:text-brand-ink tabular-nums" aria-live="polite"></p>
+        <div class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+          <button type="button" data-action="addQuickNominalAmount" data-args='[25000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+25rb</button>
+          <button type="button" data-action="addQuickNominalAmount" data-args='[50000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+50rb</button>
+          <button type="button" data-action="addQuickNominalAmount" data-args='[100000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+100rb</button>
+          <button type="button" data-action="addQuickNominalAmount" data-args='[500000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+500rb</button>
+          <button type="button" data-action="resetQuickNominalAmount" class="min-h-11 px-3.5 py-1.5 rounded-full bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 text-xs font-bold text-rose-600 dark:text-rose-400 transition-colors ml-auto shrink-0" data-i18n="form.reset_nominal">Atur Ulang</button>
+        </div>
+        <p id="tr_nominal_error" role="alert" class="hide mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-4 sm:mb-6">
         <div>
           <label for="tr_tanggal" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-600 dark:text-slate-400" data-i18n="form.tanggal">Tanggal</label>
@@ -68,6 +87,9 @@
           <!-- Sprint 1 UX (v3.20.34) Fase 4 — chip kategori: maks 6,
             terakhir dipakai dulu (diisi renderCategoryChips). -->
           <div id="tr_kategori_chips" class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" role="group" aria-label="Kategori terakhir dipakai"></div>
+          <!-- Langkah 3 Catat Cepat: penanda asal kategori/dompet dari
+            aturan pengguna (OCR/suara). Kosong = disembunyikan. -->
+          <p id="trRuleMarker" role="status" class="hide mt-2 text-xs font-semibold text-brand dark:text-brand-ink"></p>
         </div>
       </div>
       <div class="mb-4 sm:mb-6">
@@ -76,22 +98,6 @@
           <select id="tr_wallet" class="w-full min-h-12 pl-4 pr-10 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand text-slate-800 dark:text-white font-semibold appearance-none"></select>
           <i class="ph ph-caret-down pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base" aria-hidden="true"></i>
         </div>
-      </div>
-      <div class="mb-4 sm:mb-6">
-        <label for="tr_nominal" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-600 dark:text-slate-400" data-i18n="form.nominal">Nominal Transaksi</label>
-        <div class="relative">
-          <span id="tr_nominal_prefix" class="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 font-bold text-slate-500 dark:text-slate-400">Rp</span>
-          <input type="text" id="tr_nominal" inputmode="decimal" enterkeyhint="done" autocomplete="off" required placeholder="0 atau 25000+15000" aria-describedby="tr_nominal_error" class="w-full pl-12 sm:pl-14 pr-5 py-3.5 sm:py-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand text-2xl sm:text-3xl font-black text-slate-800 dark:text-white tabular-nums">
-        </div>
-        <p id="tr_nominal_calc_preview" class="hide mt-1.5 text-xs font-bold text-brand dark:text-brand-ink tabular-nums" aria-live="polite"></p>
-        <div class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-          <button type="button" data-action="addQuickNominalAmount" data-args='[25000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+25rb</button>
-          <button type="button" data-action="addQuickNominalAmount" data-args='[50000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+50rb</button>
-          <button type="button" data-action="addQuickNominalAmount" data-args='[100000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+100rb</button>
-          <button type="button" data-action="addQuickNominalAmount" data-args='[500000]' class="min-h-11 px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors tabular-nums shrink-0">+500rb</button>
-          <button type="button" data-action="resetQuickNominalAmount" class="min-h-11 px-3.5 py-1.5 rounded-full bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-100 text-xs font-bold text-rose-600 dark:text-rose-400 transition-colors ml-auto shrink-0" data-i18n="form.reset_nominal">Atur Ulang</button>
-        </div>
-        <p id="tr_nominal_error" role="alert" class="hide mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
       </div>
       <!-- Sprint 2 (Fitur #4) — Split Category (multi-kategori dalam satu transaksi) -->
       <div id="splitCategoryBox" class="mb-4 sm:mb-6 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800">

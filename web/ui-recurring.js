@@ -1,5 +1,5 @@
 // @depends-on: ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, renderAll, formatRupiah, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, getPeriodLabel, t, mkActionAttrs, FinanceAnalysis, localToday */
+/* global DB, Swal, callServer, refreshFromServer, renderAll, formatRupiah, FinancePro, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, getPeriodLabel, t, mkActionAttrs, FinanceAnalysis, localToday */
 /* ============================================================
    PAYROLL CYCLE & RECURRING TRANSACTIONS
    ============================================================ */
@@ -207,7 +207,7 @@
       ? ('Acuan ' + escapeHtmlJS(r.anchorDate))
       : (escapeHtmlJS(t('rec.day_prefix')) + ' ' + escapeHtmlJS(r.dayOfMonth));
     const subBadge = isSub
-      ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">Langganan</span>'
+      ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">' + escapeHtmlJS(t('sub.title')) + '</span>'
       : '';
 
     const todayStr = recToday();
@@ -268,55 +268,271 @@
       </article>`;
   }
 
-  function renderSubscriptionRadar() {
-    const radarEl = document.getElementById('subscriptionRadarCard');
-    if (!radarEl) return;
-    if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.computeSubscriptionRadar !== 'function') {
-      radarEl.classList.add('hide');
-      return;
+  // ============================================================
+  // Langkah 4 Catat Cepat (F3): PANEL LANGGANAN di section
+  // Tagihan & Transaksi Rutin (tanpa tab baru, sidebar mobile
+  // tidak berubah). Menggantikan "Radar Langganan" lama yang
+  // hanya menampilkan chip + total Rupiah hardcoded.
+  // Pagar: usulan pola hanya jadi langganan atas klik konfirmasi;
+  // konfirmasi tidak membuat jadwal/transaksi; jadwal hanya
+  // lahir dari form existing + Simpan; total per mata uang,
+  // tidak pernah dicampur; batal berlangganan = arahan jujur ke
+  // layanan penyedia, bukan janji otomatis.
+  // ============================================================
+  let subProposals = [];
+  let subSummaryCache = null;
+  function subMoney(amount, currency) {
+    if (typeof root.formatMoney === 'function') return root.formatMoney(amount, currency);
+    return formatRupiah(amount);
+  }
+  function subPriceBadge(priceChange, currency) {
+    if (!priceChange) return '';
+    const up = priceChange.direction === 'up';
+    const label = fillTpl(t(up ? 'sub.price_up' : 'sub.price_down'), {
+      from: subMoney(priceChange.fromNominal, currency),
+      to: subMoney(priceChange.toNominal, currency)
+    });
+    const badgeClass = up
+      ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'
+      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300';
+    return '<span class="px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ' + badgeClass + '">' +
+      (up ? '<i class="ph ph-trend-up" aria-hidden="true"></i> '
+        : '<i class="ph ph-trend-down" aria-hidden="true"></i> ') +
+      escapeHtmlJS(label) + '</span>';
+  }
+  function subItemCard(it) {
+    const freq = escapeHtmlJS(intervalLabel(it));
+    const meta = [];
+    meta.push(escapeHtmlJS(it.kategori));
+    meta.push(escapeHtmlJS(it.walletName
+      ? fillTpl(t('sub.wallet'), { name: it.walletName })
+      : t('sub.wallet_none')));
+    if (it.nextDate) {
+      meta.push(escapeHtmlJS(fillTpl(t(it.nextEstimated ? 'sub.next_estimated' : 'sub.next_bill'),
+        { date: it.nextDate })));
     }
-    const radar = FinanceAnalysis.computeSubscriptionRadar(DB.recurring || []);
-    if (!radar.totalCount) {
-      radarEl.classList.add('hide');
-      renderHtml(radarEl, '');
-      return;
+    const sourceBadge = '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300">' +
+      escapeHtmlJS(t(it.source === 'recurring' ? 'sub.source_recurring' : 'sub.source_pattern')) + '</span>';
+    const pausedBadge = it.active ? ''
+      : '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">' +
+        escapeHtmlJS(t('rec.paused')) + '</span>';
+    let actions = '';
+    if (it.source === 'pattern') {
+      actions = (it.currency === 'IDR'
+        ? '<button type="button" ' + mkActionAttrs('makeScheduleFromSubscription', [it.key]) +
+          ' class="min-h-11 px-3 py-2 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold">' +
+          escapeHtmlJS(t('sub.make_schedule')) + '</button>'
+        : '<span class="text-xs text-slate-500 dark:text-slate-400">' +
+          escapeHtmlJS(t('sub.schedule_idr_only')) + '</span>') +
+        '<button type="button" ' + mkActionAttrs('removeSubscriptionMarker', [it.key]) +
+        ' class="min-h-11 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">' +
+        escapeHtmlJS(t('sub.remove_marker')) + '</button>';
+    } else {
+      actions = '<button type="button" ' + mkActionAttrs('toggleSubscriptionMark', [it.id, false]) +
+        ' class="min-h-11 px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">' +
+        escapeHtmlJS(t('sub.unmark')) + '</button>';
     }
-    radarEl.classList.remove('hide');
-    const chips = radar.items.slice(0, 6).map((it) => {
-      const label = escapeHtmlJS(it.keterangan || it.kategori);
-      const statusCls = it.active ? 'bg-violet-50 dark:bg-violet-500/15 border-violet-200 dark:border-violet-700/60 text-violet-900 dark:text-violet-200' : 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500';
-      return `<button type="button" ${mkActionAttrs('openRecurringForm', [it.id])} class="px-2.5 py-1 rounded-xl border text-xs font-bold tabular-nums transition-colors hover:border-brand ${statusCls}">${label} · ${formatRupiah(it.monthlyEquivalent).replace(',00', '')}/bln</button>`;
-    }).join('');
-    renderHtml(radarEl, `
-      <div class="rounded-2xl border border-violet-200/80 dark:border-violet-800/50 bg-gradient-to-br from-violet-50/80 to-white dark:from-violet-950/25 dark:to-slate-900 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
+    return `
+      <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <h5 class="font-bold text-slate-800 dark:text-white text-sm break-words">${escapeHtmlJS(it.name)}</h5>
+          ${sourceBadge}${pausedBadge}${subPriceBadge(it.priceChange, it.currency)}
+        </div>
+        <p class="font-black text-base mt-1.5 tabular-nums text-slate-800 dark:text-white">${escapeHtmlJS(subMoney(it.nominal, it.currency))} <span class="text-xs font-bold text-slate-500 dark:text-slate-400">· ${freq}</span></p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">${escapeHtmlJS(fillTpl(t('sub.per_month_equiv'), { amount: subMoney(it.monthlyEquivalent, it.currency) }))}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">${meta.join(' · ')}</p>
+        <div class="flex flex-wrap items-center gap-2 mt-3">${actions}</div>
+      </article>`;
+  }
+  function renderSubscriptionPanel() {
+    const el = document.getElementById('subscriptionPanel');
+    if (!el) return;
+    const fp = root.FinancePro;
+    if (!root.isDataReady || !fp || typeof fp.buildSubscriptionSummary !== 'function') {
+      el.classList.add('hide'); renderHtml(el, ''); subProposals = []; subSummaryCache = null; return;
+    }
+    const summary = fp.buildSubscriptionSummary({
+      recurring: DB.recurring || [],
+      tracker: DB.subscriptionTracker || { confirmed: [], dismissed: [] },
+      transactions: DB.transactions || [],
+      wallets: DB.wallets || [],
+      today: recToday(),
+      nextDateForRecurring: (r, today) => nextOccurrenceOf(r, today, false)
+    });
+    subSummaryCache = summary;
+    subProposals = fp.detectSubscriptionPatterns(DB.transactions || [], {
+      today: recToday(),
+      wallets: DB.wallets || [],
+      recurring: DB.recurring || [],
+      tracker: DB.subscriptionTracker || { confirmed: [], dismissed: [] },
+      limit: 5
+    });
+    el.classList.remove('hide');
+    const totals = Object.values(summary.totalsByCurrency)
+      .sort((a, b) => (a.currency === 'IDR' ? -1 : b.currency === 'IDR' ? 1 : a.currency.localeCompare(b.currency)));
+    const totalsHtml = totals.length ? `
+      <div class="flex flex-wrap gap-5 mt-3">
+        ${totals.map((bucket) => `
+          <div class="tabular-nums">
+            ${totals.length > 1 ? `<p class="text-xs font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">${escapeHtmlJS(bucket.currency)}</p>` : ''}
+            <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('sub.total_month'))}</p>
+            <p class="text-xl sm:text-2xl font-black text-violet-700 dark:text-violet-300">${escapeHtmlJS(subMoney(bucket.monthly, bucket.currency))}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('sub.total_year'))}: <b class="text-slate-700 dark:text-slate-200">${escapeHtmlJS(subMoney(bucket.annual, bucket.currency))}</b></p>
+          </div>`).join('')}
+      </div>
+      ${totals.length > 1 ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">${escapeHtmlJS(t('sub.mixed_note'))}</p>` : ''}`
+      : '';
+    const itemsHtml = summary.items.length
+      ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">${summary.items.map(subItemCard).join('')}</div>`
+      : `<div class="mt-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center">
+           <i class="ph ph-arrows-clockwise text-2xl text-slate-400" aria-hidden="true"></i>
+           <p class="font-bold text-sm text-slate-700 dark:text-slate-200 mt-2">${escapeHtmlJS(t('sub.empty_title'))}</p>
+           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl mx-auto">${escapeHtmlJS(t('sub.empty_body'))}</p>
+         </div>`;
+    const proposalsHtml = subProposals.length ? `
+      <div class="mt-5">
+        <h5 class="text-sm font-extrabold text-slate-800 dark:text-white">${escapeHtmlJS(t('sub.proposal_title'))}</h5>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtmlJS(t('sub.proposal_note'))}</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+          ${subProposals.map((p, idx) => `
+            <article class="rounded-2xl border border-brand/30 bg-brand/5 dark:bg-brand/10 p-4">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <h6 class="font-bold text-slate-800 dark:text-white text-sm break-words">${escapeHtmlJS(p.name)}</h6>
+                ${subPriceBadge(p.priceChange, p.currency)}
+              </div>
+              <p class="text-sm text-slate-700 dark:text-slate-200 mt-1 tabular-nums">${escapeHtmlJS(fillTpl(t('sub.proposal_body'), {
+                name: p.name, count: p.occurrences,
+                freq: intervalLabel(p).toLocaleLowerCase(),
+                amount: subMoney(p.nominal, p.currency), last: p.lastDate
+              }))}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">${escapeHtmlJS(fillTpl(t('sub.next_estimated'), { date: p.nextDate }))} · ${escapeHtmlJS(p.kategori)}</p>
+              <div class="flex flex-wrap gap-2 mt-3">
+                <button type="button" ${mkActionAttrs('confirmSubscriptionProposal', [idx])} class="min-h-11 px-4 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover">${escapeHtmlJS(t('sub.confirm'))}</button>
+                <button type="button" ${mkActionAttrs('dismissSubscriptionProposal', [idx])} class="min-h-11 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-bold">${escapeHtmlJS(t('sub.not_subscription'))}</button>
+              </div>
+            </article>`).join('')}
+        </div>
+      </div>` : '';
+    const unmarked = summary.unmarkedRecurring.slice(0, 10);
+    const unmarkedHtml = unmarked.length ? `
+      <div class="mt-5">
+        <h5 class="text-sm font-extrabold text-slate-800 dark:text-white">${escapeHtmlJS(t('sub.unmarked_title'))}</h5>
+        <div class="mt-2 divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+          ${unmarked.map((r) => `
+            <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <p class="text-sm text-slate-700 dark:text-slate-200 min-w-0 break-words"><b>${escapeHtmlJS(r.keterangan || r.kategori)}</b>
+                <span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">· ${escapeHtmlJS(subMoney(r.nominal, 'IDR'))} · ${escapeHtmlJS(intervalLabel(r))} · ${escapeHtmlJS(r.kategori)}</span></p>
+              <button type="button" ${mkActionAttrs('toggleSubscriptionMark', [r.id, true])} class="min-h-11 px-3 py-2 rounded-xl bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 text-xs font-bold shrink-0">${escapeHtmlJS(t('sub.mark'))}</button>
+            </div>`).join('')}
+        </div>
+      </div>` : '';
+    renderHtml(el, `
+      <div class="rounded-3xl border border-violet-200/80 dark:border-violet-800/50 bg-gradient-to-br from-violet-50/80 to-white dark:from-violet-950/25 dark:to-slate-900 p-4 sm:p-5">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-start gap-2.5 min-w-0">
             <span class="w-9 h-9 rounded-xl bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 flex items-center justify-center shrink-0">
               <i class="ph ph-arrows-clockwise text-lg" aria-hidden="true"></i>
             </span>
-            <div>
-              <h4 class="text-sm font-extrabold text-slate-800 dark:text-white">Radar Langganan Aktif (${radar.activeCount})</h4>
-              <p class="text-xs text-slate-500 dark:text-slate-400">Estimasi beban berulang dinormalisasi ke bulanan &amp; tahunan</p>
+            <div class="min-w-0">
+              <h4 class="text-base font-extrabold text-slate-800 dark:text-white">${escapeHtmlJS(t('sub.title'))}</h4>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-2xl">${escapeHtmlJS(t('sub.subtitle'))}</p>
             </div>
           </div>
-          <div class="flex items-center gap-4 text-right tabular-nums">
-            <div>
-              <p class="text-xs font-bold uppercase text-slate-500">Per Bulan</p>
-              <p class="text-sm font-black text-violet-700 dark:text-violet-300">${formatRupiah(radar.monthlyTotal).replace(',00', '')}</p>
-            </div>
-            <div>
-              <p class="text-xs font-bold uppercase text-slate-500">Per Tahun</p>
-              <p class="text-sm font-black text-slate-800 dark:text-white">${formatRupiah(radar.annualTotal).replace(',00', '')}</p>
-            </div>
-          </div>
+          <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300 tabular-nums">${escapeHtmlJS(fillTpl(t('sub.active_count'), { n: summary.activeCount }))}</span>
         </div>
-        ${chips ? `<div class="mt-3 flex flex-wrap gap-1.5">${chips}</div>` : ''}
+        ${totalsHtml}
+        ${itemsHtml}
+        ${proposalsHtml}
+        ${unmarkedHtml}
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-4">${escapeHtmlJS(t('sub.how_note'))}</p>
+        ${summary.items.length ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5">${escapeHtmlJS(t('sub.cancel_guidance'))}</p>` : ''}
       </div>`);
+  }
+  async function saveSubscriptionTracker(nextTracker, toastKey) {
+    const data = await callServer('api_saveSubscriptionTracker', nextTracker);
+    if (data && data.subscriptionTracker) {
+      DB.subscriptionTracker = data.subscriptionTracker;
+    } else if (data && data._offlineQueued) {
+      DB.subscriptionTracker = nextTracker;
+    }
+    renderRecurring();
+    if (toastKey) {
+      Swal.fire({ icon: 'success', title: t(toastKey), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+    }
+  }
+  async function confirmSubscriptionProposal(idx) {
+    const proposal = subProposals[Number(idx)];
+    const fp = root.FinancePro;
+    if (!proposal || !fp) return;
+    try {
+      // Konfirmasi HANYA menandai; tidak ada jadwal/transaksi lahir.
+      await saveSubscriptionTracker(
+        fp.confirmSubscriptionProposal(DB.subscriptionTracker, proposal), 'sub.confirmed');
+    } catch (e) { showActionError(e); }
+  }
+  async function dismissSubscriptionProposal(idx) {
+    const proposal = subProposals[Number(idx)];
+    const fp = root.FinancePro;
+    if (!proposal || !fp) return;
+    try {
+      await saveSubscriptionTracker(
+        fp.dismissSubscriptionProposal(DB.subscriptionTracker, proposal.key), 'sub.dismissed');
+    } catch (e) { showActionError(e); }
+  }
+  async function removeSubscriptionMarker(key) {
+    const fp = root.FinancePro;
+    if (!fp) return;
+    try {
+      await saveSubscriptionTracker(
+        fp.removeConfirmedSubscription(DB.subscriptionTracker, key), null);
+    } catch (e) { showActionError(e); }
+  }
+  // Tawaran membuat jadwal dari pola terkonfirmasi: membuka form
+  // existing yang terisi; jadwal hanya lahir setelah Simpan.
+  function makeScheduleFromSubscription(key) {
+    const item = subSummaryCache && subSummaryCache.items
+      .find((it) => it.source === 'pattern' && it.key === String(key));
+    if (!item || item.currency !== 'IDR') return;
+    openRecurringForm(null, {
+      tipe: 'Pengeluaran', kategori: item.kategori, nominal: item.nominal,
+      dayOfMonth: item.nextDate ? Number(item.nextDate.slice(8, 10)) : 1,
+      frequency: item.frequency, intervalCount: item.intervalCount,
+      anchorDate: item.nextDate || '', endsOn: '', skippedDates: [],
+      keterangan: item.keterangan || item.name,
+      isSubscription: true, active: true
+    });
+  }
+  // Tandai/batalkan tanda langganan pada jadwal rutin existing
+  // lewat jalur simpan yang sama dengan form (versi + konflik).
+  async function toggleSubscriptionMark(id, mark) {
+    const item = (DB.recurring || []).find((x) => String(x.id) === String(id));
+    if (!item) return;
+    try {
+      const base = Object.assign({}, item);
+      const payload = Object.assign({}, item, {
+        isSubscription: Boolean(mark), __base: base
+      });
+      delete payload.version;
+      delete payload.lastRun;
+      delete payload.postingStartsOn;
+      const sc = (typeof window !== 'undefined' && window.__mkFeat && window.__mkFeat.syncConflict) || null;
+      let data;
+      try {
+        data = await callServer('api_saveRecurring', payload, base.version);
+      } catch (e) {
+        if (!sc) throw e;
+        const r = await sc.handleOnlineConflict(e, callServer, refreshFromServer);
+        if (!r.handled) throw e;
+        data = r.result;
+      }
+      if (!data) return;
+      await refreshFromServer(data);
+    } catch (e) { showActionError(e); }
   }
 
   function renderRecurring() {
     renderRecurringRecommendations();
-    renderSubscriptionRadar();
+    renderSubscriptionPanel();
     const container = document.getElementById('recurringList');
     if (!container) return;
     const list = (DB.recurring || []).slice().sort((a, b) => Number(a.dayOfMonth) - Number(b.dayOfMonth));
@@ -412,7 +628,7 @@
           </div>
           <label class="flex items-center gap-2 pt-1 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200">
             <input id="rec-sub" type="checkbox" ${cur.isSubscription ? 'checked' : ''} class="w-4 h-4 rounded accent-brand">
-            <span>Tandai sebagai Langganan (tampil di Radar Langganan)</span>
+            <span>${escapeHtmlJS(t('sub.mark'))}</span>
           </label>
         </div>`,
       showCancelButton: true,
@@ -576,6 +792,12 @@
     renderRecurringRecommendations,
     acceptRecurringRecommendation,
     dismissRecurringRecommendation,
+    renderSubscriptionPanel,
+    confirmSubscriptionProposal,
+    dismissSubscriptionProposal,
+    removeSubscriptionMarker,
+    makeScheduleFromSubscription,
+    toggleSubscriptionMark,
     skipNextRecurringOccurrence,
     unskipRecurringOccurrence,
     openRecurringForm,

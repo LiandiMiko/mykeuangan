@@ -12,7 +12,7 @@
   const SNAPSHOT_FIELDS = [
     'transactions', 'categories', 'entities', 'assets', 'budgets',
     'currentPeriod', 'payrollDay', 'primaryBankWalletId', 'snapshots', 'wallets', 'transfers',
-    'goals', 'recurring', 'debtDueDates', 'currencyRates'
+    'goals', 'recurring', 'debtDueDates', 'currencyRates', 'quickTemplates', 'categoryRules', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'
   ];
   let saveTimer = null;
 

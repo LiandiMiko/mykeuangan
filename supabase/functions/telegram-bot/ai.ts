@@ -1,9 +1,63 @@
 import {
   Any, Ctx, Tx, TOKEN, GEMINI_KEY, GEMINI_MODEL, GEMINI_INSIGHT_MODEL, MAX_NOMINAL,
   esc, rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
-  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG,
+  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings,
 } from './core.ts';
-import { getWallets, matchWalletFromText, explicitForeignWallet } from './wallets.ts';
+import { getWallets, matchWalletFromText, explicitForeignWallet, idrWallets } from './wallets.ts';
+
+// Langkah 3 Catat Cepat (F5): aturan auto-kategori pengguna di bot.
+// Aturan tersimpan sebagai JSON di settings per pengguna (key
+// 'categoryRules', ditulis aplikasi web) — bot hanya MEMBACA milik
+// pengguna itu sendiri. Deterministik, bukan AI: keterangan
+// MENGANDUNG kata kunci (case-insensitive, alternatif '|') ->
+// kategori tujuan, opsional dompet + pembatas jenis. Urutan daftar
+// = prioritas; aturan nonaktif tidak pernah diterapkan. Hasilnya
+// hanya mengisi pratinjau konfirmasi (berpenanda, tombol Ubah
+// Kategori/Ganti Dompet tetap ada) — bot tidak mencatat sendiri
+// tanpa pengguna menekan Simpan.
+
+function parseCategoryRulesSetting(raw: unknown): Any[] {
+  try {
+    const parsed = JSON.parse(String(raw || '[]'));
+    return Array.isArray(parsed) ? parsed.slice(0, 50) : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function matchCategoryRule(
+  description: string,
+  tipe: string,
+  rules: Any[],
+  categories: string[],
+): { keyword: string; kategori: string; walletId: string } | null {
+  const text = String(description || '').toLowerCase();
+  if (!text.trim()) return null;
+  for (const raw of Array.isArray(rules) ? rules : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    if (raw.active === false) continue;
+    const ruleTipe = String(raw.tipe || '');
+    if (ruleTipe && tipe && ruleTipe !== tipe) continue;
+    const kategori = String(raw.kategori || raw.category || '').trim();
+    if (!kategori) continue;
+    const parts = String(raw.keyword || '').split('|')
+      .map((x: string) => x.trim()).filter((x: string) => x.length >= 2);
+    const hit = parts.find((kw: string) => text.includes(kw.toLowerCase()));
+    if (!hit) continue;
+    // Kategori tujuan harus kategori pengguna yang masih ada;
+    // bila sudah dihapus, aturan dilewati (bukan mengarang kategori).
+    const matched = (categories || []).find(
+      (c) => String(c).trim().toLowerCase() === kategori.toLowerCase(),
+    );
+    if (categories && categories.length && !matched) continue;
+    return {
+      keyword: hit,
+      kategori: matched || kategori,
+      walletId: String(raw.walletId || ''),
+    };
+  }
+  return null;
+}
 
 // --- Pembatas panggilan Gemini per pengguna (Gelombang 3.3, S15) ------------
 // Sebelumnya satu-satunya kontrol preventif adalah lock insight 30 detik
@@ -177,11 +231,49 @@ ${caption ? 'CATATAN PENGIRIM: ' + JSON.stringify(caption) : ''}`;
   return buildParsedTx(parsed, inc, exp, 'Via Media AI', 'Nominal tidak terbaca dari media');
 }
 
+// Langkah 3 Catat Cepat: terapkan aturan kategori pengguna pada
+// hasil parse (teks bebas / foto struk / voice) SEBELUM pratinjau
+// konfirmasi. Kategori aturan menang atas tebakan AI; dompet aturan
+// hanya mengisi bila pengguna tidak menyebut dompet eksplisit di
+// teks. Penanda ruleNote tampil di pratinjau; tombol Ubah Kategori
+// / Ganti Dompet tetap jalan. Gagal membaca aturan = pratinjau
+// berjalan seperti biasa (aturan tidak boleh memblokir pencatatan).
+export async function applyUserCategoryRule(c: Ctx, pend: Any, sourceText: string, ws: Any[]): Promise<Any> {
+  try {
+    const settings = await getSettings(c.uid);
+    const rules = parseCategoryRulesSetting(settings.categoryRules);
+    if (!rules.length) return pend;
+    const cats = await getCategories(c.uid, pend.tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran');
+    const hit = matchCategoryRule(
+      `${sourceText || ''} ${pend.keterangan || ''}`, pend.tipe, rules, cats);
+    if (!hit) return pend;
+    pend.kategori = hit.kategori;
+    let walletNote = '';
+    if (hit.walletId) {
+      const ruleWallet = idrWallets(ws).find((w: Any) => String(w.id) === String(hit.walletId));
+      const words = String(sourceText || '').toLowerCase().split(/\s+/).filter(Boolean);
+      const explicit = idrWallets(ws).some((w: Any) => {
+        const full = String(w.name || '').trim().toLowerCase();
+        const short = full.split(/[\s(/]+/)[0];
+        return words.some((tok: string) => tok.length >= 2 && (tok === full || tok === short));
+      });
+      if (ruleWallet && !explicit) {
+        pend.wallet_id = ruleWallet.id;
+        pend.walletName = ruleWallet.name;
+        walletNote = ' + dompet dari aturan yang sama';
+      }
+    }
+    pend.ruleNote = `Kategori dari aturanmu: keterangan mengandung "${hit.keyword}"${walletNote}. Bisa diganti lewat tombol di bawah.`;
+  } catch (_) { /* aturan gagal dibaca: pratinjau tetap jalan */ }
+  return pend;
+}
+
 export function confirmPreview(chat: number, p: Tx) {
   const text = `📝 <b>Saya pahami:</b>\n\n${p.tipe === 'Pemasukan' ? '🟢' : '🔴'} <b>${p.tipe}</b>\n` +
     `🏷️ Kategori: <b>${esc(p.kategori)}</b>\n💵 Nominal: <b>${rp(p.nominal)}</b>\n📅 Tanggal: <b>${p.tanggal}</b>` +
     (p.walletName ? `\n💳 Dompet: <b>${esc(p.walletName)}</b>` : '') +
-    (p.keterangan ? `\n📝 <i>${esc(p.keterangan)}</i>` : '') + '\n\n<b>Simpan transaksi ini?</b>';
+    (p.keterangan ? `\n📝 <i>${esc(p.keterangan)}</i>` : '') +
+    (p.ruleNote ? `\n🧩 <i>${esc(p.ruleNote)}</i>` : '') + '\n\n<b>Simpan transaksi ini?</b>';
   return send(chat, text, {
     inline_keyboard: [
       [{ text: '✅ Simpan', callback_data: 'confirm_save' }, { text: '❌ Batal', callback_data: 'confirm_cancel' }],
@@ -224,7 +316,9 @@ export async function handleMediaMessage(c: Ctx, msg: Any) {
   if (explicitForeignWallet(ws, caption + ' ' + p.keterangan)) return send(c.chat, `❌ ${FOREIGN_WALLET_MSG}`, mainKb());
   const w = matchWalletFromText(ws, caption + ' ' + p.keterangan);
   if (!w) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
-  const pend = { ...p, originalText: caption || '[Media AI]', wallet_id: w?.id ?? null, walletName: w?.name ?? '' };
+  const pend = await applyUserCategoryRule(c,
+    { ...p, originalText: caption || '[Media AI]', wallet_id: w?.id ?? null, walletName: w?.name ?? '' },
+    caption, ws);
   await setTemp(c.chat, 'pending', pend);
   await confirmPreview(c.chat, pend);
 }

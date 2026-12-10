@@ -35,9 +35,17 @@
 //      deletion_warning_sent_at = now() (gagal -> run besok
 //      mencoba lagi, jangan set flag).
 //   5. Tidak aktif >= 7 hari DAN sudah pernah diperingatkan ->
-//      cabut webhook bot personal dulu (best-effort, pola
-//      delete-account), lalu admin.deleteUser (ON DELETE CASCADE
-//      menghapus semua data), lalu tulis notifikasi konfirmasi
+//      REVALIDASI tepat sebelum menghapus (temuan S2 penantang
+//      10 Des 2026): baca ulang profil + last_sign_in_at; pengguna
+//      yang aktif/login lagi di tengah run, peringatan yang tidak
+//      lagi sah, data yang berubah sejak snapshot, atau gagal
+//      membaca ulang = penghapusan DIBATALKAN (fail-closed), lanjut
+//      kandidat lain. Token bot + path berkas struk ditangkap
+//      (baca saja) sebelum deleteUser karena barisnya ikut cascade;
+//      pencabutan webhook + penghapusan berkas dilakukan SESUDAH
+//      deleteUser sukses, supaya pembatalan revalidasi tidak
+//      meninggalkan bot/berkas pengguna yang masih hidup rusak.
+//      Lalu tulis notifikasi konfirmasi
 //      (target_email dicatat SEBELUM penghapusan). Notifikasi
 //      konfirmasi yang gagal ditulis dicatat sebagai error
 //      tetapi TIDAK membatalkan penghapusan. User yang sudah
@@ -63,6 +71,7 @@ import {
   deletionNotification,
   lastChangeAt,
   nextDayDate,
+  revalidateDeletion,
   selectCandidates,
   telegramWarningText,
   userWarningNotification,
@@ -324,13 +333,51 @@ async function fetchLastSignIns(): Promise<Map<string, string | null>> {
   return map;
 }
 
-// --- Cabut webhook bot personal (best-effort, pola delete-account) ---------
-async function revokeBotWebhook(userId: string): Promise<void> {
+// --- Baca ulang satu pengguna untuk revalidasi (S2) ------------------------
+// Tepat sebelum deleteUser: profil segar + last_sign_in_at segar.
+// Gagal membaca = THROW, dan pemanggil membatalkan penghapusan
+// pengguna itu (fail-closed) — tidak pernah menghapus berdasarkan
+// snapshot basi. Profil yang sudah tidak ada mengembalikan null,
+// yang juga membatalkan (revalidateDeletion).
+async function fetchFreshUser(userId: string): Promise<CleanupUser | null> {
+  const client = getAdminClient();
+  const { data: profile, error: profileErr } = await client
+    .from('profiles')
+    .select('id,email,role,status,created_at,last_activity_at,deletion_warning_sent_at')
+    .eq('id', userId)
+    .maybeSingle();
+  if (profileErr) throw new Error(`gagal membaca ulang profil: ${profileErr.message}`);
+  if (!profile) return null;
+  const { data: authData, error: authErr } = await client.auth.admin.getUserById(userId);
+  if (authErr) throw new Error(`gagal membaca ulang auth user: ${authErr.message}`);
+  if (!authData?.user) throw new Error('auth user tidak ditemukan saat revalidasi');
+  return {
+    ...(profile as CleanupUser),
+    last_sign_in_at: authData.user.last_sign_in_at ?? null,
+  };
+}
+
+// --- Token bot personal: tangkap sebelum, cabut sesudah (S2) ---------------
+// Baris telegram_bots ikut ON DELETE CASCADE, jadi token harus
+// ditangkap (baca + dekripsi, tanpa efek samping) SEBELUM deleteUser.
+// Pencabutan webhook dilakukan SESUDAH penghapusan sukses: bila
+// revalidasi membatalkan, bot pengguna yang ternyata masih aktif
+// tidak ikut rusak. Best-effort di kedua tahap.
+async function captureBotToken(userId: string): Promise<string | null> {
   try {
     const { data: botRow } = await getAdminClient().from('telegram_bots')
       .select('token_encrypted,token_iv').eq('user_id', userId).maybeSingle();
-    if (!botRow) return;
-    const token = await decryptBotToken(botRow.token_iv, botRow.token_encrypted);
+    if (!botRow) return null;
+    return await decryptBotToken(botRow.token_iv, botRow.token_encrypted);
+  } catch (e) {
+    console.error('account-cleanup: gagal menangkap token bot', userId, e);
+    return null;
+  }
+}
+
+async function revokeBotWebhook(userId: string, token: string | null): Promise<void> {
+  if (!token) return;
+  try {
     await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -344,18 +391,28 @@ async function revokeBotWebhook(userId: string): Promise<void> {
 
 // --- Handler ----------------------------------------------------------------
 // Gelombang 2: berkas foto struk di bucket privat TIDAK ikut cascade
-// saat akun dihapus (hanya baris metadata). Hapus berkasnya eksplisit
-// SEBELUM deleteUser. Best-effort: kegagalan tidak menggagalkan
-// penghapusan akun, tapi dicatat di log.
-async function removeReceiptFiles(client: any, userId: string): Promise<void> {
+// saat akun dihapus (hanya baris metadata). Path-nya ditangkap
+// (baca saja) SEBELUM deleteUser, berkasnya dihapus SESUDAH
+// penghapusan sukses — pembatalan revalidasi (S2) tidak boleh
+// menghilangkan berkas pengguna yang masih hidup. Best-effort:
+// kegagalan tidak menggagalkan penghapusan akun, tapi dicatat.
+async function listReceiptPaths(client: any, userId: string): Promise<string[]> {
   try {
     const { data: rows, error } = await client
       .from('transaction_attachments')
       .select('storage_path')
       .eq('user_id', userId)
       .limit(1000);
-    if (error || !rows || rows.length === 0) return;
-    const paths = rows.map((r: any) => r.storage_path).filter(Boolean);
+    if (error || !rows) return [];
+    return rows.map((r: any) => r.storage_path).filter(Boolean);
+  } catch (e) {
+    console.error('receipt list failed', e);
+    return [];
+  }
+}
+
+async function removeReceiptFiles(client: any, paths: string[]): Promise<void> {
+  try {
     for (let i = 0; i < paths.length; i += 100) {
       const { error: removeError } = await client.storage
         .from('receipt-attachments')
@@ -392,6 +449,7 @@ Deno.serve(async (req) => {
   let warned = 0;
   let telegramWarned = 0;
   let deleted = 0;
+  let revalidationCancelled = 0;
   let notificationsSent = 0;
   let skipped = 0;
 
@@ -461,8 +519,32 @@ Deno.serve(async (req) => {
       // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
       // dan dipakai deletionNotification — setelah deleteUser,
       // alamat ini sudah tidak ada di database.
-      await revokeBotWebhook(user.id);
-      await removeReceiptFiles(getAdminClient(), user.id);
+      // Tangkap token bot + path struk dulu (baca saja, tanpa efek
+      // samping) karena barisnya ikut cascade; pembersihannya
+      // sesudah deleteUser sukses (lihat captureBotToken).
+      const botToken = await captureBotToken(user.id);
+      const receiptPaths = await listReceiptPaths(getAdminClient(), user.id);
+      // REVALIDASI (S2) tepat sebelum deleteUser: baca ulang profil
+      // + login terakhir. Pengguna yang aktif/login lagi di tengah
+      // run, peringatan basi/hilang, atau data berubah sejak
+      // snapshot membatalkan penghapusan ini; gagal membaca juga
+      // membatalkan (fail-closed). Lanjut kandidat berikutnya.
+      let fresh: CleanupUser | null;
+      try {
+        fresh = await fetchFreshUser(user.id);
+      } catch (e) {
+        const msg = String((e as Error).message || e);
+        errors.push(`revalidasi ${user.id}: ${msg}`);
+        skipped++;
+        continue;
+      }
+      const revalidation = revalidateDeletion(user, fresh, new Date());
+      if (!revalidation.ok) {
+        console.warn('account-cleanup: penghapusan dibatalkan revalidasi', user.id, revalidation.reason);
+        revalidationCancelled++;
+        skipped++;
+        continue;
+      }
       const { error: deleteErr } = await getAdminClient().auth.admin.deleteUser(user.id);
       if (deleteErr) {
         // Idempotent: user sudah tidak ada (mis. dihapus admin manual
@@ -475,6 +557,10 @@ Deno.serve(async (req) => {
         continue;
       }
       deleted++;
+      // Pembersihan sesudah hapus sukses (best-effort): cabut webhook
+      // bot personal + hapus berkas struk dari path yang ditangkap.
+      await revokeBotWebhook(user.id, botToken);
+      await removeReceiptFiles(getAdminClient(), receiptPaths);
       // Notifikasi konfirmasi adalah pemberitahuan; kegagalannya
       // dicatat tetapi TIDAK membatalkan penghapusan yang sudah
       // terjadi. target_user_id tanpa FK — baris ini bertahan
@@ -497,6 +583,7 @@ Deno.serve(async (req) => {
       warned,
       telegram_warned: telegramWarned,
       deleted,
+      revalidation_cancelled: revalidationCancelled,
       skipped,
       notifications_sent: notificationsSent,
       errors,

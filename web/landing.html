@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="MyKeuGuech adalah aplikasi catat keuangan pribadi gratis dengan budget mengikuti siklus gajian, template transaksi 1-ketuk, pelacak langganan, zakat, dan bot Telegram milikmu sendiri. Coba demo tanpa daftar, ekspor data bebas, tanpa tracking pihak ketiga.">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://liandimiko.github.io/mykeuangan/landing.html">
+  <link rel="alternate" hreflang="id" href="https://liandimiko.github.io/mykeuangan/landing.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="MyKeuGuech">
+  <meta property="og:locale" content="id_ID">
+  <meta property="og:title" content="MyKeuGuech — Catat Keuangan Ikut Siklus Gajian">
+  <meta property="og:description" content="Budget mengikuti tanggal gajianmu, catat pengeluaran berulang sekali ketuk, demo tanpa daftar. Gratis, ekspor bebas, tanpa tracking pihak ketiga.">
+  <meta property="og:url" content="https://liandimiko.github.io/mykeuangan/landing.html">
+  <meta property="og:image" content="https://liandimiko.github.io/mykeuangan/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="MyKeuGuech — catat keuangan ikut siklus gajianmu">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="MyKeuGuech — Catat Keuangan Ikut Siklus Gajian">
+  <meta name="twitter:description" content="Budget mengikuti tanggal gajianmu, catat pengeluaran berulang sekali ketuk, demo tanpa daftar. Gratis, ekspor bebas, tanpa tracking pihak ketiga.">
+  <meta name="twitter:image" content="https://liandimiko.github.io/mykeuangan/og-image.png">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#14532d">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <title>MyKeuGuech — Catat Keuangan Ikut Siklus Gajian</title>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "MyKeuGuech",
+    "url": "https://liandimiko.github.io/mykeuangan/landing.html",
+    "applicationCategory": "FinanceApplication",
+    "operatingSystem": "Web, Android",
+    "inLanguage": "id",
+    "isAccessibleForFree": true,
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "IDR" },
+    "description": "Aplikasi catat keuangan pribadi gratis dengan budget mengikuti siklus gajian, template transaksi 1-ketuk, pelacak langganan, kalkulator zakat, dan bot Telegram milik pengguna sendiri. Demo tanpa daftar, ekspor data bebas, tanpa tracking pihak ketiga.",
+    "featureList": [
+      "Budget mengikuti siklus gajian",
+      "Template transaksi 1-ketuk dengan tombol Urungkan",
+      "Reimburse yang masuk ke Piutang",
+      "Pelacak langganan dengan tanda kenaikan harga",
+      "Kalkulator zakat penghasilan dan maal dengan rumus terbuka",
+      "Bot Telegram milik pengguna sendiri dengan pengingat opt-in",
+      "Ekspor CSV, Excel, PDF, dan backup JSON",
+      "Lima tema tampilan"
+    ]
+  }
+  </script>
+  <style>
+    :root{
+      --bg:#f4f7f2; --card:#ffffff; --ink:#14231a; --muted:#43564a;
+      --forest:#176b4d; --forest-dark:#0f4a34; --lime:#e4f222;
+      --line:#d8e2d8; --soft:#e7f0e7; --warn-bg:#fff7e0; --warn-line:#e3c766; --warn-ink:#5c4a08;
+    }
+    @media (prefers-color-scheme:dark){
+      :root{ --bg:#0c1712; --card:#14231b; --ink:#eef6ef; --muted:#b7c9bb;
+        --forest:#2f9e70; --forest-dark:#0f4a34; --line:#28402f; --soft:#1a2e21;
+        --warn-bg:#2e2a12; --warn-line:#8a7524; --warn-ink:#f0dd9a; }
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    @media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto} }
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+    a{color:var(--forest)}
+    @media (prefers-color-scheme:dark){ a{color:#7fd6a8} }
+    a:focus-visible,button:focus-visible{outline:3px solid var(--forest);outline-offset:2px;border-radius:6px}
+    .wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+    header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:10}
+    .nav{display:flex;align-items:center;gap:12px;padding-top:10px;padding-bottom:10px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;color:var(--ink);text-decoration:none;margin-right:auto}
+    .brand img{width:38px;height:38px;border-radius:10px}
+    .nav a.btn{min-height:44px;display:inline-flex;align-items:center;padding:8px 16px;border-radius:12px;font-weight:700;text-decoration:none}
+    .btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:12px 22px;border-radius:14px;font-weight:800;font-size:16px;text-decoration:none;border:2px solid var(--forest)}
+    .btn-primary{background:var(--forest);color:#fff}
+    .btn-primary:hover{background:var(--forest-dark)}
+    .btn-ghost{background:transparent;color:var(--forest)}
+    @media (prefers-color-scheme:dark){ .btn-ghost{color:#7fd6a8} .btn-primary{color:#fff} }
+    .nav .btn{min-height:44px;padding:8px 16px;font-size:15px}
+    @media (max-width:560px){ .nav a.btn-ghost{display:none} .nav .btn{white-space:nowrap} .brand{font-size:17px} }
+    .hero{display:grid;gap:28px;padding:36px 0 8px;align-items:center}
+    @media (min-width:860px){ .hero{grid-template-columns:1.15fr .85fr;padding:56px 0 16px} }
+    .pill{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-size:13.5px;font-weight:700;color:var(--forest-dark)}
+    @media (prefers-color-scheme:dark){ .pill{color:#a9e5c3} }
+    h1{font-size:clamp(32px,7vw,52px);line-height:1.12;letter-spacing:-.02em;margin:16px 0 14px}
+    h1 .hl{background:linear-gradient(transparent 62%,var(--lime) 62%);padding:0 2px}
+    @media (prefers-color-scheme:dark){ h1 .hl{background:none;color:var(--lime)} }
+    .sub{font-size:17.5px;color:var(--muted);margin:0 0 22px;max-width:34em}
+    .cta-row{display:flex;flex-wrap:wrap;gap:12px}
+    .cta-note{font-size:14px;color:var(--muted);margin:12px 0 0}
+    figure.shot{margin:0;justify-self:center;max-width:330px;width:100%}
+    figure.shot img{width:100%;height:auto;border-radius:28px;border:1px solid var(--line);box-shadow:0 18px 44px rgba(15,74,52,.22);display:block}
+    figure.shot figcaption{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}
+    section{padding:34px 0 6px}
+    h2{font-size:clamp(24px,4.5vw,32px);letter-spacing:-.015em;margin:0 0 8px}
+    .lead{color:var(--muted);margin:0 0 20px;max-width:42em}
+    .grid{display:grid;gap:14px}
+    @media (min-width:700px){ .grid{grid-template-columns:1fr 1fr} }
+    @media (min-width:980px){ .grid{grid-template-columns:1fr 1fr 1fr} }
+    .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+    .card h3{margin:0 0 6px;font-size:17px}
+    .card p{margin:0;color:var(--muted);font-size:15px}
+    .card .tag{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--forest);margin-bottom:8px}
+    @media (prefers-color-scheme:dark){ .card .tag{color:#7fd6a8} }
+    .trust{background:var(--forest-dark);color:#eaf6ee;border-radius:22px;padding:26px 22px}
+    .trust h2{color:#fff}
+    .trust .lead{color:#c4e3cf}
+    .trust ul{margin:0;padding-left:20px;display:grid;gap:10px}
+    @media (min-width:760px){ .trust ul{grid-template-columns:1fr 1fr;column-gap:32px} }
+    .trust li{font-size:15.5px}
+    .trust a{color:var(--lime)}
+    .warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink);border-radius:16px;padding:16px 18px;margin-top:16px;font-size:15px}
+    .trust .warn a{color:inherit;text-decoration:underline;font-weight:700}
+    .themes{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+    .theme{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px 7px 8px;font-weight:700;font-size:14px}
+    .sw{width:24px;height:24px;border-radius:50%;border:1px solid var(--line);flex:none}
+    ol.steps{display:grid;gap:14px;list-style:none;margin:0;padding:0;counter-reset:langkah}
+    @media (min-width:760px){ ol.steps{grid-template-columns:1fr 1fr 1fr} }
+    ol.steps li{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;counter-increment:langkah}
+    ol.steps li::before{content:counter(langkah);display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:var(--forest);color:#fff;font-weight:800;margin-bottom:10px}
+    ol.steps h3{margin:0 0 6px;font-size:16.5px}
+    ol.steps p{margin:0;color:var(--muted);font-size:15px}
+    details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 18px;margin-bottom:10px}
+    summary{font-weight:700;padding:14px 0;cursor:pointer;min-height:44px}
+    details p{color:var(--muted);margin:0 0 16px;font-size:15px}
+    .en{background:var(--soft);border:1px solid var(--line);border-radius:18px;padding:20px 22px}
+    .en p{color:var(--muted);margin:6px 0 0;font-size:15px}
+    .final{text-align:center;padding:44px 0 10px}
+    .final .cta-row{justify-content:center}
+    footer{border-top:1px solid var(--line);margin-top:40px;padding:24px 0 44px;color:var(--muted);font-size:14.5px}
+    footer nav{display:flex;flex-wrap:wrap;gap:8px 22px;margin-bottom:12px}
+    footer a{font-weight:600}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="./landing.html"><img src="icons/icon-192.png" alt="" width="38" height="38">MyKeuGuech</a>
+      <a class="btn btn-ghost" href="./index.html">Masuk / Daftar</a>
+      <a class="btn btn-primary" href="./index.html">Coba Demo</a>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <div>
+        <span class="pill">Gratis &middot; demo tanpa daftar &middot; tanpa tracking pihak ketiga</span>
+        <h1>Gajian tanggal 25? Budgetmu ikut <span class="hl">tanggal 25</span>, bukan tanggal 1.</h1>
+        <p class="sub">MyKeuGuech adalah aplikasi catat keuangan pribadi yang menghitung siklusmu dari hari gajian ke hari gajian berikutnya. Pengeluaran yang itu-itu lagi &mdash; kopi, bensin, parkir, tol &mdash; cukup dicatat sekali ketuk dari template.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="./index.html">Coba Demo Langsung</a>
+          <a class="btn btn-ghost" href="./index.html">Masuk / Daftar</a>
+        </div>
+        <p class="cta-note">Tombol demo ada di layar masuk, tanpa perlu daftar. Data demo bersifat sementara dan tidak tersimpan ke server. Pengguna Android juga bisa <a href="https://github.com/LiandiMiko/mykeuangan/releases/latest">mengunduh APK dari GitHub Releases</a>.</p>
+      </div>
+      <figure class="shot">
+        <img src="landing-demo.jpg" alt="Dashboard MyKeuGuech dalam Mode Demo di HP: kekayaan bersih, pemasukan dan pengeluaran siklus ini, serta hitungan hari menuju gajian berikutnya" width="780" height="1688">
+        <figcaption>Tampilan Mode Demo dengan data contoh &mdash; bukan data pengguna asli.</figcaption>
+      </figure>
+    </div>
+
+    <section aria-labelledby="fitur">
+      <h2 id="fitur">Yang bisa kamu lakukan</h2>
+      <p class="lead">Semua fitur di bawah ini sudah ada di aplikasi, bukan janji rilis berikutnya.</p>
+      <div class="grid">
+        <article class="card">
+          <span class="tag">Siklus gajian</span>
+          <h3>Budget per siklus, bukan per bulan kalender</h3>
+          <p>Atur tanggal gajianmu sekali. Periode budget, sisa aman per hari, dan hitungan &ldquo;berapa hari lagi ke gajian berikutnya&rdquo; mengikuti tanggal itu.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Catat cepat</span>
+          <h3>Template transaksi 1-ketuk</h3>
+          <p>Simpan pengeluaran berulang sebagai template, lalu catat sekali ketuk. Salah ketuk? Ada tombol Urungkan. Aplikasi juga menyarankan template dari kebiasaan mencatatmu sendiri.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Reimburse</span>
+          <h3>Talangan kantor masuk Piutang</h3>
+          <p>Pengeluaran yang akan diganti kantor atau teman ditandai reimburse dan langsung tercatat sebagai piutang, jadi tidak hilang dari ingatan.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Langganan</span>
+          <h3>Bocor halus terlihat totalnya</h3>
+          <p>Netflix, Spotify, iCloud, gym, dan langganan lain dikelompokkan dalam satu panel: total per bulan dan per tahun, tanggal tagih berikut, dan tanda bila harganya naik.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Zakat</span>
+          <h3>Zakat penghasilan &amp; maal, rumus terbuka</h3>
+          <p>Kalkulator 2,5% dengan nisab setara 85 gram emas dan harga emas yang kamu isi sendiri. Rumusnya ditampilkan apa adanya, dan hasilnya hanya tercatat bila kamu menekan tombol catat. Ini alat hitung, bukan fatwa.</p>
+        </article>
+        <article class="card">
+          <span class="tag">Telegram</span>
+          <h3>Bot Telegram milikmu sendiri</h3>
+          <p>Catat transaksi lewat bot Telegram yang kamu buat sendiri, bukan bot bersama. Pengingat ringkasan Senin, tagihan H-3/H-1, dan haul zakat bersifat opt-in per jenis dan bisa dimatikan kapan saja.</p>
+        </article>
+      </div>
+    </section>
+
+    <section aria-labelledby="kendali">
+      <div class="trust">
+        <h2 id="kendali">Kendali tetap di tanganmu</h2>
+        <p class="lead">Bagian ini kami tulis apa adanya, termasuk batasnya, supaya kamu bisa menilai sebelum daftar.</p>
+        <ul>
+          <li><strong>Ekspor bebas.</strong> Data pribadimu bisa diekspor ke CSV, Excel, PDF, atau backup JSON kapan saja lewat menu Laporan &amp; Ekspor.</li>
+          <li><strong>Hapus akun mandiri.</strong> Akun dan data keuangan pribadimu bisa dihapus permanen dari dalam aplikasi atau <a href="./delete-account.html">halaman Hapus Akun</a>, tanpa perlu menghubungi siapa pun.</li>
+          <li><strong>Tanpa tracking pihak ketiga.</strong> Halaman ini dan aplikasi tidak memasang analitik atau pelacak iklan pihak ketiga.</li>
+          <li><strong>Hitungan aktivasi anonim, menyala secara bawaan.</strong> Aplikasi menghitung langkah awal pengguna baru secara agregat dan anonim (tanggal + nama langkah + hitungan, tanpa identitas dan tanpa isi keuangan) supaya kami tahu di langkah mana pengguna berhenti. Hitungan ini bisa dimatikan kapan saja di Pengaturan &rarr; Privasi &rarr; Hitungan Aktivasi Anonim. Rinciannya di <a href="./privacy.html">Kebijakan Privasi</a> bagian 7.</li>
+          <li><strong>AI memakai kuncimu sendiri.</strong> Fitur AI bersifat opsional dan memakai API key Gemini milikmu (BYOK) yang disimpan lokal di perangkatmu. Pencatatan manual jalan tanpa AI sama sekali.</li>
+          <li><strong>Bot memakai botmu sendiri.</strong> Integrasi Telegram berjalan lewat bot yang kamu buat dan kamu kendalikan.</li>
+          <li><strong>Bukan enkripsi end-to-end.</strong> Data tersinkron dilindungi Row Level Security dan HTTPS, tetapi server dapat membaca data untuk sinkronisasi dan fitur yang kamu jalankan. Kami tidak mengklaim sebaliknya.</li>
+        </ul>
+        <div class="warn">
+          <strong>Penting, baca sebelum daftar:</strong> akun yang tidak ada aktivitas selama <strong>7 hari kalender</strong> dihapus otomatis beserta seluruh datanya. Pada hari ke-6 kami mengirim peringatan di dalam aplikasi dan lewat bot Telegram bila terpasang; aktivitas apa pun sebelum tanggal penghapusan membatalkannya. Kalau berencana lama tidak membuka aplikasi, ekspor datamu dulu. Rinciannya ada di <a href="./privacy.html">Kebijakan Privasi</a>.
+        </div>
+      </div>
+    </section>
+
+    <section aria-labelledby="tema">
+      <h2 id="tema">Lima tema, satu aplikasi</h2>
+      <p class="lead">Ganti tampilan sesuai selera, termasuk tema Pixel bergaya game retro dengan musik latarnya sendiri. Isi dan datanya tetap sama.</p>
+      <div class="themes">
+        <span class="theme"><span class="sw" style="background:#176b4d"></span>Forest</span>
+        <span class="theme"><span class="sw" style="background:#db2777"></span>Pink</span>
+        <span class="theme"><span class="sw" style="background:#2563eb"></span>Blue</span>
+        <span class="theme"><span class="sw" style="background:#9bbc0f"></span>Pixel</span>
+        <span class="theme"><span class="sw" style="background:#e4f222"></span>Ramp</span>
+      </div>
+    </section>
+
+    <section aria-labelledby="mulai">
+      <h2 id="mulai">Mulai dalam tiga langkah</h2>
+      <ol class="steps">
+        <li>
+          <h3>Coba demonya dulu</h3>
+          <p>Buka aplikasi dan tekan tombol Coba Demo di layar masuk. Jelajahi dashboard, budget, dan catat transaksi dengan data contoh, tanpa daftar.</p>
+        </li>
+        <li>
+          <h3>Daftar bila cocok</h3>
+          <p>Daftar dengan email atau akun Google. Tidak ada paket berbayar yang mengunci fitur inti pencatatan.</p>
+        </li>
+        <li>
+          <h3>Atur gajian &amp; dompet</h3>
+          <p>Isi tanggal gajian dan saldo awal dompetmu, lalu catat transaksi pertama. Template dan pengingat bisa menyusul kapan saja.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section aria-labelledby="faq">
+      <h2 id="faq">Pertanyaan yang sering muncul</h2>
+      <details>
+        <summary>Apakah MyKeuGuech gratis?</summary>
+        <p>Ya. Aplikasi web dan APK Android-nya gratis. Fitur AI opsional memakai API key Gemini milikmu sendiri, jadi biaya pemakaian AI (bila ada) mengikuti akun Google-mu, bukan dibayar ke kami.</p>
+      </details>
+      <details>
+        <summary>Harus daftar untuk mencoba?</summary>
+        <p>Tidak. Mode Demo di layar masuk bisa dipakai tanpa akun dan datanya tidak tersimpan ke server. Daftar hanya diperlukan bila ingin data tersinkron antarperangkat.</p>
+      </details>
+      <details>
+        <summary>Apakah ini aplikasi bank atau dompet digital?</summary>
+        <p>Bukan. MyKeuGuech adalah aplikasi pencatatan dan budgeting mandiri. Ia tidak memindahkan uang sungguhan, tidak memberi pinjaman, dan tidak memberikan nasihat investasi. Angka yang tampil adalah hasil catatanmu sendiri.</p>
+      </details>
+      <details>
+        <summary>Bagaimana kalau saya berhenti memakai?</summary>
+        <p>Ekspor datamu ke CSV, Excel, PDF, atau backup JSON, lalu hapus akun secara permanen dari Pengaturan Akun atau halaman Hapus Akun. Ingat juga kebijakan akun tidak aktif 7 hari di atas.</p>
+      </details>
+      <details>
+        <summary>Di mana mengunduh aplikasi Android?</summary>
+        <p>APK tersedia di <a href="https://github.com/LiandiMiko/mykeuangan/releases/latest">GitHub Releases</a>. Versi web juga bisa dipasang sebagai PWA dari browser HP.</p>
+      </details>
+    </section>
+
+    <section aria-labelledby="english">
+      <div class="en">
+        <h2 id="english" style="font-size:20px">In English, briefly</h2>
+        <p>MyKeuGuech is a free personal finance tracker whose budgeting cycle follows your payday instead of the calendar month. It offers one-tap transaction templates, reimbursement-to-receivable tracking, a subscription tracker, an open-formula zakat calculator, and reminders through your own Telegram bot. Try the demo without signing up, export your data freely (CSV, Excel, PDF, JSON), or delete your account yourself. There is no third-party tracking; the app does count anonymous aggregate activation steps by default (date + step name + count, no identity and no financial content), and you can turn that counting off anytime in Settings. Optional AI uses your own Gemini API key, and sync is protected by Row Level Security over HTTPS &mdash; it is not end-to-end encryption. Please note: accounts with no activity for 7 calendar days are deleted automatically after a warning on day 6. See the <a href="./privacy.html">Privacy Policy</a> for details.</p>
+      </div>
+    </section>
+
+    <div class="final">
+      <h2>Lihat sendiri dulu, baru putuskan</h2>
+      <p class="lead" style="margin-left:auto;margin-right:auto">Demo-nya tidak butuh daftar dan tidak menyimpan apa pun ke server.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./index.html">Coba Demo Langsung</a>
+        <a class="btn btn-ghost" href="./index.html">Masuk / Daftar</a>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <nav aria-label="Tautan bawah">
+        <a href="./index.html">Buka Aplikasi</a>
+        <a href="./privacy.html">Kebijakan Privasi</a>
+        <a href="./terms.html">Syarat &amp; Ketentuan</a>
+        <a href="./delete-account.html">Hapus Akun</a>
+        <a href="https://github.com/LiandiMiko/mykeuangan/releases/latest">APK Android (GitHub Releases)</a>
+      </nav>
+      <p>MyKeuGuech &mdash; aplikasi pencatatan keuangan pribadi. Bukan lembaga perbankan, layanan pinjaman, dompet uang elektronik, maupun penasihat investasi.</p>
+    </div>
+  </footer>
+</body>
+</html>

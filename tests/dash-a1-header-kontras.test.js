@@ -79,9 +79,9 @@ test('A1/1 mobile header fits one row with the logo at the end', () => {
    ============================================================ */
 test('A1/2 header Dompet: Tambah Dompet baris kedua di HP, Tarik singkat', () => {
   // Baris 1 (≥sm): Tambah Dompet tetap ada tapi sembunyi di HP.
-  assert.match(dashHtml, /data-action="addWallet" class="hidden sm:flex min-h-10[^"]*bg-brand /);
+  assert.match(dashHtml, /data-action="addWallet" class="hidden sm:flex min-h-11[^"]*bg-brand /);
   // Baris 2 (hanya HP): Tambah Dompet selebar kartu.
-  assert.match(dashHtml, /data-action="addWallet" class="sm:hidden mt-2\.5 w-full min-h-10[^"]*bg-brand /);
+  assert.match(dashHtml, /data-action="addWallet" class="sm:hidden mt-2\.5 w-full min-h-11[^"]*bg-brand /);
   // Tarik Tunai: label singkat "Tarik" di HP, lengkap ≥sm.
   assert.match(dashHtml, /<span class="sm:hidden" data-i18n="dash\.withdraw_short">Tarik<\/span><span class="hidden sm:inline" data-i18n="dash\.withdraw">Tarik Tunai<\/span>/);
   // Judul Dompet tetap ada dan tidak terjepit (baris 1 kini muat).
@@ -194,17 +194,19 @@ test('A1/4 label pendek tanpa truncate di titik rawan 360px', () => {
 test('A1/5 sel kalender: format padat 12px + net harian tampil di HP', () => {
   assert.match(uiCal, /function formatShortIDRCell\(n\)/);
   assert.match(uiCal, /return formatShortIDR\(n\)\.replace\(\/\\s\+\/g, ''\)/);
-  // formatShortIDR sendiri tidak diubah (dipakai grafik + tempat lain).
+  // formatShortIDR: skala rb/jt/M dipertahankan (langkah 9 menambah
+  // T/KT untuk nominal ekstrem, tanpa mengubah keluaran lama).
   assert.match(uiCal, /function formatShortIDR\(n\)/);
-  assert.match(uiCal, /\+ 'rb'/);
+  assert.match(uiCal, /\[1000, 'rb'\]/);
   // Opsi 11px dari audit DITOLAK: tes U34 (wave6a) mengunci angka sel
   // minimal 12px — keputusan aksesibilitas Wave 6 yang disengaja.
-  // Pemadatan dilakukan tanpa turun ukuran: tanpa tanda +/− (warna
-  // membedakan masuk/keluar) + padding horizontal sel HP 4px -> 2px.
+  // Pemadatan tanpa turun ukuran: padding horizontal sel HP 2px +
+  // tracking-tight. Langkah 9 (aksesibilitas) MENGEMBALIKAN tanda
+  // +/− — warna saja tidak cukup untuk membedakan masuk/keluar.
   assert.doesNotMatch(uiCal, /text-\[11px\]/, 'angka sel harus tetap ≥12px (kunci U34)');
   assert.match(uiCal, /px-0\.5 py-1 sm:p-2/);
-  assert.doesNotMatch(uiCal, /'>\+' \+ formatShortIDRCell/, 'baris masuk tanpa tanda + (warna emerald membedakan)');
-  assert.doesNotMatch(uiCal, /'>−' \+ formatShortIDRCell/, 'baris keluar tanpa tanda − (warna rose membedakan)');
+  assert.match(uiCal, /tracking-tight">\+' \+ formatShortIDRCell/, 'baris masuk bertanda +');
+  assert.match(uiCal, /tracking-tight">−' \+ formatShortIDRCell/, 'baris keluar bertanda −');
   assert.doesNotMatch(uiCal, /'<p class="hidden sm:block text-xs font-black/, 'baris net masih hidden di HP');
   // Ketiga baris angka sel memakai format padat.
   const amountLines = uiCal.split('\n').filter((l) => l.includes('formatShortIDRCell(') && !l.includes('function formatShortIDRCell'));
@@ -212,7 +214,7 @@ test('A1/5 sel kalender: format padat 12px + net harian tampil di HP', () => {
   // Baris masuk/keluar tetap text-xs (12px, kunci U34); net juga text-xs.
   const cellAmountPs = uiCal.split('\n').filter((l) => l.includes("'<p class=\"text-xs font-bold text-emerald-700") || l.includes("'<p class=\"text-xs font-bold text-rose-600"));
   assert.equal(cellAmountPs.length, 2, 'dua baris masuk/keluar harus text-xs');
-  assert.match(uiCal, /'<p class="text-xs font-black mt-0\.5 tabular-nums /);
+  assert.match(uiCal, /'<p class="text-xs font-black mt-0\.5 tabular-nums tracking-tight /);
 });
 
 /* ============================================================

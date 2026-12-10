@@ -83,7 +83,6 @@
     closeCommandPalette: 'ui-pro-palette.js',
     filterCommandPalette: 'ui-pro-palette.js',
     applyTagFilter: 'ui-pro-palette.js',
-    openAutoCatRulesModal: 'ui-pro-palette.js',
     // ui-pro-reports.js
     syncReportRowCheck: 'ui-pro-reports.js',
     toggleSelectAllReport: 'ui-pro-reports.js',

@@ -294,6 +294,49 @@
     }
   }
 
+  // Langkah 8: funnel aktivasi agregat anonim. Label langkah
+  // tetap (allowlist server); nilai server lewat escapeHtmlJS.
+  const ACTIVATION_STEP_LABELS = {
+    app_open: 'adm.activation_app_open',
+    demo_start: 'adm.activation_demo_start',
+    signup_done: 'adm.activation_signup_done',
+    first_wallet: 'adm.activation_first_wallet',
+    first_transaction: 'adm.activation_first_transaction',
+    activated: 'adm.activation_activated',
+    first_template_use: 'adm.activation_first_template_use',
+    telegram_connected: 'adm.activation_telegram_connected'
+  };
+  function buildActivationFunnelHtml(rows) {
+    const safe = (Array.isArray(rows) ? rows : [])
+      .filter((r) => r && ACTIVATION_STEP_LABELS[r.step]);
+    if (!safe.length) {
+      return '<p class="text-xs text-slate-500 dark:text-slate-400 py-3">' + escapeHtmlJS(admT('adm.activation_empty')) + '</p>';
+    }
+    const max = Math.max(1, ...safe.map((r) => Number(r.total) || 0));
+    return '<ul class="divide-y divide-slate-100 dark:divide-slate-800">' + safe.map((r) => {
+      const total = Number(r.total) || 0;
+      const pct = Math.round((total / max) * 100);
+      return '<li class="py-2.5">'
+        + '<div class="flex items-center justify-between gap-3 text-xs">'
+        + '<span class="font-bold text-slate-700 dark:text-slate-200">' + escapeHtmlJS(admT(ACTIVATION_STEP_LABELS[r.step])) + '</span>'
+        + '<span class="font-black text-slate-800 dark:text-white tabular-nums">' + escapeHtmlJS(String(total)) + '</span></div>'
+        + '<div class="mt-1.5 h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" aria-hidden="true">'
+        + '<div class="h-full rounded-full bg-brand" style="width:' + pct + '%"></div></div></li>';
+    }).join('') + '</ul>';
+  }
+  async function loadActivationFunnel() {
+    const list = document.getElementById('adm-activation-list');
+    try {
+      const rows = await callServer('api_getActivationFunnel');
+      if (list) renderHtml(list, buildActivationFunnelHtml(rows));
+      return true;
+    } catch (err) {
+      console.error('loadActivationFunnel error:', err);
+      if (list) renderHtml(list, '<p class="text-xs text-rose-600 dark:text-rose-400 py-3">' + escapeHtmlJS(admT('adm.activation_load_failed')) + '</p>');
+      return false;
+    }
+  }
+
   // Fungsi murni (tanpa DOM) supaya filter + pencarian bisa diuji:
   // filter 'active_activity'/'dormant' digabung dengan pencarian teks.
   function filterAdminUsers(users, search, filter) {
@@ -335,12 +378,14 @@
       // Cron-health ikut di-refresh (fail-soft: gagalnya tidak
       // menggagalkan panel pengguna).
       await loadCronHealth();
+      await loadActivationFunnel();
       return true;
     } catch (err) {
       console.error('loadAdminData error:', err);
       const errMsg = escapeHtmlJS(toUserErrorMessage(err));
       renderAdminNotifications([], true);
       await loadCronHealth();
+      await loadActivationFunnel();
       if (tbody) {
         renderHtml(tbody, `
           <tr>
@@ -1102,4 +1147,5 @@
     buildCronHealthHtml,
     loadCronHealth
   };
+  root.__mkFeat.activationFunnel = { buildActivationFunnelHtml, loadActivationFunnel };
 })(typeof window !== 'undefined' ? window : globalThis);

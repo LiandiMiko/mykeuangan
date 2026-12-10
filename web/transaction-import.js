@@ -227,22 +227,27 @@
     ].join('\u001f');
   }
 
+  // Langkah 3 Catat Cepat: kembalikan PENJELASAN asal kategori
+  // (aturan pengguna / bawaan + kata kunci yang cocok), bukan hanya
+  // kategorinya — pratinjau impor menandai tiap baris dan pengguna
+  // bisa mengoreksi kategori per baris sebelum Simpan.
   function resolveImportAutoCategory(description, tipe, options) {
-    if (!options || typeof options !== 'object') return '';
-    if (!options.autoCategorize && !options.autoCategoryRules && !options.categories) return '';
+    if (!options || typeof options !== 'object') return null;
+    if (!options.autoCategorize && !options.autoCategoryRules && !options.categories) return null;
     const opts = options;
     let fp = root && root.FinancePro ? root.FinancePro : null;
     if (!fp && typeof require === 'function') {
       try {
         fp = require('./finance-pro.js');
       } catch (_) {
-        return '';
+        return null;
       }
     }
-    if (fp && typeof fp.applyAutoCategoryRules === 'function') {
-      return fp.applyAutoCategoryRules(description, tipe, opts.autoCategoryRules, opts.categories);
+    if (fp && typeof fp.explainAutoCategory === 'function') {
+      const explained = fp.explainAutoCategory(description, tipe, opts.autoCategoryRules, opts.categories);
+      return explained && explained.kategori ? explained : null;
     }
-    return '';
+    return null;
   }
 
   function resolveCsvColumns(headers) {
@@ -307,8 +312,8 @@
     const desc = readIdx(cols.descCol);
     const rawCatCell = readIdx(cols.catCol);
     const rawCat = canonicalizeImportCategory(rawCatCell, tipe, options);
-    const autoCat = !rawCat && cols.isBankMutation ? resolveImportAutoCategory(desc, tipe, options) : '';
-    const category = rawCat || autoCat || (cols.isBankMutation ? 'Lainnya' : '');
+    const autoCat = !rawCat && cols.isBankMutation ? resolveImportAutoCategory(desc, tipe, options) : null;
+    const category = rawCat || (autoCat && autoCat.kategori) || (cols.isBankMutation ? 'Lainnya' : '');
     const transaction = { tanggal: date, tipe, kategori: category, nominal: amount, keterangan: desc };
 
     if (!date) errors.push('Tanggal tidak valid (gunakan YYYY-MM-DD atau DD/MM/YYYY).');
@@ -347,6 +352,12 @@
         else if (!isIdrImportWallet(wallet)) errors.push('Dompet ' + walletName + ' bukan Rupiah (IDR); impor CSV hanya untuk dompet Rupiah (baris ' + line + ').');
         else transaction.walletId = String(wallet.id || '');
       }
+    } else if (autoCat && autoCat.walletId
+      && (ctx.walletList || []).some((w) => String(w.id) === String(autoCat.walletId) && isIdrImportWallet(w))) {
+      // Langkah 3: dompet tujuan dari aturan pengguna menang atas
+      // dompet tujuan impor umum (kolom dompet eksplisit di file
+      // tetap menang — cabang di atas). Ditandai di ruleInfo.
+      transaction.walletId = String(autoCat.walletId);
     } else {
       // Berkas mutasi bank tidak punya kolom dompet: memakai dompet
       // tujuan impor (pilihan pengguna di UI, atau default =
@@ -364,7 +375,16 @@
       duplicate = knownTransactions.has(key) || fileTransactions.has(key);
       fileTransactions.add(key);
     }
-    return { line, transaction, errors, duplicate };
+    const ruleInfo = autoCat ? {
+      source: autoCat.source,
+      matchedKeyword: autoCat.matchedKeyword,
+      kategori: autoCat.kategori,
+      ruleId: autoCat.ruleId || '',
+      walletFromRule: Boolean(autoCat.walletId)
+        && String(transaction.walletId || '') === String(autoCat.walletId)
+        && cols.walletCol === undefined
+    } : null;
+    return { line, transaction, errors, duplicate, ruleInfo };
   }
 
   function findHeaderRowIndex(rows) {
@@ -398,6 +418,7 @@
     const ctx = {
       cols,
       headerIndex,
+      walletList,
       walletByName,
       defaultWalletId: target.targetWalletId,
       knownTransactions: new Set((existingTransactions || []).map(fingerprint)),

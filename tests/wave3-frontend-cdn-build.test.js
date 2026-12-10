@@ -76,10 +76,14 @@ function combinedOutput(result) {
 }
 
 // Tag resource eksternal (<script src="http…"> / <link href="http…">).
+// Langkah 7 Catat Cepat: <link rel="canonical"/"alternate"> adalah
+// metadata SEO yang TIDAK dimuat browser sebagai resource, jadi
+// dikecualikan dari kewajiban SRI (bukan pemuatan CDN).
 function externalResourceTags(html) {
   return [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"([^"]*)"[^>]*>/gi)]
     .map((m) => ({ tag: m[0], url: m[1] }))
-    .filter((entry) => /^https?:\/\//i.test(entry.url));
+    .filter((entry) => /^https?:\/\//i.test(entry.url))
+    .filter((entry) => !/rel="(?:canonical|alternate)"/i.test(entry.tag));
 }
 
 function buildTempRepo(t) {

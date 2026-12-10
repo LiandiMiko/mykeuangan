@@ -1,8 +1,9 @@
 import {
   Any, CRON_SECRET, CG_KEY, sb, esc, rp, today, safeEqual, fetchAll,
-  isActiveUser, isFlow, normalizeCatKey, syncPeriod, streak, streakEmoji, send, mainKb,
+  isActiveUser, syncPeriod, send,
   clearBotTokenCache, isIdrTxBot,
 } from './core.ts';
+import { runReminders, sendReminderTest } from './reminders-bot.ts';
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing
@@ -273,67 +274,30 @@ async function runRecurring() {
   return { created, skipped, notified: byUser.size };
 }
 
+// Langkah 6 Catat Cepat (F2): pengingat lama 'daily' (streak
+// 21:00) dan 'weekly' (laporan Minggu 20:00) dulu dikirim ke
+// SEMUA chat terhubung tanpa opt-in. Itu bertabrakan dengan
+// pagar pengingat opt-in (bawaan mati, anti-spam, mudah
+// dimatikan): mematikan semua pengingat harus benar-benar
+// menghentikan pesan terjadwal. Keduanya kini alias tergerbangi
+// ke runReminders yang sama (opt-in per jenis + jam pilihan +
+// penanda anti-dobel), jadi jadwal pg_cron lama yang belum
+// diganti pun tidak lagi mengirim ke pengguna yang tidak
+// menyalakan pengingat. Jadwal baru: job 'reminders' tiap jam
+// (supabase/schedule.sql); daily/weekly boleh di-unschedule.
 async function dailyReminder() {
-  const end = today();
-  const cutoff = new Date(end + 'T00:00:00Z');
-  cutoff.setUTCDate(cutoff.getUTCDate() - 366);
-  const cutoff366 = cutoff.toISOString().slice(0, 10);
-  const activeIds = await getActiveUserIds();
-  let sent = 0;
-  for (const ch of await chatsOf()) {
-    if (!activeIds.has(ch.user_id)) continue;
-    const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal,currency', ch.user_id, ['tanggal', 'id'], ['tanggal', cutoff366]);
-    const todayTx = trx.filter((x) => String(x.tanggal).slice(0, 10) === end);
-    const st = streak(trx);
-    const total = todayTx.filter((x) => isIdrTxBot(x) && x.tipe === 'Pengeluaran' && isFlow(x.kategori)).reduce((a, x) => a + Number(x.nominal), 0);
-    const msg = todayTx.length === 0
-      ? `⏰ <b>Pengingat Malam</b>\n\nBelum ada catatan hari ini.\n🔥 Streak: <b>${st} hari</b> ${streakEmoji(st)}`
-      : `✅ <b>Rekap Hari Ini</b>\n\n📝 Transaksi: <b>${todayTx.length}</b> · 💵 Pengeluaran (IDR): <b>${rp(total)}</b>\n🔥 Streak: <b>${st} hari</b> ${streakEmoji(st)}`;
-    await send(ch.chat_id, msg, mainKb());
-    sent++;
-  }
-  return { sent };
+  const r = await runReminders(new Date(), ['nudge']);
+  return { sent: r.sent, skipped: r.skipped, errors: r.errors };
 }
 
 async function weeklyReport() {
-  const end = today();
-  const d = new Date(end + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() - 7);
-  const start = d.toISOString().slice(0, 10);
-  const activeIds = await getActiveUserIds();
-  let sent = 0;
-  for (const ch of await chatsOf()) {
-    if (!activeIds.has(ch.user_id)) continue;
-    const trx = await fetchAll('transactions', 'tanggal,tipe,kategori,nominal,currency', ch.user_id, ['tanggal', 'id'], ['tanggal', start]);
-    const weekTx = trx.filter((x) => { const t = String(x.tanggal).slice(0, 10); return t >= start && t <= end; });
-    if (weekTx.length === 0) continue;
-    let tIn = 0, tOut = 0;
-    const byCat = new Map<string, { label: string; total: number }>();
-    for (const x of weekTx) {
-      if (!isIdrTxBot(x) || !isFlow(x.kategori)) continue;
-      const n = Number(x.nominal);
-      if (x.tipe === 'Pemasukan') tIn += n;
-      else {
-        tOut += n;
-        const clean = String(x.kategori || '').trim() || 'Lainnya';
-        const key = normalizeCatKey(clean);
-        const prev = byCat.get(key);
-        if (prev) {
-          prev.total += n;
-          if (prev.label === prev.label.toLowerCase() && clean !== clean.toLowerCase()) prev.label = clean;
-        } else {
-          byCat.set(key, { label: clean, total: n });
-        }
-      }
-    }
-    const top = Array.from(byCat.values()).sort((a, b) => b.total - a.total).slice(0, 5);
-    const sel = tIn - tOut;
-    const msg = `📊 <b>Laporan Minggu Ini (IDR)</b> (${start.slice(5)}..${end.slice(5)})\n📥 ${rp(tIn)} · 📤 ${rp(tOut)} · 💵 ${sel >= 0 ? '+' : ''}${rp(sel)}\n` +
-      (top.length ? '\n🔝 ' + top.map((it) => `${esc(it.label)} (${rp(it.total)})`).join(', ') : '');
-    await send(ch.chat_id, msg, mainKb());
-    sent++;
-  }
-  return { sent };
+  const r = await runReminders(new Date(), ['weekly']);
+  return { sent: r.sent, skipped: r.skipped, errors: r.errors };
+}
+
+async function remindersJob() {
+  const r = await runReminders(new Date());
+  return { sent: r.sent, skipped: r.skipped, candidates: r.candidates, errors: r.errors };
 }
 
 async function snapshotAll() {
@@ -405,7 +369,9 @@ function countsFromJobResult(job: string, result: Record<string, unknown>): JobR
       notified: Number(result.notified) || 0,
     };
   }
-  if (job === 'daily' || job === 'weekly') return { notified: Number(result.sent) || 0 };
+  if (job === 'daily' || job === 'weekly' || job === 'reminders') {
+    return { notified: Number(result.sent) || 0, skipped: Number(result.skipped) || 0 };
+  }
   return {};
 }
 
@@ -454,7 +420,7 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const { data } = token ? await sb.auth.getUser(token) : { data: null };
     uid = data?.user?.id ?? null;
-    if (!uid || job !== 'refresh_prices' || !await isActiveUser(uid)) return json(req, { error: 'forbidden' }, 403);
+    if (!uid || !['refresh_prices', 'reminder_test'].includes(job) || !await isActiveUser(uid)) return json(req, { error: 'forbidden' }, 403);
   }
   const invokedBy = cron ? 'cron' : 'user';
   const runId = await logJobRunStart(job, invokedBy);
@@ -462,7 +428,22 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
   try {
     let result: Record<string, unknown>;
     let counts: JobRunCounts = {};
-    if (job === 'refresh_prices' && uid) {
+    if (job === 'reminder_test' && uid) {
+      // Uji kirim ke bot sendiri dari Pengaturan. success:true
+      // mengikuti kontrak invokeEdgeFunction di web.
+      const r = await sendReminderTest(uid);
+      if (!r.ok) {
+        const msg = r.error === 'no_chat'
+          ? 'Chat Telegram belum terhubung. Hubungkan bot dan pairing dulu, lalu coba lagi.'
+          : r.error === 'send_failed'
+            ? 'Telegram menolak pesan uji (bot mungkin diblokir atau chat tidak ditemukan). Periksa botmu, lalu coba lagi.'
+            : 'Uji kirim dibatasi 1x per 6 jam supaya tidak spam. Coba lagi nanti.';
+        await logJobRunFinish(runId, 'error', {}, r.error || 'reminder_test');
+        return json(req, { success: false, error: msg, code: r.error }, 400);
+      }
+      result = { success: true, sent: 1 };
+      counts = { notified: 1 };
+    } else if (job === 'refresh_prices' && uid) {
       const r = await refreshPrices(uid);
       result = { updated: r.updated, missing: r.missing };
     } else if (job === 'refresh_prices') {
@@ -473,7 +454,7 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
       for (const u of users) { try { await refreshPrices(u); done++; } catch (e) { console.error('refreshPrices', u, e); } }
       result = { users: done };
     } else {
-      const jobs: Record<string, () => Promise<unknown>> = { daily: dailyReminder, weekly: weeklyReport, recurring: runRecurring, snapshot: snapshotAll };
+      const jobs: Record<string, () => Promise<unknown>> = { daily: dailyReminder, weekly: weeklyReport, reminders: remindersJob, recurring: runRecurring, snapshot: snapshotAll };
       const fn = jobs[job];
       if (!fn) {
         await logJobRunFinish(runId, 'error', {}, `unknown job: ${job}`);

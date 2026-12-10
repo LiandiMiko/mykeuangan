@@ -312,7 +312,7 @@ test('A2/7 tanpa data: kartu menampilkan pesan kosong dan TIDAK memuat Chart.js'
   assert.equal(elements.dashTrendSentence.textContent, '');
 });
 
-test('A2/7 ada data + Chart belum termuat: tampil "Memuat grafik…", lalu grafik 2 garis tanpa sumbu', async () => {
+test('A2/7 ada data + Chart belum termuat: tampil "Memuat grafik…", lalu grafik 2 garis bersumbu terbaca (S7)', async () => {
   const { sandbox, elements, calls } = loadDashA2();
   sandbox.DB = makeDB({
     transactions: [
@@ -341,8 +341,11 @@ test('A2/7 ada data + Chart belum termuat: tampil "Memuat grafik…", lalu grafi
   assert.ok(FakeChart.last, 'Chart dibuat setelah lazy-load selesai');
   assert.equal(FakeChart.last.data.datasets.length, 2, 'dua garis: pemasukan + pengeluaran');
   assert.equal(FakeChart.last.data.labels.length, 6, 'enam siklus');
-  assert.equal(FakeChart.last.options.scales.x.display, false, 'tanpa sumbu X');
-  assert.equal(FakeChart.last.options.scales.y.display, false, 'tanpa sumbu Y');
+  // S7 langkah 1 Catat Cepat: sumbu terbaca + skala Y mengikuti data.
+  assert.equal(FakeChart.last.options.scales.x.display, true, 'label siklus sumbu X tampil');
+  assert.equal(FakeChart.last.options.scales.y.display, true, 'label nilai sumbu Y tampil');
+  assert.ok(FakeChart.last.options.scales.y.min >= 0 && FakeChart.last.options.scales.y.min < 1000000, 'skala Y mengikuti min data (fixture punya siklus 0)');
+  assert.ok(FakeChart.last.options.scales.y.max > 5000000, 'skala Y di atas data tertinggi');
   assert.equal(FakeChart.last.options.plugins.legend.display, false, 'tanpa legenda berat');
   assert.ok(elements.dashTrendLoading.classList.contains('hide'), 'indikator loading hilang setelah grafik jadi');
   assert.match(elements.dashTrendSentence.textContent, /Pengeluaran naik 12% vs siklus lalu/);

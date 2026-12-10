@@ -154,6 +154,30 @@
       goals: DB.goals || [],
       recurring: DB.recurring || [],
       debtDueDates: DB.debtDueDates || {},
+      // Langkah 2 Catat Cepat: template ikut backup; dompet dirujuk
+      // nama supaya restore lintas akun tetap benar.
+      quickTemplates: (DB.quickTemplates || []).map((tpl) => Object.assign({}, tpl, {
+        walletName: ((DB.wallets || []).find((w) => String(w.id) === String(tpl.walletId)) || {}).name || ''
+      })),
+      // Langkah 3 Catat Cepat: aturan kategori ikut backup; dompet
+      // dirujuk nama supaya restore lintas akun tetap benar.
+      categoryRules: (DB.categoryRules || []).map((rule) => Object.assign({}, rule, {
+        walletName: ((DB.wallets || []).find((w) => String(w.id) === String(rule.walletId)) || {}).name || ''
+      })),
+      // Langkah 4 Catat Cepat: penanda langganan ikut backup;
+      // dompet dirujuk nama supaya restore lintas akun tetap benar.
+      subscriptionTracker: {
+        confirmed: ((DB.subscriptionTracker && DB.subscriptionTracker.confirmed) || []).map((c) => Object.assign({}, c, {
+          walletName: ((DB.wallets || []).find((w) => String(w.id) === String(c.walletId)) || {}).name || ''
+        })),
+        dismissed: ((DB.subscriptionTracker && DB.subscriptionTracker.dismissed) || []).slice()
+      },
+      // Langkah 5 Catat Cepat: pengaturan zakat ikut backup
+      // (harga emas manual, bruto/neto, haul, input maal).
+      zakatSettings: DB.zakatSettings || null,
+      // Langkah 6 Catat Cepat: pengingat opt-in ikut backup;
+      // restore hanya mengisi akun yang belum menyalakan apa pun.
+      reminderSettings: DB.reminderSettings || null,
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -289,6 +313,115 @@
     const res = await callServer('api_restoreBackup', buildRestoreRpcPayload(plan));
     if (!res || !res.restored) throw new Error('Restore atomik belum dikonfirmasi. Muat ulang data sebelum mencoba kembali.');
     await refreshFromServer(await callServer('getInitialData'));
+    // Template bukan data keuangan inti dan RPC restore tidak
+    // mengenalnya: gabung sesudahnya lewat settings per pengguna,
+    // dompet dipetakan nama -> id akun ini (termasuk dompet yang
+    // baru dipulihkan). Gagal di sini tidak membatalkan restore
+    // utama, tapi dilaporkan apa adanya.
+    const newTpls = Array.isArray(plan.newQuickTemplates) ? plan.newQuickTemplates : [];
+    if (newTpls.length) {
+      try {
+        const walletIdByName = new Map((DB.wallets || [])
+          .map((w) => [String(w.name || '').trim().toLowerCase(), w.id]));
+        const merged = (DB.quickTemplates || []).concat(newTpls.map((tpl) => {
+          const clean = Object.assign({}, tpl, {
+            walletId: walletIdByName.get(String(tpl.walletName || '').trim().toLowerCase()) || ''
+          });
+          delete clean.walletName;
+          if (!clean.id) delete clean.id;
+          return clean;
+        })).slice(0, 24);
+        const saved = await callServer('api_saveQuickTemplates', merged);
+        if (saved && Array.isArray(saved.quickTemplates)) DB.quickTemplates = saved.quickTemplates;
+        else if (saved && saved._offlineQueued) DB.quickTemplates = merged;
+        if (typeof root.renderQuickTemplates === 'function') root.renderQuickTemplates();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi template transaksi gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
+    // Langkah 3: aturan kategori pola sama — gabung lewat settings
+    // per pengguna sesudah restore utama, dompet nama -> id akun
+    // ini. Gagal dilaporkan jujur, tidak membatalkan restore utama.
+    const newRules = Array.isArray(plan.newCategoryRules) ? plan.newCategoryRules : [];
+    if (newRules.length) {
+      try {
+        const walletIdByName = new Map((DB.wallets || [])
+          .map((w) => [String(w.name || '').trim().toLowerCase(), w.id]));
+        const merged = (DB.categoryRules || []).concat(newRules.map((rule) => {
+          const clean = Object.assign({}, rule, {
+            walletId: walletIdByName.get(String(rule.walletName || '').trim().toLowerCase()) || ''
+          });
+          delete clean.walletName;
+          if (!clean.id) delete clean.id;
+          return clean;
+        })).slice(0, 50);
+        const saved = await callServer('api_saveCategoryRules', merged);
+        if (saved && Array.isArray(saved.categoryRules)) DB.categoryRules = saved.categoryRules;
+        else if (saved && saved._offlineQueued) DB.categoryRules = merged;
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi aturan kategori gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
+    // Langkah 4: penanda langganan pola sama — gabung lewat
+    // settings per pengguna sesudah restore utama, dompet nama ->
+    // id akun ini. Gagal dilaporkan jujur.
+    const newSubs = Array.isArray(plan.newSubscriptionConfirmed) ? plan.newSubscriptionConfirmed : [];
+    const newDismissed = Array.isArray(plan.newSubscriptionDismissed) ? plan.newSubscriptionDismissed : [];
+    if (newSubs.length || newDismissed.length) {
+      try {
+        const walletIdByName = new Map((DB.wallets || [])
+          .map((w) => [String(w.name || '').trim().toLowerCase(), w.id]));
+        const current = DB.subscriptionTracker && typeof DB.subscriptionTracker === 'object'
+          ? DB.subscriptionTracker : { confirmed: [], dismissed: [] };
+        const merged = {
+          confirmed: (current.confirmed || []).concat(newSubs.map((c) => {
+            const clean = Object.assign({}, c, {
+              walletId: walletIdByName.get(String(c.walletName || '').trim().toLowerCase()) || ''
+            });
+            delete clean.walletName;
+            if (!clean.id) delete clean.id;
+            return clean;
+          })).slice(0, 100),
+          dismissed: Array.from(new Set((current.dismissed || []).concat(newDismissed))).slice(-200)
+        };
+        const saved = await callServer('api_saveSubscriptionTracker', merged);
+        if (saved && saved.subscriptionTracker) DB.subscriptionTracker = saved.subscriptionTracker;
+        else if (saved && saved._offlineQueued) DB.subscriptionTracker = merged;
+        if (typeof root.renderRecurring === 'function') root.renderRecurring();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi penanda langganan gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
+    // Langkah 5: pengaturan zakat pola sama — hanya mengisi akun
+    // yang belum punya (plan sudah menyaringnya), lewat settings
+    // per pengguna sesudah restore utama. Gagal dilaporkan jujur.
+    if (plan.newZakatSettings) {
+      try {
+        const saved = await callServer('api_saveZakatSettings', plan.newZakatSettings);
+        if (saved && saved.zakatSettings) DB.zakatSettings = saved.zakatSettings;
+        else if (saved && saved._offlineQueued) DB.zakatSettings = plan.newZakatSettings;
+        if (typeof root.renderZakatPanel === 'function') root.renderZakatPanel();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi pengaturan zakat gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
+    // Langkah 6: pengingat opt-in pola sama — hanya mengisi
+    // akun yang belum menyalakan pengingat (plan menyaringnya).
+    if (plan.newReminderSettings) {
+      try {
+        const saved = await callServer('api_saveReminderSettings', plan.newReminderSettings);
+        if (saved && saved.reminderSettings) DB.reminderSettings = saved.reminderSettings;
+        else if (saved && saved._offlineQueued) DB.reminderSettings = plan.newReminderSettings;
+        if (typeof root.renderReminderSettings === 'function') root.renderReminderSettings();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi pengaturan pengingat gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -303,12 +436,32 @@
       ['Target keuangan baru', plan.newGoals.length, plan.skippedGoals],
       ['Jadwal rutin baru', (plan.newRecurring || []).length, plan.skippedRecurring || 0],
       ['Aset baru', (plan.newAssets || []).length, plan.skippedAssets || 0],
-      ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0]
+      ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0],
+      ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0],
+      ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0],
+      ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0],
+      ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0],
+      ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
     ).join('');
-    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul></div>`;
+    // R-6 audit penantang: opt-in pengingat dari file backup
+    // dirinci per jenis SEBELUM pengguna mengonfirmasi restore.
+    let reminderNote = '';
+    if (plan.newReminderSettings) {
+      const rs = plan.newReminderSettings;
+      const kinds = [
+        rs.weeklySummary ? 'ringkasan mingguan' : '',
+        rs.billReminder ? 'tagihan H-3/H-1' : '',
+        rs.gentleNudge ? 'nudge belum catat' : '',
+        rs.haulTelegram ? 'haul zakat via Telegram' : ''
+      ].filter(Boolean);
+      if (kinds.length) {
+        reminderNote = `<p><strong>Pengingat Telegram yang akan menyala dari backup:</strong> ${kinds.join(', ')} (jam ${String(rs.hourWib).padStart(2, '0')}:00 WIB). Bisa dimatikan kapan saja di Pengaturan atau lewat /pengingat.</p>`;
+      }
+    }
+    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul>${reminderNote}</div>`;
   }
 
   async function handleRestoreJsonFile(event) {
@@ -356,7 +509,16 @@
     const totalNew = plan.newTransactions.length + plan.newBudgets.length + plan.newGoals.length
       + (plan.newCategories || []).length + (plan.newWallets || []).length
       + (plan.newRecurring || []).length + (plan.newAssets || []).length + dueCount
-      + (plan.newTransfers || []).length + (plan.newEntities || []).length;
+      + (plan.newTransfers || []).length + (plan.newEntities || []).length
+      + (plan.newQuickTemplates || []).length + (plan.newCategoryRules || []).length
+      + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0)
+      + (plan.newReminderSettings ? 1 : 0)
+      // Langkah 8: usulan langganan yang ditolak + kurs manual
+      // juga data baru yang benar-benar digabung saat restore —
+      // dulu tidak terhitung, jadi restore yang hanya membawa
+      // keduanya keliru dijawab "semua sudah tersimpan".
+      + (plan.newSubscriptionDismissed || []).length
+      + Object.keys(plan.newCurrencyRates || {}).length;
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];

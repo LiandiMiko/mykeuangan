@@ -374,10 +374,32 @@
         primaryBankWalletId: DB.primaryBankWalletId || ''
       };
       const result = TransactionImport.parseTransactionCsv(text, DB.transactions, DB.wallets, importOptions);
-      const preview = result.rows.slice(0, 5).map((item) => {
-        const rowText = `${item.transaction.tanggal} · ${item.transaction.kategori} · ${Number.isFinite(item.transaction.nominal) ? (typeof formatTxMoney === 'function' ? formatTxMoney(item.transaction) : formatRupiah(item.transaction.nominal)) : '-'}`;
-        const issue = item.errors.length ? item.errors.join(' ') : (item.duplicate ? t('lap.import_duplicates') : '');
-        return `<li class="py-1"><strong>${t('lap.csv_line')} ${item.line}:</strong> ${escapeHtmlJS(rowText)}${issue ? ` <span class="text-rose-600 dark:text-rose-400">${escapeHtmlJS(issue)}</span>` : ''}</li>`;
+      // Langkah 3 Catat Cepat: pratinjau impor menandai baris yang
+      // kena aturan (pengguna / bawaan + kata kuncinya) dan kategori
+      // tiap baris valid BISA diubah sebelum Simpan — tidak ada
+      // baris yang tercatat diam-diam dengan kategori tebakan.
+      const validRows = result.rows.filter((item) => !item.errors.length && !item.duplicate);
+      const catOptionsFor = (item) => {
+        const list = item.transaction.tipe === 'Pemasukan'
+          ? (DB.categories?.pemasukan || []) : (DB.categories?.pengeluaran || []);
+        const opts = list.includes(item.transaction.kategori)
+          ? list : [item.transaction.kategori, ...list];
+        return opts.map((c) => `<option value="${escapeHtmlJS(c)}" ${c === item.transaction.kategori ? 'selected' : ''}>${escapeHtmlJS(c)}</option>`).join('');
+      };
+      const preview = validRows.map((item, idx) => {
+        const rowText = `${item.transaction.tanggal} · ${Number.isFinite(item.transaction.nominal) ? (typeof formatTxMoney === 'function' ? formatTxMoney(item.transaction) : formatRupiah(item.transaction.nominal)) : '-'} · ${item.transaction.keterangan || ''}`;
+        const marker = item.ruleInfo && item.ruleInfo.source
+          ? `<span class="block text-brand dark:text-brand-ink font-semibold">${escapeHtmlJS(
+            typeof root.ruleMarkerText === 'function'
+              ? root.ruleMarkerText(item.ruleInfo)
+              : `${item.ruleInfo.matchedKeyword} → ${item.ruleInfo.kategori}`)}${item.ruleInfo.walletFromRule ? ` · ${escapeHtmlJS(walletName(item.transaction.walletId))}` : ''}</span>`
+          : '';
+        return `<li class="py-1.5 border-b border-slate-100 dark:border-slate-800">
+          <span class="block"><strong>${t('lap.csv_line')} ${item.line}:</strong> ${escapeHtmlJS(rowText)}</span>
+          ${marker}
+          <label class="sr-only" for="importCat-${idx}">${escapeHtmlJS(t('lap.import_row_category'))} ${item.line}</label>
+          <select id="importCat-${idx}" data-import-cat="${idx}" class="swal2-select min-h-11" style="margin:4px 0 0;width:100%">${catOptionsFor(item)}</select>
+        </li>`;
       }).join('');
       const invalidRows = result.rows.filter((item) => item.errors.length)
         .map((item) => `<li class="py-1"><strong>${t('lap.csv_line')} ${item.line}:</strong> ${escapeHtmlJS(item.errors.join(' '))}</li>`).join('');
@@ -397,7 +419,7 @@
           <p>${escapeHtmlJS(t('lap.import_valid'))}: <strong>${result.valid.length}</strong></p>
           <p>${escapeHtmlJS(t('lap.import_duplicates'))}: <strong>${result.duplicateCount}</strong></p>
           <p>${escapeHtmlJS(t('lap.import_invalid'))}: <strong>${result.invalidCount}</strong></p>
-          <ul class="max-h-32 overflow-y-auto text-xs text-slate-600 dark:text-slate-300">${preview}</ul>
+          <ul class="max-h-52 overflow-y-auto text-xs text-slate-600 dark:text-slate-300">${preview}</ul>
           ${invalidRows ? `<div><h4 class="font-semibold">${escapeHtmlJS(t('lap.import_invalid'))}</h4><ul class="max-h-40 overflow-y-auto text-xs text-rose-600 dark:text-rose-400">${invalidRows}</ul></div>` : ''}
         </div>`;
 
@@ -409,10 +431,18 @@
         showConfirmButton: result.valid.length > 0,
         confirmButtonText: `${t('lap.import_confirm')} (${result.valid.length})`,
         cancelButtonText: t('btn.batal'),
-        customClass: { popup: getSwalClass() }
+        customClass: { popup: getSwalClass() },
+        preConfirm: () => validRows.map((item, idx) => {
+          const sel = document.querySelector(`[data-import-cat="${idx}"]`);
+          return Object.assign({}, item.transaction, {
+            kategori: sel && sel.value ? sel.value : item.transaction.kategori
+          });
+        })
       });
       if (!confirmation.isConfirmed || !result.valid.length) return;
-      const response = await callServer('api_importTransactions', result.valid);
+      const toImport = Array.isArray(confirmation.value) && confirmation.value.length
+        ? confirmation.value : result.valid;
+      const response = await callServer('api_importTransactions', toImport);
       await refreshFromServer(response);
       await Swal.fire({
         icon: 'success',

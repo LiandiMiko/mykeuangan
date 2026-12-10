@@ -31,7 +31,22 @@
     payrollDay: 28,
     primaryBankWalletId: '',
     // Gelombang 5: kurs manual per pengguna { USD: {rate, updatedAt, source} }
-    currencyRates: {}
+    currencyRates: {},
+    // Langkah 2 Catat Cepat: template transaksi per pengguna
+    // (settings server; demo = state sesi).
+    quickTemplates: [],
+    // Langkah 3 Catat Cepat: aturan auto-kategori per pengguna.
+    categoryRules: [],
+    // Langkah 4 Catat Cepat: penanda langganan per pengguna
+    // {confirmed, dismissed} (settings server; demo = state sesi).
+    subscriptionTracker: { confirmed: [], dismissed: [] },
+    // Langkah 5 Catat Cepat: pengaturan zakat per pengguna
+    // (harga emas/perak manual, bruto/neto, haul, opt-in
+    // pengingat, input maal manual; settings server, demo sesi).
+    zakatSettings: null,
+    // Langkah 6 Catat Cepat: pengingat opt-in bot Telegram
+    // per pengguna (bawaan mati semua; settings server, demo sesi).
+    reminderSettings: null
   };
 
   root.sessionUser = 'User';
@@ -667,6 +682,14 @@
       if (payload.payrollDay) root.DB.payrollDay = payload.payrollDay;
       if (has('wallets')) root.DB.wallets = payload.wallets || [];
       if (has('currencyRates')) root.DB.currencyRates = payload.currencyRates || {};
+      if (has('quickTemplates')) root.DB.quickTemplates = Array.isArray(payload.quickTemplates) ? payload.quickTemplates : [];
+      if (has('categoryRules')) root.DB.categoryRules = Array.isArray(payload.categoryRules) ? payload.categoryRules : [];
+      if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'
+        ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
+      if (has('zakatSettings')) root.DB.zakatSettings = payload.zakatSettings && typeof payload.zakatSettings === 'object'
+        ? payload.zakatSettings : null;
+      if (has('reminderSettings')) root.DB.reminderSettings = payload.reminderSettings && typeof payload.reminderSettings === 'object'
+        ? payload.reminderSettings : null;
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {
@@ -698,6 +721,9 @@
       if (has('goalHistory')) root.DB.goalHistory = payload.goalHistory || [];
     }
     if (typeof updateDashboardTitle === 'function') updateDashboardTitle();
+    // Langkah 8: transisi dompet/transaksi/aktivasi pertama
+    // terdeteksi dari potret DB (semua jalur catat tercakup).
+    try { if (root.mkActivation) root.mkActivation.observeActivationData(root.DB); } catch (e) { /* abaikan */ }
     renderAll();
     if (typeof root.saveOfflineSnapshot === 'function' && root.isDataReady) root.saveOfflineSnapshot(root.DB);
   }

@@ -67,7 +67,7 @@ test('buildFrequentTemplates mines top repeated non-debt entries', () => {
   ];
   const templates = FinancePro.buildFrequentTemplates(txs, 5);
   assert.equal(templates.length, 2);
-  assert.equal(templates[0].label, 'Makanan: Kopi');
+  assert.equal(templates[0].label, 'Kopi', 'label chip ringkas = keterangan (langkah 2 Catat Cepat)');
   assert.equal(templates[0].count, 3);
 });
 

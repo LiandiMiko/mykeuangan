@@ -328,13 +328,19 @@ test('cleanup: index.ts mengambil profiles + last_sign_in_at (paginasi) lalu men
   assert.match(indexTs, /selectCandidates\(users, now\)/);
 });
 
-test('cleanup: index.ts mencabut webhook bot personal lalu deleteUser, notifikasi konfirmasi sesudah hapus', () => {
-  // Urutan: revoke webhook -> deleteUser -> tulis notifikasi konfirmasi.
-  const revokeIdx = indexTs.indexOf('await revokeBotWebhook(user.id);');
+test('cleanup: index.ts revalidasi lalu deleteUser, cabut webhook + notifikasi konfirmasi sesudah hapus', () => {
+  // Urutan (langkah 9, S2): tangkap token/path (baca saja) ->
+  // revalidasi data segar -> deleteUser -> cabut webhook -> notifikasi.
+  // Pembatalan revalidasi tidak boleh merusak bot/berkas pengguna hidup.
+  const captureIdx = indexTs.indexOf('await captureBotToken(user.id);');
+  const revalIdx = indexTs.indexOf('revalidateDeletion(user, fresh, new Date())');
   const deleteIdx = indexTs.indexOf('auth.admin.deleteUser(user.id)');
+  const revokeIdx = indexTs.indexOf('await revokeBotWebhook(user.id, botToken);');
   const notifIdx = indexTs.indexOf('deletionNotification(user, lastChange)');
-  assert.ok(revokeIdx > 0 && deleteIdx > 0 && notifIdx > 0, 'revoke, delete, notifikasi harus ada');
-  assert.ok(revokeIdx < deleteIdx && deleteIdx < notifIdx, 'urutan: cabut webhook -> hapus -> notifikasi konfirmasi');
+  assert.ok(captureIdx > 0 && revalIdx > 0 && deleteIdx > 0 && revokeIdx > 0 && notifIdx > 0,
+    'tangkap, revalidasi, delete, revoke, notifikasi harus ada');
+  assert.ok(captureIdx < revalIdx && revalIdx < deleteIdx && deleteIdx < revokeIdx && revokeIdx < notifIdx,
+    'urutan: tangkap -> revalidasi -> hapus -> cabut webhook -> notifikasi konfirmasi');
   // Notifikasi konfirmasi memakai insertAdminNotification; gagal
   // menulis dicatat tapi TIDAK membatalkan penghapusan.
   assert.match(indexTs, /insertAdminNotification\(\s*getAdminClient\(\), user,\s*deletionNotification\(user, lastChange\),?\s*\)/);
@@ -406,10 +412,10 @@ test('cleanup: schedule.sql menambah mk-account-cleanup harian 02:00 WIB dari Va
   // Placeholder <PROJECT_REF> TIDAK diganti nilai asli.
   assert.match(scheduleSql, /https:\/\/<PROJECT_REF>\.supabase\.co\/functions\/v1\/account-cleanup/);
   assert.doesNotMatch(scheduleSql, /usauytablxbiktnepwsi/);
-  // 4 job lama tidak berubah.
+  // Langkah 6 Catat Cepat: daily/weekly tanpa opt-in diganti
+  // mk-reminders tiap jam; recurring/snapshot tidak berubah.
   for (const [name, expr] of [
-    ['mk-daily-reminder', '0 14 * * *'],
-    ['mk-weekly-report', '0 13 * * 0'],
+    ['mk-reminders', '0 * * * *'],
     ['mk-recurring', '0 18 * * *'],
     ['mk-snapshot', '0 16 * * *'],
   ]) {
@@ -438,10 +444,10 @@ test('cleanup: schedule.sql menambah mk-webauthn-purge harian 03:00 WIB (panggil
   const purgeStmt = purgeBlock.slice(0, purgeBlock.indexOf('$$);'));
   assert.doesNotMatch(purgeStmt, /net\.http_post/, 'purge tidak boleh lewat HTTP');
   assert.doesNotMatch(purgeStmt, /cron_secret/, 'purge tidak boleh memakai CRON_SECRET');
-  // 5 job lama tidak berubah.
+  // Langkah 6: daily/weekly diganti mk-reminders tiap jam;
+  // job lain tidak berubah.
   for (const [name, expr] of [
-    ['mk-daily-reminder', '0 14 * * *'],
-    ['mk-weekly-report', '0 13 * * 0'],
+    ['mk-reminders', '0 * * * *'],
     ['mk-recurring', '0 18 * * *'],
     ['mk-snapshot', '0 16 * * *'],
     ['mk-account-cleanup', '0 19 * * *'],

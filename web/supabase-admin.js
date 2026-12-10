@@ -162,6 +162,20 @@
       return api_markAdminNotificationRead(notificationId);
     },
 
+    // Langkah 8: funnel aktivasi agregat anonim (admin saja;
+    // gate sesungguhnya RPC get_activation_funnel/is_admin).
+    async api_getActivationFunnel() {
+      if (window.sessionRole !== 'admin') throw new Error('Hanya untuk administrator.');
+      const { data, error } = await sb.rpc('get_activation_funnel', { p_days: 30 });
+      if (error) {
+        throw new Error('Gagal memuat funnel aktivasi (get_activation_funnel): ' + (error.message || String(error)));
+      }
+      return (Array.isArray(data) ? data : []).map((r) => ({
+        step: String(r.step || ''),
+        total: Number(r.total) || 0
+      }));
+    },
+
     async api_getAdminData() {
       if (window.sessionRole !== 'admin') throw new Error('Akses ditolak: Hanya untuk administrator.');
       const { data: authData, error: authError } = await sb.auth.getUser();
@@ -354,6 +368,13 @@
     // hanya berisi username bot — tanpa token.
     async api_getTelegramBotStatus() {
       const res = await invokeEdgeFunction('telegram-setup', { action: 'get_status' });
+      // Langkah 8: transisi bot terhubung (baseline diam untuk
+      // yang sudah terhubung sebelum fitur ini ada).
+      try {
+        if (window.mkActivation) {
+          window.mkActivation.observeTelegramConnected(Boolean(res && res.connected));
+        }
+      } catch (_) { /* abaikan */ }
       return res; // { connected: boolean, bot_username?, bot_user_id?, created_at? }
     },
 
@@ -406,6 +427,87 @@
       }
       await setSetting('debtDueDates', JSON.stringify(clean));
       return { debtDueDates: clean };
+    },
+
+    // Langkah 2 Catat Cepat: simpan template transaksi ke settings
+    // per pengguna (RLS own-rows tabel settings, tanpa migrasi).
+    // Validasi ketat: entri tidak valid DITOLAK dengan alasan,
+    // bukan dibuang diam-diam (pola api_saveDebtDueDates).
+    async api_saveQuickTemplates(list) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeQuickTemplates !== 'function') {
+        throw new Error('Modul template belum siap. Muat ulang aplikasi.');
+      }
+      const { templates, errors } = fp.normalizeQuickTemplates(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('quickTemplates', JSON.stringify(templates));
+      return { quickTemplates: templates };
+    },
+
+    // Langkah 3 Catat Cepat: simpan aturan auto-kategori ke settings
+    // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
+    // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
+    async api_saveCategoryRules(list) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeCategoryRules !== 'function') {
+        throw new Error('Modul aturan kategori belum siap. Muat ulang aplikasi.');
+      }
+      const { rules, errors } = fp.normalizeCategoryRules(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('categoryRules', JSON.stringify(rules));
+      return { categoryRules: rules };
+    },
+
+    // Langkah 4 Catat Cepat: simpan penanda langganan ke settings
+    // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
+    // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
+    async api_saveSubscriptionTracker(tracker) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeSubscriptionTracker !== 'function') {
+        throw new Error('Modul langganan belum siap. Muat ulang aplikasi.');
+      }
+      const { tracker: clean, errors } = fp.normalizeSubscriptionTracker(tracker, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('subscriptionTracker', JSON.stringify(clean));
+      return { subscriptionTracker: clean };
+    },
+
+    // Langkah 5 Catat Cepat: simpan pengaturan zakat ke settings
+    // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
+    // nilai rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
+    // Harga emas/perak di sini SELALU isian manual pengguna.
+    async api_saveZakatSettings(settings) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeZakatSettings !== 'function') {
+        throw new Error('Modul zakat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeZakatSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('zakatSettings', JSON.stringify(clean));
+      return { zakatSettings: clean };
+    },
+
+    // Langkah 6 Catat Cepat: simpan pengingat opt-in bot
+    // Telegram ke settings per pengguna (RLS own-rows, tanpa
+    // migrasi). Validasi ketat pola api_saveZakatSettings.
+    async api_saveReminderSettings(settings) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeReminderSettings !== 'function') {
+        throw new Error('Modul pengingat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeReminderSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('reminderSettings', JSON.stringify(clean));
+      return { reminderSettings: clean };
+    },
+
+    // Langkah 6: uji kirim pengingat ke bot sendiri lewat edge
+    // function telegram-bot (job reminder_test, JWT pengguna;
+    // server hanya mengirim ke chat milik pengguna itu dan
+    // membatasi 1x per 6 jam). Bukan jalur cron.
+    async api_testTelegramReminder() {
+      return invokeEdgeFunction('telegram-bot', { job: 'reminder_test' },
+        'Uji kirim pengingat gagal.');
     },
 
     // T4: hapus akun wajib autentikasi ulang yang SEGAR. Dua jalur

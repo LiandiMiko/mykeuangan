@@ -2827,6 +2827,19 @@
   #dash-total-aset.mk-hero-value { font-size: 1.625rem; }
   @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.875rem; } }
   @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
+  /* Langkah 9 (aksesibilitas): nominal hero penuh yang panjang
+     (ketuk untuk memperluas) mengecil + wrap, tidak terpotong
+     nowrap/overflow-hidden di HP. Spesifisitas ID+2 kelas menang
+     atas ukuran tema (mis. .theme-ramp #dash-total-aset). */
+  #dash-total-aset.mk-hero-value.mk-hero-value-long {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 1.25rem;
+    line-height: 1.3;
+  }
+  @media (min-width: 640px) {
+    #dash-total-aset.mk-hero-value.mk-hero-value-long { font-size: 1.875rem; }
+  }
 
   /* FASE A1 (saran 3): alas gelap strip bawah hero — rgba slate-950
      25% di atas ujung gradien (hover). Sejak Sprint 1 UX (v3.20.34)
@@ -5807,8 +5820,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: var(--mk-control-radius);
     color: var(--mk-warning);
   }
@@ -5989,5 +6002,20 @@
   @media (prefers-reduced-motion: reduce) {
     .mk-cycle-fill::after, .mk-empty-icon, .mk-fill-bar,
     .swal2-popup, .swal2-toast, .mk-just-saved { animation: none !important; }
+  }
+
+  /* Langkah 1 Catat Cepat (S1): kontrol backsound (tombol + slider,
+     banner demo + Pengaturan) hanya tampil saat tema Pixel aktif —
+     backsound memang hanya bunyi di Pixel, jadi di Forest/Pink/Blue/
+     Ramp kontrolnya hanya memakan layar pertama HP. */
+  html:not(.theme-pixel) .mk-pixel-bgm-only { display: none !important; }
+
+  /* S2: field/chip form catat tidak tertutup tombol sticky Simpan
+     saat di-scroll/fokus di HP (ruang aman di bawah = tinggi sticky
+     + bottom nav). */
+  @media (max-width: 639px) {
+    #formTransaction :is(input, select, textarea, button, summary) {
+      scroll-margin-bottom: 9rem;
+    }
   }
 </style>

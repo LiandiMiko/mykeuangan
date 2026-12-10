@@ -48,6 +48,24 @@
         keterangan: 'Ganti oli motor', walletId: 'demo-w-cash', version: 1
       });
     });
+    // Langkah 4 Catat Cepat demo: tiga keadaan langganan sekaligus
+    // dari data demo itu sendiri — Netflix = jadwal rutin bertanda
+    // langganan + bukti naik harga (65rb -> 79rb), Spotify = pola
+    // yang sudah dikonfirmasi pengguna demo, YouTube Premium =
+    // pola terdeteksi yang masih USULAN (belum langganan).
+    [3, 2, 1].forEach((back, idx) => {
+      const p = shiftIsoMonths(curPeriod, -back);
+      transactions.push(
+        { id: 'demo-tx-netflix-' + idx, tanggal: p + '-12', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: idx === 2 ? 79000 : 65000, keterangan: 'Netflix', walletId: 'demo-w-bca', version: 1 },
+        { id: 'demo-tx-spotify-' + idx, tanggal: p + '-08', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: 54900, keterangan: 'Spotify', walletId: 'demo-w-gopay', version: 1 },
+        { id: 'demo-tx-youtube-' + idx, tanggal: p + '-20', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: idx === 2 ? 69000 : 59000, keterangan: 'YouTube Premium', walletId: 'demo-w-bca', version: 1 }
+      );
+    });
+    // Langkah 5 Catat Cepat demo: satu zakat tercatat tahun ini
+    // supaya riwayat zakat panel terisi dari data demo sendiri.
+    transactions.push(
+      { id: 'demo-tx-zakat-1', tanggal: `${curPeriod}-01`, tipe: 'Pengeluaran', kategori: 'Zakat/Sedekah', nominal: 250000, keterangan: 'Zakat penghasilan (Contoh)', walletId: 'demo-w-bca', version: 1 }
+    );
     transactions.push(
       { id: 'demo-tx-cur-1', tanggal: `${curPeriod}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 10500000, keterangan: 'Gaji Bulan Ini (Demo)', walletId: 'demo-w-bca', version: 1 },
       { id: 'demo-tx-cur-2', tanggal: `${curPeriod}-02`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 680000, keterangan: 'Belanja Groceries Mingguan', walletId: 'demo-w-gopay', version: 1 },
@@ -61,6 +79,12 @@
       { id: 'demo-b-servis-prev', kategori: 'Servis & Darurat', bulan: prevP, jumlah: 600000, rolloverEnabled: true, rolloverCap: 1500000, version: 1 },
       { id: 'demo-b-servis-cur', kategori: 'Servis & Darurat', bulan: curPeriod, jumlah: 600000, rolloverEnabled: true, rolloverCap: 1500000, version: 1 }
     ];
+    // Langkah 5 demo: haul contoh 20 hari lagi + pengingat opt-in
+    // menyala supaya banner pengingat haul terlihat di demo.
+    const haulDemo = new Date(today + 'T00:00:00');
+    haulDemo.setDate(haulDemo.getDate() + 20);
+    const haulDemoIso = haulDemo.getFullYear() + '-' + String(haulDemo.getMonth() + 1).padStart(2, '0')
+      + '-' + String(haulDemo.getDate()).padStart(2, '0');
     return {
       seq: 100,
       splitReceipts: new Map(),
@@ -71,17 +95,78 @@
       ],
       categories: {
         pemasukan: ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Penyesuaian Saldo', 'Lainnya'],
-        pengeluaran: ['Makanan', 'Transport', 'Tagihan', 'Belanja', 'Servis & Darurat', 'Hiburan', 'Penyesuaian Saldo', 'Lainnya']
+        pengeluaran: ['Makanan', 'Transport', 'Tagihan', 'Belanja', 'Servis & Darurat', 'Hiburan', 'Zakat/Sedekah', 'Penyesuaian Saldo', 'Lainnya']
       },
       entities: { UtangApp: [], UtangPerson: [], Piutang: [] },
-      assets: [],
+      // Langkah 5 demo: emas tercatat 10 gram supaya komponen
+      // emas zakat maal terisi dari data (dinilai harga manual
+      // pengaturan demo, bukan harga pasar).
+      assets: [
+        { id: 'demo-asset-emas', name: 'Emas (Contoh)', type: 'emas', symbol: 'XAU', quantity: 10, buyPrice: 1200000, value: 14000000, version: 1 }
+      ],
       budgets,
       goals: [],
       assetHistory: [],
       goalHistory: [],
       snapshots: [],
-      recurring: [],
+      recurring: [
+        { id: 'demo-rec-netflix', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: 79000, keterangan: 'Netflix', dayOfMonth: 12, frequency: 'monthly', intervalCount: 1, isSubscription: true, anchorDate: '', endsOn: '', skippedDates: [], lastRun: '', active: 'true', version: 1 }
+      ],
       debtDueDates: {},
+      // Langkah 4: Spotify sudah dikonfirmasi pengguna demo;
+      // YouTube Premium sengaja belum (tampil sebagai usulan).
+      subscriptionTracker: {
+        confirmed: [
+          { id: 'demo-sub-spotify', key: 'pengeluaran|hiburan|spotify|IDR', name: 'Spotify', keterangan: 'Spotify', kategori: 'Hiburan', nominal: 54900, prevNominal: null, currency: 'IDR', frequency: 'monthly', intervalCount: 1, walletId: 'demo-w-gopay', lastDate: shiftIsoMonths(curPeriod, -1) + '-08', occurrences: 3 }
+        ],
+        dismissed: []
+      },
+      // Langkah 2 Catat Cepat: contoh template demo — satu nominal
+      // tetap (1 ketuk langsung catat) + satu nominal kosong
+      // (ketuk membuka form terisi). Hidup di memori sesi demo.
+      quickTemplates: [
+        { id: 'demo-tpl-kopi', label: 'Kopi pagi', tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 25000, keterangan: 'Kopi pagi', walletId: 'demo-w-gopay', pinned: true },
+        { id: 'demo-tpl-bensin', label: 'Bensin', tipe: 'Pengeluaran', kategori: 'Transport', nominal: null, keterangan: 'Bensin motor', walletId: 'demo-w-cash', pinned: false }
+      ],
+      // Langkah 3 Catat Cepat: contoh aturan demo (satu aktif, satu
+      // nonaktif supaya keadaan nonaktif terlihat). State sesi demo.
+      categoryRules: [
+        { id: 'demo-rule-spbu', keyword: 'SPBU', kategori: 'Transport', tipe: 'Pengeluaran', walletId: 'demo-w-cash', active: true },
+        { id: 'demo-rule-kopi', keyword: 'kopi', kategori: 'Makanan', tipe: 'Pengeluaran', walletId: '', active: false }
+      ],
+      // Langkah 5 Catat Cepat demo: pengaturan zakat contoh —
+      // harga emas Rp1.400.000/gram adalah ANGKA CONTOH demo
+      // (di akun asli pengguna mengisi sendiri; aplikasi tidak
+      // mengambil harga dari internet). Penghasilan demo siklus
+      // ini Rp10,5 jt mencapai nisab bulanan contoh ini, maal
+      // dari saldo dompet + emas 10 gram + piutang - utang.
+      zakatSettings: {
+        goldPricePerGram: 1400000,
+        silverPricePerGram: null,
+        incomeMode: 'gross',
+        basicNeeds: 4000000,
+        haulDate: haulDemoIso,
+        haulReminder: true,
+        maal: {
+          includeWallets: true, includeAssets: true,
+          extraGoldGrams: 0, silverGrams: 0,
+          receivables: 2000000, dueDebts: 1000000
+        }
+      },
+      // Langkah 6 Catat Cepat demo: contoh pengingat menyala
+      // sebagian (ringkasan + tagihan + haul Telegram mengikuti
+      // opt-in haul demo langkah 5; nudge mati) supaya panel
+      // Pengaturan terisi. Di akun asli bawaan MATI semua dan
+      // pengguna menyalakan sendiri. Demo tidak mengirim apa
+      // pun ke Telegram sungguhan — uji kirim disimulasikan.
+      reminderSettings: {
+        weeklySummary: true,
+        billReminder: true,
+        gentleNudge: false,
+        haulTelegram: true,
+        hourWib: 19,
+        lang: 'id'
+      },
       receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
@@ -121,6 +206,11 @@
       snapshots: s.snapshots,
       recurring: s.recurring,
       debtDueDates: s.debtDueDates,
+      quickTemplates: s.quickTemplates || [],
+      categoryRules: s.categoryRules || [],
+      subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
+      zakatSettings: s.zakatSettings || null,
+      reminderSettings: s.reminderSettings || null,
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -375,6 +465,70 @@
       s.payrollDay = Math.max(1, Math.min(28, Math.trunc(Number(d) || 1)));
       return { payrollDay: s.payrollDay };
     },
+    // Langkah 2 Catat Cepat demo: template hidup di state sesi.
+    api_saveQuickTemplates: (list) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeQuickTemplates !== 'function') {
+        throw new Error('Modul template belum siap. Muat ulang aplikasi.');
+      }
+      const { templates, errors } = fp.normalizeQuickTemplates(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.quickTemplates = templates;
+      return cloneVal({ quickTemplates: s.quickTemplates });
+    },
+    // Langkah 3 Catat Cepat demo: aturan hidup di state sesi.
+    api_saveCategoryRules: (list) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeCategoryRules !== 'function') {
+        throw new Error('Modul aturan kategori belum siap. Muat ulang aplikasi.');
+      }
+      const { rules, errors } = fp.normalizeCategoryRules(list, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.categoryRules = rules;
+      return cloneVal({ categoryRules: s.categoryRules });
+    },
+    // Langkah 4 Catat Cepat demo: penanda langganan hidup di
+    // state sesi (konfirmasi/tolak usulan tidak membuat jadwal).
+    api_saveSubscriptionTracker: (tracker) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeSubscriptionTracker !== 'function') {
+        throw new Error('Modul langganan belum siap. Muat ulang aplikasi.');
+      }
+      const { tracker: clean, errors } = fp.normalizeSubscriptionTracker(tracker, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.subscriptionTracker = clean;
+      return cloneVal({ subscriptionTracker: s.subscriptionTracker });
+    },
+    // Langkah 5 Catat Cepat demo: pengaturan zakat hidup di
+    // state sesi (harga emas manual contoh bisa diubah).
+    api_saveZakatSettings: (settings) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeZakatSettings !== 'function') {
+        throw new Error('Modul zakat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeZakatSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.zakatSettings = clean;
+      return cloneVal({ zakatSettings: s.zakatSettings });
+    },
+    // Langkah 6 demo: pengingat hidup di state sesi; uji kirim
+    // DISIMULASIKAN jujur (tidak ada pesan Telegram sungguhan).
+    api_saveReminderSettings: (settings) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeReminderSettings !== 'function') {
+        throw new Error('Modul pengingat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeReminderSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.reminderSettings = clean;
+      return cloneVal({ reminderSettings: s.reminderSettings });
+    },
+    api_testTelegramReminder: () => ({ success: true, simulated: true }),
     api_addCategory: (tipe, name) => {
       const s = ensureDemoState();
       const list = tipe === 'pemasukan' ? s.categories.pemasukan : s.categories.pengeluaran;
@@ -542,6 +696,14 @@
       });
       (Array.isArray(payload.assets) ? payload.assets : []).forEach((a) => {
         s.assets.push(Object.assign({ id: 'demo-a-' + (++s.seq) }, a));
+      });
+      (Array.isArray(payload.quickTemplates) ? payload.quickTemplates : []).forEach((tpl) => {
+        if (!tpl || typeof tpl !== 'object') return;
+        const walletId = walletIdByName.get(String(tpl.walletName || '').toLocaleLowerCase()) || '';
+        const clean = Object.assign({}, tpl, { walletId });
+        delete clean.walletName;
+        s.quickTemplates = Array.isArray(s.quickTemplates) ? s.quickTemplates : [];
+        if (!s.quickTemplates.some((x) => String(x.id) === String(clean.id))) s.quickTemplates.push(clean);
       });
       if (payload.debtDueDates && typeof payload.debtDueDates === 'object') {
         s.debtDueDates = Object.assign({}, s.debtDueDates, payload.debtDueDates);

@@ -123,10 +123,13 @@ test('U5: ketujuh tombol tema tidak lagi memakai focus:outline-none', () => {
   assert.doesNotMatch(indexHtml, /data-theme-btn[^>]*focus:outline-none/);
 });
 
-test('U6: tombol Hapus aturan minimal 36px dan minta konfirmasi dua ketuk', () => {
-  assert.match(uiPaletteJs, /data-del-rule[^>]*min-h-9 min-w-11/);
-  assert.match(uiPaletteJs, /Yakin\?/);
-  assert.match(uiPaletteJs, /dataset\.armed/);
+test('U6: tombol Hapus aturan minimal 44px dan minta konfirmasi dua ketuk', () => {
+  // Langkah 3 Catat Cepat: modal aturan pindah ke ui-pro-quick.js,
+  // tombol hapus naik 36px -> 44px, konfirmasi dua ketuk tetap.
+  const uiQuickJs = fs.readFileSync('web/ui-pro-quick.js', 'utf8');
+  assert.match(uiQuickJs, /data-del-rule=[\s\S]{0,300}min-w-11 min-h-11/);
+  assert.match(uiQuickJs, /Yakin\?/);
+  assert.match(uiQuickJs, /dataset\.armed/);
 });
 
 test('U16: klaster tombol 36px naik ke 44px', () => {
@@ -180,13 +183,16 @@ test('U20: keempat canvas punya role img + aria-label, diperbarui tiap render', 
   assert.match(uiChartsJs, /budgetCashflowChart[\s\S]*?setAttribute\('aria-label'/);
   assert.match(uiChartsJs, /netWorthChart[\s\S]*?setAttribute\('aria-label'/);
   // Label memuat tren naik/turun, bukan teks statis saja.
-  assert.match(uiAssetsJs, /naik' : \(lastTotal < firstTotal \? 'turun'/);
+  // Langkah 9: arah tren lewat i18n chart.up/down (ID+EN).
+  assert.match(uiAssetsJs, /t\('chart\.up'\) : \(lastTotal < firstTotal \? t\('chart\.down'\)/);
   assert.match(uiChartsJs, /dirNW/);
 });
 
 test('U33: sel kalender ber-aria-label tanggal lokal + grid ber-role region', () => {
   assert.match(uiCalendarJs, /Intl\.DateTimeFormat\(dayLocale, \{ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' \}\)/);
-  assert.match(uiCalendarJs, /setAttribute\('aria-label', dayLabel \+/);
+  // Langkah 9: aria-label = tanggal lokal + jumlah + nominal per hari.
+  assert.match(uiCalendarJs, /const ariaLabel = hasData\s*\? dayLabel \+/);
+  assert.match(uiCalendarJs, /setAttribute\('aria-label', ariaLabel\)/);
   assert.doesNotMatch(uiCalendarJs, /setAttribute\('aria-label', dateStr \+/);
   assert.match(dashboardHtml, /id="kalenderGrid"[^>]*role="region"[^>]*aria-label="Kalender transaksi bulanan"/);
 });

@@ -180,7 +180,10 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(botAiTs, /AbortSignal\.timeout/);
   assert.match(botJobsTs, /POL:\s*'polygon-ecosystem-token'/);
   assert.match(botJobsTs, /SUI:\s*'sui'/);
-  assert.match(botJobsTs, /cutoff366/);
+  // Langkah 6: daily streak tanpa opt-in (cutoff366) dicabut;
+  // job terjadwal kini runReminders tergerbangi opt-in.
+  assert.match(botJobsTs, /runReminders/);
+  assert.doesNotMatch(botJobsTs, /cutoff366/);
 
   assert.match(deployYml, /\bverify:/);
   assert.match(deployYml, /\bdeploy:/);
@@ -357,7 +360,7 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(fs.readFileSync('web/ui-feat-account.js', 'utf8'), /localStorage\.getItem\('lang'\) === 'en'/);
 
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.21.4');
+  assert.equal(pkg.version, '3.22.0');
   assert.ok(pkg.dependencies && pkg.dependencies['@capacitor/core']);
   assert.ok(pkg.scripts && pkg.scripts['cap:sync'] && pkg.scripts['vendors:fetch']);
 });
@@ -393,7 +396,10 @@ test('wave v3.17 normalizes category matching across budgeting, forms, reports, 
   assert.match(botAiTs, /normalizeCatKey/);
   assert.match(botCommandsTs, /resolveUserCategory/);
   assert.match(botPlanningTs, /normalizeCatKey/);
-  assert.match(botJobsTs, /normalizeCatKey/);
+  // Langkah 6: laporan mingguan lama di jobs.ts diganti
+  // ringkasan opt-in reminders.ts; normalizeCatKey tetap di
+  // core/ai/planning di atas.
+  assert.match(botJobsTs, /reminders: remindersJob/);
 
   assert.match(migrationSql, /lower\(btrim\(t\.kategori\)\)\s*=\s*lower\(btrim\(p_category\)\)/);
   assert.match(migrationSql, /default_wallet/);

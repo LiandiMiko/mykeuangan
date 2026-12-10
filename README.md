@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.21.4** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.22.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
-🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/)
+🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.21.4-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.22.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -177,7 +177,9 @@ mykeuangan/
 │       ├── 20261208040000_admin_reauth.sql
 │       ├── 20261208050000_recurring_idr_wallet_guard.sql
 │       ├── 20261208060000_grant_hardening.sql
-│       └── 20261210010000_user_notifications_activity.sql
+│       ├── 20261210010000_user_notifications_activity.sql
+│       ├── 20261210020000_reminder_deliveries.sql
+│       └── 20261210030000_activation_counts.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -745,6 +747,22 @@ Mencabut seluruh grant `anon` pada tabel/sequence `public` lama, mencabut EXECUT
 
 Membuat `public.user_notifications` (RLS own-rows, klien hanya `select, update`; insert hanya service_role) untuk peringatan penghapusan akun nonaktif yang sampai ke pengguna sendiri, me-reset `deletion_warning_sent_at` saat pengguna aktif lagi, dan memasang trigger sentuh-aktivitas di `transactions`/`transfers` supaya aktivitas bot Telegram dan recurring terhitung. Sesudah migrasi, deploy ulang Edge Function `account-cleanup`. Jalankan sesudah Step 61.
 
+#### Step 63 — Penanda anti-dobel pengingat opt-in Telegram (langkah 6 Catat Cepat)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261210020000_reminder_deliveries.sql
+```
+
+Membuat `public.reminder_deliveries` (PK `user_id, kind, period_key`; RLS aktif tanpa policy klien, hanya `service_role`) sebagai penanda terkirim pengingat opt-in bot Telegram — edge function mengklaim baris sebelum mengirim, jadi job yang tumpang tindih tidak mengirim dobel. Pengaturan opt-in-nya sendiri di `settings` per pengguna (tanpa migrasi). Sesudah migrasi: deploy ulang Edge Function `telegram-bot`, lalu jalankan ulang `supabase/schedule.sql` (job `mk-reminders` tiap jam menggantikan `mk-daily-reminder`/`mk-weekly-report` lama yang mengirim tanpa opt-in). Tanpa migrasi ini pengingat fail-closed (tidak dikirim). Jalankan sesudah Step 62.
+
+#### Step 64 — Hitungan aktivasi anonim (langkah 8 Catat Cepat)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261210030000_activation_counts.sql
+```
+
+Membuat `public.activation_counts` (PK `day, step`; hanya tanggal WIB + nama langkah funnel + hitungan — tanpa user_id/email/IP/device/isi keuangan; RLS aktif tanpa policy klien + revoke eksplisit). Klien hanya bisa memanggil RPC `count_activation_step` sebagai `anon` dengan anon key publik (allowlist 8 langkah, plafon 10.000/langkah/hari, retensi ~400 hari); membaca agregat hanya admin lewat `get_activation_funnel` (`is_admin()`). Tanpa migrasi ini hitungan gagal diam-diam di klien dan panel funnel admin menampilkan pesan gagal — fitur lain tidak terpengaruh. Jalankan sesudah Step 63.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -870,9 +888,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.21.4-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.21.4-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.21.4-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.22.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.22.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.22.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

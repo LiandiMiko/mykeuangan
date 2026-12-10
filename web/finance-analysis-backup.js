@@ -441,7 +441,16 @@
 
   function filterNewBackupAssets(rawAssets, existingAssets) {
     const VALID_TYPES = ['Crypto', 'Emas', 'USD', 'Saham', 'Cash', 'Other'];
-    const sigFn = (a) => `${String(a.type || 'Other').trim().toLowerCase()}|${String(a.name || '').trim().toLowerCase()}|${String(a.symbol || '').trim().toUpperCase()}`;
+    // Langkah 8 (tambal E2E backup-restore): tipe aset di data
+    // nyata/demo bisa huruf kecil ('emas' dari seed demo langkah
+    // 5). Dulu tipe backup 'emas' tidak cocok daftar kapital ->
+    // dinormalisasi 'Other', sementara signature aset existing
+    // memakai 'emas' mentah, jadi aset yang SAMA selalu dianggap
+    // baru dan restore file yang sama minta konfirmasi. Samakan
+    // normalisasi di kedua sisi: cocokkan tanpa peduli kapital.
+    const normalizeType = (raw) => VALID_TYPES.find(
+      (v) => v.toLowerCase() === String(raw || '').trim().toLowerCase()) || 'Other';
+    const sigFn = (a) => `${normalizeType(a.type).toLowerCase()}|${String(a.name || '').trim().toLowerCase()}|${String(a.symbol || '').trim().toUpperCase()}`;
     const seen = new Set((Array.isArray(existingAssets) ? existingAssets : []).map(sigFn));
     const added = [];
     let skipped = 0;
@@ -449,7 +458,7 @@
       if (!a || typeof a !== 'object') { skipped += 1; return; }
       const name = String(a.name || '').trim().slice(0, 80);
       if (!name) { skipped += 1; return; }
-      const type = VALID_TYPES.includes(String(a.type || '')) ? String(a.type) : 'Other';
+      const type = normalizeType(a.type);
       const item = {
         name, type,
         symbol: String(a.symbol || '').trim().toUpperCase().slice(0, 16),
@@ -480,6 +489,226 @@
     return { added, skipped };
   }
 
+  // Langkah 2 Catat Cepat: template dari backup digabung (bukan
+  // menimpa) — dedup per isi, dompet dirujuk nama, total dibatasi
+  // 24 seperti batas simpan. Entri rusak dilewati + dihitung.
+  function filterNewBackupQuickTemplates(rawTemplates, existingTemplates, existingWallets) {
+    const walletNameById = new Map((Array.isArray(existingWallets) ? existingWallets : [])
+      .map((w) => [String(w && w.id), String((w && w.name) || '').trim().toLowerCase()]));
+    const sig = (t, walletName) => [String(t.label || '').trim().toLowerCase(), t.tipe,
+      String(t.kategori || '').trim().toLowerCase(),
+      t.nominal === null || t.nominal === undefined ? '' : Number(t.nominal),
+      String(t.keterangan || '').trim().toLowerCase(), walletName].join('|');
+    const seen = new Set((Array.isArray(existingTemplates) ? existingTemplates : [])
+      .map((t) => sig(t || {}, walletNameById.get(String(t && t.walletId)) || '')));
+    const existingCount = Array.isArray(existingTemplates) ? existingTemplates.length : 0;
+    const added = [];
+    let skipped = 0;
+    (Array.isArray(rawTemplates) ? rawTemplates : []).forEach((raw) => {
+      const t = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+      const label = t ? String(t.label || '').trim().slice(0, 60) : '';
+      const tipe = t && (t.tipe === 'Pemasukan' || t.tipe === 'Pengeluaran') ? t.tipe : '';
+      let nominal = null;
+      if (t && t.nominal !== null && t.nominal !== undefined && t.nominal !== '' && Number(t.nominal) !== 0) {
+        nominal = Number(t.nominal);
+        if (!Number.isFinite(nominal) || nominal <= 0 || nominal > MAX_NOMINAL) nominal = NaN;
+      }
+      if (!label || !tipe || Number.isNaN(nominal) || existingCount + added.length >= 24) { skipped += 1; return; }
+      const clean = {
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(t.id || '')) ? String(t.id) : '',
+        label, tipe,
+        kategori: String(t.kategori || '').trim().slice(0, 80) || 'Lainnya',
+        nominal,
+        keterangan: String(t.keterangan || '').trim().slice(0, 200),
+        walletName: String(t.walletName || '').trim().slice(0, 120),
+        pinned: Boolean(t.pinned)
+      };
+      const key = sig(clean, clean.walletName.toLowerCase());
+      if (seen.has(key)) { skipped += 1; return; }
+      seen.add(key);
+      added.push(clean);
+    });
+    return { added, skipped };
+  }
+
+  // Langkah 3 Catat Cepat: aturan kategori dari backup digabung
+  // (bukan menimpa) — dedup per isi, dompet dirujuk nama, total
+  // dibatasi 50 seperti batas simpan. Entri rusak dilewati+dihitung.
+  function filterNewBackupCategoryRules(rawRules, existingRules, existingWallets) {
+    const walletNameById = new Map((Array.isArray(existingWallets) ? existingWallets : [])
+      .map((w) => [String(w && w.id), String((w && w.name) || '').trim().toLowerCase()]));
+    const sig = (r, walletName) => [String(r.keyword || '').trim().toLowerCase(), r.tipe || '',
+      String(r.kategori || r.category || '').trim().toLowerCase(), walletName].join('|');
+    const seen = new Set((Array.isArray(existingRules) ? existingRules : [])
+      .map((r) => sig(r || {}, walletNameById.get(String(r && r.walletId)) || '')));
+    const existingCount = Array.isArray(existingRules) ? existingRules.length : 0;
+    const added = [];
+    let skipped = 0;
+    (Array.isArray(rawRules) ? rawRules : []).forEach((raw) => {
+      const r = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+      const keyword = r ? String(r.keyword || '').trim().slice(0, 120) : '';
+      const parts = keyword.split('|').map((x) => x.trim()).filter(Boolean);
+      const kategori = r ? String(r.kategori || r.category || '').trim().slice(0, 80) : '';
+      const tipe = r && (r.tipe === 'Pemasukan' || r.tipe === 'Pengeluaran') ? r.tipe : '';
+      if (!parts.length || parts.some((x) => x.length < 2) || parts.length > 8
+        || !kategori || existingCount + added.length >= 50) { skipped += 1; return; }
+      const clean = {
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(r.id || '')) ? String(r.id) : '',
+        keyword: parts.join('|'), kategori, tipe,
+        walletName: String(r.walletName || '').trim().slice(0, 120),
+        active: r.active === undefined ? true : Boolean(r.active)
+      };
+      const key = sig(clean, clean.walletName.toLowerCase());
+      if (seen.has(key)) { skipped += 1; return; }
+      seen.add(key);
+      added.push(clean);
+    });
+    return { added, skipped };
+  }
+
+  // Langkah 4 Catat Cepat: penanda langganan dari backup digabung
+  // (bukan menimpa) — dedup per kunci pola, dompet dirujuk nama,
+  // total dibatasi 100 seperti batas simpan. Usulan yang ditolak
+  // ikut digabung supaya tidak ditawarkan lagi sesudah restore.
+  // Entri rusak dilewati + dihitung.
+  function filterNewBackupSubscriptionTracker(rawTracker, existingTracker) {
+    const existing = existingTracker && typeof existingTracker === 'object' ? existingTracker : {};
+    const existingConfirmed = Array.isArray(existing.confirmed) ? existing.confirmed : [];
+    const existingDismissed = Array.isArray(existing.dismissed) ? existing.dismissed : [];
+    const seen = new Set(existingConfirmed.map((c) => String((c && c.key) || '')));
+    const added = [];
+    let skipped = 0;
+    const raw = rawTracker && typeof rawTracker === 'object' && !Array.isArray(rawTracker) ? rawTracker : null;
+    (raw && Array.isArray(raw.confirmed) ? raw.confirmed : []).forEach((entry) => {
+      const e = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : null;
+      const name = e ? String(e.name || e.keterangan || '').trim().slice(0, 120) : '';
+      const kategori = e ? String(e.kategori || '').trim().slice(0, 80) : '';
+      const nominal = e ? Number(e.nominal) : NaN;
+      const currency = e ? String(e.currency || 'IDR').toUpperCase() : '';
+      const frequency = e && ['weekly', 'monthly', 'yearly'].includes(e.frequency) ? e.frequency : '';
+      const key = e ? String(e.key || '').trim().slice(0, 240) : '';
+      if (!name || !kategori || !key || !frequency ||
+          !Number.isFinite(nominal) || nominal <= 0 || nominal > MAX_NOMINAL ||
+          !core.isSupportedCurrency(currency) ||
+          seen.has(key) || existingConfirmed.length + added.length >= 100) {
+        skipped += 1; return;
+      }
+      seen.add(key);
+      const prevNominal = Number(e.prevNominal);
+      added.push({
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(e.id || '')) ? String(e.id) : '',
+        key, name,
+        keterangan: String(e.keterangan || name).trim().slice(0, 200),
+        kategori, nominal,
+        prevNominal: Number.isFinite(prevNominal) && prevNominal > 0 && prevNominal !== nominal ? prevNominal : null,
+        currency, frequency,
+        intervalCount: Math.max(1, Math.min(12, Math.trunc(Number(e.intervalCount) || 1))),
+        walletName: String(e.walletName || '').trim().slice(0, 120),
+        lastDate: /^\d{4}-\d{2}-\d{2}$/.test(String(e.lastDate || '')) ? String(e.lastDate).slice(0, 10) : '',
+        occurrences: Math.max(0, Math.trunc(Number(e.occurrences) || 0))
+      });
+    });
+    const dismissedSeen = new Set(existingDismissed.map(String));
+    const newDismissed = [];
+    (raw && Array.isArray(raw.dismissed) ? raw.dismissed : []).forEach((k) => {
+      const key = String(k || '').trim().slice(0, 240);
+      if (!key || dismissedSeen.has(key) || seen.has(key)) return;
+      dismissedSeen.add(key);
+      newDismissed.push(key);
+    });
+    return { added, skipped, newDismissed: newDismissed.slice(-200) };
+  }
+
+  // Langkah 5 Catat Cepat: pengaturan zakat dari backup hanya
+  // mengisi akun yang belum punya pengaturan zakat berarti —
+  // harga emas/haul pengguna saat ini tidak pernah ditimpa
+  // (pola kurs manual). Nilai rusak dilewati + dihitung.
+  function zakatSettingsMeaningful(s) {
+    if (!s || typeof s !== 'object') return false;
+    const maal = s.maal && typeof s.maal === 'object' ? s.maal : {};
+    return Number(s.goldPricePerGram) > 0 || Number(s.silverPricePerGram) > 0
+      || Boolean(s.haulDate) || Number(s.basicNeeds) > 0
+      || Number(maal.extraGoldGrams) > 0 || Number(maal.silverGrams) > 0
+      || Number(maal.receivables) > 0 || Number(maal.dueDebts) > 0;
+  }
+  function filterNewBackupZakatSettings(rawSettings, existingSettings) {
+    const raw = rawSettings && typeof rawSettings === 'object' && !Array.isArray(rawSettings)
+      ? rawSettings : null;
+    if (!raw || !zakatSettingsMeaningful(raw)) return { added: null, skipped: 0 };
+    if (zakatSettingsMeaningful(existingSettings)) return { added: null, skipped: 1 };
+    const price = (v) => {
+      if (v === undefined || v === null || v === '' || v === 0) return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 && n <= MAX_NOMINAL ? Math.round(n) : undefined;
+    };
+    const amount = (v) => {
+      if (v === undefined || v === null || v === '') return 0;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= MAX_NOMINAL ? Math.round(n) : undefined;
+    };
+    const grams = (v) => {
+      if (v === undefined || v === null || v === '') return 0;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= 1000000 ? Math.round(n * 1000) / 1000 : undefined;
+    };
+    const maalRaw = raw.maal && typeof raw.maal === 'object' && !Array.isArray(raw.maal) ? raw.maal : {};
+    const clean = {
+      goldPricePerGram: price(raw.goldPricePerGram),
+      silverPricePerGram: price(raw.silverPricePerGram),
+      incomeMode: raw.incomeMode === 'net' ? 'net' : (raw.incomeMode === 'gross' || raw.incomeMode === undefined ? 'gross' : undefined),
+      basicNeeds: amount(raw.basicNeeds),
+      haulDate: raw.haulDate === undefined || raw.haulDate === null || raw.haulDate === ''
+        ? '' : (validBackupDate(String(raw.haulDate).slice(0, 10)) ? String(raw.haulDate).slice(0, 10) : undefined),
+      haulReminder: Boolean(raw.haulReminder),
+      maal: {
+        includeWallets: maalRaw.includeWallets === undefined ? true : Boolean(maalRaw.includeWallets),
+        includeAssets: maalRaw.includeAssets === undefined ? true : Boolean(maalRaw.includeAssets),
+        extraGoldGrams: grams(maalRaw.extraGoldGrams),
+        silverGrams: grams(maalRaw.silverGrams),
+        receivables: amount(maalRaw.receivables),
+        dueDebts: amount(maalRaw.dueDebts)
+      }
+    };
+    const invalid = clean.goldPricePerGram === undefined || clean.silverPricePerGram === undefined
+      || clean.incomeMode === undefined || clean.basicNeeds === undefined || clean.haulDate === undefined
+      || Object.values(clean.maal).some((v) => v === undefined);
+    if (invalid) return { added: null, skipped: 1 };
+    return { added: clean, skipped: 0 };
+  }
+
+  // Langkah 6 Catat Cepat: pengingat opt-in dari backup hanya
+  // mengisi akun yang belum menyalakan pengingat apa pun —
+  // pilihan opt-in akun saat ini tidak pernah ditimpa, dan
+  // backup tanpa pengingat menyala tidak mengubah apa pun.
+  // Nilai rusak dilewati + dihitung.
+  function reminderSettingsAnyOn(s) {
+    return Boolean(s && typeof s === 'object'
+      && (s.weeklySummary || s.billReminder || s.gentleNudge || s.haulTelegram));
+  }
+  function filterNewBackupReminderSettings(rawSettings, existingSettings) {
+    const raw = rawSettings && typeof rawSettings === 'object' && !Array.isArray(rawSettings)
+      ? rawSettings : null;
+    if (!raw || !reminderSettingsAnyOn(raw)) return { added: null, skipped: 0 };
+    if (reminderSettingsAnyOn(existingSettings)) return { added: null, skipped: 1 };
+    const hours = [7, 12, 17, 19, 21];
+    const boolOk = ['weeklySummary', 'billReminder', 'gentleNudge', 'haulTelegram']
+      .every((k) => raw[k] === undefined || typeof raw[k] === 'boolean');
+    const hourOk = raw.hourWib === undefined || hours.includes(Number(raw.hourWib));
+    const langOk = raw.lang === undefined || raw.lang === 'id' || raw.lang === 'en';
+    if (!boolOk || !hourOk || !langOk) return { added: null, skipped: 1 };
+    return {
+      added: {
+        weeklySummary: Boolean(raw.weeklySummary),
+        billReminder: Boolean(raw.billReminder),
+        gentleNudge: Boolean(raw.gentleNudge),
+        haulTelegram: Boolean(raw.haulTelegram),
+        hourWib: raw.hourWib === undefined ? 19 : Number(raw.hourWib),
+        lang: raw.lang === 'en' ? 'en' : 'id'
+      },
+      skipped: 0
+    };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -495,6 +724,12 @@
       newTransfers: [], skippedTransfers: 0, unmappedTransfers: [],
       newEntities: [], skippedEntities: 0,
       newCurrencyRates: {},
+      newQuickTemplates: [], skippedQuickTemplates: 0,
+      newCategoryRules: [], skippedCategoryRules: 0,
+      newSubscriptionConfirmed: [], skippedSubscriptionConfirmed: 0,
+      newSubscriptionDismissed: [],
+      newZakatSettings: null, skippedZakatSettings: 0,
+      newReminderSettings: null, skippedReminderSettings: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -514,7 +749,15 @@
     const rawDueDates = (src.debtDueDates && typeof src.debtDueDates === 'object' && !Array.isArray(src.debtDueDates)) ? src.debtDueDates : null;
     const rawTransfers = Array.isArray(src.transfers) ? src.transfers : null;
     const rawEntities = src.entities ? src.entities : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities) return empty;
+    const rawQuickTemplates = Array.isArray(src.quickTemplates) ? src.quickTemplates : null;
+    const rawCategoryRules = Array.isArray(src.categoryRules) ? src.categoryRules : null;
+    const rawSubscriptionTracker = (src.subscriptionTracker && typeof src.subscriptionTracker === 'object' && !Array.isArray(src.subscriptionTracker))
+      ? src.subscriptionTracker : null;
+    const rawZakatSettings = (src.zakatSettings && typeof src.zakatSettings === 'object' && !Array.isArray(src.zakatSettings))
+      ? src.zakatSettings : null;
+    const rawReminderSettings = (src.reminderSettings && typeof src.reminderSettings === 'object' && !Array.isArray(src.reminderSettings))
+      ? src.reminderSettings : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings && !rawReminderSettings) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -554,6 +797,11 @@
       if (!existingRates[code]) newCurrencyRates[code] = backupRates[code];
     });
     const entityRes = filterNewBackupEntities(rawEntities, existing.entities);
+    const tplRes = filterNewBackupQuickTemplates(rawQuickTemplates, existing.quickTemplates, existingWallets);
+    const ruleRes = filterNewBackupCategoryRules(rawCategoryRules, existing.categoryRules, existingWallets);
+    const subRes = filterNewBackupSubscriptionTracker(rawSubscriptionTracker, existing.subscriptionTracker);
+    const zakatRes = filterNewBackupZakatSettings(rawZakatSettings, existing.zakatSettings);
+    const reminderRes = filterNewBackupReminderSettings(rawReminderSettings, existing.reminderSettings);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -580,6 +828,12 @@
       unmappedTransfers: transferRes.unmapped,
       newEntities: entityRes.added, skippedEntities: entityRes.skipped,
       newCurrencyRates,
+      newQuickTemplates: tplRes.added, skippedQuickTemplates: tplRes.skipped,
+      newCategoryRules: ruleRes.added, skippedCategoryRules: ruleRes.skipped,
+      newSubscriptionConfirmed: subRes.added, skippedSubscriptionConfirmed: subRes.skipped,
+      newSubscriptionDismissed: subRes.newDismissed,
+      newZakatSettings: zakatRes.added, skippedZakatSettings: zakatRes.skipped,
+      newReminderSettings: reminderRes.added, skippedReminderSettings: reminderRes.skipped,
       unmappedTransactions
     };
   }
@@ -821,6 +1075,7 @@
 
   const backupApi = {
     prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeSubscriptionRadar, computeCycleForecast,
+    filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings, filterNewBackupReminderSettings,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
     filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };

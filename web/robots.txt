@@ -1,0 +1,8 @@
+# MyKeuGuech — https://liandimiko.github.io/mykeuangan/
+# Catatan: perayap hanya menghormati robots.txt di root domain
+# (liandimiko.github.io/robots.txt), yang berada di luar repo ini.
+# Berkas ini tetap disertakan sebagai deklarasi maksud + penunjuk sitemap.
+User-agent: *
+Allow: /
+
+Sitemap: https://liandimiko.github.io/mykeuangan/sitemap.xml

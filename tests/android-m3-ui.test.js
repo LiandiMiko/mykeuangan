@@ -37,7 +37,9 @@ test('wave v3.19 enforces Android Material Design 3 surfaces, bottom sheets, and
   assert.match(formHtml, /sticky bottom-\[calc\(3\.5rem\+var\(--safe-area-inset-bottom,env\(safe-area-inset-bottom,0px\)\)\)\]/);
   assert.match(formHtml, /appearance-none/);
   assert.match(formHtml, /ph-caret-down/);
-  assert.match(budgetingHtml, /grid-cols-2 w-full sm:w-auto/);
+  // Langkah 1 Catat Cepat (S6): tombol aksi Budgeting tumpuk vertikal
+  // di HP supaya labelnya utuh (dulu grid-cols-2 terpotong "Rekomendasi Oto…").
+  assert.match(budgetingHtml, /grid-cols-1 w-full sm:w-auto/);
 
   assert.match(uiCalendarJs, /w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-brand/);
   assert.match(uiDashboardJs, /flex-col items-end gap-1\.5 sm:flex-row/);
