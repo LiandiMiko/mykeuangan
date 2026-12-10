@@ -256,7 +256,7 @@ test('demo: seed zakat masuk akal, simpan persisten di sesi, reset bersih', asyn
   vm.runInContext(apiJs, sandbox);
   const demo = sandbox.__mkDemo;
   const initial = await demo.handleCall('getInitialData', []);
-  assert.equal(initial.zakatSettings.goldPricePerGram, 1400000, 'harga emas contoh demo');
+  assert.equal(initial.zakatSettings.goldPricePerGram, null, 'demo tanpa harga manual: otomatis CoinGecko yang mengisi');
   assert.equal(initial.zakatSettings.haulReminder, true);
   assert.ok(initial.categories.pengeluaran.includes('Zakat/Sedekah'));
   assert.ok(initial.assets.some((a) => a.type === 'emas' && a.quantity === 10),
@@ -278,7 +278,7 @@ test('demo: seed zakat masuk akal, simpan persisten di sesi, reset bersih', asyn
     /Harga emas per gram/);
   demo.resetState();
   const fresh = await demo.handleCall('getInitialData', []);
-  assert.equal(fresh.zakatSettings.goldPricePerGram, 1400000, 'reset demo kembali ke seed');
+  assert.equal(fresh.zakatSettings.goldPricePerGram, null, 'reset demo kembali ke seed tanpa harga manual');
 });
 
 test('isolasi server: settings RLS own-rows, tanpa migrasi, offline+cache ikut', () => {
@@ -360,7 +360,11 @@ test('panel UI: sesudah Target, rumus+disclaimer terlihat, catat lewat form + Ur
     'panel tidak mencatat transaksi sendiri (hanya form + Simpan pengguna)');
   assert.match(ui, /min-h-11/, 'target sentuh 44px');
   assert.ok(!/fetch\(|XMLHttpRequest|https?:\/\//.test(ui),
-    'panel tidak mengambil harga emas dari internet');
+    'panel tidak fetch sendiri: lewat jalur CoinGecko existing supabase-portfolio');
+  assert.match(ui, /fetchCoinGeckoIdrPrices/,
+    'harga emas otomatis dari CoinGecko PAXG existing');
+  assert.match(ui, /zakat\.gold_auto_source/, 'label sumber CoinGecko + waktu ambil');
+  assert.match(ui, /zakat\.disclaimer/, 'disclaimer bukan fatwa tetap tampil');
   const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
   assert.ok(!/data-view="zakat"|view-zakat/.test(shell + budgeting),
     'tidak ada view/tab zakat baru (sidebar mobile tidak diduplikasi)');
@@ -375,6 +379,6 @@ test('i18n ID + EN untuk semua label zakat, disclaimer bukan fatwa dua bahasa', 
   }
   assert.match(i18nHtml, /bukan fatwa — sesuaikan dengan keyakinan\/lembaga zakatmu/);
   assert.match(i18nHtml, /not a fatwa — adjust it to your own conviction or zakat institution/);
-  assert.match(i18nHtml, /tidak mengambil harga emas dari internet/);
-  assert.match(i18nHtml, /does not fetch gold prices from the internet/);
+  assert.match(i18nHtml, /Otomatis dari CoinGecko \(PAX Gold\)/);
+  assert.match(i18nHtml, /Automatic from CoinGecko \(PAX Gold\)/);
 });
