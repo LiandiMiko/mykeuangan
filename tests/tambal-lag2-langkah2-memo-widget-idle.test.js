@@ -177,9 +177,14 @@ test('memo: prewarm idle mengisi agregat budgeting, jadwal basi dibuang', async 
   sandbox.mkAgg.forecast('2026-12', '2026-12-10');
   sandbox.mkAgg.runway('2026-12-10');
   assert.ok(sandbox.mkAgg.stats().hits >= hitsBefore + 4, 'agregat budgeting/runway hit sesudah prewarm');
+  // Langkah 6b: panel kotor prioritas sudah digambar saat idle
+  // (di callback prewarm di atas), jadi buka tab tidak menggambar
+  // ulang — kontrak lama "digambar saat dibuka" digantikan ini.
+  assert.ok(panelCalls.includes('renderBudgeting'), 'panel kotor digambar saat idle');
+  assert.equal(sandbox.mkLazyRender.isDirty('budgeting'), false);
   panelCalls.length = 0;
   sandbox.switchView('budgeting');
-  assert.ok(panelCalls.includes('renderBudgeting'), 'panel kotor digambar saat dibuka');
+  assert.ok(!panelCalls.includes('renderBudgeting'), 'buka tab sesudah prewarm tidak menggambar ulang');
 });
 
 test('memo: wiring konsumen memakai mkAgg, bump sebelum panel digambar', () => {
