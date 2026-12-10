@@ -455,6 +455,8 @@
     DB.debtDueDates = data.debtDueDates || DB.debtDueDates || {};
     DB.quickTemplates = Array.isArray(data.quickTemplates) ? data.quickTemplates : (DB.quickTemplates || []);
     DB.categoryRules = Array.isArray(data.categoryRules) ? data.categoryRules : (DB.categoryRules || []);
+    DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
+      ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');
     if (uEl) { uEl.innerText = root.sessionUser; uEl.title = root.sessionUser; }

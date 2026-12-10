@@ -437,6 +437,20 @@
       return { categoryRules: rules };
     },
 
+    // Langkah 4 Catat Cepat: simpan penanda langganan ke settings
+    // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
+    // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
+    async api_saveSubscriptionTracker(tracker) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeSubscriptionTracker !== 'function') {
+        throw new Error('Modul langganan belum siap. Muat ulang aplikasi.');
+      }
+      const { tracker: clean, errors } = fp.normalizeSubscriptionTracker(tracker, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('subscriptionTracker', JSON.stringify(clean));
+      return { subscriptionTracker: clean };
+    },
+
     // T4: hapus akun wajib autentikasi ulang yang SEGAR. Dua jalur
     // (server `delete-account` yang memutuskan; klien hanya meneruskan
     // bukti yang diminta):

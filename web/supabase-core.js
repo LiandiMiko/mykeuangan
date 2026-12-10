@@ -354,6 +354,23 @@
     } catch (_) { return []; }
   }
 
+  // Langkah 4 Catat Cepat: penanda langganan (pola terkonfirmasi
+  // + usulan ditolak), pola sama persis dengan template/aturan
+  // (settings per pengguna, RLS own-rows, tanpa migrasi).
+  function parseSubscriptionTrackerSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeSubscriptionTracker === 'function') {
+        return fp.normalizeSubscriptionTracker(parsed).tracker;
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? { confirmed: Array.isArray(parsed.confirmed) ? parsed.confirmed : [],
+            dismissed: Array.isArray(parsed.dismissed) ? parsed.dismissed : [] }
+        : { confirmed: [], dismissed: [] };
+    } catch (_) { return { confirmed: [], dismissed: [] }; }
+  }
+
   function parseCurrencyRatesSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -602,6 +619,7 @@
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
       quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
       categoryRules: parseCategoryRulesSetting(settings.categoryRules),
+      subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

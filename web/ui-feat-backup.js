@@ -164,6 +164,14 @@
       categoryRules: (DB.categoryRules || []).map((rule) => Object.assign({}, rule, {
         walletName: ((DB.wallets || []).find((w) => String(w.id) === String(rule.walletId)) || {}).name || ''
       })),
+      // Langkah 4 Catat Cepat: penanda langganan ikut backup;
+      // dompet dirujuk nama supaya restore lintas akun tetap benar.
+      subscriptionTracker: {
+        confirmed: ((DB.subscriptionTracker && DB.subscriptionTracker.confirmed) || []).map((c) => Object.assign({}, c, {
+          walletName: ((DB.wallets || []).find((w) => String(w.id) === String(c.walletId)) || {}).name || ''
+        })),
+        dismissed: ((DB.subscriptionTracker && DB.subscriptionTracker.dismissed) || []).slice()
+      },
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -350,6 +358,37 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Langkah 4: penanda langganan pola sama — gabung lewat
+    // settings per pengguna sesudah restore utama, dompet nama ->
+    // id akun ini. Gagal dilaporkan jujur.
+    const newSubs = Array.isArray(plan.newSubscriptionConfirmed) ? plan.newSubscriptionConfirmed : [];
+    const newDismissed = Array.isArray(plan.newSubscriptionDismissed) ? plan.newSubscriptionDismissed : [];
+    if (newSubs.length || newDismissed.length) {
+      try {
+        const walletIdByName = new Map((DB.wallets || [])
+          .map((w) => [String(w.name || '').trim().toLowerCase(), w.id]));
+        const current = DB.subscriptionTracker && typeof DB.subscriptionTracker === 'object'
+          ? DB.subscriptionTracker : { confirmed: [], dismissed: [] };
+        const merged = {
+          confirmed: (current.confirmed || []).concat(newSubs.map((c) => {
+            const clean = Object.assign({}, c, {
+              walletId: walletIdByName.get(String(c.walletName || '').trim().toLowerCase()) || ''
+            });
+            delete clean.walletName;
+            if (!clean.id) delete clean.id;
+            return clean;
+          })).slice(0, 100),
+          dismissed: Array.from(new Set((current.dismissed || []).concat(newDismissed))).slice(-200)
+        };
+        const saved = await callServer('api_saveSubscriptionTracker', merged);
+        if (saved && saved.subscriptionTracker) DB.subscriptionTracker = saved.subscriptionTracker;
+        else if (saved && saved._offlineQueued) DB.subscriptionTracker = merged;
+        if (typeof root.renderRecurring === 'function') root.renderRecurring();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi penanda langganan gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -366,7 +405,8 @@
       ['Aset baru', (plan.newAssets || []).length, plan.skippedAssets || 0],
       ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0],
       ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0],
-      ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0]
+      ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0],
+      ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`

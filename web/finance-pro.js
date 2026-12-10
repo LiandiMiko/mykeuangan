@@ -674,12 +674,536 @@
     return { total: Math.round(total), targetSum: Number(targetSum.toFixed(1)), rows };
   }
 
+  // ============================================================
+  // Langkah 4 Catat Cepat (F3): PELACAK LANGGANAN.
+  // Pola terdeteksi = USULAN saja. Langganan hanya lahir dari
+  // konfirmasi eksplisit pengguna: (a) jadwal rutin yang ditandai
+  // langganan (kolom is_subscription yang sudah ada), atau
+  // (b) pola transaksi yang dikonfirmasi pengguna, tersimpan di
+  // settings per pengguna (key 'subscriptionTracker', RLS
+  // own-rows, tanpa migrasi). Usulan yang ditolak ("Bukan
+  // langganan") juga tersimpan di settings yang sama supaya tidak
+  // ditawarkan lagi di perangkat mana pun. Konfirmasi TIDAK
+  // membuat jadwal rutin dan TIDAK mencatat transaksi; membuat
+  // jadwal tetap lewat form existing + tombol Simpan pengguna.
+  // Total TIDAK pernah menjumlah mata uang berbeda: ringkasan
+  // dikelompokkan per mata uang apa adanya.
+  // ============================================================
+  const SUBSCRIPTION_CONFIRMED_MAX = 100;
+  const SUBSCRIPTION_DISMISSED_MAX = 200;
+  const SUBSCRIPTION_CURRENCIES = ['IDR', 'USD', 'SGD', 'EUR', 'GBP', 'AUD', 'JPY', 'MYR', 'CNY', 'USDT', 'USDC'];
+  const SUBSCRIPTION_FREQUENCIES = ['weekly', 'monthly', 'yearly'];
+
+  function subIsValidIsoDay(value) {
+    const v = String(value || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v.startsWith('0000-')) return false;
+    const [y, m, d] = v.split('-').map(Number);
+    if (m < 1 || m > 12 || d < 1 || d > 31) return false;
+    return new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10) === v;
+  }
+  function subIsoMs(v) { const [y, m, d] = String(v).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); }
+  function subAddDays(v, days) { return new Date(subIsoMs(v) + days * 86400000).toISOString().slice(0, 10); }
+  function subAddMonths(anchor, months) {
+    const [y, m, d] = String(anchor).slice(0, 10).split('-').map(Number);
+    const idx = (y * 12 + (m - 1)) + months;
+    const ny = Math.floor(idx / 12); const nm = (idx % 12) + 1;
+    const nd = Math.min(d, new Date(Date.UTC(ny, nm, 0)).getUTCDate());
+    return ny + '-' + String(nm).padStart(2, '0') + '-' + String(nd).padStart(2, '0');
+  }
+  function subAdvanceDate(fromDate, frequency, intervalCount, steps) {
+    const n = Math.max(1, Math.min(12, Math.trunc(Number(intervalCount) || 1)));
+    const k = Math.max(0, Math.trunc(Number(steps) || 0));
+    if (!subIsValidIsoDay(fromDate)) return '';
+    if (frequency === 'weekly') return subAddDays(fromDate, 7 * n * k);
+    if (frequency === 'yearly') return subAddMonths(fromDate, 12 * n * k);
+    return subAddMonths(fromDate, n * k);
+  }
+  // Tanggal tagih berikut PERKIRAAN dari kemunculan terakhir pola:
+  // maju selangkah demi selangkah sampai >= hari ini (pola yang
+  // telat beberapa hari tidak menampilkan tanggal lampau).
+  function subNextEstimatedDate(lastDate, frequency, intervalCount, today) {
+    if (!subIsValidIsoDay(lastDate)) return '';
+    const floor = subIsValidIsoDay(today) ? String(today).slice(0, 10) : lastDate;
+    const n = Math.max(1, Math.min(12, Math.trunc(Number(intervalCount) || 1)));
+    const intervalDays = frequency === 'weekly' ? 7 * n
+      : frequency === 'yearly' ? 365 * n : 30 * n;
+    // Tanggal perkiraan yang baru saja lewat (<=14 hari / setengah
+    // interval) tetap ditampilkan apa adanya — melompat sebulan
+    // menyembunyikan tagihan yang mungkin baru terpotong.
+    const graceDays = Math.min(14, Math.floor(intervalDays / 2));
+    let prev = '';
+    for (let k = 1; k <= 60; k += 1) {
+      const cand = subAdvanceDate(lastDate, frequency, intervalCount, k);
+      if (cand >= floor) {
+        if (prev && Math.round((subIsoMs(floor) - subIsoMs(prev)) / 86400000) <= graceDays) return prev;
+        return cand;
+      }
+      prev = cand;
+    }
+    return subAdvanceDate(lastDate, frequency, intervalCount, 60);
+  }
+  function normalizeSubscriptionNote(note) {
+    return String(note || '')
+      .replace(/\(rutin\)\s*$/i, '')
+      .toLocaleLowerCase()
+      .replace(/[0-9]+/g, ' ')
+      .replace(/[^a-zà-ÿ\s]/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+  function subscriptionPatternKey(kategori, keterangan, currency) {
+    const kat = String(kategori || '').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+    const cur = SUBSCRIPTION_CURRENCIES.includes(String(currency || '').toUpperCase())
+      ? String(currency).toUpperCase() : 'IDR';
+    return 'pengeluaran|' + kat + '|' + normalizeSubscriptionNote(keterangan) + '|' + cur;
+  }
+  function subTxCurrency(tx, wallets) {
+    if (tx && tx.currency && SUBSCRIPTION_CURRENCIES.includes(String(tx.currency).toUpperCase())) {
+      return String(tx.currency).toUpperCase();
+    }
+    if (tx && tx.walletId && Array.isArray(wallets)) {
+      const w = wallets.find((x) => x && String(x.id) === String(tx.walletId));
+      if (w && SUBSCRIPTION_CURRENCIES.includes(String(w.currency || '').toUpperCase())) {
+        return String(w.currency).toUpperCase();
+      }
+    }
+    return 'IDR';
+  }
+  function subMedian(values) {
+    const sorted = values.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+  function subRoundMoney(amount, currency) {
+    const decimals = (currency === 'IDR' || currency === 'JPY') ? 0 : 2;
+    const f = Math.pow(10, decimals);
+    return Math.round((Number(amount) || 0) * f) / f;
+  }
+  // Setara per bulan/tahun dari satu siklus. Mingguan x52,
+  // bulanan x12/interval, tahunan x1/interval — dibagi 12 untuk
+  // bulanan. Dibulatkan ke desimal mata uangnya.
+  function subscriptionMonthlyEquivalent(nominal, frequency, intervalCount, currency) {
+    const n = Math.max(1, Math.min(12, Math.trunc(Number(intervalCount) || 1)));
+    const annualFactor = frequency === 'weekly' ? 52 / n
+      : frequency === 'yearly' ? 1 / n : 12 / n;
+    const annual = (Number(nominal) || 0) * annualFactor;
+    return {
+      monthly: subRoundMoney(annual / 12, currency),
+      annual: subRoundMoney(annual, currency)
+    };
+  }
+  // Bukti naik/turun harga dari riwayat nominal satu pola:
+  // nominal terakhir vs nominal berbeda terakhir sebelumnya.
+  // Ambang 1% supaya goyangan kecil (mis. kurs) tidak jadi badge.
+  function subscriptionPriceChange(items) {
+    const sorted = (Array.isArray(items) ? items : [])
+      .filter((it) => it && subIsValidIsoDay(it.tanggal) && Number(it.nominal) > 0)
+      .slice().sort((a, b) => (a.tanggal < b.tanggal ? -1 : a.tanggal > b.tanggal ? 1 : 0));
+    if (sorted.length < 2) return null;
+    const last = sorted[sorted.length - 1];
+    const toNominal = Number(last.nominal);
+    for (let i = sorted.length - 2; i >= 0; i -= 1) {
+      const fromNominal = Number(sorted[i].nominal);
+      if (fromNominal === toNominal) continue;
+      const deltaPct = ((toNominal - fromNominal) / fromNominal) * 100;
+      if (Math.abs(deltaPct) < 1) return null;
+      return {
+        direction: deltaPct > 0 ? 'up' : 'down',
+        fromNominal, toNominal,
+        fromDate: String(sorted[i].tanggal).slice(0, 10),
+        toDate: String(last.tanggal).slice(0, 10),
+        deltaPct: Math.round(deltaPct * 10) / 10
+      };
+    }
+    return null;
+  }
+  function subPrevDistinctNominal(items) {
+    const sorted = (Array.isArray(items) ? items : []).slice()
+      .sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1));
+    if (sorted.length < 2) return null;
+    const lastNominal = Number(sorted[sorted.length - 1].nominal);
+    for (let i = sorted.length - 2; i >= 0; i -= 1) {
+      if (Number(sorted[i].nominal) !== lastNominal) return Number(sorted[i].nominal);
+    }
+    return null;
+  }
+
+  // Normalisasi penanda langganan tersimpan (satu sumber
+  // kebenaran: UI, handler settings server, demo, backup/restore).
+  function normalizeSubscriptionTracker(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const errors = [];
+    const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : null;
+    if (!src) {
+      return {
+        tracker: { confirmed: [], dismissed: [] },
+        errors: strict ? ['Data penanda langganan tidak valid.'] : []
+      };
+    }
+    const rawConfirmed = Array.isArray(src.confirmed) ? src.confirmed : [];
+    const rawDismissed = Array.isArray(src.dismissed) ? src.dismissed : [];
+    if (rawConfirmed.length > SUBSCRIPTION_CONFIRMED_MAX) {
+      errors.push(`Maksimal ${SUBSCRIPTION_CONFIRMED_MAX} langganan terkonfirmasi. Hapus penanda lama dulu.`);
+    }
+    if (rawDismissed.length > SUBSCRIPTION_DISMISSED_MAX) {
+      errors.push(`Maksimal ${SUBSCRIPTION_DISMISSED_MAX} usulan yang ditolak tersimpan.`);
+    }
+    const seenKeys = new Set();
+    const confirmed = [];
+    rawConfirmed.slice(0, SUBSCRIPTION_CONFIRMED_MAX).forEach((entry, i) => {
+      const at = `Langganan ke-${i + 1}`;
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+        errors.push(`${at} tidak valid.`); return;
+      }
+      const name = String(entry.name || entry.keterangan || '').trim().slice(0, 120);
+      const kategori = String(entry.kategori || '').trim().slice(0, 80);
+      const nominal = Number(entry.nominal);
+      const currency = String(entry.currency || 'IDR').toUpperCase();
+      const frequency = SUBSCRIPTION_FREQUENCIES.includes(entry.frequency) ? entry.frequency : null;
+      if (!name) { errors.push(`${at} belum punya nama.`); return; }
+      if (!kategori) { errors.push(`${at} ("${name}") belum punya kategori.`); return; }
+      if (!Number.isFinite(nominal) || nominal <= 0 || nominal > QUICK_TEMPLATE_MAX_NOMINAL) {
+        errors.push(`${at} ("${name}") nominalnya tidak valid.`); return;
+      }
+      if (!SUBSCRIPTION_CURRENCIES.includes(currency)) {
+        errors.push(`${at} ("${name}") mata uangnya tidak didukung.`); return;
+      }
+      if (!frequency) { errors.push(`${at} ("${name}") siklusnya tidak valid.`); return; }
+      const keterangan = String(entry.keterangan || name).trim().slice(0, 200);
+      const key = String(entry.key || subscriptionPatternKey(kategori, keterangan, currency)).trim().slice(0, 240);
+      if (!key || seenKeys.has(key)) {
+        if (strict) errors.push(`${at} ("${name}") duplikat.`);
+        return;
+      }
+      seenKeys.add(key);
+      const prevNominal = Number(entry.prevNominal);
+      confirmed.push({
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(entry.id || '')) ? String(entry.id) : 'sub-' + (i + 1),
+        key, name, keterangan, kategori,
+        nominal: subRoundMoney(nominal, currency),
+        prevNominal: Number.isFinite(prevNominal) && prevNominal > 0 && prevNominal !== nominal
+          ? subRoundMoney(prevNominal, currency) : null,
+        currency, frequency,
+        intervalCount: Math.max(1, Math.min(12, Math.trunc(Number(entry.intervalCount) || 1))),
+        walletId: String(entry.walletId || '').trim().slice(0, 64),
+        lastDate: subIsValidIsoDay(entry.lastDate) ? String(entry.lastDate).slice(0, 10) : '',
+        occurrences: Math.max(0, Math.trunc(Number(entry.occurrences) || 0))
+      });
+    });
+    const dismissed = [];
+    const seenDismissed = new Set();
+    rawDismissed.slice(-SUBSCRIPTION_DISMISSED_MAX).forEach((k) => {
+      const key = String(k || '').trim().slice(0, 240);
+      if (!key || seenDismissed.has(key) || seenKeys.has(key)) return;
+      seenDismissed.add(key);
+      dismissed.push(key);
+    });
+    return { tracker: { confirmed, dismissed }, errors };
+  }
+
+  // Kelompokkan transaksi pengeluaran per pola langganan.
+  // forDetection=true membuang hasil posting recurring/transfer/
+  // split/reimburse/utang (bukan bukti pola baru); riwayat harga
+  // (false) tetap menghitung posting recurring sebagai bukti.
+  function groupSubscriptionTransactions(transactions, wallets, forDetection) {
+    const groups = new Map();
+    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+      if (!tx || tx.tipe !== 'Pengeluaran') return;
+      const tanggal = String(tx.tanggal || '').slice(0, 10);
+      const nominal = Number(tx.nominal) || 0;
+      const kategori = String(tx.kategori || '').trim();
+      const keterangan = String(tx.keterangan || '').trim();
+      if (!subIsValidIsoDay(tanggal) || nominal <= 0 || !kategori) return;
+      if (/^(utang|piutang|transfer)\b/i.test(kategori)) return;
+      if (tx.splitGroupId || tx.split_group_id || tx.transferId || tx.isTransfer) return;
+      if (/\[reimburse\b|\[split\b/i.test(keterangan)) return;
+      const source = String(tx.source || '').toLowerCase();
+      if (['transfer', 'split', 'reimburse'].includes(source)) return;
+      if (forDetection && (source === 'recurring' || /\(rutin\)\s*$/i.test(keterangan))) return;
+      const noteKey = normalizeSubscriptionNote(keterangan);
+      if (noteKey.length < 2) return;
+      const currency = subTxCurrency(tx, wallets);
+      const key = subscriptionPatternKey(kategori, keterangan, currency);
+      if (!groups.has(key)) groups.set(key, { key, kategori, currency, noteKey, items: [] });
+      groups.get(key).items.push({
+        tanggal, nominal, keterangan,
+        walletId: String(tx.walletId || '')
+      });
+    });
+    // Satu kemunculan per tanggal; urut kronologis.
+    groups.forEach((group) => {
+      const byDate = new Map();
+      group.items.forEach((it) => { if (!byDate.has(it.tanggal)) byDate.set(it.tanggal, it); });
+      group.items = Array.from(byDate.values())
+        .sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1));
+    });
+    return groups;
+  }
+
+  // Deteksi USULAN langganan: keterangan+kategori sama, >=3x,
+  // interval teratur (mingguan 1-4 / bulanan 1,2,3,6 / tahunan),
+  // nominal mirip (toleransi cukup untuk satu kenaikan harga),
+  // kemunculan terakhir masih segar, belum jadi jadwal rutin,
+  // belum dikonfirmasi, belum ditolak pengguna.
+  function detectSubscriptionPatterns(transactions, options) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const today = subIsValidIsoDay(opts.today) ? String(opts.today).slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const limit = Math.max(1, Math.min(10, Math.trunc(Number(opts.limit) || 5)));
+    const tracker = normalizeSubscriptionTracker(opts.tracker).tracker;
+    const confirmedKeys = new Set(tracker.confirmed.map((c) => c.key));
+    const dismissedKeys = new Set(tracker.dismissed);
+    const existing = (Array.isArray(opts.recurring) ? opts.recurring : []).map((r) => ({
+      kategoriKey: String((r && r.kategori) || '').trim().toLocaleLowerCase(),
+      noteKey: normalizeSubscriptionNote(r && r.keterangan),
+      nominal: Number(r && r.nominal) || 0,
+      tipe: r && r.tipe
+    }));
+    const groups = groupSubscriptionTransactions(transactions, opts.wallets, true);
+    const proposals = [];
+    groups.forEach((group) => {
+      if (confirmedKeys.has(group.key) || dismissedKeys.has(group.key)) return;
+      const items = group.items.filter((it) => it.tanggal <= today);
+      if (items.length < 3) return;
+      const gaps = [];
+      for (let i = 1; i < items.length; i += 1) {
+        gaps.push(Math.round((subIsoMs(items[i].tanggal) - subIsoMs(items[i - 1].tanggal)) / 86400000));
+      }
+      const medianGap = subMedian(gaps);
+      let frequency = null; let intervalCount = 1; let expectedGap = 0;
+      const weekN = Math.round(medianGap / 7);
+      if (weekN >= 1 && weekN <= 4 && Math.abs(medianGap - weekN * 7) <= 2) {
+        frequency = 'weekly'; intervalCount = weekN; expectedGap = weekN * 7;
+      } else {
+        const monthOptions = [1, 2, 3, 6, 12];
+        const monthN = monthOptions.reduce((best, n) =>
+          Math.abs(medianGap - n * 30.4375) < Math.abs(medianGap - best * 30.4375) ? n : best, 1);
+        if (Math.abs(medianGap - monthN * 30.4375) <= Math.max(5, monthN * 30.4375 * 0.16)) {
+          if (monthN === 12) { frequency = 'yearly'; intervalCount = 1; }
+          else { frequency = 'monthly'; intervalCount = monthN; }
+          expectedGap = monthN * 30.4375;
+        }
+      }
+      if (!frequency) return;
+      const gapTol = Math.max(4, expectedGap * 0.22);
+      if (!gaps.every((g) => Math.abs(g - expectedGap) <= gapTol)) return;
+      const nominals = items.map((it) => it.nominal);
+      const medianNominal = subMedian(nominals);
+      // Toleransi cukup untuk satu kenaikan harga (~20%), tapi
+      // pengeluaran bervariasi (belanja/bensin bulanan) bukan
+      // langganan: nominal harus rapat di sekitar median.
+      const within = nominals.filter((n) => Math.abs(n - medianNominal) <= medianNominal * 0.25).length;
+      if (within < Math.ceil(items.length * 0.8)) return;
+      if (Math.max(...nominals) / Math.min(...nominals) > 1.3) return;
+      const last = items[items.length - 1];
+      const ageDays = Math.round((subIsoMs(today) - subIsoMs(last.tanggal)) / 86400000);
+      if (ageDays > expectedGap * 1.6 + 14) return;
+      const alreadyRecurring = existing.some((r) => r.tipe === 'Pengeluaran' &&
+        r.kategoriKey === group.kategori.trim().toLocaleLowerCase() &&
+        ((group.noteKey && r.noteKey === group.noteKey) ||
+          (group.currency === 'IDR' && r.nominal > 0 &&
+            Math.abs(r.nominal - medianNominal) <= Math.max(medianNominal * 0.2, 5000))));
+      if (alreadyRecurring) return;
+      const displayNote = items.map((it) => it.keterangan).filter(Boolean).pop() || group.kategori;
+      proposals.push({
+        key: group.key,
+        name: displayNote.replace(/\(rutin\)\s*$/i, '').trim() || group.kategori,
+        keterangan: displayNote,
+        kategori: group.kategori,
+        nominal: subRoundMoney(last.nominal, group.currency),
+        prevNominal: subPrevDistinctNominal(items),
+        currency: group.currency,
+        frequency, intervalCount,
+        walletId: last.walletId || '',
+        occurrences: items.length,
+        firstDate: items[0].tanggal,
+        lastDate: last.tanggal,
+        nextDate: subNextEstimatedDate(last.tanggal, frequency, intervalCount, today),
+        priceChange: subscriptionPriceChange(items)
+      });
+    });
+    proposals.sort((a, b) => b.occurrences - a.occurrences ||
+      (a.lastDate < b.lastDate ? 1 : -1));
+    return proposals.slice(0, limit);
+  }
+
+  // Konfirmasi usulan = hanya menambah penanda di tracker.
+  // Fungsi ini TIDAK membuat jadwal rutin/transaksi apa pun.
+  function confirmSubscriptionProposal(tracker, proposal) {
+    const base = normalizeSubscriptionTracker(tracker).tracker;
+    if (!proposal || typeof proposal !== 'object') return base;
+    const entry = {
+      id: 'sub-' + Math.abs(Array.from(String(proposal.key || proposal.name || ''))
+        .reduce((h, ch) => ((h * 31) + ch.charCodeAt(0)) | 0, 7)).toString(36),
+      key: proposal.key,
+      name: proposal.name,
+      keterangan: proposal.keterangan || proposal.name,
+      kategori: proposal.kategori,
+      nominal: proposal.nominal,
+      prevNominal: proposal.prevNominal,
+      currency: proposal.currency,
+      frequency: proposal.frequency,
+      intervalCount: proposal.intervalCount,
+      walletId: proposal.walletId,
+      lastDate: proposal.lastDate,
+      occurrences: proposal.occurrences
+    };
+    const next = {
+      confirmed: base.confirmed.filter((c) => c.key !== entry.key).concat(entry),
+      dismissed: base.dismissed.filter((k) => k !== entry.key)
+    };
+    return normalizeSubscriptionTracker(next).tracker;
+  }
+  function dismissSubscriptionProposal(tracker, key) {
+    const base = normalizeSubscriptionTracker(tracker).tracker;
+    const cleanKey = String(key || '').trim().slice(0, 240);
+    if (!cleanKey) return base;
+    return normalizeSubscriptionTracker({
+      confirmed: base.confirmed.filter((c) => c.key !== cleanKey),
+      dismissed: base.dismissed.concat(cleanKey)
+    }).tracker;
+  }
+  function removeConfirmedSubscription(tracker, key) {
+    const base = normalizeSubscriptionTracker(tracker).tracker;
+    const cleanKey = String(key || '').trim();
+    return {
+      confirmed: base.confirmed.filter((c) => c.key !== cleanKey),
+      dismissed: base.dismissed
+    };
+  }
+
+  // Ringkasan panel: langganan terkonfirmasi dari jadwal rutin
+  // bertanda + pola terkonfirmasi, total per mata uang (tidak
+  // pernah dicampur), bukti naik/turun dari riwayat transaksi.
+  // nextDateForRecurring disuntik UI (FinanceAnalysis) supaya
+  // hitungan kemunculan jadwal tidak diduplikasi di sini.
+  function buildSubscriptionSummary(input) {
+    const opts = input && typeof input === 'object' ? input : {};
+    const today = subIsValidIsoDay(opts.today) ? String(opts.today).slice(0, 10)
+      : new Date().toISOString().slice(0, 10);
+    const wallets = Array.isArray(opts.wallets) ? opts.wallets : [];
+    const walletName = (id) => {
+      const w = wallets.find((x) => x && String(x.id) === String(id));
+      return w ? String(w.name || '') : '';
+    };
+    const tracker = normalizeSubscriptionTracker(opts.tracker).tracker;
+    const history = groupSubscriptionTransactions(opts.transactions, wallets, false);
+    const items = [];
+    const unmarkedRecurring = [];
+    const markedRecurringKeys = new Set();
+    (Array.isArray(opts.recurring) ? opts.recurring : []).forEach((r) => {
+      if (!r || r.tipe !== 'Pengeluaran') return;
+      const active = String(r.active) !== 'false' && r.active !== false;
+      if (!Boolean(r.isSubscription ?? r.is_subscription)) {
+        unmarkedRecurring.push({
+          id: r.id, kategori: r.kategori || '', keterangan: r.keterangan || '',
+          nominal: Number(r.nominal) || 0, frequency: r.frequency || 'monthly',
+          intervalCount: Math.max(1, Math.min(12, Math.trunc(Number(r.intervalCount) || 1))),
+          active
+        });
+        return;
+      }
+      let frequency = SUBSCRIPTION_FREQUENCIES.includes(r.frequency) ? r.frequency : 'monthly';
+      let intervalCount = Math.max(1, Math.min(12, Math.trunc(Number(r.intervalCount) || 1)));
+      if (r.frequency === 'biweekly') { frequency = 'weekly'; intervalCount = 2; }
+      const nominal = subRoundMoney(Number(r.nominal) || 0, 'IDR');
+      const equiv = subscriptionMonthlyEquivalent(nominal, frequency, intervalCount, 'IDR');
+      const histKey = subscriptionPatternKey(r.kategori, r.keterangan, 'IDR');
+      markedRecurringKeys.add(histKey);
+      const hist = history.get(histKey);
+      items.push({
+        source: 'recurring',
+        id: r.id,
+        key: histKey,
+        name: String(r.keterangan || '').trim() || String(r.kategori || ''),
+        keterangan: String(r.keterangan || ''),
+        kategori: String(r.kategori || ''),
+        nominal, currency: 'IDR', frequency, intervalCount,
+        monthlyEquivalent: equiv.monthly, annualEquivalent: equiv.annual,
+        nextDate: active && typeof opts.nextDateForRecurring === 'function'
+          ? (opts.nextDateForRecurring(r, today) || '') : '',
+        nextEstimated: false,
+        walletId: '', walletName: '',
+        active,
+        priceChange: hist ? subscriptionPriceChange(hist.items) : null
+      });
+    });
+    tracker.confirmed.forEach((c) => {
+      // Pola yang sudah dijadikan jadwal rutin bertanda langganan
+      // diwakili jadwalnya — jangan dihitung dua kali di total.
+      if (markedRecurringKeys.has(c.key)) return;
+      const hist = history.get(c.key);
+      const histItems = hist ? hist.items.filter((it) => it.tanggal <= today) : [];
+      const lastHist = histItems.length ? histItems[histItems.length - 1] : null;
+      const nominal = lastHist ? subRoundMoney(lastHist.nominal, c.currency) : c.nominal;
+      const lastDate = lastHist ? lastHist.tanggal : c.lastDate;
+      const walletId = (lastHist && lastHist.walletId) || c.walletId || '';
+      const equiv = subscriptionMonthlyEquivalent(nominal, c.frequency, c.intervalCount, c.currency);
+      let priceChange = histItems.length ? subscriptionPriceChange(histItems) : null;
+      if (!priceChange && c.prevNominal && c.prevNominal !== nominal) {
+        const deltaPct = ((nominal - c.prevNominal) / c.prevNominal) * 100;
+        if (Math.abs(deltaPct) >= 1) {
+          priceChange = {
+            direction: deltaPct > 0 ? 'up' : 'down',
+            fromNominal: c.prevNominal, toNominal: nominal,
+            fromDate: '', toDate: lastDate || '',
+            deltaPct: Math.round(deltaPct * 10) / 10
+          };
+        }
+      }
+      items.push({
+        source: 'pattern',
+        id: c.id,
+        key: c.key,
+        name: c.name,
+        keterangan: c.keterangan,
+        kategori: c.kategori,
+        nominal, currency: c.currency,
+        frequency: c.frequency, intervalCount: c.intervalCount,
+        monthlyEquivalent: equiv.monthly, annualEquivalent: equiv.annual,
+        nextDate: lastDate ? subNextEstimatedDate(lastDate, c.frequency, c.intervalCount, today) : '',
+        nextEstimated: true,
+        walletId, walletName: walletName(walletId),
+        active: true,
+        occurrences: histItems.length || c.occurrences || 0,
+        lastDate: lastDate || '',
+        priceChange
+      });
+    });
+    items.sort((a, b) => Number(b.active) - Number(a.active) ||
+      String(a.currency).localeCompare(String(b.currency)) ||
+      b.monthlyEquivalent - a.monthlyEquivalent);
+    const totalsByCurrency = {};
+    items.filter((it) => it.active).forEach((it) => {
+      if (!totalsByCurrency[it.currency]) {
+        totalsByCurrency[it.currency] = { currency: it.currency, monthly: 0, annual: 0, count: 0 };
+      }
+      const bucket = totalsByCurrency[it.currency];
+      bucket.monthly = subRoundMoney(bucket.monthly + it.monthlyEquivalent, it.currency);
+      bucket.annual = subRoundMoney(bucket.annual + it.annualEquivalent, it.currency);
+      bucket.count += 1;
+    });
+    return {
+      items,
+      unmarkedRecurring,
+      totalsByCurrency,
+      activeCount: items.filter((it) => it.active).length,
+      totalCount: items.length
+    };
+  }
+
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
     normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules,
     CATEGORY_RULE_MAX,
     parseQuickTxInput, buildFrequentTemplates, normalizeQuickTemplates, sortQuickTemplates,
     QUICK_TEMPLATE_MAX, computeAnnualRecap, compareTwoPeriods,
+    normalizeSubscriptionTracker, detectSubscriptionPatterns,
+    confirmSubscriptionProposal, dismissSubscriptionProposal,
+    removeConfirmedSubscription, buildSubscriptionSummary,
+    subscriptionMonthlyEquivalent, subscriptionPriceChange,
+    subscriptionPatternKey, normalizeSubscriptionNote,
+    SUBSCRIPTION_CONFIRMED_MAX, SUBSCRIPTION_DISMISSED_MAX,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance
   };
   root.FinancePro = api;

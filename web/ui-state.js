@@ -36,7 +36,10 @@
     // (settings server; demo = state sesi).
     quickTemplates: [],
     // Langkah 3 Catat Cepat: aturan auto-kategori per pengguna.
-    categoryRules: []
+    categoryRules: [],
+    // Langkah 4 Catat Cepat: penanda langganan per pengguna
+    // {confirmed, dismissed} (settings server; demo = state sesi).
+    subscriptionTracker: { confirmed: [], dismissed: [] }
   };
 
   root.sessionUser = 'User';
@@ -674,6 +677,8 @@
       if (has('currencyRates')) root.DB.currencyRates = payload.currencyRates || {};
       if (has('quickTemplates')) root.DB.quickTemplates = Array.isArray(payload.quickTemplates) ? payload.quickTemplates : [];
       if (has('categoryRules')) root.DB.categoryRules = Array.isArray(payload.categoryRules) ? payload.categoryRules : [];
+      if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'
+        ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {

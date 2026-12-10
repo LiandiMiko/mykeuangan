@@ -48,6 +48,19 @@
         keterangan: 'Ganti oli motor', walletId: 'demo-w-cash', version: 1
       });
     });
+    // Langkah 4 Catat Cepat demo: tiga keadaan langganan sekaligus
+    // dari data demo itu sendiri — Netflix = jadwal rutin bertanda
+    // langganan + bukti naik harga (65rb -> 79rb), Spotify = pola
+    // yang sudah dikonfirmasi pengguna demo, YouTube Premium =
+    // pola terdeteksi yang masih USULAN (belum langganan).
+    [3, 2, 1].forEach((back, idx) => {
+      const p = shiftIsoMonths(curPeriod, -back);
+      transactions.push(
+        { id: 'demo-tx-netflix-' + idx, tanggal: p + '-12', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: idx === 2 ? 79000 : 65000, keterangan: 'Netflix', walletId: 'demo-w-bca', version: 1 },
+        { id: 'demo-tx-spotify-' + idx, tanggal: p + '-08', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: 54900, keterangan: 'Spotify', walletId: 'demo-w-gopay', version: 1 },
+        { id: 'demo-tx-youtube-' + idx, tanggal: p + '-20', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: idx === 2 ? 69000 : 59000, keterangan: 'YouTube Premium', walletId: 'demo-w-bca', version: 1 }
+      );
+    });
     transactions.push(
       { id: 'demo-tx-cur-1', tanggal: `${curPeriod}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 10500000, keterangan: 'Gaji Bulan Ini (Demo)', walletId: 'demo-w-bca', version: 1 },
       { id: 'demo-tx-cur-2', tanggal: `${curPeriod}-02`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 680000, keterangan: 'Belanja Groceries Mingguan', walletId: 'demo-w-gopay', version: 1 },
@@ -80,8 +93,18 @@
       assetHistory: [],
       goalHistory: [],
       snapshots: [],
-      recurring: [],
+      recurring: [
+        { id: 'demo-rec-netflix', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: 79000, keterangan: 'Netflix', dayOfMonth: 12, frequency: 'monthly', intervalCount: 1, isSubscription: true, anchorDate: '', endsOn: '', skippedDates: [], lastRun: '', active: 'true', version: 1 }
+      ],
       debtDueDates: {},
+      // Langkah 4: Spotify sudah dikonfirmasi pengguna demo;
+      // YouTube Premium sengaja belum (tampil sebagai usulan).
+      subscriptionTracker: {
+        confirmed: [
+          { id: 'demo-sub-spotify', key: 'pengeluaran|hiburan|spotify|IDR', name: 'Spotify', keterangan: 'Spotify', kategori: 'Hiburan', nominal: 54900, prevNominal: null, currency: 'IDR', frequency: 'monthly', intervalCount: 1, walletId: 'demo-w-gopay', lastDate: shiftIsoMonths(curPeriod, -1) + '-08', occurrences: 3 }
+        ],
+        dismissed: []
+      },
       // Langkah 2 Catat Cepat: contoh template demo — satu nominal
       // tetap (1 ketuk langsung catat) + satu nominal kosong
       // (ketuk membuka form terisi). Hidup di memori sesi demo.
@@ -136,6 +159,7 @@
       debtDueDates: s.debtDueDates,
       quickTemplates: s.quickTemplates || [],
       categoryRules: s.categoryRules || [],
+      subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -413,6 +437,19 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       s.categoryRules = rules;
       return cloneVal({ categoryRules: s.categoryRules });
+    },
+    // Langkah 4 Catat Cepat demo: penanda langganan hidup di
+    // state sesi (konfirmasi/tolak usulan tidak membuat jadwal).
+    api_saveSubscriptionTracker: (tracker) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeSubscriptionTracker !== 'function') {
+        throw new Error('Modul langganan belum siap. Muat ulang aplikasi.');
+      }
+      const { tracker: clean, errors } = fp.normalizeSubscriptionTracker(tracker, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.subscriptionTracker = clean;
+      return cloneVal({ subscriptionTracker: s.subscriptionTracker });
     },
     api_addCategory: (tipe, name) => {
       const s = ensureDemoState();

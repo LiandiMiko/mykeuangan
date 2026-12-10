@@ -557,6 +557,59 @@
     return { added, skipped };
   }
 
+  // Langkah 4 Catat Cepat: penanda langganan dari backup digabung
+  // (bukan menimpa) — dedup per kunci pola, dompet dirujuk nama,
+  // total dibatasi 100 seperti batas simpan. Usulan yang ditolak
+  // ikut digabung supaya tidak ditawarkan lagi sesudah restore.
+  // Entri rusak dilewati + dihitung.
+  function filterNewBackupSubscriptionTracker(rawTracker, existingTracker) {
+    const existing = existingTracker && typeof existingTracker === 'object' ? existingTracker : {};
+    const existingConfirmed = Array.isArray(existing.confirmed) ? existing.confirmed : [];
+    const existingDismissed = Array.isArray(existing.dismissed) ? existing.dismissed : [];
+    const seen = new Set(existingConfirmed.map((c) => String((c && c.key) || '')));
+    const added = [];
+    let skipped = 0;
+    const raw = rawTracker && typeof rawTracker === 'object' && !Array.isArray(rawTracker) ? rawTracker : null;
+    (raw && Array.isArray(raw.confirmed) ? raw.confirmed : []).forEach((entry) => {
+      const e = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : null;
+      const name = e ? String(e.name || e.keterangan || '').trim().slice(0, 120) : '';
+      const kategori = e ? String(e.kategori || '').trim().slice(0, 80) : '';
+      const nominal = e ? Number(e.nominal) : NaN;
+      const currency = e ? String(e.currency || 'IDR').toUpperCase() : '';
+      const frequency = e && ['weekly', 'monthly', 'yearly'].includes(e.frequency) ? e.frequency : '';
+      const key = e ? String(e.key || '').trim().slice(0, 240) : '';
+      if (!name || !kategori || !key || !frequency ||
+          !Number.isFinite(nominal) || nominal <= 0 || nominal > MAX_NOMINAL ||
+          !core.isSupportedCurrency(currency) ||
+          seen.has(key) || existingConfirmed.length + added.length >= 100) {
+        skipped += 1; return;
+      }
+      seen.add(key);
+      const prevNominal = Number(e.prevNominal);
+      added.push({
+        id: /^[A-Za-z0-9_-]{1,64}$/.test(String(e.id || '')) ? String(e.id) : '',
+        key, name,
+        keterangan: String(e.keterangan || name).trim().slice(0, 200),
+        kategori, nominal,
+        prevNominal: Number.isFinite(prevNominal) && prevNominal > 0 && prevNominal !== nominal ? prevNominal : null,
+        currency, frequency,
+        intervalCount: Math.max(1, Math.min(12, Math.trunc(Number(e.intervalCount) || 1))),
+        walletName: String(e.walletName || '').trim().slice(0, 120),
+        lastDate: /^\d{4}-\d{2}-\d{2}$/.test(String(e.lastDate || '')) ? String(e.lastDate).slice(0, 10) : '',
+        occurrences: Math.max(0, Math.trunc(Number(e.occurrences) || 0))
+      });
+    });
+    const dismissedSeen = new Set(existingDismissed.map(String));
+    const newDismissed = [];
+    (raw && Array.isArray(raw.dismissed) ? raw.dismissed : []).forEach((k) => {
+      const key = String(k || '').trim().slice(0, 240);
+      if (!key || dismissedSeen.has(key) || seen.has(key)) return;
+      dismissedSeen.add(key);
+      newDismissed.push(key);
+    });
+    return { added, skipped, newDismissed: newDismissed.slice(-200) };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -574,6 +627,8 @@
       newCurrencyRates: {},
       newQuickTemplates: [], skippedQuickTemplates: 0,
       newCategoryRules: [], skippedCategoryRules: 0,
+      newSubscriptionConfirmed: [], skippedSubscriptionConfirmed: 0,
+      newSubscriptionDismissed: [],
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -595,7 +650,9 @@
     const rawEntities = src.entities ? src.entities : null;
     const rawQuickTemplates = Array.isArray(src.quickTemplates) ? src.quickTemplates : null;
     const rawCategoryRules = Array.isArray(src.categoryRules) ? src.categoryRules : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules) return empty;
+    const rawSubscriptionTracker = (src.subscriptionTracker && typeof src.subscriptionTracker === 'object' && !Array.isArray(src.subscriptionTracker))
+      ? src.subscriptionTracker : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -637,6 +694,7 @@
     const entityRes = filterNewBackupEntities(rawEntities, existing.entities);
     const tplRes = filterNewBackupQuickTemplates(rawQuickTemplates, existing.quickTemplates, existingWallets);
     const ruleRes = filterNewBackupCategoryRules(rawCategoryRules, existing.categoryRules, existingWallets);
+    const subRes = filterNewBackupSubscriptionTracker(rawSubscriptionTracker, existing.subscriptionTracker);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -665,6 +723,8 @@
       newCurrencyRates,
       newQuickTemplates: tplRes.added, skippedQuickTemplates: tplRes.skipped,
       newCategoryRules: ruleRes.added, skippedCategoryRules: ruleRes.skipped,
+      newSubscriptionConfirmed: subRes.added, skippedSubscriptionConfirmed: subRes.skipped,
+      newSubscriptionDismissed: subRes.newDismissed,
       unmappedTransactions
     };
   }
@@ -906,6 +966,7 @@
 
   const backupApi = {
     prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeSubscriptionRadar, computeCycleForecast,
+    filterNewBackupSubscriptionTracker,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
     filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };

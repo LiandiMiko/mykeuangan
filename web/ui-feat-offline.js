@@ -920,7 +920,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'subscriptionTracker'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -1091,6 +1091,7 @@
     if (op === 'api_saveDebtDueDates') return 'debtDueDates';
     if (op === 'api_saveQuickTemplates') return 'quickTemplates';
     if (op === 'api_saveCategoryRules') return 'categoryRules';
+    if (op === 'api_saveSubscriptionTracker') return 'subscriptionTracker';
     if (op === 'api_savePayrollDay') return 'payrollDay';
     if (op === 'api_savePrimaryBankWallet') return 'primaryBankWallet';
     if (op === 'api_savePeriod') return 'period';
@@ -1343,6 +1344,9 @@
         res.quickTemplates = payload.args[0];
       } else if (op === 'api_saveCategoryRules' && payload && Array.isArray(payload.args) && Array.isArray(payload.args[0])) {
         res.categoryRules = payload.args[0];
+      } else if (op === 'api_saveSubscriptionTracker' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object') {
+        res.subscriptionTracker = payload.args[0];
       } else if (op === 'api_addTransfer' && Array.isArray(res.transfers) && !res.transfers.some((x) => x.id === item.localId)) {
         res.transfers.push({ id: item.localId, ...payload, keterangan: ((payload && payload.keterangan) || '') + ' [Offline Queue]' });
       }
