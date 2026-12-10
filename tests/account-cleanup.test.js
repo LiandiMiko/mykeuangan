@@ -328,13 +328,19 @@ test('cleanup: index.ts mengambil profiles + last_sign_in_at (paginasi) lalu men
   assert.match(indexTs, /selectCandidates\(users, now\)/);
 });
 
-test('cleanup: index.ts mencabut webhook bot personal lalu deleteUser, notifikasi konfirmasi sesudah hapus', () => {
-  // Urutan: revoke webhook -> deleteUser -> tulis notifikasi konfirmasi.
-  const revokeIdx = indexTs.indexOf('await revokeBotWebhook(user.id);');
+test('cleanup: index.ts revalidasi lalu deleteUser, cabut webhook + notifikasi konfirmasi sesudah hapus', () => {
+  // Urutan (langkah 9, S2): tangkap token/path (baca saja) ->
+  // revalidasi data segar -> deleteUser -> cabut webhook -> notifikasi.
+  // Pembatalan revalidasi tidak boleh merusak bot/berkas pengguna hidup.
+  const captureIdx = indexTs.indexOf('await captureBotToken(user.id);');
+  const revalIdx = indexTs.indexOf('revalidateDeletion(user, fresh, new Date())');
   const deleteIdx = indexTs.indexOf('auth.admin.deleteUser(user.id)');
+  const revokeIdx = indexTs.indexOf('await revokeBotWebhook(user.id, botToken);');
   const notifIdx = indexTs.indexOf('deletionNotification(user, lastChange)');
-  assert.ok(revokeIdx > 0 && deleteIdx > 0 && notifIdx > 0, 'revoke, delete, notifikasi harus ada');
-  assert.ok(revokeIdx < deleteIdx && deleteIdx < notifIdx, 'urutan: cabut webhook -> hapus -> notifikasi konfirmasi');
+  assert.ok(captureIdx > 0 && revalIdx > 0 && deleteIdx > 0 && revokeIdx > 0 && notifIdx > 0,
+    'tangkap, revalidasi, delete, revoke, notifikasi harus ada');
+  assert.ok(captureIdx < revalIdx && revalIdx < deleteIdx && deleteIdx < revokeIdx && revokeIdx < notifIdx,
+    'urutan: tangkap -> revalidasi -> hapus -> cabut webhook -> notifikasi konfirmasi');
   // Notifikasi konfirmasi memakai insertAdminNotification; gagal
   // menulis dicatat tapi TIDAK membatalkan penghapusan.
   assert.match(indexTs, /insertAdminNotification\(\s*getAdminClient\(\), user,\s*deletionNotification\(user, lastChange\),?\s*\)/);

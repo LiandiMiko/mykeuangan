@@ -56,9 +56,10 @@
 // ============================================================
 
 export const APP_TIMEZONE = 'Asia/Jakarta';
-// Ambang dorman (hari kalender WIB). Keputusan Liandi soal ambang
-// ini masih menyusul (audit 10 Des 2026) — ubah HANYA di sini,
-// dan sesuaikan pengungkapan di web/privacy.html + web/terms.html.
+// Ambang dorman (hari kalender WIB). Keputusan Liandi (10 Des 2026):
+// ambang TETAP 7 hari, yang penting pengguna diperingatkan hari ke-6.
+// Ubah HANYA di sini, dan sesuaikan pengungkapan di
+// web/privacy.html + web/terms.html.
 export const WARNING_DAY = 6;
 export const DELETE_DAY = 7;
 
@@ -213,6 +214,108 @@ export function classifyUser(user: CleanupUser, now: Date): Classification {
     return { action: 'warn', daysInactive: days, lastChange, reason: 'tidak-aktif-6-hari' };
   }
   return { action: 'skip', daysInactive: days, lastChange, reason: 'masih-aktif' };
+}
+
+/** Hasil revalidasi sesaat sebelum deleteUser (lihat revalidateDeletion). */
+export interface RevalidationResult {
+  /** true HANYA bila penghapusan boleh dilanjutkan. */
+  ok: boolean;
+  /** Alasan mesin: 'revalidasi-lolos' atau sebab pembatalan. */
+  reason: string;
+  /** Klasifikasi data segar (null bila data segar tidak ada). */
+  classification: Classification | null;
+}
+
+/** Samakan dua cap waktu walau format stringnya beda (+07:00 vs Z). */
+function sameTimestamp(a: string | null, b: string | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const ta = new Date(a).getTime();
+  const tb = new Date(b).getTime();
+  if (Number.isNaN(ta) || Number.isNaN(tb)) return false;
+  return ta === tb;
+}
+
+/** true bila cap waktu `fresh` lebih baru dari `snapshot`. */
+function isNewer(fresh: string | null, snapshot: string | null): boolean {
+  if (!fresh) return false;
+  if (!snapshot) return true;
+  const tf = new Date(fresh).getTime();
+  const ts = new Date(snapshot).getTime();
+  if (Number.isNaN(tf)) return false;
+  if (Number.isNaN(ts)) return true;
+  return tf > ts;
+}
+
+/**
+ * Revalidasi sesaat sebelum deleteUser (temuan S2 auditor penantang
+ * 10 Des 2026): kandidat dipilih dari snapshot awal run, tetapi run
+ * bisa berjalan lama (peringatan Telegram timeout 10 dtk per akun),
+ * dan pengguna yang masuk / mencatat lewat bot / transaksi rutin
+ * berjalan DI TENGAH run tidak boleh ikut terhapus.
+ *
+ * Pemanggil (index.ts) membaca ulang profil + last_sign_in_at tepat
+ * sebelum menghapus dan menyerahkan hasilnya ke sini. FAIL-CLOSED:
+ * data segar tidak ada, id beda, peringatan hilang/basi, aktivitas
+ * atau login baru, data berubah sejak snapshot, atau klasifikasi
+ * segar bukan lagi 'delete' — semuanya membatalkan penghapusan
+ * pengguna itu (run berikutnya menilai ulang dari awal). Kegagalan
+ * MEMBACA data segar ditangani pemanggil dengan cara yang sama:
+ * tidak menghapus.
+ *
+ * Perbandingan snapshot ketat disengaja: perubahan apa pun pada
+ * field penentu (role/status/email/cap waktu) membatalkan, walau
+ * pengguna tampak masih dorman — menghapus akun adalah tindakan
+ * tak-terbalikkan, menunda sehari tidak merugikan siapa pun.
+ */
+export function revalidateDeletion(
+  candidate: CleanupUser,
+  fresh: CleanupUser | null | undefined,
+  now: Date,
+): RevalidationResult {
+  if (!fresh) {
+    return { ok: false, reason: 'revalidasi-profil-tidak-ditemukan', classification: null };
+  }
+  if (fresh.id !== candidate.id) {
+    return { ok: false, reason: 'revalidasi-id-berbeda', classification: null };
+  }
+  // Aktivitas baru di tengah run: tulis transaksi/transfer (termasuk
+  // bot Telegram + recurring server) menyentuh last_activity_at dan
+  // mereset flag peringatan lewat trigger — keduanya tertangkap di
+  // sini walau klasifikasi segar kebetulan masih 'delete'.
+  if (isNewer(fresh.last_activity_at, candidate.last_activity_at)) {
+    return { ok: false, reason: 'revalidasi-aktivitas-baru', classification: classifyUser(fresh, now) };
+  }
+  if (isNewer(fresh.last_sign_in_at, candidate.last_sign_in_at)) {
+    return { ok: false, reason: 'revalidasi-login-baru', classification: classifyUser(fresh, now) };
+  }
+  const classification = classifyUser(fresh, now);
+  const lastChange = classification.lastChange;
+  if (!fresh.deletion_warning_sent_at) {
+    return { ok: false, reason: 'revalidasi-peringatan-hilang', classification };
+  }
+  if (lastChange && !hasValidWarning(fresh, lastChange)) {
+    return { ok: false, reason: 'revalidasi-peringatan-basi', classification };
+  }
+  if (classification.action !== 'delete') {
+    return { ok: false, reason: 'revalidasi-tidak-lagi-kandidat-hapus:' + classification.reason, classification };
+  }
+  // Masih kandidat hapus, tetapi data penentu berubah sejak daftar
+  // kandidat dibuat (mis. role/status/email/flag diganti admin di
+  // tengah run): batalkan, nilai ulang run berikutnya.
+  const changed =
+    fresh.role !== candidate.role ? 'role'
+    : fresh.status !== candidate.status ? 'status'
+    : fresh.email !== candidate.email ? 'email'
+    : !sameTimestamp(fresh.created_at, candidate.created_at) ? 'created_at'
+    : !sameTimestamp(fresh.last_activity_at, candidate.last_activity_at) ? 'last_activity_at'
+    : !sameTimestamp(fresh.last_sign_in_at, candidate.last_sign_in_at) ? 'last_sign_in_at'
+    : !sameTimestamp(fresh.deletion_warning_sent_at, candidate.deletion_warning_sent_at) ? 'deletion_warning_sent_at'
+    : null;
+  if (changed) {
+    return { ok: false, reason: 'revalidasi-data-berubah:' + changed, classification };
+  }
+  return { ok: true, reason: 'revalidasi-lolos', classification };
 }
 
 /** Pisahkan daftar pengguna menjadi yang diperingatkan / dihapus / dilewati. */
