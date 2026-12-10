@@ -100,14 +100,11 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js"
   integrity="sha384-YB/DdIkloKoRpclWB8bNcYXWakt57USgtQPDzvnIDHYU0lasD5eWlXVo1S4ODukY"
   crossorigin="anonymous"></script>
-<!-- Audit+rombak 7 Des 2026: GSAP 3.13.0 (MIT, gratis) untuk sistem
-  motion — jangkar CDN ber-SRI, diganti build menjadi
-  ./vendor/gsap.min.js (hash ter-pin di scripts/fetch-vendors.mjs).
-  Dimuat statis seperti SweetAlert2 karena motion adalah fitur inti
-  rombak ini dan harus siap di paint pertama dashboard. -->
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"
-  integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc"
-  crossorigin="anonymous"></script>
+<!-- Tambal lemot 10 Des 2026: GSAP dicabut dari muatan awal — sistem
+  motion (web/ui-motion.js) kini WAAPI/rAF murni sesudah diagnosis
+  membuktikan gsap.fromTo pola masuk/stagger makan 511 ms sinkron
+  @CPU throttle 4x vs WAAPI 11 ms. Jangan tambahkan lagi jangkar
+  GSAP di sini; animasi baru lewat mkMotion. -->
 <script src="https://unpkg.com/@phosphor-icons/web@2.1.1"
   integrity="sha384-cPFV+/abYd3INVFHPmSKpBmcnH+Q+bTZW7dv/EiuShUNPkHyFmRF8PsL7Ibfvunk"
   crossorigin="anonymous"></script>
@@ -172,7 +169,7 @@
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     /* Audit+rombak 7 Des 2026: token durasi motion bersama.
-      CSS dan GSAP (web/ui-motion.js DUR) memakai angka yang sama
+      CSS dan WAAPI (web/ui-motion.js DUR) memakai angka yang sama
       supaya rasa gerakannya tidak drift antar-sistem. */
     --mk-motion-fast: 140ms;
     --mk-motion-base: 220ms;
@@ -5839,12 +5836,13 @@
     Rencana desain dua-pass (frontend-design) + katalog UI/UX Pro Max
     (prinsipnya saja; palet katalog ditolak — token tema yang ada
     adalah source of truth) + motion-design (Premium/Corporate) +
-    GSAP (web/ui-motion.js). Satu elemen berani: pita siklus gajian.
+    motion WAAPI (web/ui-motion.js; GSAP dicabut tambal lemot
+    10 Des 2026). Satu elemen berani: pita siklus gajian.
     Sisanya disiplin: hierarki, target sentuh, keadaan kosong. */
 
   /* Pita siklus gajian di hero: garis 3px yang terisi sejauh posisi
     hari ini dalam siklus. Warna = brand tema aktif (lime di Ramp —
-    sebagai ISI, bukan teks). scaleX dianimasikan GSAP. */
+    sebagai ISI, bukan teks). scaleX dianimasikan WAAPI (mkMotion). */
   .mk-cycle-ribbon { margin-top: 14px; }
   .mk-cycle-track {
     height: 3px; border-radius: 999px; overflow: hidden;
@@ -5953,8 +5951,9 @@
       animation: mk-shimmer 2.8s ease-in-out 0.7s infinite;
     }
 
-    /* Bar budget/target terisi (scaleX; GSAP menggerakkan bila ada,
-       keyframe ini cadangan tanpa GSAP). */
+    /* Bar budget/target terisi (scaleX; WAAPI mkMotion.fillBars
+       menggerakkan dengan stagger bila gerbang aksi pengguna aktif,
+       keyframe ini cadangan tanpa WAAPI). */
     .mk-fill-bar {
       transform-origin: left center;
       transform: scaleX(var(--mk-fill, 0));

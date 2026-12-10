@@ -341,7 +341,7 @@
       && root.location.hash !== '#' + id) {
       try { root.history.pushState({ mkView: id }, '', '#' + id); } catch (_) { /* abaikan */ }
     }
-    // Motion masuk view (GSAP) + fokus ke judul view untuk keyboard/
+    // Motion masuk view (WAAPI mkMotion) + fokus ke judul view untuk keyboard/
     // screen reader. Fokus hanya dipindah bila pengguna memang
     // bernavigasi (bukan render awal tanpa interaksi): penanda
     // root.__mkUserNavigated diset listener klik/keydown pertama.

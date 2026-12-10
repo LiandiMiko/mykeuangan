@@ -235,7 +235,7 @@
     // (boot pertama dari 0, ganti periode, simpan transaksi, harga
     // aset bergerak) — render ulang biasa tidak memutar angka.
     // aria-label/title sudah nilai akhir sejak awal; teks berputar
-    // hanya visual. Reduced-motion/tanpa GSAP = teks final langsung.
+    // hanya visual. Reduced-motion/tanpa rAF = teks final langsung.
     const from = prevNetWorth === null ? 0 : prevNetWorth;
     prevNetWorth = lastNetWorth;
     const canCount = root.mkMotion && root.__mkMotionPure

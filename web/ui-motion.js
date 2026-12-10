@@ -1,36 +1,72 @@
 // @depends-on: ui-state.js
 /* global document */
 /*
- * Audit + rombak 7 Des 2026 — sistem motion MyKeuGuech (GSAP 3.13,
- * vendor lokal ter-pin hash, lihat scripts/fetch-vendors.mjs).
+ * Sistem motion MyKeuGuech — WAAPI (el.animate) + rAF, tanpa library.
+ *
+ * Sejarah: audit+rombak 7 Des 2026 memakai GSAP 3.13; diagnosis lemot
+ * 10 Des 2026 membuktikan fromTo GSAP 12 elemen pola enterView/
+ * staggerIn (x/y/scale/autoAlpha + stagger + overwrite auto) makan
+ * 511 ms sinkron CPU throttle 4x, sedangkan WAAPI transform yang sama
+ * 11 ms dan renderDashboard @5.000 tx 3.245 ms dengan motion vs
+ * 294 ms tanpa (85% CPU di gsap.min.js). Maka seluruh animasi modul
+ * ini pindah ke WAAPI/rAF dengan durasi, arah, dan stagger yang sama;
+ * scale di jalur masuk/stagger dibuang. GSAP tidak lagi dimuat sama
+ * sekali (vendor + jangkar script dicabut) — tidak ada pemakai lain.
  *
  * Prinsip (motion-design: archetype Premium/Corporate; frontend-design:
  * motion menjawab aksi pengguna, satu momen terorkestrasi per layar):
- * - Semua GSAP lewat modul ini. Tidak ada gsap.* tersebar di modul view.
- * - Hanya transform + opacity (gsap-performance). Tidak ada bounce/
- *   elastic untuk uang: easing keluar cepat, berhenti tegas.
+ * - Semua animasi lewat modul ini. Tidak ada el.animate tersebar di
+ *   modul view.
+ * - Hanya transform + opacity. Tidak ada bounce/elastic untuk uang:
+ *   easing keluar cepat, berhenti tegas (power3.out lama =
+ *   cubic-bezier(0.22,1,0.36,1), token CSS yang sama di styles.html;
+ *   countMoney memakai rumus persisnya 1-(1-p)^4 di rAF).
  * - prefers-reduced-motion = state akhir langsung, tanpa gerak.
- * - GSAP tidak termuat (offline aneh / vendor gagal) = state akhir
- *   langsung. Animasi TIDAK PERNAH menjadi syarat state benar:
- *   tidak ada onComplete yang menentukan state aplikasi.
- * - Setiap animasi bisa diinterupsi (overwrite: 'auto').
+ * - WAAPI/rAF tidak tersedia = state akhir langsung. Animasi TIDAK
+ *   PERNAH menjadi syarat state benar: tidak ada onfinish yang
+ *   menentukan state aplikasi (exitItem: done() tetap dipanggil bila
+ *   animasi dibatalkan/tidak jalan).
+ * - Setiap animasi bisa diinterupsi: animasi mk-motion sebelumnya pada
+ *   elemen yang sama dibatalkan sebelum yang baru dipasang (pengganti
+ *   overwrite auto yang mahal; hanya menyentuh animasi kita sendiri,
+ *   bukan animasi CSS tema/bar).
  * Durasi selaras token CSS --mk-motion-* di src/styles.html.
  */
 (function (root) {
   'use strict';
 
   var DUR = { fast: 0.14, base: 0.22, view: 0.38, count: 0.8 };
-  var EASE_OUT = 'power3.out';
-  var EASE_IN_OUT = 'power2.inOut';
+  var EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)'; // ~power3.out
+  var EASE_IN = 'cubic-bezier(0.55, 0, 1, 0.45)'; // ~power2.in
+  var EASE_IN_OUT = 'cubic-bezier(0.65, 0, 0.35, 1)'; // ~power2.inOut
 
   function reducedMotion() {
     return typeof root.matchMedia === 'function'
       && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
-  function gsapReady() {
-    return typeof root.gsap !== 'undefined' && root.gsap
-      && typeof root.gsap.to === 'function' && !reducedMotion();
+  function motionReady() {
+    return !reducedMotion();
+  }
+
+  // Pasang satu animasi WAAPI berlabel mk-motion; batalkan animasi
+  // mk-motion lama pada elemen yang sama supaya tidak menumpuk.
+  // Mengembalikan Animation atau null (reduced-motion / tanpa WAAPI /
+  // animate melempar) — pemanggil memasang state akhir sendiri.
+  function waapi(el, keyframes, options) {
+    if (!el || typeof el.animate !== 'function' || !motionReady()) return null;
+    try {
+      if (typeof el.getAnimations === 'function') {
+        el.getAnimations().forEach(function (a) {
+          if (a && a.id === 'mk-motion' && typeof a.cancel === 'function') a.cancel();
+        });
+      }
+      var anim = el.animate(keyframes, options);
+      if (anim) anim.id = 'mk-motion';
+      return anim || null;
+    } catch (_) {
+      return null;
+    }
   }
 
   // ---- Helper murni (dites di tests/audit-rombak-motion.test.js) ----
@@ -98,56 +134,74 @@
   // ---- Animasi ----
 
   // Masuk view: anak langsung view (zona/kartu) naik halus berurutan,
-  // maks 8 elemen pertama. Menggantikan kesan "lompat" toggle .hide
+  // maks 12 elemen pertama. Menggantikan kesan "lompat" toggle .hide
   // tanpa menumpuk animasi CSS mk-theme-enter pada elemen yang sama
-  // (CSS itu menganimasikan section-nya, GSAP anak-anaknya).
+  // (CSS itu menganimasikan section-nya, WAAPI anak-anaknya).
+  // Geser searah navigasi + naik, stagger 45 ms, total < 0,6 dtk —
+  // sama seperti pola GSAP lama minus scale yang mahal.
   function enterView(section, direction) {
-    if (!section || !gsapReady()) return false;
+    if (!section || !motionReady()) return false;
     var dir = direction === 1 || direction === -1 ? direction : 0;
     var items = Array.prototype.slice.call(section.children || [], 0, 12)
       .filter(function (el) { return el && el.nodeType === 1 && !el.classList.contains('hide'); });
     if (!items.length) return false;
-    // Lebih terasa (permintaan Liandi 7 Des 2026 malam: "animasinya
-    // kurang banyak"): geser searah navigasi + naik + skala halus,
-    // stagger lebih kaya — tetap < 0,6 dtk total, bisa diinterupsi.
-    root.gsap.fromTo(items,
-      { x: dir * 18, y: 14, scale: 0.985, autoAlpha: 0 },
-      {
-        x: 0, y: 0, scale: 1, autoAlpha: 1, duration: DUR.view, ease: EASE_OUT,
-        stagger: 0.045, overwrite: 'auto', clearProps: 'transform,opacity,visibility'
+    var started = false;
+    items.forEach(function (el, i) {
+      var anim = waapi(el, [
+        { transform: 'translate(' + (dir * 18) + 'px, 14px)', opacity: 0 },
+        { transform: 'translate(0px, 0px)', opacity: 1 }
+      ], {
+        duration: DUR.view * 1000, delay: i * 45,
+        easing: EASE_OUT, fill: 'backwards'
       });
-    return true;
+      if (anim) started = true;
+    });
+    return started;
   }
 
-  // Daftar (histori/transaksi terakhir): stagger maks 8 baris pertama.
+  // Daftar (histori/transaksi terakhir): stagger maks 12 baris pertama.
   function staggerIn(container, selector) {
-    if (!container || !gsapReady()) return false;
+    if (!container || !motionReady() || !container.querySelectorAll) return false;
     var items = Array.prototype.slice.call(
       container.querySelectorAll(selector || ':scope > *'), 0, 12);
     if (!items.length) return false;
-    root.gsap.fromTo(items,
-      { x: 10, y: 8, scale: 0.98, autoAlpha: 0 },
-      {
-        x: 0, y: 0, scale: 1, autoAlpha: 1, duration: 0.32, ease: EASE_OUT,
-        stagger: 0.04, overwrite: 'auto', clearProps: 'transform,opacity,visibility'
+    var started = false;
+    items.forEach(function (el, i) {
+      var anim = waapi(el, [
+        { transform: 'translate(10px, 8px)', opacity: 0 },
+        { transform: 'translate(0px, 0px)', opacity: 1 }
+      ], {
+        duration: 320, delay: i * 40,
+        easing: EASE_OUT, fill: 'backwards'
       });
-    return true;
+      if (anim) started = true;
+    });
+    return started;
   }
 
-  // Angka uang bergerak dari nilai lama ke nilai baru. format(v)
+  // Angka uang bergerak dari nilai lama ke nilai baru via rAF ringan
+  // (satu callback per frame, easing power3.out persis). format(v)
   // mengembalikan teks final untuk nilai v. Mengembalikan false bila
   // tidak dianimasikan — pemanggil wajib memasang teks final sendiri.
+  // Panggilan baru pada elemen yang sama membatalkan putaran lama.
   function countMoney(el, from, to, format) {
-    if (!el || typeof format !== 'function' || !gsapReady()) return false;
-    var state = { v: Number(from) };
-    root.gsap.to(state, {
-      v: Number(to),
-      duration: DUR.count,
-      ease: EASE_OUT,
-      overwrite: 'auto',
-      onUpdate: function () { el.innerText = format(state.v); },
-      onComplete: function () { el.innerText = format(Number(to)); }
-    });
+    if (!el || typeof format !== 'function' || !motionReady()
+      || typeof root.requestAnimationFrame !== 'function') return false;
+    var start = Number(from);
+    var end = Number(to);
+    if (!isFinite(start) || !isFinite(end)) return false;
+    var token = (el.__mkCountToken || 0) + 1;
+    el.__mkCountToken = token;
+    var t0 = null;
+    var step = function (now) {
+      if (el.__mkCountToken !== token) return; // digantikan putaran baru
+      if (t0 === null) t0 = now;
+      var p = Math.min(1, (now - t0) / (DUR.count * 1000));
+      var eased = 1 - Math.pow(1 - p, 4); // power3.out
+      el.innerText = format(p >= 1 ? end : start + (end - start) * eased);
+      if (p < 1) root.requestAnimationFrame(step);
+    };
+    root.requestAnimationFrame(step);
     return true;
   }
 
@@ -156,67 +210,65 @@
   function cycleRibbon(fillEl, fraction) {
     if (!fillEl) return false;
     var f = clamp01(fraction);
-    if (!gsapReady()) {
-      fillEl.style.transform = 'scaleX(' + f + ')';
-      return false;
-    }
-    root.gsap.fromTo(fillEl,
-      { scaleX: 0 },
-      { scaleX: f, duration: 0.6, ease: EASE_OUT, overwrite: 'auto', transformOrigin: 'left center' });
-    return true;
+    fillEl.style.transform = 'scaleX(' + f + ')';
+    return !!waapi(fillEl, [
+      { transform: 'scaleX(0)' },
+      { transform: 'scaleX(' + f + ')' }
+    ], { duration: 600, easing: EASE_OUT, fill: 'backwards' });
   }
 
   // Umpan balik sukses kecil (FAB, tombol simpan, ikon nav aktif).
   function pop(el) {
-    if (!el || !gsapReady()) return false;
-    root.gsap.fromTo(el,
-      { scale: 0.92 },
-      { scale: 1, duration: 0.22, ease: EASE_OUT, overwrite: 'auto', clearProps: 'transform' });
-    return true;
+    if (!el) return false;
+    return !!waapi(el, [
+      { transform: 'scale(0.92)' },
+      { transform: 'scale(1)' }
+    ], { duration: 220, easing: EASE_OUT });
   }
 
   // FAB + berputar 45° saat sheet Catat Kilat terbuka (jadi ×).
+  // State akhir dipasang inline dulu; WAAPI hanya menghaluskan.
   function fabSpin(iconEl, open) {
     if (!iconEl) return false;
-    if (!gsapReady()) {
-      iconEl.style.transform = open ? 'rotate(45deg)' : '';
-      return false;
-    }
-    root.gsap.to(iconEl, {
-      rotation: open ? 45 : 0, duration: DUR.base, ease: EASE_IN_OUT, overwrite: 'auto'
-    });
-    return true;
+    iconEl.style.transform = open ? 'rotate(45deg)' : '';
+    return !!waapi(iconEl, [
+      { transform: open ? 'rotate(0deg)' : 'rotate(45deg)' },
+      { transform: open ? 'rotate(45deg)' : 'rotate(0deg)' }
+    ], { duration: DUR.base * 1000, easing: EASE_IN_OUT });
   }
 
   // Goyang halus field yang gagal validasi (2×4px). Reduced-motion: diam.
   function shake(el) {
-    if (!el || !gsapReady()) return false;
-    root.gsap.fromTo(el,
-      { x: 0 },
-      {
-        keyframes: [{ x: -4 }, { x: 4 }, { x: -3 }, { x: 0 }],
-        duration: 0.24, ease: 'power1.inOut', overwrite: 'auto', clearProps: 'transform'
-      });
-    return true;
+    if (!el) return false;
+    return !!waapi(el, [
+      { transform: 'translateX(0px)' },
+      { transform: 'translateX(-4px)' },
+      { transform: 'translateX(4px)' },
+      { transform: 'translateX(-3px)' },
+      { transform: 'translateX(0px)' }
+    ], { duration: 240, easing: EASE_IN_OUT });
   }
 
   // Bar budget/target (.mk-fill-bar[data-fraction]) terisi dari nol
-  // via scaleX. Tanpa GSAP/reduced-motion: CSS --mk-fill sudah state
+  // via scaleX. Tanpa WAAPI/reduced-motion: CSS --mk-fill sudah state
   // akhir, jadi tidak ada yang perlu dilakukan.
   function fillBars(container) {
-    if (!container || !gsapReady() || !container.querySelectorAll) return false;
+    if (!container || !motionReady() || !container.querySelectorAll) return false;
     var bars = Array.prototype.slice.call(container.querySelectorAll('.mk-fill-bar'), 0, 24);
     if (!bars.length) return false;
+    var started = false;
     bars.forEach(function (bar, i) {
       var f = clamp01(parseFloat(bar.getAttribute('data-fraction')));
-      root.gsap.fromTo(bar,
-        { scaleX: 0 },
-        {
-          scaleX: f, duration: 0.65, delay: Math.min(i, 8) * 0.04,
-          ease: EASE_OUT, overwrite: 'auto', transformOrigin: 'left center'
-        });
+      var anim = waapi(bar, [
+        { transform: 'scaleX(0)' },
+        { transform: 'scaleX(' + f + ')' }
+      ], {
+        duration: 650, delay: Math.min(i, 8) * 40,
+        easing: EASE_OUT, fill: 'backwards'
+      });
+      if (anim) started = true;
     });
-    return true;
+    return started;
   }
 
   // Sorot item yang baru tersimpan: pop + cincin memudar (CSS
@@ -233,14 +285,19 @@
 
   // Item dihapus: mengecil + memudar, lalu done() dipanggil pemanggil
   // untuk render ulang. Data sudah ditentukan pemanggil sebelum ini;
-  // animasi tidak menentukan state. Tanpa GSAP: done() langsung.
+  // animasi tidak menentukan state. Tanpa WAAPI/reduced-motion atau
+  // animasi dibatalkan di tengah: done() tetap dipanggil sekali.
   function exitItem(el, done) {
     var finish = typeof done === 'function' ? done : function () {};
-    if (!el || !gsapReady()) { finish(); return false; }
-    root.gsap.to(el, {
-      scale: 0.96, x: -12, autoAlpha: 0, duration: 0.22, ease: 'power2.in',
-      overwrite: 'auto', onComplete: finish
-    });
+    var called = false;
+    var once = function () { if (!called) { called = true; finish(); } };
+    var anim = waapi(el, [
+      { transform: 'translateX(0px) scale(1)', opacity: 1 },
+      { transform: 'translateX(-12px) scale(0.96)', opacity: 0 }
+    ], { duration: 220, easing: EASE_IN, fill: 'forwards' });
+    if (!anim) { once(); return false; }
+    anim.onfinish = once;
+    anim.oncancel = once;
     return true;
   }
 

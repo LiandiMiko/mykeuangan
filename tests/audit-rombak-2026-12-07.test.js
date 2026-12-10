@@ -1,5 +1,5 @@
 // Audit menyeluruh + rombak animasi 7 Des 2026.
-// Mengunci: helper motion murni, GSAP vendor lokal ter-pin, bot
+// Mengunci: helper motion murni, motion WAAPI tanpa GSAP, bot
 // Telegram hanya chat pribadi, cache AI tanpa payload plaintext,
 // deklarasi verify_jwt, hash routing. (Koreksi 7 Des 2026 malam:
 // tema Indigo/Mission yang sempat dihidupkan audit ternyata memang
@@ -53,33 +53,36 @@ test('motion: shouldCountMoney hanya bila nilai berubah dan terbaca', () => {
   assert.equal(__mkMotionPure.shouldCountMoney(NaN, 10, {}), false);
 });
 
-test('motion: tanpa GSAP / reduced-motion = state akhir langsung', () => {
+test('motion: tanpa WAAPI/rAF / reduced-motion = state akhir langsung', () => {
   const plain = loadMotion();
   const el = { innerText: '', style: {} };
-  assert.equal(plain.mkMotion.countMoney(el, 0, 100, String), false, 'tanpa GSAP pemanggil memasang teks final');
+  assert.equal(plain.mkMotion.countMoney(el, 0, 100, String), false, 'tanpa rAF pemanggil memasang teks final');
   assert.equal(plain.mkMotion.cycleRibbon(el, 0.5), false);
   assert.equal(el.style.transform, 'scaleX(0.5)', 'pita siklus tetap terpasang tanpa animasi');
   assert.equal(plain.mkMotion.enterView(null), false);
 
-  const reduced = loadMotion({
-    matchMedia: () => ({ matches: true }),
-    gsap: { to() { throw new Error('GSAP tidak boleh dipanggil saat reduced-motion'); }, fromTo() { throw new Error('GSAP tidak boleh dipanggil saat reduced-motion'); } }
-  });
+  let animateCalls = 0;
+  const reduced = loadMotion({ matchMedia: () => ({ matches: true }) });
+  const rel = { style: {}, animate() { animateCalls++; return {}; } };
   assert.equal(reduced.mkMotion.reducedMotion(), true);
-  assert.equal(reduced.mkMotion.pop({}), false);
-  assert.equal(reduced.mkMotion.shake({}), false);
+  assert.equal(reduced.mkMotion.pop(rel), false);
+  assert.equal(reduced.mkMotion.shake(rel), false);
+  assert.equal(reduced.mkMotion.countMoney(rel, 0, 100, String), false);
+  assert.equal(animateCalls, 0, 'reduced-motion: el.animate tidak boleh dipanggil');
 });
 
-test('motion: GSAP vendor lokal ter-pin hash, bukan CDN runtime', () => {
+test('motion: WAAPI/rAF murni — GSAP tidak dimuat di muatan awal (tambal lemot 10 Des 2026)', () => {
   const manifest = fs.readFileSync('scripts/fetch-vendors.mjs', 'utf8');
-  assert.match(manifest, /file: 'gsap\.min\.js', url: 'https:\/\/cdn\.jsdelivr\.net\/npm\/gsap@3\.13\.0\/dist\/gsap\.min\.js', sha256: '[0-9a-f]{64}', sha384: '[A-Za-z0-9+/=]+'/);
+  assert.doesNotMatch(manifest, /gsap\.min\.js/, 'GSAP keluar dari manifest vendor');
   const build = fs.readFileSync('build.mjs', 'utf8');
-  assert.match(build, /\['https:\/\/cdn\.jsdelivr\.net\/npm\/gsap@3\.13\.0\/dist\/gsap\.min\.js', 'gsap\.min\.js'\]/);
+  assert.doesNotMatch(build, /'gsap\.min\.js'/, 'GSAP keluar dari peta vendor build');
   assert.match(build, /'ui-motion\.js'/, 'ui-motion.js harus terdaftar di urutan modul build');
   const styles = fs.readFileSync('src/styles.html', 'utf8');
-  assert.match(styles, /gsap@3\.13\.0\/dist\/gsap\.min\.js"\s*\n\s*integrity="sha384-[^"]+"/, 'jangkar GSAP membawa SRI');
+  assert.doesNotMatch(styles, /<script[^>]*gsap/, 'tidak ada jangkar script GSAP di styles.html');
   const motion = fs.readFileSync('web/ui-motion.js', 'utf8');
-  assert.doesNotMatch(motion, /ease:\s*['"](elastic|bounce)/, 'tidak ada easing bounce/elastic untuk uang');
+  assert.doesNotMatch(motion, /root\.gsap|gsap\.(to|fromTo|from)\(/, 'ui-motion tidak memanggil GSAP');
+  assert.doesNotMatch(motion, /overwrite:\s*['"]auto['"]/, "tidak ada overwrite:'auto' yang mahal");
+  assert.doesNotMatch(motion, /EASE\w*\s*=\s*'[^']*(elastic|bounce)/, 'tidak ada easing bounce/elastic untuk uang');
 });
 
 test('keamanan: bot Telegram menolak chat non-pribadi (grup/kanal)', () => {
@@ -132,7 +135,7 @@ test('tampilan: hash routing + pita siklus + target sentuh form', () => {
   const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
   assert.match(shell, /history\.pushState\(\{ mkView: id \}/, 'view tercermin di URL');
   assert.match(shell, /addEventListener\('hashchange'/, 'tombol Back kembali ke view sebelumnya');
-  assert.match(shell, /mkMotion\.enterView\(target, dir\)/, 'transisi masuk view via GSAP searah navigasi');
+  assert.match(shell, /mkMotion\.enterView\(target, dir\)/, 'transisi masuk view via WAAPI searah navigasi');
   assert.doesNotMatch(shell, /behavior: reduceScrollMotion \? 'auto' : 'smooth'/, 'scroll ganti view tidak lagi smooth');
 
   const dash = fs.readFileSync('src/dashboard.html', 'utf8');

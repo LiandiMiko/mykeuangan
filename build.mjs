@@ -88,7 +88,7 @@ const WEB_MODULES = [
 
 const UI_CORE_MODULES = [
   'ui-state.js',
-  // Audit+rombak 7 Des 2026: sistem motion (GSAP) — sebelum ui-shell
+  // Sistem motion WAAPI (ui-motion.js) — sebelum ui-shell
   // supaya switchView bisa memanggil mkMotion.enterView.
   'ui-motion.js',
   'ui-delegated-actions.js',
@@ -183,9 +183,8 @@ const SUPABASE_MODULES = [
 
 const CDN_TO_LOCAL_VENDOR = [
   ['https://cdn.jsdelivr.net/npm/sweetalert2@11.14.5/dist/sweetalert2.all.min.js', 'sweetalert2.all.min.js'],
-  // Audit+rombak 7 Des 2026: GSAP 3.13 (motion) — vendor lokal ter-pin
-  // hash seperti vendor lain, BUKAN CDN runtime (CSP script-src 'self').
-  ['https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js', 'gsap.min.js'],
+  // Tambal lemot 10 Des 2026: GSAP dicabut — motion kini WAAPI/rAF
+  // (web/ui-motion.js), tidak ada vendor animasi di muatan awal.
   ['https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css', 'flatpickr.min.css'],
   ['https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/plugins/monthSelect/style.css', 'monthSelect-style.css'],
   ['https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js', 'flatpickr.min.js'],

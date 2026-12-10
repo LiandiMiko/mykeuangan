@@ -1682,7 +1682,7 @@
       customClass: { popup: getSwalClass() },
       didOpen: (popup) => {
         // Audit+rombak 7 Des 2026: FAB + berputar jadi x dan 4 kartu
-        // Catat Kilat masuk berurutan (GSAP, hormat reduced-motion).
+        // Catat Kilat masuk berurutan (WAAPI, hormat reduced-motion).
         const fabIcon = document.querySelector('#mobileFabBtn i');
         if (root.mkMotion) {
           root.mkMotion.fabSpin(fabIcon, true);

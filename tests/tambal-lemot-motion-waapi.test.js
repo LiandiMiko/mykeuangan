@@ -1,0 +1,150 @@
+// Tambal lemot v3.22.1 langkah 1 — animasi masuk/stagger/fillBars
+// GSAP -> WAAPI (diagnosis 10 Des 2026: gsap.fromTo 12 elemen 511 ms
+// sinkron @CPU throttle 4x vs WAAPI 11 ms). Mengunci: el.animate
+// terpanggil dengan durasi/stagger/arah lama tanpa scale, reduced-
+// motion mematikan semua, countMoney rAF sampai nilai akhir persis,
+// exitItem done() tetap jalan, dan tidak ada GSAP/overwrite:'auto'
+// di jalur mana pun ui-motion.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function fakeEl(extra) {
+  const el = Object.assign({
+    nodeType: 1, style: {}, innerText: '', calls: [],
+    classList: { contains: () => false, add() {}, remove() {} },
+    animate(keyframes, options) {
+      const anim = { keyframes, options, id: '', cancelled: false,
+        cancel() { this.cancelled = true; if (this.oncancel) this.oncancel(); } };
+      el.calls.push(anim);
+      return anim;
+    },
+    getAnimations() { return el.calls.slice(); },
+    getAttribute() { return '0.5'; }
+  }, extra || {});
+  return el;
+}
+
+function loadMotion(extra) {
+  const sandbox = Object.assign({ console }, extra || {});
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fs.readFileSync('web/ui-motion.js', 'utf8'), sandbox);
+  return sandbox;
+}
+
+test('waapi: enterView menganimasikan anak via el.animate, arah+stagger lama, tanpa scale', () => {
+  const { mkMotion } = loadMotion();
+  const kids = [fakeEl(), fakeEl(), fakeEl()];
+  const section = { children: kids };
+  assert.equal(mkMotion.enterView(section, 1), true);
+  kids.forEach((el, i) => {
+    assert.equal(el.calls.length, 1, 'el.animate terpanggil sekali per anak');
+    const { keyframes, options } = el.calls[0];
+    assert.match(keyframes[0].transform, /translate\(18px, 14px\)/, 'geser searah navigasi maju');
+    assert.equal(keyframes[0].opacity, 0);
+    assert.equal(keyframes[1].opacity, 1);
+    assert.doesNotMatch(JSON.stringify(keyframes), /scale/, 'scale dibuang dari jalur masuk');
+    assert.equal(options.duration, 380);
+    assert.equal(options.delay, i * 45, 'stagger 45 ms dipertahankan');
+    assert.equal(options.fill, 'backwards');
+    assert.equal(el.calls[0].id, 'mk-motion');
+  });
+  const back = fakeEl();
+  mkMotion.enterView({ children: [back] }, -1);
+  assert.match(back.calls[0].keyframes[0].transform, /translate\(-18px, 14px\)/, 'mundur geser berlawanan');
+});
+
+test('waapi: staggerIn + fillBars terdaftar, maks 12/24, delay berurutan', () => {
+  const { mkMotion } = loadMotion();
+  const rows = Array.from({ length: 15 }, () => fakeEl());
+  const container = { querySelectorAll: () => rows };
+  assert.equal(mkMotion.staggerIn(container), true);
+  assert.equal(rows.filter((r) => r.calls.length).length, 12, 'stagger maks 12 baris');
+  assert.equal(rows[3].calls[0].options.delay, 120);
+  assert.equal(rows[3].calls[0].options.duration, 320);
+  assert.doesNotMatch(JSON.stringify(rows[0].calls[0].keyframes), /scale/, 'scale dibuang dari stagger');
+
+  const bars = Array.from({ length: 30 }, () => fakeEl());
+  const barBox = { querySelectorAll: () => bars };
+  assert.equal(mkMotion.fillBars(barBox), true);
+  assert.equal(bars.filter((b) => b.calls.length).length, 24, 'fillBars maks 24 bar');
+  assert.match(bars[0].calls[0].keyframes[0].transform, /scaleX\(0\)/);
+  assert.match(bars[0].calls[0].keyframes[1].transform, /scaleX\(0\.5\)/, 'fraksi dari data-fraction');
+  assert.equal(bars[0].calls[0].options.duration, 650);
+  assert.equal(bars[10].calls[0].options.delay, 320, 'delay mentok di bar ke-8');
+});
+
+test('waapi: animasi baru membatalkan mk-motion lama saja, bukan animasi CSS', () => {
+  const { mkMotion } = loadMotion();
+  const el = fakeEl();
+  const cssAnim = { id: '', cancelled: false, cancel() { this.cancelled = true; } };
+  el.calls.push(cssAnim);
+  mkMotion.pop(el);
+  mkMotion.pop(el);
+  assert.equal(cssAnim.cancelled, false, 'animasi CSS tema/bar tidak disentuh');
+  assert.equal(el.calls[1].cancelled, true, 'mk-motion lama dibatalkan (pengganti overwrite auto)');
+  assert.equal(el.calls[2].cancelled, false);
+});
+
+test('waapi: reduced-motion mematikan masuk/stagger/fill/count, state akhir tetap terpasang', () => {
+  const { mkMotion } = loadMotion({ matchMedia: () => ({ matches: true }) });
+  const kid = fakeEl();
+  assert.equal(mkMotion.enterView({ children: [kid] }, 1), false);
+  const row = fakeEl();
+  assert.equal(mkMotion.staggerIn({ querySelectorAll: () => [row] }), false);
+  const bar = fakeEl();
+  assert.equal(mkMotion.fillBars({ querySelectorAll: () => [bar] }), false);
+  assert.equal(mkMotion.countMoney(fakeEl(), 0, 100, String), false);
+  assert.equal(kid.calls.length + row.calls.length + bar.calls.length, 0, 'nol el.animate saat reduced-motion');
+  const fill = fakeEl();
+  assert.equal(mkMotion.cycleRibbon(fill, 0.25), false);
+  assert.equal(fill.style.transform, 'scaleX(0.25)', 'pita tetap di state akhir');
+  const icon = fakeEl();
+  assert.equal(mkMotion.fabSpin(icon, true), false);
+  assert.equal(icon.style.transform, 'rotate(45deg)', 'FAB tetap jadi x tanpa animasi');
+});
+
+test('waapi: countMoney rAF bergerak dan berhenti di nilai akhir persis', () => {
+  const queue = [];
+  const { mkMotion } = loadMotion({ requestAnimationFrame: (cb) => queue.push(cb) });
+  const el = fakeEl();
+  assert.equal(mkMotion.countMoney(el, 0, 1000, (v) => 'Rp' + Math.round(v)), true);
+  let now = 0;
+  while (queue.length) { const cb = queue.shift(); cb(now); now += 100; }
+  assert.equal(el.innerText, 'Rp1000', 'teks akhir persis nilai tujuan');
+  // Putaran baru membatalkan putaran lama pada elemen yang sama.
+  const el2 = fakeEl();
+  mkMotion.countMoney(el2, 0, 500, String);
+  mkMotion.countMoney(el2, 0, 900, (v) => 'X' + Math.round(v));
+  now = 0;
+  while (queue.length) { const cb = queue.shift(); cb(now); now += 100; }
+  assert.equal(el2.innerText, 'X900');
+});
+
+test('waapi: exitItem done() jalan saat selesai, dibatalkan, dan tanpa WAAPI', () => {
+  const { mkMotion } = loadMotion();
+  let done = 0;
+  const el = fakeEl();
+  assert.equal(mkMotion.exitItem(el, () => done++), true);
+  el.calls[0].onfinish();
+  el.calls[0].onfinish();
+  assert.equal(done, 1, 'done tepat sekali');
+  const el2 = fakeEl();
+  mkMotion.exitItem(el2, () => done++);
+  el2.calls[0].cancel();
+  assert.equal(done, 2, 'dibatalkan pun done jalan — state tidak digantung animasi');
+  assert.equal(mkMotion.exitItem({ style: {} }, () => done++), false);
+  assert.equal(done, 3, 'tanpa WAAPI done langsung');
+});
+
+test('waapi: tidak ada GSAP / overwrite auto tersisa di jalur motion', () => {
+  const motion = fs.readFileSync('web/ui-motion.js', 'utf8');
+  assert.doesNotMatch(motion, /root\.gsap|gsap\.(to|fromTo|from)\(/);
+  assert.doesNotMatch(motion, /overwrite:\s*['"]auto['"]/);
+  for (const f of ['web/ui-shell.js', 'web/ui-dashboard.js', 'web/ui-budget.js', 'web/ui-feat-account.js']) {
+    assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /gsap\./i, `${f} tanpa panggilan GSAP`);
+  }
+});
