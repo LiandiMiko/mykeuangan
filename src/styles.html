@@ -6051,6 +6051,19 @@
       content-visibility: auto;
       contain-intrinsic-size: auto 420px;
     }
+
+    /* Pengecualian dropdown: content-visibility membuat stacking
+       context per panel, jadi dropdown absolut z-30 di dalam panel
+       (menu Ekspor/Impor Laporan) terkurung dan ditimpa panel
+       berikutnya — tombolnya tidak bisa diklik (ketahuan E2E backup
+       10 Des). Panel yang sedang memuat <details> terbuka dilepas
+       dari containment dan diangkat di atas panel sesudahnya. */
+    .view-section:not(#view-form-transaction) > *:has(details[open]),
+    #view-settings > div > *:has(details[open]) {
+      content-visibility: visible;
+      position: relative;
+      z-index: 40;
+    }
   }
 
   /* (3) Animasi infinite (flicker CRT Pixel selebar layar, kursor/LED

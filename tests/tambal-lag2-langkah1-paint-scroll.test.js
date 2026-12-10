@@ -36,6 +36,14 @@ test('content-visibility panel panjang, form dikecualikan', () => {
   assert.match(block, /\.view-section:not\(#view-form-transaction\) > \*,\s*#view-settings > div > \* \{\s*content-visibility: auto;\s*contain-intrinsic-size: auto 420px;\s*\}/);
 });
 
+test('dropdown details terbuka tidak ditimpa panel berikutnya', () => {
+  // Regresi E2E backup 10 Des: stacking context content-visibility
+  // mengurung dropdown z-30 menu Ekspor Laporan di bawah panel
+  // sesudahnya. Panel berisi details[open] wajib lepas containment
+  // + terangkat z-index-nya.
+  assert.match(block, /\.view-section:not\(#view-form-transaction\) > \*:has\(details\[open\]\),\s*#view-settings > div > \*:has\(details\[open\]\) \{\s*content-visibility: visible;\s*position: relative;\s*z-index: 40;\s*\}/);
+});
+
 test('pause animasi infinite saat scroll/hidden, tanpa menghidupkan animasi', () => {
   for (const sel of [
     'html.theme-pixel.mk-scrolling::after',
