@@ -137,6 +137,22 @@
     <div id="financialGoals" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"></div>
   </section>
 
+  <!-- ZAKAT PENGHASILAN & MAAL (langkah 5 Catat Cepat): panel di
+       halaman Budgeting sesudah Target, tanpa tab/sidebar baru.
+       Cara pakai + disclaimer terlihat sejak awal di panel. -->
+  <section id="zakatSection" class="mb-6 sm:mb-8" aria-labelledby="zakatTitle">
+    <div class="flex items-center sm:items-start gap-2.5 mb-4">
+      <span class="w-8 h-8 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+        <i class="ph ph-hand-coins text-lg" aria-hidden="true"></i>
+      </span>
+      <div>
+        <h3 id="zakatTitle" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="zakat.title_lead">Zakat</span> <span class="mk-tt-rest" data-i18n="zakat.title_rest">Penghasilan &amp; Maal</span></h3>
+        <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="zakat.subtitle">Bantu hitung dengan rumus terbuka. Harga emas kamu isi sendiri, hasilnya kamu yang memutuskan untuk dicatat.</p>
+      </div>
+    </div>
+    <div id="zakatPanel" class="hide"></div>
+  </section>
+
   <!-- TAGIHAN & TRANSAKSI RUTIN (RECURRING BILLS) -->
   <section id="recurringSection" class="mb-6 sm:mb-8" aria-labelledby="recurringTitle">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">

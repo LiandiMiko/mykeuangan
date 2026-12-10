@@ -106,6 +106,8 @@ const UI_CORE_MODULES = [
   'ui-reports.js',
   'ui-budget.js',
   'ui-recurring.js',
+  // Langkah 5 Catat Cepat: panel Zakat di Budgeting + banner haul.
+  'ui-zakat.js',
 ];
 
 const UI_FEATURES_MODULES = [

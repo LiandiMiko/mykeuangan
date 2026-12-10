@@ -451,6 +451,21 @@
       return { subscriptionTracker: clean };
     },
 
+    // Langkah 5 Catat Cepat: simpan pengaturan zakat ke settings
+    // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
+    // nilai rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
+    // Harga emas/perak di sini SELALU isian manual pengguna.
+    async api_saveZakatSettings(settings) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeZakatSettings !== 'function') {
+        throw new Error('Modul zakat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeZakatSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('zakatSettings', JSON.stringify(clean));
+      return { zakatSettings: clean };
+    },
+
     // T4: hapus akun wajib autentikasi ulang yang SEGAR. Dua jalur
     // (server `delete-account` yang memutuskan; klien hanya meneruskan
     // bukti yang diminta):

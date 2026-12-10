@@ -39,7 +39,11 @@
     categoryRules: [],
     // Langkah 4 Catat Cepat: penanda langganan per pengguna
     // {confirmed, dismissed} (settings server; demo = state sesi).
-    subscriptionTracker: { confirmed: [], dismissed: [] }
+    subscriptionTracker: { confirmed: [], dismissed: [] },
+    // Langkah 5 Catat Cepat: pengaturan zakat per pengguna
+    // (harga emas/perak manual, bruto/neto, haul, opt-in
+    // pengingat, input maal manual; settings server, demo sesi).
+    zakatSettings: null
   };
 
   root.sessionUser = 'User';
@@ -679,6 +683,8 @@
       if (has('categoryRules')) root.DB.categoryRules = Array.isArray(payload.categoryRules) ? payload.categoryRules : [];
       if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'
         ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
+      if (has('zakatSettings')) root.DB.zakatSettings = payload.zakatSettings && typeof payload.zakatSettings === 'object'
+        ? payload.zakatSettings : null;
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {

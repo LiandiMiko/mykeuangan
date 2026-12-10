@@ -371,6 +371,21 @@
     } catch (_) { return { confirmed: [], dismissed: [] }; }
   }
 
+  // Langkah 5 Catat Cepat: pengaturan zakat (harga emas/perak
+  // manual, bruto/neto, haul + opt-in, input maal), pola sama
+  // persis (settings per pengguna, RLS own-rows, tanpa migrasi).
+  // Baca longgar: JSON rusak = pengaturan bawaan, aplikasi jalan.
+  function parseZakatSettingsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeZakatSettings === 'function') {
+        return fp.normalizeZakatSettings(parsed).settings;
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
   function parseCurrencyRatesSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -620,6 +635,7 @@
       quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
       categoryRules: parseCategoryRulesSetting(settings.categoryRules),
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
+      zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

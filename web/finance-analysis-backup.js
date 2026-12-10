@@ -610,6 +610,63 @@
     return { added, skipped, newDismissed: newDismissed.slice(-200) };
   }
 
+  // Langkah 5 Catat Cepat: pengaturan zakat dari backup hanya
+  // mengisi akun yang belum punya pengaturan zakat berarti —
+  // harga emas/haul pengguna saat ini tidak pernah ditimpa
+  // (pola kurs manual). Nilai rusak dilewati + dihitung.
+  function zakatSettingsMeaningful(s) {
+    if (!s || typeof s !== 'object') return false;
+    const maal = s.maal && typeof s.maal === 'object' ? s.maal : {};
+    return Number(s.goldPricePerGram) > 0 || Number(s.silverPricePerGram) > 0
+      || Boolean(s.haulDate) || Number(s.basicNeeds) > 0
+      || Number(maal.extraGoldGrams) > 0 || Number(maal.silverGrams) > 0
+      || Number(maal.receivables) > 0 || Number(maal.dueDebts) > 0;
+  }
+  function filterNewBackupZakatSettings(rawSettings, existingSettings) {
+    const raw = rawSettings && typeof rawSettings === 'object' && !Array.isArray(rawSettings)
+      ? rawSettings : null;
+    if (!raw || !zakatSettingsMeaningful(raw)) return { added: null, skipped: 0 };
+    if (zakatSettingsMeaningful(existingSettings)) return { added: null, skipped: 1 };
+    const price = (v) => {
+      if (v === undefined || v === null || v === '' || v === 0) return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 && n <= MAX_NOMINAL ? Math.round(n) : undefined;
+    };
+    const amount = (v) => {
+      if (v === undefined || v === null || v === '') return 0;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= MAX_NOMINAL ? Math.round(n) : undefined;
+    };
+    const grams = (v) => {
+      if (v === undefined || v === null || v === '') return 0;
+      const n = Number(v);
+      return Number.isFinite(n) && n >= 0 && n <= 1000000 ? Math.round(n * 1000) / 1000 : undefined;
+    };
+    const maalRaw = raw.maal && typeof raw.maal === 'object' && !Array.isArray(raw.maal) ? raw.maal : {};
+    const clean = {
+      goldPricePerGram: price(raw.goldPricePerGram),
+      silverPricePerGram: price(raw.silverPricePerGram),
+      incomeMode: raw.incomeMode === 'net' ? 'net' : (raw.incomeMode === 'gross' || raw.incomeMode === undefined ? 'gross' : undefined),
+      basicNeeds: amount(raw.basicNeeds),
+      haulDate: raw.haulDate === undefined || raw.haulDate === null || raw.haulDate === ''
+        ? '' : (validBackupDate(String(raw.haulDate).slice(0, 10)) ? String(raw.haulDate).slice(0, 10) : undefined),
+      haulReminder: Boolean(raw.haulReminder),
+      maal: {
+        includeWallets: maalRaw.includeWallets === undefined ? true : Boolean(maalRaw.includeWallets),
+        includeAssets: maalRaw.includeAssets === undefined ? true : Boolean(maalRaw.includeAssets),
+        extraGoldGrams: grams(maalRaw.extraGoldGrams),
+        silverGrams: grams(maalRaw.silverGrams),
+        receivables: amount(maalRaw.receivables),
+        dueDebts: amount(maalRaw.dueDebts)
+      }
+    };
+    const invalid = clean.goldPricePerGram === undefined || clean.silverPricePerGram === undefined
+      || clean.incomeMode === undefined || clean.basicNeeds === undefined || clean.haulDate === undefined
+      || Object.values(clean.maal).some((v) => v === undefined);
+    if (invalid) return { added: null, skipped: 1 };
+    return { added: clean, skipped: 0 };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -629,6 +686,7 @@
       newCategoryRules: [], skippedCategoryRules: 0,
       newSubscriptionConfirmed: [], skippedSubscriptionConfirmed: 0,
       newSubscriptionDismissed: [],
+      newZakatSettings: null, skippedZakatSettings: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -652,7 +710,9 @@
     const rawCategoryRules = Array.isArray(src.categoryRules) ? src.categoryRules : null;
     const rawSubscriptionTracker = (src.subscriptionTracker && typeof src.subscriptionTracker === 'object' && !Array.isArray(src.subscriptionTracker))
       ? src.subscriptionTracker : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker) return empty;
+    const rawZakatSettings = (src.zakatSettings && typeof src.zakatSettings === 'object' && !Array.isArray(src.zakatSettings))
+      ? src.zakatSettings : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -695,6 +755,7 @@
     const tplRes = filterNewBackupQuickTemplates(rawQuickTemplates, existing.quickTemplates, existingWallets);
     const ruleRes = filterNewBackupCategoryRules(rawCategoryRules, existing.categoryRules, existingWallets);
     const subRes = filterNewBackupSubscriptionTracker(rawSubscriptionTracker, existing.subscriptionTracker);
+    const zakatRes = filterNewBackupZakatSettings(rawZakatSettings, existing.zakatSettings);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -725,6 +786,7 @@
       newCategoryRules: ruleRes.added, skippedCategoryRules: ruleRes.skipped,
       newSubscriptionConfirmed: subRes.added, skippedSubscriptionConfirmed: subRes.skipped,
       newSubscriptionDismissed: subRes.newDismissed,
+      newZakatSettings: zakatRes.added, skippedZakatSettings: zakatRes.skipped,
       unmappedTransactions
     };
   }
@@ -966,7 +1028,7 @@
 
   const backupApi = {
     prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeSubscriptionRadar, computeCycleForecast,
-    filterNewBackupSubscriptionTracker,
+    filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
     filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };

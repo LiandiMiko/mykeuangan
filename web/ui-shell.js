@@ -429,6 +429,7 @@
     try { renderDebtLists(); } catch (e) { console.error('renderDebtLists err:', e); }
     try { renderKalender(); } catch (e) { console.error('renderKalender err:', e); }
     try { renderBudgeting(); } catch (e) { console.error('renderBudgeting err:', e); }
+    try { if (typeof root.renderZakatPanel === 'function') root.renderZakatPanel(); } catch (e) { console.error('renderZakatPanel err:', e); }
     try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
     try { if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
     try { if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet(); } catch (e) { console.error('renderSettingsPrimaryWallet err:', e); }
@@ -457,6 +458,8 @@
     DB.categoryRules = Array.isArray(data.categoryRules) ? data.categoryRules : (DB.categoryRules || []);
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
+    DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'
+      ? data.zakatSettings : (DB.zakatSettings || null);
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');
     if (uEl) { uEl.innerText = root.sessionUser; uEl.title = root.sessionUser; }

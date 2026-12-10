@@ -61,6 +61,11 @@
         { id: 'demo-tx-youtube-' + idx, tanggal: p + '-20', tipe: 'Pengeluaran', kategori: 'Hiburan', nominal: idx === 2 ? 69000 : 59000, keterangan: 'YouTube Premium', walletId: 'demo-w-bca', version: 1 }
       );
     });
+    // Langkah 5 Catat Cepat demo: satu zakat tercatat tahun ini
+    // supaya riwayat zakat panel terisi dari data demo sendiri.
+    transactions.push(
+      { id: 'demo-tx-zakat-1', tanggal: `${curPeriod}-01`, tipe: 'Pengeluaran', kategori: 'Zakat/Sedekah', nominal: 250000, keterangan: 'Zakat penghasilan (Contoh)', walletId: 'demo-w-bca', version: 1 }
+    );
     transactions.push(
       { id: 'demo-tx-cur-1', tanggal: `${curPeriod}-01`, tipe: 'Pemasukan', kategori: 'Gaji', nominal: 10500000, keterangan: 'Gaji Bulan Ini (Demo)', walletId: 'demo-w-bca', version: 1 },
       { id: 'demo-tx-cur-2', tanggal: `${curPeriod}-02`, tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 680000, keterangan: 'Belanja Groceries Mingguan', walletId: 'demo-w-gopay', version: 1 },
@@ -74,6 +79,12 @@
       { id: 'demo-b-servis-prev', kategori: 'Servis & Darurat', bulan: prevP, jumlah: 600000, rolloverEnabled: true, rolloverCap: 1500000, version: 1 },
       { id: 'demo-b-servis-cur', kategori: 'Servis & Darurat', bulan: curPeriod, jumlah: 600000, rolloverEnabled: true, rolloverCap: 1500000, version: 1 }
     ];
+    // Langkah 5 demo: haul contoh 20 hari lagi + pengingat opt-in
+    // menyala supaya banner pengingat haul terlihat di demo.
+    const haulDemo = new Date(today + 'T00:00:00');
+    haulDemo.setDate(haulDemo.getDate() + 20);
+    const haulDemoIso = haulDemo.getFullYear() + '-' + String(haulDemo.getMonth() + 1).padStart(2, '0')
+      + '-' + String(haulDemo.getDate()).padStart(2, '0');
     return {
       seq: 100,
       splitReceipts: new Map(),
@@ -84,10 +95,15 @@
       ],
       categories: {
         pemasukan: ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Penyesuaian Saldo', 'Lainnya'],
-        pengeluaran: ['Makanan', 'Transport', 'Tagihan', 'Belanja', 'Servis & Darurat', 'Hiburan', 'Penyesuaian Saldo', 'Lainnya']
+        pengeluaran: ['Makanan', 'Transport', 'Tagihan', 'Belanja', 'Servis & Darurat', 'Hiburan', 'Zakat/Sedekah', 'Penyesuaian Saldo', 'Lainnya']
       },
       entities: { UtangApp: [], UtangPerson: [], Piutang: [] },
-      assets: [],
+      // Langkah 5 demo: emas tercatat 10 gram supaya komponen
+      // emas zakat maal terisi dari data (dinilai harga manual
+      // pengaturan demo, bukan harga pasar).
+      assets: [
+        { id: 'demo-asset-emas', name: 'Emas (Contoh)', type: 'emas', symbol: 'XAU', quantity: 10, buyPrice: 1200000, value: 14000000, version: 1 }
+      ],
       budgets,
       goals: [],
       assetHistory: [],
@@ -118,6 +134,25 @@
         { id: 'demo-rule-spbu', keyword: 'SPBU', kategori: 'Transport', tipe: 'Pengeluaran', walletId: 'demo-w-cash', active: true },
         { id: 'demo-rule-kopi', keyword: 'kopi', kategori: 'Makanan', tipe: 'Pengeluaran', walletId: '', active: false }
       ],
+      // Langkah 5 Catat Cepat demo: pengaturan zakat contoh —
+      // harga emas Rp1.400.000/gram adalah ANGKA CONTOH demo
+      // (di akun asli pengguna mengisi sendiri; aplikasi tidak
+      // mengambil harga dari internet). Penghasilan demo siklus
+      // ini Rp10,5 jt mencapai nisab bulanan contoh ini, maal
+      // dari saldo dompet + emas 10 gram + piutang - utang.
+      zakatSettings: {
+        goldPricePerGram: 1400000,
+        silverPricePerGram: null,
+        incomeMode: 'gross',
+        basicNeeds: 4000000,
+        haulDate: haulDemoIso,
+        haulReminder: true,
+        maal: {
+          includeWallets: true, includeAssets: true,
+          extraGoldGrams: 0, silverGrams: 0,
+          receivables: 2000000, dueDebts: 1000000
+        }
+      },
       receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
@@ -160,6 +195,7 @@
       quickTemplates: s.quickTemplates || [],
       categoryRules: s.categoryRules || [],
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
+      zakatSettings: s.zakatSettings || null,
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -450,6 +486,19 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       s.subscriptionTracker = clean;
       return cloneVal({ subscriptionTracker: s.subscriptionTracker });
+    },
+    // Langkah 5 Catat Cepat demo: pengaturan zakat hidup di
+    // state sesi (harga emas manual contoh bisa diubah).
+    api_saveZakatSettings: (settings) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeZakatSettings !== 'function') {
+        throw new Error('Modul zakat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeZakatSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.zakatSettings = clean;
+      return cloneVal({ zakatSettings: s.zakatSettings });
     },
     api_addCategory: (tipe, name) => {
       const s = ensureDemoState();

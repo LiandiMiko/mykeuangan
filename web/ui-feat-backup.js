@@ -172,6 +172,9 @@
         })),
         dismissed: ((DB.subscriptionTracker && DB.subscriptionTracker.dismissed) || []).slice()
       },
+      // Langkah 5 Catat Cepat: pengaturan zakat ikut backup
+      // (harga emas manual, bruto/neto, haul, input maal).
+      zakatSettings: DB.zakatSettings || null,
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -389,6 +392,20 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Langkah 5: pengaturan zakat pola sama — hanya mengisi akun
+    // yang belum punya (plan sudah menyaringnya), lewat settings
+    // per pengguna sesudah restore utama. Gagal dilaporkan jujur.
+    if (plan.newZakatSettings) {
+      try {
+        const saved = await callServer('api_saveZakatSettings', plan.newZakatSettings);
+        if (saved && saved.zakatSettings) DB.zakatSettings = saved.zakatSettings;
+        else if (saved && saved._offlineQueued) DB.zakatSettings = plan.newZakatSettings;
+        if (typeof root.renderZakatPanel === 'function') root.renderZakatPanel();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi pengaturan zakat gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -406,7 +423,8 @@
       ['Jatuh tempo utang baru', dueCount, plan.skippedDebtDueDates || 0],
       ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0],
       ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0],
-      ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0]
+      ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0],
+      ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
@@ -460,7 +478,8 @@
       + (plan.newCategories || []).length + (plan.newWallets || []).length
       + (plan.newRecurring || []).length + (plan.newAssets || []).length + dueCount
       + (plan.newTransfers || []).length + (plan.newEntities || []).length
-      + (plan.newQuickTemplates || []).length;
+      + (plan.newQuickTemplates || []).length + (plan.newCategoryRules || []).length
+      + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0);
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];

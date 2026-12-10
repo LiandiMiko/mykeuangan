@@ -1192,6 +1192,320 @@
     };
   }
 
+  // ============================================================
+  // Langkah 5 Catat Cepat (F4): ZAKAT PENGHASILAN + ZAKAT MAAL.
+  // Rumus TERBUKA dan deterministik, ditampilkan langkah demi
+  // langkah di panel: nisab = 85 gram emas, zakat = 2,5% dari
+  // basis bila basis mencapai nisab. Harga emas (dan perak)
+  // SELALU input manual pengguna yang tersimpan per akun di
+  // settings (key 'zakatSettings', RLS own-rows, tanpa migrasi)
+  // — aplikasi tidak mengambil harga dari internet/API dan
+  // tidak mengarang angka. Tanpa harga emas, hasil TIDAK
+  // dihitung: fungsi mengembalikan alasan 'gold_price_missing'
+  // supaya UI meminta pengguna mengisinya. Ini kalkulator
+  // bantu hitung, bukan fatwa; tidak ada pencatatan otomatis —
+  // transaksi hanya lahir dari klik "Catat zakat ini" + Simpan
+  // pengguna di form existing.
+  // Pembulatan: nisab dan zakat dibulatkan ke rupiah terdekat
+  // (Math.round); perbandingan nisab memakai angka bulat itu
+  // supaya yang ditampilkan = yang dibandingkan.
+  // ============================================================
+  const ZAKAT_CATEGORY = 'Zakat/Sedekah';
+  const ZAKAT_NISAB_GOLD_GRAMS = 85;
+  const ZAKAT_RATE = 0.025;
+  const ZAKAT_MAX_AMOUNT = 999999999999;
+
+  function zakatDefaultSettings() {
+    return {
+      goldPricePerGram: null,
+      silverPricePerGram: null,
+      incomeMode: 'gross',
+      basicNeeds: 0,
+      haulDate: '',
+      haulReminder: false,
+      maal: {
+        includeWallets: true,
+        includeAssets: true,
+        extraGoldGrams: 0,
+        silverGrams: 0,
+        receivables: 0,
+        dueDebts: 0
+      }
+    };
+  }
+  function zakatCleanAmount(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(Math.round(n), ZAKAT_MAX_AMOUNT);
+  }
+  function zakatCleanGrams(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(Math.round(n * 1000) / 1000, 1000000);
+  }
+  function zakatCleanPrice(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    return Math.min(Math.round(n), ZAKAT_MAX_AMOUNT);
+  }
+  // Normalisasi pengaturan zakat (satu sumber kebenaran untuk
+  // demo, settings server, backup). Ketat: nilai rusak DITOLAK
+  // dengan alasan; longgar: dibersihkan ke bawaan aman.
+  function normalizeZakatSettings(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const errors = [];
+    const out = zakatDefaultSettings();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { settings: out, errors: strict && raw !== undefined && raw !== null ? ['Pengaturan zakat tidak valid.'] : [] };
+    }
+    const priceField = (key, label) => {
+      if (raw[key] === undefined || raw[key] === null || raw[key] === '' || raw[key] === 0) return;
+      const clean = zakatCleanPrice(raw[key]);
+      if (clean === null) errors.push(label + ' harus berupa angka lebih dari 0, atau kosongkan.');
+      else out[key] = clean;
+    };
+    priceField('goldPricePerGram', 'Harga emas per gram');
+    priceField('silverPricePerGram', 'Harga perak per gram');
+    if (raw.incomeMode !== undefined) {
+      if (raw.incomeMode === 'gross' || raw.incomeMode === 'net') out.incomeMode = raw.incomeMode;
+      else errors.push('Pilihan bruto/neto tidak valid.');
+    }
+    if (raw.basicNeeds !== undefined) {
+      const n = Number(raw.basicNeeds);
+      if (!Number.isFinite(n) || n < 0) errors.push('Kebutuhan pokok tidak boleh negatif.');
+      else out.basicNeeds = zakatCleanAmount(n);
+    }
+    if (raw.haulDate !== undefined && raw.haulDate !== null && raw.haulDate !== '') {
+      const v = String(raw.haulDate).slice(0, 10);
+      if (subIsValidIsoDay(v)) out.haulDate = v;
+      else errors.push('Tanggal haul tidak valid.');
+    }
+    if (raw.haulReminder !== undefined) out.haulReminder = Boolean(raw.haulReminder);
+    const maal = raw.maal && typeof raw.maal === 'object' && !Array.isArray(raw.maal) ? raw.maal : null;
+    if (raw.maal !== undefined && !maal) errors.push('Data harta zakat maal tidak valid.');
+    if (maal) {
+      if (maal.includeWallets !== undefined) out.maal.includeWallets = Boolean(maal.includeWallets);
+      if (maal.includeAssets !== undefined) out.maal.includeAssets = Boolean(maal.includeAssets);
+      [['extraGoldGrams', 'Emas tambahan (gram)'], ['silverGrams', 'Perak (gram)']].forEach(([key, label]) => {
+        if (maal[key] === undefined) return;
+        const n = Number(maal[key]);
+        if (!Number.isFinite(n) || n < 0) errors.push(label + ' tidak boleh negatif.');
+        else out.maal[key] = zakatCleanGrams(n);
+      });
+      [['receivables', 'Piutang lancar'], ['dueDebts', 'Utang jatuh tempo']].forEach(([key, label]) => {
+        if (maal[key] === undefined) return;
+        const n = Number(maal[key]);
+        if (!Number.isFinite(n) || n < 0) errors.push(label + ' tidak boleh negatif.');
+        else out.maal[key] = zakatCleanAmount(n);
+      });
+    }
+    return { settings: out, errors };
+  }
+  function isZakatCategory(kategori) {
+    return /zakat/i.test(String(kategori || ''));
+  }
+  // Kategori tujuan pencatatan: pakai kategori zakat yang sudah
+  // dimiliki pengguna bila ada, selain itu 'Zakat/Sedekah'.
+  function resolveZakatCategory(categoriesPengeluaran) {
+    const list = Array.isArray(categoriesPengeluaran) ? categoriesPengeluaran : [];
+    const existing = list.find((c) => isZakatCategory(c));
+    return existing ? String(existing) : ZAKAT_CATEGORY;
+  }
+  function zakatTxCurrency(tx, wallets) {
+    if (tx && tx.currency) return String(tx.currency).toUpperCase();
+    const w = (Array.isArray(wallets) ? wallets : [])
+      .find((x) => x && String(x.id) === String(tx && tx.walletId));
+    return String((w && w.currency) || 'IDR').toUpperCase();
+  }
+  // Basis penghasilan siklus berjalan dari data: pemasukan
+  // Rupiah dalam rentang siklus, TANPA utang/piutang (bukan
+  // penghasilan) dan tanpa penyesuaian saldo. Rentang siklus
+  // dihitung pemanggil (FinanceAnalysis.getPeriodRange).
+  function zakatIncomeFromTransactions(transactions, wallets, range) {
+    const start = range && range.start ? String(range.start).slice(0, 10) : '';
+    const end = range && range.end ? String(range.end).slice(0, 10) : '';
+    let total = 0;
+    let count = 0;
+    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+      if (!tx || tx.tipe !== 'Pemasukan') return;
+      const date = String(tx.tanggal || '').slice(0, 10);
+      if (start && date < start) return;
+      if (end && date > end) return;
+      if (/^(utang|piutang)/i.test(String(tx.kategori || ''))) return;
+      if (/penyesuaian saldo/i.test(String(tx.kategori || ''))) return;
+      if (zakatTxCurrency(tx, wallets) !== 'IDR') return;
+      const nominal = Number(tx.nominal) || 0;
+      if (nominal <= 0) return;
+      total += nominal;
+      count += 1;
+    });
+    return { total: Math.round(total), count };
+  }
+  // Zakat penghasilan: nisab bulanan = 85 gram emas / 12.
+  // Bruto: basis = penghasilan. Neto: basis = penghasilan
+  // dikurangi kebutuhan pokok isian pengguna (tidak di bawah 0).
+  function computeZakatIncome(input) {
+    const opts = input && typeof input === 'object' ? input : {};
+    const income = zakatCleanAmount(opts.income);
+    const mode = opts.mode === 'net' ? 'net' : 'gross';
+    const basicNeeds = mode === 'net' ? zakatCleanAmount(opts.basicNeeds) : 0;
+    const base = Math.max(0, income - basicNeeds);
+    const goldPricePerGram = zakatCleanPrice(opts.goldPricePerGram);
+    if (goldPricePerGram === null) {
+      return {
+        ok: false, reason: 'gold_price_missing', income, mode, basicNeeds, base,
+        goldPricePerGram: null, nisabAnnual: null, nisabMonthly: null,
+        reachesNisab: false, shortfall: null, zakat: null
+      };
+    }
+    const nisabAnnual = Math.round(ZAKAT_NISAB_GOLD_GRAMS * goldPricePerGram);
+    const nisabMonthly = Math.round(nisabAnnual / 12);
+    const reachesNisab = base >= nisabMonthly;
+    return {
+      ok: true, reason: reachesNisab ? 'reaches_nisab' : 'below_nisab',
+      income, mode, basicNeeds, base, goldPricePerGram,
+      nisabAnnual, nisabMonthly, reachesNisab,
+      shortfall: reachesNisab ? 0 : nisabMonthly - base,
+      zakat: reachesNisab ? Math.round(base * ZAKAT_RATE) : 0
+    };
+  }
+  // Zakat maal: harta bersih = saldo dompet + aset tercatat
+  // (selain emas) + emas (gram x harga manual) + perak (gram x
+  // harga manual) + piutang lancar - utang jatuh tempo.
+  // Nisab = 85 gram emas (harga manual yang sama).
+  function computeZakatMaal(input) {
+    const opts = input && typeof input === 'object' ? input : {};
+    const walletBalance = Math.round(Number(opts.walletBalance) || 0);
+    const assetsValue = zakatCleanAmount(opts.assetsValue);
+    const goldGrams = zakatCleanGrams(opts.goldGrams);
+    const silverGrams = zakatCleanGrams(opts.silverGrams);
+    const receivables = zakatCleanAmount(opts.receivables);
+    const dueDebts = zakatCleanAmount(opts.dueDebts);
+    const goldPricePerGram = zakatCleanPrice(opts.goldPricePerGram);
+    const silverPricePerGram = zakatCleanPrice(opts.silverPricePerGram);
+    const base = {
+      walletBalance, assetsValue, goldGrams, silverGrams,
+      receivables, dueDebts, goldPricePerGram, silverPricePerGram
+    };
+    if (goldPricePerGram === null) {
+      return Object.assign(base, {
+        ok: false, reason: 'gold_price_missing', goldValue: null,
+        silverValue: silverGrams > 0 && silverPricePerGram !== null
+          ? Math.round(silverGrams * silverPricePerGram) : (silverGrams > 0 ? null : 0),
+        grossWealth: null, netWealth: null, nisab: null,
+        reachesNisab: false, shortfall: null, zakat: null
+      });
+    }
+    if (silverGrams > 0 && silverPricePerGram === null) {
+      return Object.assign(base, {
+        ok: false, reason: 'silver_price_missing',
+        goldValue: Math.round(goldGrams * goldPricePerGram), silverValue: null,
+        grossWealth: null, netWealth: null,
+        nisab: Math.round(ZAKAT_NISAB_GOLD_GRAMS * goldPricePerGram),
+        reachesNisab: false, shortfall: null, zakat: null
+      });
+    }
+    const goldValue = Math.round(goldGrams * goldPricePerGram);
+    const silverValue = Math.round(silverGrams * (silverPricePerGram || 0));
+    const grossWealth = walletBalance + assetsValue + goldValue + silverValue + receivables;
+    const netWealth = grossWealth - dueDebts;
+    const nisab = Math.round(ZAKAT_NISAB_GOLD_GRAMS * goldPricePerGram);
+    const reachesNisab = netWealth >= nisab;
+    return Object.assign(base, {
+      ok: true, reason: reachesNisab ? 'reaches_nisab' : 'below_nisab',
+      goldValue, silverValue, grossWealth, netWealth, nisab, reachesNisab,
+      shortfall: reachesNisab ? 0 : nisab - netWealth,
+      zakat: reachesNisab ? Math.round(netWealth * ZAKAT_RATE) : 0
+    });
+  }
+  // Komponen maal dari data yang BENAR-BENAR ada: saldo dompet
+  // Rupiah bersih (kartu kredit/paylater tidak ikut — utangnya
+  // diisi manual di utang jatuh tempo bila mau dikurangkan;
+  // dompet valas tidak ikut karena belum dikonversi), aset
+  // tercatat selain emas pada nilai tercatatnya, dan gram emas
+  // dari aset emas (dinilai harga manual pengguna, BUKAN nilai
+  // pasar yang mungkin pernah diambil aplikasi). Sisanya
+  // input manual dari pengaturan.
+  function zakatMaalFromData(input) {
+    const opts = input && typeof input === 'object' ? input : {};
+    const settings = normalizeZakatSettings(opts.settings).settings;
+    const wallets = Array.isArray(opts.wallets) ? opts.wallets : [];
+    const balances = opts.walletBalances && typeof opts.walletBalances === 'object'
+      ? opts.walletBalances : {};
+    let walletBalanceAll = 0;
+    let foreignWalletCount = 0;
+    let creditWalletCount = 0;
+    wallets.forEach((w) => {
+      if (!w) return;
+      const kind = String(w.kind || '').toLowerCase();
+      if (kind === 'credit_card' || kind === 'paylater') { creditWalletCount += 1; return; }
+      if (String(w.currency || 'IDR').toUpperCase() !== 'IDR') { foreignWalletCount += 1; return; }
+      walletBalanceAll += Number(balances[w.id]) || 0;
+    });
+    let assetsValueAll = 0;
+    let assetGoldGrams = 0;
+    let assetCount = 0;
+    (Array.isArray(opts.assets) ? opts.assets : []).forEach((a) => {
+      if (!a) return;
+      if (String(a.type || '').toLowerCase() === 'emas') {
+        assetGoldGrams += zakatCleanGrams(a.quantity);
+      } else {
+        assetsValueAll += zakatCleanAmount(a.value);
+        assetCount += 1;
+      }
+    });
+    const result = computeZakatMaal({
+      walletBalance: settings.maal.includeWallets ? Math.round(walletBalanceAll) : 0,
+      assetsValue: settings.maal.includeAssets ? assetsValueAll : 0,
+      goldGrams: assetGoldGrams + settings.maal.extraGoldGrams,
+      goldPricePerGram: settings.goldPricePerGram,
+      silverGrams: settings.maal.silverGrams,
+      silverPricePerGram: settings.silverPricePerGram,
+      receivables: settings.maal.receivables,
+      dueDebts: settings.maal.dueDebts
+    });
+    return Object.assign(result, {
+      settings,
+      walletBalanceAll: Math.round(walletBalanceAll),
+      assetsValueAll, assetGoldGrams, assetCount,
+      foreignWalletCount, creditWalletCount
+    });
+  }
+  // Riwayat zakat tercatat tahun berjalan dari transaksi
+  // kategori zakat (Rupiah saja; valas tidak dicampur).
+  function zakatHistorySummary(transactions, wallets, year) {
+    const y = String(Math.trunc(Number(year) || 0));
+    const items = (Array.isArray(transactions) ? transactions : [])
+      .filter((tx) => tx && tx.tipe === 'Pengeluaran' && isZakatCategory(tx.kategori)
+        && String(tx.tanggal || '').slice(0, 4) === y
+        && zakatTxCurrency(tx, wallets) === 'IDR'
+        && (Number(tx.nominal) || 0) > 0)
+      .map((tx) => ({
+        id: tx.id, tanggal: String(tx.tanggal).slice(0, 10),
+        kategori: String(tx.kategori || ''), keterangan: String(tx.keterangan || ''),
+        nominal: Math.round(Number(tx.nominal) || 0)
+      }))
+      .sort((a, b) => b.tanggal.localeCompare(a.tanggal));
+    return {
+      year: Number(y), items, count: items.length,
+      total: items.reduce((sum, it) => sum + it.nominal, 0)
+    };
+  }
+  // Haul sederhana: tanggal diisi pengguna; pengingat hanya
+  // tampil bila opt-in DAN haul dalam 30 hari / sudah lewat.
+  function zakatHaulStatus(haulDate, today, reminderOptIn) {
+    const haul = subIsValidIsoDay(haulDate) ? String(haulDate).slice(0, 10) : '';
+    const now = subIsValidIsoDay(today) ? String(today).slice(0, 10) : '';
+    if (!haul || !now) {
+      return { haulDate: haul, daysLeft: null, due: false, showReminder: false };
+    }
+    const daysLeft = Math.round((subIsoMs(haul) - subIsoMs(now)) / 86400000);
+    return {
+      haulDate: haul, daysLeft, due: daysLeft <= 0,
+      showReminder: Boolean(reminderOptIn) && daysLeft <= 30
+    };
+  }
+
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
     normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules,
@@ -1204,6 +1518,10 @@
     subscriptionMonthlyEquivalent, subscriptionPriceChange,
     subscriptionPatternKey, normalizeSubscriptionNote,
     SUBSCRIPTION_CONFIRMED_MAX, SUBSCRIPTION_DISMISSED_MAX,
+    normalizeZakatSettings, zakatDefaultSettings, isZakatCategory, resolveZakatCategory,
+    zakatIncomeFromTransactions, computeZakatIncome, computeZakatMaal,
+    zakatMaalFromData, zakatHistorySummary, zakatHaulStatus,
+    ZAKAT_CATEGORY, ZAKAT_NISAB_GOLD_GRAMS, ZAKAT_RATE,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance
   };
   root.FinancePro = api;
