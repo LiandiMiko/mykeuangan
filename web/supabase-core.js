@@ -660,6 +660,42 @@
     };
   }
 
+  // Tambal lag putaran 2 langkah 4: muat awal satu RPC
+  // get_initial_data (1 round-trip ke Sydney, bukan 14 query).
+  // RPC mengembalikan baris mentah persis yang 14 query lama ambil;
+  // pemformatan tetap formatInitialDataPayload yang sama, jadi
+  // bentuk data ke aplikasi tidak berubah sama sekali. Migrasi RPC
+  // dipasang manual SESUDAH web baru live — selama belum terpasang
+  // (atau RPC gagal/bentuknya tidak dikenal) jalur lama di bawah
+  // yang jalan, aplikasi tidak pecah di jendela deploy.
+  const INITIAL_RPC_KEYS = ['transactions', 'categories', 'entities', 'assets',
+    'budgets', 'recurring', 'settings', 'snapshots', 'wallets', 'transfers',
+    'goals', 'asset_history', 'goal_history', 'receipt_attachments'];
+  const mapReceiptAttachmentRow = (r) => ({
+    id: r.id, transactionId: r.transaction_id, storagePath: r.storage_path,
+    mimeType: r.mime_type || 'image/jpeg', sizeBytes: num(r.size_bytes),
+    width: num(r.width), height: num(r.height), createdAt: r.created_at || ''
+  });
+  async function loadInitialRawViaRpc() {
+    try {
+      const { data, error } = await sb.rpc('get_initial_data');
+      if (error || !data || typeof data !== 'object' || Array.isArray(data)) return null;
+      if (!INITIAL_RPC_KEYS.every((k) => Array.isArray(data[k]))) return null;
+      const settings = {};
+      data.settings.forEach((r) => { if (r && r.key) settings[r.key] = r.value; });
+      return {
+        trx: data.transactions, cats: data.categories, ents: data.entities,
+        assets: data.assets, budgets: data.budgets, recurring: data.recurring,
+        settings, snapData: data.snapshots, wallets: data.wallets,
+        transfers: data.transfers, goalRows: data.goals,
+        assetHistory: data.asset_history, goalHistory: data.goal_history,
+        receiptAttachments: data.receipt_attachments.map(mapReceiptAttachmentRow)
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   async function getInitialData(options) {
     const includeTransactions = !options || options.includeTransactions !== false;
     const cutoff = new Date();
@@ -671,13 +707,14 @@
       try {
         const rows = await fetchAll('transaction_attachments',
           'id,transaction_id,storage_path,mime_type,size_bytes,width,height,created_at', ['created_at', 'id']);
-        return rows.map((r) => ({
-          id: r.id, transactionId: r.transaction_id, storagePath: r.storage_path,
-          mimeType: r.mime_type || 'image/jpeg', sizeBytes: num(r.size_bytes),
-          width: num(r.width), height: num(r.height), createdAt: r.created_at || ''
-        }));
+        return rows.map(mapReceiptAttachmentRow);
       } catch (_) { return []; }
     };
+    // Jalur RPC dulu (satu round-trip); null = belum terpasang /
+    // gagal / bentuk tidak dikenal -> 14 query lama persis seperti
+    // sebelum langkah ini.
+    let raw = await loadInitialRawViaRpc();
+    if (!raw) {
     const [trx, cats, ents, assets, budgets, recurring, settings, snapRes, walletsRaw, transfers, goalRows, assetHistory, goalHistory, receiptAttachments] = await Promise.all([
       includeTransactions ? fetchAllOptionalCols('transactions', 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id,split_group_id,currency',
         'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version,legacy_id', ['tanggal', 'id']) : Promise.resolve([]),
@@ -696,23 +733,22 @@
       fetchReceiptAttachmentsSafe()
     ]);
     fail(snapRes.error);
+    raw = { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData: snapRes.data, wallets: walletsRaw, transfers, goalRows, goalHistory, receiptAttachments };
+    }
 
-    let wallets = walletsRaw;
-    if (wallets.length === 0) {
+    // Pengguna baru tanpa dompet: buat dua dompet bawaan (perilaku
+    // lama, berlaku di kedua jalur).
+    if (raw.wallets.length === 0) {
       const { error: wErr } = await sb.from('wallets').insert([
         { name: 'BCA (m-banking)', kind: 'bank', sort: 1 },
         { name: 'Cash', kind: 'cash', sort: 2 }
       ]);
       fail(wErr);
-      wallets = await fetchAll('wallets', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']);
+      raw.wallets = await fetchAll('wallets', 'id,name,kind,opening_balance,sort,version', ['sort', 'name']);
     }
 
-    const payrollDay = Number(settings.payrollDay) || 1;
-    return formatInitialDataPayload(
-      { trx, cats, ents, assets, assetHistory, budgets, recurring, settings, snapData: snapRes.data, wallets, transfers, goalRows, goalHistory, receiptAttachments },
-      includeTransactions,
-      payrollDay
-    );
+    const payrollDay = Number(raw.settings.payrollDay) || 1;
+    return formatInitialDataPayload(raw, includeTransactions, payrollDay);
   }
 
   /* ============================================================

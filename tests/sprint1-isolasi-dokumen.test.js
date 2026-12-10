@@ -95,6 +95,9 @@ const EXPECTED_MIGRATIONS = [
     // Langkah 6 Catat Cepat: penanda anti-dobel pengingat opt-in.
     '20261210020000_reminder_deliveries.sql',
     '20261210030000_activation_counts.sql',
+    // Tambal lag putaran 2 langkah 4: RPC muat awal satu round-trip
+    // + indeks recurring/assets + bungkus (select auth.uid()) policy.
+    '20261210040000_initial_data_rpc.sql',
 ];
 
 const TABLES_26 = [

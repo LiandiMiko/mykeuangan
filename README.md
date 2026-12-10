@@ -179,7 +179,8 @@ mykeuangan/
 │       ├── 20261208060000_grant_hardening.sql
 │       ├── 20261210010000_user_notifications_activity.sql
 │       ├── 20261210020000_reminder_deliveries.sql
-│       └── 20261210030000_activation_counts.sql
+│       ├── 20261210030000_activation_counts.sql
+│       └── 20261210040000_initial_data_rpc.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -762,6 +763,14 @@ Membuat `public.reminder_deliveries` (PK `user_id, kind, period_key`; RLS aktif 
 ```
 
 Membuat `public.activation_counts` (PK `day, step`; hanya tanggal WIB + nama langkah funnel + hitungan — tanpa user_id/email/IP/device/isi keuangan; RLS aktif tanpa policy klien + revoke eksplisit). Klien hanya bisa memanggil RPC `count_activation_step` sebagai `anon` dengan anon key publik (allowlist 8 langkah, plafon 10.000/langkah/hari, retensi ~400 hari); membaca agregat hanya admin lewat `get_activation_funnel` (`is_admin()`). Tanpa migrasi ini hitungan gagal diam-diam di klien dan panel funnel admin menampilkan pesan gagal — fitur lain tidak terpengaruh. Jalankan sesudah Step 63.
+
+#### Step 65 — Muat awal satu RPC + indeks + bungkus auth.uid() policy (tambal lag putaran 2)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261210040000_initial_data_rpc.sql
+```
+
+Membuat RPC `get_initial_data()` (SECURITY INVOKER, EXECUTE hanya `authenticated`) yang mengembalikan persis baris/kolom/urutan 14 query muat awal klien sebagai satu jsonb — satu round-trip ke Supabase menggantikan 14 query paralel. Sekalian indeks `recurring(user_id)` + `assets(user_id)` dan membungkus `auth.uid()` menjadi `(select auth.uid())` di 26 policy RLS (23 `public` + 3 `storage.objects`) supaya dievaluasi sekali per query; makna policy tidak berubah. Klien aman SEBELUM migrasi ini (RPC belum ada = fallback otomatis ke 14 query lama), jadi urutan deploy bebas: web/APK baru boleh live dulu, migrasi menyusul sesudah merge. Jalankan sesudah Step 64.
 
 ### Impor transaksi CSV
 
