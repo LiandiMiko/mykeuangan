@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-10-v3.21.4"
-  data-latest-version="v3.21.4">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-10-v3.22.0"
+  data-latest-version="v3.22.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.21.4</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.22.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 88 rilis</p>
+        aria-live="polite">Menampilkan 89 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,6 +91,66 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
+    <article data-release-card data-release-id="2026-12-10-v3.22.0" data-topics="ui-ux reports ai security"
+      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
+      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
+            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.0</span>
+          </div>
+          <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">10</span>
+            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
+          </time>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.22.0: Catat Cepat + Dipercaya — Template 1-Ketuk, Langganan, Zakat Terbuka, Pengingat Opt-In</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">⚡ Layar catat lebih ringkas</dt>
+            <dd>Nominal di form catat naik ke atas, layar pertama di HP lebih ringkas, dan hero dashboard lebih rapi. Musik latar hanya di tema Pixel, seperti sebelumnya.</dd>
+            <dt class="font-semibold">📌 Template 1-ketuk + Urungkan</dt>
+            <dd>Simpan transaksi yang sering berulang sebagai template per akun, lalu catat dengan satu ketuk dari dashboard. Toast &quot;Urungkan&quot; muncul sesudah tercatat bila ketuknya tidak sengaja. Template tanpa nominal membuka form yang sudah terisi sebagian.</dd>
+            <dt class="font-semibold">🏷️ Aturan auto-kategori berpenanda</dt>
+            <dd>Buat aturan kata kunci → kategori sendiri. Transaksi yang kategorinya diubah aturan diberi penanda, termasuk dari impor, foto struk (OCR), Catat Kilat, dan bot Telegram, jadi kamu bisa memeriksa mana yang diubah otomatis.</dd>
+            <dt class="font-semibold">🔁 Pelacak langganan + bukti naik harga</dt>
+            <dd>Panel langganan mengumpulkan layanan berulangmu, mengusulkan pola yang terdeteksi dari transaksimu sendiri (usulan baru jadi langganan sesudah kamu konfirmasi), dan menunjukkan bukti bila nominalnya naik dari catatan sebelumnya.</dd>
+            <dt class="font-semibold">🌙 Zakat dengan rumus terbuka</dt>
+            <dd>Kalkulator zakat penghasilan dan maal menampilkan rumus, nisab, dan angka yang dipakai, dengan harga emas yang kamu isi sendiri. Ini alat hitung bantu, bukan fatwa — keputusan akhir tetap di kamu. Mencatat zakatnya hanya atas klikmu.</dd>
+            <dt class="font-semibold">🔔 Pengingat Telegram kini opt-in (perubahan perilaku)</dt>
+            <dd>Pengingat streak harian dan laporan mingguan lama yang dulu terkirim tanpa pilihan kini TIDAK terkirim lagi kecuali kamu menyalakannya sendiri di Pengaturan. Pilihan barunya: ringkasan Senin, pengingat tagihan H-3/H-1, nudge lembut maksimal 1× seminggu, dan pengingat haul zakat. Semua bawaan mati.</dd>
+            <dt class="font-semibold">🌐 Landing + privasi lengkap</dt>
+            <dd>Halaman penjelasan publik dan halaman privasi kini memuat keterangan yang bisa diperiksa: foto struk, pihak pemroses data (subprosesor), dan kontak. Alamat utama tetap membuka aplikasi.</dd>
+            <dt class="font-semibold">📊 Instrumentasi aktivasi anonim, bisa dimatikan</dt>
+            <dd>Aplikasi menghitung langkah aktivasi secara agregat dan anonim (tanggal + nama langkah + hitungan, tanpa identitas atau isi keuangan) untuk tahu di mana pengguna baru berhenti. Bisa dimatikan di Pengaturan (opt-out).</dd>
+            <dt class="font-semibold">🛡️ Hapus akun, sertifikat, aksesibilitas</dt>
+            <dd>Penghapusan akun nonaktif memeriksa ulang profil dan aktivitas login tepat sebelum menghapus, dan berhenti bila ragu (fail-closed). Build Android kini gagal keras bila sertifikat debug berubah dari yang terpin. Kalender memakai tanda +/−, grafik punya tabel teks untuk pembaca layar, dan nominal ekstrem di hero tidak lagi meluber.</dd>
+          </dl>
+          <p class="mt-4 text-sm font-semibold">English summary</p>
+          <dl class="mt-2 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">⚡ Faster recording</dt>
+            <dd>The amount field moved up in the record form, the first phone screen is more compact, and the dashboard hero is tidier. Background music stays Pixel-theme only.</dd>
+            <dt class="font-semibold">📌 One-tap templates + Undo</dt>
+            <dd>Save recurring entries as per-account templates and record them with one tap from the dashboard, with an Undo toast right after. Templates without an amount open a pre-filled form.</dd>
+            <dt class="font-semibold">🏷️ Marked auto-category rules</dt>
+            <dd>Your keyword → category rules now mark every transaction they change, including imports, receipt photos (OCR), quick-add, and the Telegram bot.</dd>
+            <dt class="font-semibold">🔁 Subscription tracker + price-rise evidence</dt>
+            <dd>Detected patterns are only suggestions until you confirm them, and price rises are shown with the previous recorded amount as evidence.</dd>
+            <dt class="font-semibold">🌙 Zakat with an open formula</dt>
+            <dd>Income and maal zakat calculators show the formula, nisab, and inputs, using a gold price you enter yourself. It is a calculation aid, not a fatwa, and recording stays a manual click.</dd>
+            <dt class="font-semibold">🔔 Telegram reminders are now opt-in (behavior change)</dt>
+            <dd>The old daily streak and weekly report messages no longer send unless you turn reminders on in Settings: Monday summary, bill reminders at H-3/H-1, a gentle nudge at most once a week, and a zakat haul reminder. All default to off.</dd>
+            <dt class="font-semibold">🌐 Landing page + complete privacy page</dt>
+            <dd>Public explanation and privacy pages now state checkable facts: receipt photos, data subprocessors, and contact. The main address still opens the app.</dd>
+            <dt class="font-semibold">📊 Anonymous activation counts, opt-out</dt>
+            <dd>Activation steps are counted in aggregate only (date + step name + count, no identity or financial content) and can be turned off in Settings.</dd>
+            <dt class="font-semibold">🛡️ Account deletion, certificate, accessibility</dt>
+            <dd>Inactive-account deletion re-checks profile and login activity right before deleting and stops when in doubt. Android builds fail hard if the debug certificate changes from the pinned fingerprint. The calendar uses +/− signs, charts have text tables for screen readers, and extreme hero amounts no longer overflow.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
     <article data-release-card data-release-id="2026-12-10-v3.21.4" data-topics="security ai reports"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">

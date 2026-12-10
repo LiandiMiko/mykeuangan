@@ -115,3 +115,26 @@ test('backup JSON ekspor → restore merge dasar', async ({ page }) => {
   await expect(page.locator('.swal2-title')).toContainText('Restore Selesai');
   await expect(page.locator('.swal2-html-container')).toContainText('1 entri baru');
 });
+
+test('template 1-ketuk tercatat → Urungkan → hilang dari histori', async ({ page }) => {
+  await enterDemo(page);
+  // Chip template demo nominal tetap (Kopi pagi Rp25.000) di dashboard.
+  const chip = page.locator('#quickTemplateChips button', { hasText: 'Kopi pagi' }).first();
+  await expect(chip).toBeVisible();
+  await chip.click();
+
+  // Tercatat: toast sukses + tombol Urungkan tampil.
+  await expect(page.locator('#mkQuickUndoToast')).toContainText('Tercatat: Kopi pagi');
+  await expect(page.locator('#btnUndoQuickTx')).toBeVisible();
+
+  // Bukti tercatat di histori siklus ini (toast tetap hidup lintas view).
+  await page.locator('#nav-histori').click();
+  await expect(page.locator('#view-histori')).toBeVisible();
+  await page.locator('#historiSearch').fill('Kopi pagi');
+  await expect(page.locator('#view-histori')).toContainText('Kopi pagi');
+
+  // Urungkan menghapus transaksi yang baru dibuat.
+  await page.locator('#btnUndoQuickTx').click();
+  await expect(page.locator('.swal2-title')).toContainText('Pencatatan dibatalkan.');
+  await expect(page.locator('#view-histori')).not.toContainText('Kopi pagi');
+});
