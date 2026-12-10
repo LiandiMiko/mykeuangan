@@ -77,8 +77,8 @@
       icon: 'sparkle',
       title: ['Siap coba atau buat akun?', 'Ready to explore or sign up?'],
       description: [
-        'Coba Mode Demo fitur inti sekarang tanpa daftar, atau buat akun gratis dengan data privat terenkripsi.',
-        'Try the core-features Demo Mode right away, or create a free private account.'
+        'Coba Mode Demo fitur inti sekarang tanpa daftar, atau buat akun gratis — datamu terisolasi per akun dan terkirim lewat koneksi aman (HTTPS).',
+        'Try the core-features Demo Mode right away, or create a free account — your data is isolated per account and sent over a secure connection (HTTPS).'
       ]
     }
   ];
