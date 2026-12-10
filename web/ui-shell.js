@@ -473,9 +473,11 @@
       ? root.mkLazy.ensureView(id).catch((e) => { console.error('lazy view err:', e); })
       : Promise.resolve();
     if (id === 'aset') {
-      setTimeout(() => {
-        try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
-      }, 60);
+      // Tambal lemot langkah 5: renderPortfolioChart TIDAK lagi
+      // dijadwalkan ulang tiap switch — panel aset kotor sudah
+      // menggambarnya sesudah unhide (renderViewPanels di atas),
+      // panel bersih chart-nya sudah ada dan Chart.js me-resize
+      // sendiri saat container tampil lagi.
       lazyReady.then(() => {
         try {
           if (root.__mkPro && typeof root.__mkPro.decorateAssetRebalanceStrip === 'function') {

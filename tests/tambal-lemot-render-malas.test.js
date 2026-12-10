@@ -164,3 +164,18 @@ test('malas: panel gagal tetap kotor dan dicoba lagi saat view dibuka', () => {
   assert.equal(attempts, 2, 'dibuka lagi = coba lagi');
   assert.equal(sandbox.mkLazyRender.isDirty('utang'), false);
 });
+
+test('malas langkah 5: wrapper switch tidak menggambar ulang extras saat registry malas ada', () => {
+  // Ukur ulang 10 Des: wrapper switchView ui-feat-hooks menggambar
+  // ulang chart budgeting (±320 ms) + rasio/alokasi/networth aset
+  // di SETIAP pindah tab walau panel bersih — duplikat warisan
+  // sebelum render malas. Kunci pagarnya + duplikat portfolio
+  // chart terjadwal di ui-shell.
+  const hooks = fs.readFileSync('web/ui-feat-hooks.js', 'utf8');
+  const wrapper = hooks.slice(hooks.indexOf('root._origSwitchView = root.switchView;'));
+  assert.ok(wrapper.includes('if (!root.mkLazyRender) {'),
+    'extras switch hanya jalur legacy tanpa registry malas');
+  const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
+  assert.ok(!/setTimeout\(\(\) => \{\s*try \{ renderPortfolioChart/.test(shell),
+    'portfolio chart tidak dijadwalkan ulang tiap switch aset');
+});

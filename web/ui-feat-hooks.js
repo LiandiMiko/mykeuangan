@@ -647,10 +647,21 @@
       root._origSwitchView = root.switchView;
       root.switchView = function (id) {
         root._origSwitchView(id);
-        if (id === 'budgeting') setTimeout(() => { renderBudgetCharts(); renderBudgetAnomalyBanner(); }, 60);
-        else if (id === 'aset') { renderFinancialRatios(); renderAssetAllocation(); setTimeout(() => { renderNetWorthChart(); }, 60); }
-        else if (id === 'dashboard') checkAndRenderDueRecurringBanner();
-        else if (id === 'histori') filterHistoriView();
+        // Tambal lemot langkah 5 (ukur ulang): extras ini warisan
+        // sebelum render malas — dulu chart/panel digambar saat view
+        // tersembunyi sehingga wajib digambar ulang tiap switch.
+        // Sekarang panel kotor digambar switchView sesudah unhide
+        // (chart terukur benar) dan panel bersih sudah mutakhir,
+        // jadi menggambar ulang di sini murni duplikat: terukur
+        // renderBudgetCharts ±320 ms + rasio/alokasi aset tiap
+        // pindah tab @5.000 tx throttle 4x. Jalur legacy hanya
+        // bila registry malas absen (muat parsial).
+        if (!root.mkLazyRender) {
+          if (id === 'budgeting') setTimeout(() => { renderBudgetCharts(); renderBudgetAnomalyBanner(); }, 60);
+          else if (id === 'aset') { renderFinancialRatios(); renderAssetAllocation(); setTimeout(() => { renderNetWorthChart(); }, 60); }
+          else if (id === 'dashboard') checkAndRenderDueRecurringBanner();
+          else if (id === 'histori') filterHistoriView();
+        }
         document.getElementById('mobileFabBtn')?.classList.toggle('hide', id === 'form-transaction');
       };
     }
