@@ -268,19 +268,19 @@
       <div class="rounded-2xl border border-brand/30 bg-brand/10 dark:bg-slate-900/95 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2 min-w-0">
           <span class="px-2 py-0.5 rounded-full bg-brand text-white font-extrabold uppercase tracking-wider shrink-0">Demo</span>
-          <span class="font-semibold text-slate-700 dark:text-slate-200 truncate">${escapeHtmlJS(en ? 'Core Features Sandbox · Data is not saved to cloud' : 'Mode Demo (Fitur Inti) · Data sementara & tidak tersimpan ke server')}</span>
+          <span class="font-semibold text-slate-700 dark:text-slate-200">${escapeHtmlJS(en ? 'Core Features Sandbox · Data is not saved to cloud' : 'Mode Demo (Fitur Inti) · Data sementara & tidak tersimpan ke server')}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" data-action="resetDemoMode" class="min-h-9 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold hover:border-brand">${escapeHtmlJS(en ? 'Reset' : 'Reset Demo')}</button>
-          <button type="button" data-action="exitDemoMode" data-args='["register"]' class="min-h-9 px-3 py-1 rounded-xl bg-brand text-white font-bold hover:bg-brand-hover">${escapeHtmlJS(en ? 'Sign Up Free' : 'Daftar Gratis')}</button>
+          <button type="button" data-action="resetDemoMode" class="min-h-11 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold hover:border-brand">${escapeHtmlJS(en ? 'Reset' : 'Reset Demo')}</button>
+          <button type="button" data-action="exitDemoMode" data-args='["register"]' class="min-h-11 px-3 py-1 rounded-xl bg-brand text-white font-bold hover:bg-brand-hover">${escapeHtmlJS(en ? 'Sign Up Free' : 'Daftar Gratis')}</button>
         </div>
-        <div class="flex flex-wrap items-center gap-2 w-full">
+        <div class="mk-pixel-bgm-only flex flex-wrap items-center gap-2 w-full">
           <span class="font-bold text-slate-700 dark:text-slate-200">${escapeHtmlJS(en ? 'Pixel Theme Backsound' : 'Backsound Tema Pixel')}</span>
-          <button type="button" id="demoPixelBgmMuteBtn" data-action="togglePixelBgmMute" aria-pressed="false" class="min-h-9 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold inline-flex items-center gap-1.5">
+          <button type="button" id="demoPixelBgmMuteBtn" data-action="togglePixelBgmMute" aria-pressed="false" class="min-h-11 px-2.5 py-1 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold inline-flex items-center gap-1.5">
             <i id="demoPixelBgmMuteIcon" class="ph ph-speaker-high text-base" aria-hidden="true"></i>
             <span id="demoPixelBgmMuteLabel">${escapeHtmlJS(en ? 'Sound' : 'Bunyi')}</span>
           </button>
-          <input type="range" id="demoPixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="${escapeHtmlJS(en ? 'Pixel backsound volume' : 'Volume backsound Pixel')}" class="w-32 min-h-9 accent-emerald-600">
+          <input type="range" id="demoPixelBgmVolume" min="0" max="100" step="1" value="30" data-action="setPixelBgmVolume" data-args='["$value"]' data-action-on="input" aria-label="${escapeHtmlJS(en ? 'Pixel backsound volume' : 'Volume backsound Pixel')}" class="w-32 min-h-11 accent-brand">
           <span class="text-slate-500 dark:text-slate-400">${escapeHtmlJS(en ? 'Slider is music volume only; tap sounds follow phone volume.' : 'Slider hanya volume musik; bunyi pencet ikut volume HP.')}</span>
         </div>
       </div>`);

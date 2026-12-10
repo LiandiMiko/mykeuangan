@@ -65,7 +65,7 @@
     const current = select.value;
     renderHtml(box, chips.map((c) => {
       const active = c === current;
-      return `<button type="button" ${mkActionAttrs('pickFormCategory', [c])} aria-pressed="${active}" class="min-h-9 px-3 py-1.5 rounded-full text-xs font-bold transition-colors shrink-0 ${active ? 'bg-brand text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-slate-700 dark:text-slate-200'}">${escapeHtmlJS(c)}</button>`;
+      return `<button type="button" ${mkActionAttrs('pickFormCategory', [c])} aria-pressed="${active}" class="min-h-11 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors shrink-0 ${active ? 'bg-brand text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-slate-700 dark:text-slate-200'}">${escapeHtmlJS(c)}</button>`;
     }).join(''));
   }
   function pickFormCategory(name) {

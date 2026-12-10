@@ -61,7 +61,7 @@
     // — berlaku juga untuk Histori karena rendernya dipakai bersama.
     const sign = tx.tipe === 'Pemasukan' ? '+' : '−';
     return `
-      <div class="flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
+      <div class="relative flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
             <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
@@ -73,8 +73,8 @@
         </div>
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
           ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
-          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
-          <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity">
+          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
+          <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
             <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${safeCatHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
               <i class="ph ph-copy text-base" aria-hidden="true"></i>
             </button>

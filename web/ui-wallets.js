@@ -194,7 +194,7 @@
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-1">
             <button type="button" data-wallet-detail="${escapeAttrJS(w.id)}" ${mkActionAttrs('openWalletDetailModal', [w.id])}
-                    class="min-w-0 text-left text-sm font-bold truncate" title="${safeName}">${escapeHtmlJS(w.name)}</button>
+                    class="min-w-0 min-h-11 inline-flex items-center text-left text-sm font-bold" title="${safeName}"><span class="truncate">${escapeHtmlJS(w.name)}</span></button>
             ${isBank && currencyOf(w) === 'IDR' ? `<button type="button" ${mkActionAttrs('setPrimaryBankWallet', [w.id])}
                     aria-pressed="${isPrimary}" aria-label="${starLabel}: ${safeName}" title="${starLabel}"
                     class="mk-wallet-primary">

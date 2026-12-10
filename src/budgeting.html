@@ -11,12 +11,12 @@
           <div class="flex items-center gap-1.5 sm:hidden shrink-0">
             <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                     aria-label="Bulan sebelumnya"
-                    class="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 flex items-center justify-center">
+                    class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 flex items-center justify-center">
               <i class="ph ph-caret-left" aria-hidden="true"></i>
             </button>
             <button type="button" data-action="shiftCurrentPeriod" data-args='[1]' data-i18n-title="budget.next_month" data-i18n-aria-label="budget.next_month"
                     aria-label="Bulan berikutnya"
-                    class="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 flex items-center justify-center">
+                    class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 flex items-center justify-center">
               <i class="ph ph-caret-right" aria-hidden="true"></i>
             </button>
           </div>
@@ -29,23 +29,23 @@
         <div class="mt-2.5 hidden sm:flex items-center gap-2">
           <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                   aria-label="Bulan sebelumnya"
-                  class="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
+                  class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
             <i class="ph ph-caret-left" aria-hidden="true"></i>
           </button>
           <button type="button" data-action="shiftCurrentPeriod" data-args='[1]' data-i18n-title="budget.next_month" data-i18n-aria-label="budget.next_month"
                   aria-label="Bulan berikutnya"
-                  class="w-10 h-10 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
+                  class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
             <i class="ph ph-caret-right" aria-hidden="true"></i>
           </button>
         </div>
       </div>
     </div>
-    <div class="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-2">
+    <div class="grid grid-cols-1 w-full sm:w-auto sm:flex items-center gap-2">
       <button type="button" data-action="openAutoBudgetModal" class="min-h-11 px-3 sm:px-4 py-2 bg-brand/10 text-brand dark:text-brand-ink border border-brand/25 hover:bg-brand hover:text-white rounded-2xl text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5">
-        <i class="ph ph-magic-wand shrink-0" aria-hidden="true"></i> <span class="truncate" data-i18n="budget.btn_auto">Rekomendasi Otomatis</span>
+        <i class="ph ph-magic-wand shrink-0" aria-hidden="true"></i> <span data-i18n="budget.btn_auto">Rekomendasi Otomatis</span>
       </button>
       <button type="button" id="budgetCopyBtn" data-action="copyBudgetFromLastMonth" class="inline-flex min-h-11 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-brand hover:text-brand rounded-2xl text-xs font-bold transition-colors items-center justify-center gap-1.5 mk-card-surface">
-        <i class="ph ph-copy shrink-0" aria-hidden="true"></i> <span class="truncate" data-i18n="budget.btn_copy">Copy dari Bulan Lalu</span>
+        <i class="ph ph-copy shrink-0" aria-hidden="true"></i> <span data-i18n="budget.btn_copy">Copy dari Bulan Lalu</span>
       </button>
     </div>
   </div>
@@ -100,10 +100,10 @@
             <span data-i18n="budget.chart_cashflow">Grafik Arus Kas 6 Bulan</span>
           </h4>
           <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0" role="group" aria-label="Rentang waktu arus kas">
-            <button type="button" data-chart-range-btn="cashflow:3m" data-action="setChartRange" data-args='["cashflow","3m"]' aria-pressed="false" class="min-h-8 px-2 py-0.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand transition-colors">3B</button>
-            <button type="button" data-chart-range-btn="cashflow:6m" data-action="setChartRange" data-args='["cashflow","6m"]' aria-pressed="true" class="min-h-8 px-2 py-0.5 rounded-lg text-xs font-bold bg-brand text-white transition-colors">6B</button>
-            <button type="button" data-chart-range-btn="cashflow:12m" data-action="setChartRange" data-args='["cashflow","12m"]' aria-pressed="false" class="min-h-8 px-2 py-0.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand transition-colors">12B</button>
-            <button type="button" data-chart-range-btn="cashflow:all" data-action="setChartRange" data-args='["cashflow","all"]' aria-pressed="false" class="min-h-8 px-2 py-0.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand transition-colors">All</button>
+            <button type="button" data-chart-range-btn="cashflow:3m" data-action="setChartRange" data-args='["cashflow","3m"]' aria-pressed="false" class="min-h-11 px-2.5 py-0.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand transition-colors">3B</button>
+            <button type="button" data-chart-range-btn="cashflow:6m" data-action="setChartRange" data-args='["cashflow","6m"]' aria-pressed="true" class="min-h-11 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-brand text-white transition-colors">6B</button>
+            <button type="button" data-chart-range-btn="cashflow:12m" data-action="setChartRange" data-args='["cashflow","12m"]' aria-pressed="false" class="min-h-11 px-2.5 py-0.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand transition-colors">12B</button>
+            <button type="button" data-chart-range-btn="cashflow:all" data-action="setChartRange" data-args='["cashflow","all"]' aria-pressed="false" class="min-h-11 px-2.5 py-0.5 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-brand transition-colors">All</button>
           </div>
         </div>
         <div class="p-4 relative" style="height: 250px;">

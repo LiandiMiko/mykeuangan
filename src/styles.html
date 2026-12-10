@@ -5807,8 +5807,8 @@
     flex: none;
     display: grid;
     place-items: center;
-    min-width: 28px;
-    min-height: 28px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: var(--mk-control-radius);
     color: var(--mk-warning);
   }
@@ -5989,5 +5989,20 @@
   @media (prefers-reduced-motion: reduce) {
     .mk-cycle-fill::after, .mk-empty-icon, .mk-fill-bar,
     .swal2-popup, .swal2-toast, .mk-just-saved { animation: none !important; }
+  }
+
+  /* Langkah 1 Catat Cepat (S1): kontrol backsound (tombol + slider,
+     banner demo + Pengaturan) hanya tampil saat tema Pixel aktif —
+     backsound memang hanya bunyi di Pixel, jadi di Forest/Pink/Blue/
+     Ramp kontrolnya hanya memakan layar pertama HP. */
+  html:not(.theme-pixel) .mk-pixel-bgm-only { display: none !important; }
+
+  /* S2: field/chip form catat tidak tertutup tombol sticky Simpan
+     saat di-scroll/fokus di HP (ruang aman di bawah = tinggi sticky
+     + bottom nav). */
+  @media (max-width: 639px) {
+    #formTransaction :is(input, select, textarea, button, summary) {
+      scroll-margin-bottom: 9rem;
+    }
   }
 </style>

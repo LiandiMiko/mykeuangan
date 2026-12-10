@@ -838,6 +838,29 @@
     return t(dirKey) + ' ' + pct + '% ' + t('dash.trend_vs_prev');
   }
 
+  /* S7: skala Y tren mengikuti min/max data (bukan mulai 0 yang
+     membuat garis datar menempel di dasar panel). Padding 12% rentang;
+     data datar diberi ruang ±12% nilai (atau ±1) supaya garis di
+     tengah panel, bukan didominasi ruang kosong. Murni, diuji. */
+  function computeTrendYScale(series) {
+    const vals = [];
+    (Array.isArray(series) ? series : []).forEach((s) => {
+      [s && s.incomeTotal, s && s.expenseTotal].forEach((v) => {
+        const n = Number(v);
+        if (Number.isFinite(n)) vals.push(n);
+      });
+    });
+    if (!vals.length) return { min: 0, max: 1 };
+    let lo = Math.min(...vals);
+    let hi = Math.max(...vals);
+    const range = hi - lo;
+    const pad = range > 0 ? range * 0.12 : Math.max(Math.abs(hi) * 0.12, 1);
+    lo = Math.max(0, lo - pad);
+    hi = hi + pad;
+    if (hi <= lo) hi = lo + 1;
+    return { min: lo, max: hi };
+  }
+
   function renderDashTrendSparkline() {
     const canvas = document.getElementById('dashTrendChart');
     if (!canvas) return;
@@ -928,6 +951,7 @@
     const dotEx = document.getElementById('dashTrendLegendExpenseDot');
     if (dotIn) dotIn.style.backgroundColor = trendDotColors ? trendDotColors.income : '';
     if (dotEx) dotEx.style.backgroundColor = trendDotColors ? trendDotColors.expense : '';
+    const trendScale = computeTrendYScale(series);
     const sparkCfg = {
       type: 'line',
       data: {
@@ -971,8 +995,24 @@
           }
         },
         scales: {
-          x: { display: false, grid: { display: false } },
-          y: { display: false, grid: { display: false } }
+          x: {
+            display: true,
+            grid: { display: false },
+            border: { display: false },
+            ticks: { maxTicksLimit: 6, autoSkip: true, maxRotation: 0, font: { size: 10 } }
+          },
+          y: {
+            display: true,
+            min: trendScale.min,
+            max: trendScale.max,
+            grid: { display: true },
+            border: { display: false },
+            ticks: {
+              maxTicksLimit: 3,
+              font: { size: 10 },
+              callback: (val) => typeof formatShortIDR === 'function' ? formatShortIDR(val) : val
+            }
+          }
         },
         interaction: { intersect: false, mode: 'index' }
       }
@@ -983,5 +1023,5 @@
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, setChartRange, isPixelTheme, isMissionTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isMissionTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
 })(typeof window !== 'undefined' ? window : globalThis);

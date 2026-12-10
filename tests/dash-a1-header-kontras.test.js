@@ -79,9 +79,9 @@ test('A1/1 mobile header fits one row with the logo at the end', () => {
    ============================================================ */
 test('A1/2 header Dompet: Tambah Dompet baris kedua di HP, Tarik singkat', () => {
   // Baris 1 (≥sm): Tambah Dompet tetap ada tapi sembunyi di HP.
-  assert.match(dashHtml, /data-action="addWallet" class="hidden sm:flex min-h-10[^"]*bg-brand /);
+  assert.match(dashHtml, /data-action="addWallet" class="hidden sm:flex min-h-11[^"]*bg-brand /);
   // Baris 2 (hanya HP): Tambah Dompet selebar kartu.
-  assert.match(dashHtml, /data-action="addWallet" class="sm:hidden mt-2\.5 w-full min-h-10[^"]*bg-brand /);
+  assert.match(dashHtml, /data-action="addWallet" class="sm:hidden mt-2\.5 w-full min-h-11[^"]*bg-brand /);
   // Tarik Tunai: label singkat "Tarik" di HP, lengkap ≥sm.
   assert.match(dashHtml, /<span class="sm:hidden" data-i18n="dash\.withdraw_short">Tarik<\/span><span class="hidden sm:inline" data-i18n="dash\.withdraw">Tarik Tunai<\/span>/);
   // Judul Dompet tetap ada dan tidak terjepit (baris 1 kini muat).
