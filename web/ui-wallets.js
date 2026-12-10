@@ -37,6 +37,13 @@
   }
 
   function walletBalances() {
+    // Tambal lag 2: dipanggil belasan panel/modal per render —
+    // satu pindai per versi data (mkAgg, bump di renderAll).
+    if (root.mkAgg) return root.mkAgg.get('walletBalances', computeWalletBalancesNow);
+    return computeWalletBalancesNow();
+  }
+
+  function computeWalletBalancesNow() {
     if (root.FinanceAnalysisCore?.computeWalletBalances) return root.FinanceAnalysisCore.computeWalletBalances(DB.wallets || [], DB.transactions || [], DB.transfers || []);
     const bal = {};
     (DB.wallets || []).forEach((w) => { bal[w.id] = Number(w.openingBalance) || 0; });

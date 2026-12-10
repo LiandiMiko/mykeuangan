@@ -220,7 +220,8 @@
     const el = document.getElementById('budgetForecastCard');
     if (!el || typeof FinanceAnalysis.computeCycleForecast !== 'function') return;
     const todayStr = localToday();
-    const fc = FinanceAnalysis.computeCycleForecast(DB.transactions, DB.budgets, period, DB.payrollDay, todayStr);
+    const fc = root.mkAgg ? root.mkAgg.forecast(period, todayStr)
+      : FinanceAnalysis.computeCycleForecast(DB.transactions, DB.budgets, period, DB.payrollDay, todayStr);
     const BADGES = {
       over: { label: 'Berisiko Overbudget', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' },
       warning: { label: 'Mendekati Batas', cls: 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300' },
@@ -263,7 +264,8 @@
 
   function renderBudgetAnalysis(period) {
     renderBudgetForecastCard(period);
-    const insights = FinanceAnalysis.periodInsights(DB.budgets, DB.transactions, period, DB.payrollDay);
+    const insights = root.mkAgg ? root.mkAgg.insights(period)
+      : FinanceAnalysis.periodInsights(DB.budgets, DB.transactions, period, DB.payrollDay);
     const analysis = insights.period;
     const summary = document.getElementById('budgetSummary');
     const insightContainer = document.getElementById('budgetInsights');
@@ -358,7 +360,7 @@
       </div>`;
   }
 
-  function buildBudgetItemHtml(b, actualByCat, txs, rolloverInfo) {
+  function buildBudgetItemHtml(b, actualByCat, txs, rolloverInfo, groupedCatTxs) {
     const basePlan = Number(b.jumlah) || 0;
     const rolloverAmount = rolloverInfo ? (Number(rolloverInfo.rolloverAmount) || 0) : 0;
     const isRolloverOn = Boolean(b.rolloverEnabled || (rolloverInfo && rolloverInfo.rolloverEnabled));
@@ -370,7 +372,11 @@
     const status = getBudgetStatusInfo(pct);
     const selisihColor = selisih >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
     const isExpanded = expandedBudgets.has(b.id);
-    const catTxns = txs
+    // Tambal lag 2: daftar per kategori sudah tergrup sekali di
+    // agregat periode — dulu filter+sort seluruh tx periode untuk
+    // SETIAP baris budget (ratusan budget x ribuan tx), bahkan
+    // saat barisnya tertutup dan hanya jumlahnya yang tampil.
+    const catTxns = groupedCatTxs || txs
       .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && isIdrBudgetTx(tx) && normalizeBudgetCatKey(tx.kategori) === catKey)
       .sort((a, bTx) => String(bTx.tanggal).localeCompare(String(a.tanggal)));
     const txnListHtml = isExpanded ? buildBudgetTxListHtml(catTxns, false) : '';
@@ -520,19 +526,37 @@
       if (formJumlah && !String(formJumlah.value || '').trim()) fillBudgetAmountForCategory();
     }
 
-    const budgets = (DB.budgets || []).filter((b) => String(b.bulan).slice(0, 7) === period);
-    const txs = (DB.transactions || []).filter((tx) => isInPeriod(tx.tanggal, period));
-    const actualByCat = {};
-    txs.forEach((tx) => {
-      if (tx.tipe !== 'Pengeluaran' || isDebtBudgetTx(tx) || !isIdrBudgetTx(tx)) return;
-      const key = normalizeBudgetCatKey(tx.kategori);
-      actualByCat[key] = (actualByCat[key] || 0) + (Number(tx.nominal) || 0);
-    });
-
-    const budgetedKeys = new Set(budgets.map((b) => normalizeBudgetCatKey(b.kategori)).filter(Boolean));
-    const unbudgetedTxs = txs
-      .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && isIdrBudgetTx(tx) && !budgetedKeys.has(normalizeBudgetCatKey(tx.kategori)))
-      .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+    // Tambal lag 2: agregat periode ter-cache per versi data —
+    // budget periode, tx periode, realisasi per kategori, tx
+    // tergrup per kategori, dan tx di luar budget dihitung
+    // sekali; render ulang (expand/collapse, buka tab kotor
+    // sesudah prewarm idle) tinggal menggambar.
+    const computeBudgetPeriod = () => {
+      const budgets = (DB.budgets || []).filter((b) => String(b.bulan).slice(0, 7) === period);
+      const txs = (DB.transactions || []).filter((tx) => isInPeriod(tx.tanggal, period));
+      const actualByCat = {};
+      const txsByCat = new Map();
+      txs.forEach((tx) => {
+        if (tx.tipe !== 'Pengeluaran' || isDebtBudgetTx(tx) || !isIdrBudgetTx(tx)) return;
+        const key = normalizeBudgetCatKey(tx.kategori);
+        actualByCat[key] = (actualByCat[key] || 0) + (Number(tx.nominal) || 0);
+        if (!txsByCat.has(key)) txsByCat.set(key, []);
+        txsByCat.get(key).push(tx);
+      });
+      txsByCat.forEach((list) => list.sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal))));
+      const budgetedKeys = new Set(budgets.map((b) => normalizeBudgetCatKey(b.kategori)).filter(Boolean));
+      const unbudgetedTxs = txs
+        .filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtBudgetTx(tx) && isIdrBudgetTx(tx) && !budgetedKeys.has(normalizeBudgetCatKey(tx.kategori)))
+        .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)));
+      return { budgets, txs, actualByCat, txsByCat, unbudgetedTxs };
+    };
+    const budgetAgg = root.mkAgg
+      ? root.mkAgg.get('budgetPeriod|' + period + '|' + (Number(DB.payrollDay) || 1), computeBudgetPeriod)
+      : computeBudgetPeriod();
+    // Salinan dangkal: sort di bawah tidak boleh mengubah urutan
+    // array ter-cache untuk render berikutnya.
+    const budgets = budgetAgg.budgets.slice();
+    const { txs, actualByCat, txsByCat, unbudgetedTxs } = budgetAgg;
     const unbudgetedHtml = buildUnbudgetedSectionHtml(unbudgetedTxs);
 
     if (budgets.length === 0) {
@@ -546,12 +570,13 @@
       return;
     }
 
-    const rollovers = (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.computeBudgetRollovers === 'function')
-      ? FinanceAnalysis.computeBudgetRollovers(DB.budgets, DB.transactions, period, DB.payrollDay)
-      : { byCategoryKey: new Map() };
+    const rollovers = (root.mkAgg && typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.computeBudgetRollovers === 'function') ? root.mkAgg.rollovers(period)
+      : ((typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.computeBudgetRollovers === 'function')
+        ? FinanceAnalysis.computeBudgetRollovers(DB.budgets, DB.transactions, period, DB.payrollDay)
+        : { byCategoryKey: new Map() });
     budgets.sort((a, b) => String(a.kategori).localeCompare(String(b.kategori)));
     renderHtml(container, '<div class="divide-y divide-slate-100 dark:divide-slate-800">' +
-      budgets.map((b) => buildBudgetItemHtml(b, actualByCat, txs, rollovers.byCategoryKey.get(normalizeBudgetCatKey(b.kategori)))).join('') +
+      budgets.map((b) => buildBudgetItemHtml(b, actualByCat, txs, rollovers.byCategoryKey.get(normalizeBudgetCatKey(b.kategori)), txsByCat.get(normalizeBudgetCatKey(b.kategori)) || [])).join('') +
       unbudgetedHtml + '</div>');
     bindBudgetListEvents(container, budgets);
     if (typeof root !== 'undefined' && root.mkMotion) {
@@ -570,7 +595,8 @@
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.summarizePeriod !== 'function') {
       return { hasBudget: false };
     }
-    const summary = FinanceAnalysis.summarizePeriod(DB.budgets, DB.transactions, period, DB.payrollDay);
+    const summary = root.mkAgg ? root.mkAgg.summary(period)
+      : FinanceAnalysis.summarizePeriod(DB.budgets, DB.transactions, period, DB.payrollDay);
     const budgetedRows = summary.rows.filter((r) => Number(r.plan) > 0);
     if (!budgetedRows.length || !(summary.budgetTotal > 0)) return { hasBudget: false };
     const pct = (summary.actualTotal / summary.budgetTotal) * 100;

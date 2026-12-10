@@ -67,6 +67,148 @@
   };
   root.laporanState = laporanState;
 
+  /* ============================================================
+     MEMO AGREGAT PER VERSI DATA (tambal lag putaran 2 langkah 2)
+     ------------------------------------------------------------
+     Agregat berat (saldo dompet, flows, ringkasan budget,
+     insights, rollover, forecast, runway, seri grafik) dulu
+     memindai seluruh transaksi SETIAP panel yang membutuhkannya
+     — dashboard saja memanggilnya berkali-kali, lalu membuka
+     Budgeting kotor sesudah catat membayar semuanya lagi.
+
+     Kunci kebenaran: versi data. bump() dipanggil di AWAL
+     renderAll (ui-shell) — semua jalur perubahan data bermuara
+     ke renderAll (refreshFromServer tambah/edit/hapus/rename
+     kategori, ganti periode, sync offline, restore, harga
+     pasar latar) — dan di applyLoadedInitialData (muat awal /
+     ganti akun / snapshot offline). bump mengosongkan cache,
+     jadi agregat dari data lama TIDAK PERNAH bisa tampil:
+     mutasi in-place (push/replace transaksi) pun tertangkap
+     karena render berikutnya selalu bump dulu sebelum panel
+     mana pun menggambar. RenderAll tanpa perubahan data
+     (ganti tema, sembunyi nominal) ikut bump = miss sekali,
+     perilaku lama, bukan basi. Di antara dua renderAll, panel
+     kotor yang dibuka (switchView) dan render langsung
+     (toggle expand budget, tampilkan semua histori) memakai
+     agregat ter-cache yang sama persis dengan panel aktif.
+
+     Kunci per agregat memuat periode + payrollDay (+ tanggal
+     untuk forecast/runway, dompet utama untuk runway) supaya
+     ganti periode/dompet utama tanpa bump pun tidak basi.
+     Nilai cache diperlakukan read-only oleh pemanggil.
+     ============================================================ */
+  let aggVersion = 0;
+  const aggCache = new Map();
+  let aggHits = 0;
+  let aggMisses = 0;
+  // Pagar lapis kedua (O(1)): stempel identitas + panjang array
+  // DB. Ganti objek DB/array wholesale, push, atau hapus di luar
+  // jalur renderAll tetap menginvalidasi cache. Edit in-place
+  // sepanjang sama (replace/rename) tertangkap bump renderAll
+  // di atas — semua jalur aplikasi bermuara ke sana.
+  let aggStamp = null;
+  function aggCurrentStamp() {
+    const db = root.DB || {};
+    const len = (a) => (Array.isArray(a) ? a.length : -1);
+    return [db, db.transactions, db.wallets, db.budgets, db.transfers,
+      db.recurring, db.assets, db.goals,
+      len(db.transactions), len(db.wallets), len(db.budgets),
+      len(db.transfers), len(db.recurring), len(db.assets), len(db.goals)];
+  }
+  function aggCheckStamp() {
+    const stamp = aggCurrentStamp();
+    if (aggStamp && stamp.every((v, i) => v === aggStamp[i])) return;
+    aggStamp = stamp;
+    aggVersion += 1;
+    aggCache.clear();
+  }
+  function aggGet(key, compute) {
+    aggCheckStamp();
+    if (aggCache.has(key)) { aggHits += 1; return aggCache.get(key); }
+    aggMisses += 1;
+    const value = compute();
+    aggCache.set(key, value);
+    return value;
+  }
+  function aggBump() {
+    aggVersion += 1;
+    aggCache.clear();
+    aggStamp = aggCurrentStamp();
+  }
+  const aggPeriodKey = (period) => String(period || root.DB.currentPeriod || '') + '|' + (Number(root.DB.payrollDay) || 1);
+  const aggLib = () => (typeof FinanceAnalysis !== 'undefined' ? FinanceAnalysis : root.FinanceAnalysis);
+  root.mkAgg = {
+    get: aggGet,
+    bump: aggBump,
+    version: () => aggVersion,
+    stats: () => ({ hits: aggHits, misses: aggMisses, size: aggCache.size, version: aggVersion }),
+    // Flows satu pindai: saldo dompet + utang/piutang + arus periode.
+    flows(period) {
+      const p = /^\d{4}-\d{2}$/.test(String(period || root.DB.currentPeriod || ''))
+        ? String(period || root.DB.currentPeriod) : '2000-01';
+      return aggGet('flows|' + aggPeriodKey(p), () => root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(
+        root.DB.transactions || [], root.DB.wallets || [], root.DB.transfers || [], p, root.DB.payrollDay || 1));
+    },
+    summary(period) {
+      const p = String(period || root.DB.currentPeriod || '');
+      return aggGet('summary|' + aggPeriodKey(p), () => aggLib().summarizePeriod(
+        root.DB.budgets || [], root.DB.transactions || [], p, root.DB.payrollDay));
+    },
+    insights(period) {
+      const p = String(period || root.DB.currentPeriod || '');
+      return aggGet('insights|' + aggPeriodKey(p), () => aggLib().periodInsights(
+        root.DB.budgets || [], root.DB.transactions || [], p, root.DB.payrollDay,
+        (target) => root.mkAgg.summary(target)));
+    },
+    rollovers(period) {
+      const p = String(period || root.DB.currentPeriod || '');
+      return aggGet('rollovers|' + aggPeriodKey(p), () => aggLib().computeBudgetRollovers(
+        root.DB.budgets || [], root.DB.transactions || [], p, root.DB.payrollDay));
+    },
+    forecast(period, todayStr) {
+      const p = String(period || root.DB.currentPeriod || '');
+      return aggGet('forecast|' + aggPeriodKey(p) + '|' + String(todayStr || ''), () => aggLib().computeCycleForecast(
+        root.DB.transactions || [], root.DB.budgets || [], p, root.DB.payrollDay, todayStr,
+        /^\d{4}-(0[1-9]|1[0-2])$/.test(p) ? root.mkAgg.summary(p) : undefined));
+    },
+    runway(todayStr) {
+      const p = String(root.DB.currentPeriod || '');
+      const key = 'runway|' + aggPeriodKey(p) + '|' + String(todayStr || '')
+        + '|' + String(root.DB.primaryBankWalletId || '');
+      return aggGet(key, () => aggLib().computeCashflowRunway(
+        root.DB, p, root.DB.payrollDay, todayStr, root.mkAgg.flows(p)));
+    },
+    cashflowSeries(period, count) {
+      const p = String(period || root.DB.currentPeriod || '');
+      return aggGet('cfseries|' + aggPeriodKey(p) + '|' + count, () => aggLib().monthlyCashflowSeries(
+        root.DB.transactions || [], p, root.DB.payrollDay, count));
+    },
+    budgetTrend(period, count) {
+      const p = String(period || root.DB.currentPeriod || '');
+      return aggGet('trend|' + aggPeriodKey(p) + '|' + count, () => aggLib().monthlyTrend(
+        root.DB.budgets || [], root.DB.transactions || [], p, root.DB.payrollDay, count,
+        (target) => root.mkAgg.summary(target)));
+    },
+    // Panaskan agregat panel kotor (terutama Budgeting) di waktu
+    // idle sesudah catat, supaya buka tab berikutnya tinggal
+    // menggambar DOM. Hanya mengisi cache — tidak menyentuh DOM,
+    // tidak mengubah data. Versi dicek pemanggil sebelum jalan.
+    prewarm(todayStr) {
+      const lib = aggLib();
+      if (!lib || !root.isDataReady) return false;
+      const p = String(root.DB.currentPeriod || '');
+      try {
+        if (root.FinanceAnalysisCore && root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows) root.mkAgg.flows(p);
+        if (typeof lib.summarizePeriod === 'function') root.mkAgg.summary(p);
+        if (typeof lib.periodInsights === 'function') root.mkAgg.insights(p);
+        if (typeof lib.computeBudgetRollovers === 'function') root.mkAgg.rollovers(p);
+        if (typeof lib.computeCycleForecast === 'function' && todayStr) root.mkAgg.forecast(p, todayStr);
+        if (typeof lib.computeCashflowRunway === 'function' && todayStr) root.mkAgg.runway(todayStr);
+      } catch (_) { return false; }
+      return true;
+    }
+  };
+
   /* Helper sanitasi HTML & JS string di dalam atribut HTML (dipakai
      template yang dulu menulis handler inline dengan nilai dinamis).
      Gelombang 5.3 (Q10): implementasi kanonis tinggal di

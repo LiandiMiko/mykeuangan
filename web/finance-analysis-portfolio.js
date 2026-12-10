@@ -323,7 +323,10 @@
     return { id, name: String(wallet.name || ''), balance: Number(walletBalances[id]) || 0 };
   }
 
-  function computeCashflowRunway(data, period, payrollDay, todayStr) {
+  // precomputedFlows opsional (tambal lag 2): hasil
+  // aggregateWalletAndPeriodFlows ter-cache lapisan UI untuk
+  // periode yang sama; tanpa itu dihitung di sini seperti lama.
+  function computeCashflowRunway(data, period, payrollDay, todayStr, precomputedFlows) {
     core.parsePeriod(period);
     const src = data && typeof data === 'object' ? data : {};
     const txs = Array.isArray(src.transactions) ? src.transactions : [];
@@ -332,7 +335,7 @@
     const recList = Array.isArray(src.recurring) ? src.recurring : [];
     const range = core.getPeriodRange(period, payrollDay);
     const refToday = /^\d{4}-\d{2}-\d{2}$/.test(String(todayStr || '')) ? String(todayStr) : range.start;
-    const flows = core.aggregateWalletAndPeriodFlows(txs, wallets, transfers, period, payrollDay);
+    const flows = precomputedFlows || core.aggregateWalletAndPeriodFlows(txs, wallets, transfers, period, payrollDay);
     const referenceWallet = resolvePrimaryRunwayWallet(src, flows.walletBalances);
     const liquidCash = Math.round(referenceWallet ? referenceWallet.balance : flows.walletsTotal);
 

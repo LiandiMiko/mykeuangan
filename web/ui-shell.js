@@ -504,19 +504,51 @@
     }
   }
 
+  // Tambal lag 2 langkah 2: sesudah panel aktif digambar, panaskan
+  // agregat panel kotor (Budgeting terutama) di waktu idle supaya
+  // buka tab berikutnya tidak membayar pindai transaksi lagi.
+  // Coalesce per versi data: renderAll beruntun hanya menjadwalkan
+  // sekali untuk versi terakhir; versi berubah sebelum idle =
+  // jadwal basi dibuang (renderAll baru menjadwalkan lagi).
+  let prewarmScheduledVersion = -1;
+  function scheduleAggPrewarm() {
+    if (!root.mkAgg || typeof root.mkAgg.prewarm !== 'function') return;
+    if (typeof localStorage !== 'undefined' && localStorage.getItem('mk_app_pin_hash')
+      && sessionStorage.getItem('mk_pin_unlocked') !== '1') return; // terkunci: jangan hitung apa pun
+    const version = root.mkAgg.version();
+    if (prewarmScheduledVersion === version) return;
+    prewarmScheduledVersion = version;
+    const run = () => {
+      if (!root.isDataReady || !root.mkAgg || root.mkAgg.version() !== version) return;
+      const today = typeof root.localToday === 'function' ? root.localToday() : '';
+      root.mkAgg.prewarm(today);
+    };
+    if (typeof root.requestIdleCallback === 'function') {
+      root.requestIdleCallback(run, { timeout: 2500 });
+    } else {
+      setTimeout(run, 600);
+    }
+  }
+
   function renderAll() {
     if (!root.isDataReady) return;
     // Setiap renderAll = data/konteks berubah (transaksi, dompet,
     // budget, recurring, sync masuk, periode, akun/workspace,
     // restore, tema gelap, sembunyi nominal): semua view kotor,
     // hanya view aktif digambar sekarang.
+    // Tambal lag 2: versi data naik SEBELUM panel mana pun
+    // menggambar — cache agregat lama tidak bisa tampil basi,
+    // termasuk mutasi in-place (push/replace/rename transaksi).
+    if (root.mkAgg) root.mkAgg.bump();
     markViewsDirty();
     renderViewPanels(activeViewId());
+    scheduleAggPrewarm();
   }
 
   let controlsInitialized = false;
 
   function applyLoadedInitialData(data) {
+    if (root.mkAgg) root.mkAgg.bump(); // ganti akun/data awal: agregat akun lama wajib mati
     markViewsDirty(); // muat awal/restore/ganti akun: tak ada panel lama yang boleh dianggap bersih
     DB.transactions = data.transactions || [];
     DB.categories = data.categories || { pemasukan: [], pengeluaran: [] };

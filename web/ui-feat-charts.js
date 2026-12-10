@@ -632,7 +632,7 @@
     const catEmpty = document.getElementById('budgetCategoryChartEmpty');
     if (!catCanvas) return;
 
-    const summary = FinanceAnalysis.summarizePeriod(DB.budgets, DB.transactions, DB.currentPeriod, DB.payrollDay);
+    const summary = root.mkAgg ? root.mkAgg.summary(DB.currentPeriod) : FinanceAnalysis.summarizePeriod(DB.budgets, DB.transactions, DB.currentPeriod, DB.payrollDay);
     const nonZero = summary.rows.filter((r) => r.actual > 0).sort((a, b) => b.actual - a.actual);
 
     if (budgetCategoryChartInstance) {
@@ -698,8 +698,8 @@
     if (!cfCanvas) return;
 
     const cfCount = getCycleCountForRange(chartRanges.cashflow);
-    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, cfCount);
-    const trend = FinanceAnalysis.monthlyTrend(DB.budgets, DB.transactions, DB.currentPeriod, DB.payrollDay, cfCount);
+    const series = root.mkAgg ? root.mkAgg.cashflowSeries(DB.currentPeriod, cfCount) : FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, cfCount);
+    const trend = root.mkAgg ? root.mkAgg.budgetTrend(DB.currentPeriod, cfCount) : FinanceAnalysis.monthlyTrend(DB.budgets, DB.transactions, DB.currentPeriod, DB.payrollDay, cfCount);
     const hasAny = series.some((s) => s.incomeTotal > 0 || s.expenseTotal > 0) || trend.some((m) => m.budgetTotal > 0);
 
     if (budgetCashflowChartInstance) {
@@ -974,7 +974,7 @@
       return;
     }
     const dashCount = getCycleCountForRange(chartRanges.dash);
-    const series = FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, dashCount);
+    const series = root.mkAgg ? root.mkAgg.cashflowSeries(DB.currentPeriod, dashCount) : FinanceAnalysis.monthlyCashflowSeries(DB.transactions, DB.currentPeriod, DB.payrollDay, dashCount);
     const hasAny = series.some((s) => s.incomeTotal > 0 || s.expenseTotal > 0);
     if (!hasAny) {
       if (dashTrendChartInstance) {
