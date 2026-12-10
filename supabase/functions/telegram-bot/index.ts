@@ -11,6 +11,7 @@ import {
   handleKategori, handleHapus, handleUndo, handleBatch, handleCari,
 } from './commands.ts';
 import { buildCorsHeaders, handleJob } from './jobs.ts';
+import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
 
 async function handleCallback(c: Ctx, cbq: Any) {
   // Callback harus dijawab lewat bot yang sama yang mengirim tombolnya.
@@ -24,6 +25,9 @@ async function handleCallback(c: Ctx, cbq: Any) {
     cmd_tambah: () => send(c.chat, '📝 Ketik atau rekam transaksi:', tambahKb()),
   };
   if (quickCmds[data]) return quickCmds[data]();
+  // Langkah 6: tombol "Matikan pengingat ini/semua" di pesan
+  // pengingat — opt-out satu ketuk, berlaku seketika.
+  if (await handleReminderCallback(c, data)) return;
   if (data === 'confirm_cancel') {
     await delTemp(c.chat, 'pending');
     return send(c.chat, '❌ Dibatalkan. Tidak ada yang disimpan.', mainKb());
@@ -94,7 +98,7 @@ async function handleMessage(c: Ctx, msg: Any) {
     '💡 insight ai': () => handleInsight(c),
     '💡 insight': () => handleInsight(c),
     '📝 tambah transaksi': () => send(c.chat, '📝 Ketik bebas (mis. <i>kopi 25rb</i>) atau rekam voice note.', tambahKb()),
-    '❓ bantuan': () => send(c.chat, '<b>❓ Bantuan</b>\n• <i>kopi 25rb</i>\n• <code>/cari laundry</code>\n• <code>/tarik 500rb</code>\n• <code>/transfer bca cash 200rb</code>\n• <code>/utang pinjam Budi 500rb</code>', mainKb()),
+    '❓ bantuan': () => send(c.chat, '<b>❓ Bantuan</b>\n• <i>kopi 25rb</i>\n• <code>/cari laundry</code>\n• <code>/tarik 500rb</code>\n• <code>/transfer bca cash 200rb</code>\n• <code>/utang pinjam Budi 500rb</code>\n• <code>/pengingat</code> — atur pengingat opt-in', mainKb()),
     '🔙 menu utama': () => send(c.chat, '🏠 <b>Menu Utama</b>', mainKb()),
     '🟢 pemasukan': () => send(c.chat, '🟢 Contoh: <code>/tambah Pemasukan Gaji 5000000</code>', tambahKb()),
     '🔴 pengeluaran': () => send(c.chat, '🔴 Contoh: <code>/tambah Pengeluaran Makanan 25000</code>', tambahKb()),
@@ -110,6 +114,7 @@ async function handleMessage(c: Ctx, msg: Any) {
   if (cmd === '/undo' || cmd === 'undo') return handleUndo(c);
   if (['/help', 'help', 'bantuan', '/menu', 'menu'].includes(cmd)) return send(c.chat, '🏠 <b>Menu Utama</b>', mainKb());
   if (cmd === '/insight' || cmd === 'insight' || cmd === '/analisis') return handleInsight(c);
+  if (/^\/?(pengingat|reminders?)(\s|$)/i.test(text)) return handlePengingat(c, text.replace(/^\/?(pengingat|reminders?)\s*/i, ''));
   if (/^\/?(kategori)(\s|$)/i.test(text)) return handleKategori(c, text.replace(/^\/?kategori\s*/i, '').trim());
   if (/^\/?(cari|search)(\s|$)/i.test(text)) return handleCari(c, text.replace(/^\/?(cari|search)\s*/i, ''));
   if (/^\/?(tambah)\s/i.test(text)) return handleTambah(c, text.replace(/^\/?tambah\s*/i, ''));

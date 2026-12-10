@@ -128,7 +128,9 @@ const UI_FEATURES_MODULES = [
   'ui-feat-receipt.js',
   'ui-feat-native-ux.js',
   'ui-feat-onboarding.js',
-  'ui-feat-settings.js'
+  'ui-feat-settings.js',
+  // Langkah 6 Catat Cepat: panel pengingat opt-in bot Telegram.
+  'ui-reminders.js'
 ];
 
 const UI_PRO_MODULES = [

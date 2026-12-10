@@ -406,10 +406,10 @@ test('cleanup: schedule.sql menambah mk-account-cleanup harian 02:00 WIB dari Va
   // Placeholder <PROJECT_REF> TIDAK diganti nilai asli.
   assert.match(scheduleSql, /https:\/\/<PROJECT_REF>\.supabase\.co\/functions\/v1\/account-cleanup/);
   assert.doesNotMatch(scheduleSql, /usauytablxbiktnepwsi/);
-  // 4 job lama tidak berubah.
+  // Langkah 6 Catat Cepat: daily/weekly tanpa opt-in diganti
+  // mk-reminders tiap jam; recurring/snapshot tidak berubah.
   for (const [name, expr] of [
-    ['mk-daily-reminder', '0 14 * * *'],
-    ['mk-weekly-report', '0 13 * * 0'],
+    ['mk-reminders', '0 * * * *'],
     ['mk-recurring', '0 18 * * *'],
     ['mk-snapshot', '0 16 * * *'],
   ]) {
@@ -438,10 +438,10 @@ test('cleanup: schedule.sql menambah mk-webauthn-purge harian 03:00 WIB (panggil
   const purgeStmt = purgeBlock.slice(0, purgeBlock.indexOf('$$);'));
   assert.doesNotMatch(purgeStmt, /net\.http_post/, 'purge tidak boleh lewat HTTP');
   assert.doesNotMatch(purgeStmt, /cron_secret/, 'purge tidak boleh memakai CRON_SECRET');
-  // 5 job lama tidak berubah.
+  // Langkah 6: daily/weekly diganti mk-reminders tiap jam;
+  // job lain tidak berubah.
   for (const [name, expr] of [
-    ['mk-daily-reminder', '0 14 * * *'],
-    ['mk-weekly-report', '0 13 * * 0'],
+    ['mk-reminders', '0 * * * *'],
     ['mk-recurring', '0 18 * * *'],
     ['mk-snapshot', '0 16 * * *'],
     ['mk-account-cleanup', '0 19 * * *'],

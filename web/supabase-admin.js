@@ -466,6 +466,29 @@
       return { zakatSettings: clean };
     },
 
+    // Langkah 6 Catat Cepat: simpan pengingat opt-in bot
+    // Telegram ke settings per pengguna (RLS own-rows, tanpa
+    // migrasi). Validasi ketat pola api_saveZakatSettings.
+    async api_saveReminderSettings(settings) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeReminderSettings !== 'function') {
+        throw new Error('Modul pengingat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeReminderSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('reminderSettings', JSON.stringify(clean));
+      return { reminderSettings: clean };
+    },
+
+    // Langkah 6: uji kirim pengingat ke bot sendiri lewat edge
+    // function telegram-bot (job reminder_test, JWT pengguna;
+    // server hanya mengirim ke chat milik pengguna itu dan
+    // membatasi 1x per 6 jam). Bukan jalur cron.
+    async api_testTelegramReminder() {
+      return invokeEdgeFunction('telegram-bot', { job: 'reminder_test' },
+        'Uji kirim pengingat gagal.');
+    },
+
     // T4: hapus akun wajib autentikasi ulang yang SEGAR. Dua jalur
     // (server `delete-account` yang memutuskan; klien hanya meneruskan
     // bukti yang diminta):

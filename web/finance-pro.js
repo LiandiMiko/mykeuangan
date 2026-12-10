@@ -1506,6 +1506,67 @@
     };
   }
 
+  // ============================================================
+  // Langkah 6 Catat Cepat (F2): PENGINGAT OPT-IN BOT TELEGRAM.
+  // Pengaturan per akun di settings (key 'reminderSettings',
+  // RLS own-rows, tanpa migrasi — pola langkah 2-5). Bawaan
+  // MATI semua; opt-in eksplisit per jenis; jam kirim hanya
+  // dari daftar jam wajar WIB. Bentuk ini cermin persis
+  // normalizeReminderSettings di edge function
+  // (supabase/functions/telegram-bot/reminders.ts) yang
+  // menentukan siapa menerima apa kapan — tes langkah 6
+  // mengunci keduanya tidak berpisah.
+  // Haul zakat: flag haulTelegram hanya memilih kanal Telegram;
+  // opt-in + tanggal haul tetap satu sumber di zakatSettings
+  // langkah 5 (tidak ada opt-in haul kedua yang membingungkan).
+  // ============================================================
+  const REMINDER_HOURS_WIB = [7, 12, 17, 19, 21];
+  const REMINDER_DEFAULT_HOUR_WIB = 19;
+
+  function reminderDefaultSettings() {
+    return {
+      weeklySummary: false,
+      billReminder: false,
+      gentleNudge: false,
+      haulTelegram: false,
+      hourWib: REMINDER_DEFAULT_HOUR_WIB,
+      lang: 'id'
+    };
+  }
+  function normalizeReminderSettings(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const errors = [];
+    const out = reminderDefaultSettings();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return {
+        settings: out,
+        errors: strict && raw !== undefined && raw !== null
+          ? ['Pengaturan pengingat tidak valid.'] : []
+      };
+    }
+    ['weeklySummary', 'billReminder', 'gentleNudge', 'haulTelegram'].forEach((key) => {
+      if (raw[key] === undefined) return;
+      if (typeof raw[key] === 'boolean') out[key] = raw[key];
+      else if (strict) errors.push('Pilihan pengingat tidak valid.');
+      else out[key] = Boolean(raw[key]);
+    });
+    if (raw.hourWib !== undefined) {
+      const h = Number(raw.hourWib);
+      if (REMINDER_HOURS_WIB.includes(h)) out.hourWib = h;
+      else if (strict) errors.push('Jam kirim pengingat tidak valid.');
+    }
+    if (raw.lang !== undefined) {
+      if (raw.lang === 'id' || raw.lang === 'en') out.lang = raw.lang;
+      else if (strict) errors.push('Bahasa pengingat tidak valid.');
+    }
+    return { settings: out, errors };
+  }
+  function anyReminderOn(settings) {
+    const s = normalizeReminderSettings(settings).settings;
+    return s.weeklySummary || s.billReminder || s.gentleNudge || s.haulTelegram;
+  }
+
+
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
     normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules,
@@ -1522,6 +1583,8 @@
     zakatIncomeFromTransactions, computeZakatIncome, computeZakatMaal,
     zakatMaalFromData, zakatHistorySummary, zakatHaulStatus,
     ZAKAT_CATEGORY, ZAKAT_NISAB_GOLD_GRAMS, ZAKAT_RATE,
+    normalizeReminderSettings, reminderDefaultSettings, anyReminderOn,
+    REMINDER_HOURS_WIB, REMINDER_DEFAULT_HOUR_WIB,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance
   };
   root.FinancePro = api;

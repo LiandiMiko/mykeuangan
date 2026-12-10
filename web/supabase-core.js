@@ -386,6 +386,20 @@
     } catch (_) { return {}; }
   }
 
+  // Langkah 6 Catat Cepat: pengingat opt-in bot Telegram
+  // (settings per pengguna, RLS own-rows, tanpa migrasi).
+  // Baca longgar: JSON rusak = semua mati, aplikasi jalan.
+  function parseReminderSettingsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeReminderSettings === 'function') {
+        return fp.normalizeReminderSettings(parsed).settings;
+      }
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return {}; }
+  }
+
   function parseCurrencyRatesSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -636,6 +650,7 @@
       categoryRules: parseCategoryRulesSetting(settings.categoryRules),
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
+      reminderSettings: parseReminderSettingsSetting(settings.reminderSettings),
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

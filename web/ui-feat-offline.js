@@ -920,7 +920,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'subscriptionTracker', 'zakatSettings'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -1076,7 +1076,7 @@
     // Langkah 4-5: penanda langganan + pengaturan zakat ikut
     // antrean (derive/apply-nya sudah ada; set ini yang membuat
     // simpan offline benar-benar mengantre, bukan gagal).
-    'api_saveSubscriptionTracker', 'api_saveZakatSettings',
+    'api_saveSubscriptionTracker', 'api_saveZakatSettings', 'api_saveReminderSettings',
     'api_savePeriod',
     // Gelombang 2: unggah/hapus foto struk ikut antrean (payload foto
     // terenkripsi PIN sama seperti mutasi lain).
@@ -1097,6 +1097,7 @@
     if (op === 'api_saveCategoryRules') return 'categoryRules';
     if (op === 'api_saveSubscriptionTracker') return 'subscriptionTracker';
     if (op === 'api_saveZakatSettings') return 'zakatSettings';
+    if (op === 'api_saveReminderSettings') return 'reminderSettings';
     if (op === 'api_savePayrollDay') return 'payrollDay';
     if (op === 'api_savePrimaryBankWallet') return 'primaryBankWallet';
     if (op === 'api_savePeriod') return 'period';
@@ -1355,6 +1356,9 @@
       } else if (op === 'api_saveZakatSettings' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object') {
         res.zakatSettings = payload.args[0];
+      } else if (op === 'api_saveReminderSettings' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object') {
+        res.reminderSettings = payload.args[0];
       } else if (op === 'api_addTransfer' && Array.isArray(res.transfers) && !res.transfers.some((x) => x.id === item.localId)) {
         res.transfers.push({ id: item.localId, ...payload, keterangan: ((payload && payload.keterangan) || '') + ' [Offline Queue]' });
       }

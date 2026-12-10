@@ -180,7 +180,10 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(botAiTs, /AbortSignal\.timeout/);
   assert.match(botJobsTs, /POL:\s*'polygon-ecosystem-token'/);
   assert.match(botJobsTs, /SUI:\s*'sui'/);
-  assert.match(botJobsTs, /cutoff366/);
+  // Langkah 6: daily streak tanpa opt-in (cutoff366) dicabut;
+  // job terjadwal kini runReminders tergerbangi opt-in.
+  assert.match(botJobsTs, /runReminders/);
+  assert.doesNotMatch(botJobsTs, /cutoff366/);
 
   assert.match(deployYml, /\bverify:/);
   assert.match(deployYml, /\bdeploy:/);
@@ -393,7 +396,10 @@ test('wave v3.17 normalizes category matching across budgeting, forms, reports, 
   assert.match(botAiTs, /normalizeCatKey/);
   assert.match(botCommandsTs, /resolveUserCategory/);
   assert.match(botPlanningTs, /normalizeCatKey/);
-  assert.match(botJobsTs, /normalizeCatKey/);
+  // Langkah 6: laporan mingguan lama di jobs.ts diganti
+  // ringkasan opt-in reminders.ts; normalizeCatKey tetap di
+  // core/ai/planning di atas.
+  assert.match(botJobsTs, /reminders: remindersJob/);
 
   assert.match(migrationSql, /lower\(btrim\(t\.kategori\)\)\s*=\s*lower\(btrim\(p_category\)\)/);
   assert.match(migrationSql, /default_wallet/);

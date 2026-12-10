@@ -433,6 +433,7 @@
     try { renderPortfolioChart(); } catch (e) { console.error('renderPortfolioChart err:', e); }
     try { if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI(); } catch (e) { console.error('updateAiKeyStatusUI err:', e); }
     try { if (typeof root.renderSettingsPrimaryWallet === 'function') root.renderSettingsPrimaryWallet(); } catch (e) { console.error('renderSettingsPrimaryWallet err:', e); }
+    try { if (typeof root.renderReminderSettings === 'function') root.renderReminderSettings(); } catch (e) { console.error('renderReminderSettings err:', e); }
   }
 
   let controlsInitialized = false;
@@ -460,6 +461,8 @@
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'
       ? data.zakatSettings : (DB.zakatSettings || null);
+    DB.reminderSettings = data.reminderSettings && typeof data.reminderSettings === 'object'
+      ? data.reminderSettings : (DB.reminderSettings || null);
     const uEl = document.getElementById('ui-username');
     const rEl = document.getElementById('ui-role');
     if (uEl) { uEl.innerText = root.sessionUser; uEl.title = root.sessionUser; }

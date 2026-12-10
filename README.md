@@ -177,7 +177,8 @@ mykeuangan/
 │       ├── 20261208040000_admin_reauth.sql
 │       ├── 20261208050000_recurring_idr_wallet_guard.sql
 │       ├── 20261208060000_grant_hardening.sql
-│       └── 20261210010000_user_notifications_activity.sql
+│       ├── 20261210010000_user_notifications_activity.sql
+│       └── 20261210020000_reminder_deliveries.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -744,6 +745,14 @@ Mencabut seluruh grant `anon` pada tabel/sequence `public` lama, mencabut EXECUT
 ```
 
 Membuat `public.user_notifications` (RLS own-rows, klien hanya `select, update`; insert hanya service_role) untuk peringatan penghapusan akun nonaktif yang sampai ke pengguna sendiri, me-reset `deletion_warning_sent_at` saat pengguna aktif lagi, dan memasang trigger sentuh-aktivitas di `transactions`/`transfers` supaya aktivitas bot Telegram dan recurring terhitung. Sesudah migrasi, deploy ulang Edge Function `account-cleanup`. Jalankan sesudah Step 61.
+
+#### Step 63 — Penanda anti-dobel pengingat opt-in Telegram (langkah 6 Catat Cepat)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261210020000_reminder_deliveries.sql
+```
+
+Membuat `public.reminder_deliveries` (PK `user_id, kind, period_key`; RLS aktif tanpa policy klien, hanya `service_role`) sebagai penanda terkirim pengingat opt-in bot Telegram — edge function mengklaim baris sebelum mengirim, jadi job yang tumpang tindih tidak mengirim dobel. Pengaturan opt-in-nya sendiri di `settings` per pengguna (tanpa migrasi). Sesudah migrasi: deploy ulang Edge Function `telegram-bot`, lalu jalankan ulang `supabase/schedule.sql` (job `mk-reminders` tiap jam menggantikan `mk-daily-reminder`/`mk-weekly-report` lama yang mengirim tanpa opt-in). Tanpa migrasi ini pengingat fail-closed (tidak dikirim). Jalankan sesudah Step 62.
 
 ### Impor transaksi CSV
 

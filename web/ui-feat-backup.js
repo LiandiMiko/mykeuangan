@@ -175,6 +175,9 @@
       // Langkah 5 Catat Cepat: pengaturan zakat ikut backup
       // (harga emas manual, bruto/neto, haul, input maal).
       zakatSettings: DB.zakatSettings || null,
+      // Langkah 6 Catat Cepat: pengingat opt-in ikut backup;
+      // restore hanya mengisi akun yang belum menyalakan apa pun.
+      reminderSettings: DB.reminderSettings || null,
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -406,6 +409,19 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Langkah 6: pengingat opt-in pola sama — hanya mengisi
+    // akun yang belum menyalakan pengingat (plan menyaringnya).
+    if (plan.newReminderSettings) {
+      try {
+        const saved = await callServer('api_saveReminderSettings', plan.newReminderSettings);
+        if (saved && saved.reminderSettings) DB.reminderSettings = saved.reminderSettings;
+        else if (saved && saved._offlineQueued) DB.reminderSettings = plan.newReminderSettings;
+        if (typeof root.renderReminderSettings === 'function') root.renderReminderSettings();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi pengaturan pengingat gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -424,7 +440,8 @@
       ['Template transaksi baru', (plan.newQuickTemplates || []).length, plan.skippedQuickTemplates || 0],
       ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0],
       ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0],
-      ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0]
+      ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0],
+      ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
@@ -479,7 +496,8 @@
       + (plan.newRecurring || []).length + (plan.newAssets || []).length + dueCount
       + (plan.newTransfers || []).length + (plan.newEntities || []).length
       + (plan.newQuickTemplates || []).length + (plan.newCategoryRules || []).length
-      + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0);
+      + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0)
+      + (plan.newReminderSettings ? 1 : 0);
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];

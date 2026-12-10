@@ -43,7 +43,10 @@
     // Langkah 5 Catat Cepat: pengaturan zakat per pengguna
     // (harga emas/perak manual, bruto/neto, haul, opt-in
     // pengingat, input maal manual; settings server, demo sesi).
-    zakatSettings: null
+    zakatSettings: null,
+    // Langkah 6 Catat Cepat: pengingat opt-in bot Telegram
+    // per pengguna (bawaan mati semua; settings server, demo sesi).
+    reminderSettings: null
   };
 
   root.sessionUser = 'User';
@@ -685,6 +688,8 @@
         ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
       if (has('zakatSettings')) root.DB.zakatSettings = payload.zakatSettings && typeof payload.zakatSettings === 'object'
         ? payload.zakatSettings : null;
+      if (has('reminderSettings')) root.DB.reminderSettings = payload.reminderSettings && typeof payload.reminderSettings === 'object'
+        ? payload.reminderSettings : null;
       if (has('transfers')) root.DB.transfers = payload.transfers || [];
       if (has('goals')) root.DB.goals = payload.goals || [];
       if (payload.goal) {

@@ -33,10 +33,16 @@
 -- mencurigakan — prosedurnya ada di supabase/README.md.
 --
 -- Semua jam dalam UTC. WIB = UTC+7:
---   daily     21:00 WIB = 14:00 UTC     weekly   Minggu 20:00 WIB = 13:00 UTC
+--   reminders tiap jam (menit 0 UTC = menit 0 WIB; job menyaring
+--             jam pilihan pengguna + opt-in per jenis, langkah 6)
 --   recurring 01:00 WIB = 18:00 UTC     snapshot 23:00 WIB = 16:00 UTC
 --   cleanup   02:00 WIB = 19:00 UTC     webauthn-purge 03:00 WIB = 20:00 UTC
--- Jadwal (ekspresi cron) TIDAK berubah dari sebelumnya.
+-- Job lama daily (21:00 WIB) + weekly (Minggu 20:00 WIB) yang
+-- mengirim ke semua chat tanpa opt-in DIGANTI job reminders:
+-- unschedule di bawah menghapusnya. Selama jadwal lama belum
+-- diganti di produksi, handler daily/weekly di edge function
+-- sudah tergerbangi opt-in yang sama (alias runReminders),
+-- jadi tidak ada kiriman tanpa opt-in dari jalur mana pun.
 -- ============================================================
 
 -- Hapus jadwal lama dulu (bila ada) supaya jadwal baru yang memakai
@@ -50,22 +56,21 @@ select cron.unschedule('mk-recurring') where exists (select 1 from cron.job wher
 select cron.unschedule('mk-snapshot') where exists (select 1 from cron.job where jobname = 'mk-snapshot');
 select cron.unschedule('mk-account-cleanup') where exists (select 1 from cron.job where jobname = 'mk-account-cleanup');
 select cron.unschedule('mk-webauthn-purge') where exists (select 1 from cron.job where jobname = 'mk-webauthn-purge');
+select cron.unschedule('mk-reminders') where exists (select 1 from cron.job where jobname = 'mk-reminders');
 
-select cron.schedule('mk-daily-reminder', '0 14 * * *', $$
+-- Pengingat opt-in (langkah 6, F2): tiap jam, job menyaring
+-- sendiri siapa yang opt-in jenis apa dan jam kirim pilihannya
+-- (07/12/17/19/21 WIB). Pengguna tanpa opt-in / tanpa bot /
+-- tidak aktif >= 6 hari tidak dikirimi apa-apa. Anti-dobel
+-- lewat tabel reminder_deliveries (migrasi 20261210020000) —
+-- pasang migrasi itu DULU; tanpa tabelnya job fail-closed
+-- (tidak mengirim), bukan spam.
+select cron.schedule('mk-reminders', '0 * * * *', $$
   select net.http_post(
     url := 'https://<PROJECT_REF>.supabase.co/functions/v1/telegram-bot',
     headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
-    body := jsonb_build_object('job', 'daily'),
-    timeout_milliseconds := 30000
-  );
-$$);
-
-select cron.schedule('mk-weekly-report', '0 13 * * 0', $$
-  select net.http_post(
-    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/telegram-bot',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
-    body := jsonb_build_object('job', 'weekly'),
-    timeout_milliseconds := 30000
+    body := jsonb_build_object('job', 'reminders'),
+    timeout_milliseconds := 60000
   );
 $$);
 
@@ -131,4 +136,4 @@ $$);
 -- Cek hasil run:   select * from cron.job_run_details order by start_time desc limit 10;
 -- Cek log job:     select * from cron_job_runs order by started_at desc limit 5;
 -- Cek respons HTTP: select id, status_code, content from net._http_response order by created desc limit 10;
--- Hapus jadwal:    select cron.unschedule('mk-daily-reminder');
+-- Hapus jadwal:    select cron.unschedule('mk-reminders');

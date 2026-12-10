@@ -64,7 +64,8 @@ test('2.3 cron: handleJob mencatat setiap pemanggilan ke cron_job_runs tanpa bis
   // Yang TIDAK boleh berubah: autentikasi CRON_SECRET tetap
   // perbandingan constant-time, dan jalur refresh_prices pengguna tetap ada.
   assert.match(jobsTs, /await safeEqual\(req\.headers\.get\('x-cron-secret'\) \?\? '', CRON_SECRET\)/);
-  assert.match(jobsTs, /if \(!uid \|\| job !== 'refresh_prices' \|\| !await isActiveUser\(uid\)\) return json\(req, \{ error: 'forbidden' \}, 403\);/);
+  // Langkah 6: reminder_test ikut jalur job pengguna ber-JWT.
+  assert.match(jobsTs, /if \(!uid \|\| !\['refresh_prices', 'reminder_test'\]\.includes\(job\) \|\| !await isActiveUser\(uid\)\) return json\(req, \{ error: 'forbidden' \}, 403\);/);
   assert.match(jobsTs, /if \(job === 'refresh_prices' && uid\)/);
 });
 
@@ -76,13 +77,14 @@ test('2.3 cron: schedule.sql tidak lagi menyimpan secret teks-biasa; header diba
   // harus subquery Vault. (Satu-satunya kemunculan 'x-cron-secret'
   // yang diizinkan adalah yang diikuti subquery decrypted_secret.)
   const headerUses = [...scheduleSql.matchAll(/'x-cron-secret', \(select decrypted_secret from vault\.decrypted_secrets where name = 'cron_secret'\)/g)];
-  assert.equal(headerUses.length, 5, 'kelima job (4 lama + mk-account-cleanup) harus mengirim header x-cron-secret dari Vault');
+  assert.equal(headerUses.length, 4, 'keempat job HTTP (reminders/recurring/snapshot/cleanup) harus mengirim header x-cron-secret dari Vault');
   assert.match(scheduleSql, /vault\.decrypted_secrets/);
   assert.match(scheduleSql, /name = 'cron_secret'/);
 
-  // Jadwal (ekspresi cron) tidak berubah.
-  assert.match(scheduleSql, /cron\.schedule\('mk-daily-reminder', '0 14 \* \* \*'/);
-  assert.match(scheduleSql, /cron\.schedule\('mk-weekly-report', '0 13 \* \* 0'/);
+  // Langkah 6: daily/weekly diganti mk-reminders tiap jam.
+  assert.match(scheduleSql, /cron\.schedule\('mk-reminders', '0 \* \* \* \*'/);
+  assert.doesNotMatch(scheduleSql, /cron\.schedule\('mk-daily-reminder'/);
+  assert.doesNotMatch(scheduleSql, /cron\.schedule\('mk-weekly-report'/);
   assert.match(scheduleSql, /cron\.schedule\('mk-recurring', '0 18 \* \* \*'/);
   assert.match(scheduleSql, /cron\.schedule\('mk-snapshot', '0 16 \* \* \*'/);
 

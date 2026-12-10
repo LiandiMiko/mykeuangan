@@ -667,6 +667,39 @@
     return { added: clean, skipped: 0 };
   }
 
+  // Langkah 6 Catat Cepat: pengingat opt-in dari backup hanya
+  // mengisi akun yang belum menyalakan pengingat apa pun —
+  // pilihan opt-in akun saat ini tidak pernah ditimpa, dan
+  // backup tanpa pengingat menyala tidak mengubah apa pun.
+  // Nilai rusak dilewati + dihitung.
+  function reminderSettingsAnyOn(s) {
+    return Boolean(s && typeof s === 'object'
+      && (s.weeklySummary || s.billReminder || s.gentleNudge || s.haulTelegram));
+  }
+  function filterNewBackupReminderSettings(rawSettings, existingSettings) {
+    const raw = rawSettings && typeof rawSettings === 'object' && !Array.isArray(rawSettings)
+      ? rawSettings : null;
+    if (!raw || !reminderSettingsAnyOn(raw)) return { added: null, skipped: 0 };
+    if (reminderSettingsAnyOn(existingSettings)) return { added: null, skipped: 1 };
+    const hours = [7, 12, 17, 19, 21];
+    const boolOk = ['weeklySummary', 'billReminder', 'gentleNudge', 'haulTelegram']
+      .every((k) => raw[k] === undefined || typeof raw[k] === 'boolean');
+    const hourOk = raw.hourWib === undefined || hours.includes(Number(raw.hourWib));
+    const langOk = raw.lang === undefined || raw.lang === 'id' || raw.lang === 'en';
+    if (!boolOk || !hourOk || !langOk) return { added: null, skipped: 1 };
+    return {
+      added: {
+        weeklySummary: Boolean(raw.weeklySummary),
+        billReminder: Boolean(raw.billReminder),
+        gentleNudge: Boolean(raw.gentleNudge),
+        haulTelegram: Boolean(raw.haulTelegram),
+        hourWib: raw.hourWib === undefined ? 19 : Number(raw.hourWib),
+        lang: raw.lang === 'en' ? 'en' : 'id'
+      },
+      skipped: 0
+    };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -687,6 +720,7 @@
       newSubscriptionConfirmed: [], skippedSubscriptionConfirmed: 0,
       newSubscriptionDismissed: [],
       newZakatSettings: null, skippedZakatSettings: 0,
+      newReminderSettings: null, skippedReminderSettings: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -712,7 +746,9 @@
       ? src.subscriptionTracker : null;
     const rawZakatSettings = (src.zakatSettings && typeof src.zakatSettings === 'object' && !Array.isArray(src.zakatSettings))
       ? src.zakatSettings : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings) return empty;
+    const rawReminderSettings = (src.reminderSettings && typeof src.reminderSettings === 'object' && !Array.isArray(src.reminderSettings))
+      ? src.reminderSettings : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings && !rawReminderSettings) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -756,6 +792,7 @@
     const ruleRes = filterNewBackupCategoryRules(rawCategoryRules, existing.categoryRules, existingWallets);
     const subRes = filterNewBackupSubscriptionTracker(rawSubscriptionTracker, existing.subscriptionTracker);
     const zakatRes = filterNewBackupZakatSettings(rawZakatSettings, existing.zakatSettings);
+    const reminderRes = filterNewBackupReminderSettings(rawReminderSettings, existing.reminderSettings);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -787,6 +824,7 @@
       newSubscriptionConfirmed: subRes.added, skippedSubscriptionConfirmed: subRes.skipped,
       newSubscriptionDismissed: subRes.newDismissed,
       newZakatSettings: zakatRes.added, skippedZakatSettings: zakatRes.skipped,
+      newReminderSettings: reminderRes.added, skippedReminderSettings: reminderRes.skipped,
       unmappedTransactions
     };
   }
@@ -1028,7 +1066,7 @@
 
   const backupApi = {
     prepareBackupRestorePayload, projectGoalMilestone, getDueRecurringBills, computeSubscriptionRadar, computeCycleForecast,
-    filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings,
+    filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings, filterNewBackupReminderSettings,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
     filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };

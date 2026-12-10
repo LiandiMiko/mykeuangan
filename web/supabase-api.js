@@ -153,6 +153,20 @@
           receivables: 2000000, dueDebts: 1000000
         }
       },
+      // Langkah 6 Catat Cepat demo: contoh pengingat menyala
+      // sebagian (ringkasan + tagihan + haul Telegram mengikuti
+      // opt-in haul demo langkah 5; nudge mati) supaya panel
+      // Pengaturan terisi. Di akun asli bawaan MATI semua dan
+      // pengguna menyalakan sendiri. Demo tidak mengirim apa
+      // pun ke Telegram sungguhan — uji kirim disimulasikan.
+      reminderSettings: {
+        weeklySummary: true,
+        billReminder: true,
+        gentleNudge: false,
+        haulTelegram: true,
+        hourWib: 19,
+        lang: 'id'
+      },
       receiptAttachments: [],
       currentPeriod: curPeriod,
       primaryBankWalletId: 'demo-w-bca',
@@ -196,6 +210,7 @@
       categoryRules: s.categoryRules || [],
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
+      reminderSettings: s.reminderSettings || null,
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -500,6 +515,20 @@
       s.zakatSettings = clean;
       return cloneVal({ zakatSettings: s.zakatSettings });
     },
+    // Langkah 6 demo: pengingat hidup di state sesi; uji kirim
+    // DISIMULASIKAN jujur (tidak ada pesan Telegram sungguhan).
+    api_saveReminderSettings: (settings) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeReminderSettings !== 'function') {
+        throw new Error('Modul pengingat belum siap. Muat ulang aplikasi.');
+      }
+      const { settings: clean, errors } = fp.normalizeReminderSettings(settings, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.reminderSettings = clean;
+      return cloneVal({ reminderSettings: s.reminderSettings });
+    },
+    api_testTelegramReminder: () => ({ success: true, simulated: true }),
     api_addCategory: (tipe, name) => {
       const s = ensureDemoState();
       const list = tipe === 'pemasukan' ? s.categories.pemasukan : s.categories.pengeluaran;

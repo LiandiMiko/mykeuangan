@@ -178,9 +178,12 @@ test('cron-health SQL: migrasi berisi wrapper ber-log + RPC gate admin, tanpa jo
   assert.match(migrationSql, /^commit;/m);
 });
 
-test('cron-health schedule: 6 ekspresi cron TIDAK berubah; badan purge memanggil wrapper', () => {
-  assert.match(scheduleSql, /cron\.schedule\('mk-daily-reminder', '0 14 \* \* \*'/);
-  assert.match(scheduleSql, /cron\.schedule\('mk-weekly-report', '0 13 \* \* 0'/);
+test('cron-health schedule: ekspresi cron sesuai langkah 6; badan purge memanggil wrapper', () => {
+  // Langkah 6 Catat Cepat: daily/weekly tanpa opt-in diganti
+  // mk-reminders tiap jam (opt-in per jenis + jam pilihan).
+  assert.match(scheduleSql, /cron\.schedule\('mk-reminders', '0 \* \* \* \*'/);
+  assert.doesNotMatch(scheduleSql, /cron\.schedule\('mk-daily-reminder'/);
+  assert.doesNotMatch(scheduleSql, /cron\.schedule\('mk-weekly-report'/);
   assert.match(scheduleSql, /cron\.schedule\('mk-recurring', '0 18 \* \* \*'/);
   assert.match(scheduleSql, /cron\.schedule\('mk-snapshot', '0 16 \* \* \*'/);
   assert.match(scheduleSql, /cron\.schedule\('mk-account-cleanup', '0 19 \* \* \*'/);
@@ -189,9 +192,10 @@ test('cron-health schedule: 6 ekspresi cron TIDAK berubah; badan purge memanggil
   assert.match(scheduleSql, /select public\.run_webauthn_purge_logged\(\);/);
   assert.doesNotMatch(scheduleSql, /select public\.purge_expired_webauthn_challenges\(\);/,
     'schedule.sql tidak boleh lagi memanggil purge tanpa log');
-  // Header Vault tetap 5 job HTTP (purge TIDAK memakai HTTP — jangan ubah asersi itu).
+  // Header Vault: 4 job HTTP (reminders/recurring/snapshot/
+  // cleanup; purge TIDAK memakai HTTP).
   const headerUses = [...scheduleSql.matchAll(/'x-cron-secret', \(select decrypted_secret from vault\.decrypted_secrets where name = 'cron_secret'\)/g)];
-  assert.equal(headerUses.length, 5, 'kelima job HTTP harus tetap mengirim header x-cron-secret dari Vault');
+  assert.equal(headerUses.length, 4, 'keempat job HTTP harus mengirim header x-cron-secret dari Vault');
 });
 
 test('cron-health klien: handler api_getCronHealth + wiring loadAdminData + HTML', () => {
