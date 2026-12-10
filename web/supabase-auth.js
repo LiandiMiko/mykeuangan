@@ -176,8 +176,25 @@
   }
   window.__mkFeat=window.__mkFeat||{};
   window.__mkFeat.archiveQueuePin=archiveQueuePin;
+  // K-1 audit penantang 10 Des 2026: kunci legacy global (template
+  // + aturan kategori versi lama) hanya boleh dimigrasi ke akun
+  // pemiliknya. Pemiliknya adalah mk_last_user_id SEBELUM ditimpa
+  // di bawah — sesudah ditimpa, penjaga migrasi di ui-pro-quick
+  // selalu melihat uid baru dan kebocoran antar akun tidak pernah
+  // tertolak. Jadi nasib kunci legacy diputuskan DI SINI, di titik
+  // pergantian identitas: pemilik lama beda (atau tidak diketahui)
+  // = kunci dihapus tanpa migrasi; pemilik sama = dipertahankan
+  // untuk dimigrasi ui-pro-quick ke settings akun itu.
+  const LEGACY_OWNER_KEYS = ['mk_quick_templates_v1', 'mk_autocat_rules_v1'];
+  function dropForeignLegacyKeys(prev, uid) {
+    if (prev && prev === uid) return;
+    for (const k of LEGACY_OWNER_KEYS) {
+      try { localStorage.removeItem(k); } catch (_) { /* abaikan */ }
+    }
+  }
   async function switchQueueIdentity(uid) {
     const prev=localStorage.getItem('mk_last_user_id');
+    dropForeignLegacyKeys(prev, uid);
     if (prev && prev!==uid) {
       // Keep encrypted old queue recoverable with its original PIN; never
       // use its key for the next account.

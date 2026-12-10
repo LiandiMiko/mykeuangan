@@ -21,7 +21,7 @@ import {
   computeWeeklySummary, weeklySummaryMessage, billReminderMessage,
   nudgeMessage, haulReminderMessage, testReminderMessage,
   parsePengingatCommand, pengingatStatusMessage, reminderOffKeyboard,
-  reminderKindLabel,
+  reminderKindLabel, orderReminderCandidates,
 } from './reminders.ts';
 
 const MAX_REMINDER_SENDS_PER_RUN = 200;
@@ -56,6 +56,19 @@ async function claimDelivery(
     console.error('reminder_deliveries claim', error.code || error.message);
   }
   return false;
+}
+
+/** Lepas klaim bila kirim TERBUKTI gagal (HTTP error Telegram:
+ *  bot diblokir/chat hilang) supaya periode ini masih bisa
+ *  dicoba run berikutnya, bukan hangus diam-diam (S-1). Kegagalan
+ *  tak pasti (timeout/jaringan melempar) TIDAK melepas klaim:
+ *  pesan mungkin sudah sampai, anti-spam menang. */
+async function releaseDelivery(
+  uid: string, kind: string, periodKey: string,
+): Promise<void> {
+  const { error } = await sb.from('reminder_deliveries').delete()
+    .eq('user_id', uid).eq('kind', kind).eq('period_key', periodKey);
+  if (error) console.error('reminder_deliveries release', error.code || error.message);
 }
 
 async function chatsByUser(): Promise<Map<string, number[]>> {
@@ -194,6 +207,10 @@ export interface ReminderRunResult {
   sent: number;
   skipped: number;
   candidates: number;
+  /** Pengguna yang gagal diproses run ini (S-1): run tetap
+   *  lanjut ke pengguna berikutnya, kegagalan terlihat di hasil
+   *  job, bukan membatalkan sisa run diam-diam. */
+  errors: number;
 }
 
 /**
@@ -210,6 +227,7 @@ export async function runReminders(
   const [optIns, chats] = await Promise.all([reminderOptInUsers(), chatsByUser()]);
   let sent = 0;
   let skipped = 0;
+  let errors = 0;
 
   // Bersihkan penanda lama (>180 hari) best-effort.
   try {
@@ -217,81 +235,114 @@ export async function runReminders(
       .lt('sent_at', new Date(now.getTime() - 180 * 86_400_000).toISOString());
   } catch { /* housekeeping tidak boleh menggagalkan run */ }
 
-  const candidateIds = [...optIns.keys()].filter((uid) => chats.has(uid));
-  if (!candidateIds.length) return { sent, skipped, candidates: 0 };
+  const allCandidateIds = [...optIns.keys()].filter((uid) => chats.has(uid));
+  if (!allCandidateIds.length) return { sent, skipped, candidates: 0, errors };
   const { data: profiles, error: profErr } = await sb.from('profiles')
     .select('id,status,last_activity_at,deletion_warning_sent_at,created_at')
-    .in('id', candidateIds);
+    .in('id', allCandidateIds);
   if (profErr) throw profErr;
   const profileById = new Map((profiles ?? []).map((p: ProfileRow) => [p.id, p]));
 
+  // S-2: hanya kandidat jam ini yang berebut plafon, dan
+  // urutannya berputar deterministik per tanggal+jam run —
+  // pengguna di belakang plafon periode ini tidak permanen di
+  // belakang periode berikutnya.
+  const candidateIds = orderReminderCandidates(
+    allCandidateIds.filter((uid) => optIns.get(uid)!.hourWib === hour),
+    today + ':' + hour,
+  );
+
   for (const uid of candidateIds) {
-    if (sent >= MAX_REMINDER_SENDS_PER_RUN) { skipped++; continue; }
-    const settings = optIns.get(uid)!;
-    // Jam pilihan belum tiba: lewati sebelum membaca data berat.
-    if (settings.hourWib !== hour) continue;
-    const profile = profileById.get(uid);
-    if (!profile || profile.status !== 'active') { skipped++; continue; }
-    const { daysInactive, deletionWarningActive } = inactivity(profile, today);
+    // S-1: satu pengguna gagal (query timeout, Telegram lempar)
+    // tidak boleh membatalkan sisa run.
+    try {
+      const profile = profileById.get(uid);
+      if (!profile || profile.status !== 'active') { skipped++; continue; }
+      const { daysInactive, deletionWarningActive } = inactivity(profile, today);
 
-    const allSettings = await getSettings(uid);
-    // Opt-out seketika: baca ulang pengaturan terbaru, jangan
-    // percaya salinan awal run bila pengguna baru saja mematikan.
-    const fresh = normalizeReminderSettings(
-      parseSettingsJson(allSettings.reminderSettings),
-    ).settings;
-    if (!anyReminderOn(fresh) || fresh.hourWib !== hour) { skipped++; continue; }
+      const allSettings = await getSettings(uid);
+      // Opt-out seketika: baca ulang pengaturan terbaru, jangan
+      // percaya salinan awal run bila pengguna baru saja mematikan.
+      const fresh = normalizeReminderSettings(
+        parseSettingsJson(allSettings.reminderSettings),
+      ).settings;
+      if (!anyReminderOn(fresh) || fresh.hourWib !== hour) { skipped++; continue; }
 
-    const zakat = parseSettingsJson(allSettings.zakatSettings);
-    const decisions = planReminders({
-      settings: fresh,
-      today,
-      hourWib: hour,
-      hasChat: true,
-      daysInactive,
-      deletionWarningActive,
-      lastTxDate: fresh.gentleNudge ? await lastTxDate(uid) : null,
-      bills: fresh.billReminder ? await billDueItems(uid, today, allSettings) : [],
-      haulOptIn: Boolean(zakat.haulReminder),
-      haulDate: String(zakat.haulDate || ''),
-    }).filter((d) => !onlyKinds || onlyKinds.includes(d.kind));
+      const zakat = parseSettingsJson(allSettings.zakatSettings);
+      const decisions = planReminders({
+        settings: fresh,
+        today,
+        hourWib: hour,
+        hasChat: true,
+        daysInactive,
+        deletionWarningActive,
+        lastTxDate: fresh.gentleNudge ? await lastTxDate(uid) : null,
+        bills: fresh.billReminder ? await billDueItems(uid, today, allSettings) : [],
+        haulOptIn: Boolean(zakat.haulReminder),
+        haulDate: String(zakat.haulDate || ''),
+      }).filter((d) => !onlyKinds || onlyKinds.includes(d.kind));
 
-    for (const d of decisions) {
-      if (sent >= MAX_REMINDER_SENDS_PER_RUN) { skipped++; continue; }
-      const chatIds = chats.get(uid) ?? [];
-      if (!chatIds.length) { skipped++; continue; }
-      // Klaim dulu, kirim sesudahnya: kalah klaim = tidak kirim.
-      if (!await claimDelivery(uid, d.kind, d.periodKey, chatIds[0])) {
-        skipped++;
-        continue;
+      for (const d of decisions) {
+        if (sent >= MAX_REMINDER_SENDS_PER_RUN) { skipped++; continue; }
+        const chatIds = chats.get(uid) ?? [];
+        if (!chatIds.length) { skipped++; continue; }
+        // Susun isi SEBELUM klaim: gagal membaca data (mis.
+        // loadMoney) tidak menghanguskan klaim anti-dobel.
+        let text: string;
+        if (d.kind === 'weekly') {
+          const { trx, st, b } = await loadMoney(uid);
+          const pd = Number(st.payrollDay) || 1;
+          const period = st.currentPeriod || cycleFor(today, pd);
+          text = weeklySummaryMessage(computeWeeklySummary({
+            today,
+            transactions: trx,
+            cashBalance: b.kas,
+            cycleEnd: periodRange(period, pd).end,
+          }), fresh.lang);
+        } else if (d.kind === 'bill') {
+          text = billReminderMessage(d.bills ?? [], today, fresh.lang);
+        } else if (d.kind === 'nudge') {
+          text = nudgeMessage(d.daysSinceTx ?? 0, fresh.lang);
+        } else {
+          text = haulReminderMessage(
+            String(zakat.haulDate || ''), d.haulDaysLeft ?? 0, fresh.lang,
+          );
+        }
+        // Klaim dulu, kirim sesudahnya: kalah klaim = tidak kirim.
+        if (!await claimDelivery(uid, d.kind, d.periodKey, chatIds[0])) {
+          skipped++;
+          continue;
+        }
+        let delivered = 0;
+        let definiteFailures = 0;
+        for (const chatId of chatIds) {
+          // send() false = HTTP error Telegram, pesan pasti
+          // tidak sampai. Melempar (timeout/jaringan) ditangkap
+          // try per pengguna di luar: klaim dipertahankan
+          // (anti-spam, nasib pesan tidak diketahui).
+          if (await send(chatId, text, reminderOffKeyboard(d.kind, fresh.lang))) {
+            delivered++;
+          } else {
+            definiteFailures++;
+          }
+        }
+        if (delivered > 0) {
+          sent++;
+          if (definiteFailures > 0) errors++;
+        } else {
+          // Semua chat gagal pasti: lepas klaim supaya run
+          // berikutnya periode ini masih bisa mencoba, dan
+          // catat sebagai error — bukan sent palsu.
+          await releaseDelivery(uid, d.kind, d.periodKey);
+          errors++;
+        }
       }
-      let text: string;
-      if (d.kind === 'weekly') {
-        const { trx, st, b } = await loadMoney(uid);
-        const pd = Number(st.payrollDay) || 1;
-        const period = st.currentPeriod || cycleFor(today, pd);
-        text = weeklySummaryMessage(computeWeeklySummary({
-          today,
-          transactions: trx,
-          cashBalance: b.kas,
-          cycleEnd: periodRange(period, pd).end,
-        }), fresh.lang);
-      } else if (d.kind === 'bill') {
-        text = billReminderMessage(d.bills ?? [], today, fresh.lang);
-      } else if (d.kind === 'nudge') {
-        text = nudgeMessage(d.daysSinceTx ?? 0, fresh.lang);
-      } else {
-        text = haulReminderMessage(
-          String(zakat.haulDate || ''), d.haulDaysLeft ?? 0, fresh.lang,
-        );
-      }
-      for (const chatId of chatIds) {
-        await send(chatId, text, reminderOffKeyboard(d.kind, fresh.lang));
-      }
-      sent++;
+    } catch (e) {
+      errors++;
+      console.error('runReminders user', e instanceof Error ? e.message : e);
     }
   }
-  return { sent, skipped, candidates: candidateIds.length };
+  return { sent, skipped, candidates: candidateIds.length, errors };
 }
 
 /** Uji kirim ke bot sendiri (tombol di Pengaturan). Maks 1x per
@@ -308,8 +359,15 @@ export async function sendReminderTest(uid: string): Promise<{
     return { ok: false, error: 'rate_limited' };
   }
   const settings = await loadReminderSettings(uid);
+  let delivered = 0;
   for (const chatId of chatIds) {
-    await send(chatId, testReminderMessage(settings.lang), mainKb());
+    if (await send(chatId, testReminderMessage(settings.lang), mainKb())) delivered++;
+  }
+  if (!delivered) {
+    // Gagal pasti (bot diblokir): lepas klaim rate-limit supaya
+    // pengguna bisa mencoba lagi sesudah memperbaiki botnya.
+    await releaseDelivery(uid, 'test', `test:${date}:${bucket}`);
+    return { ok: false, error: 'send_failed' };
   }
   return { ok: true };
 }
@@ -337,7 +395,7 @@ export async function handlePengingat(c: Ctx, arg: string) {
       ? '🌙 Turn on the zakat haul reminder in the Zakat panel in MyKeuGuech first, then enable the Telegram channel here or in Settings.'
       : '🌙 Nyalakan dulu pengingat haul di panel Zakat MyKeuGuech, lalu nyalakan kanal Telegram-nya di sini atau di Pengaturan.', mainKb());
   }
-  const next = withKindToggled(settings, cmd.kind, on);
+  const next = withKindToggled(settings, cmd.kind, on, haulOptIn);
   await saveReminderSettings(c.uid, next);
   const label = cmd.kind === 'all'
     ? (settings.lang === 'en' ? 'All reminders' : 'Semua pengingat')

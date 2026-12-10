@@ -127,13 +127,18 @@ export function withKindToggled(
   s: ReminderSettings,
   kind: ReminderKind | 'all',
   on: boolean,
+  haulOptIn?: boolean,
 ): ReminderSettings {
   const out = { ...s };
   if (kind === 'all') {
     out.weeklySummary = on;
     out.billReminder = on;
     out.gentleNudge = on;
-    out.haulTelegram = on;
+    // R-7 audit penantang: "nyala semua" tidak boleh menyalakan
+    // kanal Telegram haul bila opt-in haul zakat di aplikasi
+    // mati — kalau tidak, menyalakan haul di panel Zakat kelak
+    // diam-diam ikut menyalakan Telegram tanpa pilihan kanal.
+    out.haulTelegram = on && haulOptIn !== false;
     return out;
   }
   if (kind === 'weekly') out.weeklySummary = on;
@@ -141,6 +146,32 @@ export function withKindToggled(
   else if (kind === 'nudge') out.gentleNudge = on;
   else out.haulTelegram = on;
   return out;
+}
+
+/** S-2 audit penantang: urutan kandidat run yang ADIL terhadap
+ *  plafon kiriman per run. Urutan query settings tidak menentu
+ *  dan bisa selalu menaruh pengguna yang sama di belakang
+ *  plafon — mereka kelaparan permanen tiap periode. Di sini
+ *  urutan diacak deterministik dari seed (tanggal+jam WIB run):
+ *  run yang sama selalu urutan sama (run dobel tidak mengacak
+ *  ulang), periode berikutnya urutan berputar sehingga tidak
+ *  ada pengguna yang permanen di belakang plafon. */
+export function orderReminderCandidates(
+  ids: string[],
+  seedKey: string,
+): string[] {
+  const hash = (text: string): number => {
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  };
+  return [...ids].sort((a, b) => {
+    const d = hash(seedKey + ':' + a) - hash(seedKey + ':' + b);
+    return d !== 0 ? d : (a < b ? -1 : a > b ? 1 : 0);
+  });
 }
 
 // --- Tanggal kalender (semua 'YYYY-MM-DD', dihitung UTC murni
@@ -376,7 +407,7 @@ export function computeWeeklySummary(input: {
     const date = String(tx.tanggal || '').slice(0, 10);
     if (date < start || date > end) continue;
     if (String(tx.currency || 'IDR').toUpperCase() !== 'IDR') continue;
-    if (/^(utang|piutang)/i.test(String(tx.kategori || ''))) continue;
+    if (/^(utang|piutang|transfer|reimburse)/i.test(String(tx.kategori || ''))) continue;
     if (/penyesuaian saldo/i.test(String(tx.kategori || ''))) continue;
     const nominal = Number(tx.nominal) || 0;
     if (nominal <= 0) continue;

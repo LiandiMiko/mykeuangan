@@ -202,14 +202,24 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
  * HARUS lewat token bot miliknya (lihat resolveBotTokenForChat / send).
  * tg() lama dipertahankan hanya untuk jalur legacy bot bersama.
  */
-export async function tgWithToken(token: string, method: string, body: Record<string, unknown>) {
+/** Mengembalikan true bila Telegram menerima (HTTP ok). HTTP
+ *  error (bot diblokir, chat hilang) = pesan PASTI tidak
+ *  terkirim -> false, supaya pemanggil pengingat bisa melepas
+ *  klaim anti-dobelnya (S-1 audit penantang). Kegagalan jaringan/
+ *  timeout tetap melempar: nasib pesan tidak diketahui, pemanggil
+ *  yang peduli anti-spam harus mempertahankan klaimnya. */
+export async function tgWithToken(token: string, method: string, body: Record<string, unknown>): Promise<boolean> {
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(12000),
   });
-  if (!r.ok) console.error('telegram', method, r.status, await r.text());
+  if (!r.ok) {
+    console.error('telegram', method, r.status, await r.text());
+    return false;
+  }
+  return true;
 }
 
 export async function tg(method: string, body: Record<string, unknown>) {

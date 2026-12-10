@@ -1331,7 +1331,7 @@
       const date = String(tx.tanggal || '').slice(0, 10);
       if (start && date < start) return;
       if (end && date > end) return;
-      if (/^(utang|piutang)/i.test(String(tx.kategori || ''))) return;
+      if (/^(utang|piutang|transfer|reimburse)/i.test(String(tx.kategori || ''))) return;
       if (/penyesuaian saldo/i.test(String(tx.kategori || ''))) return;
       if (zakatTxCurrency(tx, wallets) !== 'IDR') return;
       const nominal = Number(tx.nominal) || 0;

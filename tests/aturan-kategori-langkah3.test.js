@@ -191,7 +191,16 @@ test('isolasi server: settings RLS own-rows, tanpa migrasi, migrasi legacy tidak
       f + ' tidak menyentuh aturan (tanpa migrasi)');
   }
   const quick = fs.readFileSync('web/ui-pro-quick.js', 'utf8');
-  assert.match(quick, /lastUid && lastUid !== uid/, 'legacy beda akun tidak dimigrasi');
+  // K-1 tambalan penantang: penjaga migrasi ketat (pemilik harus
+  // sama persis) DAN keputusan utama di switchQueueIdentity
+  // sebelum mk_last_user_id ditimpa — urutan login asli diuji di
+  // tests/tambalan-penantang-pr83.test.js.
+  assert.match(quick, /if \(lastUid !== uid\) \{ clearLegacy\(\); return; \}/,
+    'legacy beda/tidak diketahui pemiliknya tidak dimigrasi');
+  const auth = fs.readFileSync('web/supabase-auth.js', 'utf8');
+  assert.ok(auth.indexOf('dropForeignLegacyKeys(prev, uid)')
+    < auth.indexOf("localStorage.setItem('mk_last_user_id',uid)"),
+    'nasib legacy diputuskan sebelum identitas ditimpa');
   assert.ok(!/getAutoCategoryRules\(\) \{[^}]*localStorage/.test(quick),
     'aturan tidak lagi dibaca dari localStorage global');
 });

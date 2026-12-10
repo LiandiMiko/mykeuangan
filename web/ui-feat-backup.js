@@ -446,7 +446,22 @@
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
     ).join('');
-    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul></div>`;
+    // R-6 audit penantang: opt-in pengingat dari file backup
+    // dirinci per jenis SEBELUM pengguna mengonfirmasi restore.
+    let reminderNote = '';
+    if (plan.newReminderSettings) {
+      const rs = plan.newReminderSettings;
+      const kinds = [
+        rs.weeklySummary ? 'ringkasan mingguan' : '',
+        rs.billReminder ? 'tagihan H-3/H-1' : '',
+        rs.gentleNudge ? 'nudge belum catat' : '',
+        rs.haulTelegram ? 'haul zakat via Telegram' : ''
+      ].filter(Boolean);
+      if (kinds.length) {
+        reminderNote = `<p><strong>Pengingat Telegram yang akan menyala dari backup:</strong> ${kinds.join(', ')} (jam ${String(rs.hourWib).padStart(2, '0')}:00 WIB). Bisa dimatikan kapan saja di Pengaturan atau lewat /pengingat.</p>`;
+      }
+    }
+    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul>${reminderNote}</div>`;
   }
 
   async function handleRestoreJsonFile(event) {

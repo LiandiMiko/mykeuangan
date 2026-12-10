@@ -355,6 +355,7 @@ test('duplikat histori: form terisi hari ini + simpan ber-toast Urungkan', () =>
 
 test('i18n ID + EN untuk semua label template', () => {
   for (const key of ['tpl.title', 'tpl.hint', 'tpl.empty_chips', 'tpl.suggestion',
+    'tpl.suggestion_chip', 'tpl.suggestion_review',
     'tpl.save_suggestion', 'tpl.saved', 'tpl.recorded', 'tpl.undo', 'tpl.undone',
     'tpl.undo_failed', 'tpl.fill_amount', 'tpl.name', 'tpl.amount', 'tpl.wallet',
     'tpl.note', 'tpl.pin', 'tpl.add', 'tpl.save_changes', 'tpl.edit', 'tpl.delete',

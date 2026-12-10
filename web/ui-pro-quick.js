@@ -348,7 +348,11 @@
     try { lastUid = String(localStorage.getItem('mk_last_user_id') || ''); } catch (_) { lastUid = ''; }
     const clearLegacy = () => { try { localStorage.removeItem(KEYS.QUICK_TEMPLATES); } catch (_) { /* abaikan */ } };
     if (!uid) { legacyTplMigrationTried = false; return; }
-    if (lastUid && lastUid !== uid) { clearLegacy(); return; }
+    // Ketat: hanya pemilik legacy yang sama persis yang boleh
+    // migrasi; pemilik kosong/tidak diketahui ikut ditolak.
+    // (Keputusan utama di switchQueueIdentity sebelum
+    // mk_last_user_id ditimpa — ini lapis kedua.)
+    if (lastUid !== uid) { clearLegacy(); return; }
     if (getSavedQuickTemplates().length) { clearLegacy(); return; }
     const migrated = FinancePro.normalizeQuickTemplates(legacy.map((x) => Object.assign({}, x, {
       pinned: true,
@@ -397,7 +401,12 @@
       const amountText = Number(tpl.nominal) > 0
         ? formatShortIDR(tpl.nominal)
         : tplT('tpl.fill_amount', 'isi nominal');
-      const mainBtn = `<button type="button" ${mkActionAttrs('applyQuickTemplate', [idx])} title="${escapeHtmlJS(isSuggestion ? tplT('tpl.suggestion', 'Saran dari kebiasaanmu') : tpl.label)}" class="min-h-11 px-3 py-1 rounded-full border text-xs font-bold inline-flex items-center gap-1 hover:border-brand transition-colors shrink-0 whitespace-nowrap tabular-nums ${tone}">${iconHtml}<span>${escapeHtmlJS(tpl.label)} · ${escapeHtmlJS(amountText)}</span></button>`;
+      // S-4 audit penantang: chip saran harus terbedakan SEKILAS
+      // dari template tersimpan — label "Saran:" terlihat (bukan
+      // hanya tooltip) + garis putus-putus, nominal tetap tampil.
+      const chipLabel = isSuggestion
+        ? `${tplT('tpl.suggestion_chip', 'Saran')}: ${tpl.label}` : tpl.label;
+      const mainBtn = `<button type="button" ${mkActionAttrs('applyQuickTemplate', [idx])} title="${escapeHtmlJS(isSuggestion ? tplT('tpl.suggestion', 'Saran dari kebiasaanmu') : tpl.label)}" class="min-h-11 px-3 py-1 rounded-full border ${isSuggestion ? 'border-dashed' : ''} text-xs font-bold inline-flex items-center gap-1 hover:border-brand transition-colors shrink-0 whitespace-nowrap tabular-nums ${tone}">${iconHtml}<span>${escapeHtmlJS(chipLabel)} · ${escapeHtmlJS(amountText)}</span></button>`;
       if (!isSuggestion) return mainBtn;
       const saveLabel = tplT('tpl.save_suggestion', 'Simpan jadi template');
       return `<span class="inline-flex items-center gap-1 shrink-0">${mainBtn}<button type="button" ${mkActionAttrs('saveSuggestionAsTemplate', [idx])} title="${escapeHtmlJS(saveLabel)}" aria-label="${escapeHtmlJS(saveLabel)}: ${escapeHtmlJS(tpl.label)}" class="min-w-11 min-h-11 rounded-full border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 inline-flex items-center justify-center hover:border-brand hover:text-brand dark:hover:text-brand-ink transition-colors"><i class="ph ph-star text-sm" aria-hidden="true"></i></button></span>`;
@@ -494,7 +503,12 @@
   }
 
   // Nominal kosong: buka form terisi — pengguna isi nominal + Simpan.
-  function openTemplateForm(tpl) {
+  // opts.keepNominal: nominal ikut terisi untuk diperiksa (saran
+  // besar / dompet hilang, S-3/S-4) — tetap tidak tercatat sampai
+  // pengguna menekan Simpan. opts.warning: teks peringatan yang
+  // tampil di form sebelum tercatat.
+  function openTemplateForm(tpl, opts) {
+    const options = opts || {};
     if (typeof root.openForm !== 'function') return;
     root.openForm(tpl.tipe === 'Pemasukan' ? 'Pemasukan' : 'Pengeluaran');
     root.__mkUndoAfterSave = true;
@@ -524,10 +538,17 @@
     }
     const nomEl = document.getElementById('tr_nominal');
     if (nomEl) {
-      nomEl.value = '';
+      nomEl.value = options.keepNominal && Number(tpl.nominal) > 0
+        ? formatNominalInputValue(tpl.nominal) : '';
       root.setTimeout(() => nomEl.focus({ preventScroll: true }), 90);
     }
+    if (options.warning) showCategoryRuleMarker(options.warning);
   }
+
+  // S-4: saran kebiasaan ber-nominal besar tidak mencatat
+  // 1-ketuk — buka form terisi supaya nominal/dompet diperiksa
+  // dan Simpan ditekan sadar. Ambang konservatif Rp500 ribu.
+  const SUGGESTION_REVIEW_MIN_NOMINAL = 500000;
 
   async function applyQuickTemplate(idx) {
     const tpl = cachedQuickTemplates[idx];
@@ -539,6 +560,26 @@
     const { walletId, walletGone } = resolveTemplateWalletId(tpl);
     if (!walletId) {
       Swal.fire(swalOpt({ icon: 'warning', title: tplT('tpl.no_wallet', 'Belum ada dompet. Buat dompet dulu, lalu catat lagi.') }));
+      return;
+    }
+    // S-3: dompet template sudah dihapus — JANGAN mencatat
+    // diam-diam ke dompet utama. Buka form terisi (nominal ikut)
+    // dengan peringatan; pengguna memilih dompet + Simpan sadar.
+    if (walletGone) {
+      try { if (root.mkActivation) root.mkActivation.countActivationStep('first_template_use'); } catch (_) { /* abaikan */ }
+      openTemplateForm(tpl, {
+        keepNominal: true,
+        warning: tplT('tpl.wallet_gone', 'Dompet template sudah tidak ada — periksa pilihan dompet di form ini, lalu tekan Simpan bila sudah benar. Belum ada yang tercatat.')
+      });
+      return;
+    }
+    // S-4: saran nominal besar lewat form periksa, bukan 1-ketuk.
+    if (tpl.kind === 'suggestion' && Number(tpl.nominal) >= SUGGESTION_REVIEW_MIN_NOMINAL) {
+      try { if (root.mkActivation) root.mkActivation.countActivationStep('first_template_use'); } catch (_) { /* abaikan */ }
+      openTemplateForm(tpl, {
+        keepNominal: true,
+        warning: tplT('tpl.suggestion_review', 'Ini saran dari kebiasaanmu dengan nominal besar — periksa nominal dan dompetnya, lalu tekan Simpan bila sudah benar. Belum ada yang tercatat.')
+      });
       return;
     }
     quickRecordBusy = true;
@@ -556,12 +597,6 @@
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
       if (txId) {
         showQuickUndoToast(txId, tpl.label, tpl.nominal);
-        if (walletGone) {
-          root.setTimeout(() => Swal.fire(swalOpt({
-            icon: 'info', title: tplT('tpl.wallet_gone', 'Dompet template sudah tidak ada, dipakai dompet utama.'),
-            timer: 2200, showConfirmButton: false
-          })), 300);
-        }
       } else {
         Swal.fire(swalOpt({
           icon: 'success', title: tplT('tpl.recorded', 'Tercatat'),
@@ -809,7 +844,11 @@
     try { lastUid = String(localStorage.getItem('mk_last_user_id') || ''); } catch (_) { lastUid = ''; }
     const clearLegacy = () => { try { localStorage.removeItem(KEYS.AUTOCAT_RULES); } catch (_) { /* abaikan */ } };
     if (!uid) { legacyRuleMigrationTried = false; return; }
-    if (lastUid && lastUid !== uid) { clearLegacy(); return; }
+    // Ketat: hanya pemilik legacy yang sama persis yang boleh
+    // migrasi; pemilik kosong/tidak diketahui ikut ditolak.
+    // (Keputusan utama di switchQueueIdentity sebelum
+    // mk_last_user_id ditimpa — ini lapis kedua.)
+    if (lastUid !== uid) { clearLegacy(); return; }
     if (getAutoCategoryRules().length) { clearLegacy(); return; }
     const migrated = FinancePro.normalizeCategoryRules(legacy).rules;
     if (!migrated.length) { clearLegacy(); return; }

@@ -287,17 +287,17 @@ async function runRecurring() {
 // (supabase/schedule.sql); daily/weekly boleh di-unschedule.
 async function dailyReminder() {
   const r = await runReminders(new Date(), ['nudge']);
-  return { sent: r.sent, skipped: r.skipped };
+  return { sent: r.sent, skipped: r.skipped, errors: r.errors };
 }
 
 async function weeklyReport() {
   const r = await runReminders(new Date(), ['weekly']);
-  return { sent: r.sent, skipped: r.skipped };
+  return { sent: r.sent, skipped: r.skipped, errors: r.errors };
 }
 
 async function remindersJob() {
   const r = await runReminders(new Date());
-  return { sent: r.sent, skipped: r.skipped, candidates: r.candidates };
+  return { sent: r.sent, skipped: r.skipped, candidates: r.candidates, errors: r.errors };
 }
 
 async function snapshotAll() {
@@ -435,7 +435,9 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
       if (!r.ok) {
         const msg = r.error === 'no_chat'
           ? 'Chat Telegram belum terhubung. Hubungkan bot dan pairing dulu, lalu coba lagi.'
-          : 'Uji kirim dibatasi 1x per 6 jam supaya tidak spam. Coba lagi nanti.';
+          : r.error === 'send_failed'
+            ? 'Telegram menolak pesan uji (bot mungkin diblokir atau chat tidak ditemukan). Periksa botmu, lalu coba lagi.'
+            : 'Uji kirim dibatasi 1x per 6 jam supaya tidak spam. Coba lagi nanti.';
         await logJobRunFinish(runId, 'error', {}, r.error || 'reminder_test');
         return json(req, { success: false, error: msg, code: r.error }, 400);
       }
