@@ -21,6 +21,19 @@
 
 begin;
 
+-- Deploy segar/fixture CI belum tentu punya skema buku besar
+-- Supabase; buat bila belum ada (di produksi sudah ada = no-op,
+-- bentuk kolom meniru tabel aslinya).
+create schema if not exists supabase_migrations;
+create table if not exists supabase_migrations.schema_migrations (
+  version text primary key,
+  statements text[],
+  name text,
+  created_by text,
+  idempotency_key text,
+  rollback text[]
+);
+
 create or replace function public.migration_drift_snapshot()
 returns jsonb
 language sql
