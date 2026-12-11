@@ -537,7 +537,160 @@
     }
   }
 
+
+  // === What's New bisa diklik (perintah Liandi 11 Des 2026) ===
+  // ATURAN RILIS KE DEPAN (wajib): setiap poin kartu rilis yang
+  // menyebut fitur/tampilan yang punya lokasi nyata di aplikasi
+  // WAJIB diberi tombol "Lihat" ber-target dari registry ini
+  // (data-action="openReleaseTarget" data-args='["<kunci>"]' di
+  // src/updates.html). Perbaikan tak terlihat (server/CI/drift)
+  // JANGAN dikarang targetnya — biarkan teks biasa. Target baru =
+  // tambah entri registry + tes tests/whatsnew-klik-target.test.js
+  // membuktikan view dikenal & elemen tujuan ada di src/*.html.
+  const RELEASE_FEATURE_TARGETS = {
+    'zakat': { view: 'budgeting', anchor: 'zakatSection', label: 'Zakat di Budgeting' },
+    'langganan': { view: 'budgeting', anchor: 'subscriptionPanel', fallbackAnchor: 'recurringSection', label: 'Pelacak langganan di Budgeting' },
+    'jadwal-rutin': { view: 'budgeting', anchor: 'recurringSection', label: 'Tagihan & Transaksi Rutin di Budgeting' },
+    'budgeting': { view: 'budgeting', label: 'Budgeting' },
+    'template': { view: 'dashboard', anchor: 'quickTemplateChips', label: 'Template 1-ketuk di Dashboard' },
+    'dashboard': { view: 'dashboard', label: 'Dashboard' },
+    'catat': { view: 'form-transaction', label: 'Catat transaksi' },
+    'split': { view: 'form-transaction', anchor: 'splitBillBox', openDetails: 'tr_advanced_details', label: 'Split Bill di form Catat' },
+    'histori': { view: 'histori', label: 'Histori' },
+    'aset': { view: 'aset', label: 'Aset & Dompet' },
+    'laporan': { view: 'laporan', label: 'Laporan' },
+    'utang-piutang': { view: 'utang', label: 'Utang & Piutang' },
+    'workspace': { view: 'settings', anchor: 'settingsWorkspaceBtn', label: 'Workspace Bersama di Pengaturan' },
+    'telegram-pengingat': { view: 'settings', anchor: 'reminderSettingsPanel', label: 'Pengingat Telegram di Pengaturan' },
+    // demoAnchor: di Mode Demo Pengaturan terkunci, tapi kontrol
+    // backsound demo hidup di banner demo (#demoPixelBgmMuteBtn,
+    // web/ui-shell.js) — sorot itu, jangan kena gerbang daftar.
+    // fallbackAnchor: tema non-Pixel menyembunyikan kontrolnya
+    // (.mk-pixel-bgm-only), jadi jatuh ke pemilih tema + petunjuk.
+    'pixel-backsound': { view: 'settings', anchor: 'pixelBgmMuteBtn', fallbackAnchor: 'settingsThemeRow', demoAnchor: 'demoPixelBgmMuteBtn', label: 'Backsound Pixel di Pengaturan' },
+    'pengaturan': { view: 'settings', label: 'Pengaturan' }
+  };
+  const DEMO_ALLOWED_RELEASE_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);
+  let releaseHighlightTimer = null;
+  let releaseNoticeTimer = null;
+
+  const releaseAnchorVisible = (el) => Boolean(el) && !el.classList.contains('hide')
+    && typeof el.getClientRects === 'function' && el.getClientRects().length > 0;
+
+  // Petunjuk jujur non-modal (di bawah lapisan dialog/PIN, tidak
+  // menembus prompt apa pun) untuk klik yang tidak bisa langsung
+  // mendarat di fitur: PIN terkunci, backsound di tema non-Pixel.
+  function showReleaseNotice(idText, enText) {
+    if (typeof document === 'undefined' || !document.body) return;
+    let en = false;
+    try { en = localStorage.getItem('lang') === 'en'; } catch (_) { /* abaikan */ }
+    let notice = document.getElementById('mkReleaseNotice');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'mkReleaseNotice';
+      notice.setAttribute('role', 'status');
+      notice.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);'
+        + 'bottom:calc(5.5rem + var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)));'
+        + 'z-index:40;max-width:min(92vw,26rem);background:rgba(15,23,42,0.94);color:#f8fafc;'
+        + 'padding:10px 16px;border-radius:1rem;font-size:12px;font-weight:700;'
+        + 'box-shadow:0 10px 30px rgba(0,0,0,0.3);pointer-events:none;text-align:center;';
+      document.body.appendChild(notice);
+    }
+    notice.textContent = en ? enText : idText;
+    if (releaseNoticeTimer) clearTimeout(releaseNoticeTimer);
+    releaseNoticeTimer = setTimeout(() => notice.remove(), 4200);
+  }
+
+  function highlightReleaseAnchor(anchor, opts) {
+    const reduced = typeof root.matchMedia === 'function'
+      && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Tunggu satu frame: render malas panel tujuan + animasi masuk
+    // view selesai dulu supaya posisi scroll akurat.
+    const reveal = () => {
+      document.querySelectorAll('.mk-release-highlight').forEach((el) => el.classList.remove('mk-release-highlight'));
+      anchor.classList.add('mk-release-highlight');
+      try {
+        // Banner demo sticky: scrollIntoView menganggapnya sudah
+        // terlihat dan tidak menggerakkan halaman, sorotan jadi di
+        // luar frame. Tujuan banner = gulir ke atas halaman.
+        if (opts && opts.toTop && typeof root.scrollTo === 'function') {
+          root.scrollTo({ top: 0, behavior: 'auto' }); // instan: gulir halus dari kartu lama makan masa sorotan
+        } else {
+          anchor.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+        }
+      } catch (_) { /* abaikan */ }
+      if (releaseHighlightTimer) clearTimeout(releaseHighlightTimer);
+      releaseHighlightTimer = setTimeout(() => anchor.classList.remove('mk-release-highlight'), 2600);
+      if (!anchor.hasAttribute('tabindex')) anchor.setAttribute('tabindex', '-1');
+      try { anchor.focus({ preventScroll: true }); } catch (_) { /* abaikan */ }
+    };
+    if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(() => setTimeout(reveal, 60));
+    else setTimeout(reveal, 60);
+  }
+
+  function openReleaseTarget(key) {
+    const target = RELEASE_FEATURE_TARGETS[String(key || '')];
+    if (!target || typeof root.switchView !== 'function') return false;
+    // Terkunci PIN (cek flag sesi mk_pin_unlocked — bukan bukti
+    // prompt sedang tampil, lihat docs/WHATSNEW-KLIK.md): jangan
+    // navigasi di balik layar kunci; beri umpan balik jujur yang
+    // tidak menembus/menutup prompt PIN/biometrik.
+    try {
+      if (localStorage.getItem('mk_app_pin_hash') && sessionStorage.getItem('mk_pin_unlocked') !== '1') {
+        showReleaseNotice('Buka kunci PIN dulu, lalu ketuk lagi tombol Lihat ini.',
+          'Unlock with your PIN first, then tap this See it button again.');
+        return false;
+      }
+    } catch (_) { /* storage tak tersedia: lanjut, switchView tetap pagar */ }
+    // Mode Demo + target ber-demoAnchor (backsound Pixel): kontrol
+    // aslinya ada di banner demo, jadi sorot itu tanpa pindah view
+    // dan tanpa gerbang daftar. Di tema non-Pixel kontrol banner
+    // tersembunyi (.mk-pixel-bgm-only) — beri petunjuk jujur.
+    if (root.__mkDemoMode && target.demoAnchor) {
+      const demoAnchor = document.getElementById(target.demoAnchor);
+      if (releaseAnchorVisible(demoAnchor)) {
+        highlightReleaseAnchor(demoAnchor, { toTop: true });
+        return true;
+      }
+      showReleaseNotice('Backsound hanya ada di tema Pixel — ganti tema ke Pixel dulu, kontrolnya muncul di banner demo.',
+        'Backsound lives in the Pixel theme only — switch to the Pixel theme first and its controls appear in the demo banner.');
+      return false;
+    }
+    // Mode Demo: view terkunci ditangani jujur oleh gerbang demo
+    // switchView (dialog daftar gratis), bukan layar blank/macet.
+    if (root.__mkDemoMode && !DEMO_ALLOWED_RELEASE_VIEWS.has(target.view)) {
+      root.switchView(target.view);
+      return false;
+    }
+    root.switchView(target.view);
+    const viewEl = document.getElementById('view-' + target.view);
+    if (!viewEl || viewEl.classList.contains('hide')) return false;
+    if (target.openDetails) {
+      const det = document.getElementById(target.openDetails);
+      if (det && 'open' in det) det.open = true;
+    }
+    // Panel tujuan bisa tersembunyi saat kosong (mis. langganan
+    // belum ada) atau karena tema (kontrol Pixel di tema lain):
+    // jatuh ke bagian relevan (fallbackAnchor), jangan sorot
+    // elemen hide / judul view yang tak menjelaskan apa-apa.
+    let anchor = target.anchor ? document.getElementById(target.anchor) : null;
+    let usedFallback = false;
+    if (!releaseAnchorVisible(anchor) && target.fallbackAnchor) {
+      anchor = document.getElementById(target.fallbackAnchor);
+      usedFallback = releaseAnchorVisible(anchor);
+    }
+    if (!releaseAnchorVisible(anchor)) anchor = viewEl.querySelector('h2') || viewEl;
+    highlightReleaseAnchor(anchor);
+    if (usedFallback && String(key) === 'pixel-backsound') {
+      showReleaseNotice('Backsound hanya ada di tema Pixel — pilih tema Pixel di sini, kontrolnya muncul di bawah.',
+        'Backsound lives in the Pixel theme only — pick the Pixel theme here and its controls appear below.');
+    }
+    return true;
+  }
+
   Object.assign(root, {
+    openReleaseTarget,
+    __mkReleaseTargets: RELEASE_FEATURE_TARGETS,
     refreshUpdatesBadge,
     ensureUpdatesLoaded,
     markLatestReleaseSeen,

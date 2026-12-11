@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-10-v3.22.2"
-  data-latest-version="v3.22.2">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-11-v3.22.3"
+  data-latest-version="v3.22.3">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.22.2</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.22.3</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 91 rilis</p>
+        aria-live="polite">Menampilkan 92 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,6 +91,46 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
+    <article data-release-card data-release-id="2026-12-11-v3.22.3" data-topics="security ui-ux"
+      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
+      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
+            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.3</span>
+          </div>
+          <time datetime="2026-12-11" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">11</span>
+            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
+          </time>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.22.3: Split &amp; Workspace Bersama Hidup Lagi, Gerbang Anti-Drift &amp; Performa</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">🧾 Split transaksi dan workspace bersama diperbaiki di server <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["split"]' aria-label="Lihat langsung: Split Bill di form Catat"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button> <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["workspace"]' aria-label="Lihat langsung: Workspace Bersama di Pengaturan"><span>Workspace</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Kami menemukan dua pembaruan database tanggal 5 Desember ternyata belum terpasang di server, jadi split transaksi dan sebagian fitur workspace bersama (daftar workspace, halaman buku besar, arsip, serah terima kepemilikan) bisa gagal dari aplikasi. Keduanya kini sudah dipasang dan diuji: split tercatat atomik dan aman diulang tanpa dobel, anggota workspace tidak lagi bisa melihat email anggota lain, dan menghapus akun pemilik tidak lagi ikut menghapus buku besar workspace anggota lain. Saat ditemukan, belum ada workspace bersama yang terdaftar, jadi tidak ada data yang terdampak; antrean split yang tertahan di HP akan terkirim sendiri saat aplikasi dibuka.</dd>
+            <dt class="font-semibold">👆 Catatan pembaruan kini bisa diklik ke fiturnya</dt>
+            <dd>Poin pembaruan yang menyebut fitur yang punya tempat di aplikasi kini punya tombol "Lihat" — ketuk, dan kamu langsung dibawa ke fitur itu (misalnya zakat dan langganan di Budgeting, template di Dashboard) dengan sorotan singkat supaya gampang ketemu. Poin perbaikan di balik layar tetap teks biasa, tidak dikarang tujuannya. Coba tombol "Lihat" pada poin split di atas atau poin zakat/langganan di kartu bawah.</dd>
+            <dt class="font-semibold">🛡️ Gerbang supaya tidak terulang diam-diam</dt>
+            <dd>Buku besar migrasi server kini selaras dengan daftar migrasi di repo. Setiap perubahan berikutnya wajib mencatat migrasi yang sudah dipasang, dan pemeriksaan otomatis di CI gagal bila catatannya tertinggal atau aplikasi memanggil fungsi server yang belum ada. Ada juga probe mingguan yang membandingkan server dengan repo dan hanya melapor bila menemukan selisih.</dd>
+            <dt class="font-semibold">⚡ Gerbang performa pindah tab &amp; scroll</dt>
+            <dd>Pelajaran dari versi yang sempat lemot: kini ada uji otomatis dengan 5.000 transaksi dan CPU diperlambat 4× yang mengukur pindah tab dan kelancaran scroll sebelum rilis. Rilis yang membuat pindah tab kembali lambat akan gagal uji, bukan menunggu keluhan. Angka uji bukan janji untuk semua HP.</dd>
+          </dl>
+          <p class="mt-4 text-sm font-semibold">English summary</p>
+          <dl class="mt-2 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">🧾 Split transactions and shared workspaces fixed on the server <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["split"]' aria-label="See it directly: Split Bill in the Record form"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button> <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["workspace"]' aria-label="See it directly: Shared Workspace in Settings"><span>Workspace</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>We found that two database updates from December 5 had never actually been installed on the server, so split transactions and parts of shared workspaces (workspace list, ledger page, archiving, ownership transfer) could fail from the app. Both are now installed and tested: splits record atomically and are safe to retry without duplicates, workspace members can no longer see each other's email addresses, and deleting an owner's account no longer deletes other members' workspace ledger. No shared workspaces existed when this was found, so no data was affected; any split queued on your phone will send itself when you open the app.</dd>
+            <dt class="font-semibold">👆 Release notes now tap through to the feature</dt>
+            <dd>Release points that mention a feature with a real place in the app now carry a "See it" button — tap it and you land right on that feature (for example zakat and subscriptions in Budgeting, templates on the Dashboard) with a brief highlight so it is easy to spot. Behind-the-scenes fixes stay plain text; no destination is invented for them.</dd>
+            <dt class="font-semibold">🛡️ Gates so this cannot recur silently</dt>
+            <dd>The server's migration ledger now matches the migration list in the repo. Every future change must record the migrations it installed, and an automated CI check fails if that record lags behind or the app calls a server function that does not exist yet. A weekly probe also compares the server against the repo and only reports when it finds a difference.</dd>
+            <dt class="font-semibold">⚡ Tab-switch and scroll performance gate</dt>
+            <dd>Lesson from the version that briefly felt sluggish: an automated test with 5,000 transactions and a 4×-slowed CPU now measures tab switching and scroll smoothness before release. A release that makes tab switching slow again will fail the test instead of waiting for complaints. Test numbers are not a promise for every phone.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
     <article data-release-card data-release-id="2026-12-10-v3.22.2" data-topics="ui-ux reports assets"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
@@ -109,7 +149,7 @@
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">📱 Lag di aplikasi Android ditambal lagi</dt>
             <dd>Versi web sudah ringan, jadi putaran ini menyasar beban khas APK: efek blur header dan navigasi bawah dimatikan di aplikasi Android (warnanya tetap sama, web tidak berubah), animasi yang berputar terus dijeda saat kamu scroll, panel di luar layar tidak digambar sebelum dibutuhkan, dan layar pembuka tidak lagi menunggu. Pustaka dialog dan kamus bahasa Inggris juga baru dimuat saat benar-benar dipakai. Hasil ukur di browser uji: scroll sekitar 57–60 FPS dan pindah tab sekitar 51–124 milidetik. Itu angka uji, bukan janji untuk semua HP — rasa di HP fisik tetap perlu dibuktikan sesudah APK versi ini terpasang.</dd>
-            <dt class="font-semibold">🥇 Harga emas untuk zakat terisi sendiri</dt>
+            <dt class="font-semibold">🥇 Harga emas untuk zakat terisi sendiri <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["zakat"]' aria-label="Lihat langsung: Zakat di Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Harga emas per gram kini diambil otomatis dari CoinGecko (harga PAX Gold dibagi 31,1034768 gram per troy ounce), disimpan sebagai cache harian, dan tetap bisa kamu timpa manual — angka manualmu yang menang. Kalau sumber harga sedang tidak bisa dijangkau, aplikasi memakai cache terakhir atau angka manual, bukan mengarang harga.</dd>
             <dt class="font-semibold">🚀 Muat awal satu perjalanan</dt>
             <dd>Data awal yang tadinya diminta berkali-kali ke server kini bisa diambil dalam satu panggilan (RPC get_initial_data), lengkap dengan indeks database baru. Jalur lama tetap disiapkan sebagai cadangan bila panggilan baru belum tersedia, jadi aplikasi tidak berhenti hanya karena server belum diperbarui.</dd>
@@ -118,7 +158,7 @@
           <dl class="mt-2 space-y-2 text-sm" lang="en">
             <dt class="font-semibold">📱 Android app lag patched again</dt>
             <dd>The web version was already light, so this round targets APK-specific costs: header and bottom-nav blur is off in the Android app (same colors, web unchanged), always-running animations pause while you scroll, off-screen panels are not drawn until needed, and the splash screen no longer waits. The dialog library and English dictionary now load only when actually used. Measured in the test browser: scrolling at about 57–60 FPS and tab switches around 51–124 milliseconds. Those are test numbers, not a promise for every phone — the feel on a physical phone still needs proving once this APK is installed.</dd>
-            <dt class="font-semibold">🥇 Zakat gold price fills itself in</dt>
+            <dt class="font-semibold">🥇 Zakat gold price fills itself in <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["zakat"]' aria-label="See it directly: Zakat in Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>The gold price per gram is now fetched automatically from CoinGecko (the PAX Gold price divided by 31.1034768 grams per troy ounce), cached daily, and still overridable by hand — your manual figure wins. If the price source is unreachable, the app uses the last cache or your manual figure instead of inventing a price.</dd>
             <dt class="font-semibold">🚀 Initial load in one trip</dt>
             <dd>Startup data that used to take several server requests can now arrive in a single call (the get_initial_data RPC), with new database indexes alongside. The old path stays ready as a fallback if the new call is not available yet, so the app does not stall just because the server has not been updated.</dd>
@@ -179,17 +219,17 @@
         <div class="min-w-0">
           <h3 class="text-base font-bold">Update v3.22.0: Catat Cepat + Dipercaya — Template 1-Ketuk, Langganan, Zakat Terbuka, Pengingat Opt-In</h3>
           <dl class="mt-3 space-y-2 text-sm">
-            <dt class="font-semibold">⚡ Layar catat lebih ringkas</dt>
+            <dt class="font-semibold">⚡ Layar catat lebih ringkas <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["catat"]' aria-label="Lihat langsung: Catat transaksi"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Nominal di form catat naik ke atas, layar pertama di HP lebih ringkas, dan hero dashboard lebih rapi. Musik latar hanya di tema Pixel, seperti sebelumnya.</dd>
-            <dt class="font-semibold">📌 Template 1-ketuk + Urungkan</dt>
+            <dt class="font-semibold">📌 Template 1-ketuk + Urungkan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["template"]' aria-label="Lihat langsung: Template 1-ketuk di Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Simpan transaksi yang sering berulang sebagai template per akun, lalu catat dengan satu ketuk dari dashboard. Toast &quot;Urungkan&quot; muncul sesudah tercatat bila ketuknya tidak sengaja. Template tanpa nominal membuka form yang sudah terisi sebagian.</dd>
             <dt class="font-semibold">🏷️ Aturan auto-kategori berpenanda</dt>
             <dd>Buat aturan kata kunci → kategori sendiri. Transaksi yang kategorinya diubah aturan diberi penanda, termasuk dari impor, foto struk (OCR), Catat Kilat, dan bot Telegram, jadi kamu bisa memeriksa mana yang diubah otomatis.</dd>
-            <dt class="font-semibold">🔁 Pelacak langganan + bukti naik harga</dt>
+            <dt class="font-semibold">🔁 Pelacak langganan + bukti naik harga <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["langganan"]' aria-label="Lihat langsung: Pelacak langganan di Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Panel langganan mengumpulkan layanan berulangmu, mengusulkan pola yang terdeteksi dari transaksimu sendiri (usulan baru jadi langganan sesudah kamu konfirmasi), dan menunjukkan bukti bila nominalnya naik dari catatan sebelumnya.</dd>
-            <dt class="font-semibold">🌙 Zakat dengan rumus terbuka</dt>
+            <dt class="font-semibold">🌙 Zakat dengan rumus terbuka <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["zakat"]' aria-label="Lihat langsung: Zakat di Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Kalkulator zakat penghasilan dan maal menampilkan rumus, nisab, dan angka yang dipakai, dengan harga emas yang kamu isi sendiri. Ini alat hitung bantu, bukan fatwa — keputusan akhir tetap di kamu. Mencatat zakatnya hanya atas klikmu.</dd>
-            <dt class="font-semibold">🔔 Pengingat Telegram kini opt-in (perubahan perilaku)</dt>
+            <dt class="font-semibold">🔔 Pengingat Telegram kini opt-in (perubahan perilaku) <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="Lihat langsung: Pengingat Telegram di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Pengingat streak harian dan laporan mingguan lama yang dulu terkirim tanpa pilihan kini TIDAK terkirim lagi kecuali kamu menyalakannya sendiri di Pengaturan. Pilihan barunya: ringkasan Senin, pengingat tagihan H-3/H-1, nudge lembut maksimal 1× seminggu, dan pengingat haul zakat. Semua bawaan mati.</dd>
             <dt class="font-semibold">🌐 Landing + privasi lengkap</dt>
             <dd>Halaman penjelasan publik dan halaman privasi kini memuat keterangan yang bisa diperiksa: foto struk, pihak pemroses data (subprosesor), dan kontak. Alamat utama tetap membuka aplikasi.</dd>
@@ -200,17 +240,17 @@
           </dl>
           <p class="mt-4 text-sm font-semibold">English summary</p>
           <dl class="mt-2 space-y-2 text-sm" lang="en">
-            <dt class="font-semibold">⚡ Faster recording</dt>
+            <dt class="font-semibold">⚡ Faster recording <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["catat"]' aria-label="See it directly: Record a transaction"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>The amount field moved up in the record form, the first phone screen is more compact, and the dashboard hero is tidier. Background music stays Pixel-theme only.</dd>
-            <dt class="font-semibold">📌 One-tap templates + Undo</dt>
+            <dt class="font-semibold">📌 One-tap templates + Undo <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["template"]' aria-label="See it directly: One-tap templates on the Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Save recurring entries as per-account templates and record them with one tap from the dashboard, with an Undo toast right after. Templates without an amount open a pre-filled form.</dd>
             <dt class="font-semibold">🏷️ Marked auto-category rules</dt>
             <dd>Your keyword → category rules now mark every transaction they change, including imports, receipt photos (OCR), quick-add, and the Telegram bot.</dd>
-            <dt class="font-semibold">🔁 Subscription tracker + price-rise evidence</dt>
+            <dt class="font-semibold">🔁 Subscription tracker + price-rise evidence <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["langganan"]' aria-label="See it directly: Subscription tracker in Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Detected patterns are only suggestions until you confirm them, and price rises are shown with the previous recorded amount as evidence.</dd>
-            <dt class="font-semibold">🌙 Zakat with an open formula</dt>
+            <dt class="font-semibold">🌙 Zakat with an open formula <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["zakat"]' aria-label="See it directly: Zakat in Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Income and maal zakat calculators show the formula, nisab, and inputs, using a gold price you enter yourself. It is a calculation aid, not a fatwa, and recording stays a manual click.</dd>
-            <dt class="font-semibold">🔔 Telegram reminders are now opt-in (behavior change)</dt>
+            <dt class="font-semibold">🔔 Telegram reminders are now opt-in (behavior change) <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="See it directly: Telegram reminders in Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>The old daily streak and weekly report messages no longer send unless you turn reminders on in Settings: Monday summary, bill reminders at H-3/H-1, a gentle nudge at most once a week, and a zakat haul reminder. All default to off.</dd>
             <dt class="font-semibold">🌐 Landing page + complete privacy page</dt>
             <dd>Public explanation and privacy pages now state checkable facts: receipt photos, data subprocessors, and contact. The main address still opens the app.</dd>
@@ -268,7 +308,7 @@
         <div class="min-w-0">
           <h3 class="text-base font-bold">Update v3.21.3: Bunyi Pencet Pixel Ikut Volume HP</h3>
           <dl class="mt-3 space-y-2 text-sm">
-            <dt class="font-semibold">🔊 Slider hanya volume musik</dt>
+            <dt class="font-semibold">🔊 Slider hanya volume musik <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Bunyi klik dan koin tema Pixel kini mengikuti volume HP saja: slider musik dikecilkan sampai habis atau musik dibisukan, bunyi pencet-pencetnya tetap terdengar. Yang mematikannya hanya sakelar Efek Suara &amp; Getar Pixel di Pengaturan.</dd>
           </dl>
         </div>
@@ -318,9 +358,9 @@
         <div class="min-w-0">
           <h3 class="text-base font-bold">Update v3.21.1: Backsound Pixel Kini Tiga Lagu Bergantian</h3>
           <dl class="mt-3 space-y-2 text-sm">
-            <dt class="font-semibold">🎵 Musik Pixel tidak lagi menumpuk</dt>
+            <dt class="font-semibold">🎵 Musik Pixel tidak lagi menumpuk <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Backsound tema Pixel diganti: tiga lagu aslinya kini diputar bergantian satu per satu utuh — Kota Kecil Ceria, lalu Warung Santai, lalu Arcade Nabung — dengan jeda sebentar di antaranya, lalu mengulang dari awal. Versi sebelumnya mengaransemen tiga melodi jadi satu lagu sehingga terasa menumpuk dan temponya tidak enak; itu sudah dibuang.</dd>
-            <dt class="font-semibold">🔊 Pengaturan backsound bisa dicoba di mode demo</dt>
+            <dt class="font-semibold">🔊 Pengaturan backsound bisa dicoba di mode demo <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Tombol Bunyi/Bisu dan pengatur volume backsound Pixel kini tampil di banner mode demo, jadi bisa diatur tanpa harus mendaftar dulu. Fitur akun lain tetap terkunci di demo seperti sebelumnya.</dd>
           </dl>
         </div>
@@ -344,19 +384,19 @@
         <div class="min-w-0">
           <h3 class="text-base font-bold">Update v3.21.0: Update Besar — Foto Struk, Duplikat, Jadwal Fleksibel, Valas, Kunci Sidik Jari &amp; Widget Baru</h3>
           <dl class="mt-3 space-y-2 text-sm">
-            <dt class="font-semibold">📸 Foto struk nempel di transaksi</dt>
+            <dt class="font-semibold">📸 Foto struk nempel di transaksi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="Lihat langsung: Histori"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Foto struk kini bisa dilampirkan permanen ke transaksi (maksimal 3 foto per transaksi) dan dibuka lagi kapan pun dari histori atau dashboard. Foto diperkecil dan dibersihkan dari data lokasi sebelum diunggah, disimpan privat hanya untuk akunmu, dan ikut terhapus bila transaksinya atau akunmu dihapus. Saat offline, foto mengantre dan terkirim sendiri saat sinyal kembali.</dd>
-            <dt class="font-semibold">📋 Duplikat transaksi satu ketuk</dt>
+            <dt class="font-semibold">📋 Duplikat transaksi satu ketuk <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="Lihat langsung: Histori"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Transaksi yang sering berulang (kopi, bensin, ongkos) kini bisa disalin satu ketuk dari histori: form catat terbuka sudah terisi salinannya dengan tanggal hari ini, tinggal periksa lalu Simpan. Pecah kategori, split bill, reimburse, dan transfer ikut tersalin dengan benar; foto struk sengaja tidak ikut tersalin dan kamu diberi tahu.</dd>
-            <dt class="font-semibold">🔁 Jadwal rutin jauh lebih fleksibel + saran pintar</dt>
+            <dt class="font-semibold">🔁 Jadwal rutin jauh lebih fleksibel + saran pintar <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["jadwal-rutin"]' aria-label="Lihat langsung: Tagihan & Transaksi Rutin di Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Jadwal rutin kini bisa tiap 2 minggu, 2 bulan sekali (mis. ganti oli), 3/6/12 bulan sekali, punya tanggal berakhir, dan satu kemunculan bisa dilewati tanpa menghapus jadwalnya. Aplikasi juga menganalisis pola pengeluaranmu sendiri — hanya dari datamu, tidak dikirim ke mana pun — dan menyarankan kandidat jadwal rutin; kamu yang memutuskan dengan satu ketuk, tidak ada jadwal yang dibuat diam-diam.</dd>
-            <dt class="font-semibold">💱 Dompet multi-mata-uang</dt>
+            <dt class="font-semibold">💱 Dompet multi-mata-uang <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["aset"]' aria-label="Lihat langsung: Aset & Dompet"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Dompet bisa dibuat dalam USD, SGD, EUR, dan mata uang lain; saldo valas ditampilkan terpisah dan tidak tercampur ke total Rupiah, jadi kekayaan bersih, budget, dan target tetap murni Rupiah. Transfer antar mata uang mencatat nominal keluar, nominal masuk, dan kursnya apa adanya. Konversi ke Rupiah hanya memakai kurs manual yang kamu isi sendiri, berlabel sumber dan tanggalnya.</dd>
             <dt class="font-semibold">🔐 Keamanan admin diperketat</dt>
             <dd>Operasi admin berbahaya (hapus pengguna, ubah peran, reset password orang lain) kini wajib bukti segar — password admin sendiri atau passkey — yang hanya berlaku 5 menit dan hanya untuk satu aksi pada satu target. Sesi login lama saja tidak lagi cukup.</dd>
             <dt class="font-semibold">👆 Kunci aplikasi tanpa PIN: sidik jari / wajah</dt>
             <dd>Kunci aplikasi kini memakai sidik jari, atau verifikasi wajah bila HP tidak mendukung sidik jari — tanpa menghafal PIN. Di balik layar, data lokal tetap terenkripsi sekuat sebelumnya: kuncinya terikat biometrik perangkat, dengan password akun sebagai jalan pemulihan. Bila perangkat tidak mendukung, PIN lama tetap dipertahankan, tidak ada penurunan keamanan diam-diam.</dd>
-            <dt class="font-semibold">🕹️ Efek suara pixel + getar halus</dt>
+            <dt class="font-semibold">🕹️ Efek suara pixel + getar halus <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Tema Pixel kini punya bunyi koin saat transaksi tersimpan, klik 8-bit, dan getar halus untuk konfirmasi penting — pasangan backsound Pixel. Ada sakelarnya di Pengaturan, hanya bunyi di tema Pixel, dan diam saat aplikasi terkunci.</dd>
             <dt class="font-semibold">🧩 Widget Android dirombak + pilihan tema</dt>
             <dd>Widget layar utama Android didesain ulang dan kini bisa dipilih temanya mengikuti 5 tema resmi (Forest, Pink, Blue, Pixel, Ramp). Saldo tetap tersamar selama aplikasi terkunci, termasuk kunci biometrik baru.</dd>

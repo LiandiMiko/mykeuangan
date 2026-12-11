@@ -1,0 +1,49 @@
+name: Probe drift migrasi (mingguan)
+
+# Tambal drift 11 Des 2026: dua migrasi pernah belum terpasang
+# produksi 6 hari tanpa ketahuan. Probe ini read-only, jalan
+# mingguan, dan HANYA melapor bila drift (satu issue terbuka
+# berjudul tetap; run berikutnya tidak membuat issue baru selama
+# yang lama belum ditutup — anti-spam).
+#
+# Butuh secret SUPABASE_SERVICE_ROLE_KEY (belum ada per 11 Des
+# 2026; ditambah pemilik repo dari dashboard Supabase). Selama
+# secret belum ada, run menyatakan TERBLOKIR di ringkasan dan
+# hijau — bukan bukti produksi bersih.
+on:
+  schedule:
+    # Senin 02:17 UTC = 09:17 WIB.
+    - cron: '17 2 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  probe:
+    name: Probe drift migrasi produksi
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bandingkan buku besar produksi vs manifest repo
+        id: probe
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: node scripts/probe-migration-drift.mjs
+      - name: Buat issue bila drift dan belum ada issue terbuka
+        if: failure() && steps.probe.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          title="Drift migrasi terdeteksi probe berkala"
+          existing=$(gh issue list --state open --search "in:title \"$title\"" --json number --jq 'length')
+          if [ "$existing" = "0" ] && [ -f migration-drift-report.md ]; then
+            gh issue create --title "$title" --body-file migration-drift-report.md
+          else
+            echo "Issue drift sudah terbuka atau tidak ada laporan; tidak membuat issue baru (anti-spam)."
+          fi

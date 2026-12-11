@@ -6021,6 +6021,43 @@
     }
   }
 
+  /* What's New bisa diklik (11 Des 2026): tombol "Lihat" pada poin
+     rilis ber-lokasi fitur + sorotan singkat di tujuan. Warna ikut
+     token brand tiap tema (5 tema resmi), target sentuh >=44px,
+     fokus keyboard terlihat, sorotan hilang sendiri (JS 2,6 dtk). */
+  .mk-release-go {
+    display: inline-flex; align-items: center; gap: 0.15rem;
+    min-height: 44px; margin-left: 0.5rem; padding: 0.35rem 0.8rem;
+    border-radius: 999px; border: 1px solid rgb(var(--color-brand-rgb) / 0.45);
+    background: rgb(var(--color-brand-rgb) / 0.10);
+    color: inherit; font-size: 0.75rem; font-weight: 800;
+    vertical-align: middle; cursor: pointer; white-space: nowrap;
+  }
+  .mk-release-go:hover { background: rgb(var(--color-brand-rgb) / 0.20); }
+  /* Ramp: brand lime di kartu putih nyaris tak terlihat sebagai
+     border/background tipis — tombol jadi pil lime penuh berbingkai
+     charcoal (token accent Ramp; gelap: bingkai terang), sorotan
+     tujuan ikut accent. Hanya Ramp, tema lain tak berubah. */
+  .theme-ramp .mk-release-go {
+    border: 2px solid var(--color-brand-accent);
+    background: rgb(var(--color-brand-rgb) / 0.9);
+    color: #0c0a08;
+  }
+  .theme-ramp .mk-release-go:hover { background: var(--color-brand-hover); }
+  .theme-ramp .mk-release-go:focus-visible { outline-color: var(--color-brand-accent); }
+  .theme-ramp .mk-release-highlight { outline-color: var(--color-brand-accent) !important; }
+  .mk-release-go:focus-visible {
+    outline: 3px solid rgb(var(--color-brand-rgb) / 0.85);
+    outline-offset: 2px;
+  }
+  .mk-release-highlight {
+    outline: 3px solid rgb(var(--color-brand-rgb) / 0.9) !important;
+    outline-offset: 4px; border-radius: 1rem; scroll-margin-top: 150px;
+    transition: outline-color 0.4s ease;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mk-release-highlight { transition: none; }
+  }
   /* ===== Tambal lag putaran 2 langkah 1 (v3.22.2): paint/scroll
      native. Diagnosis 10 Des 2026: web ringan, lag hanya APK WebView
      Capacitor; scroll 11–21 FPS di Pixel/Ramp/Forest. =====
@@ -6093,4 +6130,5 @@
   html.mk-page-hidden .mk-cycle-fill::after {
     animation-play-state: paused !important;
   }
+
 </style>
