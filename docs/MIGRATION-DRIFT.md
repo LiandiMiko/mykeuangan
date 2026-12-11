@@ -50,9 +50,10 @@ chat/repo; masukkan langsung ke Settings → Secrets → Actions.
 
 `e2e/perf-gate.spec.js` (suite E2E required): Mode Demo, seed
 5.000 transaksi, CPU diperlambat 4×, median pindah tab bersih
-Histori/Budgeting/Dashboard < 1.000 ms dan render pertama panel
-kotor < 6.000 ms (acuan v3.22.2 bersih 51–124 ms di mesin ukur
-rilis itu; regresi v3.22.0 Histori 2.069 ms; margin besar karena
-variansi runner/VM bersama — angka tiap run dicetak ke log CI
-untuk pengetatan berbasis data), scroll Histori median ≥ 20 FPS tanpa throttle CPU
-(acuan >50 FPS di browser nyata; raster headless lebih lambat).
+Histori/Budgeting/Dashboard < 300 ms dan render pertama panel
+kotor < 2.000 ms (acuan v3.22.2 bersih 51–124 ms; regresi
+v3.22.0 Histori 2.069 ms; run CI pertama PR #86 mengukur median
+tab 26–35 ms + render pertama 67–319 ms, jadi ambang = margin
+~6–10× angka runner), scroll Histori median ≥ 40 FPS tanpa
+throttle CPU (CI terukur 60,5 FPS; acuan >50 FPS browser nyata).
+Di VM lokal lambat gerbang bisa merah tanpa regresi.

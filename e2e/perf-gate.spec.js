@@ -18,11 +18,11 @@
 // transaksi demo yang sudah ada, tanggal relatif hari ini).
 const { test, expect } = require('@playwright/test');
 
-const TAB_BUDGET_MS = 1000;
+const TAB_BUDGET_MS = 300;
 // Render pertama sesudah data berubah (panel kotor, seed 5.000):
 // acuan regresi v3.22.0 Histori 2.069 ms; ambang longgar anti-flaky.
-const FIRST_RENDER_BUDGET_MS = 6000;
-const SCROLL_MIN_FPS = 20;
+const FIRST_RENDER_BUDGET_MS = 2000;
+const SCROLL_MIN_FPS = 40;
 const TABS = ['histori', 'budgeting', 'dashboard'];
 
 test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ page }) => {
