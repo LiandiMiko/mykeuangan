@@ -12,6 +12,7 @@ const updatesHtml = fs.readFileSync('src/updates.html', 'utf8');
 const updatesJs = fs.readFileSync('web/ui-feat-updates.js', 'utf8');
 const stylesHtml = fs.readFileSync('src/styles.html', 'utf8');
 const i18nHtml = fs.readFileSync('src/i18n.html', 'utf8');
+const shellJs = fs.readFileSync('web/ui-shell.js', 'utf8');
 const allSrcHtml = fs.readdirSync('src')
   .filter((f) => f.endsWith('.html'))
   .map((f) => fs.readFileSync(path.join('src', f), 'utf8'))
@@ -22,10 +23,10 @@ function parseRegistry() {
   const block = updatesJs.match(/const RELEASE_FEATURE_TARGETS = \{([\s\S]*?)\n  \};/);
   assert.ok(block, 'registry RELEASE_FEATURE_TARGETS ada');
   const targets = {};
-  const re = /'([\w-]+)': \{ view: '([\w-]+)'(?:, anchor: '([\w-]+)')?(?:, fallbackAnchor: '([\w-]+)')?(?:, openDetails: '([\w-]+)')?/g;
+  const re = /'([\w-]+)': \{ view: '([\w-]+)'(?:, anchor: '([\w-]+)')?(?:, fallbackAnchor: '([\w-]+)')?(?:, demoAnchor: '([\w-]+)')?(?:, openDetails: '([\w-]+)')?/g;
   let m;
   while ((m = re.exec(block[1]))) {
-    targets[m[1]] = { view: m[2], anchor: m[3], fallbackAnchor: m[4], openDetails: m[5] };
+    targets[m[1]] = { view: m[2], anchor: m[3], fallbackAnchor: m[4], demoAnchor: m[5], openDetails: m[6] };
   }
   return targets;
 }
@@ -42,6 +43,8 @@ test('semua target registry: view dikenal + elemen tujuan ada', () => {
     for (const id of [t.anchor, t.fallbackAnchor, t.openDetails]) {
       if (id) assert.ok(allSrcHtml.includes(`id="${id}"`), `${key}: #${id} ada di src/*.html`);
     }
+    // demoAnchor hidup di banner demo (web/ui-shell.js), bukan src.
+    if (t.demoAnchor) assert.ok(shellJs.includes(`id="${t.demoAnchor}"`), `${key}: #${t.demoAnchor} ada di banner demo`);
   }
 });
 
@@ -86,4 +89,37 @@ test('klik: pagar PIN, gerbang demo, sorotan hilang sendiri, reduced-motion', ()
 test('i18n tombol Lihat ID + EN', () => {
   assert.match(i18nHtml, /'updates\.see_feature': 'Lihat'/);
   assert.match(i18nHtml, /'updates\.see_feature': 'See it'/);
+});
+
+test('S1: demo + pixel-backsound menyorot banner demo, bukan gerbang daftar', () => {
+  const targets = parseRegistry();
+  assert.equal(targets['pixel-backsound'].demoAnchor, 'demoPixelBgmMuteBtn');
+  assert.equal(targets['pixel-backsound'].fallbackAnchor, 'settingsThemeRow');
+  // Jalur demoAnchor dicek SEBELUM gerbang demo view terkunci.
+  const demoAnchorAt = updatesJs.indexOf('root.__mkDemoMode && target.demoAnchor');
+  const demoGateAt = updatesJs.indexOf('root.__mkDemoMode && !DEMO_ALLOWED_RELEASE_VIEWS.has');
+  assert.ok(demoAnchorAt > -1 && demoGateAt > demoAnchorAt, 'demoAnchor mendahului gerbang demo');
+  assert.match(updatesJs, /highlightReleaseAnchor\(demoAnchor, { toTop: true }\)/);
+  // Tema non-Pixel: petunjuk jujur, bukan sorot judul view.
+  assert.match(updatesJs, /Backsound hanya ada di tema Pixel/);
+  assert.match(updatesJs, /usedFallback && String\(key\) === 'pixel-backsound'/);
+});
+
+test('R2: aria-label kartu English berbahasa Inggris, kartu ID tetap Indonesia', () => {
+  let inEn = false; let enCount = 0; let idCount = 0;
+  for (const line of updatesHtml.split('\n')) {
+    if (line.includes('<dl')) inEn = line.includes('lang="en"');
+    for (const m of line.matchAll(/class="mk-release-go"[^>]*aria-label="([^"]+)"/g)) {
+      if (inEn) { enCount++; assert.match(m[1], /^See it directly: /, `EN: ${m[1]}`); }
+      else { idCount++; assert.match(m[1], /^Lihat langsung: /, `ID: ${m[1]}`); }
+    }
+    if (line.includes('</dl>')) inEn = false;
+  }
+  assert.ok(enCount >= 8 && idCount >= 10, `EN ${enCount} / ID ${idCount} tombol`);
+});
+
+test('R1+R3: umpan balik PIN jujur + affordance Ramp khusus', () => {
+  assert.match(updatesJs, /Buka kunci PIN dulu, lalu ketuk lagi tombol Lihat ini/);
+  assert.match(stylesHtml, /\.theme-ramp \.mk-release-go \{[\s\S]*?border: 2px solid var\(--color-brand-accent\)/);
+  assert.match(stylesHtml, /\.theme-ramp \.mk-release-highlight/);
 });

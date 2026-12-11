@@ -6034,6 +6034,18 @@
     vertical-align: middle; cursor: pointer; white-space: nowrap;
   }
   .mk-release-go:hover { background: rgb(var(--color-brand-rgb) / 0.20); }
+  /* Ramp: brand lime di kartu putih nyaris tak terlihat sebagai
+     border/background tipis — tombol jadi pil lime penuh berbingkai
+     charcoal (token accent Ramp; gelap: bingkai terang), sorotan
+     tujuan ikut accent. Hanya Ramp, tema lain tak berubah. */
+  .theme-ramp .mk-release-go {
+    border: 2px solid var(--color-brand-accent);
+    background: rgb(var(--color-brand-rgb) / 0.9);
+    color: #0c0a08;
+  }
+  .theme-ramp .mk-release-go:hover { background: var(--color-brand-hover); }
+  .theme-ramp .mk-release-go:focus-visible { outline-color: var(--color-brand-accent); }
+  .theme-ramp .mk-release-highlight { outline-color: var(--color-brand-accent) !important; }
   .mk-release-go:focus-visible {
     outline: 3px solid rgb(var(--color-brand-rgb) / 0.85);
     outline-offset: 2px;

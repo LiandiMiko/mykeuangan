@@ -41,3 +41,34 @@ test('What\'s New: workspace terkunci demo → gerbang jujur, tidak blank', asyn
   await expect(page.locator('.swal2-popup')).toBeVisible();
   await expect(page.locator('#view-updates')).toBeVisible();
 });
+
+async function clickDemoBacksoundPoint(page) {
+  // Kartu v3.21.1 ada di details tertutup: buka semua dulu.
+  await page.evaluate(() => {
+    document.querySelectorAll('#updatesList details').forEach((d) => { d.open = true; });
+  });
+  await page.locator('dt', { hasText: 'Pengaturan backsound bisa dicoba di mode demo' })
+    .locator('.mk-release-go').click();
+}
+
+test('S1: demo tema Pixel, Lihat backsound → sorot banner demo, tanpa gerbang daftar', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (e) => pageErrors.push(String(e)));
+  await page.addInitScript(() => localStorage.setItem('theme', 'theme-pixel'));
+  await enterDemoUpdates(page);
+  await expect(page.locator('#demoPixelBgmMuteBtn')).toBeVisible();
+  await clickDemoBacksoundPoint(page);
+  await expect(page.locator('#demoPixelBgmMuteBtn.mk-release-highlight')).toBeVisible();
+  await expect(page.locator('#view-updates')).toBeVisible();
+  await expect(page.locator('.swal2-popup')).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('R4: demo tema non-Pixel, Lihat backsound → petunjuk jujur, tetap di Pembaruan', async ({ page }) => {
+  await enterDemoUpdates(page);
+  await clickDemoBacksoundPoint(page);
+  await expect(page.locator('#mkReleaseNotice')).toBeVisible();
+  await expect(page.locator('#mkReleaseNotice')).toContainText('tema Pixel');
+  await expect(page.locator('#view-updates')).toBeVisible();
+  await expect(page.locator('.swal2-popup')).toHaveCount(0);
+});
