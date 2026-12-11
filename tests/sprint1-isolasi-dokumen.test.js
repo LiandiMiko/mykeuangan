@@ -98,6 +98,8 @@ const EXPECTED_MIGRATIONS = [
     // Tambal lag putaran 2 langkah 4: RPC muat awal satu round-trip
     // + indeks recurring/assets + bungkus (select auth.uid()) policy.
     '20261210040000_initial_data_rpc.sql',
+    // Tambal drift 11 Des: RPC snapshot probe drift (service_role saja).
+    '20261211120000_migration_drift_probe.sql',
 ];
 
 const TABLES_26 = [

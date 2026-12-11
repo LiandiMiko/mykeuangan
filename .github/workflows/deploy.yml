@@ -21,6 +21,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Tambal drift 11 Des 2026: gerbang drift migrasi di job
+      # verify yang sudah required — PR merah bila file migrasi
+      # belum tercatat applied di manifest atau RPC klien tidak
+      # didefinisikan migrasi mana pun. Tanpa dependensi, jalan
+      # sebelum npm ci supaya gagalnya cepat dan jelas.
+      - name: Gerbang drift migrasi (manifest vs file vs RPC klien)
+        run: node scripts/check-migration-drift.mjs
       - name: Install dependencies (npm ci)
         # Gelombang 5.2: package-lock.json kini ada + build.mjs memakai
         # esbuild (devDependency) untuk minifikasi. Tanpa install,

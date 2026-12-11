@@ -1,0 +1,137 @@
+// Gerbang performa pindah tab + scroll (tambal drift 11 Des 2026,
+// pelajaran v3.22.0: audit fungsi hijau tapi pindah tab lemot
+// 915->2.069 ms di Histori dan baru ketahuan dari keluhan).
+//
+// Acuan v3.22.2 bersih: pindah tab 51-124 ms, scroll >50 FPS
+// (CPU diperlambat 4x, seed berat, mesin ukur rilis itu). Di VM
+// bersama 1,5 CPU angka yang sama terukur 0,2-1,5 detik dengan
+// variansi besar, jadi ambang CI diberi margin runner bersama
+// supaya tidak flaky: median pindah tab bersih < 1.000 ms
+// (regresi v3.22.0: Histori 2.069 ms), render pertama panel
+// kotor < 6.000 ms, scroll median >= 20 FPS tanpa throttle (raster headless). Median 5 putaran; retry CI
+// Playwright (2x) menelan flake sesaat, regresi nyata tetap
+// merah. Angka tiap run dicetak ke log CI untuk pengetatan
+// ambang berikutnya berbasis data runner sungguhan.
+//
+// Mode Demo lokal, tanpa akun produksi/secret. Seed 5.000
+// transaksi disuntikkan ke DB sesi demo (bentuk baris meniru
+// transaksi demo yang sudah ada, tanggal relatif hari ini).
+const { test, expect } = require('@playwright/test');
+
+const TAB_BUDGET_MS = 1000;
+// Render pertama sesudah data berubah (panel kotor, seed 5.000):
+// acuan regresi v3.22.0 Histori 2.069 ms; ambang longgar anti-flaky.
+const FIRST_RENDER_BUDGET_MS = 6000;
+const SCROLL_MIN_FPS = 20;
+const TABS = ['histori', 'budgeting', 'dashboard'];
+
+test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.locator('#mkDemoBtn').click();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+  await expect(page.locator('#appLoader')).toBeHidden();
+
+  // Seed berat: 5.000 transaksi relatif 12 bulan terakhir.
+  const seeded = await page.evaluate(() => {
+    const base = (window.DB.transactions || [])[0] || {};
+    const wallets = (window.DB.wallets || []).map((w) => w.id).filter(Boolean);
+    const cats = ['Makanan', 'Transport', 'Belanja', 'Tagihan', 'Hiburan', 'Kesehatan'];
+    const now = new Date();
+    const rows = [];
+    for (let i = 0; i < 5000; i += 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - (i % 12), (i % 28) + 1);
+      const iso = d.toISOString().slice(0, 10);
+      rows.push({
+        ...base,
+        id: 'perf-tx-' + i,
+        tanggal: iso,
+        tipe: i % 7 === 0 ? 'Pemasukan' : 'Pengeluaran',
+        kategori: cats[i % cats.length],
+        nominal: 10000 + (i % 500) * 1000,
+        keterangan: 'Seed performa ' + i,
+        walletId: wallets.length ? wallets[i % wallets.length] : base.walletId,
+        version: 1
+      });
+    }
+    window.DB.transactions = rows;
+    if (window.mkLazyRender) window.mkLazyRender.markAllDirty();
+    return window.DB.transactions.length;
+  });
+  expect(seeded).toBe(5000);
+
+  // CPU diperlambat 4x menyerupai HP menengah (pola ukur v3.22.x).
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  async function switchAndMeasure(tab) {
+    // Waktu sinkron switchView (render panel + motion arm):
+    // kelas regresi v3.22.0 (animasi sinkron 511 ms) tertangkap
+    // di sini; menunggu paint/rAF di headless menambah derau
+    // penjadwalan runner tanpa menambah sinyal regresi.
+    return page.evaluate((id) => {
+      const t0 = performance.now();
+      window.switchView(id);
+      return performance.now() - t0;
+    }, tab);
+  }
+
+  // Render pertama tiap tab sesudah seed (panel kotor + lazy
+  // module): digerbang longgar, ini jalur yang meledak di v3.22.0.
+  for (const tab of TABS) {
+    const first = await switchAndMeasure(tab);
+    console.log(`perf render-pertama ${tab}: ${Math.round(first)}ms ambang=${FIRST_RENDER_BUDGET_MS}ms`);
+    expect(first, `render pertama ${tab} ${Math.round(first)}ms`).toBeLessThan(FIRST_RENDER_BUDGET_MS);
+  }
+
+  const samples = Object.fromEntries(TABS.map((t) => [t, []]));
+  for (let round = 0; round < 5; round += 1) {
+    for (const tab of TABS) {
+      // Pindah tab bersih (panel sudah digambar, data tidak
+      // berubah): jalur acuan v3.22.2 51-124 ms.
+      samples[tab].push(await switchAndMeasure(tab));
+    }
+  }
+  const medians = {};
+  for (const tab of TABS) {
+    const sorted = [...samples[tab]].sort((a, b) => a - b);
+    medians[tab] = sorted[2];
+    console.log(
+      `perf tab ${tab}: sampel=${samples[tab].map((x) => Math.round(x)).join('/')}ms ` +
+      `median=${Math.round(medians[tab])}ms ambang=${TAB_BUDGET_MS}ms`
+    );
+    expect(medians[tab], `pindah tab ${tab} median ${Math.round(medians[tab])}ms`).toBeLessThan(TAB_BUDGET_MS);
+  }
+
+  // Scroll FPS di Histori (daftar terpanjang). Throttle CPU
+  // dilepas untuk scroll: di headless, raster perangkat lunak +
+  // throttle 4x menghukum FPS jauh di bawah browser/HP nyata
+  // (acuan >50 FPS); yang digerbang di sini kemacetan main
+  // thread saat scroll, bukan kecepatan raster runner.
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await switchAndMeasure('histori');
+  // Median 3 jendela 1,5 detik: satu jendela FPS headless
+  // terlalu berisik (terukur 13-31 FPS run-ke-run di VM sama).
+  const fpsSamples = [];
+  for (let w = 0; w < 4; w += 1) { // jendela 1 = pemanasan raster
+    await page.evaluate(() => window.scrollTo(0, 0));
+    fpsSamples.push(await page.evaluate(async () => {
+      const durationMs = 1500;
+      let frames = 0;
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        function frame(now) {
+          frames += 1;
+          window.scrollBy(0, 60);
+          if (now - t0 < durationMs) requestAnimationFrame(frame);
+          else resolve();
+        }
+        requestAnimationFrame(frame);
+      });
+      return frames / ((performance.now() - t0) / 1000);
+    }));
+  }
+  const fps = [...fpsSamples.slice(1)].sort((a, b) => a - b)[1];
+  console.log(`perf scroll histori: sampel=${fpsSamples.map((x) => x.toFixed(1)).join('/')} median=${fps.toFixed(1)} FPS ambang=${SCROLL_MIN_FPS} FPS`);
+  expect(fps, `scroll FPS ${fps.toFixed(1)}`).toBeGreaterThanOrEqual(SCROLL_MIN_FPS);
+});

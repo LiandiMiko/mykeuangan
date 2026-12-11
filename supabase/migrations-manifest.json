@@ -1,0 +1,480 @@
+{
+  "_comment": [
+    "Manifest migrasi terpasang produksi (tambal drift 11 Des 2026).",
+    "WAJIB diperbarui di PR yang sama setiap migrasi baru dipasang ke produksi:",
+    "tambah entri {file, version, name, ledgerVersion, status:'applied'} sesudah",
+    "migrasi benar-benar terpasang + tercatat di supabase_migrations.schema_migrations.",
+    "Gerbang CI scripts/check-migration-drift.mjs GAGAL bila file migrasi repo",
+    "tidak ada di manifest ini, status bukan 'applied', atau RPC yang dipanggil",
+    "klien tidak didefinisikan migrasi mana pun. Urutan aman: pasang migrasi ke",
+    "produksi dulu (idempotent), catat buku besar, baru merge PR-nya.",
+    "ledgerVersion = version baris schema_migrations produksi; 11 migrasi lama",
+    "tercatat dengan timestamp waktu pasang via MCP (bukan timestamp file repo),",
+    "54 baris lain di-backfill 11 Des 2026 sesudah objeknya terverifikasi ada,",
+    "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang)."
+  ],
+  "migrations": [
+    {
+      "file": "20261012000000_bot.sql",
+      "version": "20261012000000",
+      "name": "bot",
+      "ledgerVersion": "20261012000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261013000000_bot_lock.sql",
+      "version": "20261013000000",
+      "name": "bot_lock",
+      "ledgerVersion": "20261013000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261114000000_multiuser_onboarding.sql",
+      "version": "20261114000000",
+      "name": "multiuser_onboarding",
+      "ledgerVersion": "20261114000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261114000001_telegram_pairings.sql",
+      "version": "20261114000001",
+      "name": "telegram_pairings",
+      "ledgerVersion": "20261114000001",
+      "status": "applied"
+    },
+    {
+      "file": "20261115000000_admin_panel_hardening.sql",
+      "version": "20261115000000",
+      "name": "admin_panel_hardening",
+      "ledgerVersion": "20261115000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261115040200_application_hardening.sql",
+      "version": "20261115040200",
+      "name": "application_hardening",
+      "ledgerVersion": "20261115040200",
+      "status": "applied"
+    },
+    {
+      "file": "20261116000000_financial_goals_and_transaction_search.sql",
+      "version": "20261116000000",
+      "name": "financial_goals_and_transaction_search",
+      "ledgerVersion": "20261116000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261117000000_wallets_asset_purchases.sql",
+      "version": "20261117000000",
+      "name": "wallets_asset_purchases",
+      "ledgerVersion": "20261117000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261118000000_comprehensive_upgrade.sql",
+      "version": "20261118000000",
+      "name": "comprehensive_upgrade",
+      "ledgerVersion": "20261118000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261120000000_hardening_assets_profile_wallets.sql",
+      "version": "20261120000000",
+      "name": "hardening_assets_profile_wallets",
+      "ledgerVersion": "20261120000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261124000000_oauth_onboarding_display_name.sql",
+      "version": "20261124000000",
+      "name": "oauth_onboarding_display_name",
+      "ledgerVersion": "20261124000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261125000000_normalize_categories_and_search.sql",
+      "version": "20261125000000",
+      "name": "normalize_categories_and_search",
+      "ledgerVersion": "20261125000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261125120000_admin_audit_and_telegram_unlink.sql",
+      "version": "20261125120000",
+      "name": "admin_audit_and_telegram_unlink",
+      "ledgerVersion": "20261125120000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128000000_wave1_admin_hardening.sql",
+      "version": "20261128000000",
+      "name": "wave1_admin_hardening",
+      "ledgerVersion": "20261128000000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128010000_wave2_cron_job_runs.sql",
+      "version": "20261128010000",
+      "name": "wave2_cron_job_runs",
+      "ledgerVersion": "20261128010000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128020000_wave2_offline_idempotency.sql",
+      "version": "20261128020000",
+      "name": "wave2_offline_idempotency",
+      "ledgerVersion": "20261128020000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128030000_wave2_personal_telegram_bots.sql",
+      "version": "20261128030000",
+      "name": "wave2_personal_telegram_bots",
+      "ledgerVersion": "20261128030000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128040000_wave3_database.sql",
+      "version": "20261128040000",
+      "name": "wave3_database",
+      "ledgerVersion": "20261128040000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128050000_wave3_transfer_rpc.sql",
+      "version": "20261128050000",
+      "name": "wave3_transfer_rpc",
+      "ledgerVersion": "20261128050000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128060000_wave3_restore_rpc.sql",
+      "version": "20261128060000",
+      "name": "wave3_restore_rpc",
+      "ledgerVersion": "20261128060000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128070000_wave3_webauthn.sql",
+      "version": "20261128070000",
+      "name": "wave3_webauthn",
+      "ledgerVersion": "20261128070000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128080000_wave4_low_hardening.sql",
+      "version": "20261128080000",
+      "name": "wave4_low_hardening",
+      "ledgerVersion": "20261128080000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128090000_wave4_cycle_for_date_revoke_fix.sql",
+      "version": "20261128090000",
+      "name": "wave4_cycle_for_date_revoke_fix",
+      "ledgerVersion": "20261128090000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128100000_admin_last_activity_cleanup.sql",
+      "version": "20261128100000",
+      "name": "admin_last_activity_cleanup",
+      "ledgerVersion": "20261128100000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128110000_admin_notifications.sql",
+      "version": "20261128110000",
+      "name": "admin_notifications",
+      "ledgerVersion": "20261128110000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128120000_admin_revoke_user_sessions.sql",
+      "version": "20261128120000",
+      "name": "admin_revoke_user_sessions",
+      "ledgerVersion": "20261128120000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128130000_optimistic_locking.sql",
+      "version": "20261128130000",
+      "name": "optimistic_locking",
+      "ledgerVersion": "20261128130000",
+      "status": "applied"
+    },
+    {
+      "file": "20261128140000_hotfix_ambiguous_id.sql",
+      "version": "20261128140000",
+      "name": "hotfix_ambiguous_id",
+      "ledgerVersion": "20261128140000",
+      "status": "applied"
+    },
+    {
+      "file": "20261129010000_hotfix_prevent_admin_lockout.sql",
+      "version": "20261129010000",
+      "name": "hotfix_prevent_admin_lockout",
+      "ledgerVersion": "20261129010000",
+      "status": "applied"
+    },
+    {
+      "file": "20261129020000_hotfix_asset_on_conflict.sql",
+      "version": "20261129020000",
+      "name": "hotfix_asset_on_conflict",
+      "ledgerVersion": "20261129020000",
+      "status": "applied"
+    },
+    {
+      "file": "20261129030000_hotfix_history_triggers_delete.sql",
+      "version": "20261129030000",
+      "name": "hotfix_history_triggers_delete",
+      "ledgerVersion": "20261129030000",
+      "status": "applied"
+    },
+    {
+      "file": "20261130010000_cron_health_admin.sql",
+      "version": "20261130010000",
+      "name": "cron_health_admin",
+      "ledgerVersion": "20261130010000",
+      "status": "applied"
+    },
+    {
+      "file": "20261130120000_sprint1_db_hardening.sql",
+      "version": "20261130120000",
+      "name": "sprint1_db_hardening",
+      "ledgerVersion": "20261130120000",
+      "status": "applied"
+    },
+    {
+      "file": "20261130180000_sprint1_wallet_balance_checks.sql",
+      "version": "20261130180000",
+      "name": "sprint1_wallet_balance_checks",
+      "ledgerVersion": "20261130180000",
+      "status": "applied"
+    },
+    {
+      "file": "20261130200000_sprint1_security_definer_reapply.sql",
+      "version": "20261130200000",
+      "name": "sprint1_security_definer_reapply",
+      "ledgerVersion": "20261130200000",
+      "status": "applied"
+    },
+    {
+      "file": "20261201020000_sprint1_rpc_notfound_hardening.sql",
+      "version": "20261201020000",
+      "name": "sprint1_rpc_notfound_hardening",
+      "ledgerVersion": "20261201020000",
+      "status": "applied"
+    },
+    {
+      "file": "20261201030000_pin_default_wallet_search_path.sql",
+      "version": "20261201030000",
+      "name": "pin_default_wallet_search_path",
+      "ledgerVersion": "20261201054338",
+      "status": "applied"
+    },
+    {
+      "file": "20261201040000_wallet_ownership_and_privileges.sql",
+      "version": "20261201040000",
+      "name": "wallet_ownership_and_privileges",
+      "ledgerVersion": "20261201054525",
+      "status": "applied"
+    },
+    {
+      "file": "20261201070000_financial_rpc_active_account.sql",
+      "version": "20261201070000",
+      "name": "financial_rpc_active_account",
+      "ledgerVersion": "20261201065842",
+      "status": "applied"
+    },
+    {
+      "file": "20261201100000_financial_insert_locking.sql",
+      "version": "20261201100000",
+      "name": "financial_insert_locking",
+      "ledgerVersion": "20261201072353",
+      "status": "applied"
+    },
+    {
+      "file": "20261201110000_atomic_recurring.sql",
+      "version": "20261201110000",
+      "name": "atomic_recurring",
+      "ledgerVersion": "20261201073418",
+      "status": "applied"
+    },
+    {
+      "file": "20261201120000_financial_rpc_idempotency.sql",
+      "version": "20261201120000",
+      "name": "financial_rpc_idempotency",
+      "ledgerVersion": "20261201074919",
+      "status": "applied"
+    },
+    {
+      "file": "20261201130000_financial_balance_precision.sql",
+      "version": "20261201130000",
+      "name": "financial_balance_precision",
+      "ledgerVersion": "20261201081046",
+      "status": "applied"
+    },
+    {
+      "file": "20261201140000_restore_integrity.sql",
+      "version": "20261201140000",
+      "name": "restore_integrity",
+      "ledgerVersion": "20261201082114",
+      "status": "applied"
+    },
+    {
+      "file": "20261202001000_theme_catalog.sql",
+      "version": "20261202001000",
+      "name": "theme_catalog",
+      "ledgerVersion": "20261202014205",
+      "status": "applied"
+    },
+    {
+      "file": "20261202013613_wallet_delete_preserve_transfer_fees.sql",
+      "version": "20261202013613",
+      "name": "wallet_delete_preserve_transfer_fees",
+      "ledgerVersion": "20261202014755",
+      "status": "applied"
+    },
+    {
+      "file": "20261202015528_wallet_delete_choose_compatible_replacement.sql",
+      "version": "20261202015528",
+      "name": "wallet_delete_choose_compatible_replacement",
+      "ledgerVersion": "20261202015856",
+      "status": "applied"
+    },
+    {
+      "file": "20261203090000_sprint2_pnl_split_recurring_rollover.sql",
+      "version": "20261203090000",
+      "name": "sprint2_pnl_split_recurring_rollover",
+      "ledgerVersion": "20261203090000",
+      "status": "applied"
+    },
+    {
+      "file": "20261203120000_sprint3_credit_wallets_and_workspaces.sql",
+      "version": "20261203120000",
+      "name": "sprint3_credit_wallets_and_workspaces",
+      "ledgerVersion": "20261203120000",
+      "status": "applied"
+    },
+    {
+      "file": "20261205160100_restore_feature_metadata.sql",
+      "version": "20261205160100",
+      "name": "restore_feature_metadata",
+      "ledgerVersion": "20261205160100",
+      "status": "applied"
+    },
+    {
+      "file": "20261205160200_recurring_frequency_posting.sql",
+      "version": "20261205160200",
+      "name": "recurring_frequency_posting",
+      "ledgerVersion": "20261205160200",
+      "status": "applied"
+    },
+    {
+      "file": "20261205160300_atomic_split_transactions.sql",
+      "version": "20261205160300",
+      "name": "atomic_split_transactions",
+      "ledgerVersion": "20261205160300",
+      "status": "applied"
+    },
+    {
+      "file": "20261205160400_workspace_ledger_lifecycle.sql",
+      "version": "20261205160400",
+      "name": "workspace_ledger_lifecycle",
+      "ledgerVersion": "20261205160400",
+      "status": "applied"
+    },
+    {
+      "file": "20261207221500_wallet_rename_legacy_negative_opening.sql",
+      "version": "20261207221500",
+      "name": "wallet_rename_legacy_negative_opening",
+      "ledgerVersion": "20261207221500",
+      "status": "applied"
+    },
+    {
+      "file": "20261207235000_financial_aggregates.sql",
+      "version": "20261207235000",
+      "name": "financial_aggregates",
+      "ledgerVersion": "20261207235000",
+      "status": "applied"
+    },
+    {
+      "file": "20261208010000_receipt_attachments.sql",
+      "version": "20261208010000",
+      "name": "receipt_attachments",
+      "ledgerVersion": "20261208010000",
+      "status": "applied"
+    },
+    {
+      "file": "20261208020000_recurring_flexible.sql",
+      "version": "20261208020000",
+      "name": "recurring_flexible",
+      "ledgerVersion": "20261208020000",
+      "status": "applied"
+    },
+    {
+      "file": "20261208030000_multi_currency_wallets.sql",
+      "version": "20261208030000",
+      "name": "multi_currency_wallets",
+      "ledgerVersion": "20261208030000",
+      "status": "applied"
+    },
+    {
+      "file": "20261208040000_admin_reauth.sql",
+      "version": "20261208040000",
+      "name": "admin_reauth",
+      "ledgerVersion": "20261208040000",
+      "status": "applied"
+    },
+    {
+      "file": "20261208050000_recurring_idr_wallet_guard.sql",
+      "version": "20261208050000",
+      "name": "recurring_idr_wallet_guard",
+      "ledgerVersion": "20261208050000",
+      "status": "applied"
+    },
+    {
+      "file": "20261208060000_grant_hardening.sql",
+      "version": "20261208060000",
+      "name": "grant_hardening",
+      "ledgerVersion": "20261208060000",
+      "status": "applied"
+    },
+    {
+      "file": "20261210010000_user_notifications_activity.sql",
+      "version": "20261210010000",
+      "name": "user_notifications_activity",
+      "ledgerVersion": "20261210010000",
+      "status": "applied"
+    },
+    {
+      "file": "20261210020000_reminder_deliveries.sql",
+      "version": "20261210020000",
+      "name": "reminder_deliveries",
+      "ledgerVersion": "20261210020000",
+      "status": "applied"
+    },
+    {
+      "file": "20261210030000_activation_counts.sql",
+      "version": "20261210030000",
+      "name": "activation_counts",
+      "ledgerVersion": "20261210030000",
+      "status": "applied"
+    },
+    {
+      "file": "20261210040000_initial_data_rpc.sql",
+      "version": "20261210040000",
+      "name": "initial_data_rpc",
+      "ledgerVersion": "20261210040000",
+      "status": "applied"
+    },
+    {
+      "file": "20261211120000_migration_drift_probe.sql",
+      "version": "20261211120000",
+      "name": "migration_drift_probe",
+      "ledgerVersion": "20261211120000",
+      "status": "applied"
+    }
+  ]
+}

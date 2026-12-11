@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-10-v3.22.2"
-  data-latest-version="v3.22.2">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-11-v3.22.3"
+  data-latest-version="v3.22.3">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.22.2</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.22.3</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 91 rilis</p>
+        aria-live="polite">Menampilkan 92 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,6 +91,42 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
+    <article data-release-card data-release-id="2026-12-11-v3.22.3" data-topics="security ui-ux"
+      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
+      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
+            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.3</span>
+          </div>
+          <time datetime="2026-12-11" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">11</span>
+            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
+          </time>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.22.3: Split &amp; Workspace Bersama Hidup Lagi, Gerbang Anti-Drift &amp; Performa</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">🧾 Split transaksi dan workspace bersama diperbaiki di server</dt>
+            <dd>Kami menemukan dua pembaruan database tanggal 5 Desember ternyata belum terpasang di server, jadi split transaksi dan sebagian fitur workspace bersama (daftar workspace, halaman buku besar, arsip, serah terima kepemilikan) bisa gagal dari aplikasi. Keduanya kini sudah dipasang dan diuji: split tercatat atomik dan aman diulang tanpa dobel, anggota workspace tidak lagi bisa melihat email anggota lain, dan menghapus akun pemilik tidak lagi ikut menghapus buku besar workspace anggota lain. Saat ditemukan, belum ada workspace bersama yang terdaftar, jadi tidak ada data yang terdampak; antrean split yang tertahan di HP akan terkirim sendiri saat aplikasi dibuka.</dd>
+            <dt class="font-semibold">🛡️ Gerbang supaya tidak terulang diam-diam</dt>
+            <dd>Buku besar migrasi server kini selaras dengan daftar migrasi di repo. Setiap perubahan berikutnya wajib mencatat migrasi yang sudah dipasang, dan pemeriksaan otomatis di CI gagal bila catatannya tertinggal atau aplikasi memanggil fungsi server yang belum ada. Ada juga probe mingguan yang membandingkan server dengan repo dan hanya melapor bila menemukan selisih.</dd>
+            <dt class="font-semibold">⚡ Gerbang performa pindah tab &amp; scroll</dt>
+            <dd>Pelajaran dari versi yang sempat lemot: kini ada uji otomatis dengan 5.000 transaksi dan CPU diperlambat 4× yang mengukur pindah tab dan kelancaran scroll sebelum rilis. Rilis yang membuat pindah tab kembali lambat akan gagal uji, bukan menunggu keluhan. Angka uji bukan janji untuk semua HP.</dd>
+          </dl>
+          <p class="mt-4 text-sm font-semibold">English summary</p>
+          <dl class="mt-2 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">🧾 Split transactions and shared workspaces fixed on the server</dt>
+            <dd>We found that two database updates from December 5 had never actually been installed on the server, so split transactions and parts of shared workspaces (workspace list, ledger page, archiving, ownership transfer) could fail from the app. Both are now installed and tested: splits record atomically and are safe to retry without duplicates, workspace members can no longer see each other's email addresses, and deleting an owner's account no longer deletes other members' workspace ledger. No shared workspaces existed when this was found, so no data was affected; any split queued on your phone will send itself when you open the app.</dd>
+            <dt class="font-semibold">🛡️ Gates so this cannot recur silently</dt>
+            <dd>The server's migration ledger now matches the migration list in the repo. Every future change must record the migrations it installed, and an automated CI check fails if that record lags behind or the app calls a server function that does not exist yet. A weekly probe also compares the server against the repo and only reports when it finds a difference.</dd>
+            <dt class="font-semibold">⚡ Tab-switch and scroll performance gate</dt>
+            <dd>Lesson from the version that briefly felt sluggish: an automated test with 5,000 transactions and a 4×-slowed CPU now measures tab switching and scroll smoothness before release. A release that makes tab switching slow again will fail the test instead of waiting for complaints. Test numbers are not a promise for every phone.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
     <article data-release-card data-release-id="2026-12-10-v3.22.2" data-topics="ui-ux reports assets"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
