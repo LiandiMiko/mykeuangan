@@ -537,7 +537,85 @@
     }
   }
 
+
+  // === What's New bisa diklik (perintah Liandi 11 Des 2026) ===
+  // ATURAN RILIS KE DEPAN (wajib): setiap poin kartu rilis yang
+  // menyebut fitur/tampilan yang punya lokasi nyata di aplikasi
+  // WAJIB diberi tombol "Lihat" ber-target dari registry ini
+  // (data-action="openReleaseTarget" data-args='["<kunci>"]' di
+  // src/updates.html). Perbaikan tak terlihat (server/CI/drift)
+  // JANGAN dikarang targetnya — biarkan teks biasa. Target baru =
+  // tambah entri registry + tes tests/whatsnew-klik-target.test.js
+  // membuktikan view dikenal & elemen tujuan ada di src/*.html.
+  const RELEASE_FEATURE_TARGETS = {
+    'zakat': { view: 'budgeting', anchor: 'zakatSection', label: 'Zakat di Budgeting' },
+    'langganan': { view: 'budgeting', anchor: 'subscriptionPanel', fallbackAnchor: 'recurringSection', label: 'Pelacak langganan di Budgeting' },
+    'jadwal-rutin': { view: 'budgeting', anchor: 'recurringSection', label: 'Tagihan & Transaksi Rutin di Budgeting' },
+    'budgeting': { view: 'budgeting', label: 'Budgeting' },
+    'template': { view: 'dashboard', anchor: 'quickTemplateChips', label: 'Template 1-ketuk di Dashboard' },
+    'dashboard': { view: 'dashboard', label: 'Dashboard' },
+    'catat': { view: 'form-transaction', label: 'Catat transaksi' },
+    'split': { view: 'form-transaction', anchor: 'splitBillBox', openDetails: 'tr_advanced_details', label: 'Split Bill di form Catat' },
+    'histori': { view: 'histori', label: 'Histori' },
+    'aset': { view: 'aset', label: 'Aset & Dompet' },
+    'laporan': { view: 'laporan', label: 'Laporan' },
+    'utang-piutang': { view: 'utang', label: 'Utang & Piutang' },
+    'workspace': { view: 'settings', anchor: 'settingsWorkspaceBtn', label: 'Workspace Bersama di Pengaturan' },
+    'telegram-pengingat': { view: 'settings', anchor: 'reminderSettingsPanel', label: 'Pengingat Telegram di Pengaturan' },
+    'pixel-backsound': { view: 'settings', anchor: 'pixelBgmMuteBtn', label: 'Backsound Pixel di Pengaturan' },
+    'pengaturan': { view: 'settings', label: 'Pengaturan' }
+  };
+  const DEMO_ALLOWED_RELEASE_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);
+  let releaseHighlightTimer = null;
+
+  function openReleaseTarget(key) {
+    const target = RELEASE_FEATURE_TARGETS[String(key || '')];
+    if (!target || typeof root.switchView !== 'function') return false;
+    // Terkunci PIN: jangan navigasi di balik layar kunci — prompt
+    // PIN/biometrik tidak boleh tertutup animasi/navigasi apa pun.
+    try {
+      if (localStorage.getItem('mk_app_pin_hash') && sessionStorage.getItem('mk_pin_unlocked') !== '1') return false;
+    } catch (_) { /* storage tak tersedia: lanjut, switchView tetap pagar */ }
+    // Mode Demo: view terkunci ditangani jujur oleh gerbang demo
+    // switchView (dialog daftar gratis), bukan layar blank/macet.
+    if (root.__mkDemoMode && !DEMO_ALLOWED_RELEASE_VIEWS.has(target.view)) {
+      root.switchView(target.view);
+      return false;
+    }
+    root.switchView(target.view);
+    const viewEl = document.getElementById('view-' + target.view);
+    if (!viewEl || viewEl.classList.contains('hide')) return false;
+    if (target.openDetails) {
+      const det = document.getElementById(target.openDetails);
+      if (det && 'open' in det) det.open = true;
+    }
+    // Panel tujuan bisa tersembunyi saat kosong (mis. langganan
+    // belum ada): jatuh ke bagian induknya, jangan sorot elemen hide.
+    let anchor = target.anchor ? document.getElementById(target.anchor) : null;
+    const anchorVisible = (el) => el && !el.classList.contains('hide') && el.getClientRects().length > 0;
+    if (!anchorVisible(anchor) && target.fallbackAnchor) anchor = document.getElementById(target.fallbackAnchor);
+    if (!anchorVisible(anchor)) anchor = viewEl.querySelector('h2') || viewEl;
+    const reduced = typeof root.matchMedia === 'function'
+      && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Tunggu satu frame: render malas panel tujuan + animasi masuk
+    // view selesai dulu supaya posisi scroll akurat.
+    const reveal = () => {
+      document.querySelectorAll('.mk-release-highlight').forEach((el) => el.classList.remove('mk-release-highlight'));
+      anchor.classList.add('mk-release-highlight');
+      try { anchor.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' }); } catch (_) { /* abaikan */ }
+      if (releaseHighlightTimer) clearTimeout(releaseHighlightTimer);
+      releaseHighlightTimer = setTimeout(() => anchor.classList.remove('mk-release-highlight'), 2600);
+      if (!anchor.hasAttribute('tabindex')) anchor.setAttribute('tabindex', '-1');
+      try { anchor.focus({ preventScroll: true }); } catch (_) { /* abaikan */ }
+    };
+    if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(() => setTimeout(reveal, 60));
+    else setTimeout(reveal, 60);
+    return true;
+  }
+
   Object.assign(root, {
+    openReleaseTarget,
+    __mkReleaseTargets: RELEASE_FEATURE_TARGETS,
     refreshUpdatesBadge,
     ensureUpdatesLoaded,
     markLatestReleaseSeen,
