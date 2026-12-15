@@ -51,9 +51,9 @@
             <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
               <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
             </div>
-            <div class="min-w-0 flex-1" title="${catHtml} · ${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">
+            <div class="min-w-0 flex-1" title="${catHtml} · ${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">
               <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${catHtml}">${catHtml}</p>
-              <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}</p>
             </div>
           </div>
           <div class="flex items-center gap-2 shrink-0 ml-2">

@@ -275,6 +275,16 @@
     return /^(utang|piutang)/i.test(value);
   }
 
+  // U28/U36: satu predikat bersama — penyesuaian saldo bukan arus
+  // pemasukan/pengeluaran (hanya mengubah saldo dompet), sama seperti
+  // utang/piutang yang bukan belanja/penghasilan biasa.
+  function isAdjustmentCategory(category) {
+    return normalizeCategoryKey(cleanCategoryLabel(category)) === 'penyesuaian saldo';
+  }
+  function isNonFlowCategory(category) {
+    return isDebtCategory(category) || isAdjustmentCategory(category);
+  }
+
   function summarizePeriod(budgets, transactions, period, payrollDay) {
     const monthlyBudgets = (budgets || []).filter((budget) =>
       String(budget.bulan || '').slice(0, 7) === period
@@ -297,7 +307,7 @@
       // G5: budget berbasis IDR — pengeluaran dompet valas tidak
       // dicampur ke realisasi budget rupiah.
       if (transaction.tipe !== 'Pengeluaran' ||
-          isDebtCategory(label) ||
+          isNonFlowCategory(label) ||
           !isIdrTx(transaction) ||
           !isInPeriod(transaction.tanggal, period, payrollDay)) {
         return;
@@ -430,8 +440,8 @@
       const catKey = normalizeCategoryKey(cat);
       const amount = Number(t.nominal) || 0;
       const cur = txCurrency(t, wallets);
-      const isPiutang = /^piutang/i.test(String(t.kategori || ''));
-      const isUtang = !isPiutang && /^utang/i.test(String(t.kategori || ''));
+      const isPiutang = /^piutang/i.test(cat);
+      const isUtang = !isPiutang && /^utang/i.test(cat);
       if (isPiutang || isUtang) {
         const delta = isPiutang
           ? (t.tipe === 'Pengeluaran' ? amount : -amount)
@@ -445,7 +455,7 @@
       }
       if (cur === 'IDR') saldoKasFallback += walletCashDelta(t);
       if (cur !== 'IDR') return;
-      if (!isDebtCategory(cat) && isInPeriod(t.tanggal, period, payrollDay)) {
+      if (!isNonFlowCategory(cat) && isInPeriod(t.tanggal, period, payrollDay)) {
         if (t.tipe === 'Pemasukan') {
           incomeTotal += amount;
           incomeLabels.set(catKey, pickDisplayLabel(incomeLabels.get(catKey), cat));
@@ -493,7 +503,7 @@
       let incomeTotal = 0;
       let expenseTotal = 0;
       list.forEach((transaction) => {
-        if (isDebtCategory(transaction.kategori) || !isIdrTx(transaction) || !isInPeriod(transaction.tanggal, period, payrollDay)) {
+        if (isNonFlowCategory(transaction.kategori) || !isIdrTx(transaction) || !isInPeriod(transaction.tanggal, period, payrollDay)) {
           return;
         }
         const amount = Number(transaction.nominal) || 0;
@@ -625,7 +635,7 @@
       if (!map) {
         map = new Map();
         (transactions || []).forEach((tx) => {
-          if (!tx || tx.tipe !== 'Pengeluaran' || isDebtCategory(tx.kategori) || !isIdrTx(tx)) return;
+          if (!tx || tx.tipe !== 'Pengeluaran' || isNonFlowCategory(tx.kategori) || !isIdrTx(tx)) return;
           if (!isInPeriod(tx.tanggal, targetPeriod, payrollDay)) return;
           const k = normalizeCategoryKey(tx.kategori);
           if (!k) return;
@@ -965,7 +975,7 @@
       if (!isValidIsoDay(tanggal) || tanggal > today || nominal <= 0 || !kategori) return;
       // Bukan pola jadwal: transfer, utang/piutang, split/reimburse,
       // dan hasil posting recurring itu sendiri.
-      if (isDebtCategory(kategori) || /^transfer\b/i.test(kategori)) return;
+      if (isNonFlowCategory(kategori) || /^transfer\b/i.test(kategori)) return;
       if (tx.splitGroupId || tx.split_group_id || tx.transferId || tx.isTransfer) return;
       const source = String(tx.source || '').toLowerCase();
       if (['recurring', 'transfer', 'split', 'reimburse'].includes(source)) return;
@@ -1064,7 +1074,7 @@
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,
-    parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory,
+    parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
     isValidIsoDay, addDaysIsoDay, addMonthsClamped, normalizeRecurringRule, nextRecurringOccurrence,

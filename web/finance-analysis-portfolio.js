@@ -182,7 +182,7 @@
     const expenseRows = [];
 
     list.forEach((tx) => {
-      if (!tx || core.isDebtCategory(tx.kategori) || !core.isIdrTx(tx) || !core.isInPeriod(tx.tanggal, period, payrollDay)) return;
+      if (!tx || (core.isNonFlowCategory?core.isNonFlowCategory(tx.kategori):core.isDebtCategory(tx.kategori)) || !core.isIdrTx(tx) || !core.isInPeriod(tx.tanggal, period, payrollDay)) return;
       const amount = Number(tx.nominal) || 0;
       if (amount <= 0) return;
       if (tx.tipe === 'Pemasukan') incomeTotal += amount;

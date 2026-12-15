@@ -23,8 +23,8 @@
   }
 
   function isDebtBudgetTx(tx) {
-    if (typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.isDebtCategory === 'function') {
-      return FinanceAnalysis.isDebtCategory(tx && tx.kategori);
+    if (typeof FinanceAnalysis !== 'undefined' && typeof (FinanceAnalysis.isNonFlowCategory||FinanceAnalysis.isDebtCategory) === 'function') {
+      return (FinanceAnalysis.isNonFlowCategory||FinanceAnalysis.isDebtCategory)(tx && tx.kategori);
     }
     const val = String((tx && tx.kategori) || '').trim();
     return val.startsWith('Utang') || val.startsWith('Piutang');
@@ -223,7 +223,7 @@
     const fc = root.mkAgg ? root.mkAgg.forecast(period, todayStr)
       : FinanceAnalysis.computeCycleForecast(DB.transactions, DB.budgets, period, DB.payrollDay, todayStr);
     const BADGES = {
-      over: { label: 'Berisiko Overbudget', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' },
+      over: { label: 'Proyeksi: berisiko overbudget', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300' },
       warning: { label: 'Mendekati Batas', cls: 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300' },
       safe: { label: 'Jalur Aman', cls: 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' },
       completed: { label: 'Siklus Selesai', cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300' },
@@ -251,7 +251,7 @@
             <p class="text-sm sm:text-base font-black ${fc.status === 'over' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'} mt-0.5 tabular-nums">${fmt(fc.projectedExpense)}</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-            <p class="text-xs font-bold uppercase text-slate-500">Batas Aman Harian</p>
+            <p class="text-xs font-bold uppercase text-slate-500">Batas belanja harian (sesudah hari ini)</p>
             <p class="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">${fc.dailySafeAllowance !== null ? fmt(fc.dailySafeAllowance) + '/hr' : '—'}</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
@@ -347,7 +347,7 @@
               <div class="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0"></div>
               <div class="min-w-0 flex-1">
                 <p class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate" title="${escapeHtmlJS(tx.keterangan || '(tanpa catatan)')}">${showCategoryBadge ? `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold text-xs">${escapeHtmlJS(tx.kategori || 'Lainnya')}</span>` : ''}${escapeHtmlJS(tx.keterangan || '(tanpa catatan)')}</p>
-                <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">${escapeHtmlJS(String(tx.tanggal).substring(5))}</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))}</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">

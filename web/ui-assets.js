@@ -241,7 +241,7 @@
     const pnlPct = buyTotal > 0 ? (pnl / buyTotal * 100) : 0;
     const ui = resolveAssetPresentation(a, typeLower, qty);
     const pnlHtml = ui.hasUnitPnl && buyTotal > 0
-      ? `<div class="text-xs font-bold tabular-nums ${pnl >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatRupiah(pnl).replace(',00', '')} (${pnlPct.toFixed(1)}%)</div>`
+      ? `<div class="text-xs font-bold tabular-nums ${pnl >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}">${pnl >= 0 ? '+' : ''}${formatRupiah(pnl).replace(',00', '')} (${pnlPct.toFixed(1).replace('.', ',')}%)</div>`
       : '';
     const safeName = escapeHtmlJS(a.name);
     const idAttr = escapeAttrJS(a.id);

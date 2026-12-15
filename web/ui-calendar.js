@@ -94,9 +94,9 @@
           ? scaled.toFixed(0)
           : scaled.toFixed(1).replace(/\.0$/, '');
       if (Number(text) >= 1000 && i > 0) {
-        return (val / scales[i - 1][0]).toFixed(1).replace(/\.0$/, '') + scales[i - 1][1];
+        return (val / scales[i - 1][0]).toFixed(1).replace(/\.0$/, '').replace('.', ',') + scales[i - 1][1];
       }
-      return text + suffix;
+      return text.replace('.', ',') + suffix;
     }
     return String(val);
   }
@@ -134,16 +134,15 @@
         : String(tx.currency || 'IDR').toUpperCase() === 'IDR';
       const amt = isIdr ? (Number(tx.nominal) || 0) : 0;
       const cat = String(tx.kategori || '');
-      const isDebt = typeof FinanceAnalysis !== 'undefined' && typeof FinanceAnalysis.isDebtCategory === 'function'
-        ? FinanceAnalysis.isDebtCategory(cat)
-        : (cat.startsWith('Utang') || cat.startsWith('Piutang'));
+      const isDebt = typeof FinanceAnalysis !== 'undefined' && typeof (FinanceAnalysis.isNonFlowCategory||FinanceAnalysis.isDebtCategory) === 'function'
+        ? (FinanceAnalysis.isNonFlowCategory||FinanceAnalysis.isDebtCategory)(cat)
+        : /^(utang|piutang|penyesuaian saldo)/i.test(cat.trim());
       if (tx.tipe === 'Pemasukan') {
-        byDay[day].inAmt += amt;
-        if (!isDebt) byDay[day].flowIn += amt;
+        // U37: sel = footer = arus biasa saja (utang/penyesuaian di luar).
+        if (!isDebt) { byDay[day].inAmt += amt; byDay[day].flowIn += amt; }
         byDay[day].inCount++;
       } else {
-        byDay[day].outAmt += amt;
-        if (!isDebt) byDay[day].flowOut += amt;
+        if (!isDebt) { byDay[day].outAmt += amt; byDay[day].flowOut += amt; }
         byDay[day].outCount++;
       }
       byDay[day].count++;
@@ -164,7 +163,7 @@
         e.getDate() + ' ' + shortMonth(e.getMonth());
       const cyclePrefix = typeof t === 'function' ? t('cal.siklus') : 'Siklus';
       renderHtml(labelEl, escapeHtmlJS(monthLabel) + ' · <span class="text-brand dark:text-brand-ink font-bold">' +
-        escapeHtmlJS(cyclePrefix + ': ' + cycleLabel) + '</span>');
+        escapeHtmlJS(cyclePrefix + ' gajian: ' + cycleLabel + ' (sel = bulan kalender)') + '</span>');
     } else {
       labelEl.textContent = monthLabel;
     }
@@ -222,6 +221,7 @@
     let html = '<div class="flex items-center justify-between mb-1">' +
       '<span class="text-xs font-bold ' +
       (isToday ? 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-brand text-white inline-flex items-center justify-center' : 'text-slate-700 dark:text-slate-200') + '">' + d + '</span>';
+    if (dateStr > (typeof localToday==='function'?localToday():'')) html += '<span class="text-[10px] font-bold px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">nanti</span>';
     if (hasData) html += '<span class="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">' + visibleCount + 'x</span>';
     html += '</div>';
 

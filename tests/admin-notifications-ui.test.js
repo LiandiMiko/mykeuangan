@@ -297,7 +297,7 @@ test('render item: title/body/email/id berbahaya ter-escape (XSS)', () => {
   assert.doesNotMatch(html, /"><script>alert\(4\)/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html, /&lt;svg onload=alert\(3\)&gt;/);
-  assert.match(html, /&quot;&gt;&lt;img src=x onerror=alert\(2\)&gt;/);
+  assert.match(html, /&quot;•••@example\.com/);
   assert.match(html, /data-notif-id="n1&quot;&gt;&lt;script&gt;alert\(4\)&lt;\/script&gt;"/);
 });
 
@@ -402,6 +402,6 @@ test('tanpa hardcode: semua label baru di blok notifikasi ui-admin.js lewat admT
   // Semua nilai server lewat escapeHtmlJS.
   assert.ok(block.includes('escapeHtmlJS(n.title'), 'title harus lewat escapeHtmlJS');
   assert.ok(block.includes('escapeHtmlJS(n.body'), 'body harus lewat escapeHtmlJS');
-  assert.ok(block.includes('escapeHtmlJS(n.target_email'), 'target_email harus lewat escapeHtmlJS');
+  assert.ok(block.includes('escapeHtmlJS(maskAdminEmail(n.target_email))'), 'target_email disamarkan+escape');
   assert.ok(block.includes('escapeHtmlJS(String(n.id'), 'id harus lewat escapeHtmlJS');
 });

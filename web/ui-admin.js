@@ -791,6 +791,11 @@
   // Fungsi murni (tanpa DOM) supaya bisa diuji: title + body + email
   // target + waktu dibuat + info dormant. Semua nilai server lewat
   // escapeHtmlJS; semua label lewat admT().
+  function maskAdminEmail(email) {
+    const s = String(email || '-'); const at = s.indexOf('@');
+    if (at < 1) return s;
+    return s.slice(0, 1) + '•••' + s.slice(at);
+  }
   function buildAdminNotificationHtml(n) {
     const unread = !n.read_at;
     const isWarning = n.type === 'deletion_warning';
@@ -806,10 +811,10 @@
       + (unread ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-600 text-white">' + escapeHtmlJS(admT('adm.notif_new')) + '</span>' : '')
       + '<span class="px-2 py-0.5 rounded-md text-xs font-bold ' + typeBadgeCls + '">' + escapeHtmlJS(typeLabel) + '</span>'
       + '</div></div>'
-      + '<p class="text-xs text-slate-600 dark:text-slate-300 mt-1">' + escapeHtmlJS(n.body || '') + '</p>'
-      + '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">' + escapeHtmlJS(n.target_email || '-') + ' &middot; ' + escapeHtmlJS(formatLastChangeDate(n.created_at) || '-') + '</p>';
+      + '<p class="text-xs text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line">' + escapeHtmlJS(n.body || '') + '</p>'
+      + '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">' + escapeHtmlJS(maskAdminEmail(n.target_email)) + ' &middot; ' + escapeHtmlJS(formatLastChangeDate(n.created_at) || '-') + '</p>';
     if (deleteOn) {
-      html += '<p class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">' + escapeHtmlJS(admT('adm.notif_delete_on')) + ' ' + escapeHtmlJS(deleteOn) + '</p>';
+      html += '<p class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">' + escapeHtmlJS(admT('adm.notif_delete_on')) + ' ' + escapeHtmlJS(deleteOn) + ' pukul 02.00 WIB — login saja cukup untuk membatalkan.</p>';
     }
     if (unread) {
       html += '<button type="button" data-admin-notif-read data-notif-id="' + escapeHtmlJS(String(n.id || '')) + '" class="mt-2 min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">' + escapeHtmlJS(admT('adm.notif_mark_read')) + '</button>';

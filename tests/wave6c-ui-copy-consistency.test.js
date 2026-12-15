@@ -308,7 +308,7 @@ test('6C/U7 tombol Tambah Dompet & tambah kategori memakai bg-brand', () => {
 test('6C/U21 nama/keterangan transaksi yang di-truncate punya title', () => {
   const dash = read('web/ui-dashboard.js');
   assert.match(dash, /<p class="text-sm font-bold[^"]*truncate" title="\$\{safeCatHtml\}">/);
-  assert.match(dash, /title="\$\{escapeHtmlJS\(String\(tx\.tanggal\)\.substring\(5\)\)\} · \$\{escapeHtmlJS\(tx\.keterangan \|\| '-'\)\}"/);
+  assert.match(dash, /title=.*formatTanggalLokal\(tx\.tanggal\).*tx\.keterangan/);
   const budget = read('web/ui-budget.js');
   assert.match(budget, /title="\$\{escapeHtmlJS\(tx\.keterangan \|\| '\(tanpa catatan\)'\)\}"/);
   assert.match(budget, /title="\$\{escapeHtmlJS\(b\.kategori\)\}"/);

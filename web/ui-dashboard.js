@@ -71,7 +71,7 @@
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${safeCatHtml}">${safeCatHtml}</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')}">${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}</p>
           </div>
         </div>
         <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
@@ -295,12 +295,15 @@
   // Delta vs siklus lalu (Z1/Z3): persen perubahan pemasukan dan
   // pengeluaran dibanding siklus gajian sebelumnya. Tanpa data siklus
   // lalu (prev == 0) tidak ada delta — jangan tampilkan angka palsu.
-  function prevCycleDelta(current, prev) {
+  function prevCycleDelta(current, prev, kind) {
     if (!(prev > 0) || !(current >= 0)) return null;
     const pct = Math.round(((current - prev) / prev) * 100);
     if (pct === 0) return '0% ' + t('dash.vs_prev_cycle');
     const arrow = pct > 0 ? '▲' : '▼';
-    return arrow + ' ' + Math.abs(pct) + '% ' + t('dash.vs_prev_cycle');
+    // U8: makna, bukan panah saja — pengeluaran naik = lebih boros.
+    const meaning = kind === 'out' ? (pct > 0 ? 'lebih boros' : 'lebih hemat')
+      : kind === 'in' ? (pct > 0 ? 'pemasukan naik' : 'pemasukan turun') : '';
+    return arrow + ' ' + Math.abs(pct) + '% ' + meaning + ' ' + t('dash.vs_prev_cycle');
   }
 
   // Batas Histori: daftar siklus di Histori dirender seluruhnya
@@ -606,8 +609,12 @@
     setMoney('dash-cash-out', monthOut, '−');
     setMoney('dash-hutang', totals.utangTotal);
     setMoney('dash-piutang', totals.piutangTotal);
-    setText('dash-in-delta', prevCycleDelta(monthIn, prevIn) || '');
-    setText('dash-out-delta', prevCycleDelta(monthOut, prevOut) || '');
+    setText('dash-in-delta', prevCycleDelta(monthIn, prevIn, 'in') || '');
+    setText('dash-out-delta', prevCycleDelta(monthOut, prevOut, 'out') || '');
+    const outDeltaEl = document.getElementById('dash-out-delta');
+    if (outDeltaEl) outDeltaEl.className = 'text-xs font-bold ' + (monthOut > prevOut && prevOut > 0 ? 'text-rose-300' : 'text-emerald-300');
+    const inDeltaEl = document.getElementById('dash-in-delta');
+    if (inDeltaEl) inDeltaEl.className = 'text-xs font-bold ' + (monthIn >= prevIn ? 'text-emerald-300' : 'text-rose-300');
 
     const periodLabel = getPeriodLabel(period, DB.payrollDay);
     document.querySelectorAll('.chartMonthLabel').forEach((el) => {

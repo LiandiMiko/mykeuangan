@@ -260,7 +260,7 @@
     if (!banner) {
       banner = document.createElement('div');
       banner.id = 'mkDemoBanner';
-      banner.className = 'sticky top-0 z-30 px-3 sm:px-6 pt-2.5';
+      banner.className = 'px-3 sm:px-6 pt-2.5'; // U1: tidak sticky di HP agar tidak menumpuk konten
       main.prepend(banner);
     }
     const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
@@ -880,9 +880,10 @@
       { view: 'settings', icon: 'gear-six', label: t('nav.settings') }
     ];
     if (root.sessionRole === 'admin') rows.push({ view: 'admin', icon: 'shield-check', label: t('nav.admin') });
-    const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) =>
-      `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`
-    ).join('') + '</div>';
+    const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) => {
+      const locked = Boolean(root.__mkDemoMode) && !DEMO_ALLOWED_VIEWS.has(r.view);
+      return `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${locked ? '<span class="ml-auto inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-300"><i class="ph ph-lock-key" aria-hidden="true"></i>Daftar untuk buka</span>' : ''}${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`;
+    }).join('') + '</div>';
     Swal.fire({
       title: t('nav.more'),
       html,

@@ -53,7 +53,8 @@
             </button>
           </div>
         </div>
-        <p class="text-xl font-black mb-4 text-slate-800 dark:text-white tabular-nums">${formatRupiah(bal).replace(',00', '')}</p>
+        <p class="text-xl font-black mb-1 text-slate-800 dark:text-white tabular-nums">${formatRupiah(bal).replace(',00', '')}</p>
+        ${bal < 0 ? '<p class="text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">Lebih bayar — saldo negatif, periksa catatan bayar terakhir.</p>' : bal === 0 ? '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-3">Lunas</p>' : '<p class="mb-3"></p>'}
         <div class="flex gap-2">
           <button type="button" data-debt-action="add" data-debt-group="${safeGroup}" data-debt-name="${safeName}" class="flex-1 min-h-[44px] py-2 bg-white dark:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-600 text-xs font-bold shadow-sm hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors">
             ${btnAddTxt}
@@ -80,6 +81,30 @@
 
   function renderDebtLists() {
     const debtBal = computeDebtBalances();
+    // U22/U23: ringkasan total satu sumber + rekonsiliasi kategori
+    // utang/piutang non-kanonis (mis. "Utang Spinjam") yang masuk
+    // total Dashboard tapi tidak punya kartu entitas.
+    const sumGroup = (g) => Object.values(debtBal[g]).reduce((a, b) => a + b, 0);
+    let otherUtang = 0; let otherPiutang = 0; const otherNames = new Set();
+    (DB.transactions || []).forEach((tx) => {
+      if (String(tx.currency || 'IDR').toUpperCase() !== 'IDR') return;
+      const cat = String(tx.kategori || '').trim();
+      if (!/^(utang|piutang)/i.test(cat)) return;
+      if (/^(UtangApp|UtangPerson|Piutang) - .+$/i.test(cat)) return;
+      const amt = Number(tx.nominal) || 0; otherNames.add(cat);
+      if (/^piutang/i.test(cat)) otherPiutang += tx.tipe === 'Pengeluaran' ? amt : -amt;
+      else otherUtang += tx.tipe === 'Pemasukan' ? amt : -amt;
+    });
+    const totalUtang = sumGroup('UtangApp') + sumGroup('UtangPerson') + otherUtang;
+    const totalPiutang = sumGroup('Piutang') + otherPiutang;
+    const sumEl = document.getElementById('debtSummary');
+    if (sumEl) {
+      const fmt = (v) => formatRupiah(v).replace(',00', '');
+      renderHtml(sumEl, `<div class="grid grid-cols-2 gap-3">
+        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20"><p class="text-xs font-bold uppercase text-rose-700 dark:text-rose-300">Total utang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalUtang)}</p></div>
+        <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20"><p class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300">Total piutang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalPiutang)}</p></div>
+      </div>${otherNames.size ? `<p class="text-xs mt-2 text-amber-800 dark:text-amber-200">Termasuk kategori tanpa kartu entitas: ${escapeHtmlJS([...otherNames].join(', '))} (utang ${fmt(otherUtang)}, piutang ${fmt(otherPiutang)}). Ubah kategorinya ke format UtangApp/UtangPerson/Piutang - Nama agar punya kartu.</p>` : ''}`);
+    }
     const groups = [
       { id: 'list-utang-app', group: 'UtangApp', iconCol: 'text-rose-500', addTxt: 'Pinjam', payTxt: 'Bayar' },
       { id: 'list-utang-person', group: 'UtangPerson', iconCol: 'text-amber-500', addTxt: 'Pinjam', payTxt: 'Bayar' },
@@ -92,9 +117,11 @@
       // budget/dashboard). Catatan: baris ini juga disentuh Worker A untuk
       // warna teks (U3) — struktur baru ini memakai text-slate-500 yang
       // sudah lolos kontras, jadi perbaikan warna itu terserap di sini.
-      renderHtml(el, Object.keys(debtBal[g.group])
-        .map((n) => buildDebtCard(g.group, n, debtBal[g.group][n], g.iconCol, g.addTxt, g.payTxt))
-        .join('') || `<div class="py-6 px-4 text-center">
+      const names = Object.keys(debtBal[g.group]);
+      const active = names.filter((n) => debtBal[g.group][n] !== 0);
+      const settled = names.filter((n) => debtBal[g.group][n] === 0);
+      renderHtml(el, (active.map((n) => buildDebtCard(g.group, n, debtBal[g.group][n], g.iconCol, g.addTxt, g.payTxt)).join('') +
+        (settled.length ? `<details class="rounded-2xl border border-slate-100 dark:border-slate-800 p-3"><summary class="text-xs font-bold cursor-pointer min-h-11 flex items-center">Lunas (${settled.length}) — ketuk untuk lihat</summary><div class="space-y-3 mt-2">${settled.map((n) => buildDebtCard(g.group, n, 0, g.iconCol, g.addTxt, g.payTxt)).join('')}</div></details>` : '')) || `<div class="py-6 px-4 text-center">
           <i class="ph ph-hand-coins text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
           <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('utang.kosong'))}</p>
           <button type="button" data-action="manageDebtEntity" data-args='["add", "${g.group}"]' class="mt-3 min-h-10 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">

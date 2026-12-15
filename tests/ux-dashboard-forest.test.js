@@ -304,8 +304,8 @@ test('ux-forest (12): strip hero putih SOLID (bukan white/80-90)', () => {
   assert.match(dashboardHtml, /id="dash-out-delta" aria-live="polite"/);
   // Delta dihitung vs siklus lalu (bukan "bulan lalu" kalender).
   assert.match(uiDashboardJs, /FinanceAnalysis\.shiftPeriod\(period, -1\)/);
-  assert.match(uiDashboardJs, /prevCycleDelta\(monthIn, prevIn\)/);
-  assert.match(uiDashboardJs, /prevCycleDelta\(monthOut, prevOut\)/);
+  assert.match(uiDashboardJs, /prevCycleDelta\(monthIn, prevIn, 'in'\)/);
+  assert.match(uiDashboardJs, /prevCycleDelta\(monthOut, prevOut, 'out'\)/);
 });
 
 test('ux-forest (13): elemen Fase 1 + Fase 4 ada dan terhubung', () => {
