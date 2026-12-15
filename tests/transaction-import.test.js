@@ -260,8 +260,9 @@ test('7c/UI impor: pemilih dompet tampil sebelum file, pilihan diteruskan ke par
   assert.match(reports, /async function promptImportWallet\(\)/);
   assert.match(reports, /csvImportWalletSelect/);
   assert.match(reports, /walletOptions\(defaultId, true, \{ idrOnly: true \}\)/, 'pemilih impor hanya dompet IDR');
-  assert.match(reports, /const walletId = await promptImportWallet\(\);/);
-  assert.match(reports, /pendingImportWalletId = walletId;/);
+  assert.match(reports, /const importChoice = await promptImportWallet\(\);/);
+  assert.match(reports, /pendingImportWalletId = importChoice\.walletId;/);
+  assert.match(reports, /csvImportDecimalSelect/, 'C5: pemilih format angka ada di dialog impor');
   // Pilihan + dompet utama diteruskan ke parser; parser yang memvalidasi.
   assert.match(reports, /targetWalletId: selectedWalletId \|\| ''/);
   assert.match(reports, /primaryBankWalletId: DB\.primaryBankWalletId \|\| ''/);

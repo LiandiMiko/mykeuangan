@@ -40,3 +40,4 @@ apply tests/sql/atomic-split-regression.sql
 apply tests/sql/workspace-ledger-regression.sql
 apply tests/sql/initial-data-rpc-regression.sql
 apply tests/sql/rotasi-kunci-s1-s2-s5-regression.sql
+apply tests/sql/profiles-insert-grant-regression.sql

@@ -156,8 +156,10 @@ async function logAdminAction(
     p_actor_email: actorEmail,
   });
   if (error) {
+    // C4: detail error DB hanya di log server; pemanggil hanya
+    // menerima penanda gagal generik (respons klien sudah generik).
     console.error('admin-user-ops: audit log gagal', action, error.message);
-    return error.message || 'Pencatatan audit gagal.';
+    return 'audit_log_failed';
   }
   return null;
 }
@@ -288,7 +290,10 @@ Deno.serve(async (req) => {
   }
 
   const { data: target, error: targetErr } = await adminClient.from('profiles').select('id,email,role,status').eq('id', userId).maybeSingle();
-  if (targetErr) return jsonResponse(req, { error: 'Gagal memeriksa akun tujuan.' }, 500);
+  if (targetErr) {
+    console.error('admin-user-ops: baca akun tujuan gagal', targetErr.message);
+    return jsonResponse(req, { error: 'Gagal memeriksa akun tujuan. Coba lagi nanti.', code: 'target_lookup_failed' }, 500);
+  }
   if (!target) return jsonResponse(req, { error: 'Akun pengguna tidak ditemukan.' }, 404);
 
   if (action === 'set_user_role' || action === 'set_user_status') {
@@ -337,7 +342,11 @@ Deno.serve(async (req) => {
 
     const patch = isRoleChange ? { role: newValue } : { status: newValue };
     const { error: updateError } = await adminClient.from('profiles').update(patch).eq('id', userId);
-    if (updateError) return jsonResponse(req, { error: updateError.message || 'Gagal memperbarui akun pengguna.' }, 500);
+    if (updateError) {
+      // C4: jangan bocorkan pesan DB mentah ke klien.
+      console.error('admin-user-ops: update profiles gagal', action, updateError.message);
+      return jsonResponse(req, { error: 'Gagal memperbarui akun pengguna. Coba lagi nanti.', code: 'profile_update_failed' }, 500);
+    }
 
     // S14: beri tahu pemilik akun, lalu audit lewat RPC (bukan INSERT
     // langsung — dicabut migrasi Gelombang 3).
@@ -375,7 +384,10 @@ Deno.serve(async (req) => {
     const { data: botRow } = await adminClient.from('telegram_bots')
       .select('token_encrypted,token_iv').eq('user_id', userId).maybeSingle();
     const { data: deletedChats, error: chatErr } = await adminClient.from('telegram_chats').delete().eq('user_id', userId).select('chat_id');
-    if (chatErr) return jsonResponse(req, { error: chatErr.message || 'Gagal memutus tautan Telegram.' }, 500);
+    if (chatErr) {
+      console.error('admin-user-ops: hapus telegram_chats gagal', chatErr.message);
+      return jsonResponse(req, { error: 'Gagal memutus tautan Telegram. Coba lagi nanti.', code: 'telegram_unlink_failed' }, 500);
+    }
     await adminClient.from('telegram_pairings').delete().eq('user_id', userId);
     await adminClient.from('telegram_bots').delete().eq('user_id', userId);
     if (botRow) {
@@ -440,6 +452,9 @@ Deno.serve(async (req) => {
 
   await removeReceiptFiles(adminClient, userId);
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
-  if (deleteError) return jsonResponse(req, { error: deleteError.message || 'Gagal menghapus pengguna.' }, 500);
+  if (deleteError) {
+    console.error('admin-user-ops: hapus pengguna gagal', deleteError.message);
+    return jsonResponse(req, { error: 'Gagal menghapus pengguna. Coba lagi nanti.', code: 'user_delete_failed' }, 500);
+  }
   return jsonResponse(req, { success: true });
 });

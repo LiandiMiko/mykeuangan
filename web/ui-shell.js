@@ -352,7 +352,7 @@
     budgeting: ['renderRecurring', 'renderBudgeting', 'renderFinancialGoals', 'renderZakatPanel'],
     utang: ['renderDebtLists'],
     ai: ['updateAiKeyStatusUI'],
-    settings: ['renderSettingsPrimaryWallet', 'renderReminderSettings', 'renderActivationSettings'],
+    settings: ['renderSettingsPrimaryWallet', 'renderReminderSettings', 'renderActivationSettings', 'renderScreenPrivacySettings'],
     admin: [],
     updates: []
   };

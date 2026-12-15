@@ -1,5 +1,16 @@
 # Rotasi Kunci Bocor (K1) — Runbook Ramah Awam
 
+> **ITEM TERBUKA (per 15 Des 2026): kunci legacy yang bocor
+> BELUM mati.** Web/APK/Edge sudah pindah ke kunci format baru,
+> tetapi langkah 8 (nonaktifkan kunci legacy) dan 8B (revoke
+> legacy JWT secret) di bawah belum dikerjakan Liandi, jadi
+> JWT `service_role` lama dari commit `1dcb5ef` masih harus
+> dianggap aktif. Item ini baru tertutup sesudah dashboard
+> menunjukkan kunci legacy **Disabled** DAN legacy JWT secret
+> **Revoked** (langkah 9). Allowlist commit itu di
+> `.gitleaks.toml` bukan bukti kunci mati — allowlist hanya
+> mencegah CI merah selamanya karena riwayat lama.
+
 ## Kenapa ini harus dilakukan
 
 Pada 13 Oktober 2026, kunci master server lama (`service_role`,
@@ -447,6 +458,11 @@ membaca `parsed.default`) plus Edge terbukti jalan sesudah deploy
 ---
 
 ## Sesudah rotasi selesai
+
+Bagian ini baru berlaku sesudah langkah 8 + 8B + 9 terbukti di
+dashboard (legacy **Disabled**, legacy JWT secret **Revoked**).
+Sebelum itu, kunci bocor masih aktif — lihat item terbuka di
+atas.
 
 - Riwayat git **tidak** ditulis ulang: commit lama tetap ada,
   tapi kuncinya sudah mati. Menulis ulang riwayat repo publik

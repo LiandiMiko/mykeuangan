@@ -26,15 +26,20 @@
 # tests/rotasi-kunci-s1-s2-s5.test.js.
 #
 # Allowlist commit di bawah HANYA untuk commit lama yang sudah
-# terlanjur publik sebelum scanning ini ada. Itu bukan izin:
-# kunci di commit itu dianggap bocor dan dimatikan lewat
-# rotasi (docs/ROTASI-KUNCI.md). Commit baru berisi rahasia
-# yang sama tetap GAGAL — allowlist gitleaks per-commit,
-# bukan per-rahasia.
+# terlanjur publik sebelum scanning ini ada. Itu BUKAN karena
+# kuncinya sudah mati: per 15 Des 2026 kunci legacy di commit
+# itu MASIH AKTIF dan baru mati sesudah Liandi menonaktifkan
+# kunci legacy (langkah 8) DAN me-revoke legacy JWT secret
+# (langkah 8B) di docs/ROTASI-KUNCI.md, terbaca "Revoked" di
+# dashboard. Sampai bukti itu ada, jangan tulis kunci ini
+# sudah mati di mana pun. Allowlist hanya mencegah CI merah
+# selamanya karena riwayat lama yang tidak bisa ditarik
+# kembali; commit baru berisi rahasia yang sama tetap GAGAL —
+# allowlist gitleaks per-commit, bukan per-rahasia.
 title = "MyKeuGuech secret scanning"
 
 [[allowlists]]
-description = "Commit lama 1dcb5ef (13 Okt 2026) memuat JWT service_role yang sudah publik; kuncinya dimatikan via rotasi K1, bukan disembunyikan. Lihat docs/ROTASI-KUNCI.md."
+description = "Commit lama 1dcb5ef (13 Okt 2026) memuat JWT service_role yang sudah publik. ITEM TERBUKA: kunci legacy itu MASIH AKTIF sampai Liandi revoke legacy JWT secret (langkah 8/8B docs/ROTASI-KUNCI.md) dan dashboard menunjukkan Revoked; allowlist ini bukan bukti kunci mati."
 commits = [
   "1dcb5ef6144fcbf92918473c37064319c3b110f9",
 ]

@@ -156,7 +156,31 @@
     return date.getFullYear() === Number(yyyy) && date.getMonth() === Number(mm) - 1 && date.getDate() === Number(dd) ? iso : '';
   }
 
-  function parseNumericToken(raw) {
+  // C5 (15 Des 2026): pemisah desimal eksplisit pilihan pengguna.
+  // 'comma' = koma desimal, titik ribuan (Indonesia: 1,500 = 1,50;
+  // 1.500 = 1500). 'dot' = titik desimal, koma ribuan (1,500 =
+  // 1500; 1.500 = 1,50). 'auto' = tebakan lama persis seperti
+  // sebelumnya (kompatibel file lama), tetapi baris yang ambigu
+  // ditandai amountAmbiguous supaya pratinjau memperingatkan —
+  // nominal tidak lagi ditebak diam-diam. Di mode eksplisit,
+  // token yang tidak cocok pola mode itu menghasilkan NaN
+  // (baris tidak valid di pratinjau), bukan ditebak ulang.
+  function normalizeDecimalSeparator(value) {
+    return value === 'comma' || value === 'dot' ? value : 'auto';
+  }
+
+  function isAmbiguousAmountToken(raw) {
+    const clean = String(raw || '').trim()
+      .replace(/^(?:Rp\.?|IDR)\s*/i, '')
+      .replace(/\s*(?:DB|CR)$/i, '')
+      .replace(/^\((.*)\)$/, '$1')
+      .replace(/\s+/g, '');
+    // Satu pemisah + tepat tiga digit di belakang: 1,500 / 1.500
+    // bisa berarti seribu lima ratus ATAU satu setengah.
+    return /^-?\d{1,3}[.,]\d{3}$/.test(clean);
+  }
+
+  function parseNumericToken(raw, decimalSeparator) {
     let clean = String(raw || '').trim()
       .replace(/^(?:Rp\.?|IDR)\s*/i, '')
       .replace(/(?:\d|\s|\)|\.|,)\s*(DB|CR)$/i, (m, s) => m.slice(0, m.length - s.length))
@@ -168,7 +192,24 @@
       clean = clean.slice(1, -1);
     }
     clean = clean.replace(/^(?:Rp\.?|IDR)\s*/i, '');
-    if (/^-?\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(clean)) {
+    const mode = normalizeDecimalSeparator(decimalSeparator);
+    if (mode === 'comma') {
+      if (/^-?\d{1,3}(?:\.\d{3})+(?:,\d+)?$/.test(clean)) {
+        clean = clean.replace(/\./g, '').replace(',', '.');
+      } else if (/^-?\d+,\d+$/.test(clean)) {
+        clean = clean.replace(',', '.');
+      } else if (/^-?\d+\.\d+$/.test(clean)) {
+        return NaN; // titik bukan ribuan sah di mode koma-desimal
+      }
+    } else if (mode === 'dot') {
+      if (/^-?\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(clean)) {
+        clean = clean.replace(/,/g, '');
+      } else if (/^-?\d+\.\d+$/.test(clean)) {
+        // sudah bentuk desimal titik
+      } else if (/^-?\d+,\d+$/.test(clean)) {
+        return NaN; // koma bukan ribuan sah di mode titik-desimal
+      }
+    } else if (/^-?\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(clean)) {
       clean = clean.replace(/\./g, '').replace(',', '.');
     } else if (/^-?\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?$/.test(clean)) {
       clean = clean.replace(/,/g, '');
@@ -179,11 +220,11 @@
     return negative && Number.isFinite(num) ? -Math.abs(num) : num;
   }
 
-  function parseAmountAndDirection(rawAmount, rawType, rawDebit, rawCredit) {
+  function parseAmountAndDirection(rawAmount, rawType, rawDebit, rawCredit, decimalSeparator) {
     const typeLower = String(rawType || '').trim().toLowerCase();
     const amountRawStr = String(rawAmount || '').trim();
-    const debitVal = parseNumericToken(rawDebit);
-    const creditVal = parseNumericToken(rawCredit);
+    const debitVal = parseNumericToken(rawDebit, decimalSeparator);
+    const creditVal = parseNumericToken(rawCredit, decimalSeparator);
 
     let tipe = '';
     if (['pemasukan', 'cr', 'credit', 'kredit', 'in', 'masuk'].includes(typeLower)) {
@@ -202,7 +243,7 @@
     } else if (amountRawStr) {
       if (/(?:^|\b|\d|\s|\)|\.|,)DB\s*$/i.test(amountRawStr) && !tipe) tipe = 'Pengeluaran';
       else if (/(?:^|\b|\d|\s|\)|\.|,)CR\s*$/i.test(amountRawStr) && !tipe) tipe = 'Pemasukan';
-      const parsed = parseNumericToken(amountRawStr);
+      const parsed = parseNumericToken(amountRawStr, decimalSeparator);
       if (Number.isFinite(parsed)) {
         if (parsed < 0) {
           amount = Math.abs(parsed);
@@ -306,9 +347,16 @@
     const line = explicitLine || ((headerIndex || 0) + index + 2);
     const errors = [];
     const date = normalizeDateString(readIdx(cols.dateCol));
+    const decimalSeparator = normalizeDecimalSeparator(options && options.decimalSeparator);
     const { amount, tipe } = parseAmountAndDirection(
-      readIdx(cols.amountCol), readIdx(cols.typeCol), readIdx(cols.debitCol), readIdx(cols.creditCol)
+      readIdx(cols.amountCol), readIdx(cols.typeCol), readIdx(cols.debitCol), readIdx(cols.creditCol),
+      decimalSeparator
     );
+    // C5: nominal mentah persis dari file + tanda ambigu, untuk
+    // pratinjau "mentah -> hasil baca" sebelum simpan. Tidak
+    // ikut tersimpan ke transaksi.
+    const amountRaw = readIdx(cols.amountCol) || readIdx(cols.debitCol) || readIdx(cols.creditCol);
+    const amountAmbiguous = decimalSeparator === 'auto' && isAmbiguousAmountToken(amountRaw);
     const desc = readIdx(cols.descCol);
     const rawCatCell = readIdx(cols.catCol);
     const rawCat = canonicalizeImportCategory(rawCatCell, tipe, options);
@@ -333,7 +381,7 @@
     // DB/CR, dan kolom Debit/Kredit — itu penanda arah dari file
     // banknya sendiri, bukan input minus dari user.
     const amountCell = readIdx(cols.amountCol);
-    const amountToken = parseNumericToken(amountCell);
+    const amountToken = parseNumericToken(amountCell, decimalSeparator);
     const hasBankDirection = cols.debitCol !== undefined || cols.creditCol !== undefined
       || /(?:DB|CR)\s*$/i.test(amountCell) || /^\(.*\)$/.test(amountCell.trim());
     if (Number.isFinite(amountToken) && amountToken < 0 && !hasBankDirection) {
@@ -384,7 +432,7 @@
         && String(transaction.walletId || '') === String(autoCat.walletId)
         && cols.walletCol === undefined
     } : null;
-    return { line, transaction, errors, duplicate, ruleInfo };
+    return { line, transaction, errors, duplicate, ruleInfo, amountRaw, amountAmbiguous };
   }
 
   function findHeaderRowIndex(rows) {
@@ -443,11 +491,13 @@
       invalidCount: parsed.filter((item) => item.errors.length > 0).length,
       targetWalletId: target.targetWalletId,
       walletFallback: target.walletFallback,
-      hasWalletColumn: cols.walletCol !== undefined
+      hasWalletColumn: cols.walletCol !== undefined,
+      decimalSeparator: normalizeDecimalSeparator(options && options.decimalSeparator),
+      ambiguousCount: parsed.filter((item) => item.amountAmbiguous && item.errors.length === 0).length
     };
   }
 
-  const api = { parseRows, parseTransactionCsv, normalizeDateString, parseAmountAndDirection, resolveDefaultImportWalletId, resolveImportTargetWallet, isIdrImportWallet, MAX_DATA_ROWS, MAX_NOMINAL };
+  const api = { parseRows, parseTransactionCsv, normalizeDateString, parseAmountAndDirection, parseNumericToken, isAmbiguousAmountToken, normalizeDecimalSeparator, resolveDefaultImportWalletId, resolveImportTargetWallet, isIdrImportWallet, MAX_DATA_ROWS, MAX_NOMINAL };
   root.TransactionImport = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

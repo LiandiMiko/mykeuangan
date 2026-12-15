@@ -88,7 +88,11 @@
     'mk_biometric_lock_state_v1',
     // Gelombang 7: blob kunci biometrik ikut terhapus saat logout.
     'mk_biolock_v1',
-    'mk_biolock_migration_snooze'
+    'mk_biolock_migration_snooze',
+    // C2: pilihan eksplisit blokir screenshot ikut terhapus saat
+    // logout — pilihan 'off' akun sebelumnya tidak boleh
+    // melemahkan bawaan otomatis akun berikutnya di HP yang sama.
+    'mk_screen_privacy'
   ];
 
   const showAuthNotice = (title, msg) => showCoreNotice(title, msg, { closable: true });
@@ -1069,6 +1073,17 @@
     LOGOUT_STORAGE_KEYS.forEach((k) => {
       try { localStorage.removeItem(k); } catch (_) { /* ignore */ }
     });
+    // C2/S2 (penantang PR #89): pilihan blokir screenshot + PIN/
+    // biometrik akun lama baru saja dihapus di atas — selaraskan
+    // FLAG_SECURE sekarang juga, jangan biarkan flag akun lama
+    // bertahan di layar login/akun berikutnya sampai restart atau
+    // Pengaturan dibuka. Best-effort: kegagalan plugin tidak boleh
+    // menggagalkan logout (reload di bawah tetap menyelaraskan).
+    try {
+      if (typeof window.applyScreenPrivacy === 'function') {
+        await window.applyScreenPrivacy();
+      }
+    } catch (_) { /* ignore: logout tetap jalan */ }
     try {
       sessionStorage.removeItem('mk_pin_unlocked');
       sessionStorage.removeItem('mk_last_market_refresh_ts');
