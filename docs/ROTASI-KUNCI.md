@@ -378,6 +378,74 @@ masuk riwayat:
 
 ---
 
+## B2. Dua publishable key: mana kanonis, mana yang nanti dihapus
+
+Diverifikasi read-only 15 Des 2026 lewat Management API (nama dan
+sidik jari SHA-256 saja, nilai kunci tidak ditampilkan). Proyek
+`mykeu` punya **dua** publishable key dan **satu** secret key:
+
+| Nama | Jenis | Dibuat | Dipakai siapa sekarang |
+|------|-------|--------|------------------------|
+| `default` | publishable | 12 Okt 2026 08:46 WIB | Edge Functions (helper hanya membaca nama `default` dari `SUPABASE_PUBLISHABLE_KEYS`) |
+| `muse` | publishable | 7 Des 2026 23:20 WIB | Web live + APK v3.23.0 (`web/config.js`, disalin verbatim ke build/APK) |
+| `default` | secret | 12 Okt 2026 08:46 WIB | Edge Functions (satu-satunya secret key) |
+
+Kenapa keduanya ada: pasangan publishable+secret bernama `default`
+dibuat pada detik yang sama (12 Okt 2026), pola kunci awal yang
+dibuatkan sistem kunci baru Supabase untuk proyek ini. Kunci
+`muse` dibuat belakangan (7 Des 2026; siapa persisnya tidak
+tercatat di API) dan nilainya yang ditempel Liandi pada 15 Des
+2026 masuk ke `web/config.js`, jadi web/APK berjalan di atas
+`muse`, sedangkan Edge sejak awal hanya membaca `default`.
+Keduanya publishable (publik, aman di klien), jadi ini bukan
+kebocoran — tapi dua kunci aktif untuk peran yang sama membingungkan
+rotasi berikutnya dan harus disisakan satu.
+
+**Keputusan kanonis: `default`.** Alasannya: Edge sudah membaca
+`default` untuk publishable maupun secret, secret key hanya ada
+sebagai `default`, dan `default` adalah nama konvensi Supabase.
+Yang nanti dihapus adalah `muse` — **bukan sekarang**.
+
+> **JANGAN hapus `muse` sekarang.** Web live dan APK v3.23.0 yang
+> sudah terpasang di HP pengguna memakai `muse`. Menghapusnya
+> sebelum mereka pindah akan mematikan akses API aplikasi itu.
+> **JANGAN hapus `default`** juga: Edge Functions bergantung
+> padanya.
+
+Urutan aman menyisakan satu kunci (penghapusan selalu klik
+dashboard Liandi; Paijo tidak menghapus kunci apa pun):
+
+1. [Berdua] PR terpisah: ganti nilai publishable di
+   `web/config.js` dari kunci `muse` ke nilai kunci `default`
+   (Liandi menyalin nilainya dari dashboard → **Settings → API
+   Keys** → publishable `default`, atau memberi izin Paijo
+   mengambilnya lewat Management API — publishable itu publik).
+   Merge + deploy web seperti biasa, verifikasi web live jalan.
+2. [Berdua] Rilis APK baru dari config yang sama. Bila mau
+   memaksa pindah, naikkan `minSupportedVersion` di
+   `package.json` ke versi APK baru itu; tanpa itu, beri waktu
+   adopsi dan pantau versi APK aktif sebelum lanjut.
+3. [Paijo] Verifikasi sesudah pindah: web live, APK baru, dan
+   Edge Functions semua jalan di atas `default`; tidak ada lagi
+   pemakai `muse` yang diketahui (cek juga skrip/probe lokal dan
+   secret GitHub bila ada yang menyimpan publishable lama).
+4. [Liandi] Baru hapus kunci `muse`: dashboard Supabase proyek
+   `mykeu` → **Settings → API Keys** → publishable bernama
+   `muse` → hapus/revoke. Laporkan selesai ke Paijo (cukup
+   nama kuncinya, tanpa nilai).
+5. [Paijo] Verifikasi akhir read-only: daftar API keys tinggal
+   publishable `default` + secret `default` (+ legacy sampai
+   langkah 8/8B selesai), web/APK/Edge tetap jalan.
+
+Catatan jujur: isi env `SUPABASE_PUBLISHABLE_KEYS` di runtime
+Edge tidak bisa dibaca nilainya lewat Management API (ter-masking);
+kesimpulan "Edge memakai `default`" berasal dari kode helper
+(`supabase/functions/_shared/supabase-key-from-env.ts`, hanya
+membaca `parsed.default`) plus Edge terbukti jalan sesudah deploy
+15 Des 2026.
+
+---
+
 ## Sesudah rotasi selesai
 
 - Riwayat git **tidak** ditulis ulang: commit lama tetap ada,

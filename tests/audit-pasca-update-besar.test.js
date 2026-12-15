@@ -60,6 +60,12 @@ function loadBot(seed) {
   const load = (path, key, coreExports) => {
     let js = stripTypeScriptTypes(read(path), { mode: 'strip' });
     js = js.replace(/import\s*\{[^}]*\}\s*from\s*'npm:[^']+';?/g, 'const { createClient } = __deps.supabase;');
+  // B3: import helper bersama ../_shared/ di-inline dari file aslinya
+  // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
+  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
+    () => stripTypeScriptTypes(
+      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+      { mode: 'strip' }).replace(/^export\s+/gm, ''));
     js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*'\.\/core\.ts';?/g,
       (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __core;`);
     const exported = [...js.matchAll(/export\s+(?:const|let|var|async function|function)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);

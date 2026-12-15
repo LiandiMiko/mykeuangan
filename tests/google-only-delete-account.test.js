@@ -159,6 +159,12 @@ function loadDeleteAccount(db, fetchStub, profilesSeed) {
   let js = fs.readFileSync('supabase/functions/delete-account/index.ts', 'utf8');
   js = stripTypeScriptTypes(js, { mode: 'strip' });
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g, (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
+  // B3: import helper bersama ../_shared/ di-inline dari file aslinya
+  // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
+  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
+    () => stripTypeScriptTypes(
+      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+      { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/Deno\.serve\(/g, '__captureServe(');
   vm.runInNewContext(js, sandbox, { filename: 'supabase/functions/delete-account/index.ts' });
   return { handler: sandbox.__handler, db };
