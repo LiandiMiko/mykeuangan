@@ -264,6 +264,12 @@ function loadTsModule(sandbox, relPath) {
   const src = fs.readFileSync(relPath, 'utf8');
   let js = stripTypeScriptTypes(src, { mode: 'strip' });
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g, (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
+  // B3: import helper bersama ../_shared/ di-inline dari file aslinya
+  // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
+  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
+    () => stripTypeScriptTypes(
+      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+      { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g, (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
   js = js.replace(/Deno\.serve\(/g, '__captureServe(');
   const exported = [...js.matchAll(/export\s+(?:const|let|var|async function|function)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);

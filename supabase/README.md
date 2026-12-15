@@ -264,6 +264,19 @@ run yang gagal = tidak ada penghapusan — arah aman).
 ---
 # Gelombang 3.3 — Edge Functions (S14–S19)
 
+## Helper kunci bersama `_shared/` (B3, 15 Des 2026)
+Semua Edge Function mengimpor `supabasePublishableKey` /
+`supabaseSecretKey` dari
+`supabase/functions/_shared/supabase-key-from-env.ts` (satu sumber,
+fail-closed; sebelumnya disalin identik di 8 file). Deploy tiap
+fungsi **wajib** menyertakan file `_shared` itu:
+`supabase functions deploy <slug>` (CLI) membundel `_shared`
+otomatis. Deploy lewat Management API harus mengirim file dengan
+path relatif `../_shared/supabase-key-from-env.ts` — mengirim nama
+file saja membuat import tidak ketemu. Uji satu fungsi dulu +
+probe unauth (401/403) sebelum deploy sisanya. Kunci kanonis
+bernama `default`; lihat `docs/ROTASI-KUNCI.md` bagian B2.
+
 ## ALLOWED_ORIGIN fail-closed (semua fungsi)
 Sejak Gelombang 3.3, CORS **tidak lagi fail-open**: nilai default `*`
 dihapus dari `admin-password`, `admin-user-ops`, `telegram-setup`, dan

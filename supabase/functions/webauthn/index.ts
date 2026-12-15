@@ -73,62 +73,9 @@
 // server — hanya JWK publik hasil parse attestation yang disimpan.
 
 
-// Kesiapan kunci format baru (rotasi K1, 15 Des 2026): runtime Edge
-// menyuntikkan SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS
-// sebagai JSON per nama kunci ({"default": "sb_..."}) sesudah kunci
-// baru dibuat di dashboard. Utamakan kunci baru itu; selama belum
-// ada, jatuh ke env legacy SUPABASE_ANON_KEY /
-// SUPABASE_SERVICE_ROLE_KEY supaya deploy kode ini tidak mengubah
-// kunci aktif sebelum Liandi membuat kunci baru. Nilai kunci tidak
-// pernah di-log. Lihat docs/ROTASI-KUNCI.md.
-function supabaseKeyFromEnv(jsonName: string, legacyName: string, expectedPrefix: string): string | undefined {
-  const raw = Deno.env.get(jsonName);
-  if (raw) {
-    let candidate: string | undefined;
-    try {
-      const parsed = JSON.parse(raw);
-      // Hanya nama terdaftar "default"; jangan pernah memilih
-      // kunci sembarang (Object.values) bila default tidak ada.
-      if (parsed && typeof parsed === 'object' && typeof parsed.default === 'string') {
-        candidate = parsed.default;
-      }
-    } catch (_) {
-      if (/^sb_(publishable|secret)_/.test(raw)) candidate = raw;
-    }
-    if (candidate) {
-      // Prefix tertukar = salah pasang: gagal tertutup, JANGAN
-      // jatuh ke kunci legacy (bisa menghidupkan kunci bocor).
-      return candidate.startsWith(expectedPrefix) ? candidate : undefined;
-    }
-    // Env kunci baru ADA tapi isinya tidak valid/tanpa
-    // "default": gagal tertutup, jangan menebak dan jangan
-    // jatuh ke legacy.
-    return undefined;
-  }
-  const legacy = Deno.env.get(legacyName) || undefined;
-  if (!legacy) return undefined;
-  if (legacy.startsWith('sb_')) {
-    return legacy.startsWith(expectedPrefix) ? legacy : undefined;
-  }
-  // JWT legacy: periksa klaim role bila terbaca; anon di
-  // tempat secret (atau sebaliknya) ditolak.
-  const parts = legacy.split('.');
-  if (parts.length === 3 && parts[0].startsWith('eyJ')) {
-    try {
-      const payload = JSON.parse(
-        atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-      const expectedRole = expectedPrefix === 'sb_secret_' ? 'service_role' : 'anon';
-      if (payload && typeof payload.role === 'string' && payload.role !== expectedRole) {
-        return undefined;
-      }
-    } catch (_) { /* bukan JWT terbaca: platform yang menolak */ }
-  }
-  return legacy;
-}
-const supabasePublishableKey = () =>
-  supabaseKeyFromEnv('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY', 'sb_publishable_');
-const supabaseSecretKey = () =>
-  supabaseKeyFromEnv('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_');
+// Kunci Supabase format baru/legacy: helper bersama fail-closed
+// (satu sumber untuk semua fungsi, B3 15 Des 2026).
+import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 
 const DEFAULT_ALLOWED_ORIGIN = 'https://liandimiko.github.io';
 const NATIVE_WEBVIEW_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);

@@ -88,6 +88,12 @@ function loadTsModule(sandbox, relPath) {
   let js = stripTypeScriptTypes(src, { mode: 'strip' });
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g,
     (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
+  // B3: import helper bersama ../_shared/ di-inline dari file aslinya
+  // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
+  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
+    () => stripTypeScriptTypes(
+      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+      { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g,
     (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
   const exported = [...js.matchAll(/export\s+(?:const|let|var|async function|function)\s+([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
@@ -278,11 +284,17 @@ test('Edge: semua fungsi membaca kunci baru + supabase-js 2.119.2', () => {
   ];
   for (const f of files) {
     const src = read(f);
-    assert.match(src, /SUPABASE_SECRET_KEYS/, f);
+    // B3: pembacaan env kunci baru hidup satu-satunya di _shared;
+    // tiap fungsi wajib mengimpornya, bukan menyalin helper lagi.
+    assert.match(src, /from '\.\.\/_shared\/supabase-key-from-env\.ts'/, f);
+    assert.doesNotMatch(src, /function supabaseKeyFromEnv/, f);
     assert.match(src, /@supabase\/supabase-js@2\.119\.2/, f);
     assert.doesNotMatch(src, /Deno\.env\.get\('SUPABASE_SERVICE_ROLE_KEY'\)/, f);
     assert.doesNotMatch(src, /Deno\.env\.get\('SUPABASE_ANON_KEY'\)/, f);
   }
+  const shared = read('supabase/functions/_shared/supabase-key-from-env.ts');
+  assert.match(shared, /SUPABASE_SECRET_KEYS/);
+  assert.match(shared, /SUPABASE_PUBLISHABLE_KEYS/);
 });
 
 test('Web: publishable diutamakan, activation sb_ tanpa Authorization Bearer', () => {
@@ -488,13 +500,10 @@ test('S-4 Edge: prefix tertukar / tanpa default gagal tertutup, bukan fallback l
   const srJwt = dummyJwt('service_role', 1);
   bot = loadBot(createFakeDb(), { SUPABASE_SERVICE_ROLE_KEY: srJwt });
   assert.equal(bot.createClientCalls[0].key, srJwt);
-  for (const f of [
-    'supabase/functions/account-cleanup/index.ts',
-    'supabase/functions/telegram-bot/core.ts',
-    'supabase/functions/webauthn/index.ts',
-  ]) {
-    assert.doesNotMatch(read(f), /Object\.values\(parsed\)/, f);
-  }
+  // B3: pagar "hanya default" sekarang satu tempat di _shared.
+  assert.doesNotMatch(
+    read('supabase/functions/_shared/supabase-key-from-env.ts'),
+    /Object\.values\(parsed\)/);
 });
 
 test('S-4 klien: build menolak sb_secret/service_role, activation menolak sb_secret', () => {
