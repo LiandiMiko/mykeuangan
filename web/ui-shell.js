@@ -89,7 +89,7 @@
     }
     updateEyeIcon();
     if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
-    bindReportControls();
+    if (typeof bindReportControls === 'function') bindReportControls();
   }
 
   function syncThemeColorMeta() {
@@ -236,7 +236,7 @@
     if (window.innerWidth < 1024) return;
     const sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
-    const collapsed = sidebar.classList.toggle('lg:-ml-60');
+    const collapsed = sidebar.classList.toggle('lg:-ml-72');
     sidebar.inert = collapsed;
     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
@@ -475,6 +475,12 @@
     const lazyReady = (root.mkLazy && typeof root.mkLazy.ensureView === 'function')
       ? root.mkLazy.ensureView(id).catch((e) => { console.error('lazy view err:', e); })
       : Promise.resolve();
+    // U19: panel view lazy digambar sesudah modulnya tiba.
+    lazyReady.then(() => {
+      if (id === 'laporan' && typeof root.bindReportControls === 'function') root.bindReportControls();
+      dirtyViews.add(id);
+      renderViewPanels(id);
+    });
     if (id === 'aset') {
       // Tambal lemot langkah 5: renderPortfolioChart TIDAK lagi
       // dijadwalkan ulang tiap switch — panel aset kotor sudah
@@ -634,6 +640,11 @@
   }
 
   function showLoadFailureBanner(err) {
+    // U34: gagal muat bukan Rp0 — angka skeleton jadi tanda strip.
+    (document.querySelectorAll ? document.querySelectorAll('[aria-busy="true"] .mk-skeleton') : []).forEach((el) => {
+      const host = el.closest('[aria-busy="true"]');
+      if (host) { host.removeAttribute('aria-busy'); host.textContent = '—'; }
+    });
     const banner = document.getElementById('appLoadErrorBanner');
     if (!banner) return;
     banner.classList.remove('hide');

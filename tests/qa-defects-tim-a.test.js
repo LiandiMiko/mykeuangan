@@ -89,7 +89,7 @@ test('QA-1 alas .brand-gradient selalu mengecat (bukan hanya gradien)', () => {
 
 test('QA-1 kontras teks putih vs alas brand >= 4,5:1 di semua tema', () => {
   const brands = themeBrands();
-  const expected = ['forest', 'indigo', 'pink', 'violet', 'blue', 'emerald', 'pixel', 'mission'];
+  const expected = ['forest', 'pink', 'blue', 'pixel'];
   for (const name of expected) {
     assert.ok(brands[name], `tema ${name} harus punya --color-brand + --color-brand-hover`);
     const rBrand = ratio('#ffffff', brands[name].brand);

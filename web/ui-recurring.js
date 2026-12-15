@@ -262,7 +262,28 @@
     const upcomingSkipped = (Array.isArray(r.skippedDates) ? r.skippedDates : [])
       .filter((d) => d >= todayStr).sort()[0] || '';
     const metaParts = [];
-    if (isActive && nextDate) metaParts.push(fillTpl(t('rec.next_on'), { date: nextDate }));
+    let dueDate = '';
+    try {
+      // U20 perf: peta jatuh tempo dihitung SEKALI per render daftar
+      // (bukan per kartu memindai seluruh riwayat).
+      const txs = DB.transactions || [];
+      const cacheKey = todayStr + '|' + txs.length + '|' + (DB.recurring || []).length;
+      if (!buildRecurringCardHtml._dueCache || buildRecurringCardHtml._dueCache.key !== cacheKey) {
+        const map = {};
+        if (typeof FinanceAnalysis !== 'undefined' && FinanceAnalysis.getDueRecurringBills) {
+          (DB.recurring || []).forEach((x) => {
+            const d = FinanceAnalysis.getDueRecurringBills([x], txs, todayStr, DB.currentPeriod, DB.payrollDay);
+            map[String(x.id)] = d && d.dueBills && d.dueBills[0] ? String(d.dueBills[0].dueDate || '') : '';
+          });
+        }
+        buildRecurringCardHtml._dueCache = { key: cacheKey, map };
+      }
+      dueDate = isActive ? (buildRecurringCardHtml._dueCache.map[String(r.id)] || '') : '';
+    } catch (_) { dueDate = ''; }
+    const overdue = Boolean(dueDate && dueDate < todayStr);
+    if (overdue) metaParts.push('⚠️ Tanggalnya sudah lewat (' + dueDate + ') — ketuk Catat untuk mencatatnya');
+    else if (dueDate === todayStr) metaParts.push('Jatuh tempo hari ini — ketuk Catat untuk mencatatnya');
+    else if (isActive && nextDate) metaParts.push(fillTpl(t('rec.next_on'), { date: nextDate }));
     if (isActive && r.endsOn && !nextDate) metaParts.push(t('rec.ended'));
     if (lastDate) metaParts.push(fillTpl(t('rec.last_on'), { date: lastDate }));
     const metaHtml = (metaParts.length || upcomingSkipped)
@@ -297,7 +318,7 @@
           <p class="font-black text-sm mt-1 tabular-nums ${amountClass}">${isIncome ? '+' : '-'}${formatRupiah(r.nominal)}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="min-h-11 px-2.5 rounded-xl bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
+          <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="min-h-11 px-2.5 rounded-xl ${overdue ? 'bg-amber-500 text-white' : 'bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink'} text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
             <i class="ph-bold ph-lightning" aria-hidden="true"></i> <span>Catat</span>
           </button>
           ${skipBtn}
@@ -387,6 +408,7 @@
         <p class="font-black text-base mt-1.5 tabular-nums text-slate-800 dark:text-white">${escapeHtmlJS(subMoney(it.nominal, it.currency))} <span class="text-xs font-bold text-slate-500 dark:text-slate-400">· ${freq}</span></p>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">${escapeHtmlJS(fillTpl(t('sub.per_month_equiv'), { amount: subMoney(it.monthlyEquivalent, it.currency) }))}</p>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">${meta.join(' · ')}</p>
+        <p class="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1">Pemakaian tidak tercatat di aplikasi — kami tidak tahu kamu masih memakai layanan ini atau tidak. Cek sendiri sebelum lanjut bayar.</p>
         <div class="flex flex-wrap items-center gap-2 mt-3">${actions}</div>
       </article>`;
   }

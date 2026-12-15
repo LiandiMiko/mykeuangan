@@ -14,7 +14,6 @@ import {
   DERIVED_VENDOR_FILES,
   VENDOR_MANIFEST,
   verifyAllVendors,
-  verifyMissionFontFiles,
   verifyPlusJakartaFontFiles,
   verifyVendorFile
 } from './scripts/fetch-vendors.mjs';
@@ -99,12 +98,8 @@ const UI_CORE_MODULES = [
   'ui-pixel-bgm.js',
   'ui-dashboard.js',
   'ui-calendar.js',
-  'ui-assets.js',
-  'ui-asset-ops.js',
-  'ui-debts.js',
   'ui-wallets.js',
   'ui-form.js',
-  'ui-reports.js',
   'ui-budget.js',
   'ui-recurring.js',
   // Langkah 5 Catat Cepat: panel Zakat di Budgeting + banner haul.
@@ -129,9 +124,7 @@ const UI_FEATURES_MODULES = [
   'ui-feat-receipt.js',
   'ui-feat-native-ux.js',
   'ui-feat-onboarding.js',
-  'ui-feat-settings.js',
   // Langkah 6 Catat Cepat: panel pengingat opt-in bot Telegram.
-  'ui-reminders.js',
   // Langkah 8 Catat Cepat: instrumentasi aktivasi anonim +
   // sakelar opt-out Pengaturan (panel dirender modul ini).
   'ui-activation.js'
@@ -155,6 +148,12 @@ const APP_TAIL_MODULES = ['sw-register.js'];
 // view dibuka / aksi dipanggil. Daftar ini HARUS sama dengan
 // LAZY_MODULE_FILES di web/lazy-modules.js (tes muat-bertahap).
 const LAZY_MODULES = [
+  'ui-assets.js',
+  'ui-asset-ops.js',
+  'ui-debts.js',
+  'ui-reports.js',
+  'ui-feat-settings.js',
+  'ui-reminders.js',
   'transaction-import.js',
   'ui-admin.js',
   'ui-ai.js',
@@ -348,34 +347,6 @@ function rewriteLocalVendorTags(html) {
     /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/press-start-2p@5\.2\.5\/index\.css"[^>]*>/i,
     '<link rel="stylesheet" href="./vendor/pixel/pixel.css">'
   );
-  // Tema Mission Control: Orbitron + JetBrains Mono self-hosted di
-  // web/mission/ (ter-commit, mengikuti pola web/pixel/ — BUKAN di
-  // web/vendor/ yang gitignored). Kedua tag fontsource di atas hanya
-  // jangkar source; tag pertama diganti menjadi
-  // ./vendor/mission/mission.css dan tag kedua DIHAPUS (satu file
-  // lokal mission.css memuat kelima @font-face) — build gagal jelas
-  // kalau mission.css/woff2 hilang atau kosong.
-  const missionCss = path.join(WEB, 'mission', 'mission.css');
-  const missionWoff2 = [
-    'orbitron-latin-700-normal.woff2',
-    'orbitron-latin-900-normal.woff2',
-    'jetbrains-mono-latin-400-normal.woff2',
-    'jetbrains-mono-latin-500-normal.woff2',
-    'jetbrains-mono-latin-700-normal.woff2'
-  ].map((f) => path.join(WEB, 'mission', f));
-  for (const [f, label] of [[missionCss, 'web/mission/mission.css'], ...missionWoff2.map((p) => [p, `web/mission/${path.basename(p)}`])]) {
-    if (!fs.existsSync(f) || fs.statSync(f).size === 0) {
-      throw new Error(`Tema Mission tidak lengkap: ${label} tidak ada/kosong — file ter-commit di web/mission/.`);
-    }
-  }
-  out = out.replace(
-    /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/orbitron@5\.2\.8\/index\.css"[^>]*>/i,
-    '<link rel="stylesheet" href="./vendor/mission/mission.css">'
-  );
-  out = out.replace(
-    /<link[^>]*href="https:\/\/cdn\.jsdelivr\.net\/npm\/@fontsource\/jetbrains-mono@5\.2\.8\/index\.css"[^>]*>/i,
-    ''
-  );
   // Sprint 1 UX (v3.20.34) — Plus Jakarta Sans (font heading Modern
   // Fintech Premium) self-hosted di web/plus-jakarta/ (ter-commit,
   // mengikuti pola web/mission/). Tag fontsource di atas hanya jangkar
@@ -441,24 +412,12 @@ function verifyRequiredVendorFiles() {
     if (!fs.existsSync(f)) problems.push(`Tema Pixel tidak ada: ${f} (file ter-commit di web/pixel/)`);
     else if (fs.statSync(f).size === 0) problems.push(`Tema Pixel kosong: ${f}`);
   }
-  // Tema Mission Control: font Orbitron + JetBrains Mono ter-commit di
-  // web/mission/ — build gagal bila hilang/kosong/hash tidak cocok
-  // (hash diverifikasi, bukan hanya ada — pola VENDOR_MANIFEST).
-  try {
-    verifyMissionFontFiles();
-  } catch (err) {
-    problems.push(String(err.message || err));
-  }
   // Sprint 1 UX (v3.20.34) — Plus Jakarta Sans ter-commit di
   // web/plus-jakarta/ — build gagal bila hilang/kosong/hash tidak cocok.
   try {
     verifyPlusJakartaFontFiles();
   } catch (err) {
     problems.push(String(err.message || err));
-  }
-  for (const f of [path.join('web', 'mission', 'mission.css'), path.join('web', 'mission', 'OFL.txt'), path.join('web', 'mission', 'OFL-JetBrainsMono.txt')]) {
-    if (!fs.existsSync(f)) problems.push(`Tema Mission tidak ada: ${f} (file ter-commit di web/mission/)`);
-    else if (fs.statSync(f).size === 0) problems.push(`Tema Mission kosong: ${f}`);
   }
   if (problems.length) {
     throw new Error(`Build dibatalkan — vendor tidak lengkap / tidak terverifikasi:\n- ${problems.join('\n- ')}\nJalankan: node scripts/fetch-vendors.mjs && npm run build:css`);
@@ -698,17 +657,6 @@ if (fs.existsSync(subsetRoot)) {
 const pixelRoot = path.join('web', 'pixel');
 if (fs.existsSync(pixelRoot)) {
   vendorAssets.push(...copyVendorDir(pixelRoot, path.join(OUT, 'vendor', 'pixel'), './vendor/pixel'));
-}
-
-// Tema Mission Control: font Orbitron + JetBrains Mono (web/mission/,
-// ter-commit mengikuti pola web/pixel/) disalin ke
-// dist/vendor/mission/ dan ikut ter-precache SW — termasuk OFL.txt
-// (lisensi ikut terkirim bersama font). woff2 hanya diunduh browser
-// saat tema Mission aktif (@font-face lazy) — tidak ada preload
-// untuk font ini.
-const missionRoot = path.join('web', 'mission');
-if (fs.existsSync(missionRoot)) {
-  vendorAssets.push(...copyVendorDir(missionRoot, path.join(OUT, 'vendor', 'mission'), './vendor/mission'));
 }
 
 // Sprint 1 UX (v3.20.34) — Plus Jakarta Sans (web/plus-jakarta/,

@@ -50,26 +50,13 @@
     </div>
   </div>
 
-  <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5 mb-5">
-    <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3.5 sm:mb-4 flex items-center gap-2">
-      <i class="ph ph-plus-circle text-brand" aria-hidden="true"></i>
-      <span class="mk-tt-lead" data-i18n="budget.btn_save_lead">Simpan</span> <span class="mk-tt-rest" data-i18n="budget.btn_save_rest">Budget</span>
-    </h3>
-    <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-      <div>
-        <label for="budgetKategori" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-500 dark:text-slate-400" data-i18n="budget.kategori">Kategori</label>
-        <select id="budgetKategori" class="w-full min-h-12 px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand font-medium text-slate-800 dark:text-white text-sm"></select>
-      </div>
-      <div>
-        <label for="budgetJumlah" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-500 dark:text-slate-400" data-i18n="budget.jumlah">Jumlah Budget (Rp)</label>
-        <input type="text" id="budgetJumlah" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="0" class="w-full min-h-12 px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand font-bold text-slate-800 dark:text-white text-sm tabular-nums">
-      </div>
-      <button type="button" data-action="saveBudget" class="min-h-12 px-6 py-2.5 bg-brand text-white rounded-2xl font-bold text-sm hover:bg-brand-hover transition-colors shadow-sm flex items-center gap-2 justify-center">
-        <i class="ph-bold ph-check" aria-hidden="true"></i> <span data-i18n="btn.simpan">Simpan</span>
-      </button>
-    </div>
-  </div>
-
+  <!-- U18: sub-tab Budgeting + pintu HP ke Target/Tagihan; ringkasan di atas form simpan. -->
+  <nav class="mb-4 flex gap-1.5 overflow-x-auto no-scrollbar" aria-label="Bagian Budgeting" data-budget-subtabs>
+    <button type="button" data-action="openBudgetingSection" data-args='["budgetAnalysisTitle"]' class="min-h-11 px-4 rounded-full bg-brand text-white text-xs font-bold shrink-0">Ringkasan</button>
+    <button type="button" data-action="openBudgetingSection" data-args='["budgetListTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0">Budget Kategori</button>
+    <button type="button" data-action="openBudgetingSection" data-args='["financialGoalsTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0">Target</button>
+    <button type="button" data-action="openBudgetingSection" data-args='["recurringTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0">Tagihan</button>
+  </nav>
   <section class="mb-5 sm:mb-6" aria-labelledby="budgetAnalysisTitle">
     <div class="mb-3">
       <h3 id="budgetAnalysisTitle" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="budget.analysis_title_lead">Analisis</span> <span class="mk-tt-rest" data-i18n="budget.analysis_title_rest">keuangan</span></h3>
@@ -114,8 +101,28 @@
     </div>
   </section>
 
+  <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5 mb-5">
+    <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3.5 sm:mb-4 flex items-center gap-2">
+      <i class="ph ph-plus-circle text-brand" aria-hidden="true"></i>
+      <span class="mk-tt-lead" data-i18n="budget.btn_save_lead">Simpan</span> <span class="mk-tt-rest" data-i18n="budget.btn_save_rest">Budget</span>
+    </h3>
+    <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-3 items-end">
+      <div>
+        <label for="budgetKategori" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-500 dark:text-slate-400" data-i18n="budget.kategori">Kategori</label>
+        <select id="budgetKategori" class="w-full min-h-12 px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand font-medium text-slate-800 dark:text-white text-sm"></select>
+      </div>
+      <div>
+        <label for="budgetJumlah" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-500 dark:text-slate-400" data-i18n="budget.jumlah">Jumlah Budget (Rp)</label>
+        <input type="text" id="budgetJumlah" inputmode="numeric" enterkeyhint="done" autocomplete="off" placeholder="0" class="w-full min-h-12 px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand font-bold text-slate-800 dark:text-white text-sm tabular-nums">
+      </div>
+      <button type="button" data-action="saveBudget" class="min-h-12 px-6 py-2.5 bg-brand text-white rounded-2xl font-bold text-sm hover:bg-brand-hover transition-colors shadow-sm flex items-center gap-2 justify-center">
+        <i class="ph-bold ph-check" aria-hidden="true"></i> <span data-i18n="btn.simpan">Simpan</span>
+      </button>
+    </div>
+  </div>
+
   <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden mb-6 sm:mb-8">
-    <div id="budgetList"></div>
+    <h3 id="budgetListTitle" class="sr-only">Budget per Kategori</h3><div id="budgetList"></div>
   </div>
 
   <!-- TARGET KEUANGAN (FINANCIAL GOALS) -->

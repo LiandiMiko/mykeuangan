@@ -576,7 +576,7 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   // Revisi PR #64 (tema Ramp, dua-nada D-R1): dash.* 78 -> 84
   // (+6 kunci: dash.trend_title_lead/rest, dash.recent_title_lead/rest,
   // dash.utang_piutang_lead/rest).
-  assert.equal(countPrefix('dash.'), 89, 'grup dash.* harus 89 kunci (84 + 5 kunci pita siklus/empty audit 7 Des 2026)');
+  assert.equal(countPrefix('dash.'), 91, 'grup dash.* harus 91 kunci (89 + 2 kunci lipatan wawasan Gelombang U)');
   // Placeholder {n} di kamus + .replace di situs pemakaian menghasilkan
   // kalimat yang karakternya persis sama dengan txMsg lama (ID dan EN).
   const render = (dict, key, val) => dict[key].replace('{n}', val);

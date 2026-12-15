@@ -129,7 +129,7 @@ test('Konoha Wave 2 P1: ui-delegated-actions mengaktifkan Enter/Space pada role=
 });
 
 test('Konoha Wave 2 P1: layout sticky tombol form mobile, role #kalenderGrid, kontras tombol bahasa dark mode, dan sync <html lang>', () => {
-  assert.match(formHtml, /bottom-\[calc\(3\.5rem\+var\(--safe-area-inset-bottom,env\(safe-area-inset-bottom,0px\)\)\)\]/);
+  assert.match(formHtml, /bottom-\[calc\(4\.75rem\+var\(--safe-area-inset-bottom,env\(safe-area-inset-bottom,0px\)\)\)\]/);
   assert.doesNotMatch(dashboardHtml, /id="kalenderGrid"[^>]*role="grid"/);
   assert.match(dashboardHtml, /id="kalenderGrid"[^>]*role="region"/);
   for (const html of [indexHtml, settingsHtml]) {

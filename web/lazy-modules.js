@@ -25,6 +25,12 @@
   'use strict';
 
   var LAZY_MODULE_FILES = [
+    'ui-assets.js',
+    'ui-asset-ops.js',
+    'ui-debts.js',
+    'ui-reports.js',
+    'ui-feat-settings.js',
+    'ui-reminders.js',
     'transaction-import.js',
     'ui-admin.js',
     'ui-ai.js',
@@ -41,14 +47,29 @@
   var VIEW_MODULES = {
     admin: ['ui-admin.js'],
     ai: ['ui-ai.js', 'ui-pro-insights.js'],
-    aset: ['ui-pro-insights.js'],
-    laporan: ['ui-export.js', 'ui-feat-backup.js', 'ui-pro-reports.js', 'transaction-import.js']
+    aset: ['ui-assets.js', 'ui-asset-ops.js', 'ui-pro-insights.js'],
+    utang: ['ui-debts.js'],
+    settings: ['ui-feat-settings.js', 'ui-reminders.js'],
+    laporan: ['ui-reports.js', 'ui-export.js', 'ui-feat-backup.js', 'ui-pro-reports.js', 'transaction-import.js']
   };
 
   // Aksi data-action -> modul pemiliknya. Dispatcher
   // (ui-delegated-actions.js) memakai peta ini: aksi yang fungsinya
   // belum ada dimuat dulu modulnya, baru aksinya dijalankan.
   var ACTION_MODULES = {
+    refreshAssetPrices: 'ui-assets.js',
+    deleteAsset: 'ui-assets.js',
+    topUpAsset: 'ui-asset-ops.js',
+    withdrawAsset: 'ui-asset-ops.js',
+    manageDebtEntity: 'ui-debts.js',
+    transactDebt: 'ui-debts.js',
+    resetReportFilters: 'ui-reports.js',
+    downloadTransactionTemplate: 'ui-reports.js',
+    importTransactionsCsv: 'ui-reports.js',
+    openSharedWorkspacesModal: 'ui-feat-settings.js',
+    toggleReminder: 'ui-reminders.js',
+    setReminderHour: 'ui-reminders.js',
+    testTelegramReminder: 'ui-reminders.js',
     // ui-admin.js
     loadAdminData: 'ui-admin.js',
     filterAdminUsersTable: 'ui-admin.js',

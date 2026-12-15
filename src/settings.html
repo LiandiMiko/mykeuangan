@@ -23,7 +23,7 @@
         <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-user-gear text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
           <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.account_pin">Akun &amp; PIN</span>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.account_pin_sub">Email, kata sandi, PIN &amp; biometrik</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="settings.account_pin_sub">Email, kata sandi, PIN &amp; biometrik</span>
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
@@ -31,7 +31,7 @@
         <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-calendar text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
           <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.payday">Tanggal Gajian</span>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.payday_sub">Awal siklus bulanan &amp; Cashflow Runway</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="settings.payday_sub">Awal siklus bulananmu — acuan hitung sisa uang</span>
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
@@ -39,15 +39,15 @@
         <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-star text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
           <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.primary_wallet">Dompet Utama</span>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate"><span data-i18n="settings.primary_wallet_sub">Acuan Cashflow Runway (bank saja)</span><span id="settingsPrimaryWalletName"></span></span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words"><span data-i18n="settings.primary_wallet_sub">Acuan hitung sisa uang (dompet bank saja)</span><span id="settingsPrimaryWalletName"></span></span>
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
       <button type="button" id="settingsWorkspaceBtn" data-action="openSharedWorkspacesModal" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
         <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-users text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
-          <span class="block text-sm font-bold text-slate-800 dark:text-white">Workspace Bersama</span>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate">Buku kas kolaboratif keluarga atau tim dengan RLS multi-anggota</span>
+          <span class="block text-sm font-bold text-slate-800 dark:text-white">Buku Kas Bersama</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words">Buku kas bersama keluarga atau tim — tiap anggota hanya melihat buku yang ia ikuti</span>
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
@@ -75,10 +75,10 @@
           <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-palette text-lg" aria-hidden="true"></i></span>
           <span class="min-w-0">
             <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.theme">Tema Warna</span>
-            <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.theme_sub">Forest, Pink, Blue, Pixel dan Ramp</span>
+            <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="settings.theme_sub">Forest, Pink, Blue, Pixel dan Ramp</span>
           </span>
         </span>
-        <span class="flex flex-wrap gap-1 items-center" role="group" aria-label="Pilih tema warna">
+        <span class="flex flex-nowrap gap-1 items-center overflow-x-auto" role="group" aria-label="Pilih tema warna">
           <button type="button" data-theme-btn="" data-action="setTheme" data-args='[""]' aria-pressed="false" aria-label="Tema warna Forest (Default)" title="Forest (Default)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#176B4D"></span></button>
           <button type="button" data-theme-btn="theme-pink" data-action="setTheme" data-args='["theme-pink"]' aria-pressed="false" aria-label="Tema warna Pink" title="Pink" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-pink-600 block"></span></button>
           <button type="button" data-theme-btn="theme-blue" data-action="setTheme" data-args='["theme-blue"]' aria-pressed="false" aria-label="Tema warna Biru" title="Biru" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-blue-600 block"></span></button>
@@ -121,7 +121,7 @@
         <span class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0"><i class="ph ph-telegram-logo text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
           <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.telegram">Telegram</span>
-          <span class="block text-xs text-slate-500 dark:text-slate-400 truncate" data-i18n="settings.telegram_sub">Hubungkan bot Telegram pribadimu</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="settings.telegram_sub">Hubungkan bot Telegram pribadimu</span>
         </span>
         <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
@@ -132,7 +132,7 @@
         <button type="button" data-action="installPwaApp" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
           <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-download-simple text-lg" aria-hidden="true"></i></span>
           <span class="flex-1 min-w-0">
-            <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.pwa">Install Aplikasi (PWA)</span>
+            <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.pwa">Pasang Aplikasi di HP/Laptop</span>
           </span>
           <i class="ph ph-caret-right text-slate-400 shrink-0" aria-hidden="true"></i>
         </button>

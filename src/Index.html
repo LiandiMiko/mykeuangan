@@ -94,7 +94,7 @@
   <!-- ================= SIDEBAR ================= -->
   <!-- Sprint 1 UX (v3.20.34): lebar desktop 288px -> 240px (lg:w-60,
     blueprint §10.1); toggleSidebar memakai lg:-ml-60 (web/ui-shell.js). -->
-  <aside id="sidebar" aria-label="Menu navigasi" class="hidden lg:flex lg:w-60 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 flex-col z-40 lg:sticky lg:top-0 lg:h-dvh mk-sidebar-transition">
+  <aside id="sidebar" aria-label="Menu navigasi" class="hidden lg:flex lg:w-72 shrink-0 bg-white dark:bg-slate-900 border-r border-slate-200/70 dark:border-slate-800 flex-col z-40 lg:sticky lg:top-0 lg:h-dvh mk-sidebar-transition">
     <div class="px-5 py-4 sm:p-6 flex items-center justify-between shrink-0">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 sm:w-11 sm:h-11 brand-gradient brand-border-glow rounded-2xl flex items-center justify-center shrink-0">
@@ -107,7 +107,7 @@
       </div>
     </div>
     
-<nav class="flex-1 px-3.5 space-y-1 overflow-y-auto mt-1" aria-label="Menu utama">
+<nav class="flex-1 min-h-[260px] px-3.5 space-y-1 overflow-y-auto mt-1" aria-label="Menu utama">
   <!-- Sprint 1 UX (v3.20.34) Fase 2: sidebar dikelompokkan — Utama /
     Kelola / Lainnya. Baru: "Catat Transaksi" (aksi inti, membuka menu
     Catat Kilat 4 kartu), "Pengaturan" (view sungguhan). "Pembaruan"
@@ -163,7 +163,7 @@
   </button>
 </nav>
 
-        <div class="p-4 shrink-0">
+        <div class="p-4 shrink-0 max-h-[44dvh] overflow-y-auto" data-sidebar-footer>
       <!-- PEMBARUAN — Sprint 1 UX Fase 2: pindah dari nav utama ke
         footer sidebar (halaman rilis, bukan area kerja). Dot merah
         tetap terlihat; role="img" supaya screen reader membacanya.
@@ -212,7 +212,7 @@
           (tombol pertama, data-theme-btn=""), Indigo tetap sebagai
           opsi eksplisit. Tombol 44px (w-11) + flex-wrap: 5 swatch
           tidak muat sebaris di sidebar 240px. -->
-        <div class="flex flex-wrap gap-1 items-center" role="group" aria-label="Pilih tema warna">
+        <div class="flex flex-nowrap gap-1 items-center" role="group" aria-label="Pilih tema warna">
           <button type="button" data-theme-btn="" data-action="setTheme" data-args='[""]' aria-pressed="false" aria-label="Tema warna Forest (Default)" title="Forest (Default)" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full block" style="background:#176B4D"></span></button>
           <button type="button" data-theme-btn="theme-pink" data-action="setTheme" data-args='["theme-pink"]' aria-pressed="false" aria-label="Tema warna Pink" title="Pink" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-pink-600 block"></span></button>
           <button type="button" data-theme-btn="theme-blue" data-action="setTheme" data-args='["theme-blue"]' aria-pressed="false" aria-label="Tema warna Biru" title="Biru" class="w-11 h-11 rounded-full flex items-center justify-center"><span class="theme-swatch w-7 h-7 rounded-full bg-blue-600 block"></span></button>

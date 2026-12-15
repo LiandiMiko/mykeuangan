@@ -263,7 +263,7 @@ test('C3: migrasi mencabut INSERT tabel+kolom, drop policy mati, SELECT dipertah
   const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
   const entry = manifest.migrations.find((m) => m.file === '20261215140000_profiles_insert_grant_hardening.sql');
   assert.ok(entry, 'entri manifest C3 ada');
-  assert.match(manifest._comment.join(' '), /PRA-REGISTRASI[\s\S]*20261215140000[\s\S]*BELUM benar/);
+  assert.match(manifest._comment.join(' '), /C3 20261215140000[\s\S]*SUDAH terpasang/);
 
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /profiles-insert-grant-regression\.sql/);

@@ -410,8 +410,10 @@
         // C5: tampilkan nominal mentah dari file -> hasil baca,
         // supaya "1,500" yang dibaca Rp 1.500 (atau Rp 1,50)
         // terlihat sebelum simpan, bukan sesudahnya.
+        // D1: nominal mentah ikut disamarkan saat mode sembunyikan nominal.
+        const rawText = root.hideNominal ? '••••••' : item.amountRaw;
         const amountText = item.amountRaw
-          ? `${item.amountRaw} ${t('lap.import_amount_read_as')} ${parsedText}${item.amountAmbiguous ? ' ⚠️' : ''}`
+          ? `${rawText} ${t('lap.import_amount_read_as')} ${parsedText}${item.amountAmbiguous ? ' ⚠️' : ''}`
           : parsedText;
         const rowText = `${item.transaction.tanggal} · ${amountText} · ${item.transaction.keterangan || ''}`;
         const marker = item.ruleInfo && item.ruleInfo.source
@@ -455,7 +457,7 @@
           <p>${escapeHtmlJS(t('lap.import_total_out'))}: <strong>${escapeHtmlJS(root.hideNominal || Number.isInteger(totalOut) ? formatRupiah(totalOut) : 'Rp ' + totalOut.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</strong></p>
           <p>${escapeHtmlJS(t('lap.import_duplicates'))}: <strong>${result.duplicateCount}</strong></p>
           <p>${escapeHtmlJS(t('lap.import_invalid'))}: <strong>${result.invalidCount}</strong></p>
-          <ul class="max-h-52 overflow-y-auto text-xs text-slate-600 dark:text-slate-300">${preview}</ul>
+          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">↕ ${escapeHtmlJS(t('lap.import_scroll_hint'))} (${validRows.length})</p><ul tabindex="0" aria-label="${escapeHtmlJS(t('lap.import_scroll_hint'))}" class="max-h-52 overflow-y-auto overscroll-contain text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 rounded-xl px-2">${preview}</ul>
           ${invalidRows ? `<div><h4 class="font-semibold">${escapeHtmlJS(t('lap.import_invalid'))}</h4><ul class="max-h-40 overflow-y-auto text-xs text-rose-600 dark:text-rose-400">${invalidRows}</ul></div>` : ''}
         </div>`;
 

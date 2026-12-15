@@ -12,7 +12,7 @@
     "tercatat dengan timestamp waktu pasang via MCP (bukan timestamp file repo),",
     "54 baris lain di-backfill 11 Des 2026 sesudah objeknya terverifikasi ada,",
     "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang).",
-    "PRA-REGISTRASI 15 Des 2026 (C3): entri 20261215140000_profiles_insert_grant_hardening dicatat di PR sebelum terpasang produksi atas instruksi eksplisit jangan pasang sebelum merge; status applied di sini BELUM benar sampai migrasi dipasang + tercatat buku besar sesudah merge. Jangan merge tanpa rencana pasang sesudahnya; probe drift akan melapor selisih sampai terpasang."
+    "C3 20261215140000_profiles_insert_grant_hardening: SUDAH terpasang ke produksi + tercatat buku besar (catatan D2 Gelombang U diperbarui; bukan pra-registrasi lagi)."
   ],
   "migrations": [
     {

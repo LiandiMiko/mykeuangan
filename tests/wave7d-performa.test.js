@@ -205,7 +205,7 @@ test('7d-b dist: SEMUA tag app defer, jumlah = file dist/app minus modul lazy, u
   // Gelombang 1 muat bertahap: modul lazy ada di dist/app +
   // ter-precache, tapi SENGAJA tanpa tag — dimuat lazy-modules.js
   // saat view/aksi pertama dipakai.
-  const lazyFiles = ['transaction-import.js', 'ui-admin.js', 'ui-ai.js', 'ui-export.js',
+  const lazyFiles = ['ui-assets.js','ui-asset-ops.js','ui-debts.js','ui-reports.js','ui-feat-settings.js','ui-reminders.js','transaction-import.js', 'ui-admin.js', 'ui-ai.js', 'ui-export.js',
     'ui-feat-backup.js', 'ui-pro-palette.js', 'ui-pro-reports.js', 'ui-pro-insights.js',
     // Tambal lag 2 langkah 3: kamus EN malas, dimuat ensureLangDict.
     'i18n-en.js'];
