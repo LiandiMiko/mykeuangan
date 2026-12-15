@@ -284,6 +284,14 @@
   function isNonFlowCategory(category) {
     return isDebtCategory(category) || isAdjustmentCategory(category);
   }
+  // S3 penantang PR #90: SATU predikat "arus IDR yang boleh masuk
+  // total rupiah" — bukan utang/piutang/penyesuaian (case-insensitive,
+  // spasi diabaikan) dan mata uang transaksi IDR (snapshot currency,
+  // fallback dompet pemiliknya). Semua total harian/mingguan/hero/
+  // rekap memakai ini supaya angkanya satu sumber.
+  function isCountableFlowTx(tx, wallets) {
+    return Boolean(tx) && !isNonFlowCategory(tx.kategori) && isIdrTx(tx, wallets);
+  }
 
   function summarizePeriod(budgets, transactions, period, payrollDay) {
     const monthlyBudgets = (budgets || []).filter((budget) =>
@@ -1074,7 +1082,7 @@
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,
-    parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory,
+    parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
     isValidIsoDay, addDaysIsoDay, addMonthsClamped, normalizeRecurringRule, nextRecurringOccurrence,

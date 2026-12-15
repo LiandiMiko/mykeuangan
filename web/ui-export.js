@@ -136,8 +136,10 @@
       let totalMasuk = 0;
       let totalKeluar = 0;
       txs.forEach((r) => {
-        const cat = String(r.kategori || '');
-        if (cat.startsWith('Utang') || cat.startsWith('Piutang')) return;
+        const core = root.FinanceAnalysisCore;
+        if (core && typeof core.isNonFlowCategory === 'function'
+          ? core.isNonFlowCategory(r.kategori)
+          : /^(utang|piutang)/i.test(String(r.kategori || '').trim()) || String(r.kategori || '').trim().toLowerCase() === 'penyesuaian saldo') return;
         // G5: kartu ringkasan PDF berbasis IDR; baris valas tetap
         // tampil di tabel dengan mata uangnya sendiri.
         if ((typeof txCurrencyOf === 'function' ? txCurrencyOf(r) : (r.currency || 'IDR')) !== 'IDR') return;

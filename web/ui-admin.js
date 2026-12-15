@@ -796,6 +796,13 @@
     if (at < 1) return s;
     return s.slice(0, 1) + '•••' + s.slice(at);
   }
+  // Ringan penantang PR #90: body/title dari server bisa memuat email
+  // utuh — samarkan semua alamat email di dalamnya, bukan hanya baris
+  // target_email di bawah.
+  function maskEmailsInText(text) {
+    return String(text || '').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
+      (m) => maskAdminEmail(m));
+  }
   function buildAdminNotificationHtml(n) {
     const unread = !n.read_at;
     const isWarning = n.type === 'deletion_warning';
@@ -806,15 +813,15 @@
     const deleteOn = isWarning ? adminNotificationDeletionDate(n) : '';
     let html = '<div class="py-3.5' + (unread ? ' -mx-3 sm:-mx-4 px-3 sm:px-4 rounded-xl bg-rose-50/60 dark:bg-rose-500/5 border-l-4 border-rose-500' : '') + '">'
       + '<div class="flex items-start justify-between gap-2">'
-      + '<p class="font-bold text-sm text-slate-800 dark:text-white min-w-0">' + escapeHtmlJS(n.title || '-') + '</p>'
+      + '<p class="font-bold text-sm text-slate-800 dark:text-white min-w-0">' + escapeHtmlJS(maskEmailsInText(n.title || '-')) + '</p>'
       + '<div class="flex items-center gap-1.5 shrink-0">'
       + (unread ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-600 text-white">' + escapeHtmlJS(admT('adm.notif_new')) + '</span>' : '')
       + '<span class="px-2 py-0.5 rounded-md text-xs font-bold ' + typeBadgeCls + '">' + escapeHtmlJS(typeLabel) + '</span>'
       + '</div></div>'
-      + '<p class="text-xs text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line">' + escapeHtmlJS(n.body || '') + '</p>'
+      + '<p class="text-xs text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-line">' + escapeHtmlJS(maskEmailsInText(n.body || '')) + '</p>'
       + '<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">' + escapeHtmlJS(maskAdminEmail(n.target_email)) + ' &middot; ' + escapeHtmlJS(formatLastChangeDate(n.created_at) || '-') + '</p>';
     if (deleteOn) {
-      html += '<p class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">' + escapeHtmlJS(admT('adm.notif_delete_on')) + ' ' + escapeHtmlJS(deleteOn) + ' pukul 02.00 WIB — login saja cukup untuk membatalkan.</p>';
+      html += '<p class="mt-1 text-xs font-semibold text-rose-600 dark:text-rose-400">' + escapeHtmlJS(admT('adm.notif_delete_on')) + ' ' + escapeHtmlJS(deleteOn) + ' ' + escapeHtmlJS(admT('adm.notif_delete_suffix')) + '</p>';
     }
     if (unread) {
       html += '<button type="button" data-admin-notif-read data-notif-id="' + escapeHtmlJS(String(n.id || '')) + '" class="mt-2 min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer">' + escapeHtmlJS(admT('adm.notif_mark_read')) + '</button>';

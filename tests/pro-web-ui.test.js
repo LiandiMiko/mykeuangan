@@ -230,7 +230,7 @@ test('wave v3.15 hardens offline read cache, PIN lockout/auto-lock, delete accou
   assert.match(supabaseAdminJs, /api_deleteOwnAccount/);
 
   assert.match(supabaseRecordsJs, /tx\.keterangan\s*\|\|\s*''\)\.trim\(\)\.toLocaleLowerCase\(\)/);
-  assert.match(uiExportJs, /cat\.startsWith\('Utang'\)/);
+  assert.match(uiExportJs, /isNonFlowCategory\(r\.kategori\)/);
   assert.match(uiReportsJs, /template-transaksi-mykeuguech\.csv/);
   assert.doesNotMatch(uiReportsJs, /template-transaksi-mykeuangan\.csv/);
   assert.match(swJs, /targetCacheKey/);

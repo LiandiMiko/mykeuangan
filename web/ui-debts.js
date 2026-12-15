@@ -6,6 +6,18 @@
 (function (root) {
   'use strict';
 
+  // Ringan penantang PR #90: mata uang transaksi konsisten dengan
+  // core — snapshot currency, fallback dompet pemiliknya (bukan
+  // asal IDR bila kolom currency kosong tapi dompetnya valas).
+  function isIdrDebtTx(tx) {
+    const core = root.FinanceAnalysisCore;
+    if (core && typeof core.isIdrTx === 'function') return core.isIdrTx(tx, DB.wallets || []);
+    const cur = String((tx && tx.currency) || '').trim().toUpperCase();
+    if (cur) return cur === 'IDR';
+    const w = (DB.wallets || []).find((x) => x && String(x.id) === String(tx && tx.walletId));
+    return !w || String(w.currency || 'IDR').trim().toUpperCase() === 'IDR';
+  }
+
   function computeDebtBalances() {
     const debtBal = { UtangApp: {}, UtangPerson: {}, Piutang: {} };
     (DB.entities.UtangApp || []).forEach((e) => { debtBal.UtangApp[e] = 0; });
@@ -15,7 +27,7 @@
     (DB.transactions || []).forEach((tx) => {
       // G5: kartu utang/piutang berbasis Rupiah; transaksi dompet
       // valas tidak dicampur ke saldo entitas IDR.
-      if (String(tx.currency || 'IDR').toUpperCase() !== 'IDR') return;
+      if (!isIdrDebtTx(tx)) return;
       const match = /^(UtangApp|UtangPerson|Piutang) - (.+)$/i.exec(String(tx.kategori || ''));
       if (!match) return;
       const group = Object.keys(debtBal).find(g => g.toLowerCase() === match[1].toLowerCase());
@@ -28,7 +40,7 @@
     return debtBal;
   }
 
-  function buildDebtCard(group, name, bal, iconCol, btnAddTxt, btnPayTxt) {
+  function buildDebtCard(group, name, bal, iconCol, btnAddTxt, btnPayTxt, hasTx) {
     let iconName = 'user-circle';
     if (group === 'UtangApp') iconName = 'device-mobile';
     if (group === 'Piutang') iconName = 'hand-coins';
@@ -54,7 +66,7 @@
           </div>
         </div>
         <p class="text-xl font-black mb-1 text-slate-800 dark:text-white tabular-nums">${formatRupiah(bal).replace(',00', '')}</p>
-        ${bal < 0 ? '<p class="text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">Lebih bayar — saldo negatif, periksa catatan bayar terakhir.</p>' : bal === 0 ? '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-3">Lunas</p>' : '<p class="mb-3"></p>'}
+        ${bal < 0 ? '<p class="text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">Lebih bayar — saldo negatif, periksa catatan bayar terakhir.</p>' : bal === 0 && hasTx ? '<p class="text-xs font-bold text-emerald-700 dark:text-emerald-300 mb-3">Lunas</p>' : bal === 0 ? '<p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-3">Belum ada transaksi</p>' : '<p class="mb-3"></p>'}
         <div class="flex gap-2">
           <button type="button" data-debt-action="add" data-debt-group="${safeGroup}" data-debt-name="${safeName}" class="flex-1 min-h-[44px] py-2 bg-white dark:bg-slate-700 rounded-xl border border-slate-200 dark:border-slate-600 text-xs font-bold shadow-sm hover:bg-slate-100 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 transition-colors">
             ${btnAddTxt}
@@ -87,7 +99,7 @@
     const sumGroup = (g) => Object.values(debtBal[g]).reduce((a, b) => a + b, 0);
     let otherUtang = 0; let otherPiutang = 0; const otherNames = new Set();
     (DB.transactions || []).forEach((tx) => {
-      if (String(tx.currency || 'IDR').toUpperCase() !== 'IDR') return;
+      if (!isIdrDebtTx(tx)) return;
       const cat = String(tx.kategori || '').trim();
       if (!/^(utang|piutang)/i.test(cat)) return;
       if (/^(UtangApp|UtangPerson|Piutang) - .+$/i.test(cat)) return;
@@ -110,6 +122,11 @@
       { id: 'list-utang-person', group: 'UtangPerson', iconCol: 'text-amber-500', addTxt: 'Pinjam', payTxt: 'Bayar' },
       { id: 'list-piutang', group: 'Piutang', iconCol: 'text-emerald-500', addTxt: 'Beri', payTxt: 'Terima' }
     ];
+    const txEntityKeys = new Set();
+    (DB.transactions || []).forEach((tx) => {
+      const m = /^(UtangApp|UtangPerson|Piutang) - (.+)$/i.exec(String(tx.kategori || ''));
+      if (m) txEntityKeys.add(m[1].toLowerCase() + '::' + m[2]);
+    });
     groups.forEach((g) => {
       const el = document.getElementById(g.id);
       if (!el) return;
@@ -118,10 +135,11 @@
       // warna teks (U3) — struktur baru ini memakai text-slate-500 yang
       // sudah lolos kontras, jadi perbaikan warna itu terserap di sini.
       const names = Object.keys(debtBal[g.group]);
-      const active = names.filter((n) => debtBal[g.group][n] !== 0);
-      const settled = names.filter((n) => debtBal[g.group][n] === 0);
-      renderHtml(el, (active.map((n) => buildDebtCard(g.group, n, debtBal[g.group][n], g.iconCol, g.addTxt, g.payTxt)).join('') +
-        (settled.length ? `<details class="rounded-2xl border border-slate-100 dark:border-slate-800 p-3"><summary class="text-xs font-bold cursor-pointer min-h-11 flex items-center">Lunas (${settled.length}) — ketuk untuk lihat</summary><div class="space-y-3 mt-2">${settled.map((n) => buildDebtCard(g.group, n, 0, g.iconCol, g.addTxt, g.payTxt)).join('')}</div></details>` : '')) || `<div class="py-6 px-4 text-center">
+      const hasTxOf = (n) => txEntityKeys.has(g.group.toLowerCase() + '::' + n);
+      const active = names.filter((n) => debtBal[g.group][n] !== 0 || !hasTxOf(n));
+      const settled = names.filter((n) => debtBal[g.group][n] === 0 && hasTxOf(n));
+      renderHtml(el, (active.map((n) => buildDebtCard(g.group, n, debtBal[g.group][n], g.iconCol, g.addTxt, g.payTxt, hasTxOf(n))).join('') +
+        (settled.length ? `<details class="rounded-2xl border border-slate-100 dark:border-slate-800 p-3"><summary class="text-xs font-bold cursor-pointer min-h-11 flex items-center">Lunas (${settled.length}) — ketuk untuk lihat</summary><div class="space-y-3 mt-2">${settled.map((n) => buildDebtCard(g.group, n, 0, g.iconCol, g.addTxt, g.payTxt, true)).join('')}</div></details>` : '')) || `<div class="py-6 px-4 text-center">
           <i class="ph ph-hand-coins text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
           <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('utang.kosong'))}</p>
           <button type="button" data-action="manageDebtEntity" data-args='["add", "${g.group}"]' class="mt-3 min-h-10 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">

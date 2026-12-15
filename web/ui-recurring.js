@@ -267,7 +267,12 @@
       // U20 perf: peta jatuh tempo dihitung SEKALI per render daftar
       // (bukan per kartu memindai seluruh riwayat).
       const txs = DB.transactions || [];
-      const cacheKey = todayStr + '|' + txs.length + '|' + (DB.recurring || []).length;
+      // Ringan penantang PR #90: kunci memuat ISI aturan (bukan cuma
+      // jumlahnya) + versi data — edit aturan/transaksi tanpa ubah
+      // jumlah tidak boleh menyajikan peta jatuh tempo basi.
+      const cacheKey = todayStr + '|' + txs.length + '|'
+        + (root.mkAgg && typeof root.mkAgg.version === 'function' ? root.mkAgg.version() : '')
+        + '|' + JSON.stringify(DB.recurring || []);
       if (!buildRecurringCardHtml._dueCache || buildRecurringCardHtml._dueCache.key !== cacheKey) {
         const map = {};
         if (typeof FinanceAnalysis !== 'undefined' && FinanceAnalysis.getDueRecurringBills) {

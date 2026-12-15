@@ -111,8 +111,8 @@
       if (!wid) return;
       const cat = String(t.kategori || '');
       const amount = Number(t.nominal) || 0;
-      const isPiutang = cat.startsWith('Piutang');
-      const isUtang = !isPiutang && cat.startsWith('Utang');
+      const isPiutang = /^piutang/i.test(cat.trim());
+      const isUtang = !isPiutang && /^utang/i.test(cat.trim());
       const delta = isPiutang
         ? (t.tipe === 'Pengeluaran' ? -amount : amount)
         : isUtang ? (t.tipe === 'Pemasukan' ? 0 : -amount) : (t.tipe === 'Pemasukan' ? amount : -amount);

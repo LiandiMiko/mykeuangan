@@ -724,6 +724,13 @@
     }
   }
 
+  // S2 penantang PR #90: renderDebtLists/renderAssets berasal dari
+  // modul lazy (ui-debts/ui-assets) yang belum ada saat boot, jadi
+  // wrapViewRenderHooks() di installHooks melewatkannya selamanya.
+  // Pemasang ini idempoten (penjaga _orig*) dan dipanggil ulang tiap
+  // modul lazy tiba (lazy-modules onload + ui-shell lazyReady).
+  root.__mkWrapViewRenderHooks = wrapViewRenderHooks;
+
   function installHooks() {
     const feat = root.__mkFeat || {};
     if (typeof feat.waitAndWrapCallServer === 'function') feat.waitAndWrapCallServer();

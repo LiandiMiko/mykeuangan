@@ -122,7 +122,13 @@
     var p = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = './app/' + file;
-      s.onload = function () { loaded[file] = true; resolve(); };
+      s.onload = function () {
+        loaded[file] = true;
+        // S2: pasang wrapper render (jatuh tempo utang, alokasi aset)
+        // begitu fungsi lazy-nya benar-benar ada — idempoten.
+        try { if (typeof root.__mkWrapViewRenderHooks === 'function') root.__mkWrapViewRenderHooks(); } catch (_) { /* wrapper gagal tidak boleh menggagalkan muat modul */ }
+        resolve();
+      };
       s.onerror = function () {
         delete pending[file];
         reject(new Error('Gagal memuat modul ' + file));

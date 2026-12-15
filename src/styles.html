@@ -1271,6 +1271,10 @@
      min-[400px]:text-[28px] juga hilang dari tailwind.min.css
      (tetap 24px di 400–639px). Selektor ID agar menang atas
      .text-2xl apa pun urutan <style>/<link> di build. */
+  /* S1 penantang PR #90: kolom teks baris transaksi Histori tidak
+     boleh menyusut ke 0px di HP — min-width memaksa blok nominal+aksi
+     (shrink-0 ±258px) wrap ke baris kedua, kategori+tanggal terbaca. */
+  .mk-tx-main { min-width: min(10rem, 100%); }
   #dash-total-aset.mk-hero-value { font-size: 1.625rem; }
   @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.875rem; } }
   @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
@@ -1496,8 +1500,14 @@
     font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
     font-weight: 400;
     letter-spacing: 0;
-    font-size: 1.35rem;
+    font-size: clamp(1rem, 5vw, 1.35rem);
     line-height: 1.4;
+  }
+  /* Total Pixel panjang: mengecil + wrap, tidak terpotong nowrap. */
+  .theme-pixel #dash-total-aset.mk-hero-value-long {
+    font-size: 0.95rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   @media (min-width: 640px) {

@@ -6,6 +6,24 @@
 (function (root) {
   'use strict';
 
+  // S3: satu predikat arus IDR (core) + fallback lokal identik bila
+  // core belum termuat (tes vm parsial) — bukan startsWith case-sensitive.
+  function isCountableFlow(tx) {
+    const core = root.FinanceAnalysisCore;
+    if (core && typeof core.isCountableFlowTx === 'function') return core.isCountableFlowTx(tx, DB.wallets || []);
+    const cat = String((tx && tx.kategori) || '').trim().toLowerCase();
+    if (/^(utang|piutang)/.test(cat) || cat === 'penyesuaian saldo') return false;
+    const cur = String((tx && tx.currency) || '').toUpperCase();
+    if (cur) return cur === 'IDR';
+    const w = (DB.wallets || []).find((x) => x && String(x.id) === String(tx && tx.walletId));
+    return !w || String(w.currency || 'IDR').toUpperCase() === 'IDR';
+  }
+  function isDebtRow(tx) {
+    const core = root.FinanceAnalysisCore;
+    if (core && typeof core.isDebtCategory === 'function') return core.isDebtCategory(tx && tx.kategori);
+    return /^(utang|piutang)/i.test(String((tx && tx.kategori) || '').trim());
+  }
+
   function computeDashboardTotals() {
     let saldoKas = 0;
     let utangTotal = 0;
@@ -65,7 +83,7 @@
     const sign = tx.tipe === 'Pemasukan' ? '+' : '−';
     return `
       <div class="relative flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
-        <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="mk-tx-main flex items-center gap-3 min-w-0 flex-1">
           <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
             <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
           </div>
@@ -74,7 +92,7 @@
             <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}</p>
           </div>
         </div>
-        <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0">
+        <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
           ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
           <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
           <div class="mk-tx-actions flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
@@ -134,10 +152,10 @@
       if (day !== lastDay) {
         lastDay = day;
         const dayRows = (allRows || rows).filter((x) => String(x.tanggal || '').slice(0, 10) === day);
-        const total = dayRows.reduce((a, x) => a + (Number(x.nominal) || 0), 0);
+        const total = dayRows.filter(isCountableFlow).reduce((a, x) => a + (Number(x.nominal) || 0), 0);
         const label = typeof formatTanggalLokal === 'function' ? formatTanggalLokal(day) : day;
         const totalText = root.hideNominal ? 'Rp ••••••' : formatRupiah(total).replace(',00', '');
-        head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold ${colClass} tabular-nums">${escapeHtmlJS(t('histori.day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
+        head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold ${colClass} tabular-nums" title="${escapeHtmlJS(t('histori.day_total_hint'))}">${escapeHtmlJS(t('histori.day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
       }
       return head + buildDashTxItemHtml(tx, colClass, iconCol, iconBG);
     }).join('');
@@ -159,8 +177,7 @@
       const byCat = {}; let out = 0, inn = 0;
       (txs || []).forEach((tx) => {
         if (!inWin(tx, from, to)) return;
-        if (root.FinanceAnalysisCore && root.FinanceAnalysisCore.isNonFlowCategory
-          && root.FinanceAnalysisCore.isNonFlowCategory(tx.kategori)) return;
+        if (!isCountableFlow(tx)) return;
         const n = Number(tx.nominal) || 0;
         if (tx.tipe === 'Pemasukan') inn += n;
         else { out += n; byCat[tx.kategori] = (byCat[tx.kategori] || 0) + n; }
@@ -190,7 +207,7 @@
       : '<p class="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tidak ada kategori yang naik dibanding minggu lalu. Bagus!</p>';
     renderHtml(box, `<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-4">
       <h3 class="text-sm font-extrabold text-slate-800 dark:text-white">Rangkuman Minggu — uang ke mana?</h3>
-      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">7 hari terakhir: keluar <b>${escapeHtmlJS(money(w.out))}</b> · masuk <b>${escapeHtmlJS(money(w.inn))}</b> · minggu lalu keluar ${escapeHtmlJS(money(w.prevOut))}</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">7 hari terakhir (Rp, tanpa penyesuaian/valas): keluar <b>${escapeHtmlJS(money(w.out))}</b> · masuk <b>${escapeHtmlJS(money(w.inn))}</b> · minggu lalu keluar ${escapeHtmlJS(money(w.prevOut))}</p>
       <ul class="mt-2 text-sm text-slate-700 dark:text-slate-200">${topHtml}</ul>${leakHtml}</div>`);
   }
 
@@ -198,7 +215,7 @@
     const recentEl = document.getElementById('dashRecentList');
     if (!recentEl) return;
     const list = (txs || [])
-      .filter((tx) => !String(tx.kategori).startsWith('Utang') && !String(tx.kategori).startsWith('Piutang'))
+      .filter((tx) => !isDebtRow(tx))
       .slice(0, 5);
     renderHtml(recentEl, list.map((tx) => buildDashTxItemHtml(tx,
       tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
@@ -454,7 +471,7 @@
       const byCat = {};
       (DB.transactions || []).forEach((tx) => {
         if (tx.tipe !== 'Pengeluaran') return;
-        if (String(tx.kategori).startsWith('Utang') || String(tx.kategori).startsWith('Piutang')) return;
+        if (!isCountableFlow(tx)) return;
         if (!isInPeriod(tx.tanggal, DB.currentPeriod)) return;
         byCat[tx.kategori] = (byCat[tx.kategori] || 0) + (Number(tx.nominal) || 0);
       });
@@ -609,10 +626,9 @@
     let monthIn = 0;
     let monthOut = 0;
     txs.forEach((tx) => {
-      if (String(tx.kategori || '').startsWith('Utang') || String(tx.kategori || '').startsWith('Piutang')) return;
-      // G5: strip hero berbasis IDR; transaksi valas tampil di
-      // panel mata uang terpisah, tidak dicampur ke sini.
-      if (typeof txCurrencyOf === 'function' && txCurrencyOf(tx) !== 'IDR') return;
+      // S3/G5: hero hanya arus IDR; utang/piutang/penyesuaian/valas
+      // tidak dicampur (valas tampil di panel mata uang terpisah).
+      if (!isCountableFlow(tx)) return;
       if (tx.tipe === 'Pemasukan') monthIn += tx.nominal;
       else monthOut += tx.nominal;
     });
@@ -624,8 +640,7 @@
       const prevPeriod = FinanceAnalysis.shiftPeriod(period, -1);
       (DB.transactions || []).forEach((tx) => {
         if (!isInPeriod(tx.tanggal, prevPeriod)) return;
-        if (typeof txCurrencyOf === 'function' && txCurrencyOf(tx) !== 'IDR') return;
-        if (String(tx.kategori).startsWith('Utang') || String(tx.kategori).startsWith('Piutang')) return;
+        if (!isCountableFlow(tx)) return;
         if (tx.tipe === 'Pemasukan') prevIn += tx.nominal;
         else prevOut += tx.nominal;
       });
@@ -695,7 +710,7 @@
     const listOut = document.getElementById('listViewOut');
     const hLimit = historiLimitFor(period);
     if (listIn) {
-      const inData = txs.filter((tx) => tx.tipe === 'Pemasukan' && !String(tx.kategori || '').startsWith('Utang') && !String(tx.kategori || '').startsWith('Piutang'));
+      const inData = txs.filter((tx) => tx.tipe === 'Pemasukan' && !isDebtRow(tx));
       const shown = inData.slice(0, hLimit);
       renderHtml(listIn, historiGroupedHtml(shown, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10', inData) ||
         buildEmptyTxPlaceholder('Pemasukan'));
@@ -703,7 +718,7 @@
       if (root.mkMotion) root.mkMotion.staggerIn(listIn);
     }
     if (listOut) {
-      const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !String(tx.kategori || '').startsWith('Utang') && !String(tx.kategori || '').startsWith('Piutang'));
+      const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtRow(tx));
       const shown = outData.slice(0, hLimit);
       renderHtml(listOut, historiGroupedHtml(shown, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10', outData) ||
         buildEmptyTxPlaceholder('Pengeluaran'));
@@ -931,6 +946,7 @@
     renderAssetsTotalInvestasi,
     openGoalForm,
     deleteGoal,
-    buildEmptyTxPlaceholder
+    buildEmptyTxPlaceholder,
+    __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
   });
 })(typeof window !== 'undefined' ? window : globalThis);
