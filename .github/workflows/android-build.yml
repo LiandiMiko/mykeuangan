@@ -129,6 +129,18 @@ jobs:
             exit 1
           fi
 
+      # Gerbang rilis publishable (tambal penantang S-3): build
+      # yang akan DITERBITKAN (publish_release atau tag v*) wajib
+      # membawa publishable key di config yang masuk APK. Build
+      # debug artifact biasa tidak digerbang di sini, tapi
+      # DILARANG diterbitkan manual sebelum config publishable
+      # (docs/ROTASI-KUNCI.md langkah 4).
+      - name: Gerbang rilis APK publishable
+        if: inputs.publish_release || startsWith(github.ref, 'refs/tags/v')
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/check-publishable-before-release.mjs
+
       - name: Build production web bundle
         run: npm run build:prod
 
@@ -343,6 +355,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Gerbang S-3 di titik publikasi: config di commit ini
+      # wajib publishable sebelum APK release diterbitkan.
+      - name: Gerbang rilis APK publishable
+        env:
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/check-publishable-before-release.mjs
       - uses: actions/download-artifact@v4
         with:
           name: mykeuguech-android-release-apk

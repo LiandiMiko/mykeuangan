@@ -89,7 +89,8 @@ begin
   if not exists (select 1 from pg_roles
                   where rolname = 'drift_probe_ro'
                     and not rolsuper and not rolbypassrls
-                    and not rolcreatedb and not rolcreaterole) then
+                    and not rolcreatedb and not rolcreaterole
+                    and not rolreplication and rolconnlimit = 2) then
     raise exception 'S5 role drift_probe_ro atributnya salah';
   end if;
   if exists (select 1 from pg_authid

@@ -94,7 +94,7 @@ function loadAdminClient({ statusConnected = true } = {}) {
   return { core, invokeCalls, rpcCalls, localStorage, sessionStorage };
 }
 
-const TEST_TOKEN = '123456789:AAEhBOweik6ad9r_QXMENQjcrGbqCr4yB5r6';
+const TEST_TOKEN = '123456789:TEST-TOKEN-BUKAN-ASLI-0123456789'; // dummy jelas palsu; jangan pakai format token asli di tes (secret scanning S-2)
 
 test('2.2: connect bot mengirim token SEKALI ke telegram-setup, tidak pernah disimpan lokal', async () => {
   const { core, invokeCalls, localStorage, sessionStorage } = loadAdminClient();

@@ -90,7 +90,8 @@
     const anonKey = String((cfg && (cfg.SUPABASE_PUBLISHABLE_KEY || cfg.SUPABASE_ANON_KEY)) || '');
     if (!ACTIVATION_STEPS.includes(step)) return null;
     if (!/^https:\/\/[^\s/]+$/.test(url) || !anonKey
-      || url.includes('GANTI-') || anonKey.includes('GANTI-')) return null;
+      || url.includes('GANTI-') || anonKey.includes('GANTI-')
+      || anonKey.indexOf('sb_secret_') === 0) return null;
     return {
       url: url + '/rest/v1/rpc/count_activation_step',
       init: {

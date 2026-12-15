@@ -86,9 +86,27 @@ export function parseLedgerTsv(text) {
     .filter((row) => /^\d{14}$/.test(row.version));
 }
 
+// Connection string dipecah ke env libpq (PGHOST/PGUSER/
+// PGPASSWORD/...), TIDAK pernah jadi argumen psql: argumen
+// proses terlihat di daftar proses runner selama psql jalan
+// (tambal penantang ringan R-2). Password hanya hidup di env
+// proses anak ini dan tidak dicetak.
+export function psqlEnvFromDatabaseUrl(databaseUrl) {
+  const url = new URL(databaseUrl);
+  const env = {
+    PGHOST: decodeURIComponent(url.hostname),
+    PGPORT: url.port || '5432',
+    PGUSER: decodeURIComponent(url.username),
+    PGDATABASE: decodeURIComponent(url.pathname.replace(/^\//, '')) || 'postgres',
+  };
+  if (url.password) env.PGPASSWORD = decodeURIComponent(url.password);
+  const sslmode = url.searchParams.get('sslmode');
+  if (sslmode) env.PGSSLMODE = sslmode;
+  return env;
+}
+
 function fetchLedger(databaseUrl) {
   const out = execFileSync('psql', [
-    databaseUrl,
     '-X',
     '-v', 'ON_ERROR_STOP=1',
     '-At',
@@ -101,10 +119,11 @@ function fetchLedger(databaseUrl) {
     timeout: 30000,
     env: {
       ...process.env,
+      ...psqlEnvFromDatabaseUrl(databaseUrl),
       PGCONNECT_TIMEOUT: '10',
       PGAPPNAME: 'mykeuguech-drift-probe',
-      // Jangan pernah menulis connection string ke log psql.
-      PGPASSWORD: ''
+      // Password hanya dari psqlEnvFromDatabaseUrl di atas;
+      // jangan pernah menulis connection string ke log psql.
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });

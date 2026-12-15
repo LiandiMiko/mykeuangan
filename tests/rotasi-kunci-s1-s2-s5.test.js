@@ -400,7 +400,170 @@ test('runbook rotasi ada dan menandai klik Liandi vs Paijo', () => {
     '[Liandi]', '[Paijo]', 'sb_publishable_', 'sb_secret_',
     'DRIFT_PROBE_DATABASE_URL', 'Prevent use of leaked passwords',
     'Push protection', 'jangan merge sebelum migrasi',
+    // Tambal penantang K-1/S-3: revoke wajib, bukan opsional.
+    'Migrate JWT secret', 'Rotate keys', 'Revoke',
+    '20 menit', '15 menit', 'Jangan re-activate legacy',
+    'dipindahkan ke kunci baru', 'LARANGAN APK',
+    'tidak berpengaruh apa-apa',
+    'rotate-leaked-api-keys', 'auth/signing-keys',
   ]) {
     assert.ok(doc.includes(needle), `runbook kehilangan: ${needle}`);
   }
+  assert.doesNotMatch(doc, /membunuh JWT bocor[^\n]*selamanya/);
+  assert.doesNotMatch(doc, /Pertimbangkan migrasi terpisah ke \*\*JWT signing keys/);
+});
+
+/* ---------- Tambal penantang 15 Des 2026 (K-1, S-1..S-4) ---------- */
+
+function dummyJwt(role, pad) {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  return `${b64({ alg: 'HS256', typ: 'JWT' })}.` +
+    `${b64({ pad: 'x'.repeat(pad), role, exp: 1999999999 })}.${'A'.repeat(43)}`;
+}
+
+// Perilaku regex .gitleaks.toml diuji langsung (bukan hanya teks
+// config): fragmen alignment ketiga pernah salah ketik dan tes
+// teks tidak menangkapnya. Bukti gitleaks asli ada di
+// scripts/check-secret-scan-rules.mjs yang jalan di CI.
+test('S-1/S-2 gitleaks: perilaku regex dummy tiga alignment + format proyek', () => {
+  const cfg = read('.gitleaks.toml');
+  const rules = [];
+  for (const block of cfg.split('[[rules]]').slice(1)) {
+    const id = (block.match(/id = "([^"]+)"/) || [])[1];
+    const regexSrc = (block.match(/regex = '''([\s\S]*?)'''/) || [])[1];
+    const allowSrc = (block.match(/regexes = \['''([\s\S]*?)'''\]/) || [])[1];
+    const toRegExp = (src) => src.startsWith('(?i)')
+      ? new RegExp(src.slice(4), 'i') : new RegExp(src);
+    rules.push({
+      id,
+      regex: toRegExp(regexSrc),
+      allow: allowSrc ? toRegExp(allowSrc) : null,
+    });
+  }
+  assert.ok(rules.length >= 9, `aturan gitleaks kurang: ${rules.length}`);
+  const caught = (text) => rules.some(
+    (r) => r.regex.test(text) && !(r.allow && r.allow.test(text)));
+  const longFake = 'Zx9Qw8Er7Ty6Ui5Op4As3Df2Gh1Jk';
+  for (const pad of [0, 1, 2]) {
+    assert.equal(caught(dummyJwt('service_role', pad)), true,
+      `service_role alignment pad${pad} harus tertangkap`);
+  }
+  assert.equal(caught(dummyJwt('anon', 0)), false, 'anon publik lolos');
+  assert.equal(caught('sb_secret_' + 'Ab1'.repeat(12)), true);
+  assert.equal(caught('sb_publishable_' + 'Ab1'.repeat(12)), false);
+  assert.equal(caught('123456789:AA' + 'aB3_-xY9'.repeat(4) + 'abcd'), true);
+  assert.equal(caught('AIza' + 'Ab1_-xY9'.repeat(4) + 'abc'), true);
+  assert.equal(caught(`CRON_SECRET = '${longFake}'`), true);
+  assert.equal(caught(`GEMINI_API_KEY: '${longFake}'`), true);
+  assert.equal(caught('postgresql://probe.contoh:' + 'SandiPalsu123@host:5432/db'), true);
+  assert.equal(caught('sbp_' + 'a1b2c3d4'.repeat(5)), true);
+  assert.equal(caught('ghp_' + 'Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2'), true);
+  assert.equal(caught('postgresql://user:<PASSWORD>@host:5432/db'), false);
+  assert.equal(caught("CRON_SECRET = 'GANTI-DENGAN-SECRET-ACAK-PANJANG'"), false);
+  // Secret scan masuk job required verify, bukan hanya job lepas.
+  const deploy = read('.github/workflows/deploy.yml');
+  assert.match(deploy, /gitleaks git \. --config \.gitleaks\.toml/);
+  assert.match(deploy, /check-secret-scan-rules\.mjs/);
+  assert.match(read('.github/workflows/secret-scan.yml'),
+    /check-secret-scan-rules\.mjs/);
+});
+
+test('S-4 Edge: prefix tertukar / tanpa default gagal tertutup, bukan fallback legacy', () => {
+  // sb_publishable di tempat secret: ditolak, legacy TIDAK dipakai.
+  let bot = loadBot(createFakeDb(), {
+    SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_publishable_contoh' }),
+  });
+  assert.equal(bot.createClientCalls[0].key, undefined);
+  // JSON tanpa nama "default": jangan pilih kunci sembarang.
+  bot = loadBot(createFakeDb(), {
+    SUPABASE_SECRET_KEYS: JSON.stringify({ lain: 'sb_secret_contoh' }),
+  });
+  assert.equal(bot.createClientCalls[0].key, undefined);
+  // JWT anon legacy di tempat service_role: ditolak.
+  bot = loadBot(createFakeDb(), {
+    SUPABASE_SERVICE_ROLE_KEY: dummyJwt('anon', 0),
+  });
+  assert.equal(bot.createClientCalls[0].key, undefined);
+  // JWT service_role legacy yang benar: tetap diterima.
+  const srJwt = dummyJwt('service_role', 1);
+  bot = loadBot(createFakeDb(), { SUPABASE_SERVICE_ROLE_KEY: srJwt });
+  assert.equal(bot.createClientCalls[0].key, srJwt);
+  for (const f of [
+    'supabase/functions/account-cleanup/index.ts',
+    'supabase/functions/telegram-bot/core.ts',
+    'supabase/functions/webauthn/index.ts',
+  ]) {
+    assert.doesNotMatch(read(f), /Object\.values\(parsed\)/, f);
+  }
+});
+
+test('S-4 klien: build menolak sb_secret/service_role, activation menolak sb_secret', () => {
+  const build = read('build.mjs');
+  assert.match(build, /sb_secret_\[A-Za-z0-9_-\]\{8,\}/);
+  assert.match(build, /config klien hanya boleh publishable\/anon/);
+  assert.match(read('web/supabase-core.js'), /sb_secret_/);
+  const sandbox = {
+    console, setTimeout, clearTimeout, JSON, Set, Map, Promise,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    APP_CONFIG: {},
+    escapeHtmlJS: (s) => String(s),
+    mkActionAttrs: (a) => `data-action="${a}"`,
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/ui-activation.js'), sandbox);
+  assert.equal(sandbox.mkActivation.buildActivationRequest('app_open', {
+    SUPABASE_URL: 'https://contoh.supabase.co',
+    SUPABASE_PUBLISHABLE_KEY: 'sb_secret_' + 'Ab1'.repeat(8),
+  }), null);
+});
+
+test('S-3 gerbang rilis APK: config legacy diblokir, publishable lolos', async () => {
+  const gate = await import('../scripts/check-publishable-before-release.mjs');
+  const fsx = require('node:fs');
+  const os = require('node:os');
+  const path = require('node:path');
+  const mkRoot = (configText) => {
+    const dir = fsx.mkdtempSync(path.join(os.tmpdir(), 'gate-apk-'));
+    fsx.mkdirSync(path.join(dir, 'web'));
+    fsx.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+      version: '3.23.0', appUpdate: { minSupportedVersion: '3.23.0' },
+    }));
+    if (configText !== null) {
+      fsx.writeFileSync(path.join(dir, 'web', 'config.js'), configText);
+    }
+    return dir;
+  };
+  const legacy = mkRoot("window.APP_CONFIG={SUPABASE_ANON_KEY:'eyJ-anon'};");
+  assert.equal(gate.checkPublishableBeforeRelease({ root: legacy, env: {} }).length, 1);
+  // Secret GitHub publishable tidak menolong selama config ter-track legacy.
+  assert.equal(gate.checkPublishableBeforeRelease({
+    root: legacy, env: { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_contoh123' },
+  }).length, 1);
+  const pub = mkRoot("window.APP_CONFIG={SUPABASE_PUBLISHABLE_KEY:'sb_publishable_contoh123'};");
+  assert.deepEqual(gate.checkPublishableBeforeRelease({ root: pub, env: {} }), []);
+  const noCfg = mkRoot(null);
+  assert.equal(gate.checkPublishableBeforeRelease({ root: noCfg, env: {} }).length, 1);
+  assert.deepEqual(gate.checkPublishableBeforeRelease({
+    root: noCfg, env: { SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_contoh123' },
+  }), []);
+  const android = read('.github/workflows/android-build.yml');
+  assert.match(android, /check-publishable-before-release\.mjs/);
+});
+
+test('ringan: probe psql via env, atribut role ditegaskan, notes tanpa tombol', async () => {
+  const probe = await import('../scripts/probe-migration-drift.mjs');
+  const env = probe.psqlEnvFromDatabaseUrl(
+    'postgresql://drift_probe_ro.contoh:' + 'Sandi%40Palsu@host.contoh:6543/postgres?sslmode=require');
+  assert.equal(env.PGHOST, 'host.contoh');
+  assert.equal(env.PGPORT, '6543');
+  assert.equal(env.PGUSER, 'drift_probe_ro.contoh');
+  assert.equal(env.PGPASSWORD, 'Sandi@Palsu');
+  assert.equal(env.PGSSLMODE, 'require');
+  const probeSrc = read('scripts/probe-migration-drift.mjs');
+  assert.doesNotMatch(probeSrc, /execFileSync\('psql', \[\s*\n\s*databaseUrl,/);
+  const mig = read('supabase/migrations/20261215090200_drift_probe_readonly_role.sql');
+  assert.match(mig, /alter role drift_probe_ro\s*\n\s*nosuperuser[\s\S]*?nobypassrls\s*\n\s*connection limit 2;/);
+  assert.match(read('build.mjs'), /replace\(\/<button/);
 });

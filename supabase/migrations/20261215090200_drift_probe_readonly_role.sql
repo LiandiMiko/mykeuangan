@@ -67,6 +67,19 @@ begin
   end if;
 end $$;
 
+-- Tegaskan atribut keras walau role SUDAH ADA sebelum migrasi
+-- ini dalam keadaan tereskalasi (tambal penantang ringan R-3):
+-- blok create di atas hanya jalan bila role belum ada, jadi
+-- tanpa baris ini role lama yang bypassrls/superuser akan
+-- lolos apa adanya. Login/password TIDAK disentuh.
+alter role drift_probe_ro
+  nosuperuser
+  nocreatedb
+  nocreaterole
+  noreplication
+  nobypassrls
+  connection limit 2;
+
 -- Pagar sesi role (aman dijalankan ulang; tidak menyentuh
 -- password/login yang sudah dipasang Liandi).
 alter role drift_probe_ro set statement_timeout = '15s';

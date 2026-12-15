@@ -12,8 +12,15 @@ publik harus dianggap bocor dan dimatikan — bukan disembunyikan.
 
 Cara mematikannya yang aman menurut Supabase: buat kunci format
 baru, pindahkan semua pemakai ke kunci baru, **baru** nonaktifkan
-kunci legacy. Selama masa pindah, kedua kunci hidup berdampingan
-jadi aplikasi tidak mati di tengah jalan.
+kunci legacy, **lalu revoke legacy JWT secret** (langkah 8B —
+wajib, bukan opsional). Selama masa pindah, kedua kunci hidup
+berdampingan jadi aplikasi tidak mati di tengah jalan.
+Menonaktifkan legacy saja **belum** membunuh JWT bocor
+sepenuhnya: kunci legacy adalah JWT yang ditandatangani legacy
+JWT secret, dan selama secret itu masih dipercaya sistem,
+sesuatu yang masih memercayainya bisa menerima kunci bocor itu.
+Karena itu rotasi baru selesai sesudah revoke di langkah 8B
+terbaca di dashboard.
 
 Dua kunci baru, jangan tertukar:
 
@@ -29,9 +36,13 @@ Aturan yang tidak bisa ditawar:
   Paijo. Hanya Liandi yang menyentuhnya, langsung di dashboard.
 - Publishable key boleh dibagikan ke Paijo (memang publik).
 - Jangan nonaktifkan legacy sebelum semua langkah verifikasi
-  di bawah hijau. Menonaktifkan itu bisa dibatalkan (re-activate)
-  kalau ternyata ada pemakai yang terlewat, tapi tetap jangan
-  buru-buru.
+  di bawah hijau. Kalau ternyata ada pemakai yang terlewat,
+  pemakai itu **dipindahkan ke kunci baru** — jangan
+  mengaktifkan lagi legacy, karena re-activate menghidupkan
+  kembali kunci bocornya (panduan resmi Supabase). Re-activate
+  hanya boleh sebagai darurat sadar-risiko atas keputusan
+  eksplisit Liandi, dicatat, dan dimatikan lagi sesegera
+  mungkin.
 
 Penanda di tiap langkah: **[Liandi]** = klik yang hanya bisa
 dilakukan Liandi di dashboard. **[Paijo]** = dikerjakan Paijo
@@ -55,7 +66,14 @@ di repo/CI. **[Berdua]** = Liandi klik, Paijo verifikasi hasil.
 - **[Paijo]** Migrasi S1 (rate limit refresh harga), S2 (kuota
   Gemini persisten), S5 (role probe baca-saja) siap di PR.
   **Belum terpasang ke produksi.**
-- **[Paijo]** Secret scanning CI (gitleaks) menjaga commit baru.
+- **[Paijo]** Secret scanning CI (gitleaks) menjaga commit baru:
+  aturan format rahasia proyek (service_role JWT, `sb_secret_`,
+  token Telegram, kunci Gemini, PAT Supabase/GitHub, connection
+  string berpassword, assignment rahasia bernama) berjalan di
+  job `verify` yang **required** di branch protection, jadi PR
+  merah secret scan tidak bisa merge. Batas jujur: format di
+  luar daftar aturan bisa lolos — ini penjaga, bukan jaminan
+  mutlak.
 - **[Paijo]** `minSupportedVersion` disiapkan ke 3.23.0 (lihat
   langkah 6 soal APK lama).
 
@@ -99,6 +117,14 @@ runtime Supabase menyuntikkan `SUPABASE_SECRET_KEYS` dan
    - `SUPABASE_SERVICE_ROLE_KEY` **tidak perlu dibuat** —
      probe drift tidak lagi memakainya (S5). Kalau ternyata
      sudah ada, hapus.
+   - **Penting, jangan merasa sudah publishable hanya karena
+     secret ini dibuat:** selama `web/config.js` ter-track ada
+     di repo, workflow web/APK memakai file itu dan secret
+     `SUPABASE_PUBLISHABLE_KEY` **tidak berpengaruh apa-apa**
+     (workflow hanya menulis config dari secret bila file-nya
+     tidak ada). Sumber kebenaran web/APK adalah
+     `web/config.js` ter-track; secret GitHub hanya cadangan
+     fallback. Perpindahan nyata terjadi di langkah 4.
 3. **[Paijo]** Verifikasi nama secret yang terdaftar lewat API
    GitHub (nama saja, nilai tidak terlihat).
 
@@ -128,6 +154,20 @@ Urutan di dalam langkah ini penting:
 
 ### 4. Web + APK pindah ke publishable key — [Berdua]
 
+> **LARANGAN APK (jebakan urutan):** jangan membangun untuk
+> diterbitkan, menerbitkan, atau membagikan APK 3.23.0 dari
+> commit merge langkah 3 sebelum commit config publishable di
+> langkah ini selesai. APK dari commit merge masih membawa
+> anon key legacy, berada tepat di `minSupportedVersion`
+> 3.23.0, dan akan mati saat legacy dimatikan — padahal What's
+> New menjanjikan hanya versi **di bawah** 3.23.0 yang tidak
+> bisa terhubung. Pagar CI-nya:
+> `scripts/check-publishable-before-release.mjs` memblokir
+> build/publikasi rilis APK (publish_release / tag `v*` /
+> job publish) selama config belum publishable. Artifact debug
+> biasa dari push main bukan rilis dan tidak boleh
+> diterbitkan manual sebelum langkah ini beres.
+
 1. **[Liandi]** Berikan nilai **publishable** key ke Paijo
    (aman, memang publik) atau edit sendiri `web/config.js`:
    ganti `SUPABASE_ANON_KEY: 'eyJ...'` menjadi
@@ -135,10 +175,15 @@ Urutan di dalam langkah ini penting:
 2. **[Paijo]** Commit perubahan config itu (PR kecil), merge
    sesudah izin, web ter-deploy. Verifikasi: buka web, login,
    data tampil, tidak ada error di konsol.
-3. **[Paijo]** Build APK 3.23.0 dari config baru dan terbitkan
-   ke GitHub Releases seperti biasa. **[Liandi]** Pasang APK
-   itu di HP (timpa versi lama, jangan uninstall) dan uji
-   login + data tampil.
+3. **[Paijo]** Verifikasi gerbang rilis hijau
+   (`node scripts/check-publishable-before-release.mjs`), lalu
+   build APK 3.23.0 dari config baru dan terbitkan ke GitHub
+   Releases seperti biasa. Sesudah terbit, **[Paijo]**
+   verifikasi isi config di APK terbit hanya dari **nama/jenis
+   kuncinya** (`SUPABASE_PUBLISHABLE_KEY` / awalan
+   `sb_publishable_`, tanpa mencetak nilai lengkap) sebelum
+   mengumumkan. **[Liandi]** Pasang APK itu di HP (timpa versi
+   lama, jangan uninstall) dan uji login + data tampil.
 
 ### 5. Inventaris pemakai kunci lama — [Paijo] + [Liandi] konfirmasi
 
@@ -166,9 +211,10 @@ pemakaian otomatis, jadi ini cek manual:
 APK versi sebelum 3.23.0 membawa anon key legacy di dalamnya
 dan tidak bisa diubah dari server. Urutan yang benar:
 
-1. Terbitkan APK 3.23.0 (publishable) **dulu**, beri waktu
-   pengguna update. APK lama menampilkan tawaran update lunak
-   seperti biasa.
+1. Terbitkan APK 3.23.0 (publishable, sesudah langkah 4 —
+   dilarang sebelumnya, lihat larangan APK di langkah 4)
+   **dulu**, beri waktu pengguna update. APK lama menampilkan
+   tawaran update lunak seperti biasa.
 2. `minSupportedVersion` 3.23.0 di `version.json` membuat web
    lama wajib muat ulang, dan APK 3.23.0+ di masa depan wajib
    update bila minimum dinaikkan lagi — dengan pesan jelas
@@ -212,20 +258,69 @@ Hanya sesudah langkah 3–7 hijau:
 
 1. **[Liandi]** Dashboard → **Settings → API Keys** → tab
    legacy (`anon` / `service_role`) → **Disable** / nonaktifkan
-   kunci legacy. Ini yang membunuh JWT bocor dari commit
-   `1dcb5ef` untuk selamanya.
+   kunci legacy. Sesudah ini JWT bocor dari commit `1dcb5ef`
+   ditolak sebagai API key — tapi **belum mati sepenuhnya**:
+   legacy JWT secret penandatangannya masih dipercaya sistem
+   sampai di-revoke di langkah 8B. Jangan berhenti di sini.
 2. **[Liandi]** Hapus secret GitHub `SUPABASE_ANON_KEY` lama.
-3. Kalau ternyata ada pemakai terlewat yang mati, kunci legacy
-   bisa diaktifkan lagi dari tempat yang sama sambil pemakai
-   itu dipindahkan — jangan panik, tapi jangan biarkan hidup
-   lebih lama dari yang perlu.
+3. Kalau ternyata ada pemakai terlewat yang mati, pindahkan
+   pemakai itu ke kunci baru. **Jangan re-activate legacy**:
+   mengaktifkannya lagi menghidupkan kembali kunci bocor.
+   Re-activate hanya darurat sadar-risiko atas keputusan
+   eksplisit Liandi, dicatat waktunya, dan dimatikan lagi
+   sesegera mungkin sesudah pemakai itu pindah.
+
+### 8B. Revoke legacy JWT secret — [Liandi], WAJIB penutup rotasi
+
+Ini langkah yang benar-benar membunuh JWT bocor sepenuhnya
+(panduan resmi Supabase "Rotate a leaked API key": kunci
+legacy adalah JWT bertandatangan legacy JWT secret, jadi
+secret-nya juga harus di-revoke). Urutannya persis panduan
+JWT signing keys resmi:
+
+1. **[Liandi]** Dashboard → **Settings → JWT Keys** (JWT
+   signing keys) → klik **Migrate JWT secret**. Ini mengimpor
+   legacy secret ke sistem signing keys dan membuat kunci
+   asimetris baru berstatus *standby*; tidak ada downtime.
+2. **[Berdua]** Tunggu **±20 menit** sesudah migrate sebelum
+   rotate, supaya cache (edge Supabase ±10 menit + cache
+   library klien ±10 menit) sudah memegang kunci publik baru.
+3. **[Liandi]** Klik **Rotate keys**. Token sesi baru
+   ditandatangani kunci asimetris baru; token lama yang belum
+   kedaluwarsa tetap diterima, jadi pengguna aktif tidak
+   ter-logout.
+4. **[Berdua]** Verifikasi hidup sesudah rotate: login web,
+   login APK 3.23.0, bot Telegram membalas, refresh harga +
+   insight jalan, login admin + re-auth jalan. Catatan:
+   panduan resmi memperingatkan Edge Function dengan
+   `verify_jwt` bisa terdampak rotasi signing keys; handler
+   proyek ini juga memverifikasi token sendiri lewat
+   `auth.getUser()`. Bila ada fungsi yang menolak token baru
+   (401), **berhenti sebelum revoke**, laporkan ke Paijo, dan
+   jangan mematikan `verify_jwt` diam-diam — itu keputusan
+   keamanan tersendiri.
+5. **[Berdua]** Tunggu masa token akses lama lewat **+ ±15
+   menit** sesudah rotate sebelum revoke (token akses bawaan
+   1 jam → tunggu ±1 jam 15 menit; bila expiry proyek diubah,
+   pakai expiry itu + 15 menit). Legacy API keys harus sudah
+   nonaktif (langkah 8) sebelum revoke bisa dilakukan.
+6. **[Liandi]** Di halaman JWT Keys, **Revoke** legacy JWT
+   secret (berstatus *Previously used*). Revoke lebih awal
+   dari masa tunggu di atas mengeluarkan pengguna aktif
+   (logout massal) — itu pilihan sadar Liandi untuk insiden
+   aktif, bukan langkah diam-diam.
+7. **[Liandi]** Laporkan status terbaca di dashboard: legacy
+   JWT secret berstatus **Revoked**. Baru sesudah itu kunci
+   bocor boleh dinyatakan mati sepenuhnya.
 
 ### 9. Verifikasi kunci lama benar-benar mati — [Berdua]
 
 Tanpa memakai kunci bocor untuk membaca data apa pun:
 
 1. **[Liandi]** Di tab legacy dashboard, status kunci lama
-   terbaca **Disabled**.
+   terbaca **Disabled**, dan di halaman JWT Keys legacy JWT
+   secret terbaca **Revoked** (langkah 8B). Tanpa keduanya,
+   jangan nyatakan kunci bocor sudah mati sepenuhnya.
 2. **[Berdua]** Web + APK 3.23.0 tetap bisa login dan data
    tampil normal sesudah legacy mati. Bot Telegram tetap
    membalas; refresh harga + insight tetap jalan.
@@ -234,7 +329,8 @@ Tanpa memakai kunci bocor untuk membaca data apa pun:
    mencoba) tertolak 401. Paijo tidak memegang dan tidak
    menguji kunci bocor itu sendiri.
 4. **[Paijo]** Probe drift manual hijau; secret scanning CI
-   hijau; catat tanggal legacy dimatikan di tracker.
+   hijau; catat tanggal legacy dimatikan **dan** tanggal
+   legacy JWT secret di-revoke di tracker.
 
 ### 10. T1: Leaked password protection — [Liandi]
 
@@ -270,6 +366,15 @@ masuk riwayat:
 3. Sesudah aktif, push berisi pola rahasia yang dikenal GitHub
    akan ditolak dengan penjelasan. Itu perilaku yang diinginkan;
    jangan bypass kecuali benar-benar bukan rahasia.
+4. Catatan required check: secret scanning gitleaks proyek ini
+   sudah berjalan di dalam job `verify` yang required, jadi PR
+   merah secret scan tidak bisa merge tanpa mengubah branch
+   protection. Bila Liandi mau job terpisahnya
+   (`Secret scanning (gitleaks)`) juga required secara eksplisit:
+   GitHub repo → **Settings → Branches** → aturan `main` →
+   **Require status checks to pass** → tambahkan
+   `Secret scanning (gitleaks)` → **Save**. Itu klik Liandi;
+   Paijo tidak mengubah branch protection diam-diam.
 
 ---
 
@@ -278,10 +383,10 @@ masuk riwayat:
 - Riwayat git **tidak** ditulis ulang: commit lama tetap ada,
   tapi kuncinya sudah mati. Menulis ulang riwayat repo publik
   tidak menarik kembali salinan yang sudah terunduh orang.
-- Pertimbangkan migrasi terpisah ke **JWT signing keys**
-  asimetris Supabase (token sesi pengguna masih ditandatangani
-  secret bersama lama). Itu pekerjaan sendiri, bukan bagian
-  rotasi ini.
+- Migrasi ke **JWT signing keys** asimetris bukan pekerjaan
+  terpisah: itu langkah 8B rotasi ini dan wajib selesai
+  (revoke legacy JWT secret terbaca di dashboard) sebelum
+  rotasi dinyatakan tuntas.
 - Setiap secret key baru yang bocor di masa depan: buat kunci
   pengganti bernama lain, pindahkan pemakainya, hapus yang
   bocor. Publishable/secret bisa dirotasi per komponen tanpa
@@ -293,3 +398,9 @@ masuk riwayat:
   https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys
 - Jenis kunci API:
   https://supabase.com/docs/guides/getting-started/api-keys
+- Rotasi kunci API bocor (termasuk kewajiban revoke legacy
+  JWT secret untuk service_role legacy):
+  https://supabase.com/docs/guides/security/rotate-leaked-api-keys
+- JWT signing keys (migrate → tunggu cache → rotate → tunggu
+  expiry token + 15 menit → revoke):
+  https://supabase.com/docs/guides/auth/signing-keys

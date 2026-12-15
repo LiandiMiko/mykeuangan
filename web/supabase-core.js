@@ -57,6 +57,14 @@
   // supabase-js 2.119.2 yang ter-bundle mengirim kunci sb_ hanya
   // lewat header apikey (bukan Authorization Bearer).
   const publicKey = cfg.SUPABASE_PUBLISHABLE_KEY || cfg.SUPABASE_ANON_KEY;
+  // Pagar salah tempel (S-4): secret key tidak pernah dipakai
+  // klien, apa pun isi config. Build juga menolaknya
+  // (build.mjs); ini pertahanan kedua bila config diganti
+  // sesudah build. Nilai kunci tidak ditampilkan.
+  if (publicKey && String(publicKey).indexOf('sb_secret_') === 0) {
+    showCoreNotice('Konfigurasi Salah', 'Kunci di web/config.js adalah kunci rahasia server, bukan kunci publik. Aplikasi dihentikan demi keamanan; hubungi pengelola.', { preferSwal: false });
+    return;
+  }
   if (!cfg.SUPABASE_URL || !publicKey) {
     showCoreNotice('Konfigurasi Belum Diisi', 'web/config.js belum diisi (SUPABASE_URL & SUPABASE_PUBLISHABLE_KEY/SUPABASE_ANON_KEY).', { preferSwal: false });
     return;
