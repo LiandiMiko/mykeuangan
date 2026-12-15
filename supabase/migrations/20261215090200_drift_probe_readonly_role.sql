@@ -68,17 +68,30 @@ begin
 end $$;
 
 -- Tegaskan atribut keras walau role SUDAH ADA sebelum migrasi
--- ini dalam keadaan tereskalasi (tambal penantang ringan R-3):
--- blok create di atas hanya jalan bila role belum ada, jadi
--- tanpa baris ini role lama yang bypassrls/superuser akan
--- lolos apa adanya. Login/password TIDAK disentuh.
-alter role drift_probe_ro
-  nosuperuser
-  nocreatedb
-  nocreaterole
-  noreplication
-  nobypassrls
-  connection limit 2;
+-- ini dalam keadaan tereskalasi (tambal penantang ringan R-3).
+-- Jalur pemasangan produksi (Management API, role postgres
+-- bukan superuser) TIDAK bisa alter role ... nosuperuser
+-- (42501, terbukti 15 Des 2026), jadi bentuk fail-closed-nya:
+-- verifikasi atribut dan GAGALKAN migrasi bila role lama
+-- tereskalasi — Liandi memperbaikinya dari dashboard, migrasi
+-- tidak pernah meloloskan role berbahaya apa adanya.
+-- Login/password TIDAK disentuh.
+do $$
+declare
+  r record;
+begin
+  select rolsuper, rolcreatedb, rolcreaterole, rolreplication,
+         rolbypassrls
+    into r
+    from pg_roles where rolname = 'drift_probe_ro';
+  if r.rolsuper or r.rolcreatedb or r.rolcreaterole
+     or r.rolreplication or r.rolbypassrls then
+    raise exception
+      'drift_probe_ro sudah ada dengan atribut tereskalasi; perbaiki dari dashboard lalu jalankan ulang migrasi';
+  end if;
+end $$;
+
+alter role drift_probe_ro connection limit 2;
 
 -- Pagar sesi role (aman dijalankan ulang; tidak menyentuh
 -- password/login yang sudah dipasang Liandi).

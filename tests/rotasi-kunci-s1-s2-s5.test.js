@@ -564,6 +564,7 @@ test('ringan: probe psql via env, atribut role ditegaskan, notes tanpa tombol', 
   const probeSrc = read('scripts/probe-migration-drift.mjs');
   assert.doesNotMatch(probeSrc, /execFileSync\('psql', \[\s*\n\s*databaseUrl,/);
   const mig = read('supabase/migrations/20261215090200_drift_probe_readonly_role.sql');
-  assert.match(mig, /alter role drift_probe_ro\s*\n\s*nosuperuser[\s\S]*?nobypassrls\s*\n\s*connection limit 2;/);
+  assert.match(mig, /rolsuper or r\.rolcreatedb[\s\S]*?raise exception/);
+  assert.match(mig, /alter role drift_probe_ro connection limit 2;/);
   assert.match(read('build.mjs'), /replace\(\/<button/);
 });
