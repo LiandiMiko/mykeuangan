@@ -11,7 +11,8 @@
     "ledgerVersion = version baris schema_migrations produksi; 11 migrasi lama",
     "tercatat dengan timestamp waktu pasang via MCP (bukan timestamp file repo),",
     "54 baris lain di-backfill 11 Des 2026 sesudah objeknya terverifikasi ada,",
-    "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang)."
+    "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang).",
+    "PRA-REGISTRASI 15 Des 2026 (C3): entri 20261215140000_profiles_insert_grant_hardening dicatat di PR sebelum terpasang produksi atas instruksi eksplisit jangan pasang sebelum merge; status applied di sini BELUM benar sampai migrasi dipasang + tercatat buku besar sesudah merge. Jangan merge tanpa rencana pasang sesudahnya; probe drift akan melapor selisih sampai terpasang."
   ],
   "migrations": [
     {
@@ -495,6 +496,13 @@
       "version": "20261215090200",
       "name": "drift_probe_readonly_role",
       "ledgerVersion": "20261215090200",
+      "status": "applied"
+    },
+    {
+      "file": "20261215140000_profiles_insert_grant_hardening.sql",
+      "version": "20261215140000",
+      "name": "profiles_insert_grant_hardening",
+      "ledgerVersion": "20261215140000",
       "status": "applied"
     }
   ]

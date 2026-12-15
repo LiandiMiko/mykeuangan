@@ -429,12 +429,95 @@
     });
   }
 
+  // --- C2: FLAG_SECURE / blokir screenshot Android -----------
+  // Keputusan desain (15 Des 2026): sakelar Pengaturan > Privasi
+  // + bawaan otomatis. Bila pengguna belum pernah memilih
+  // eksplisit, blokir NYALA hanya bila kunci aplikasi
+  // (PIN/biometrik) aktif — pengguna yang mengaktifkan kunci
+  // sudah menyatakan niat privasi, sedangkan pengguna tanpa
+  // kunci tidak tiba-tiba kehilangan screenshot sahnya.
+  // Pilihan eksplisit ('on'/'off' di localStorage) selalu
+  // menang, jadi selalu ada jalan keluar yang jelas.
+  // Sinyal kunci di bawah hanya penentu bawaan, bukan gerbang
+  // keamanan: FLAG_SECURE sendiri ditegakkan Android.
+  const SCREEN_PRIVACY_KEY = 'mk_screen_privacy';
+
+  function isAppLockActive() {
+    try {
+      return Boolean(localStorage.getItem('mk_app_pin_hash')
+        || localStorage.getItem('mk_biometric_lock_state_v1'));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function resolveScreenPrivacyEnabled(stored, lockActive) {
+    if (stored === 'on') return true;
+    if (stored === 'off') return false;
+    return Boolean(lockActive);
+  }
+
+  function screenPrivacyEnabled() {
+    let stored = null;
+    try { stored = localStorage.getItem(SCREEN_PRIVACY_KEY); } catch (_) { /* abaikan */ }
+    return resolveScreenPrivacyEnabled(stored, isAppLockActive());
+  }
+
+  async function applyScreenPrivacy() {
+    if (!isNativeApp()) return { ok: false, enabled: false, reason: 'not_native' };
+    const plugin = getCapPlugin('ScreenPrivacy');
+    if (!plugin || typeof plugin.setSecure !== 'function') {
+      return { ok: false, enabled: false, reason: 'plugin_unavailable' };
+    }
+    const enabled = screenPrivacyEnabled();
+    try {
+      const res = await plugin.setSecure({ enabled });
+      return { ok: true, enabled: Boolean(res && res.enabled) };
+    } catch (_) {
+      return { ok: false, enabled: false, reason: 'apply_failed' };
+    }
+  }
+
+  function renderScreenPrivacySettings() {
+    const btn = root.document && root.document.getElementById('screenPrivacyToggleBtn');
+    const label = root.document && root.document.getElementById('screenPrivacyLabel');
+    if (!btn || !label) return;
+    const tFn = typeof root.t === 'function' ? root.t : null;
+    if (!isNativeApp()) {
+      btn.disabled = true;
+      btn.setAttribute('aria-pressed', 'false');
+      label.textContent = tFn ? tFn('settings.screen_privacy_android_only') : 'Khusus Android';
+      return;
+    }
+    btn.disabled = false;
+    const enabled = screenPrivacyEnabled();
+    btn.setAttribute('aria-pressed', String(enabled));
+    label.textContent = tFn
+      ? tFn(enabled ? 'settings.screen_privacy_on' : 'settings.screen_privacy_off')
+      : (enabled ? 'Nyala' : 'Mati');
+    // Buka Pengaturan = momen menyelaraskan flag dengan keadaan
+    // kunci terkini (mis. PIN baru saja diaktifkan).
+    applyScreenPrivacy();
+  }
+
+  async function toggleScreenPrivacy() {
+    if (!isNativeApp()) return;
+    const next = !screenPrivacyEnabled();
+    try { localStorage.setItem(SCREEN_PRIVACY_KEY, next ? 'on' : 'off'); } catch (_) { /* abaikan */ }
+    await applyScreenPrivacy();
+    renderScreenPrivacySettings();
+  }
+
   function initNativeBridge() {
     if (!isNativeApp()) return;
     // Pasang fallback splash sedini mungkin (modul ini defer urutan
     // awal): jam 4 detik berjalan sejak bridge dieksekusi, bukan
     // sejak render pertama yang mungkin macet.
     armSplashFallback();
+    // C2: terapkan FLAG_SECURE sedini mungkin supaya layar
+    // pertama (termasuk prompt PIN) sudah terlindungi bila
+    // bawaan/pilihan pengguna menyalakannya.
+    applyScreenPrivacy();
     const htmlEl = root.document && root.document.documentElement;
     if (htmlEl) htmlEl.classList.add('mk-native-app', `mk-platform-${getNativePlatform()}`);
     if (root.__mkNativeBridgeReady) return;
@@ -483,6 +566,13 @@
     startNativeOAuth,
     handleNativeAppUrlOpen,
     checkNativeLaunchUrl,
-    handleAndroidBackButton
+    handleAndroidBackButton,
+    SCREEN_PRIVACY_KEY,
+    isAppLockActive,
+    resolveScreenPrivacyEnabled,
+    screenPrivacyEnabled,
+    applyScreenPrivacy,
+    renderScreenPrivacySettings,
+    toggleScreenPrivacy
   });
 })(typeof window !== 'undefined' ? window : globalThis);

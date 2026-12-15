@@ -78,8 +78,12 @@ lihat `scripts/probe-sprint1-isolasi-dua-akun.mjs` untuk bukti isolasi):
    mana pun sesudah migrasi itu. Pendaftar baru tidak pernah bisa
    menjadi admin sendiri, bahkan bila sistem belum punya admin.
 2. **Klien tidak bisa mengubah role** — `REVOKE UPDATE ON public.profiles
-   FROM authenticated` (Gelombang 1) + policy `admins_update_profiles`
-   (hanya `is_admin()`). Perubahan role/status hanya lewat service_role.
+   FROM authenticated` (Gelombang 1); policy mati `admins_update_profiles`
+   dihapus migrasi C3 `20261215140000` sekalian mencabut grant `INSERT`
+   profiles (tabel + per-kolom) dari `public, anon, authenticated`, jadi
+   profil hanya lahir dari trigger/service_role dan RLS default-deny
+   menahan UPDATE/INSERT klien di dua lapis (privilege + policy).
+   Perubahan role/status hanya lewat service_role.
 3. **Edge function `admin-user-ops`** (satu-satunya jalur promosi sesudah
    admin pertama aktif) menolak bila pemanggil bukan admin aktif (403),
    menolak admin mendemosi/menonaktifkan akunnya sendiri, menolak

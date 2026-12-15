@@ -105,6 +105,9 @@ const EXPECTED_MIGRATIONS = [
     '20261215090000_rate_limit_refresh_prices.sql',
     '20261215090100_gemini_quota_persistent.sql',
     '20261215090200_drift_probe_readonly_role.sql',
+    // C3 tambal 15 Des: cabut grant INSERT profiles + drop
+    // policy mati admins_update_profiles.
+    '20261215140000_profiles_insert_grant_hardening.sql',
 ];
 
 const TABLES_26 = [

@@ -499,6 +499,8 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
     const counts = e instanceof RecurringPartialRun ? e.counts : {};
     await logJobRunFinish(runId, 'error', counts, msg);
     console.error('job', job, e);
-    return json(req, { error: msg, ...counts }, 500);
+    // C4/R2: pemanggil HTTP hanya menerima pesan umum + kode;
+    // detail mentah tetap di log server + cron_job_runs.
+    return json(req, { error: 'Job gagal dijalankan. Detail ada di log server.', code: 'job_failed', ...counts }, 500);
   }
 }

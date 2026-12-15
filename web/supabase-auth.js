@@ -88,7 +88,11 @@
     'mk_biometric_lock_state_v1',
     // Gelombang 7: blob kunci biometrik ikut terhapus saat logout.
     'mk_biolock_v1',
-    'mk_biolock_migration_snooze'
+    'mk_biolock_migration_snooze',
+    // C2: pilihan eksplisit blokir screenshot ikut terhapus saat
+    // logout — pilihan 'off' akun sebelumnya tidak boleh
+    // melemahkan bawaan otomatis akun berikutnya di HP yang sama.
+    'mk_screen_privacy'
   ];
 
   const showAuthNotice = (title, msg) => showCoreNotice(title, msg, { closable: true });

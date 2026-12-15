@@ -261,7 +261,12 @@ Deno.serve(async (req) => {
     try {
       if (update.callback_query) await handleCallback(c, update.callback_query);
       else await handleMessage(c, update.message);
-    } catch (e) { console.error('handler error', e); await sendWithToken(requestToken, chat, `❌ Gagal: <code>${esc((e as Error).message || e)}</code>`); }
+    } catch (e) {
+      // C4/R2: detail error hanya di log server, bukan ke chat —
+      // pesan DB/internal bisa membocorkan struktur server.
+      console.error('handler error', e);
+      await sendWithToken(requestToken, chat, '❌ Gagal memproses permintaan. Coba lagi sebentar lagi ya.');
+    }
   } catch (e) {
     console.error('webhook error', e);
   }

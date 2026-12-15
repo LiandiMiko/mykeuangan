@@ -3,17 +3,19 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.23.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.23.1** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.23.0-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.23.1-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
+
+> **Item keamanan terbuka (15 Des 2026):** JWT `service_role` legacy yang pernah ter-commit publik pada 13 Okt 2026 (commit `1dcb5ef`) **belum mati**. Aplikasi sudah pindah ke kunci format baru, tetapi kunci legacy baru benar-benar mati sesudah pemilik menonaktifkannya dan me-revoke legacy JWT secret di dashboard Supabase (langkah 8/8B), terbaca **Revoked**. Runbook: [`docs/ROTASI-KUNCI.md`](./docs/ROTASI-KUNCI.md). Allowlist commit lama di `.gitleaks.toml` bukan bukti kunci sudah mati.
 
 ---
 
@@ -184,7 +186,8 @@ mykeuangan/
 │       ├── 20261211120000_migration_drift_probe.sql
 │       ├── 20261215090000_rate_limit_refresh_prices.sql
 │       ├── 20261215090100_gemini_quota_persistent.sql
-│       └── 20261215090200_drift_probe_readonly_role.sql
+│       ├── 20261215090200_drift_probe_readonly_role.sql
+│       └── 20261215140000_profiles_insert_grant_hardening.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -808,6 +811,14 @@ Membuat `public.gemini_quota_usage` + RPC atomik `consume_gemini_quota(p_user_id
 
 Membuat role Postgres `drift_probe_ro` TANPA password (password dibuat pemilik sendiri di luar repo) yang hanya punya `SELECT` pada `supabase_migrations.schema_migrations`. Probe drift mingguan GitHub Actions terhubung sebagai role ini lewat secret `DRIFT_PROBE_DATABASE_URL` — bukan lagi `service_role`. Langkah password + secret persisnya di `docs/ROTASI-KUNCI.md`. Jalankan sesudah Step 68.
 
+#### Step 70 — Cabut grant INSERT `profiles` + hapus policy mati (C3)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261215140000_profiles_insert_grant_hardening.sql
+```
+
+Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `public, anon, authenticated` — profil hanya lahir dari trigger `handle_new_user()` atau `service_role`, klien login tidak pernah insert profil secara sah — dan menghapus policy mati `admins_update_profiles` (tidak pernah terpicu sejak `UPDATE` authenticated dicabut Gelombang 1; tanpa policy, RLS default-deny tetap menolak bila privilege kembali tanpa sengaja). `SELECT` profil sendiri dan jalur admin `service_role` tidak berubah. Regresi sintetis: `tests/sql/profiles-insert-grant-regression.sql`. **Belum terpasang ke produksi saat PR dibuka** — pasang + catat buku besar sesudah merge atas instruksi pemilik; entri manifest di PR adalah pra-registrasi (lihat `_comment` di `supabase/migrations-manifest.json`). Jalankan sesudah Step 69.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -933,9 +944,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.23.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.23.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.23.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.23.1-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.23.1-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.23.1-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

@@ -242,10 +242,10 @@
         const file = input.files && input.files[0];
         input.value = '';
         if (!file) return;
-        const walletId = await promptImportWallet();
-        if (!walletId) return;
-        pendingImportWalletId = walletId;
-        await importTransactionsCsv(file, walletId);
+        const importChoice = await promptImportWallet();
+        if (!importChoice || !importChoice.walletId) return;
+        pendingImportWalletId = importChoice.walletId;
+        await importTransactionsCsv(file, importChoice.walletId, importChoice.decimalSeparator);
         pendingImportWalletId = '';
       });
     }
@@ -316,7 +316,7 @@
     const idrWallets = (DB.wallets || []).filter((w) => String(w.currency || 'IDR').toUpperCase() === 'IDR');
     if (!idrWallets.length) {
       showActionError(new Error(t('lap.import_no_idr_wallet')));
-      return '';
+      return null;
     }
     const defaultId = resolveImportWalletDefault();
     const optionsHtml = typeof walletOptions === 'function'
@@ -332,6 +332,15 @@
             <label for="csvImportWalletSelect" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">${escapeHtmlJS(t('lap.import_wallet'))}</label>
             <select id="csvImportWalletSelect" class="swal2-input" style="margin:0;width:100%">${optionsHtml}</select>
           </div>
+          <div>
+            <label for="csvImportDecimalSelect" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">${escapeHtmlJS(t('lap.import_decimal'))}</label>
+            <select id="csvImportDecimalSelect" class="swal2-input" style="margin:0;width:100%">
+              <option value="auto">${escapeHtmlJS(t('lap.import_decimal_auto'))}</option>
+              <option value="comma">${escapeHtmlJS(t('lap.import_decimal_comma'))}</option>
+              <option value="dot">${escapeHtmlJS(t('lap.import_decimal_dot'))}</option>
+            </select>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('lap.import_decimal_hint'))}</p>
+          </div>
         </div>`,
       showCancelButton: true,
       confirmButtonText: t('lap.import'),
@@ -341,13 +350,15 @@
         const el = document.getElementById('csvImportWalletSelect');
         const value = el ? String(el.value || '').trim() : '';
         if (!value) { Swal.showValidationMessage(t('lap.import_no_wallet')); return false; }
-        return value;
+        const decEl = document.getElementById('csvImportDecimalSelect');
+        const decimalSeparator = decEl && ['comma', 'dot'].includes(decEl.value) ? decEl.value : 'auto';
+        return { walletId: value, decimalSeparator };
       }
     });
-    return confirmation.isConfirmed && confirmation.value ? String(confirmation.value) : '';
+    return confirmation.isConfirmed && confirmation.value ? confirmation.value : null;
   }
 
-  async function importTransactionsCsv(file, selectedWalletId) {
+  async function importTransactionsCsv(file, selectedWalletId, decimalSeparator) {
     // Gelombang 1: parser CSV (transaction-import.js) modul lazy.
     if (typeof TransactionImport === 'undefined' && typeof window !== 'undefined' && window.mkLazy) {
       await window.mkLazy.ensureModules(['transaction-import.js']);
@@ -371,7 +382,9 @@
         // rujukan default bila pilihan tidak ada/tidak valid.
         // Parser memvalidasi pilihan dan fallback dengan pesan.
         targetWalletId: selectedWalletId || '',
-        primaryBankWalletId: DB.primaryBankWalletId || ''
+        primaryBankWalletId: DB.primaryBankWalletId || '',
+        // C5: format angka pilihan pengguna (auto/koma/titik).
+        decimalSeparator: ['comma', 'dot'].includes(decimalSeparator) ? decimalSeparator : 'auto'
       };
       const result = TransactionImport.parseTransactionCsv(text, DB.transactions, DB.wallets, importOptions);
       // Langkah 3 Catat Cepat: pratinjau impor menandai baris yang
@@ -387,7 +400,20 @@
         return opts.map((c) => `<option value="${escapeHtmlJS(c)}" ${c === item.transaction.kategori ? 'selected' : ''}>${escapeHtmlJS(c)}</option>`).join('');
       };
       const preview = validRows.map((item, idx) => {
-        const rowText = `${item.transaction.tanggal} · ${Number.isFinite(item.transaction.nominal) ? (typeof formatTxMoney === 'function' ? formatTxMoney(item.transaction) : formatRupiah(item.transaction.nominal)) : '-'} · ${item.transaction.keterangan || ''}`;
+        // Nominal pecahan (mis. 2,50) ditampilkan dengan sennya —
+        // formatRupiah membulatkan ke rupiah penuh (Rp 3) dan itu
+        // mengaburkan justru hal yang pratinjau ini buktikan.
+        const parsedText = !Number.isFinite(item.transaction.nominal) ? '-'
+          : (Number.isInteger(item.transaction.nominal) || root.hideNominal)
+            ? (typeof formatTxMoney === 'function' ? formatTxMoney(item.transaction) : formatRupiah(item.transaction.nominal))
+            : 'Rp ' + Number(item.transaction.nominal).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // C5: tampilkan nominal mentah dari file -> hasil baca,
+        // supaya "1,500" yang dibaca Rp 1.500 (atau Rp 1,50)
+        // terlihat sebelum simpan, bukan sesudahnya.
+        const amountText = item.amountRaw
+          ? `${item.amountRaw} ${t('lap.import_amount_read_as')} ${parsedText}${item.amountAmbiguous ? ' ⚠️' : ''}`
+          : parsedText;
+        const rowText = `${item.transaction.tanggal} · ${amountText} · ${item.transaction.keterangan || ''}`;
         const marker = item.ruleInfo && item.ruleInfo.source
           ? `<span class="block text-brand dark:text-brand-ink font-semibold">${escapeHtmlJS(
             typeof root.ruleMarkerText === 'function'
@@ -411,12 +437,22 @@
         : (result.hasWalletColumn
           ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.import_wallet_per_row'))}</p>`
           : '');
+      const totalIn = validRows.filter((i) => i.transaction.tipe === 'Pemasukan')
+        .reduce((sum, i) => sum + (Number(i.transaction.nominal) || 0), 0);
+      const totalOut = validRows.filter((i) => i.transaction.tipe === 'Pengeluaran')
+        .reduce((sum, i) => sum + (Number(i.transaction.nominal) || 0), 0);
+      const ambiguousNote = result.ambiguousCount
+        ? `<p class="text-xs font-semibold text-amber-700 dark:text-amber-400">⚠️ ${result.ambiguousCount} ${escapeHtmlJS(t('lap.import_ambiguous'))}</p>`
+        : '';
       const html = `
         <div class="text-left text-sm space-y-2">
           <p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.import_format'))}</p>
           ${walletLine}
           ${walletNote}
+          ${ambiguousNote}
           <p>${escapeHtmlJS(t('lap.import_valid'))}: <strong>${result.valid.length}</strong></p>
+          <p>${escapeHtmlJS(t('lap.import_total_in'))}: <strong>${escapeHtmlJS(root.hideNominal || Number.isInteger(totalIn) ? formatRupiah(totalIn) : 'Rp ' + totalIn.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</strong></p>
+          <p>${escapeHtmlJS(t('lap.import_total_out'))}: <strong>${escapeHtmlJS(root.hideNominal || Number.isInteger(totalOut) ? formatRupiah(totalOut) : 'Rp ' + totalOut.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}</strong></p>
           <p>${escapeHtmlJS(t('lap.import_duplicates'))}: <strong>${result.duplicateCount}</strong></p>
           <p>${escapeHtmlJS(t('lap.import_invalid'))}: <strong>${result.invalidCount}</strong></p>
           <ul class="max-h-52 overflow-y-auto text-xs text-slate-600 dark:text-slate-300">${preview}</ul>

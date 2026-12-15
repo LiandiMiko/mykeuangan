@@ -617,6 +617,47 @@ export function patchMainActivity(filePath) {
   fs.writeFileSync(filePath, java);
 }
 
+// ===== C2 — FLAG_SECURE / ScreenPrivacy (15 Des 2026) =====
+// Template Java di scripts/android-privacy/ disalin ke android/
+// setiap patch berjalan (pola widget). Registrasi plugin disisip
+// sebelum super.onCreate, idempoten.
+const PRIVACY_TEMPLATE_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)), 'android-privacy');
+
+export function writeScreenPrivacyPlugin(androidDir) {
+  const src = path.join(PRIVACY_TEMPLATE_DIR, 'java', 'ScreenPrivacyPlugin.java');
+  if (!fs.existsSync(src)) throw new Error(`Template ScreenPrivacy tidak ada: ${src}`);
+  const destDir = path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app');
+  fs.mkdirSync(destDir, { recursive: true });
+  const dest = path.join(destDir, 'ScreenPrivacyPlugin.java');
+  fs.copyFileSync(src, dest);
+  return dest;
+}
+
+export function patchMainActivityScreenPrivacy(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  let java = fs.readFileSync(filePath, 'utf8');
+  if (java.includes('ScreenPrivacyPlugin')) return;
+  if (/super\.onCreate\s*\(/.test(java)) {
+    java = java.replace(/([ \t]*)(super\.onCreate\s*\()/,
+      '$1registerPlugin(ScreenPrivacyPlugin.class);\n$1$2');
+  } else {
+    java = java.replace(
+      /public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{[\s\S]*?\}/,
+      [
+        'public class MainActivity extends BridgeActivity {',
+        '    @Override',
+        '    public void onCreate(Bundle savedInstanceState) {',
+        '        registerPlugin(ScreenPrivacyPlugin.class);',
+        '        super.onCreate(savedInstanceState);',
+        '    }',
+        '}'
+      ].join('\n')
+    );
+  }
+  fs.writeFileSync(filePath, java);
+}
+
 function writeKeystoreExample(androidDir) {
   const dest = path.join(androidDir, 'keystore.properties.example');
   const content = [
@@ -641,6 +682,8 @@ export function patchAndroidProject(androidDir = ANDROID_DIR, pkgVersion = null)
   writeWidgetFiles(androidDir);
   patchAndroidManifestWidget(path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml'));
   patchMainActivityWidget(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
+  writeScreenPrivacyPlugin(androidDir);
+  patchMainActivityScreenPrivacy(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
   writeKeystoreExample(androidDir);
   return versionInfo;
 }
@@ -651,7 +694,7 @@ function main() {
     return;
   }
   const versionInfo = patchAndroidProject(ANDROID_DIR);
-  process.stdout.write(`✅ Android project patched (API 36, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + release keystore hook).\n`);
+  process.stdout.write(`✅ Android project patched (API 36, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
