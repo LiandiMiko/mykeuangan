@@ -443,9 +443,21 @@
   const SCREEN_PRIVACY_KEY = 'mk_screen_privacy';
 
   function isAppLockActive() {
+    // Sinyal kunci yang benar (penantang PR #89, S1):
+    // - PIN: hash PIN ada (mk_app_pin_hash);
+    // - biometrik lama: penanda aktif mk_biometric_pin_enabled
+    //   === '1' (isBiometricUnlockEnabled di ui-feat-native-ux);
+    // - biolock G7: blob mk_biolock_v1 berformat mk-biolock-v1
+    //   (readBiolock/isBiolockEnrolled; pola sama widget-snapshot).
+    // JANGAN pakai mk_biometric_lock_state_v1: itu state throttle
+    // kegagalan, ditulis juga saat unlock sukses dan saat biometrik
+    // dimatikan — memakainya membuat bawaan blokir screenshot tetap
+    // nyala untuk pengguna yang sudah melepas kunci aplikasi.
     try {
-      return Boolean(localStorage.getItem('mk_app_pin_hash')
-        || localStorage.getItem('mk_biometric_lock_state_v1'));
+      if (localStorage.getItem('mk_app_pin_hash')) return true;
+      if (localStorage.getItem('mk_biometric_pin_enabled') === '1') return true;
+      const blob = JSON.parse(localStorage.getItem('mk_biolock_v1') || 'null');
+      return Boolean(blob && blob.format === 'mk-biolock-v1');
     } catch (_) {
       return false;
     }

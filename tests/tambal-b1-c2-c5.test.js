@@ -43,6 +43,8 @@ function loadNativeBridge(extra = {}) {
     console,
     setTimeout,
     clearTimeout,
+    setInterval: () => 0,
+    clearInterval() {},
     localStorage: {
       getItem: (k) => (store.has(k) ? store.get(k) : null),
       setItem: (k, v) => store.set(k, String(v)),
@@ -100,6 +102,110 @@ test('C2: applyScreenPrivacy meneruskan keadaan ke plugin native; web jujur tida
   const res = await web.sandbox.applyScreenPrivacy();
   assert.equal(res.ok, false);
   assert.equal(res.reason, 'not_native');
+});
+
+test('C2/S1: isAppLockActive membaca penanda kunci benar, bukan state throttle', () => {
+  const throttle = JSON.stringify({ failures: 0, lockedUntil: 0, lockoutCount: 0 });
+  const active = (storage) => loadNativeBridge({ storage }).sandbox.isAppLockActive();
+
+  // Throttle saja (sisa unlock sukses / biometrik dimatikan) BUKAN kunci aktif.
+  assert.equal(active({ mk_biometric_lock_state_v1: throttle }), false,
+    'throttle saja -> tidak ada kunci -> bawaan blokir screenshot mati');
+  assert.equal(active({}), false, 'tanpa penanda apa pun -> mati');
+
+  // PIN / biometrik lama / biolock G7 aktif -> true.
+  assert.equal(active({ mk_app_pin_hash: 'hash-fixture' }), true, 'PIN aktif');
+  assert.equal(active({ mk_biometric_pin_enabled: '1' }), true, 'biometrik lama aktif');
+  assert.equal(active({
+    mk_biolock_v1: JSON.stringify({ format: 'mk-biolock-v1' })
+  }), true, 'biolock G7 terdaftar');
+
+  // Dimatikan: penanda aktif hilang, throttle tertinggal -> false.
+  assert.equal(active({
+    mk_biometric_pin_enabled: '0',
+    mk_biometric_lock_state_v1: throttle
+  }), false, 'biometrik dimatikan (nilai bukan 1) + throttle -> mati');
+  const { sandbox, store } = loadNativeBridge({
+    storage: {
+      mk_app_pin_hash: 'hash-fixture',
+      mk_biometric_pin_enabled: '1',
+      mk_biolock_v1: JSON.stringify({ format: 'mk-biolock-v1' }),
+      mk_biometric_lock_state_v1: throttle
+    }
+  });
+  assert.equal(sandbox.isAppLockActive(), true, 'kunci aktif sebelum dimatikan');
+  store.delete('mk_app_pin_hash');
+  store.delete('mk_biometric_pin_enabled');
+  store.delete('mk_biolock_v1');
+  assert.equal(sandbox.isAppLockActive(), false,
+    'sesudah PIN/biometrik dimatikan, throttle yang tertinggal tidak menghidupkan bawaan');
+  assert.equal(sandbox.screenPrivacyEnabled(), false,
+    'tanpa pilihan eksplisit + kunci mati -> screenshot sah tidak diblokir');
+
+  // Blob rusak/format asing bukan kunci terdaftar (semantik readBiolock).
+  assert.equal(active({ mk_biolock_v1: 'bukan-json{' }), false, 'blob biolock rusak -> mati');
+  assert.equal(active({
+    mk_biolock_v1: JSON.stringify({ format: 'format-asing' })
+  }), false, 'blob format asing -> mati');
+});
+
+test('C2/S2: logout menyelaraskan FLAG_SECURE sesudah pilihan+PIN dihapus', async () => {
+  const store = new Map(Object.entries({
+    mk_screen_privacy: 'on',
+    mk_app_pin_hash: 'hash-fixture',
+    mk_biometric_pin_enabled: '1',
+    mk_biolock_v1: JSON.stringify({ format: 'mk-biolock-v1' })
+  }));
+  const events = [];
+  const sandbox = {
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval() {},
+    localStorage: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => store.set(k, String(v)),
+      removeItem: (k) => store.delete(k),
+      key: (i) => [...store.keys()][i] ?? null,
+      get length() { return store.size; }
+    },
+    sessionStorage: { removeItem() {}, getItem: () => null },
+    location: { reload: () => events.push('reload') },
+    document: { getElementById: () => null, addEventListener() {} },
+    // Spy: catat keadaan storage persis saat penyelarasan dipanggil.
+    applyScreenPrivacy: async () => {
+      events.push({
+        privacy: store.get('mk_screen_privacy') ?? null,
+        pin: store.get('mk_app_pin_hash') ?? null,
+        biometric: store.get('mk_biometric_pin_enabled') ?? null,
+        biolock: store.get('mk_biolock_v1') ?? null
+      });
+      return { ok: true, enabled: false };
+    }
+  };
+  sandbox.window = sandbox;
+  sandbox.__mkSb = {
+    sb: { auth: { signOut: async () => {} } },
+    fail: (e) => { if (e) throw e; },
+    resolveReady() {},
+    showCoreNotice: async () => {}
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/supabase-auth.js'), sandbox);
+  await sandbox.logout({ force: true });
+  assert.deepEqual(events, [
+    { privacy: null, pin: null, biometric: null, biolock: null },
+    'reload'
+  ], 'applyScreenPrivacy dipanggil sekali sesudah pembersihan logout, sebelum reload');
+
+  // Kegagalan plugin tidak menggagalkan logout.
+  const gagal = { ...sandbox, applyScreenPrivacy: async () => { throw new Error('plugin mati'); } };
+  gagal.window = gagal;
+  vm.createContext(gagal);
+  vm.runInContext(read('web/supabase-auth.js'), gagal);
+  await gagal.logout({ force: true });
+  assert.equal(events.at(-1), 'reload', 'logout tetap reload walau penyelarasan gagal');
 });
 
 test('C2: template plugin + patch CI idempoten, logout membersihkan pilihan', async () => {

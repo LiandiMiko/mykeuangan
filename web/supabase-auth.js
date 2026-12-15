@@ -1073,6 +1073,17 @@
     LOGOUT_STORAGE_KEYS.forEach((k) => {
       try { localStorage.removeItem(k); } catch (_) { /* ignore */ }
     });
+    // C2/S2 (penantang PR #89): pilihan blokir screenshot + PIN/
+    // biometrik akun lama baru saja dihapus di atas — selaraskan
+    // FLAG_SECURE sekarang juga, jangan biarkan flag akun lama
+    // bertahan di layar login/akun berikutnya sampai restart atau
+    // Pengaturan dibuka. Best-effort: kegagalan plugin tidak boleh
+    // menggagalkan logout (reload di bawah tetap menyelaraskan).
+    try {
+      if (typeof window.applyScreenPrivacy === 'function') {
+        await window.applyScreenPrivacy();
+      }
+    } catch (_) { /* ignore: logout tetap jalan */ }
     try {
       sessionStorage.removeItem('mk_pin_unlocked');
       sessionStorage.removeItem('mk_last_market_refresh_ts');
