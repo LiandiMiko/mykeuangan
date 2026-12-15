@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.22.3** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.23.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.22.3-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.23.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -181,7 +181,10 @@ mykeuangan/
 │       ├── 20261210020000_reminder_deliveries.sql
 │       ├── 20261210030000_activation_counts.sql
 │       ├── 20261210040000_initial_data_rpc.sql
-│       └── 20261211120000_migration_drift_probe.sql
+│       ├── 20261211120000_migration_drift_probe.sql
+│       ├── 20261215090000_rate_limit_refresh_prices.sql
+│       ├── 20261215090100_gemini_quota_persistent.sql
+│       └── 20261215090200_drift_probe_readonly_role.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -779,7 +782,31 @@ Membuat RPC `get_initial_data()` (SECURITY INVOKER, EXECUTE hanya `authenticated
 -- Jalankan isi file: supabase/migrations/20261211120000_migration_drift_probe.sql
 ```
 
-Membuat RPC `migration_drift_snapshot()` (SECURITY DEFINER, EXECUTE hanya `service_role` — dicabut dari `public, anon, authenticated`) yang mengembalikan buku besar `supabase_migrations.schema_migrations` + nama fungsi `public` untuk probe mingguan GitHub Actions (`.github/workflows/migration-drift-probe.yml`, butuh secret `SUPABASE_SERVICE_ROLE_KEY`). Tanpa data pengguna. Setiap migrasi baru sesudah ini wajib dicatat di `supabase/migrations-manifest.json`; gerbang CI `scripts/check-migration-drift.mjs` gagal bila manifest tertinggal. Lihat `docs/MIGRATION-DRIFT.md`. Jalankan sesudah Step 65.
+Membuat RPC `migration_drift_snapshot()` (SECURITY DEFINER, EXECUTE hanya `service_role` — dicabut dari `public, anon, authenticated`) yang mengembalikan buku besar `supabase_migrations.schema_migrations` + nama fungsi `public` untuk pemeriksaan manual admin (probe mingguan GitHub Actions sejak Step 69 memakai role baca-saja, bukan service_role). Tanpa data pengguna. Setiap migrasi baru sesudah ini wajib dicatat di `supabase/migrations-manifest.json`; gerbang CI `scripts/check-migration-drift.mjs` gagal bila manifest tertinggal. Lihat `docs/MIGRATION-DRIFT.md`. Jalankan sesudah Step 65.
+
+#### Step 67 — Rate limit refresh harga per pengguna (S1 rotasi kunci)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261215090000_rate_limit_refresh_prices.sql
+```
+
+Membuat `public.refresh_prices_rate_limits` + RPC atomik `claim_refresh_prices_slot(p_user_id)` (EXECUTE hanya `service_role`): refresh harga manual dibatasi 1x per 5 menit per pengguna, ditegakkan server sebelum fetch harga. Jalur cron tidak dibatasi. Tanpa migrasi ini Edge Function baru menolak refresh manual dengan 503 (fail-closed) — pasang migrasi SEBELUM deploy fungsi baru. Lihat `docs/ROTASI-KUNCI.md`. Jalankan sesudah Step 66.
+
+#### Step 68 — Kuota Gemini bot persisten (S2 rotasi kunci)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261215090100_gemini_quota_persistent.sql
+```
+
+Membuat `public.gemini_quota_usage` + RPC atomik `consume_gemini_quota(p_user_id, p_kind, p_limit)` (EXECUTE hanya `service_role`): kuota AI bot Telegram (OCR 10/jam, parse 30/jam, insight 3/jam) kini tercatat di Postgres, bukan memori instance. Database gagal = AI ditolak sementara (fail-closed). Pasang SEBELUM deploy `telegram-bot` baru. Jalankan sesudah Step 67.
+
+#### Step 69 — Role probe drift baca-saja (S5 rotasi kunci)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261215090200_drift_probe_readonly_role.sql
+```
+
+Membuat role Postgres `drift_probe_ro` TANPA password (password dibuat pemilik sendiri di luar repo) yang hanya punya `SELECT` pada `supabase_migrations.schema_migrations`. Probe drift mingguan GitHub Actions terhubung sebagai role ini lewat secret `DRIFT_PROBE_DATABASE_URL` — bukan lagi `service_role`. Langkah password + secret persisnya di `docs/ROTASI-KUNCI.md`. Jalankan sesudah Step 68.
 
 ### Impor transaksi CSV
 
@@ -906,9 +933,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.22.3-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.22.3-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.22.3-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.23.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.23.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.23.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

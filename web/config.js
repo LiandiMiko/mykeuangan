@@ -1,7 +1,8 @@
-// Isi dari Supabase → Project Settings → API.
-// Anon key memang publik (aman dipasang di frontend) karena data dilindungi
-// Row Level Security. JANGAN pernah memasukkan service_role key di sini.
+// Isi dari Supabase → Project Settings → API Keys.
+// Publishable key memang publik (aman dipasang di frontend) karena data
+// dilindungi Row Level Security. JANGAN pernah memasukkan secret key
+// (sb_secret_...) atau service_role key di sini.
 window.APP_CONFIG = {
   SUPABASE_URL: 'https://usauytablxbiktnepwsi.supabase.co',
-  SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVzYXV5dGFibHhiaWt0bmVwd3NpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE3Njk1OTcsImV4cCI6MjEwNzM0NTU5N30.__IYWhYCDKdTgQvlfDiAZLIzC5f-6C-WFcPCEF2MsW0'
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_EfL7N1SKpHUMg11UpEoTeQ_BWNEtj9n'
 };

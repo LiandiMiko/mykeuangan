@@ -87,7 +87,7 @@ export async function handleTambah(c: Ctx, arg: string) {
 }
 
 export async function handleFreeText(c: Ctx, text: string) {
-  if (!consumeGeminiQuota(c.uid, 'parse')) {
+  if (!await consumeGeminiQuota(c.uid, 'parse')) {
     await send(c.chat, `${GEMINI_QUOTA_MESSAGE}\n\nBatas: ${GEMINI_PARSE_LIMIT_PER_HOUR} parsing teks per jam.`, mainKb());
     return;
   }

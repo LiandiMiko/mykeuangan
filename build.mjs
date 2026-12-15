@@ -548,7 +548,10 @@ function extractLatestReleaseMeta(updatesHtml) {
   const titleMatch = articleHtml.match(/<h[34][^>]*>([\s\S]*?)<\/h[34]>/i);
   const notes = [];
   for (const rowMatch of articleHtml.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/gi)) {
-    const label = stripHtmlEntities(rowMatch[1]);
+    // Tombol "Lihat" di dalam <dt> bukan bagian judul rilis;
+    // tanpa ini notes version.json berbunyi "... 5 menit Lihat:".
+    const label = stripHtmlEntities(
+      rowMatch[1].replace(/<button\b[\s\S]*?<\/button>/gi, ' '));
     const detail = stripHtmlEntities(rowMatch[2]).split(/(?<=[.!?])\s+/)[0] || '';
     const trimmed = detail.length > 140 ? `${detail.slice(0, 137).trimEnd()}...` : detail;
     if (label && trimmed) notes.push(`${label}: ${trimmed}`);
@@ -628,6 +631,18 @@ if (!fs.existsSync(cfgFile)) {
 }
 const config = fs.readFileSync(cfgFile, 'utf8');
 if (/GANTI-/.test(config)) throw new Error('web/config.js masih berisi placeholder GANTI-… — isi URL dan anon key Supabase dulu.');
+// Pagar salah tempel kunci master ke config klien (tambal
+// penantang S-4): config ini ter-bundle ke SEMUA pengunjung
+// web/APK. sb_secret_... atau JWT service_role di sini =
+// kunci master publik. Build GAGAL, bukan peringatan. Tiga
+// fragmen base64 = tiga alignment "role":"service_role"
+// (sama dengan aturan .gitleaks.toml). Nilai kunci tidak
+// pernah dicetak ke pesan error.
+if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(config) ||
+    /SUPABASE_SERVICE_ROLE/.test(config) ||
+    /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?:cm9sZSI6InNlcnZpY2Vfcm9sZSI|InJvbGUiOiJzZXJ2aWNlX3JvbGUi|CJyb2xlIjoic2VydmljZV9yb2xlI)/.test(config)) {
+  throw new Error('web/config.js memuat kunci RAHASIA (sb_secret_/service_role) — config klien hanya boleh publishable/anon key. Periksa salah tempel, dan anggap kunci itu bocor bila pernah ter-deploy.');
+}
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const updatesHtml = read('updates');

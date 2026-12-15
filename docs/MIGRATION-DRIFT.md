@@ -32,18 +32,31 @@ dikarang. `ledgerVersion` di manifest memetakan keduanya.
 ## Probe berkala
 
 `.github/workflows/migration-drift-probe.yml` jalan Senin
-09:17 WIB + manual: memanggil RPC `migration_drift_snapshot()`
-(EXECUTE hanya `service_role`, migrasi `20261211120000`) dan
-membandingkan buku besar + fungsi public produksi dengan manifest
-dan RPC klien. Drift → satu issue terbuka berjudul tetap
-(anti-spam: tidak membuat issue baru selama yang lama terbuka).
+09:17 WIB + manual: terhubung ke Postgres produksi sebagai
+role `drift_probe_ro` (migrasi `20261215090200`, S5 15 Des
+2026) yang **hanya** punya `SELECT` pada
+`supabase_migrations.schema_migrations`, lalu membandingkan
+buku besar itu dengan manifest repo. Drift → satu issue
+terbuka berjudul tetap (anti-spam: tidak membuat issue baru
+selama yang lama terbuka).
 
-**Status 11 Des 2026: TERBLOKIR secret.** GitHub Actions belum
-punya `SUPABASE_SERVICE_ROLE_KEY` (yang ada hanya
-`SUPABASE_URL` + `SUPABASE_ANON_KEY`). Selama secret belum
-ditambah pemilik repo dari dashboard Supabase, run probe
-menyatakan TERBLOKIR di ringkasan dan hijau — itu bukan bukti
-produksi bersih. Jangan pernah menempel service-role key di
+Sejak S5 probe **tidak lagi memakai `service_role`**: secret
+CI yang bocor hanya membocorkan daftar versi/nama migrasi,
+bukan data pengguna. Pemeriksaan "RPC klien terdefinisi
+migrasi repo" tetap dijaga gerbang CI required di atas;
+probe mingguan khusus membuktikan buku besar produksi
+selaras manifest. RPC lama `migration_drift_snapshot()`
+tetap ada untuk pemeriksaan manual admin, tapi workflow
+tidak memakainya lagi.
+
+**Status: TERBLOKIR secret sampai Liandi bertindak.**
+GitHub Actions butuh secret `DRIFT_PROBE_DATABASE_URL`
+(connection string session pooler sebagai `drift_probe_ro`;
+password role dibuat Liandi sendiri sesudah migrasi S5
+terpasang — langkah persisnya di `docs/ROTASI-KUNCI.md`).
+Selama secret belum ada, run probe menyatakan TERBLOKIR di
+ringkasan dan hijau — itu bukan bukti produksi bersih.
+Jangan pernah menempel connection string/password di
 chat/repo; masukkan langsung ke Settings → Secrets → Actions.
 
 ## Gerbang performa

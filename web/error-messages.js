@@ -33,6 +33,14 @@
   // Pola pesan mentah yang dikenal -> pesan ramah (tanpa detail teknis).
   const MAPPINGS = [
     {
+      // Rotasi kunci K1: APK/web lama yang masih membawa anon key
+      // legacy sesudah legacy dimatikan ditolak server. Pesan harus
+      // jelas menyuruh update, bukan "sesi berakhir" yang menyesatkan.
+      re: /invalid api key|legacy api keys? (are )?disabled|api key.*(disabled|invalid|not found)/i,
+      id: 'Versi aplikasi ini sudah tidak didukung server. Perbarui MyKeuGuech ke versi terbaru, lalu masuk lagi. Data Anda aman di server.',
+      en: 'This app version is no longer supported by the server. Update MyKeuGuech to the latest version, then sign in again. Your data is safe on the server.'
+    },
+    {
       re: /invalid login credentials|invalid email or password/i,
       id: 'Email atau kata sandi salah. Periksa kembali lalu coba lagi.',
       en: 'Incorrect email or password. Check and try again.'

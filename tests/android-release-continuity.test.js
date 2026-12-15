@@ -53,6 +53,7 @@ test('workflow publishes only via the manual gated signed-APK path, not debug or
 const vm = require('node:vm');
 const updater = fs.readFileSync('web/ui-feat-updates.js', 'utf8');
 const releaseApi = 'https://api.github.com/repos/LiandiMiko/mykeuangan/releases/latest';
+const manifestUrl = /^https:\/\/liandimiko\.github\.io\/mykeuangan\/version\.json\?t=/;
 const published = (tag, assetSuffix = 'release', extra = {}) => ({
   tag_name: tag, draft: false, prerelease: false, name: 'MyKeuGuech ' + tag,
   assets: [{ name: 'MyKeuGuech-' + tag + '-' + assetSuffix + '.apk', state: 'uploaded', size: 1024 }], ...extra,
@@ -87,7 +88,9 @@ test('Android ignores the newer Pages version manifest and older signed APKs', a
     const status = await page.checkRemoteAppUpdate();
     assert.equal(status.hasUpdate, false);
     assert.equal(status.forceUpdate, false);
-    assert.deepEqual(calls, [releaseApi]);
+    assert.equal(calls[0], releaseApi);
+    assert.match(calls[1], manifestUrl);
+    assert.equal(calls.length, 2);
   }
 });
 
@@ -99,7 +102,10 @@ test('Android detects a debug-only release (jalur debug) with the tag-page link 
   assert.equal(status.androidPackageAvailable, true);
   assert.equal(status.androidPackageName, 'MyKeuGuech-v3.20.58-debug.apk');
   assert.equal(status.androidUrl, 'https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.20.58');
-  assert.deepEqual(calls, [releaseApi, 'dialog']);
+  assert.equal(calls[0], releaseApi);
+  assert.match(calls[1], manifestUrl);
+  assert.equal(calls[2], 'dialog');
+  assert.equal(calls.length, 3);
 });
 
 test('Android prefers the signed APK when both assets exist, and still fails closed on bad releases', async () => {
@@ -139,7 +145,10 @@ test('Android only offers an actual newer public signed asset, with an exact tag
   assert.equal(status.hasUpdate, true);
   assert.equal(status.forceUpdate, false);
   assert.equal(status.androidUrl, 'https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.20.53');
-  assert.deepEqual(calls, [releaseApi, 'dialog']);
+  assert.equal(calls[0], releaseApi);
+  assert.match(calls[1], manifestUrl);
+  assert.equal(calls[2], 'dialog');
+  assert.equal(calls.length, 3);
   for (const metadata of [published('v3.20.53', 'release', { prerelease: true }), published('v3.20.53', 'release', { draft: true }),
     published('v3.20.53', 'release', { assets: [] }), published('v3.20.53', 'release', { assets: [{ name: 'MyKeuGuech-v3.20.52-release.apk', state: 'uploaded', size: 1 }] })]) {
     assert.equal(page.evaluatePublishedAndroidRelease('3.20.52', metadata).hasUpdate, false);

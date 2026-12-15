@@ -104,16 +104,31 @@
     }
   }
 
-  async function extractEdgeErrorMessage(error, defaultMessage) {
-    let msg = (error && error.message) ? error.message : defaultMessage;
+
+  // S1 (15 Des 2026): info error Edge lengkap (pesan + code +
+  // status) supaya rate limit refresh harga (429) bisa dibedakan
+  // dari kegagalan server biasa. Body respons hanya bisa dibaca
+  // sekali, jadi satu fungsi ini yang membacanya.
+  async function extractEdgeErrorInfo(error, data, defaultMessage) {
+    const info = {
+      message: (data && data.error) || (error && error.message) || defaultMessage,
+      code: (data && data.code) || '',
+      status: 0,
+      retryAfterSeconds: Number(data && data.retry_after_seconds) || 0
+    };
     const res = error && error.context;
+    if (res && typeof res.status === 'number') info.status = res.status;
     if (res && typeof res.json === 'function') {
       try {
         const body = await res.json();
-        if (body && typeof body.error === 'string' && body.error.trim()) msg = body.error.trim();
+        if (body && typeof body.error === 'string' && body.error.trim()) info.message = body.error.trim();
+        if (body && body.code) info.code = String(body.code);
+        if (body && Number(body.retry_after_seconds) > 0) {
+          info.retryAfterSeconds = Number(body.retry_after_seconds);
+        }
       } catch (_) { /* ignore non-JSON error body */ }
     }
-    return msg;
+    return info;
   }
 
   async function fetchJsonWithTimeout(url, timeoutMs) {
@@ -729,8 +744,21 @@
         try {
           const { data, error } = await sb.functions.invoke('telegram-bot', { body: { job: 'refresh_prices' } });
           if (!error && data && !data.error) edgeResult = data;
-          else edgeErrorMsg = await extractEdgeErrorMessage(error, (data && data.error) || 'Refresh harga server gagal.');
+          else {
+            const info = await extractEdgeErrorInfo(error, data, 'Refresh harga server gagal.');
+            edgeErrorMsg = info.message;
+            // S1: rate limit server (1x/5 menit) wajib dihormati —
+            // JANGAN jatuh ke refresh langsung di browser, itu akan
+            // melewati batas yang baru saja ditegakkan server.
+            if (info.code === 'rate_limited' || info.status === 429) {
+              const limited = new Error(info.message);
+              limited.code = 'rate_limited';
+              limited.retryAfterSeconds = info.retryAfterSeconds;
+              throw limited;
+            }
+          }
         } catch (err) {
+          if (err && err.code === 'rate_limited') throw err;
           edgeErrorMsg = (err && err.message) || String(err);
         }
       }

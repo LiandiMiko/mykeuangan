@@ -1,7 +1,7 @@
 import {
   Any, Ctx, Tx, TOKEN, GEMINI_KEY, GEMINI_MODEL, GEMINI_INSIGHT_MODEL, MAX_NOMINAL,
   esc, rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
-  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings,
+  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings, sb,
 } from './core.ts';
 import { getWallets, matchWalletFromText, explicitForeignWallet, idrWallets } from './wallets.ts';
 
@@ -59,16 +59,17 @@ function matchCategoryRule(
   return null;
 }
 
-// --- Pembatas panggilan Gemini per pengguna (Gelombang 3.3, S15) ------------
-// Sebelumnya satu-satunya kontrol preventif adalah lock insight 30 detik
-// per chat; OCR/voice note tanpa batas — tiap foto/voice note memicu
-// panggilan Gemini, dan satu request bisa kipas ke banyak model × 3
-// percobaan. Guard ini (counter in-memory per user_id, jendela geser
-// 1 jam) dipakai handleInsight DAN handleMediaMessage. Bila kuota habis,
-// pengguna mendapat pesan ramah "coba lagi nanti" — Gemini TIDAK
-// dipanggil sama sekali. Catatan: counter hidup di memori satu instance
-// Edge Function; ini pembatas biaya/kuota, bukan penegakan keras
-// lintas-instance (kuota keras tetap di sisi Google AI).
+// --- Pembatas panggilan Gemini per pengguna (S15 + S2 15 Des 2026) -------
+// Kuota per pengguna per jam: OCR/voice 10, parse teks 30, insight 3.
+// Sejak S2 hitungannya PERSISTEN di Postgres (tabel
+// gemini_quota_usage + RPC atomik consume_gemini_quota, migrasi
+// 20261215090100), bukan lagi counter in-memory per instance yang
+// kosong tiap restart dan berlipat tiap instance bersamaan.
+// Bila kuota habis, pengguna mendapat pesan ramah "coba lagi
+// nanti" — Gemini TIDAK dipanggil sama sekali. Bila database/RPC
+// gagal (mis. migrasi belum terpasang), perlakukan sebagai kuota
+// habis (fail-closed wajar): lebih baik AI istirahat sebentar
+// daripada keran biaya terbuka tanpa batas.
 export const GEMINI_OCR_LIMIT_PER_HOUR = 10;
 export const GEMINI_PARSE_LIMIT_PER_HOUR = 30;
 export const GEMINI_INSIGHT_LIMIT_PER_HOUR = 3;
@@ -78,30 +79,34 @@ export const GEMINI_QUOTA_WINDOW_MS = 60 * 60 * 1000;
 // yang disebut di pesan error Gemini.
 export const GEMINI_MAX_MODEL_CANDIDATES = 4;
 export const GEMINI_QUOTA_MESSAGE = '⏳ Kuota AI sudah habis untuk sementara. Coba lagi nanti, ya.';
-const geminiQuota = new Map<string, { count: number; windowStart: number }>();
 
-/** Konsumsi 1 kuota untuk uid+kind. true = masih boleh (kuota terpakai),
- *  false = kuota habis — jangan panggil Gemini. */
-export function consumeGeminiQuota(uid: string, kind: 'ocr' | 'insight' | 'parse'): boolean {
+/** Konsumsi 1 kuota untuk uid+kind secara atomik di Postgres.
+ *  true = masih boleh (kuota terpakai), false = kuota habis atau
+ *  database tidak bisa memastikan — jangan panggil Gemini. */
+export async function consumeGeminiQuota(
+  uid: string,
+  kind: 'ocr' | 'insight' | 'parse',
+): Promise<boolean> {
   const limit = kind === 'ocr'
     ? GEMINI_OCR_LIMIT_PER_HOUR
     : kind === 'parse'
       ? GEMINI_PARSE_LIMIT_PER_HOUR
       : GEMINI_INSIGHT_LIMIT_PER_HOUR;
-  const now = Date.now();
-  const key = `${uid}:${kind}`;
-  const rec = geminiQuota.get(key);
-  if (!rec || now - rec.windowStart >= GEMINI_QUOTA_WINDOW_MS) {
-    geminiQuota.set(key, { count: 1, windowStart: now });
-    return true;
+  try {
+    const { data, error } = await sb.rpc('consume_gemini_quota', {
+      p_user_id: uid,
+      p_kind: kind,
+      p_limit: limit,
+    });
+    if (error) {
+      console.error('consume_gemini_quota', error.code || 'rpc_error');
+      return false;
+    }
+    return data === true;
+  } catch (e) {
+    console.error('consume_gemini_quota', (e as Error)?.name || 'error');
+    return false;
   }
-  if (rec.count >= limit) return false;
-  rec.count++;
-  return true;
-}
-
-export function resetGeminiQuota(): void {
-  geminiQuota.clear();
 }
 
 const GEMINI_INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1/interactions';
@@ -293,7 +298,7 @@ export async function handleMediaMessage(c: Ctx, msg: Any) {
 
   // S15: kuota OCR dicek SEBELUM getFile/unduh/panggil Gemini — bila
   // habis, kirim pesan ramah dan berhenti (tidak ada fetch Gemini).
-  if (!consumeGeminiQuota(c.uid, 'ocr')) {
+  if (!await consumeGeminiQuota(c.uid, 'ocr')) {
     return send(c.chat, `${GEMINI_QUOTA_MESSAGE}\n\nBatas: ${GEMINI_OCR_LIMIT_PER_HOUR} foto/voice note per jam.`, mainKb());
   }
 
@@ -405,7 +410,7 @@ export async function handleInsight(c: Ctx) {
   // S15: kuota insight dicek SETELAH terbukti ada data untuk dianalisis
   // (supaya insight kosong tidak membakar kuota) dan SEBELUM Gemini
   // dipanggil. Lock 30 detik di atas tetap dipertahankan.
-  if (!consumeGeminiQuota(c.uid, 'insight')) {
+  if (!await consumeGeminiQuota(c.uid, 'insight')) {
     return send(c.chat, `${GEMINI_QUOTA_MESSAGE}\n\nBatas: ${GEMINI_INSIGHT_LIMIT_PER_HOUR} insight per jam.`, mainKb());
   }
   await send(c.chat, '🤖 <b>Menganalisis data keuangan...</b>\n\nMohon tunggu ~5 detik ⏳');

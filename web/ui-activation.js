@@ -80,24 +80,29 @@
   function isDemo() { return Boolean(root.__mkDemoMode); }
 
   // Payload + header pengiriman. Diekspos untuk tes: buktikan
-  // tidak ada identitas di dalamnya. Authorization = anon key
-  // publik yang sama untuk semua orang, bukan token sesi.
+  // tidak ada identitas di dalamnya. Kunci publik yang sama untuk
+  // semua orang, bukan token sesi. Kunci format baru
+  // (sb_publishable_...) BUKAN JWT: kirim hanya lewat header
+  // apikey — Authorization Bearer akan ditolak sebagai JWT tidak
+  // valid. Anon key legacy mempertahankan header lama.
   function buildActivationRequest(step, cfg) {
     const url = String((cfg && cfg.SUPABASE_URL) || '').replace(/\/+$/, '');
-    const anonKey = String((cfg && cfg.SUPABASE_ANON_KEY) || '');
+    const anonKey = String((cfg && (cfg.SUPABASE_PUBLISHABLE_KEY || cfg.SUPABASE_ANON_KEY)) || '');
     if (!ACTIVATION_STEPS.includes(step)) return null;
     if (!/^https:\/\/[^\s/]+$/.test(url) || !anonKey
-      || url.includes('GANTI-') || anonKey.includes('GANTI-')) return null;
+      || url.includes('GANTI-') || anonKey.includes('GANTI-')
+      || anonKey.indexOf('sb_secret_') === 0) return null;
     return {
       url: url + '/rest/v1/rpc/count_activation_step',
       init: {
         method: 'POST',
-        headers: {
-          apikey: anonKey,
-          Authorization: 'Bearer ' + anonKey,
-          'Content-Type': 'application/json',
-          Prefer: 'return=minimal'
-        },
+        headers: Object.assign(
+          { apikey: anonKey },
+          anonKey.indexOf('sb_publishable_') === 0
+            ? {}
+            : { Authorization: 'Bearer ' + anonKey },
+          { 'Content-Type': 'application/json', Prefer: 'return=minimal' }
+        ),
         body: JSON.stringify({ p_step: step }),
         credentials: 'omit',
         referrerPolicy: 'no-referrer',

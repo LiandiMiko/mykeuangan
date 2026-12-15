@@ -1,0 +1,119 @@
+# Secret scanning MyKeuGuech (rotasi kunci K1, 15 Des 2026;
+# diperluas tambal penantang S-1/S-2).
+#
+# Sengaja BUKAN konfigurasi default gitleaks: anon/publishable
+# key memang publik dan ter-commit di web/config.js, jadi aturan
+# JWT generik default akan selalu merah dan akhirnya diabaikan.
+# Aturan di sini menyasar format rahasia yang benar-benar dipakai
+# proyek ini:
+#   1. JWT Supabase ber-role service_role (kunci master legacy),
+#   2. secret key format baru sb_secret_...,
+#   3. JWT apa pun yang ditempel ke variabel service_role,
+#   4. token bot Telegram,
+#   5. kunci Gemini format AIza...,
+#   6. PAT Supabase (sbp_...) dan PAT GitHub,
+#   7. connection string Postgres berpassword,
+#   8. assignment bernama rahasia proyek (GEMINI_API_KEY,
+#      CRON_SECRET, token/webhook Telegram, URL probe drift,
+#      PGPASSWORD) dengan nilai panjang.
+# Publishable key (sb_publishable_...) dan anon key TIDAK
+# dilarang: keduanya publik dan dilindungi RLS.
+# Batas jujur: ini bukan jaminan "rahasia tidak pernah lagi
+# ter-commit" — format di luar daftar ini bisa lolos. Perilaku
+# tiap aturan dibuktikan dummy palsu di
+# scripts/check-secret-scan-rules.mjs (jalan di CI job required
+# verify + workflow secret-scan) dan tes regex di
+# tests/rotasi-kunci-s1-s2-s5.test.js.
+#
+# Allowlist commit di bawah HANYA untuk commit lama yang sudah
+# terlanjur publik sebelum scanning ini ada. Itu bukan izin:
+# kunci di commit itu dianggap bocor dan dimatikan lewat
+# rotasi (docs/ROTASI-KUNCI.md). Commit baru berisi rahasia
+# yang sama tetap GAGAL — allowlist gitleaks per-commit,
+# bukan per-rahasia.
+title = "MyKeuGuech secret scanning"
+
+[[allowlists]]
+description = "Commit lama 1dcb5ef (13 Okt 2026) memuat JWT service_role yang sudah publik; kuncinya dimatikan via rotasi K1, bukan disembunyikan. Lihat docs/ROTASI-KUNCI.md."
+commits = [
+  "1dcb5ef6144fcbf92918473c37064319c3b110f9",
+]
+
+# Dummy token bot format-realistis di tes lama (variabel
+# TEST_TOKEN, bot uji) sebelum aturan Telegram ada; sudah
+# diganti dummy yang jelas-jelas palsu di pohon saat ini.
+# Allowlist dibatasi aturan telegram-bot-token + commit itu
+# saja, bukan seluruh commit. Bila token itu ternyata pernah
+# asli, ia harus dirotasi lewat BotFather — jangan andalkan
+# allowlist ini.
+[[allowlists]]
+description = "Dummy TEST_TOKEN format-realistis di tes lama sebelum aturan Telegram ada; diganti dummy jelas palsu, allowlist hanya aturan telegram-bot-token pada commit ini."
+targetRules = ["telegram-bot-token"]
+commits = [
+  "29e4639092b3c772a79e14f2134756e73b9bfe26",
+]
+
+[[rules]]
+id = "supabase-service-role-jwt"
+description = "JWT Supabase service_role (kunci master legacy) ter-commit"
+# Payload JWT Supabase memuat "role":"service_role"; tiga
+# fragmen base64url di bawah adalah tiga kemungkinan pergeseran
+# alignment-nya (dibuktikan dummy tiga alignment di
+# scripts/check-secret-scan-rules.mjs). Anon key
+# ("role":"anon") tidak cocok.
+regex = '''eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?:cm9sZSI6InNlcnZpY2Vfcm9sZSI|InJvbGUiOiJzZXJ2aWNlX3JvbGUi|CJyb2xlIjoic2VydmljZV9yb2xlI)[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+'''
+keywords = ["eyJ"]
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Secret key Supabase format baru (sb_secret_...) ter-commit"
+regex = '''sb_secret_[A-Za-z0-9_-]{16,}'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "service-role-variable-jwt"
+description = "JWT ditempel ke variabel service_role"
+regex = '''(?i)(?:service[_-]?role|SUPABASE_SERVICE_ROLE_KEY)\s*[:=]\s*['"]?eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+'''
+keywords = ["service_role", "SUPABASE_SERVICE_ROLE_KEY"]
+
+[[rules]]
+id = "telegram-bot-token"
+description = "Token bot Telegram ter-commit"
+regex = '''[0-9]{8,10}:AA[A-Za-z0-9_-]{32,}'''
+keywords = [":AA"]
+
+[[rules]]
+id = "gemini-api-key"
+description = "Kunci API Gemini (AIza...) ter-commit"
+regex = '''AIza[0-9A-Za-z_-]{35}'''
+keywords = ["AIza"]
+
+[[rules]]
+id = "supabase-pat"
+description = "Personal access token Supabase (sbp_...) ter-commit"
+regex = '''sbp_[A-Za-z0-9]{20,}'''
+keywords = ["sbp_"]
+
+[[rules]]
+id = "github-pat"
+description = "Personal access token GitHub ter-commit"
+regex = '''(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})'''
+keywords = ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"]
+
+[[rules]]
+id = "postgres-connection-string-password"
+description = "Connection string Postgres berpassword ter-commit"
+regex = '''postgres(?:ql)?://[^:\s/'"@]+:[^@\s/'"]+@'''
+keywords = ["postgres://", "postgresql://"]
+[rules.allowlist]
+# Placeholder dokumentasi (password-nya jelas bukan asli).
+regexes = ['''(?i)://[^:]+:(?:ganti[^@]*|contoh[^@]*|example[^@]*|dummy[^@]*|placeholder[^@]*|your[-_][^@]*|x+|\[password\]|<[^>]+>|password)@''']
+
+[[rules]]
+id = "named-secret-assignment"
+description = "Rahasia bernama proyek ditempel sebagai literal panjang"
+regex = '''(?i)(?:GEMINI_API_KEY|CRON_SECRET|TELEGRAM_BOT_TOKEN|TELEGRAM_WEBHOOK_SECRET|DRIFT_PROBE_DATABASE_URL|PGPASSWORD)\s*[:=]\s*['"][A-Za-z0-9_./+:@-]{24,}['"]'''
+keywords = ["GEMINI_API_KEY", "CRON_SECRET", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEBHOOK_SECRET", "DRIFT_PROBE_DATABASE_URL", "PGPASSWORD"]
+[rules.allowlist]
+# Nilai uji/dummy/placeholder yang diawali kata penanda itu.
+regexes = ['''(?i)['"](?:test|dummy|contoh|example|placeholder|ganti|x{4,})[^'"]*['"]''']

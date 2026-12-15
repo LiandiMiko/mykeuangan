@@ -16,11 +16,69 @@
 // yang terisi, connect_bot menolak dengan 500).
 // ============================================================
 
-import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+
+// Kesiapan kunci format baru (rotasi K1, 15 Des 2026): runtime Edge
+// menyuntikkan SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS
+// sebagai JSON per nama kunci ({"default": "sb_..."}) sesudah kunci
+// baru dibuat di dashboard. Utamakan kunci baru itu; selama belum
+// ada, jatuh ke env legacy SUPABASE_ANON_KEY /
+// SUPABASE_SERVICE_ROLE_KEY supaya deploy kode ini tidak mengubah
+// kunci aktif sebelum Liandi membuat kunci baru. Nilai kunci tidak
+// pernah di-log. Lihat docs/ROTASI-KUNCI.md.
+function supabaseKeyFromEnv(jsonName: string, legacyName: string, expectedPrefix: string): string | undefined {
+  const raw = Deno.env.get(jsonName);
+  if (raw) {
+    let candidate: string | undefined;
+    try {
+      const parsed = JSON.parse(raw);
+      // Hanya nama terdaftar "default"; jangan pernah memilih
+      // kunci sembarang (Object.values) bila default tidak ada.
+      if (parsed && typeof parsed === 'object' && typeof parsed.default === 'string') {
+        candidate = parsed.default;
+      }
+    } catch (_) {
+      if (/^sb_(publishable|secret)_/.test(raw)) candidate = raw;
+    }
+    if (candidate) {
+      // Prefix tertukar = salah pasang: gagal tertutup, JANGAN
+      // jatuh ke kunci legacy (bisa menghidupkan kunci bocor).
+      return candidate.startsWith(expectedPrefix) ? candidate : undefined;
+    }
+    // Env kunci baru ADA tapi isinya tidak valid/tanpa
+    // "default": gagal tertutup, jangan menebak dan jangan
+    // jatuh ke legacy.
+    return undefined;
+  }
+  const legacy = Deno.env.get(legacyName) || undefined;
+  if (!legacy) return undefined;
+  if (legacy.startsWith('sb_')) {
+    return legacy.startsWith(expectedPrefix) ? legacy : undefined;
+  }
+  // JWT legacy: periksa klaim role bila terbaca; anon di
+  // tempat secret (atau sebaliknya) ditolak.
+  const parts = legacy.split('.');
+  if (parts.length === 3 && parts[0].startsWith('eyJ')) {
+    try {
+      const payload = JSON.parse(
+        atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      const expectedRole = expectedPrefix === 'sb_secret_' ? 'service_role' : 'anon';
+      if (payload && typeof payload.role === 'string' && payload.role !== expectedRole) {
+        return undefined;
+      }
+    } catch (_) { /* bukan JWT terbaca: platform yang menolak */ }
+  }
+  return legacy;
+}
+const supabasePublishableKey = () =>
+  supabaseKeyFromEnv('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY', 'sb_publishable_');
+const supabaseSecretKey = () =>
+  supabaseKeyFromEnv('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_');
+
 
 const sbUrl = Deno.env.get('SUPABASE_URL')!;
-const anonClient = createClient(sbUrl, Deno.env.get('SUPABASE_ANON_KEY')!, { auth: { persistSession: false } });
-const adminClient = createClient(sbUrl, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+const anonClient = createClient(sbUrl, supabasePublishableKey()!, { auth: { persistSession: false } });
+const adminClient = createClient(sbUrl, supabaseSecretKey()!, { auth: { persistSession: false } });
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // Diseragamkan ke ALLOWED_ORIGIN (tunggal) seperti fungsi lain — sebelumnya

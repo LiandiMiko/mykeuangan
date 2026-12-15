@@ -36,6 +36,64 @@
 // admin lain). Import supabase-js dinamis seperti webauthn supaya
 // helper murni bisa diuji node --test tanpa resolver npm:.
 
+
+// Kesiapan kunci format baru (rotasi K1, 15 Des 2026): runtime Edge
+// menyuntikkan SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS
+// sebagai JSON per nama kunci ({"default": "sb_..."}) sesudah kunci
+// baru dibuat di dashboard. Utamakan kunci baru itu; selama belum
+// ada, jatuh ke env legacy SUPABASE_ANON_KEY /
+// SUPABASE_SERVICE_ROLE_KEY supaya deploy kode ini tidak mengubah
+// kunci aktif sebelum Liandi membuat kunci baru. Nilai kunci tidak
+// pernah di-log. Lihat docs/ROTASI-KUNCI.md.
+function supabaseKeyFromEnv(jsonName: string, legacyName: string, expectedPrefix: string): string | undefined {
+  const raw = Deno.env.get(jsonName);
+  if (raw) {
+    let candidate: string | undefined;
+    try {
+      const parsed = JSON.parse(raw);
+      // Hanya nama terdaftar "default"; jangan pernah memilih
+      // kunci sembarang (Object.values) bila default tidak ada.
+      if (parsed && typeof parsed === 'object' && typeof parsed.default === 'string') {
+        candidate = parsed.default;
+      }
+    } catch (_) {
+      if (/^sb_(publishable|secret)_/.test(raw)) candidate = raw;
+    }
+    if (candidate) {
+      // Prefix tertukar = salah pasang: gagal tertutup, JANGAN
+      // jatuh ke kunci legacy (bisa menghidupkan kunci bocor).
+      return candidate.startsWith(expectedPrefix) ? candidate : undefined;
+    }
+    // Env kunci baru ADA tapi isinya tidak valid/tanpa
+    // "default": gagal tertutup, jangan menebak dan jangan
+    // jatuh ke legacy.
+    return undefined;
+  }
+  const legacy = Deno.env.get(legacyName) || undefined;
+  if (!legacy) return undefined;
+  if (legacy.startsWith('sb_')) {
+    return legacy.startsWith(expectedPrefix) ? legacy : undefined;
+  }
+  // JWT legacy: periksa klaim role bila terbaca; anon di
+  // tempat secret (atau sebaliknya) ditolak.
+  const parts = legacy.split('.');
+  if (parts.length === 3 && parts[0].startsWith('eyJ')) {
+    try {
+      const payload = JSON.parse(
+        atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      const expectedRole = expectedPrefix === 'sb_secret_' ? 'service_role' : 'anon';
+      if (payload && typeof payload.role === 'string' && payload.role !== expectedRole) {
+        return undefined;
+      }
+    } catch (_) { /* bukan JWT terbaca: platform yang menolak */ }
+  }
+  return legacy;
+}
+const supabasePublishableKey = () =>
+  supabaseKeyFromEnv('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY', 'sb_publishable_');
+const supabaseSecretKey = () =>
+  supabaseKeyFromEnv('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_');
+
 const DEFAULT_ALLOWED_ORIGIN = 'https://liandimiko.github.io';
 
 function resolveAllowedOrigin(req: Request): string | null {
@@ -160,8 +218,8 @@ async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = supabasePublishableKey();
+  const serviceRoleKey = supabaseSecretKey();
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     console.error('admin-reauth: required Supabase environment is missing');
     return jsonResponse(req, { error: 'Fungsi verifikasi ulang belum dikonfigurasi.' }, 500);
@@ -174,7 +232,7 @@ async function handleRequest(req: Request): Promise<Response> {
   try { body = await req.json(); } catch { return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400); }
   if (!isRecord(body)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
 
-  const { createClient } = await import('npm:@supabase/supabase-js@2.45.4');
+  const { createClient } = await import('npm:@supabase/supabase-js@2.119.2');
   const userClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
