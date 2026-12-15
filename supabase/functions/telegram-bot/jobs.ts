@@ -444,6 +444,34 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
       result = { success: true, sent: 1 };
       counts = { notified: 1 };
     } else if (job === 'refresh_prices' && uid) {
+      // S1 (15 Des 2026): klaim slot 1x/5 menit per pengguna secara
+      // atomik di Postgres (migrasi 20261215090000) SEBELUM fetch
+      // harga apa pun. Jalur cron di bawah tidak dibatasi. RPC
+      // gagal (mis. migrasi belum terpasang) = fail-closed 503:
+      // jangan diam-diam membuka keran tanpa batas. Web menghormati
+      // 429 ini dan tidak jatuh ke refresh langsung di browser.
+      const claim = await sb.rpc('claim_refresh_prices_slot', { p_user_id: uid });
+      const slot = Array.isArray(claim.data) ? claim.data[0] : claim.data;
+      if (claim.error || !slot || typeof slot.allowed !== 'boolean') {
+        console.error('claim_refresh_prices_slot', claim.error?.code || 'respons tidak valid');
+        await logJobRunFinish(runId, 'error', {}, 'rate_limit_unavailable');
+        return json(req, {
+          error: 'Pembatas refresh harga sedang tidak tersedia. Coba lagi sebentar lagi.',
+          code: 'rate_limit_unavailable',
+        }, 503);
+      }
+      if (!slot.allowed) {
+        const retry = Math.min(300, Math.max(1, Number(slot.retry_after_seconds) || 300));
+        const waitText = retry >= 60
+          ? `${Math.ceil(retry / 60)} menit lagi`
+          : `${retry} detik lagi`;
+        await logJobRunFinish(runId, 'error', { skipped: 1 }, 'rate_limited');
+        return json(req, {
+          error: `Harga baru saja diperbarui. Demi kuota bersama, refresh manual dibatasi 1x per 5 menit — coba lagi ${waitText}.`,
+          code: 'rate_limited',
+          retry_after_seconds: retry,
+        }, 429);
+      }
       const r = await refreshPrices(uid);
       result = { updated: r.updated, missing: r.missing };
     } else if (job === 'refresh_prices') {

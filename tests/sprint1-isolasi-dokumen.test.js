@@ -100,6 +100,11 @@ const EXPECTED_MIGRATIONS = [
     '20261210040000_initial_data_rpc.sql',
     // Tambal drift 11 Des: RPC snapshot probe drift (service_role saja).
     '20261211120000_migration_drift_probe.sql',
+    // Rotasi kunci K1 15 Des: S1 rate limit, S2 kuota Gemini
+    // persisten, S5 role probe baca-saja.
+    '20261215090000_rate_limit_refresh_prices.sql',
+    '20261215090100_gemini_quota_persistent.sql',
+    '20261215090200_drift_probe_readonly_role.sql',
 ];
 
 const TABLES_26 = [

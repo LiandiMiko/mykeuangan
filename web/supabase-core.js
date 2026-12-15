@@ -49,8 +49,16 @@
     return;
   }
   const cfg = window.APP_CONFIG || {};
-  if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
-    showCoreNotice('Konfigurasi Belum Diisi', 'web/config.js belum diisi (SUPABASE_URL & SUPABASE_ANON_KEY).', { preferSwal: false });
+  // Kesiapan kunci format baru (rotasi K1, 15 Des 2026): utamakan
+  // publishable key (sb_publishable_...) bila config sudah memuatnya;
+  // selama belum, anon key legacy tetap dipakai apa adanya. Kode ini
+  // TIDAK mengganti kunci aktif sendiri — penggantian terjadi saat
+  // web/config.js diperbarui sesudah kunci baru dibuat Liandi.
+  // supabase-js 2.119.2 yang ter-bundle mengirim kunci sb_ hanya
+  // lewat header apikey (bukan Authorization Bearer).
+  const publicKey = cfg.SUPABASE_PUBLISHABLE_KEY || cfg.SUPABASE_ANON_KEY;
+  if (!cfg.SUPABASE_URL || !publicKey) {
+    showCoreNotice('Konfigurasi Belum Diisi', 'web/config.js belum diisi (SUPABASE_URL & SUPABASE_PUBLISHABLE_KEY/SUPABASE_ANON_KEY).', { preferSwal: false });
     return;
   }
   /* ============================================================
@@ -216,7 +224,7 @@
     }
     return window.fetch(input, init);
   }
-  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: authOptions, global: { fetch: guardedQueueFetch } });
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, publicKey, { auth: authOptions, global: { fetch: guardedQueueFetch } });
 
   const fail = (error) => { if (error) throw Object.assign(new Error(error.message || String(error)), { code: error.code, status: error.status }); };
   const num = (v) => Number(v) || 0;

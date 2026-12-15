@@ -32,6 +32,9 @@ function createFakeDb(seed = {}, hooks = {}) {
   // data (mis. jumlah sesi yang dicabut).
   const rpcErrorsByFn = new Map();
   const rpcDataByFn = new Map();
+  // S2 (15 Des 2026): kuota Gemini kini RPC Postgres; fake ini
+  // meniru semantik atomiknya (hitung per user+kind, batas p_limit).
+  const geminiQuotaCounts = new Map();
   let idCounter = 1;
   const state = {
     tables, calls,
@@ -130,6 +133,16 @@ function createFakeDb(seed = {}, hooks = {}) {
         calls.rpc.push({ fn, args: plain(args || {}), via: label });
         if (rpcErrorsByFn.has(fn)) return { data: null, error: rpcErrorsByFn.get(fn) };
         if (rpcError) return { data: null, error: rpcError };
+        if (fn === 'consume_gemini_quota' && !rpcDataByFn.has(fn)) {
+          const key = `${args.p_user_id}:${args.p_kind}`;
+          const used = geminiQuotaCounts.get(key) || 0;
+          if (used >= args.p_limit) return { data: false, error: null };
+          geminiQuotaCounts.set(key, used + 1);
+          return { data: true, error: null };
+        }
+        if (fn === 'claim_refresh_prices_slot' && !rpcDataByFn.has(fn)) {
+          return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+        }
         return { data: rpcDataByFn.has(fn) ? rpcDataByFn.get(fn) : null, error: null };
       },
       auth: {

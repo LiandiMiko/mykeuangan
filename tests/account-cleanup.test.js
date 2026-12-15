@@ -316,7 +316,7 @@ test('cleanup: index.ts menolak method bukan POST dan secret cron yang salah', (
 });
 
 test('cleanup: index.ts memakai supabase-js versi yang sama dengan telegram-bot', () => {
-  assert.match(indexTs, /from 'npm:@supabase\/supabase-js@2\.45\.4';/);
+  assert.match(indexTs, /from 'npm:@supabase\/supabase-js@2\.119\.2';/);
   assert.match(indexTs, /from '\.\/logic\.ts';/);
 });
 

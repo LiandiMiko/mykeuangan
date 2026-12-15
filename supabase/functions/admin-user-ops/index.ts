@@ -1,4 +1,32 @@
-import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+
+// Kesiapan kunci format baru (rotasi K1, 15 Des 2026): runtime Edge
+// menyuntikkan SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS
+// sebagai JSON per nama kunci ({"default": "sb_..."}) sesudah kunci
+// baru dibuat di dashboard. Utamakan kunci baru itu; selama belum
+// ada, jatuh ke env legacy SUPABASE_ANON_KEY /
+// SUPABASE_SERVICE_ROLE_KEY supaya deploy kode ini tidak mengubah
+// kunci aktif sebelum Liandi membuat kunci baru. Nilai kunci tidak
+// pernah di-log. Lihat docs/ROTASI-KUNCI.md.
+function supabaseKeyFromEnv(jsonName: string, legacyName: string): string | undefined {
+  const raw = Deno.env.get(jsonName);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      const byName = parsed && typeof parsed === 'object'
+        ? (parsed.default ?? Object.values(parsed)[0]) : undefined;
+      if (typeof byName === 'string' && byName) return byName;
+    } catch (_) {
+      if (/^sb_(publishable|secret)_/.test(raw)) return raw;
+    }
+  }
+  return Deno.env.get(legacyName) || undefined;
+}
+const supabasePublishableKey = () =>
+  supabaseKeyFromEnv('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
+const supabaseSecretKey = () =>
+  supabaseKeyFromEnv('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing
@@ -251,8 +279,8 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = supabasePublishableKey();
+  const serviceRoleKey = supabaseSecretKey();
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     return jsonResponse(req, { error: 'Fungsi operasi admin belum dikonfigurasi.' }, 500);
   }

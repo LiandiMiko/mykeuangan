@@ -1,13 +1,19 @@
 name: Probe drift migrasi (mingguan)
 
-# Tambal drift 11 Des 2026: dua migrasi pernah belum terpasang
-# produksi 6 hari tanpa ketahuan. Probe ini read-only, jalan
-# mingguan, dan HANYA melapor bila drift (satu issue terbuka
-# berjudul tetap; run berikutnya tidak membuat issue baru selama
-# yang lama belum ditutup — anti-spam).
+# Tambal drift 11 Des 2026 + S5 15 Des 2026: probe read-only
+# mingguan membandingkan buku besar migrasi produksi dengan
+# manifest repo, terhubung sebagai role Postgres drift_probe_ro
+# yang HANYA punya SELECT pada
+# supabase_migrations.schema_migrations (migrasi
+# 20261215090200). Bukan service_role: secret CI yang bocor
+# hanya membocorkan daftar versi/nama migrasi, bukan data
+# pengguna. Hanya melapor bila drift (satu issue terbuka
+# berjudul tetap; run berikutnya tidak membuat issue baru
+# selama yang lama belum ditutup — anti-spam).
 #
-# Butuh secret SUPABASE_SERVICE_ROLE_KEY (belum ada per 11 Des
-# 2026; ditambah pemilik repo dari dashboard Supabase). Selama
+# Butuh secret DRIFT_PROBE_DATABASE_URL (connection string
+# session pooler sebagai drift_probe_ro; password dibuat
+# pemilik repo sendiri, lihat docs/ROTASI-KUNCI.md). Selama
 # secret belum ada, run menyatakan TERBLOKIR di ringkasan dan
 # hijau — bukan bukti produksi bersih.
 on:
@@ -28,11 +34,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Pastikan klien psql tersedia
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-client
+          fi
+          psql --version
       - name: Bandingkan buku besar produksi vs manifest repo
         id: probe
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          DRIFT_PROBE_DATABASE_URL: ${{ secrets.DRIFT_PROBE_DATABASE_URL }}
         run: node scripts/probe-migration-drift.mjs
       - name: Buat issue bila drift dan belum ada issue terbuka
         if: failure() && steps.probe.outcome == 'failure'

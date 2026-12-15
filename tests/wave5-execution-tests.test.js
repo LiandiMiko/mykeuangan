@@ -219,6 +219,11 @@ function createFakeDb(seed = {}, opts = {}) {
         return { data: { created: true, transaction: tx }, error: null };
       }
       if (fn === 'consume_telegram_pairing_attempt') return { data: opts.pairingAllowed !== false, error: null };
+      // S1/S2 (15 Des 2026): RPC rate limit + kuota Gemini persisten.
+      if (fn === 'claim_refresh_prices_slot') {
+        return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+      }
+      if (fn === 'consume_gemini_quota') return { data: true, error: null };
       if (fn === 'purge_expired_telegram_pairings') {
         return opts.purgeError ? { data: null, error: opts.purgeError } : { data: null, error: null };
       }

@@ -72,6 +72,34 @@
 // membaca/menulis tabel WebAuthn. Kunci privat tidak pernah menyentuh
 // server — hanya JWK publik hasil parse attestation yang disimpan.
 
+
+// Kesiapan kunci format baru (rotasi K1, 15 Des 2026): runtime Edge
+// menyuntikkan SUPABASE_PUBLISHABLE_KEYS / SUPABASE_SECRET_KEYS
+// sebagai JSON per nama kunci ({"default": "sb_..."}) sesudah kunci
+// baru dibuat di dashboard. Utamakan kunci baru itu; selama belum
+// ada, jatuh ke env legacy SUPABASE_ANON_KEY /
+// SUPABASE_SERVICE_ROLE_KEY supaya deploy kode ini tidak mengubah
+// kunci aktif sebelum Liandi membuat kunci baru. Nilai kunci tidak
+// pernah di-log. Lihat docs/ROTASI-KUNCI.md.
+function supabaseKeyFromEnv(jsonName: string, legacyName: string): string | undefined {
+  const raw = Deno.env.get(jsonName);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      const byName = parsed && typeof parsed === 'object'
+        ? (parsed.default ?? Object.values(parsed)[0]) : undefined;
+      if (typeof byName === 'string' && byName) return byName;
+    } catch (_) {
+      if (/^sb_(publishable|secret)_/.test(raw)) return raw;
+    }
+  }
+  return Deno.env.get(legacyName) || undefined;
+}
+const supabasePublishableKey = () =>
+  supabaseKeyFromEnv('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
+const supabaseSecretKey = () =>
+  supabaseKeyFromEnv('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
+
 const DEFAULT_ALLOWED_ORIGIN = 'https://liandimiko.github.io';
 const NATIVE_WEBVIEW_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);
 
@@ -425,8 +453,8 @@ async function handleRequest(req: Request): Promise<Response> {
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
 
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = supabasePublishableKey();
+  const serviceRoleKey = supabaseSecretKey();
   if (!supabaseUrl || !anonKey || !serviceRoleKey) {
     console.error('webauthn: Supabase belum dikonfigurasi.');
     return jsonResponse(req, { error: 'Fungsi WebAuthn belum dikonfigurasi.' }, 500);
@@ -444,7 +472,7 @@ async function handleRequest(req: Request): Promise<Response> {
   }
   if (!isRecord(body)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
 
-  const { createClient } = await import('npm:@supabase/supabase-js@2.45.4');
+  const { createClient } = await import('npm:@supabase/supabase-js@2.119.2');
   const userClient = createClient(supabaseUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });

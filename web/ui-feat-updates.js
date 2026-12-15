@@ -319,7 +319,7 @@
     };
   }
 
-  function evaluatePublishedAndroidRelease(currentVersion, release) {
+  function evaluatePublishedAndroidRelease(currentVersion, release, manifest) {
     const tag = release && typeof release.tag_name === 'string' ? release.tag_name : '';
     const validTag = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(tag);
     const expectedSignedName = 'MyKeuGuech-' + tag + '-release.apk';
@@ -335,11 +335,22 @@
     const ready = validTag && !release.draft && !release.prerelease && Boolean(chosen)
       && chosen.state === 'uploaded' && Number(chosen.size) > 0;
     // Pages can publish before Android device QA and must not drive an Android
-    // update dialog. The public pipeline independently validates APK signing
-    // continuity. Keep this a soft update; earlier APKs can remain usable.
+    // update dialog by itself. The public pipeline independently validates
+    // APK signing continuity. Normally this stays a soft update.
+    // Pengecualian rotasi kunci K1 (15 Des 2026): bila manifest
+    // version.json menyatakan minSupportedVersion di atas versi
+    // terpasang (mis. 3.23.0 sesudah kunci legacy dimatikan) DAN APK
+    // pengganti benar-benar sudah terbit, update menjadi WAJIB —
+    // APK lama memang tidak akan bisa terhubung lagi, jadi berhenti
+    // dengan pesan jelas lebih jujur daripada error login misterius.
+    // Tanpa APK terbit, tidak ada paksaan (pengguna tidak dikunci
+    // tanpa jalan keluar).
+    const m = manifest && typeof manifest === 'object' ? manifest : {};
     const status = evaluateRemoteVersion(currentVersion, ready ? {
       version: tag,
       releaseTitle: release.name,
+      minSupportedVersion: m.minSupportedVersion,
+      notes: m.notes,
       androidUrl: ANDROID_RELEASE_TAG_URL + tag,
     } : {});
     return Object.assign(status, { androidPackageAvailable: ready, androidPackageName: chosen ? chosen.name : '' });
@@ -438,9 +449,11 @@
     const notesHtml = status.notes.length
       ? `<ul class="mt-3 space-y-1.5 text-left text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/70 rounded-2xl p-3 border border-slate-200/70 dark:border-slate-700/70">${status.notes.map((item) => `<li class="flex items-start gap-2"><i class="ph-bold ph-check-circle text-brand dark:text-brand-ink mt-0.5 shrink-0" aria-hidden="true"></i><span>${escUpdateHtml(item)}</span></li>`).join('')}</ul>`
       : '';
-    const hintText = isNative
-      ? trUpdate('updates.android_hint', 'Anda akan diarahkan ke halaman unduhan APK terbaru. Pasang tanpa menghapus versi lama agar pengaturan lokal tetap aman.')
-      : trUpdate('updates.web_hint', 'Versi web terbaru akan dimuat ulang agar seluruh fitur mutakhir langsung aktif.');
+    const hintText = status.forceUpdate
+      ? trUpdate('updates.required_reason', 'Versi lama tidak lagi bisa terhubung ke server demi keamanan. Perbarui untuk lanjut memakai MyKeuGuech — data Anda aman di server.')
+      : isNative
+        ? trUpdate('updates.android_hint', 'Anda akan diarahkan ke halaman unduhan APK terbaru. Pasang tanpa menghapus versi lama agar pengaturan lokal tetap aman.')
+        : trUpdate('updates.web_hint', 'Versi web terbaru akan dimuat ulang agar seluruh fitur mutakhir langsung aktif.');
     const bodyHtml = `<div class="text-center space-y-2.5"><div class="w-12 h-12 rounded-2xl ${iconBg} mx-auto flex items-center justify-center"><i class="${iconCls} text-2xl" aria-hidden="true"></i></div><div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums"><span>v${escUpdateHtml(status.currentVersion)}</span><i class="ph ph-arrow-right text-xs" aria-hidden="true"></i><span class="text-brand dark:text-brand-ink">v${escUpdateHtml(status.latestVersion)}</span></div>${status.releaseTitle ? `<p class="text-xs font-bold text-slate-800 dark:text-slate-100 leading-snug">${escUpdateHtml(status.releaseTitle)}</p>` : ''}${notesHtml}<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed pt-1">${escUpdateHtml(hintText)}</p></div>`;
 
     root.__mkForceUpdateActive = Boolean(status.forceUpdate);
@@ -504,14 +517,25 @@
     const timer = controller ? setTimeout(() => controller.abort(), 5000) : null;
     try {
       const isNative = typeof root.isNativeApp === 'function' && root.isNativeApp();
-      const resp = await root.fetch(isNative ? ANDROID_RELEASE_API : `${resolveVersionManifestUrl()}?t=${Date.now()}`, {
+      const fetchOpts = {
         cache: isNative ? 'no-cache' : 'no-store',
         signal: controller ? controller.signal : undefined
-      });
+      };
+      const resp = await root.fetch(isNative ? ANDROID_RELEASE_API : `${resolveVersionManifestUrl()}?t=${Date.now()}`, fetchOpts);
       if (!resp.ok && !(isNative && resp.status === 404)) throw new Error(`HTTP ${resp.status}`);
       const metadata = resp.ok ? await resp.json() : null;
+      // Native: manifest version.json hanya untuk minSupportedVersion
+      // (gerbang wajib-update K1). Gagal mengambilnya = update lunak
+      // seperti biasa, bukan error.
+      let manifest = null;
+      if (isNative) {
+        try {
+          const mResp = await root.fetch(`${REMOTE_VERSION_URL}?t=${Date.now()}`, fetchOpts);
+          if (mResp.ok) manifest = await mResp.json();
+        } catch (_) { /* lunak saja */ }
+      }
       const status = isNative
-        ? evaluatePublishedAndroidRelease(getInstalledAppVersion(), metadata)
+        ? evaluatePublishedAndroidRelease(getInstalledAppVersion(), metadata, manifest)
         : evaluateRemoteVersion(getInstalledAppVersion(), metadata);
       cachedRemoteUpdate = status;
       remoteUpdateChecked = true;

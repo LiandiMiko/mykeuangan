@@ -63,8 +63,11 @@ jobs:
           # dengan yang sudah ada di web/config.js).
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          # Rotasi K1: publishable key format baru diutamakan bila
+          # secret-nya sudah dibuat; anon legacy jadi cadangan.
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
-          node -e "const fs=require('fs'); if(!fs.existsSync('web/config.js') && process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY){ fs.writeFileSync('web/config.js', 'window.APP_CONFIG = ' + JSON.stringify({ SUPABASE_URL: process.env.SUPABASE_URL, SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY }) + ';\n'); }"
+          node -e "const fs=require('fs'); const key=process.env.SUPABASE_PUBLISHABLE_KEY||process.env.SUPABASE_ANON_KEY; if(!fs.existsSync('web/config.js') && process.env.SUPABASE_URL && key){ const cfg={SUPABASE_URL:process.env.SUPABASE_URL}; if(process.env.SUPABASE_PUBLISHABLE_KEY) cfg.SUPABASE_PUBLISHABLE_KEY=key; else cfg.SUPABASE_ANON_KEY=key; fs.writeFileSync('web/config.js', 'window.APP_CONFIG = ' + JSON.stringify(cfg) + ';\n'); }"
       - name: Build dist (PR check)
         if: github.event_name == 'pull_request'
         # Gelombang 5.1: TANPA syarat config.js. Dulu langkah ini hanya

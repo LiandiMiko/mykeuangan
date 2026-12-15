@@ -475,6 +475,27 @@
       "name": "migration_drift_probe",
       "ledgerVersion": "20261211120000",
       "status": "applied"
+    },
+    {
+      "file": "20261215090000_rate_limit_refresh_prices.sql",
+      "version": "20261215090000",
+      "name": "rate_limit_refresh_prices",
+      "ledgerVersion": "20261215090000",
+      "status": "applied"
+    },
+    {
+      "file": "20261215090100_gemini_quota_persistent.sql",
+      "version": "20261215090100",
+      "name": "gemini_quota_persistent",
+      "ledgerVersion": "20261215090100",
+      "status": "applied"
+    },
+    {
+      "file": "20261215090200_drift_probe_readonly_role.sql",
+      "version": "20261215090200",
+      "name": "drift_probe_readonly_role",
+      "ledgerVersion": "20261215090200",
+      "status": "applied"
     }
   ]
 }
