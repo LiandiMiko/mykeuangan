@@ -265,19 +265,56 @@
     }
   }
 
+  /* RESTRUKTURISASI TEMA (16 Des 2026, laporan Liandi: v3.24.1
+     masih lemot di HP fisik). Diagnosis terukur HP390 throttle 4x
+     seed 5.000: kerja sinkron setTheme hanya 1-58 ms, tetapi paint
+     212-1.059 ms dan RecalcStyle 348-560 ms per ganti tema, dengan
+     34-110 transisi warna berjalan serentak. Akar: ganti class tema
+     mengubah warna di mana-mana, dan SETIAP elemen bertransisi
+     warna (mk-theme-anim 380 ms di kartu + transisi global
+     tombol/tautan 150 ms + transition-colors Tailwind, 122 elemen
+     terlihat) menganimasikan perubahan itu — browser me-recalc
+     style + repaint seluruh viewport tiap frame selama ±380 ms.
+     Isolasi: mematikan transisi memangkas RecalcStyle Ramp
+     689 -> 329 ms; mengosongkan view tersembunyi tidak menolong
+     (display:none memang sudah dilewati recalc).
+     Restrukturisasi: ganti tema ATOMIK. Class .mk-theme-switching
+     dipasang sebelum class tema berubah dan dilepas sesudah dua
+     frame; CSS-nya mematikan semua transisi selama jendela itu,
+     jadi tema baru tampil dalam satu paint tanpa badai transisi.
+     mk-theme-anim (transisi warna 380 ms) dihapus total — identitas
+     tiap tema tetap utuh, yang hilang hanya animasi pudar antar
+     tema yang justru membuat HP terasa lemot. */
+  let themeSwitchToken = 0;
+  function beginAtomicThemeSwitch() {
+    const token = ++themeSwitchToken;
+    document.documentElement.classList.add('mk-theme-switching');
+    const release = () => {
+      if (themeSwitchToken === token) {
+        document.documentElement.classList.remove('mk-theme-switching');
+      }
+    };
+    if (typeof root.requestAnimationFrame === 'function') {
+      root.requestAnimationFrame(() => root.requestAnimationFrame(release));
+    } else if (typeof root.setTimeout === 'function') {
+      root.setTimeout(release, 0);
+    } else {
+      release();
+    }
+  }
+
   function setTheme(t) {
     const theme = availableThemes.has(t) ? t : '';
-    // Transisi warna mulus hanya saat pengguna mengganti tema
-    // (bukan boot/render ulang), dan tidak di reduced-motion.
-    try {
-      const prevTheme = localStorage.getItem('theme');
-      if (root.__mkUserNavigated && prevTheme !== null && prevTheme !== theme
-        && !(root.mkMotion && root.mkMotion.reducedMotion())) {
-        document.documentElement.classList.add('mk-theme-anim');
-        setTimeout(() => document.documentElement.classList.remove('mk-theme-anim'), 450);
-      }
-    } catch (_) { /* abaikan */ }
     const rootCls = document.documentElement.classList;
+    // Tema sama + sudah terpasang: tidak ada yang perlu di-recalc
+    // atau diwarnai ulang (klik ulang tema aktif / applyThemeCatalog
+    // memanggil setTheme tema yang sama). Tombol pemilih tetap
+    // disinkronkan di bawah (katalog bisa menyembunyikan opsi).
+    const alreadyApplied = (theme ? rootCls.contains(theme)
+      : !['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'].some((c) => rootCls.contains(c)))
+      && rootCls.contains('dark') === (localStorage.getItem('mode') === 'dark')
+      && localStorage.getItem('theme') === theme;
+    if (!alreadyApplied) beginAtomicThemeSwitch();
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
     if (theme) rootCls.add(theme);
@@ -296,7 +333,7 @@
     // menjaga sendiri aturan autoplay/bisu/terkunci/tersembunyi).
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
 
-    if (root.isDataReady) {
+    if (root.isDataReady && !alreadyApplied) {
       /* FIX (v3.20.54): tooltip/gaya grafik ketinggalan tema lama.
          Chart.js membekukan gaya ke dalam config saat grafik dibuat
          — ganti tema TIDAK mengubah instance yang sudah ada, jadi
@@ -374,6 +411,8 @@
   }
 
   function toggleDarkMode() {
+    // Sama seperti ganti tema: atomik, tanpa badai transisi warna.
+    beginAtomicThemeSwitch();
     document.documentElement.classList.toggle('dark');
     const isDark = document.documentElement.classList.contains('dark');
     localStorage.setItem('mode', isDark ? 'dark' : 'light');

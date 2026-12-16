@@ -148,6 +148,13 @@ test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ 
 // Ambang ditajamkan 350 -> 150 ms median-5 (temuan penantang:
 // 350 terlalu tumpul, regresi lama lolos di CI).
 const THEME_BUDGET_MS = 150;
+// Restrukturisasi tema 16 Des 2026: gerbang lama hanya mengukur
+// sinkron+kerja grafik dan melewatkan akar lemot HP fisik — badai
+// transisi warna (34-110 transisi serentak, paint 212-1.059 ms
+// lokal throttle 4x). Sekarang paint (klik -> dua frame) dan
+// jumlah transisi berjalan ikut digerbang: ganti tema atomik
+// harus nol transisi, paint median < 300 ms.
+const THEME_PAINT_BUDGET_MS = 300;
 const THEMES = [['forest', ''], ['pink', 'theme-pink'], ['blue', 'theme-blue'], ['pixel', 'theme-pixel'], ['ramp', 'theme-ramp']];
 
 test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page }) => {
@@ -189,21 +196,35 @@ test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page 
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
   const samples = Object.fromEntries(THEMES.map(([n]) => [n, []]));
+  const paintSamples = Object.fromEntries(THEMES.map(([n]) => [n, []]));
   for (let round = 0; round < 5; round += 1) {
     for (const [name, cls] of THEMES) {
-      samples[name].push(await page.evaluate(async (theme) => {
+      const m = await page.evaluate(async (theme) => {
         const t0 = performance.now();
         window.setTheme(theme);
+        // Paint diukur paralel supaya total (klik -> kerja grafik
+        // selesai, definisi gerbang lama) tidak berubah makna.
+        const paintPromise = new Promise((res) => requestAnimationFrame(
+          () => requestAnimationFrame(() => res(performance.now() - t0))));
         if (window.__mkThemeChartWork) await window.__mkThemeChartWork;
-        return performance.now() - t0;
-      }, cls));
+        const total = performance.now() - t0;
+        const paint = await paintPromise;
+        const transitions = document.getAnimations()
+          .filter((a) => a.playState === 'running' && a.constructor.name === 'CSSTransition').length;
+        return { total, paint, transitions };
+      }, cls);
+      samples[name].push(m.total);
+      paintSamples[name].push(m.paint);
+      expect(m.transitions, `transisi berjalan sesudah pindah tema ${name}`).toBe(0);
       await page.waitForTimeout(80);
     }
   }
   for (const [name] of THEMES) {
     const median = [...samples[name]].sort((a, b) => a - b)[2];
-    console.log(`perf tema ${name}: sampel=${samples[name].map((x) => Math.round(x)).join('/')}ms median=${Math.round(median)}ms ambang=${THEME_BUDGET_MS}ms`);
+    const paintMedian = [...paintSamples[name]].sort((a, b) => a - b)[2];
+    console.log(`perf tema ${name}: sampel=${samples[name].map((x) => Math.round(x)).join('/')}ms median=${Math.round(median)}ms ambang=${THEME_BUDGET_MS}ms paint=${paintSamples[name].map((x) => Math.round(x)).join('/')}ms paintMedian=${Math.round(paintMedian)}ms ambangPaint=${THEME_PAINT_BUDGET_MS}ms`);
     expect(median, `pindah tema ${name} median ${Math.round(median)}ms`).toBeLessThan(THEME_BUDGET_MS);
+    expect(paintMedian, `paint pindah tema ${name} median ${Math.round(paintMedian)}ms`).toBeLessThan(THEME_PAINT_BUDGET_MS);
   }
 
   // Grafik view tersembunyi tidak basi: sesudah ganti tema dari

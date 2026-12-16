@@ -177,7 +177,7 @@ test('animasi diperbanyak: hook terpasang + CSS reduced-motion aman', () => {
   assert.match(form, /mk-swal-success/, 'sukses simpan beranimasi centang');
   const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
   assert.match(shell, /viewDirection\(lastViewId, id, VIEW_ORDER\)/, 'arah transisi antar-view');
-  assert.match(shell, /mk-theme-anim/, 'transisi warna ganti tema');
+  assert.match(shell, /mk-theme-switching/, 'ganti tema atomik tanpa badai transisi (restrukturisasi 16 Des 2026)');
   const styles = fs.readFileSync('src/styles.html', 'utf8');
   for (const marker of ['mk-shimmer', 'mk-float', 'mk-bar-fill', 'mk-popup-in', 'mk-toast-in', 'mk-just-saved', 'mk-nav-pop']) {
     assert.ok(styles.includes(marker), `CSS animasi ${marker} ada`);

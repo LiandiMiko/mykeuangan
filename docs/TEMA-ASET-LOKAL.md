@@ -34,3 +34,24 @@ online.**
   adalah gerbang perf pindah tema di `e2e/perf-gate.spec.js`
   (median-5 < 150 ms, klik sampai kerja tema selesai, HP390
   throttle 4× seed 5.000 transaksi).
+
+## Restrukturisasi 16 Des 2026 (v3.24.2)
+
+Diagnosis sesudah v3.24.1 masih lemot di HP fisik (HP390 throttle
+4× seed 5.000): sinkron `setTheme` 1–58 ms, tetapi paint
+212–1.059 ms, RecalcStyle 348–560 ms, 34–110 transisi warna
+berjalan serentak. Akar: transisi warna massal (`mk-theme-anim`
+380 ms + transisi global tombol/tautan + `transition-colors`)
+me-recalc/repaint viewport tiap frame ±380 ms; gerbang lama hanya
+mengukur sinkron+kerja grafik sehingga tidak terlihat. Isolasi:
+tanpa transisi RecalcStyle Ramp 689→329 ms; view tersembunyi
+dikosongkan tidak menolong (display:none sudah dilewati).
+
+Perubahan: ganti tema/gelap **atomik** (`.mk-theme-switching`
+mematikan semua transisi selama dua frame, `mk-theme-anim`
+dihapus), transisi interaksi global hanya transform/opacity,
+blur header/nav mati di <1024px, animasi pause saat halaman
+tersembunyi, panel view aktif `contain: layout style`, tema sama
+tidak me-recalc/mewarnai ulang. Gerbang perf kini juga mengukur
+paint (<300 ms) dan menuntut nol transisi berjalan sesudah ganti
+tema. Identitas 5 tema tidak berubah; aset tetap lokal.
