@@ -195,31 +195,47 @@
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
 
     if (root.isDataReady) {
-      try { renderPortfolioChart(); } catch (_) { /* ignore */ }
       /* FIX (v3.20.54): tooltip/gaya grafik ketinggalan tema lama.
          Chart.js membekukan gaya ke dalam config saat grafik dibuat
          (pixelizeChartConfig() hanya saat theme-pixel aktif) — ganti tema
-         TIDAK mengubah instance Chart yang sudah ada. Dulu setTheme
-         hanya me-render ulang portfolio, jadi donat + bar
-         (renderBudgetCharts), net worth (renderNetWorthChart) dan
-         sparkline dashboard (renderDashTrendSparkline) tetap memakai
-         config lama sampai ada yang me-render ulang — persis yang
-         dilaporkan Liandi 6 Des 2026: tooltip Pixel ("Agu 26",
-         Press Start 2P, #0f380f/#9bbc0f, garis stepped) masih muncul
-         di tema Ramp. Render ulang kelimanya di sini, plus bar
-         alokasi DOM (renderAssetAllocation) yang paletnya juga
-         dibaca saat render. Masing-masing menghancurkan instance
-         lama dulu dan menjaga isDataReady + lazy-load Chart.js
-         sendiri, jadi aman dipanggil berulang. Tidak memakai
-         renderAll(): itu me-render ulang seluruh tampilan (dompet,
-         laporan, utang, kalender, ...) dan bisa mereset scroll —
-         untuk ganti tema, DOM sudah diperbarui otomatis lewat class
-         CSS, hanya canvas Chart.js (+ panel alokasi) yang butuh
-         render ulang. */
-      try { if (typeof renderBudgetCharts === 'function') renderBudgetCharts(); } catch (_) { /* ignore */ }
-      try { if (typeof renderNetWorthChart === 'function') renderNetWorthChart(); } catch (_) { /* ignore */ }
-      try { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); } catch (_) { /* ignore */ }
-      try { if (typeof renderAssetAllocation === 'function') renderAssetAllocation(); } catch (_) { /* ignore */ }
+         TIDAK mengubah instance Chart yang sudah ada, jadi grafik harus
+         digambar ulang sesudah ganti tema (laporan Liandi 6 Des 2026:
+         tooltip Pixel masih muncul di tema Ramp).
+         PERF (16 Des 2026, laporan pindah tema lemot): dulu kelima
+         grafik + alokasi digambar ulang TANPA peduli view aktif —
+         terukur HP390 throttle 4x seed 5.000: sinkron 298-478 ms,
+         renderBudgetCharts sendiri ±228 ms/ganti walau panel budgeting
+         tersembunyi. Sekarang hanya grafik view AKTIF yang digambar
+         ulang sekarang; view grafik lain ditandai kotor dan digambar
+         switchView saat dibuka (sebelum paint), jadi tidak ada grafik
+         basi yang bisa terlihat — regresi tooltip tetap tertutup.
+         Tanpa registry malas (muat parsial): perilaku lama, gambar
+         semua. Tidak memakai renderAll(): DOM sudah diperbarui lewat
+         class CSS, hanya canvas Chart.js (+ alokasi) yang butuh gambar
+         ulang. */
+      const chartViews = {
+        dashboard: () => { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); },
+        budgeting: () => { if (typeof renderBudgetCharts === 'function') renderBudgetCharts(); },
+        aset: () => {
+          try { renderPortfolioChart(); } catch (_) { /* ignore */ }
+          try { if (typeof renderNetWorthChart === 'function') renderNetWorthChart(); } catch (_) { /* ignore */ }
+          try { if (typeof renderAssetAllocation === 'function') renderAssetAllocation(); } catch (_) { /* ignore */ }
+        }
+      };
+      if (root.mkLazyRender && typeof root.mkLazyRender.markDirty === 'function') {
+        const active = activeViewId();
+        for (const view of Object.keys(chartViews)) {
+          if (view === active) {
+            try { chartViews[view](); } catch (_) { /* ignore */ }
+          } else {
+            root.mkLazyRender.markDirty(view);
+          }
+        }
+      } else {
+        for (const view of Object.keys(chartViews)) {
+          try { chartViews[view](); } catch (_) { /* ignore */ }
+        }
+      }
     }
   }
 

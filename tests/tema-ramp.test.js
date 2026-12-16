@@ -730,26 +730,26 @@ function makeRerenderSandbox() {
   return { ...base, calls };
 }
 
-test('tema-ramp (13): REGRESI tooltip Pixel — setTheme() me-render ulang kelima grafik + alokasi', () => {
-  // Laporan Liandi 6 Des 2026 13:43 WIB (APK v3.20.54, tema Ramp
-  // gelap): ketuk grafik "Tren 6 Siklus" → tooltip masih Pixel
-  // ("Agu 26", Press Start 2P, #0f380f/#9bbc0f, garis stepped)
-  // padahal chrome halaman sudah Ramp. Akar masalah: setTheme()
-  // dulu hanya me-render ulang portfolio; donat + bar, net worth,
-  // sparkline (dan bar alokasi DOM) tetap memakai config lama
-  // karena Chart.js membekukan gaya saat grafik dibuat.
+test('tema-ramp (13): REGRESI tooltip Pixel — setTheme() menggambar grafik view aktif, view lain ditandai kotor', () => {
+  // Laporan Liandi 6 Des 2026: tooltip Pixel masih muncul di tema Ramp
+  // karena Chart.js membekukan gaya saat grafik dibuat. Kontrak sejak
+  // perbaikan pindah-tema-lemot 16 Des 2026: hanya grafik view AKTIF
+  // digambar ulang sekarang; view grafik lain ditandai kotor sehingga
+  // digambar switchView sebelum paint saat dibuka — tidak ada grafik
+  // basi yang bisa terlihat, tanpa membayar render panel tersembunyi
+  // (terukur renderBudgetCharts ±228 ms/ganti @5.000 tx throttle 4x).
   const { sandbox, calls } = makeRerenderSandbox();
   sandbox.isDataReady = true;
-
+  // View aktif bawaan sandbox: dashboard.
   sandbox.setTheme('theme-pixel');
-  assert.deepEqual(calls, { portfolio: 1, budget: 1, networth: 1, sparkline: 1, allocation: 1 },
-    'setTheme(Pixel, data siap) harus memanggil kelima render + alokasi 1x');
+  assert.deepEqual(calls, { portfolio: 0, budget: 0, networth: 0, sparkline: 1, allocation: 0 },
+    'dashboard aktif: hanya sparkline digambar ulang sekarang');
+  assert.equal(sandbox.mkLazyRender.isDirty('budgeting'), true, 'budgeting ditandai kotor untuk tema baru');
+  assert.equal(sandbox.mkLazyRender.isDirty('aset'), true, 'aset ditandai kotor untuk tema baru');
   sandbox.setTheme('theme-ramp');
-  assert.deepEqual(calls, { portfolio: 2, budget: 2, networth: 2, sparkline: 2, allocation: 2 },
-    'setTheme(Ramp) harus memanggil ulang kelimanya (bukan hanya portfolio)');
-  sandbox.setTheme('theme-mission');
-  assert.deepEqual(calls, { portfolio: 3, budget: 3, networth: 3, sparkline: 3, allocation: 3 },
-    'generik, bukan khusus Ramp: pindah ke Mission pun me-render ulang (palet Mission juga dibaca saat render)');
+  assert.deepEqual(calls, { portfolio: 0, budget: 0, networth: 0, sparkline: 2, allocation: 0 });
+  assert.equal(sandbox.mkLazyRender.isDirty('budgeting'), true);
+  assert.equal(sandbox.mkLazyRender.isDirty('aset'), true);
 
   // Data belum siap: JANGAN render (jangan memuat Chart.js / DB kosong).
   for (const k of Object.keys(calls)) calls[k] = 0;
@@ -758,18 +758,14 @@ test('tema-ramp (13): REGRESI tooltip Pixel — setTheme() me-render ulang kelim
   assert.deepEqual(calls, { portfolio: 0, budget: 0, networth: 0, sparkline: 0, allocation: 0 },
     'setTheme(data belum siap) tidak boleh memanggil render grafik');
 
-  // Satu render melempar: ganti tema tetap selesai, render lain jalan.
+  // Render view aktif melempar: ganti tema tetap selesai.
   sandbox.isDataReady = true;
-  for (const k of Object.keys(calls)) calls[k] = 0;
-  sandbox.renderBudgetCharts = () => { calls.budget++; throw new Error('gagal'); };
+  sandbox.renderDashTrendSparkline = () => { calls.sparkline++; throw new Error('gagal'); };
   assert.doesNotThrow(() => sandbox.setTheme('theme-pixel'), 'render yang throw tidak boleh merusak setTheme');
-  assert.equal(calls.portfolio, 1, 'portfolio tetap dipanggil walau budget throw');
-  assert.equal(calls.networth, 1, 'net worth tetap dipanggil walau budget throw');
-  assert.equal(calls.sparkline, 1, 'sparkline tetap dipanggil walau budget throw');
-  assert.equal(calls.allocation, 1, 'alokasi tetap dipanggil walau budget throw');
+  assert.equal(calls.sparkline, 1);
 });
 
-test('tema-ramp (14): wiring — setTheme memanggil 4 render grafik + alokasi, bukan renderAll', () => {
+test('tema-ramp (14): wiring — setTheme memetakan grafik per view, bukan renderAll', () => {
   const setThemeSrc = uiShellJs.slice(
     uiShellJs.indexOf('function setTheme(t) {'),
     uiShellJs.indexOf('function toggleDarkMode()')

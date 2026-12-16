@@ -135,3 +135,77 @@ test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ 
   console.log(`perf scroll histori: sampel=${fpsSamples.map((x) => x.toFixed(1)).join('/')} median=${fps.toFixed(1)} FPS ambang=${SCROLL_MIN_FPS} FPS`);
   expect(fps, `scroll FPS ${fps.toFixed(1)}`).toBeGreaterThanOrEqual(SCROLL_MIN_FPS);
 });
+
+// Gerbang performa pindah tema (laporan Liandi 16 Des 2026):
+// setTheme dulu menggambar ulang kelima grafik semua view +
+// wrapper hooks menggambar budget/networth sekali lagi — sinkron
+// median 298-478 ms HP390 throttle 4x seed 5.000. Sesudah fix
+// (grafik view aktif saja, view lain ditandai kotor): 123-201 ms.
+// Ambang median per tema < 350 ms menangkap regresi lama
+// (4 dari 5 tema lama di atasnya) dengan margin runner bersama.
+const THEME_BUDGET_MS = 350;
+const THEMES = [['forest', ''], ['pink', 'theme-pink'], ['blue', 'theme-blue'], ['pixel', 'theme-pixel'], ['ramp', 'theme-ramp']];
+
+test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.locator('#mkDemoBtn').click();
+  await expect(page.locator('#view-dashboard')).toBeVisible();
+  await expect(page.locator('#appLoader')).toBeHidden();
+
+  const seeded = await page.evaluate(() => {
+    const base = (window.DB.transactions || [])[0] || {};
+    const wallets = (window.DB.wallets || []).map((w) => w.id).filter(Boolean);
+    const cats = ['Makanan', 'Transport', 'Belanja', 'Tagihan', 'Hiburan', 'Kesehatan'];
+    const now = new Date();
+    const rows = [];
+    for (let i = 0; i < 5000; i += 1) {
+      const d = new Date(now.getFullYear(), now.getMonth() - (i % 12), (i % 28) + 1);
+      rows.push({
+        ...base, id: 'perf-tx-' + i, tanggal: d.toISOString().slice(0, 10),
+        tipe: i % 7 === 0 ? 'Pemasukan' : 'Pengeluaran', kategori: cats[i % cats.length],
+        nominal: 10000 + (i % 500) * 1000, keterangan: 'Seed performa ' + i,
+        walletId: wallets.length ? wallets[i % wallets.length] : base.walletId, version: 1
+      });
+    }
+    window.DB.transactions = rows;
+    if (window.mkLazyRender) window.mkLazyRender.markAllDirty();
+    return rows.length;
+  });
+  expect(seeded).toBe(5000);
+
+  // Bangun DOM panel seperti pemakaian nyata, berakhir di dashboard.
+  for (const tab of ['histori', 'budgeting', 'dashboard']) {
+    await page.evaluate((id) => window.switchView(id), tab);
+    await page.waitForTimeout(400);
+  }
+
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+
+  const samples = Object.fromEntries(THEMES.map(([n]) => [n, []]));
+  for (let round = 0; round < 5; round += 1) {
+    for (const [name, cls] of THEMES) {
+      samples[name].push(await page.evaluate((theme) => {
+        const t0 = performance.now();
+        window.setTheme(theme);
+        return performance.now() - t0;
+      }, cls));
+      await page.waitForTimeout(80);
+    }
+  }
+  for (const [name] of THEMES) {
+    const median = [...samples[name]].sort((a, b) => a - b)[2];
+    console.log(`perf tema ${name}: sampel=${samples[name].map((x) => Math.round(x)).join('/')}ms median=${Math.round(median)}ms ambang=${THEME_BUDGET_MS}ms`);
+    expect(median, `pindah tema ${name} median ${Math.round(median)}ms`).toBeLessThan(THEME_BUDGET_MS);
+  }
+
+  // Grafik view tersembunyi tidak basi: sesudah ganti tema dari
+  // dashboard, membuka budgeting menggambar grafiknya (panel kotor).
+  await page.evaluate(() => window.setTheme('theme-pixel'));
+  await page.evaluate(() => window.switchView('budgeting'));
+  await expect(page.locator('#view-budgeting')).toBeVisible();
+  await expect(page.locator('#budgetCategoryChart')).toBeVisible();
+  await page.evaluate(() => window.setTheme(''));
+});
