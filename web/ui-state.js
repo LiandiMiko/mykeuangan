@@ -617,6 +617,14 @@
     style: 'currency', currency: 'IDR', minimumFractionDigits: 0
   }).format(a || 0);
 
+  // U6: tanggal tampil lokal (15 Des), ISO tetap nilai tersembunyi.
+  root.formatTanggalLokal = function (iso) {
+    const s = String(iso || '').slice(0, 10); const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return s;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const loc = (typeof root.currentLang !== 'undefined' && root.currentLang === 'en') ? 'en-GB' : 'id-ID';
+    return new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' }).format(d);
+  };
   const formatRupiah = (a) => {
     if (root.hideNominal) return 'Rp ••••••';
     return _origFormatRupiah(a);

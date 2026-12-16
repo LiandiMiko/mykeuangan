@@ -6,6 +6,23 @@
 (function (root) {
   'use strict';
 
+  // S3: predikat yang sama dengan ui-dashboard (core isCountableFlowTx).
+  function isCountableFlow(tx) {
+    const core = root.FinanceAnalysisCore;
+    if (core && typeof core.isCountableFlowTx === 'function') return core.isCountableFlowTx(tx, DB.wallets || []);
+    const cat = String((tx && tx.kategori) || '').trim().toLowerCase();
+    if (/^(utang|piutang)/.test(cat) || cat === 'penyesuaian saldo') return false;
+    const cur = String((tx && tx.currency) || '').toUpperCase();
+    if (cur) return cur === 'IDR';
+    const w = (DB.wallets || []).find((x) => x && String(x.id) === String(tx && tx.walletId));
+    return !w || String(w.currency || 'IDR').toUpperCase() === 'IDR';
+  }
+  function isDebtRow(tx) {
+    const core = root.FinanceAnalysisCore;
+    if (core && typeof core.isDebtCategory === 'function') return core.isDebtCategory(tx && tx.kategori);
+    return /^(utang|piutang)/i.test(String((tx && tx.kategori) || '').trim());
+  }
+
   function filterHistoriView() {
     const listIn = document.getElementById('listViewIn');
     const listOut = document.getElementById('listViewOut');
@@ -33,7 +50,7 @@
       .map((item, i) => Object.assign({}, item, { _idx: i }))
       .filter((tx) => isInPeriod(tx.tanggal, DB.currentPeriod))
       .filter((tx) => {
-        if (tx.kategori.startsWith('Utang') || tx.kategori.startsWith('Piutang')) return false;
+        if (isDebtRow(tx)) return false;
         if (wFilter && String(tx.walletId || defaultWid) !== String(wFilter)) return false;
         if (!q) return true;
         return String(tx.kategori || '').toLowerCase().includes(q) ||
@@ -46,20 +63,20 @@
       const catHtml = escapeHtmlJS(tx.kategori);
       const idAttr = escapeAttrJS(tx.id);
       return `
-        <div class="relative flex items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
-          <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="relative flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
+          <div class="mk-tx-main flex items-center gap-3 min-w-0 flex-1">
             <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
               <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
             </div>
-            <div class="min-w-0 flex-1" title="${catHtml} · ${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">
+            <div class="min-w-0 flex-1" title="${catHtml} · ${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">
               <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${catHtml}">${catHtml}</p>
-              <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">${escapeHtmlJS(String(tx.tanggal).substring(5))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}</p>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0 ml-2">
+          <div class="flex items-center gap-2 shrink-0 ml-auto">
             ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
             <p class="${colClass} font-bold text-sm tabular-nums whitespace-nowrap">${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal))}</p>
-            <div class="flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
+            <div class="mk-tx-actions flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
               <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${catHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-lg bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
                 <i class="ph ph-copy text-base" aria-hidden="true"></i>
               </button>
@@ -93,18 +110,35 @@
     // kolom + tombol "Tampilkan semua" (sama seperti renderDashboard;
     // flag __mkHistoriShowAll dipegang ui-dashboard.js, direset tiap
     // ganti periode di sana).
+
+    const grouped = (rows, colClass, iconCol, iconBG, allRows) => {
+      let lastDay = '';
+      return rows.map((tx) => {
+        const day = String(tx.tanggal || '').slice(0, 10);
+        let head = '';
+        if (day !== lastDay) {
+          lastDay = day;
+          const total = (allRows || rows).filter((x) => String(x.tanggal || '').slice(0, 10) === day && isCountableFlow(x))
+            .reduce((a, x) => a + (Number(x.nominal) || 0), 0);
+          const label = typeof formatTanggalLokal === 'function' ? formatTanggalLokal(day) : day;
+          const totalText = root.hideNominal ? 'Rp ••••••' : formatRupiah(total).replace(',00', '');
+          head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold ${colClass} tabular-nums" title="${escapeHtmlJS(t('histori.day_total_hint'))}">${escapeHtmlJS(t('histori.day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
+        }
+        return head + buildRow(tx, colClass, iconCol, iconBG);
+      }).join('');
+    };
     const hLimit = root.__mkHistoriShowAll ? Infinity : 50;
     const showAllBtn = (total) => `<button type="button" ${mkActionAttrs('showAllHistori', [])} class="w-full min-h-11 mt-1 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">${escapeHtmlJS(t('dash.show_all').replace('{n}', String(total)))}</button>`;
     if (listIn) {
       const inRows = cycleTxs.filter((tx) => tx.tipe === 'Pemasukan');
       const shown = inRows.slice(0, hLimit);
-      renderHtml(listIn, shown.map((tx) => buildRow(tx, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10')).join('') || emptyFor('Pemasukan'));
+      renderHtml(listIn, grouped(shown, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10', inRows) || emptyFor('Pemasukan'));
       if (inRows.length > shown.length) listIn.insertAdjacentHTML('beforeend', showAllBtn(inRows.length));
     }
     if (listOut) {
       const outRows = cycleTxs.filter((tx) => tx.tipe === 'Pengeluaran');
       const shown = outRows.slice(0, hLimit);
-      renderHtml(listOut, shown.map((tx) => buildRow(tx, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10')).join('') || emptyFor('Pengeluaran'));
+      renderHtml(listOut, grouped(shown, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10', outRows) || emptyFor('Pengeluaran'));
       if (outRows.length > shown.length) listOut.insertAdjacentHTML('beforeend', showAllBtn(outRows.length));
     }
     if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
@@ -188,7 +222,7 @@
     }
     /* Tema grafik per tema (v3.20.54, revisi PR #66): segmen alokasi
       memakai palet tema aktif lewat chartThemePalette() — Ramp
-      monokrom+lime, Mission teal/cyan; generik tetap s.color
+      monokrom+lime; generik tetap s.color
       bawaan, Pixel tetap Game Boy di atas. Dijaga typeof karena
       render ini bisa jalan sebelum modul grafik termuat. */
     let themeAllocPalette = null;

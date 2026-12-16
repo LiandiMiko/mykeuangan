@@ -59,7 +59,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
-          <span class="px-3 py-1 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-black tabular-nums">Aman: ${fmt(rw.safeDailyBudget)}/hari</span>
+          <span class="px-3 py-1 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-black tabular-nums">Runway aman: ${fmt(rw.safeDailyBudget)}/hari (termasuk hari ini)</span>
         </div>
       </div>`);
   }

@@ -41,7 +41,7 @@ function themeVars() {
   const re = /(?:\:root|\.theme-([a-z]+))\s*\{([^}]*)\}/g;
   let m;
   while ((m = re.exec(styles))) {
-    const name = m[1] || 'indigo';
+    const name = m[1] || 'forest';
     const brand = /--color-brand:\s*(#[0-9a-f]{6})/i.exec(m[2]);
     const hover = /--color-brand-hover:\s*(#[0-9a-f]{6})/i.exec(m[2]);
     if (brand && hover) out[name] = { brand: brand[1].toLowerCase(), hover: hover[1].toLowerCase() };
@@ -113,7 +113,7 @@ test('A1/3 gradien hero memakai --color-brand-hover, bukan accent', () => {
   assert.doesNotMatch(labelP[0], /text-white\/90/);
 });
 
-test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di keenam tema (WCAG AA)', () => {
+test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di tema gradien hidup (WCAG AA)', () => {
   const themes = themeVars();
   // Tema Mission dikeluarkan: hero-nya SELALU navy di kedua mode
   // (DESIGN-SPEC §1.2 — bukan gradien brand), jadi model strip di
@@ -126,7 +126,7 @@ test('A1/3 SEMUA pasangan teks-di-hero ≥ 4,5:1 di keenam tema (WCAG AA)', () =
   // jadi model putih-di-atas-gradien tidak berlaku; kontras hero Ramp
   // dikunci terpisah di tests/tema-ramp.test.js (5) + (7).
   delete themes.ramp;
-  assert.deepEqual(Object.keys(themes).sort(), ['blue', 'emerald', 'indigo', 'pink', 'pixel', 'violet']);
+  assert.deepEqual(Object.keys(themes).sort(), ['blue', 'forest', 'pink', 'pixel']);
   const worst = {};
   for (const [name, { brand, hover }] of Object.entries(themes)) {
     // Strip: scrim slate-950 25% di atas ujung gradien (hover).

@@ -6,8 +6,7 @@
    di web/ui-feat-charts.js menata kelima grafik (donat + bar, net worth,
    sparkline dashboard, portfolio di ui-assets.js) + bar alokasi DOM:
    - theme-pixel   -> pixelizeChartConfig() (perilaku v3.20.32 utuh).
-   - theme-mission -> nilai missionChartPalette() (tidak berubah); tooltip/
-     legenda/skala yang tadinya default hitam kini memakai palet itu.
+   - (Mission Control dibuang Gelombang U: class lama jatuh ke generik.)
    - theme-ramp    -> rampChartPalette() (token DESIGN.md, di-pin di sini).
    - tema lain (Forest default + indigo/pink/blue/violet/emerald)
      -> genericChartPalette(): --color-brand dari computed style +
@@ -155,24 +154,22 @@ function collectStrings(node, out = []) {
 }
 function tipOf(cfg) { return cfg.options.plugins.tooltip; }
 
-test('grafik-per-tema (0): versi 3.23.1 ter-pin (satu sumber package.json)', () => {
-  assert.equal(pkg.version, '3.23.1');
+test('grafik-per-tema (0): versi 3.24.0 ter-pin (satu sumber package.json)', () => {
+  assert.equal(pkg.version, '3.24.0');
 });
 
 test('grafik-per-tema (1): dispatch + palet diekspor; deteksi tema hanya dari class html', () => {
   const sb = loadChartsSandbox({ theme: 'theme-ramp' });
-  for (const fn of ['applyThemeToChartConfig', 'chartThemePalette', 'rampChartPalette', 'genericChartPalette', 'isMissionTheme', 'isRampTheme', 'isPixelTheme', 'pixelizeChartConfig', 'pixelChartColors']) {
+  for (const fn of ['applyThemeToChartConfig', 'chartThemePalette', 'rampChartPalette', 'genericChartPalette', 'isRampTheme', 'isPixelTheme', 'pixelizeChartConfig', 'pixelChartColors']) {
     assert.equal(typeof sb[fn], 'function', `${fn} harus diekspor`);
   }
   assert.equal(sb.isRampTheme(), true);
-  assert.equal(sb.isMissionTheme(), false);
   assert.equal(sb.isPixelTheme(), false);
   const sbMission = loadChartsSandbox({ theme: 'theme-mission' });
-  assert.equal(sbMission.isMissionTheme(), true);
   assert.equal(sbMission.isRampTheme(), false);
+  assert.equal(sbMission.isMissionTheme, undefined, 'palet Mission sudah dibuang');
   const sbForest = loadChartsSandbox({ theme: '' });
   assert.equal(sbForest.isRampTheme(), false);
-  assert.equal(sbForest.isMissionTheme(), false);
   assert.equal(sbForest.isPixelTheme(), false);
   // Config rusak: false, tanpa throw.
   assert.equal(sb.applyThemeToChartConfig(null, 'bar'), false);
@@ -238,27 +235,13 @@ test('grafik-per-tema (3): kontras tooltip Ramp AA di terang + gelap', () => {
   }
 });
 
-test('grafik-per-tema (4): palet Mission dari missionChartPalette (nilai tidak berubah)', () => {
-  const light = loadChartsSandbox({ theme: 'theme-mission', dark: false }).chartThemePalette();
-  const dark = loadChartsSandbox({ theme: 'theme-mission', dark: true }).chartThemePalette();
-  assert.equal(plain(light).name, 'mission');
-  assert.equal(plain(light).income, '#0F766E');
-  assert.equal(plain(light).expense, '#B91C1C');
-  assert.equal(plain(light).grid, 'rgba(11,27,46,0.10)');
-  assert.equal(plain(light).text, '#4A5E75');
-  assert.equal(plain(light).font, "'JetBrains Mono', ui-monospace, monospace");
-  assert.equal(plain(dark).income, '#2DD4BF');
-  assert.equal(plain(dark).expense, '#F87171');
-  assert.equal(plain(dark).text, '#8CA3C0');
-  // Tooltip Mission: teks + border dari palet Mission, bukan lime/pixel.
-  assert.equal(plain(light).tooltip.titleColor, '#4A5E75');
-  assert.equal(plain(light).tooltip.borderColor, '#0F766E');
-  assert.equal(plain(dark).tooltip.titleColor, '#8CA3C0');
-  assert.equal(plain(dark).tooltip.borderColor, '#2DD4BF');
-  assert.doesNotMatch(JSON.stringify([light, dark]), /e4f222|VT323|Press Start 2P|0f380f|9bbc0f/i);
-  // Kontras tooltip Mission AA.
-  assert.ok(contrast(light.tooltip.titleColor, light.tooltip.backgroundColor) >= 4.5);
-  assert.ok(contrast(dark.tooltip.titleColor, dark.tooltip.backgroundColor) >= 4.5);
+test('grafik-per-tema (4): sisa Mission dibuang — class lama jatuh ke palet generik', () => {
+  for (const dark of [false, true]) {
+    const pal = plain(loadChartsSandbox({ theme: 'theme-mission', dark }).chartThemePalette());
+    assert.equal(pal.name, 'generic');
+    assert.doesNotMatch(JSON.stringify(pal), /JetBrains Mono|0F766E|2DD4BF/i);
+  }
+  assert.doesNotMatch(chartsJs, /missionChartPalette|isMissionTheme/);
 });
 
 test('grafik-per-tema (5): palet generik baca --color-brand; fallback tanpa getComputedStyle', () => {
@@ -288,7 +271,7 @@ test('grafik-per-tema (5): palet generik baca --color-brand; fallback tanpa getC
 test('grafik-per-tema (6): dispatch per jenis × tema — tooltip, font, garis khas tiap tema', () => {
   const cases = [
     { theme: 'theme-pixel', dark: false, tipBg: '#0f380f', tipTitleFont: "'Press Start 2P', monospace", stepped: true, tension: 0, forbidden: ['#e4f222'] },
-    { theme: 'theme-mission', dark: false, tipBg: '#ffffff', tipTitleFont: "'JetBrains Mono', ui-monospace, monospace", stepped: false, tension: null, forbidden: ['#e4f222', 'VT323', 'Press Start 2P', '#0f380f'] },
+    { theme: 'theme-mission', dark: false, tipBg: '#ffffff', tipTitleFont: 'Inter', stepped: false, tension: null, forbidden: ['#e4f222', 'VT323', 'Press Start 2P', '#0f380f', 'JetBrains Mono'] },
     { theme: 'theme-ramp', dark: false, tipBg: '#ffffff', tipTitleFont: 'Inter', stepped: false, tension: 0.35, forbidden: ['VT323', 'Press Start 2P', '#0f380f', '#9bbc0f', 'JetBrains Mono'] },
     { theme: '', dark: false, tipBg: '#ffffff', tipTitleFont: 'Inter', stepped: false, tension: null, forbidden: ['#e4f222', 'VT323', 'Press Start 2P', '#0f380f', 'JetBrains Mono'] }
   ];
@@ -392,25 +375,25 @@ test('grafik-per-tema (7): ganti tema pada config yang sama — jejak tema lama 
   assert.deepEqual(bar.data.datasets.map((d) => d.backgroundColor), ['#e4f222', '#1a1919', '#e4f22266']);
 });
 
-test('grafik-per-tema (8): palet alokasi DOM per tema (Ramp/Mission ter-pin, generik/Pixel null)', () => {
+test('grafik-per-tema (8): palet alokasi DOM per tema (Ramp ter-pin, generik/Pixel null)', () => {
   const rampLight = loadChartsSandbox({ theme: 'theme-ramp', dark: false }).chartThemePalette();
   assert.deepEqual(plain(rampLight.allocation), { cash: '#e4f222', emas: '#1a1919', crypto: '#555452', usd: '#6d6c6b', other: '#a3a3a3' });
   const rampDark = loadChartsSandbox({ theme: 'theme-ramp', dark: true }).chartThemePalette();
   assert.deepEqual(plain(rampDark.allocation), { cash: '#e4f222', emas: '#f4f2f0', crypto: '#c9c8c6', usd: '#a3a3a3', other: '#555452' });
   const mission = loadChartsSandbox({ theme: 'theme-mission', dark: false }).chartThemePalette();
-  assert.deepEqual(plain(mission.allocation), { cash: '#0F766E', emas: '#92400E', crypto: '#0E7490', usd: '#4A5E75', other: '#8CA3C0' });
+  assert.equal(plain(mission.allocation), null, 'Mission dibuang: alokasi generik');
   const generic = loadChartsSandbox({ theme: '', dark: false, brand: '#176B4D' }).chartThemePalette();
   assert.equal(plain(generic.allocation), null);
   assert.equal(loadChartsSandbox({ theme: 'theme-pixel' }).chartThemePalette(), null);
 });
 
-test('grafik-per-tema (9): kontras tooltip AA semua tema × mode (Pixel/Mission/Ramp/generik)', () => {
+test('grafik-per-tema (9): kontras tooltip AA semua tema × mode (Pixel/Ramp/generik)', () => {
   const rows = [];
   const pxLight = loadChartsSandbox({ theme: 'theme-pixel', dark: false }).pixelChartColors();
   const pxDark = loadChartsSandbox({ theme: 'theme-pixel', dark: true }).pixelChartColors();
   rows.push(['Pixel terang', pxLight.tooltipText, pxLight.tooltipBg]);
   rows.push(['Pixel gelap', pxDark.tooltipText, pxDark.tooltipBg]);
-  for (const theme of ['theme-mission', 'theme-ramp', '']) {
+  for (const theme of ['theme-ramp', '']) {
     for (const dark of [false, true]) {
       const pal = plain(loadChartsSandbox({ theme, dark, brand: '#176B4D' }).chartThemePalette());
       rows.push([`${theme || 'generik'} ${dark ? 'gelap' : 'terang'} judul`, pal.tooltip.titleColor, pal.tooltip.backgroundColor]);

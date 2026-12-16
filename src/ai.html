@@ -24,7 +24,7 @@
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="ai.subtitle">AI hanya berjalan ketika Anda menekan tombol analisis untuk menjaga privasi dan kuota API Anda.</p>
       </div>
       <div class="grid grid-cols-2 w-full sm:w-auto sm:flex items-center gap-2 shrink-0">
-        <button type="button" data-action="configureGeminiApiKey" class="min-h-11 px-3 sm:px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-brand rounded-2xl text-xs font-bold border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition-colors">
+        <button type="button" id="btnConfigureAiKey" data-action="configureGeminiApiKey" class="min-h-11 px-3 sm:px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-brand rounded-2xl text-xs font-bold border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition-colors">
           <i class="ph ph-key shrink-0" aria-hidden="true"></i> <span class="truncate" data-i18n="ai.btn_key">Atur API Key Gemini</span>
         </button>
         <button type="button" id="btnRunAiAnalysis" data-action="runAiCashflowAnalysis" class="min-h-11 px-3 sm:px-5 py-2 brand-gradient text-white hover:opacity-95 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 brand-border-glow transition-opacity disabled:opacity-60">

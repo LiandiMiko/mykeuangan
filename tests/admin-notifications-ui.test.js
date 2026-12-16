@@ -232,7 +232,8 @@ const doneRead = {
 test('render item: peringatan belum dibaca menampilkan email + label Baru + tombol tandai-dibaca + tanggal hapus (created_at + 1 hari)', () => {
   const { admin } = loadAdminUi('id');
   const html = admin.buildAdminNotificationHtml(warningUnread);
-  assert.match(html, /sinta@example\.com/);
+  assert.doesNotMatch(html, /sinta@example\.com/, 'email utuh disamarkan (tambal PR #90)');
+  assert.match(html, /s•••@example\.com/);
   assert.match(html, /Akun akan dihapus besok/);
   assert.match(html, /tidak aktif selama 6 hari/);
   assert.match(html, /Baru/);
@@ -250,7 +251,8 @@ test('render item: peringatan belum dibaca menampilkan email + label Baru + tomb
 test('render item: yang sudah dibaca tanpa label Baru dan tanpa tombol; deletion_done tanpa tanggal hapus', () => {
   const { admin } = loadAdminUi('id');
   const html = admin.buildAdminNotificationHtml(doneRead);
-  assert.match(html, /raka@example\.com/);
+  assert.doesNotMatch(html, /raka@example\.com/);
+  assert.match(html, /r•••@example\.com/);
   assert.match(html, /Akun telah dihapus/);
   assert.match(html, /Akun dihapus/);
   assert.doesNotMatch(html, /Baru/);
@@ -297,7 +299,7 @@ test('render item: title/body/email/id berbahaya ter-escape (XSS)', () => {
   assert.doesNotMatch(html, /"><script>alert\(4\)/);
   assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.match(html, /&lt;svg onload=alert\(3\)&gt;/);
-  assert.match(html, /&quot;&gt;&lt;img src=x onerror=alert\(2\)&gt;/);
+  assert.match(html, /&quot;•••@example\.com/);
   assert.match(html, /data-notif-id="n1&quot;&gt;&lt;script&gt;alert\(4\)&lt;\/script&gt;"/);
 });
 
@@ -349,8 +351,8 @@ test('render daftar: lencana belum dibaca tampil bila > 0, tersembunyi bila 0; k
   admin.renderAdminNotifications([warningUnread, doneRead], false);
   assert.equal(elements['adm-notif-unread-count'].textContent, '1');
   assert.ok(!elements['adm-notif-unread-count']._classes.has('hidden'), 'lencana harus tampil bila ada yang belum dibaca');
-  assert.match(elements['adm-notif-list'].innerHTML, /sinta@example\.com/);
-  assert.match(elements['adm-notif-list'].innerHTML, /raka@example\.com/);
+  assert.match(elements['adm-notif-list'].innerHTML, /s•••@example\.com/);
+  assert.match(elements['adm-notif-list'].innerHTML, /r•••@example\.com/);
   // Tepat satu label "Baru" (hanya item belum dibaca).
   assert.equal((elements['adm-notif-list'].innerHTML.match(/Baru/g) || []).length, 1);
   // Tepat satu tombol tandai-dibaca, dengan id yang benar.
@@ -400,8 +402,8 @@ test('tanpa hardcode: semua label baru di blok notifikasi ui-admin.js lewat admT
   assert.ok(!block.includes("admT('adm.notif_title')"), 'judul bagian lewat data-i18n di HTML, bukan admT di JS');
   assert.ok(!block.includes("admT('adm.notif_loading')"), 'teks memuat lewat data-i18n di HTML, bukan admT di JS');
   // Semua nilai server lewat escapeHtmlJS.
-  assert.ok(block.includes('escapeHtmlJS(n.title'), 'title harus lewat escapeHtmlJS');
-  assert.ok(block.includes('escapeHtmlJS(n.body'), 'body harus lewat escapeHtmlJS');
-  assert.ok(block.includes('escapeHtmlJS(n.target_email'), 'target_email harus lewat escapeHtmlJS');
+  assert.ok(block.includes('escapeHtmlJS(maskEmailsInText(n.title'), 'title disamarkan + lewat escapeHtmlJS');
+  assert.ok(block.includes('escapeHtmlJS(maskEmailsInText(n.body'), 'body disamarkan + lewat escapeHtmlJS');
+  assert.ok(block.includes('escapeHtmlJS(maskAdminEmail(n.target_email))'), 'target_email disamarkan+escape');
   assert.ok(block.includes('escapeHtmlJS(String(n.id'), 'id harus lewat escapeHtmlJS');
 });

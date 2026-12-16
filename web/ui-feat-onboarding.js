@@ -29,7 +29,7 @@
       showCancelButton: true,
       confirmButtonText: t('ob.next'),
       cancelButtonText: t('ob.skip'),
-      customClass: { popup: getSwalClass() },
+      customClass: { popup: getSwalClass() + ' mk-onboarding' },
       didOpen: () => bindNominalInputs(['ob-wallet-bal']),
       preConfirm: () => {
         const raw = (document.getElementById('ob-wallet-bal') || {}).value || '0';
@@ -60,7 +60,7 @@
       showCancelButton: true,
       confirmButtonText: t('ob.create_wallet'),
       cancelButtonText: t('ob.skip'),
-      customClass: { popup: getSwalClass() }
+      customClass: { popup: getSwalClass() + ' mk-onboarding' }
     });
     if (res.isConfirmed) return 'create';
     if (res.dismiss === Swal.DismissReason.cancel) return 'skip';
@@ -82,7 +82,7 @@
       showCancelButton: true,
       confirmButtonText: t('ob.step2_save_next'),
       cancelButtonText: t('ob.skip'),
-      customClass: { popup: getSwalClass() },
+      customClass: { popup: getSwalClass() + ' mk-onboarding' },
       preConfirm: () => {
         const d = Math.trunc(Number((document.getElementById('ob-payroll-day') || {}).value));
         if (!Number.isFinite(d) || d < 1 || d > 28) {
@@ -116,7 +116,7 @@
       showCancelButton: true,
       confirmButtonText: t('ob.step3_first_tx'),
       cancelButtonText: t('ob.step3_dashboard'),
-      customClass: { popup: getSwalClass() },
+      customClass: { popup: getSwalClass() + ' mk-onboarding' },
       didOpen: () => {
         document.getElementById('ob-btn-pin')?.addEventListener('click', () => {
           Swal.close();

@@ -97,7 +97,7 @@
         ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('reminder.bot_checking'))}</p>`
         : connected
           ? `<p class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">${escapeHtmlJS(fillTpl(t('reminder.bot_connected'), { bot: botStatus.bot_username ? '@' + botStatus.bot_username : '' }))}</p>`
-          : `<p class="text-xs font-semibold text-amber-700 dark:text-amber-300">${escapeHtmlJS(t('reminder.bot_not_connected'))}</p>`;
+          : `<p role="status" class="text-xs font-extrabold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-2">⛔ ${escapeHtmlJS(t('reminder.bot_not_connected'))} Sakelar di bawah nonaktif sampai terhubung.</p>`;
     const haulExtra = haul.optIn
       ? (haul.date
         ? `<span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtmlJS(fillTpl(t('reminder.haul_date'), { date: haul.date }))}</span>`
@@ -113,17 +113,17 @@
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('reminder.how'))}</p>
         <div class="mt-2">${statusHtml}</div>
       </div>
-      ${toggleRow('weekly', 'weeklySummary', 'ph-chart-bar', 'reminder.weekly', 'reminder.weekly_sub', Boolean(s.weeklySummary), false)}
-      ${toggleRow('bill', 'billReminder', 'ph-receipt', 'reminder.bill', 'reminder.bill_sub', Boolean(s.billReminder), false)}
-      ${toggleRow('nudge', 'gentleNudge', 'ph-pencil', 'reminder.nudge', 'reminder.nudge_sub', Boolean(s.gentleNudge), false)}
-      ${toggleRow('haul', 'haulTelegram', 'ph-moon', 'reminder.haul', 'reminder.haul_sub', Boolean(s.haulTelegram && haul.optIn), !haul.optIn, haulExtra)}
+      ${toggleRow('weekly', 'weeklySummary', 'ph-chart-bar', 'reminder.weekly', 'reminder.weekly_sub', Boolean(s.weeklySummary), !connected)}
+      ${toggleRow('bill', 'billReminder', 'ph-receipt', 'reminder.bill', 'reminder.bill_sub', Boolean(s.billReminder), !connected)}
+      ${toggleRow('nudge', 'gentleNudge', 'ph-pencil', 'reminder.nudge', 'reminder.nudge_sub', Boolean(s.gentleNudge), !connected)}
+      ${toggleRow('haul', 'haulTelegram', 'ph-moon', 'reminder.haul', 'reminder.haul_sub', Boolean(s.haulTelegram && haul.optIn), !connected || !haul.optIn, haulExtra)}
       <div class="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center gap-3">
         <span class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0"><i class="ph ph-calendar-blank text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
           <label for="reminderHourSelect" class="block text-sm font-bold text-slate-800 dark:text-white">${escapeHtmlJS(t('reminder.hour'))}</label>
           <span class="block text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('reminder.hour_sub'))}</span>
         </span>
-        <select id="reminderHourSelect" data-action="setReminderHour" data-args='["$value"]' data-action-on="change"
+        <select id="reminderHourSelect" ${connected ? '' : 'disabled'} data-action="setReminderHour" data-args='["$value"]' data-action-on="change"
           class="min-h-11 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold text-slate-700 dark:text-slate-200 shrink-0">
           ${hourOptions}
         </select>
@@ -166,6 +166,7 @@
   }
 
   async function toggleReminder(field) {
+    if (!isDemo() && !(botStatus && botStatus.connected)) return;
     const s = settings();
     if (!['weeklySummary', 'billReminder', 'gentleNudge', 'haulTelegram'].includes(field)) return;
     if (field === 'haulTelegram' && !zakatHaul().optIn) return;

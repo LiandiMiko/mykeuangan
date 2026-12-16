@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-15-v3.23.1"
-  data-latest-version="v3.23.1">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-16-v3.24.0"
+  data-latest-version="v3.24.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.23.1</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.24.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 94 rilis</p>
+        aria-live="polite">Menampilkan 95 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,12 +91,60 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-15-v3.23.1" data-topics="security reports"
+    <article data-release-card data-release-id="2026-12-16-v3.24.0" data-topics="ui-ux reports"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.0</span>
+          </div>
+          <time datetime="2026-12-16" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">16</span>
+            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
+          </time>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.24.0: Angka Satu Sumber, Demo Lebih Jujur</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">🧮 Penyesuaian saldo tidak lagi dihitung belanja/penghasilan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Dashboard, Budgeting, grafik, dan kalender kini memakai definisi yang sama: penyesuaian saldo dan utang/piutang mengubah saldo, bukan arus belanja. Label budget juga dibedakan antara terpakai s.d. sekarang dan proyeksi akhir siklus.</dd>
+            <dt class="font-semibold">🤝 Total utang/piutang kini tampil dan cocok dengan Dashboard <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat langsung: Utang &amp; Piutang"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Halaman Utang menampilkan total, melipat yang sudah lunas, menandai lebih bayar, dan menjelaskan kategori utang tanpa kartu entitas agar tidak ada selisih diam-diam.</dd>
+            <dt class="font-semibold">🎮 Demo tidak lagi bersaldo minus dan banner tidak menutupi isi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard demo"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Dompet contoh GoPay/Tunai kini diisi top-up bulanan seperti pola nyata, banner demo tidak lagi melayang saat scroll, dan menu terkunci demo bertanda gembok &quot;Daftar untuk buka&quot;.</dd>
+            <dt class="font-semibold">🧭 Navigasi &amp; form lebih lega <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="Lihat langsung: Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Menu desktop tidak lagi tertutup footer sidebar, 5 tema sebaris, tombol Simpan form tidak menutupi kolom, Budgeting punya sub-tab Ringkasan/Budget/Target/Tagihan dengan ringkasan di atas, filter Laporan bisa dilipat, dan Histori berkelompok per tanggal dengan total harian.</dd>
+            <dt class="font-semibold">✨ Dashboard inti di atas, sisanya dilipat <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Wawasan lanjutan kini dalam lipatan, error form tampil dekat kolomnya dengan border merah, angka saat memuat tampil sebagai skeleton (bukan Rp0), dan teks Pengaturan memakai bahasa sehari-hari.</dd>
+            <dt class="font-semibold">🔐 Status bot &amp; AI lebih tegas <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="Lihat langsung: Pengingat Telegram di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Sakelar pengingat Telegram nonaktif sampai bot terhubung, tombol Atur API Key jadi aksi utama AI saat belum ada key, nominal mentah pratinjau impor ikut disamarkan saat nominal disembunyikan, dan tagihan yang tanggalnya lewat berlabel jelas dengan tombol Catat.</dd>
+          </dl>
+          <p class="mt-4 text-sm font-semibold">English summary</p>
+          <dl class="mt-2 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">🧮 Balance adjustments no longer count as spending/income <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Dashboard, Budgeting, charts, and calendar now share one definition: balance adjustments and debt/receivables change balances, not spending flow. Budget labels also separate used-so-far from end-of-cycle projection.</dd>
+            <dt class="font-semibold">🤝 Debt/receivable totals now shown and match Dashboard <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See it directly: Debt &amp; Receivables"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The Debt page shows totals, folds settled entries, flags overpayment, and explains debt categories without an entity card so nothing differs silently.</dd>
+            <dt class="font-semibold">🎮 Demo no longer shows negative wallets or a covering banner <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Demo dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Sample GoPay/cash wallets now get monthly top-ups like real usage, the demo banner no longer floats over content while scrolling, and demo-locked menu items carry a &quot;Sign up to open&quot; lock label.</dd>
+            <dt class="font-semibold">🧭 Roomier navigation &amp; form <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="See it directly: Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The desktop menu is no longer crowded out by the sidebar footer, all 5 themes fit one row, the form Save bar no longer covers fields, Budgeting gains Summary/Budget/Goals/Bills sub-tabs with the summary on top, Report filters fold, and History groups by date with daily totals.</dd>
+            <dt class="font-semibold">✨ Core dashboard first, the rest folded <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Extra insights now live in a fold, form errors sit next to their field with a red border, loading amounts show as skeletons (not Rp0), and Settings uses everyday words.</dd>
+            <dt class="font-semibold">🔐 Clearer bot &amp; AI status <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="See it directly: Telegram reminders in Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Telegram reminder switches stay disabled until the bot is connected, Set API Key becomes the primary AI action when no key exists, raw import-preview amounts are masked with hidden amounts, and overdue bills are clearly labelled with a Record button.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <article data-release-card data-release-id="2026-12-15-v3.23.1" data-topics="security reports"
+      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
+      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.23.1</span>
           </div>
           <time datetime="2026-12-15" class="block text-brand dark:text-brand-ink">
@@ -132,7 +180,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.23.0</span>
           </div>
           <time datetime="2026-12-15" class="block text-brand dark:text-brand-ink">
@@ -168,7 +216,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.3</span>
           </div>
           <time datetime="2026-12-11" class="block text-brand dark:text-brand-ink">
@@ -208,7 +256,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.2</span>
           </div>
           <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
@@ -244,7 +292,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.1</span>
           </div>
           <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
@@ -280,7 +328,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.0</span>
           </div>
           <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
@@ -340,7 +388,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.4</span>
           </div>
           <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
@@ -369,7 +417,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.3</span>
           </div>
           <time datetime="2026-12-08" class="block text-brand dark:text-brand-ink">
@@ -444,7 +492,7 @@
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            
+
             <span
               class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.0</span>
           </div>

@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.23.1** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.24.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.23.1-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.24.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -817,7 +817,7 @@ Membuat role Postgres `drift_probe_ro` TANPA password (password dibuat pemilik s
 -- Jalankan isi file: supabase/migrations/20261215140000_profiles_insert_grant_hardening.sql
 ```
 
-Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `public, anon, authenticated` — profil hanya lahir dari trigger `handle_new_user()` atau `service_role`, klien login tidak pernah insert profil secara sah — dan menghapus policy mati `admins_update_profiles` (tidak pernah terpicu sejak `UPDATE` authenticated dicabut Gelombang 1; tanpa policy, RLS default-deny tetap menolak bila privilege kembali tanpa sengaja). `SELECT` profil sendiri dan jalur admin `service_role` tidak berubah. Regresi sintetis: `tests/sql/profiles-insert-grant-regression.sql`. **Belum terpasang ke produksi saat PR dibuka** — pasang + catat buku besar sesudah merge atas instruksi pemilik; entri manifest di PR adalah pra-registrasi (lihat `_comment` di `supabase/migrations-manifest.json`). Jalankan sesudah Step 69.
+Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `public, anon, authenticated` — profil hanya lahir dari trigger `handle_new_user()` atau `service_role`, klien login tidak pernah insert profil secara sah — dan menghapus policy mati `admins_update_profiles` (tidak pernah terpicu sejak `UPDATE` authenticated dicabut Gelombang 1; tanpa policy, RLS default-deny tetap menolak bila privilege kembali tanpa sengaja). `SELECT` profil sendiri dan jalur admin `service_role` tidak berubah. Regresi sintetis: `tests/sql/profiles-insert-grant-regression.sql`. **Sudah terpasang ke produksi** (D2 Gelombang U: catatan diperbarui — migrasi C3 `20261215140000` terpasang + tercatat buku besar; entri manifest berstatus applied). Jalankan sesudah Step 69.
 
 ### Impor transaksi CSV
 
@@ -944,9 +944,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.23.1-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.23.1-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.23.1-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.24.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.24.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.24.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

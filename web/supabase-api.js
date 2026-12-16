@@ -90,8 +90,17 @@
       splitReceipts: new Map(),
       transactions,
       wallets,
+      // U3: top-up bulanan historis agar GoPay/Tunai demo tidak minus.
       transfers: [
-        { id: 'demo-tf-1', tanggal: `${curPeriod}-02`, kind: 'transfer', fromWallet: 'demo-w-bca', toWallet: 'demo-w-gopay', nominal: 500000, fee: 0, keterangan: 'Top-up Saldo GoPay' }
+        ...Array.from({ length: 11 }, (_, k) => {
+          const p = shiftIsoMonths(curPeriod, -(11 - k));
+          return [
+            { id: 'demo-tf-gopay-' + k, tanggal: p + '-02', kind: 'transfer', fromWallet: 'demo-w-bca', toWallet: 'demo-w-gopay', nominal: 1900000, fee: 0, keterangan: 'Top-up GoPay bulanan (Contoh)' },
+            { id: 'demo-tf-cash-' + k, tanggal: p + '-02', kind: 'transfer', fromWallet: 'demo-w-bca', toWallet: 'demo-w-cash', nominal: 800000, fee: 0, keterangan: 'Tarik tunai bulanan (Contoh)' }
+          ];
+        }).flat(),
+        { id: 'demo-tf-1', tanggal: `${curPeriod}-02`, kind: 'transfer', fromWallet: 'demo-w-bca', toWallet: 'demo-w-gopay', nominal: 500000, fee: 0, keterangan: 'Top-up Saldo GoPay' },
+        { id: 'demo-tf-2', tanggal: `${curPeriod}-02`, kind: 'transfer', fromWallet: 'demo-w-bca', toWallet: 'demo-w-cash', nominal: 500000, fee: 0, keterangan: 'Tarik tunai (Contoh)' }
       ],
       categories: {
         pemasukan: ['Gaji', 'Bonus', 'Usaha', 'Investasi', 'Penyesuaian Saldo', 'Lainnya'],

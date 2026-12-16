@@ -186,12 +186,7 @@ test('6C/U8+U23+U24+U39 paritas kamus ID/EN dan nilai kunci baru/ubah', () => {
     'adm.cron_load_failed', 'adm.cron_never_detail', 'adm.cron_minutes_ago',
     'adm.cron_hours_ago', 'adm.cron_days_ago', 'adm.cron_seconds',
     'adm.cron_minutes', 'adm.cron_hours',
-    // Kunci baru v3.20.33 (tema Mission Control: label tema + status
-    // kokpit + judul panel + countdown + judul PIN konsol).
-    'theme.mission', 'theme.mission_label', 'theme.mission_title',
-    'dash.mission_status', 'dash.fuel_title', 'dash.orbit_title',
-    'dash.launch_title', 'dash.t_minus', 'dash.t_today', 'dash.t_overdue',
-    'dash.orbit_used', 'dash.over_budget', 'pin.console_title',
+    // Kunci tema Mission Control dibuang Gelombang U (tema mati).
     // Kunci baru v3.20.34 (Sprint 1 UX: dashboard Forest, navigasi,
     // Pengaturan, onboarding, form, Money Insights, offline).
     'dash.hero_collapse', 'dash.hero_expand', 'dash.investasi',
@@ -308,7 +303,7 @@ test('6C/U7 tombol Tambah Dompet & tambah kategori memakai bg-brand', () => {
 test('6C/U21 nama/keterangan transaksi yang di-truncate punya title', () => {
   const dash = read('web/ui-dashboard.js');
   assert.match(dash, /<p class="text-sm font-bold[^"]*truncate" title="\$\{safeCatHtml\}">/);
-  assert.match(dash, /title="\$\{escapeHtmlJS\(String\(tx\.tanggal\)\.substring\(5\)\)\} · \$\{escapeHtmlJS\(tx\.keterangan \|\| '-'\)\}"/);
+  assert.match(dash, /title=.*formatTanggalLokal\(tx\.tanggal\).*tx\.keterangan/);
   const budget = read('web/ui-budget.js');
   assert.match(budget, /title="\$\{escapeHtmlJS\(tx\.keterangan \|\| '\(tanpa catatan\)'\)\}"/);
   assert.match(budget, /title="\$\{escapeHtmlJS\(b\.kategori\)\}"/);
@@ -560,8 +555,8 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   const keys = Object.keys(i18n.id);
   const countPrefix = (p) => keys.filter((k) => k.startsWith(p)).length;
   // v3.20.30 (B1): grup pin.* 44 -> 47 (3 kunci baru ikatan sesi-PIN).
-  // v3.20.33 (tema Mission): pin.* 47 -> 48 (pin.console_title).
-  assert.equal(countPrefix('pin.'), 48, 'grup pin.* harus 48 kunci baru');
+  // Gelombang U: pin.console_title (Mission) dibuang, pin.* 48 -> 47.
+  assert.equal(countPrefix('pin.'), 47, 'grup pin.* harus 47 kunci');
   assert.equal(countPrefix('akun.'), 34, 'grup akun.* harus 34 kunci baru');
   assert.equal(countPrefix('pwa.'), 4, 'grup pwa.* harus 4 kunci baru');
   // v3.20.34 (Sprint 1 UX): quick.* 10 -> 11 (quick.help: teks
@@ -569,14 +564,12 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   // (6 kunci baru: hero_collapse, hero_expand, investasi, show_all,
   // showing_all, vs_prev_cycle).
   assert.equal(countPrefix('quick.'), 11, 'grup quick.* harus 3 lama + 8 baru');
-  // v3.20.33 (tema Mission): grup baru theme.* 3 kunci + dash.* 63 -> 72
-  // (9 kunci kokpit: mission_status, fuel_title, orbit_title,
-  // launch_title, t_minus, t_today, t_overdue, orbit_used, over_budget).
-  assert.equal(countPrefix('theme.'), 3, 'grup theme.* harus 3 kunci baru');
+  // Gelombang U: kunci Mission dibuang — theme.* kosong.
+  assert.equal(countPrefix('theme.'), 0, 'grup theme.* harus kosong sesudah Mission dibuang');
   // Revisi PR #64 (tema Ramp, dua-nada D-R1): dash.* 78 -> 84
   // (+6 kunci: dash.trend_title_lead/rest, dash.recent_title_lead/rest,
   // dash.utang_piutang_lead/rest).
-  assert.equal(countPrefix('dash.'), 89, 'grup dash.* harus 89 kunci (84 + 5 kunci pita siklus/empty audit 7 Des 2026)');
+  assert.equal(countPrefix('dash.'), 82, 'grup dash.* harus 82 kunci (91 - 9 kunci kokpit Mission)');
   // Placeholder {n} di kamus + .replace di situs pemakaian menghasilkan
   // kalimat yang karakternya persis sama dengan txMsg lama (ID dan EN).
   const render = (dict, key, val) => dict[key].replace('{n}', val);
@@ -596,11 +589,8 @@ test('UB/i18n kunci baru 92 Item B berkelompok + placeholder {n} dirender persis
   assert.equal(render(i18n.en, 'pin.wrong_left', 3), 'Incorrect current PIN (3 attempts left).');
   assert.equal(render(i18n.id, 'pin.attempts_left', 2), 'Sisa 2 percobaan.');
   assert.equal(render(i18n.en, 'pin.attempts_left', 2), '2 attempts left.');
-  // v3.20.33 (tema Mission): placeholder {n} di countdown tagihan.
-  assert.equal(render(i18n.id, 'dash.t_minus', 3), 'T-3');
-  assert.equal(render(i18n.en, 'dash.t_minus', 3), 'T-3');
-  assert.equal(render(i18n.id, 'dash.t_overdue', 2), 'LEWAT 2 HARI');
-  assert.equal(render(i18n.en, 'dash.t_overdue', 2), '2 DAYS OVERDUE');
+  // Kunci countdown Mission dibuang Gelombang U.
+  assert.equal(i18n.id['dash.t_minus'], undefined);
   // Nilai dengan HTML di dalamnya tetap utuh (tag <strong> dipertahankan).
   assert.match(i18n.id['akun.delete_warn'], /<strong>dihapus permanen<\/strong>/);
   assert.match(i18n.en['akun.delete_warn'], /<strong>permanently deleted<\/strong>/);

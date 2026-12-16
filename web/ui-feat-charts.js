@@ -293,24 +293,6 @@
     return true;
   }
 
-  // Tema Mission Control (DESIGN-SPEC §3.13): palet seri Chart.js
-  // diganti HANYA bila theme-mission aktif — tanpa mengubah data/seri.
-  // Mengembalikan null bila tema lain aktif (perilaku lama utuh).
-  function missionChartPalette() {
-    if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.classList || !document.documentElement.classList.contains('theme-mission')) return null;
-    const isDark = document.documentElement.classList.contains('dark');
-    return {
-      isDark,
-      income: isDark ? '#2DD4BF' : '#0F766E',
-      expense: isDark ? '#F87171' : '#B91C1C',
-      incomeFill: isDark ? 'rgba(45, 212, 191, 0.12)' : 'rgba(15, 118, 110, 0.12)',
-      expenseFill: isDark ? 'rgba(248, 113, 113, 0.12)' : 'rgba(185, 28, 28, 0.12)',
-      grid: isDark ? 'rgba(103,232,249,0.12)' : 'rgba(11,27,46,0.10)',
-      text: isDark ? '#8CA3C0' : '#4A5E75',
-      font: "'JetBrains Mono', ui-monospace, monospace"
-    };
-  }
-
   /* ============================================================
      TEMA GRAFIK PER TEMA (v3.20.54, revisi PR #66) — SATU dispatch
      applyThemeToChartConfig(config, kind).
@@ -324,27 +306,19 @@
 
      Aturan dispatch (satu-satunya tempat yang tahu soal tema grafik):
      - theme-pixel  -> pixelizeChartConfig() (perilaku v3.20.32 utuh).
-     - theme-mission -> palet missionChartPalette() (nilai TIDAK
-       berubah); tooltip/legenda/skala yang tadinya default hitam
-       kini memakai palet itu — perubahan yang disengaja, lihat tes.
      - theme-ramp   -> rampChartPalette() (token DESIGN.md, di-pin tes).
      - tema lain (Forest default + indigo/pink/blue/violet/emerald)
        -> genericChartPalette(): --color-brand dari computed style
        + tooltip kartu (gaya yang sudah dipakai net worth) — bukan
        lagi default hitam Chart.js.
      Warna dataset: Pixel menimpa penuh (seperti dulu); Ramp menimpa
-     (lime/charcoal + donat monokrom); Mission/generik dibiarkan
+     (lime/charcoal + donat monokrom); generik dibiarkan
      seperti yang dibangun render function (sudah memakai mc /
      --color-brand di sana) — dispatch hanya menata tooltip, legenda,
      skala, font, dan memastikan tidak ada sisa stepped/putus-putus
      dari tema sebelumnya (penting bila config yang sama dipakai
      ulang lintas tema).
      ============================================================ */
-  function isMissionTheme() {
-    return typeof document !== 'undefined' && document.documentElement &&
-      document.documentElement.classList.contains('theme-mission');
-  }
-
   function isRampTheme() {
     return typeof document !== 'undefined' && document.documentElement &&
       document.documentElement.classList.contains('theme-ramp');
@@ -408,37 +382,6 @@
     };
   }
 
-  /* Palet Mission — nilai dari missionChartPalette() (tidak ada
-     token baru); tooltip memakai permukaan kartu yang sudah dipakai
-     net worth (putih / slate gelap) + teks + border teal Mission. */
-  function missionChartThemePalette() {
-    const mc = missionChartPalette();
-    if (!mc) return null;
-    const isDark = mc.isDark;
-    const tooltipFonts = (family) => ({
-      titleFont: { family, size: 12, weight: 600 },
-      bodyFont: { family, size: 12, weight: 400 },
-      footerFont: { family, size: 12, weight: 400 }
-    });
-    return {
-      name: 'mission', isDark,
-      brand: mc.income, income: mc.income, expense: mc.expense, success: mc.income,
-      incomeFill: mc.incomeFill, expenseFill: mc.expenseFill,
-      grid: mc.grid, text: mc.text, tickText: mc.text, muted: mc.text,
-      font: mc.font, fontWeight: 600, paper: isDark ? '#071224' : '#FFFFFF',
-      tooltip: Object.assign({
-        backgroundColor: isDark ? '#0b1b2e' : '#ffffff',
-        titleColor: mc.text, bodyColor: mc.text, footerColor: mc.text,
-        borderColor: mc.income, borderWidth: 1, cornerRadius: 8, padding: 10, boxPadding: 4
-      }, tooltipFonts(mc.font)),
-      barRadius: 0, lineTension: 0.35, pointStyle: 'circle',
-      doughnutPalette: isDark
-        ? ['#2DD4BF', '#67E8F9', '#0E7490', '#0F766E', '#F87171', '#8CA3C0', '#4A5E75']
-        : ['#0F766E', '#0E7490', '#155E75', '#2DD4BF', '#92400E', '#4A5E75', '#0B1B2E'],
-      allocation: { cash: '#0F766E', emas: '#92400E', crypto: '#0E7490', usd: '#4A5E75', other: '#8CA3C0' }
-    };
-  }
-
   /* Palet generik (Forest default + indigo/pink/blue/violet/
      emerald): brand dibaca dari computed --color-brand (pola yang
      sudah dipakai renderBudgetCharts / portfolio); tanpa
@@ -485,20 +428,18 @@
   function chartThemePalette() {
     if (typeof document === 'undefined' || !document.documentElement || !document.documentElement.classList) return genericChartPalette();
     if (isPixelTheme()) return null;
-    if (isMissionTheme()) return missionChartThemePalette() || genericChartPalette();
     if (isRampTheme()) return rampChartPalette();
     return genericChartPalette();
   }
 
   /* Font bertema untuk label/tick: keluarga + ukuran dipertahankan,
-     weight dipaksa 400 hanya di Ramp (DESIGN.md); Mission/generik
+     weight dipaksa 400 hanya di Ramp (DESIGN.md); generik
      mempertahankan weight yang sudah ada. */
   function themedFont(font, pal) {
     const f = (font && typeof font === 'object') ? font : {};
     const out = { family: pal.font, size: typeof f.size === 'number' ? f.size : 11 };
     if (pal.name === 'ramp') out.weight = 400;
     else if (typeof f.weight !== 'undefined') out.weight = f.weight;
-    else if (pal.name === 'mission') out.weight = 600;
     return out;
   }
 
@@ -618,7 +559,7 @@
           });
         }
       } else {
-        /* Mission/generik: warna garis sudah dari build-time
+        /* Generik: warna garis sudah dari build-time
            (mc / --color-brand); hanya pastikan tidak ada sisa
            stepped dari tema sebelumnya. */
         datasets.forEach(function (ds) { ds.stepped = false; });
@@ -782,16 +723,15 @@
       return;
     }
     const isDark = document.documentElement.classList.contains('dark');
-    const mc = missionChartPalette();
     const theme = {
       isDark,
-      textColor: mc ? mc.text : (isDark ? '#cbd5e1' : '#475569'),
-      gridColor: mc ? mc.grid : (isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)'),
+      textColor: isDark ? '#cbd5e1' : '#475569',
+      gridColor: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)',
       brandHex: getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() || '#4f46e5',
-      incomeHex: mc ? mc.income : '#10b981',
-      expenseHex: mc ? mc.expense : '#f43f5e',
-      axisFont: mc ? mc.font : 'Inter',
-      barRadius: mc ? 0 : 6
+      incomeHex: '#10b981',
+      expenseHex: '#f43f5e',
+      axisFont: 'Inter',
+      barRadius: 6
     };
     renderCategoryDonutChart(theme);
     renderCashflowBarChart(theme);
@@ -823,11 +763,10 @@
     }
 
     const isDark = document.documentElement.classList.contains('dark');
-    const mc = missionChartPalette();
-    const gridColor = mc ? mc.grid : (isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.24)');
-    const textColor = mc ? mc.text : (isDark ? '#94a3b8' : '#475569');
-    const axisFont = mc ? mc.font : 'Inter';
-    const areaFill = mc ? mc.incomeFill : 'rgba(16, 185, 129, 0.12)';
+    const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.24)';
+    const textColor = isDark ? '#94a3b8' : '#475569';
+    const axisFont = 'Inter';
+    const areaFill = 'rgba(16, 185, 129, 0.12)';
     const brandColor = (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#10b981';
 
     // Gelombang 6 (U20): ringkasan tren untuk screen reader, diperbarui tiap render.
@@ -1031,7 +970,6 @@
       dashTrendChartInstance = null;
     }
     dashTrendChartInstance = null;
-    const mc = missionChartPalette();
     /* Titik legenda DOM mengikuti warna garis (bukan emerald/rose
        bawaan): palet tema aktif; generik biarkan class Tailwind
        (inline style dibersihkan supaya kembali ke emerald/rose). */
@@ -1056,8 +994,8 @@
           {
             label: t('dash.pemasukan'),
             data: series.map((s) => s.incomeTotal),
-            borderColor: mc ? mc.income : '#10b981',
-            backgroundColor: mc ? mc.incomeFill : 'rgba(16, 185, 129, 0.08)',
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.08)',
             borderWidth: 2,
             tension: 0.35,
             fill: false,
@@ -1067,8 +1005,8 @@
           {
             label: t('dash.pengeluaran'),
             data: series.map((s) => s.expenseTotal),
-            borderColor: mc ? mc.expense : '#f43f5e',
-            backgroundColor: mc ? mc.expenseFill : 'rgba(244, 63, 94, 0.08)',
+            borderColor: '#f43f5e',
+            backgroundColor: 'rgba(244, 63, 94, 0.08)',
             borderWidth: 2,
             tension: 0.35,
             fill: false,
@@ -1119,5 +1057,5 @@
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, setChartA11yTable, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isMissionTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, setChartA11yTable, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
 })(typeof window !== 'undefined' ? window : globalThis);

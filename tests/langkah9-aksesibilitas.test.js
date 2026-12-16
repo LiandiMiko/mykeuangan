@@ -120,10 +120,10 @@ test('a11y hero: formatShortIDR skala ekstrem benar, keluaran lama utuh', () => 
   const { sandbox } = renderCalendar('id');
   const f = sandbox.formatShortIDR;
   assert.equal(f(250000), '250rb');
-  assert.equal(f(1500000), '1.5jt');
-  assert.equal(f(2500000000), '2.5M');
+  assert.equal(f(1500000), '1,5jt');
+  assert.equal(f(2500000000), '2,5M');
   assert.equal(f(999999999999), '1T'); // dulu "1000M"
-  assert.equal(f(1500000000000), '1.5T');
+  assert.equal(f(1500000000000), '1,5T');
   assert.equal(f(999999999999999), '1KT');
   assert.equal(f(999950000), '1M'); // promosi pembulatan, bukan 1000jt
   assert.ok(f(123456789012345).length <= 6, 'bentuk singkat tetap pendek: ' + f(123456789012345));

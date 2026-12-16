@@ -1,8 +1,8 @@
 {
   "name": "mykeuangan",
-  "version": "3.23.1",
+  "version": "3.24.0",
   "private": true,
-  "description": "MyKeuGuech — Personal Finance SaaS, PWA & Android App powered by Vanilla JS, Supabase, and Capacitor 8",
+  "description": "MyKeuGuech \u2014 Personal Finance SaaS, PWA & Android App powered by Vanilla JS, Supabase, and Capacitor 8",
   "appUpdate": {
     "minSupportedVersion": "3.23.0",
     "androidUrl": "https://github.com/LiandiMiko/mykeuangan/releases/latest",

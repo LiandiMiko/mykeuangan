@@ -230,7 +230,7 @@ test('wave v3.15 hardens offline read cache, PIN lockout/auto-lock, delete accou
   assert.match(supabaseAdminJs, /api_deleteOwnAccount/);
 
   assert.match(supabaseRecordsJs, /tx\.keterangan\s*\|\|\s*''\)\.trim\(\)\.toLocaleLowerCase\(\)/);
-  assert.match(uiExportJs, /cat\.startsWith\('Utang'\)/);
+  assert.match(uiExportJs, /isNonFlowCategory\(r\.kategori\)/);
   assert.match(uiReportsJs, /template-transaksi-mykeuguech\.csv/);
   assert.doesNotMatch(uiReportsJs, /template-transaksi-mykeuangan\.csv/);
   assert.match(swJs, /targetCacheKey/);
@@ -360,7 +360,7 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(fs.readFileSync('web/ui-feat-account.js', 'utf8'), /localStorage\.getItem\('lang'\) === 'en'/);
 
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.23.1');
+  assert.equal(pkg.version, '3.24.0');
   assert.ok(pkg.dependencies && pkg.dependencies['@capacitor/core']);
   assert.ok(pkg.scripts && pkg.scripts['cap:sync'] && pkg.scripts['vendors:fetch']);
 });

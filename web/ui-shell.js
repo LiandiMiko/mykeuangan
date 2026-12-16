@@ -89,7 +89,7 @@
     }
     updateEyeIcon();
     if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
-    bindReportControls();
+    if (typeof bindReportControls === 'function') bindReportControls();
   }
 
   function syncThemeColorMeta() {
@@ -198,8 +198,7 @@
       try { renderPortfolioChart(); } catch (_) { /* ignore */ }
       /* FIX (v3.20.54): tooltip/gaya grafik ketinggalan tema lama.
          Chart.js membekukan gaya ke dalam config saat grafik dibuat
-         (pixelizeChartConfig() hanya saat theme-pixel aktif;
-         missionChartPalette() juga dibaca saat render) — ganti tema
+         (pixelizeChartConfig() hanya saat theme-pixel aktif) — ganti tema
          TIDAK mengubah instance Chart yang sudah ada. Dulu setTheme
          hanya me-render ulang portfolio, jadi donat + bar
          (renderBudgetCharts), net worth (renderNetWorthChart) dan
@@ -236,7 +235,7 @@
     if (window.innerWidth < 1024) return;
     const sidebar = document.getElementById('sidebar');
     if (!sidebar) return;
-    const collapsed = sidebar.classList.toggle('lg:-ml-60');
+    const collapsed = sidebar.classList.toggle('lg:-ml-72');
     sidebar.inert = collapsed;
     document.getElementById('sidebarToggleBtn')?.setAttribute('aria-expanded', String(!collapsed));
   }
@@ -260,7 +259,7 @@
     if (!banner) {
       banner = document.createElement('div');
       banner.id = 'mkDemoBanner';
-      banner.className = 'sticky top-0 z-30 px-3 sm:px-6 pt-2.5';
+      banner.className = 'px-3 sm:px-6 pt-2.5'; // U1: tidak sticky di HP agar tidak menumpuk konten
       main.prepend(banner);
     }
     const en = typeof localStorage !== 'undefined' && localStorage.getItem('lang') === 'en';
@@ -405,6 +404,41 @@
     activeView: activeViewId
   };
 
+  // S4 penantang PR #90: modul lazy gagal dimuat TIDAK boleh jadi
+  // panel kosong diam-diam. Tampilkan pesan jujur + tombol coba lagi
+  // di view itu; view tetap kotor supaya render dicoba lagi.
+  function clearLazyLoadError(id) {
+    const target = document.getElementById('view-' + id);
+    const box = target && target.querySelector ? target.querySelector('.mk-lazy-error') : null;
+    if (box && box.remove) box.remove();
+  }
+  function showLazyLoadError(id) {
+    const target = document.getElementById('view-' + id);
+    if (!target || !document.createElement) return;
+    if (target.querySelector && target.querySelector('.mk-lazy-error')) return;
+    const box = document.createElement('div');
+    box.className = 'mk-lazy-error mt-4 rounded-2xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 p-4 text-center';
+    box.setAttribute('role', 'alert');
+    renderHtml(box, '<p class="text-sm font-bold text-rose-700 dark:text-rose-300">' + escapeHtmlJS(t('lazy.load_failed')) + '</p>'
+      + '<button type="button" class="mt-3 min-h-11 px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold hover:bg-rose-700 transition-colors">' + escapeHtmlJS(t('lazy.retry')) + '</button>');
+    const btn = box.querySelector ? box.querySelector('button') : null;
+    if (btn && btn.addEventListener) btn.addEventListener('click', () => {
+      btn.disabled = true;
+      const retry = (root.mkLazy && typeof root.mkLazy.ensureView === 'function')
+        ? root.mkLazy.ensureView(id) : Promise.resolve();
+      retry.then(() => {
+        clearLazyLoadError(id);
+        if (typeof root.__mkWrapViewRenderHooks === 'function') root.__mkWrapViewRenderHooks();
+        dirtyViews.add(id);
+        if (activeViewId() === id) renderViewPanels(id);
+      }).catch((e) => {
+        console.error('lazy view retry err:', e);
+        btn.disabled = false; // pesan tetap tampil, boleh coba lagi
+      });
+    });
+    if (target.prepend) target.prepend(box); else target.appendChild(box);
+  }
+
   function switchView(id) {
     if (root.__mkDemoMode && !DEMO_ALLOWED_VIEWS.has(id)) {
       showDemoFeatureGateDialog();
@@ -473,15 +507,28 @@
     // Gelombang 1 muat bertahap: modul view berat dimuat saat view
     // pertama dibuka (dari cache SW, jadi instan + offline bisa).
     const lazyReady = (root.mkLazy && typeof root.mkLazy.ensureView === 'function')
-      ? root.mkLazy.ensureView(id).catch((e) => { console.error('lazy view err:', e); })
-      : Promise.resolve();
+      ? root.mkLazy.ensureView(id).then(() => true).catch((e) => { console.error('lazy view err:', e); return false; })
+      : Promise.resolve(true);
+    // U19+S2+S4: panel digambar sesudah modul tiba, HANYA bila view
+    // ini masih aktif (pengguna bisa sudah pindah tab); gagal muat =
+    // pesan jujur + retry, view tetap kotor (tidak ditelan).
+    lazyReady.then((ok) => {
+      dirtyViews.add(id);
+      if (activeViewId() !== id) return;
+      if (!ok) { showLazyLoadError(id); return; }
+      clearLazyLoadError(id);
+      if (typeof root.__mkWrapViewRenderHooks === 'function') root.__mkWrapViewRenderHooks();
+      if (id === 'laporan' && typeof root.bindReportControls === 'function') root.bindReportControls();
+      renderViewPanels(id);
+    });
     if (id === 'aset') {
       // Tambal lemot langkah 5: renderPortfolioChart TIDAK lagi
       // dijadwalkan ulang tiap switch — panel aset kotor sudah
       // menggambarnya sesudah unhide (renderViewPanels di atas),
       // panel bersih chart-nya sudah ada dan Chart.js me-resize
       // sendiri saat container tampil lagi.
-      lazyReady.then(() => {
+      lazyReady.then((ok) => {
+        if (!ok || activeViewId() !== id) return;
         try {
           if (root.__mkPro && typeof root.__mkPro.decorateAssetRebalanceStrip === 'function') {
             root.__mkPro.decorateAssetRebalanceStrip();
@@ -490,13 +537,15 @@
       });
     }
     if (id === 'admin') {
-      lazyReady.then(() => {
+      lazyReady.then((ok) => {
+        if (!ok || activeViewId() !== id) return;
         if (typeof loadAdminData === 'function') loadAdminData();
         loadThemeCatalog();
       });
     }
     if (id === 'ai') {
-      lazyReady.then(() => {
+      lazyReady.then((ok) => {
+        if (!ok || activeViewId() !== id) return;
         if (typeof updateAiKeyStatusUI === 'function') updateAiKeyStatusUI();
         if (typeof root.restoreAiAnalysisCache === 'function') root.restoreAiAnalysisCache();
       });
@@ -634,6 +683,11 @@
   }
 
   function showLoadFailureBanner(err) {
+    // U34: gagal muat bukan Rp0 — angka skeleton jadi tanda strip.
+    (document.querySelectorAll ? document.querySelectorAll('[aria-busy="true"] .mk-skeleton') : []).forEach((el) => {
+      const host = el.closest('[aria-busy="true"]');
+      if (host) { host.removeAttribute('aria-busy'); host.textContent = '—'; }
+    });
     const banner = document.getElementById('appLoadErrorBanner');
     if (!banner) return;
     banner.classList.remove('hide');
@@ -880,9 +934,10 @@
       { view: 'settings', icon: 'gear-six', label: t('nav.settings') }
     ];
     if (root.sessionRole === 'admin') rows.push({ view: 'admin', icon: 'shield-check', label: t('nav.admin') });
-    const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) =>
-      `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`
-    ).join('') + '</div>';
+    const html = '<div class="grid grid-cols-1 gap-2 text-left">' + rows.map((r) => {
+      const locked = Boolean(root.__mkDemoMode) && !DEMO_ALLOWED_VIEWS.has(r.view);
+      return `<button type="button" id="more-${r.view}" class="w-full min-h-11 px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-3 hover:border-brand/40 transition-colors"><i class="ph ph-${r.icon} text-lg text-brand dark:text-brand-ink" aria-hidden="true"></i><span>${escapeHtmlJS(r.label)}</span>${locked ? '<span class="ml-auto inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-300"><i class="ph ph-lock-key" aria-hidden="true"></i>Daftar untuk buka</span>' : ''}${r.view === 'updates' && hasUpdate ? '<span class="ml-auto w-2.5 h-2.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900 shrink-0" aria-label="Pembaruan baru"></span>' : ''}</button>`;
+    }).join('') + '</div>';
     Swal.fire({
       title: t('nav.more'),
       html,

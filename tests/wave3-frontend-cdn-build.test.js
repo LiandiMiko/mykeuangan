@@ -205,7 +205,7 @@ test('3.4f setiap tag resource eksternal yang tersisa membawa integrity + crosso
   // ./vendor/plus-jakarta/plus-jakarta.css) — total 7.
   const styles = fs.readFileSync(path.join(REPO_ROOT, 'src', 'styles.html'), 'utf8');
   const srcTags = [...styles.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*"https:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|cdn\.tailwindcss\.com)[^"]*"[^>]*>/gi)];
-  assert.equal(srcTags.length, 6, `tag CDN SRI-eligible di src/styles.html harus 6 (7 sebelumnya; SweetAlert2 malas tambal lag 2 langkah 3 — SRI-nya pindah ke lazy-vendors.js), ketemu ${srcTags.length}`);
+  assert.equal(srcTags.length, 4, `tag CDN SRI-eligible di src/styles.html harus 4 (6 sebelumnya; 2 tag font Mission dibuang Gelombang U), ketemu ${srcTags.length}`);
   for (const [tag] of srcTags) {
     assert.match(tag, /integrity="sha384-[^"]+"/, `tag CDN source tanpa SRI: ${tag}`);
     assert.match(tag, /crossorigin="anonymous"/, `tag CDN source tanpa crossorigin: ${tag}`);

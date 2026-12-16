@@ -79,7 +79,7 @@ lihat `scripts/probe-sprint1-isolasi-dua-akun.mjs` untuk bukti isolasi):
    menjadi admin sendiri, bahkan bila sistem belum punya admin.
 2. **Klien tidak bisa mengubah role** — `REVOKE UPDATE ON public.profiles
    FROM authenticated` (Gelombang 1); policy mati `admins_update_profiles`
-   dihapus migrasi C3 `20261215140000` sekalian mencabut grant `INSERT`
+   dihapus migrasi C3 `20261215140000` (sudah terpasang ke produksi) sekalian mencabut grant `INSERT`
    profiles (tabel + per-kolom) dari `public, anon, authenticated`, jadi
    profil hanya lahir dari trigger/service_role dan RLS default-deny
    menahan UPDATE/INSERT klien di dua lapis (privilege + policy).

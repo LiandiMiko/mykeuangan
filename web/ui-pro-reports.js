@@ -212,7 +212,7 @@
   function renderAnnualRecapBody(year) {
     const box = document.getElementById('annualRecapBody');
     if (!box || typeof FinancePro === 'undefined') return;
-    const recap = FinancePro.computeAnnualRecap(DB.transactions || [], DB.budgets || [], year, DB.payrollDay, FinanceAnalysis);
+    const recap = FinancePro.computeAnnualRecap(DB.transactions || [], DB.budgets || [], year, DB.payrollDay, FinanceAnalysis, DB.wallets || []);
     const fmt = (n) => formatRupiah(n).replace(',00', '');
     const monthRows = recap.months.map((m) => `
       <tr class="border-b border-slate-100 dark:border-slate-800 text-xs">
@@ -248,7 +248,7 @@
     const pB = (document.getElementById('cmpPeriodB') || {}).value;
     const box = document.getElementById('annualRecapBody');
     if (!box || !pA || !pB || typeof FinancePro === 'undefined') return;
-    const cmp = FinancePro.compareTwoPeriods(DB.transactions || [], DB.budgets || [], pA, pB, DB.payrollDay, FinanceAnalysis);
+    const cmp = FinancePro.compareTwoPeriods(DB.transactions || [], DB.budgets || [], pA, pB, DB.payrollDay, FinanceAnalysis, DB.wallets || []);
     const fmt = (n) => formatRupiah(n).replace(',00', '');
     renderHtml(box, `
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs mb-3">

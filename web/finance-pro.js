@@ -19,6 +19,22 @@
     { keyword: 'gaji|payroll|salary|thr|bonus|fee proyek|dividen|komisi|refund|cashback', category: 'Gaji', tipe: 'Pemasukan' }
   ];
 
+  // S3: cermin predikat core isNonFlowCategory (file ini berdiri
+  // sendiri di Node): utang/piutang case-insensitive + penyesuaian.
+  function isNonFlowCat(kategori) {
+    const cat = String(kategori || '').trim().toLowerCase();
+    return /^(utang|piutang)/.test(cat) || cat === 'penyesuaian saldo';
+  }
+  function isIdrTxLocal(tx, wallets) {
+    const cur = String((tx && tx.currency) || '').trim().toUpperCase();
+    if (cur) return cur === 'IDR';
+    if (tx && tx.walletId && Array.isArray(wallets)) {
+      const w = wallets.find((x) => x && String(x.id) === String(tx.walletId));
+      if (w) return String(w.currency || 'IDR').trim().toUpperCase() === 'IDR';
+    }
+    return true;
+  }
+
   function extractTags(text) {
     const seen = new Set();
     const str = String(text || '');
@@ -216,7 +232,7 @@
     (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
       if (!tx || !tx.kategori) return;
       const cat = String(tx.kategori);
-      if (cat.startsWith('Utang') || cat.startsWith('Piutang')) return;
+      if (isNonFlowCat(cat)) return;
       const note = String(tx.keterangan || '').trim().replace(/\s+/g, ' ');
       if (note.length < 3 || note.length > 40) return;
       const key = `${tx.tipe}|${note.toLowerCase()}`;
@@ -353,7 +369,7 @@
     list.forEach((tx, idx) => {
       if (!tx || !tx.kategori || !(Number(tx.nominal) > 0)) return;
       const cat = String(tx.kategori);
-      if (cat.startsWith('Utang') || cat.startsWith('Piutang')) return;
+      if (isNonFlowCat(cat)) return;
       const note = String(tx.keterangan || '').trim();
       const walletId = String(tx.walletId || '');
       const key = `${tx.tipe}|${cat.toLowerCase()}|${note.toLowerCase()}|${walletId}`;
@@ -454,10 +470,14 @@
       .map((x) => x.tpl);
   }
 
-  function computePeriodIncome(transactions, period, payrollDay, analysisLib) {
+  function computePeriodIncome(transactions, period, payrollDay, analysisLib, wallets) {
     return (Array.isArray(transactions) ? transactions : []).reduce((total, tx) => {
-      const cat = String((tx && tx.kategori) || '');
-      if (!tx || tx.tipe !== 'Pemasukan' || cat.startsWith('Utang') || cat.startsWith('Piutang')) return total;
+      if (!tx || tx.tipe !== 'Pemasukan' || isNonFlowCat(tx.kategori)) return total;
+      // S3: pemasukan valas tidak dijumlahkan sebagai rupiah; core
+      // (bila diteruskan pemanggil) adalah sumber predikatnya.
+      const idr = analysisLib && typeof analysisLib.isIdrTx === 'function'
+        ? analysisLib.isIdrTx(tx, wallets) : isIdrTxLocal(tx, wallets);
+      if (!idr) return total;
       if (!analysisLib.isInPeriod(tx.tanggal, period, payrollDay)) return total;
       return total + (Number(tx.nominal) || 0);
     }, 0);
@@ -471,7 +491,7 @@
     return existing;
   }
 
-  function computeAnnualRecap(transactions, budgets, year, payrollDay, analysisLib) {
+  function computeAnnualRecap(transactions, budgets, year, payrollDay, analysisLib, wallets) {
     const targetYear = String(year || new Date().getFullYear()).slice(0, 4);
     const months = [];
     const catTotals = new Map();
@@ -483,7 +503,7 @@
     for (let m = 1; m <= 12; m += 1) {
       const period = `${targetYear}-${String(m).padStart(2, '0')}`;
       const sum = analysisLib.summarizePeriod(budgets || [], transactions || [], period, payrollDay);
-      const income = computePeriodIncome(transactions, period, payrollDay, analysisLib);
+      const income = computePeriodIncome(transactions, period, payrollDay, analysisLib, wallets);
       const net = income - sum.actualTotal;
       totalIncome += income;
       totalExpense += sum.actualTotal;
@@ -528,11 +548,11 @@
     };
   }
 
-  function compareTwoPeriods(transactions, budgets, periodA, periodB, payrollDay, analysisLib) {
+  function compareTwoPeriods(transactions, budgets, periodA, periodB, payrollDay, analysisLib, wallets) {
     const sumA = analysisLib.summarizePeriod(budgets || [], transactions || [], periodA, payrollDay);
     const sumB = analysisLib.summarizePeriod(budgets || [], transactions || [], periodB, payrollDay);
-    const incomeA = computePeriodIncome(transactions, periodA, payrollDay, analysisLib);
-    const incomeB = computePeriodIncome(transactions, periodB, payrollDay, analysisLib);
+    const incomeA = computePeriodIncome(transactions, periodA, payrollDay, analysisLib, wallets);
+    const incomeB = computePeriodIncome(transactions, periodB, payrollDay, analysisLib, wallets);
     const mapA = new Map();
     const mapB = new Map();
     const labels = new Map();
@@ -1601,7 +1621,7 @@
 
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
-    normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules,
+    normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules, computePeriodIncome,
     CATEGORY_RULE_MAX,
     parseQuickTxInput, buildFrequentTemplates, normalizeQuickTemplates, sortQuickTemplates,
     QUICK_TEMPLATE_MAX, computeAnnualRecap, compareTwoPeriods,

@@ -357,7 +357,16 @@
     badge.textContent = hasKey ? (t('ai.key_saved') + ' · ' + getGeminiModel()) : t('ai.key_missing');
     badge.className = hasKey
       ? 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400'
-      : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+      : 'px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300';
+    // U24: tanpa key, Atur API Key adalah aksi utama; Analisis sekunder.
+    const keyBtn = document.getElementById('btnConfigureAiKey');
+    const runBtn = document.getElementById('btnRunAiAnalysis');
+    if (keyBtn) keyBtn.className = hasKey
+      ? 'min-h-11 px-3 sm:px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-brand rounded-2xl text-xs font-bold border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition-colors'
+      : 'min-h-11 px-3 sm:px-5 py-2 brand-gradient text-white hover:opacity-95 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 brand-border-glow transition-opacity';
+    if (runBtn) runBtn.className = hasKey
+      ? 'min-h-11 px-3 sm:px-5 py-2 brand-gradient text-white hover:opacity-95 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 brand-border-glow transition-opacity disabled:opacity-60'
+      : 'min-h-11 px-3 sm:px-4 py-2 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl text-xs font-bold border border-slate-200 dark:border-slate-700 flex items-center justify-center gap-1.5 transition-colors disabled:opacity-60';
   }
 
   function buildGeminiConfigModalHtml(existing, currentModel, currentThinking) {

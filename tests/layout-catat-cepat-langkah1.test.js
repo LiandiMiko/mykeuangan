@@ -20,7 +20,7 @@ test('S2: nominal form catat tepat sesudah segmented jenis, sebelum tanggal/kate
   assert.ok(pos('id="tr_nominal"') < pos('id="tr_kategori"'), 'nominal sebelum kategori');
   assert.ok(pos('id="tr_nominal"') < pos('id="tr_wallet"'), 'nominal sebelum dompet');
   // Ruang aman sticky Simpan: padding bawah konten HP + scroll-margin.
-  assert.match(form, /<form id="formTransaction" class="pb-24 sm:pb-0"/);
+  assert.match(form, /<form id="formTransaction" class="pb-36 sm:pb-0"/);
   assert.match(read('src/styles.html'), /#formTransaction :is\(input, select, textarea, button, summary\) \{\s*scroll-margin-bottom: 9rem;/);
 });
 
@@ -66,7 +66,7 @@ test('S5: meta histori dapat lebar penuh — tombol aksi overlay hover/fokus di 
   const dashJs = read('web/ui-dashboard.js');
   assert.match(dashJs, /sm:absolute sm:right-3 sm:top-1\/2 sm:-translate-y-1\/2/,
     'tombol duplikat/edit/hapus tidak lagi memakan lebar meta di desktop');
-  assert.match(dashJs, /title="\$\{escapeHtmlJS\(String\(tx\.tanggal\)\.substring\(5\)\)\} · \$\{escapeHtmlJS\(tx\.keterangan \|\| '-'\)\}"/,
+  assert.match(dashJs, /title=.*formatTanggalLokal\(tx\.tanggal\).*tx\.keterangan/,
     'catatan panjang tetap truncate dengan title penuh');
 });
 

@@ -1,7 +1,7 @@
 /* tests/ux-dashboard-forest.test.js — Sprint 1 UX (v3.20.34):
    Dashboard Modern Fintech Premium, Forest jadi default baru.
-   (1) token Forest di :root + Indigo pindah ke .theme-indigo (snapshot);
-   (2) kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema (terburuk
+   (1) token Forest di :root (snapshot; Indigo dibuang Gelombang U);
+   (2) kontras teks vs brand/hover >= 4,5:1 di SEMUA 5 tema hidup (terburuk
    Pink 4,60:1; Ramp memakai ink di atas lime, bukan putih); (3) migrasi preferensi tema lama ('' -> theme-indigo,
    sekali, tidak untuk pengguna baru); (4) 5 swatch urut, Forest pertama;
    (5) layout desktop: sidebar 240px + konten maks 1440px; (6) bottom nav
@@ -107,7 +107,7 @@ function makeMigrationSandbox(seed) {
   return { sandbox, store };
 }
 
-test('ux-forest (1): token Forest di :root + Indigo pindah ke .theme-indigo (snapshot)', () => {
+test('ux-forest (1): token Forest di :root (snapshot; Indigo dibuang Gelombang U)', () => {
   const rootBlock = stylesHtml.match(/:root \{([\s\S]*?)\}/);
   assert.ok(rootBlock, 'blok :root tidak ditemukan');
   assert.deepEqual(themeVars(rootBlock[1], ':root'), {
@@ -115,11 +115,7 @@ test('ux-forest (1): token Forest di :root + Indigo pindah ke .theme-indigo (sna
     '--color-brand-accent': '#1F7A5C', '--color-brand-light': '#E7F0EB',
     '--color-brand-ink': '#176B4D', '--color-brand-rgb': '23 107 77'
   });
-  assert.deepEqual(themeVars(lightThemeBlock('theme-indigo'), 'theme-indigo'), {
-    '--color-brand': '#4f46e5', '--color-brand-hover': '#4338ca',
-    '--color-brand-accent': '#6366f1', '--color-brand-light': '#eef2ff',
-    '--color-brand-ink': '#4f46e5', '--color-brand-rgb': '79 70 229'
-  });
+  assert.doesNotMatch(stylesHtml, /\.theme-indigo \{/);
   // Token semantik + radius + sentuh (Fase 5) ada di :root.
   for (const token of ['--mk-text: #17241E', '--mk-text-muted: #5F7166', '--mk-border: #E6ECE8',
     '--mk-success: #16865B', '--mk-warning: #9A6B1A', '--mk-danger: #BE3A40',
@@ -134,12 +130,12 @@ test('ux-forest (1): token Forest di :root + Indigo pindah ke .theme-indigo (sna
   assert.ok(contrast('#BE3A40', '#ffffff') >= 4.5, 'danger pengganti harus >= 4,5:1');
 });
 
-test('ux-forest (2): kontras teks vs brand/hover >= 4,5:1 di SEMUA 9 tema', () => {
+test('ux-forest (2): kontras teks vs brand/hover >= 4,5:1 di SEMUA 5 tema hidup', () => {
   const themes = [[':root (Forest)', stylesHtml.match(/:root \{([\s\S]*?)\}/)[1]]];
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
+  for (const name of ['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']) {
     themes.push([name, lightThemeBlock(name)]);
   }
-  assert.equal(themes.length, 9, 'harus ada 9 tema (Forest + 8 lama)');
+  assert.equal(themes.length, 5, 'harus ada 5 tema hidup (Forest + Pink/Blue/Pixel/Ramp)');
   for (const [name, block] of themes) {
     const vars = themeVars(block, name);
     // Ramp membalik polaritas: brand-nya lime #e4f222 (putih di atasnya
@@ -191,11 +187,10 @@ test('ux-forest (4): 5 swatch tema urut — Forest pertama (Indigo+Mission senga
   themeBtns.forEach((btn) => assert.match(btn, /w-11 h-11/));
 });
 
-test('ux-forest (5): layout desktop — sidebar 240px, konten maks 1440px', () => {
+test('ux-forest (5): layout desktop — sidebar 288px (U2/U13 Gelombang U), konten maks 1440px', () => {
   const aside = indexHtml.match(/<aside[^>]*>/);
   assert.ok(aside, 'elemen <aside> sidebar tidak ditemukan');
-  assert.match(aside[0], /lg:w-60/, 'sidebar harus lg:w-60 (240px)');
-  assert.doesNotMatch(aside[0], /lg:w-72/, 'sidebar tidak boleh lagi lg:w-72 (288px)');
+  assert.match(aside[0], /lg:w-72/, 'sidebar harus lg:w-72 (288px) supaya menu + 5 tema sebaris muat');
   assert.match(indexHtml, /max-w-\[1440px\]/, 'konten harus maks 1440px');
   assert.match(indexHtml, /md:p-8/, 'padding konten 32px di md+');
 });
@@ -304,8 +299,8 @@ test('ux-forest (12): strip hero putih SOLID (bukan white/80-90)', () => {
   assert.match(dashboardHtml, /id="dash-out-delta" aria-live="polite"/);
   // Delta dihitung vs siklus lalu (bukan "bulan lalu" kalender).
   assert.match(uiDashboardJs, /FinanceAnalysis\.shiftPeriod\(period, -1\)/);
-  assert.match(uiDashboardJs, /prevCycleDelta\(monthIn, prevIn\)/);
-  assert.match(uiDashboardJs, /prevCycleDelta\(monthOut, prevOut\)/);
+  assert.match(uiDashboardJs, /prevCycleDelta\(monthIn, prevIn, 'in'\)/);
+  assert.match(uiDashboardJs, /prevCycleDelta\(monthOut, prevOut, 'out'\)/);
 });
 
 test('ux-forest (13): elemen Fase 1 + Fase 4 ada dan terhubung', () => {

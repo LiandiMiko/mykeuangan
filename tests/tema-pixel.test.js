@@ -90,7 +90,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission'];
+  const themeNames = ['', 'theme-pink', 'theme-blue', 'theme-pixel'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -165,7 +165,7 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
   assert.equal(store.get('theme'), 'theme-pixel', 'localStorage theme harus theme-pixel');
   assert.equal(byName('theme-pixel').getAttribute('aria-pressed'), 'true');
   assert.equal(byName('theme-pixel').classList.contains('active-theme'), true);
-  for (const name of ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
+  for (const name of ['', 'theme-pink', 'theme-blue']) {
     assert.equal(byName(name).getAttribute('aria-pressed'), 'false', `tombol ${name || 'default'} harus aria-pressed=false`);
     assert.equal(byName(name).classList.contains('active-theme'), false);
   }
@@ -182,7 +182,7 @@ test('tema-pixel (2+3): setTheme() mengaktifkan Pixel, persist, lalu pindah tema
   // Kembali ke Default (string kosong = Forest v3.20.34): tidak ada
   // class tema tersisa.
   sandbox.setTheme('');
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
+  for (const name of ['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']) {
     assert.equal(classSet.has(name), false, `class ${name} harus hilang di tema Default`);
   }
   assert.equal(store.get('theme'), '');
@@ -293,20 +293,10 @@ test('tema-pixel (6): 5 tema lama tidak berubah (snapshot var) — :root kini Fo
       '--color-brand-accent': '#1F7A5C', '--color-brand-light': '#E7F0EB',
       '--color-brand-ink': '#176B4D', '--color-brand-rgb': '23 107 77'
     },
-    'theme-indigo': {
-      '--color-brand': '#4f46e5', '--color-brand-hover': '#4338ca',
-      '--color-brand-accent': '#6366f1', '--color-brand-light': '#eef2ff',
-      '--color-brand-ink': '#4f46e5', '--color-brand-rgb': '79 70 229'
-    },
     'theme-pink': {
       '--color-brand': '#db2777', '--color-brand-hover': '#be185d',
       '--color-brand-accent': '#f43f5e', '--color-brand-light': '#fdf2f8',
       '--color-brand-ink': '#db2777', '--color-brand-rgb': '219 39 119'
-    },
-    'theme-violet': {
-      '--color-brand': '#7c3aed', '--color-brand-hover': '#6d28d9',
-      '--color-brand-accent': '#a855f7', '--color-brand-light': '#f5f3ff',
-      '--color-brand-ink': '#7c3aed', '--color-brand-rgb': '124 58 237'
     },
     'theme-blue': {
       '--color-brand': '#2563eb', '--color-brand-hover': '#1d4ed8',
@@ -322,11 +312,11 @@ test('tema-pixel (6): 5 tema lama tidak berubah (snapshot var) — :root kini Fo
   const rootBlock = stylesHtml.match(/:root \{([\s\S]*?)\}/);
   assert.ok(rootBlock, 'blok :root tidak ditemukan');
   assert.deepEqual(themeVars(rootBlock[1], ':root'), expected[':root']);
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald']) {
+  for (const name of ['theme-pink', 'theme-blue']) {
     assert.deepEqual(themeVars(lightThemeBlock(name), name), expected[name]);
   }
   // Varian gelap 5 tema lama: ink tidak berubah.
-  const darkInk = { 'theme-indigo': '#a5b4fc', 'theme-pink': '#f472b6', 'theme-violet': '#c4b5fd', 'theme-blue': '#93c5fd', 'theme-emerald': '#6ee7b7' };
+  const darkInk = { 'theme-pink': '#f472b6', 'theme-blue': '#93c5fd' };
   for (const [name, ink] of Object.entries(darkInk)) {
     const m = darkThemeBlock(name).match(/--color-brand-ink:\s*(#[0-9a-fA-F]{6})/);
     assert.ok(m, `dark ${name} harus punya --color-brand-ink`);

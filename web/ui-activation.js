@@ -267,6 +267,6 @@
   if (typeof document !== 'undefined' && storage()) {
     // Ditunda sebentar: hitungan tidak boleh menahan muat
     // aplikasi (dan tidak ikut antrean networkidle E2E).
-    root.setTimeout(() => countActivationStep('app_open'), 1200);
+    root.setTimeout(() => countActivationStep('app_open'), 50); // U32: jangan kalah dari klik demo cepat
   }
 })(typeof window !== 'undefined' ? window : globalThis);

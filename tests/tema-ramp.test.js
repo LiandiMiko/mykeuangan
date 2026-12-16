@@ -43,7 +43,7 @@ const deleteHtml = fs.readFileSync('web/delete-account.html', 'utf8');
    tema lain tidak ikut tertangkap. */
 const rampStart = stylesHtml.indexOf('TEMA RAMP (putih + lime)');
 assert.ok(rampStart >= 0, 'blok tema Ramp tidak ditemukan di styles.html');
-const rampEnd = stylesHtml.indexOf('TEMA MISSION CONTROL — TOKEN PALET', rampStart);
+const rampEnd = stylesHtml.indexOf('  html,\n', rampStart);
 assert.ok(rampEnd > rampStart, 'akhir blok tema Ramp tidak ditemukan');
 const rampBlock = stylesHtml.slice(rampStart, rampEnd);
 assert.ok(rampBlock.length > 12000, `blok tema Ramp terlalu pendek: ${rampBlock.length} karakter`);
@@ -102,7 +102,7 @@ function makeThemeSandbox() {
     contains: (cls) => classSet.has(cls)
   };
   const store = new Map();
-  const themeNames = ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp'];
+  const themeNames = ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'];
   const buttons = themeNames.map((name) => {
     const cls = new Set();
     const attrs = { 'data-theme-btn': name, 'aria-pressed': 'false' };
@@ -181,7 +181,7 @@ test('tema-ramp (2+3): setTheme() mengaktifkan Ramp, persist, lalu pindah tema m
   assert.equal(store.get('theme'), 'theme-ramp', 'localStorage theme harus theme-ramp');
   assert.equal(byName('theme-ramp').getAttribute('aria-pressed'), 'true');
   assert.equal(byName('theme-ramp').classList.contains('active-theme'), true);
-  for (const name of ['', 'theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
+  for (const name of ['', 'theme-pink', 'theme-blue', 'theme-pixel']) {
     assert.equal(byName(name).getAttribute('aria-pressed'), 'false', `tombol ${name || 'default'} harus aria-pressed=false`);
     assert.equal(byName(name).classList.contains('active-theme'), false);
   }
@@ -197,7 +197,7 @@ test('tema-ramp (2+3): setTheme() mengaktifkan Ramp, persist, lalu pindah tema m
 
   // Kembali ke Default (string kosong = Forest): tidak ada class tema.
   sandbox.setTheme('');
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp']) {
+  for (const name of ['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']) {
     assert.equal(classSet.has(name), false, `class ${name} harus hilang di tema Default`);
   }
   assert.equal(store.get('theme'), '');
@@ -255,7 +255,7 @@ test('tema-ramp (4): snapshot token terang + gelap, Inter 400, tanpa script/CDN 
   assert.match(rampBlock, /\.theme-ramp h1,[\s\S]*?font-family: 'Inter'/);
   assert.match(rampBlock, /font-weight: 400;/);
   // Judul dikecualikan dari Plus Jakarta Sans (aturan judul umum).
-  assert.match(stylesHtml, /html:not\(\.theme-pixel\):not\(\.theme-mission\):not\(\.theme-ramp\) h1,/);
+  assert.match(stylesHtml, /html:not\(\.theme-pixel\):not\(\.theme-ramp\) h1,/);
   // Ramp tidak menambah tag <script> ke styles.html (tetap 4 lama).
   assert.equal((stylesHtml.match(/<script/g) || []).length, 3, 'styles.html harus 3 tag <script> (GSAP dicabut tambal lemot, SweetAlert2 malas tambal lag 2 langkah 3) — Ramp tidak boleh menambah script');
   assert.doesNotMatch(stylesHtml, /<[^>]*\sstyle\s*=/);
@@ -355,30 +355,15 @@ test('tema-ramp (6): 7 tema lama + Pixel + Mission tidak berubah (snapshot var)'
       '--color-brand-accent': '#1F7A5C', '--color-brand-light': '#E7F0EB',
       '--color-brand-ink': '#176B4D', '--color-brand-rgb': '23 107 77'
     },
-    'theme-indigo': {
-      '--color-brand': '#4f46e5', '--color-brand-hover': '#4338ca',
-      '--color-brand-accent': '#6366f1', '--color-brand-light': '#eef2ff',
-      '--color-brand-ink': '#4f46e5', '--color-brand-rgb': '79 70 229'
-    },
     'theme-pink': {
       '--color-brand': '#db2777', '--color-brand-hover': '#be185d',
       '--color-brand-accent': '#f43f5e', '--color-brand-light': '#fdf2f8',
       '--color-brand-ink': '#db2777', '--color-brand-rgb': '219 39 119'
     },
-    'theme-violet': {
-      '--color-brand': '#7c3aed', '--color-brand-hover': '#6d28d9',
-      '--color-brand-accent': '#a855f7', '--color-brand-light': '#f5f3ff',
-      '--color-brand-ink': '#7c3aed', '--color-brand-rgb': '124 58 237'
-    },
     'theme-blue': {
       '--color-brand': '#2563eb', '--color-brand-hover': '#1d4ed8',
       '--color-brand-accent': '#0ea5e9', '--color-brand-light': '#eff6ff',
       '--color-brand-ink': '#2563eb', '--color-brand-rgb': '37 99 235'
-    },
-    'theme-emerald': {
-      '--color-brand': '#047857', '--color-brand-hover': '#065f46',
-      '--color-brand-accent': '#14b8a6', '--color-brand-light': '#ecfdf5',
-      '--color-brand-ink': '#047857', '--color-brand-rgb': '4 120 87'
     },
     'theme-pixel': {
       '--color-brand': '#306230', '--color-brand-hover': '#244a24',
@@ -394,10 +379,10 @@ test('tema-ramp (6): 7 tema lama + Pixel + Mission tidak berubah (snapshot var)'
   const rootBlock = stylesHtml.match(/:root \{([\s\S]*?)\}/);
   assert.ok(rootBlock, 'blok :root tidak ditemukan');
   assert.deepEqual(themeVars(rootBlock[1], ':root'), expected[':root']);
-  for (const name of ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission']) {
+  for (const name of ['theme-pink', 'theme-blue', 'theme-pixel']) {
     assert.deepEqual(themeVars(lightThemeBlock(name), name), expected[name]);
   }
-  const darkInk = { 'theme-indigo': '#a5b4fc', 'theme-pink': '#f472b6', 'theme-violet': '#c4b5fd', 'theme-blue': '#93c5fd', 'theme-emerald': '#6ee7b7', 'theme-pixel': '#9bbc0f', 'theme-mission': '#67e8f9' };
+  const darkInk = { 'theme-pink': '#f472b6', 'theme-blue': '#93c5fd', 'theme-pixel': '#9bbc0f' };
   for (const [name, ink] of Object.entries(darkInk)) {
     const m = darkThemeBlock(name).match(/--color-brand-ink:\s*(#[0-9a-fA-F]{6})/);
     assert.ok(m, `dark ${name} harus punya --color-brand-ink`);
@@ -628,7 +613,7 @@ test('tema-ramp (11): CSS dua-nada — lead ink / rest muted di terang+gelap, ko
   assert.match(rampBlock, /\.theme-ramp h1 \.mk-tt-rest,[\s\S]*?color: #6d6c6b;/);
   assert.match(rampBlock, /\.dark\.theme-ramp h1 \.mk-tt-lead,[\s\S]*?color: #f4f2f0;/);
   assert.match(rampBlock, /\.dark\.theme-ramp h1 \.mk-tt-rest,[\s\S]*?color: #a3a3a3;/);
-  for (const name of ['theme-pixel', 'theme-mission']) {
+  for (const name of ['theme-pixel']) {
     const block = name === 'theme-pixel'
       ? stylesHtml.slice(stylesHtml.indexOf('TEMA PIXEL'), stylesHtml.indexOf('TEMA MISSION CONTROL'))
       : stylesHtml.slice(stylesHtml.indexOf('TEMA MISSION CONTROL'));

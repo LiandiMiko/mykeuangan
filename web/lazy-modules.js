@@ -25,6 +25,12 @@
   'use strict';
 
   var LAZY_MODULE_FILES = [
+    'ui-assets.js',
+    'ui-asset-ops.js',
+    'ui-debts.js',
+    'ui-reports.js',
+    'ui-feat-settings.js',
+    'ui-reminders.js',
     'transaction-import.js',
     'ui-admin.js',
     'ui-ai.js',
@@ -41,14 +47,29 @@
   var VIEW_MODULES = {
     admin: ['ui-admin.js'],
     ai: ['ui-ai.js', 'ui-pro-insights.js'],
-    aset: ['ui-pro-insights.js'],
-    laporan: ['ui-export.js', 'ui-feat-backup.js', 'ui-pro-reports.js', 'transaction-import.js']
+    aset: ['ui-assets.js', 'ui-asset-ops.js', 'ui-pro-insights.js'],
+    utang: ['ui-debts.js'],
+    settings: ['ui-feat-settings.js', 'ui-reminders.js'],
+    laporan: ['ui-reports.js', 'ui-export.js', 'ui-feat-backup.js', 'ui-pro-reports.js', 'transaction-import.js']
   };
 
   // Aksi data-action -> modul pemiliknya. Dispatcher
   // (ui-delegated-actions.js) memakai peta ini: aksi yang fungsinya
   // belum ada dimuat dulu modulnya, baru aksinya dijalankan.
   var ACTION_MODULES = {
+    refreshAssetPrices: 'ui-assets.js',
+    deleteAsset: 'ui-assets.js',
+    topUpAsset: 'ui-asset-ops.js',
+    withdrawAsset: 'ui-asset-ops.js',
+    manageDebtEntity: 'ui-debts.js',
+    transactDebt: 'ui-debts.js',
+    resetReportFilters: 'ui-reports.js',
+    downloadTransactionTemplate: 'ui-reports.js',
+    importTransactionsCsv: 'ui-reports.js',
+    openSharedWorkspacesModal: 'ui-feat-settings.js',
+    toggleReminder: 'ui-reminders.js',
+    setReminderHour: 'ui-reminders.js',
+    testTelegramReminder: 'ui-reminders.js',
     // ui-admin.js
     loadAdminData: 'ui-admin.js',
     filterAdminUsersTable: 'ui-admin.js',
@@ -101,7 +122,13 @@
     var p = new Promise(function (resolve, reject) {
       var s = document.createElement('script');
       s.src = './app/' + file;
-      s.onload = function () { loaded[file] = true; resolve(); };
+      s.onload = function () {
+        loaded[file] = true;
+        // S2: pasang wrapper render (jatuh tempo utang, alokasi aset)
+        // begitu fungsi lazy-nya benar-benar ada — idempoten.
+        try { if (typeof root.__mkWrapViewRenderHooks === 'function') root.__mkWrapViewRenderHooks(); } catch (_) { /* wrapper gagal tidak boleh menggagalkan muat modul */ }
+        resolve();
+      };
       s.onerror = function () {
         delete pending[file];
         reject(new Error('Gagal memuat modul ' + file));

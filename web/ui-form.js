@@ -14,14 +14,22 @@
       errEl.classList.toggle('hide', !msg);
     }
     if (inpEl) {
-      if (msg) inpEl.setAttribute('aria-invalid', 'true');
-      else inpEl.removeAttribute('aria-invalid');
+      if (msg) {
+        inpEl.setAttribute('aria-invalid', 'true');
+        inpEl.classList.add('border-rose-600');
+        if (errId) inpEl.setAttribute('aria-describedby', errId);
+      } else {
+        inpEl.removeAttribute('aria-invalid');
+        inpEl.classList.remove('border-rose-600');
+      }
     }
   }
 
   function clearFormErrors() {
     setFormFieldError('tr_tanggal', 'tr_tanggal_error', '');
     setFormFieldError('tr_nominal', 'tr_nominal_error', '');
+    setFormFieldError('tr_kategori', 'tr_kategori_error', '');
+    setFormFieldError('tr_wallet', 'tr_wallet_error', '');
     setFormFieldError('tr_split_person', 'tr_split_error', '');
     const splitAmt = document.getElementById('tr_split_amount');
     if (splitAmt) splitAmt.removeAttribute('aria-invalid');
@@ -476,11 +484,20 @@
       setFormFieldError('tr_nominal', 'tr_nominal_error', 'Masukkan nominal lebih dari 0.');
       if (!firstInvalid) firstInvalid = document.getElementById('tr_nominal');
     }
+    if (!p.kategori) {
+      setFormFieldError('tr_kategori', 'tr_kategori_error', 'Pilih kategori dulu.');
+      if (!firstInvalid) firstInvalid = document.getElementById('tr_kategori');
+    }
+    if (!p.walletId) {
+      setFormFieldError('tr_wallet', 'tr_wallet_error', 'Pilih dompet dulu.');
+      if (!firstInvalid) firstInvalid = document.getElementById('tr_wallet');
+    }
     if (firstInvalid) {
       // Gelombang 8: bunyi gagal validasi (hanya tema Pixel);
       // fokus ke kolom salah tetap umpan balik utamanya.
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('error'); } catch (_) { /* abaikan */ } }
-      firstInvalid.focus();
+      firstInvalid.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      firstInvalid.focus({ preventScroll: true });
       return;
     }
 
