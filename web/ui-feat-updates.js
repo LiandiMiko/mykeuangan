@@ -594,6 +594,7 @@
     'pixel-backsound': { view: 'settings', anchor: 'pixelBgmMuteBtn', fallbackAnchor: 'settingsThemeRow', demoAnchor: 'demoPixelBgmMuteBtn', label: 'Backsound Pixel di Pengaturan' },
     'impor-csv': { view: 'laporan', anchor: 'lapImportBtn', openDetails: 'lapImportMenu', label: 'Impor CSV di Laporan' },
     'screen-privacy': { view: 'settings', anchor: 'settingsScreenPrivacyRow', label: 'Blokir Screenshot di Pengaturan' },
+    'tema': { view: 'settings', anchor: 'settingsThemeRow', label: 'Pilih tema di Pengaturan' },
     'pengaturan': { view: 'settings', label: 'Pengaturan' }
   };
   const DEMO_ALLOWED_RELEASE_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);

@@ -575,7 +575,7 @@
   }
 
   function buildStatementHtml(st, fmtFn, forPrint) {
-    const printAccent = (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#4f46e5';
+    const printAccent = (typeof root.mkBrandColor === 'function' ? root.mkBrandColor('#4f46e5') : '#4f46e5');
     const dateRangeLabel = `${st.range.start} s/d ${st.range.end}`;
     const runwayText = st.ratios.emergencyRunwayMonths !== null ? `${st.ratios.emergencyRunwayMonths} Bulan` : '—';
     const cardStyle = forPrint ? 'padding:12px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;' : '';
@@ -643,7 +643,7 @@
     }
     const st = FinanceAnalysis.compileOnePageFinancialStatement(DB, DB.currentPeriod, DB.payrollDay);
     const fmtPreview = (n) => formatRupiah(n).replace(',00', '');
-    const brandAccent = (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#4f46e5';
+    const brandAccent = (typeof root.mkBrandColor === 'function' ? root.mkBrandColor('#4f46e5') : '#4f46e5');
     Swal.fire({
       html: `<div id="printStatementArea">${buildStatementHtml(st, fmtPreview, false)}</div>`,
       width: '540px',

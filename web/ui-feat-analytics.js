@@ -236,7 +236,7 @@
       : s.color;
 
     const barsHtml = alloc.segments.filter((s) => s.amount > 0)
-      .map((s) => `<div style="width:${Math.max(2, s.sharePct)}%;background-color:${allocColor(s)};" title="${escapeHtmlJS(s.label)}: ${s.sharePct}%" class="h-full transition-[width] duration-200"></div>`)
+      .map((s) => `<div style="width:${Math.max(2, s.sharePct)}%;background-color:${allocColor(s)};" title="${escapeHtmlJS(s.label)}: ${s.sharePct}%" class="h-full"></div>`)
       .join('');
     const legendHtml = alloc.segments.map((s) => `
       <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 p-3 min-w-0">

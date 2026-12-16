@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function loadBgm(storage) {
+function loadBgm(storage, extra) {
   const store = Object.assign({}, storage || {});
   const listeners = {};
   const sandbox = {
@@ -27,7 +27,8 @@ function loadBgm(storage) {
       addEventListener: (type, fn) => { listeners[type] = fn; },
       getElementById: () => null
     },
-    addEventListener: () => {}
+    addEventListener: () => {},
+    ...(extra || {})
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
@@ -128,4 +129,98 @@ test('pixel-bgm v3.21.1: kontrol backsound terjangkau di demo tanpa membuka gerb
   const bgm = fs.readFileSync('web/ui-pixel-bgm.js', 'utf8');
   assert.match(bgm, /demoPixelBgmMuteBtn/, 'syncSettingsUi menangani kontrol demo');
   assert.match(bgm, /demoPixelBgmVolume/, 'syncSettingsUi menangani slider demo');
+});
+
+// S1 penantang PR #91: pemanasan idle gagal sekali tidak boleh
+// mematikan backsound se-sesi. Klik Pixel sesudahnya harus fetch
+// biasa dan benar-benar playing; decode data pemanasan yang gagal
+// (ArrayBuffer ter-detach oleh decodeAudioData) harus fetch ulang.
+function fakeAudio(decodeImpl, sources) {
+  return class FakeAudioContext {
+    constructor() {
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = {};
+    }
+    createGain() {
+      return {
+        gain: {
+          value: 0,
+          cancelScheduledValues() {},
+          setValueAtTime() {},
+          linearRampToValueAtTime() {}
+        },
+        connect() {}
+      };
+    }
+    decodeAudioData(data) { return decodeImpl(data); }
+    createBufferSource() {
+      const src = {
+        buffer: null,
+        loop: false,
+        started: false,
+        connect() {},
+        start() { this.started = true; },
+        stop() {}
+      };
+      sources.push(src);
+      return src;
+    }
+  };
+}
+
+async function flushPromises() {
+  for (let i = 0; i < 10; i += 1) await new Promise((r) => setImmediate(r));
+}
+
+test('S1 regresi: warmup gagal (null/menolak) -> klik Pixel fetch berhasil + playing', async () => {
+  for (const makeWarmed of [() => Promise.resolve(null), () => Promise.reject(new Error('warmup gagal'))]) {
+    const warmed = makeWarmed();
+    const sources = [];
+    let fetches = 0;
+    const { sandbox, listeners } = loadBgm(null, {
+      isDataReady: true,
+      __mkPixelBgmDataPromise: warmed,
+      fetch: () => {
+        fetches += 1;
+        return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+      },
+      AudioContext: fakeAudio(() => Promise.resolve({ duration: 47.8 }), sources)
+    });
+    listeners.pointerdown(); // klik/sentuhan pertama di tema Pixel
+    await flushPromises();
+    assert.equal(fetches, 1, 'fallback fetch biasa jalan sekali');
+    assert.equal(sandbox.__mkPixelBgmDataPromise, null, 'janji pemanasan gagal dikosongkan');
+    assert.equal(sources.length, 1);
+    assert.equal(sources[0].started, true, 'source benar-benar start');
+    assert.equal(sandbox.mkPixelBgm.getState().playing, true, 'backsound playing sesudah warmup gagal');
+  }
+});
+
+test('S1 regresi: decode data pemanasan gagal -> fetch ulang, bukan pakai ArrayBuffer detach', async () => {
+  const sources = [];
+  let fetches = 0;
+  let decodes = 0;
+  const { sandbox, listeners } = loadBgm(null, {
+    isDataReady: true,
+    __mkPixelBgmDataPromise: Promise.resolve(new ArrayBuffer(8)),
+    fetch: () => {
+      fetches += 1;
+      return Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+    },
+    AudioContext: fakeAudio(() => {
+      decodes += 1;
+      // Decode pertama gagal (buffer pemanasan ter-detach/rusak),
+      // decode hasil fetch ulang berhasil.
+      return decodes === 1
+        ? Promise.reject(new Error('decode gagal'))
+        : Promise.resolve({ duration: 47.8 });
+    }, sources)
+  });
+  listeners.pointerdown();
+  await flushPromises();
+  assert.equal(decodes, 2, 'decode dicoba lagi dari data segar');
+  assert.equal(fetches, 1, 'fetch ulang sesudah decode gagal');
+  assert.equal(sandbox.__mkPixelBgmDataPromise, null);
+  assert.equal(sandbox.mkPixelBgm.getState().playing, true);
 });

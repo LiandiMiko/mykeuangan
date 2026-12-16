@@ -591,6 +591,17 @@
   // aman <80%, mendekati 80–100%, over >100%). Bila tidak ada budget
   // bulan ini, hasBudget false dan strip tidak ditampilkan sama sekali
   // (jangan tampilkan "0%").
+  // P4/U15 (16 Des 2026): persen strip adalah TERPAKAI S.D. SEKARANG
+  // (actualTotal/budgetTotal), bukan proyeksi — dulu label EN-nya
+  // "Budget is safe" dan statusnya hanya dari persen terpakai,
+  // sehingga strip bisa bilang aman padahal kartu proyeksi
+  // Budgeting (burn rate -> akhir siklus) sudah berisiko over.
+  // Sekarang strip memakai definisi proyeksi yang SAMA dengan kartu
+  // Budgeting (computeCycleForecast via mkAgg.forecast): persen
+  // utama tetap terpakai s.d. sekarang (berlabel begitu ID+EN),
+  // status/warna mengikuti yang terburuk antara terpakai dan
+  // proyeksi, dan persen proyeksi ditampilkan berlabel
+  // "proyeksi akhir siklus" / "projected by cycle end".
   function computeBudgetStripInfo(period) {
     if (typeof FinanceAnalysis === 'undefined' || typeof FinanceAnalysis.summarizePeriod !== 'function') {
       return { hasBudget: false };
@@ -602,13 +613,39 @@
     const pct = (summary.actualTotal / summary.budgetTotal) * 100;
     const nearCount = budgetedRows.filter((r) => r.percent !== null && r.percent >= 80 && r.percent <= 100).length;
     const overCount = budgetedRows.filter((r) => r.percent !== null && r.percent > 100).length;
-    const status = getBudgetStatusInfo(pct);
+    const usedStatus = pct > 100 ? 'over' : (pct >= 80 ? 'warning' : 'safe');
+    let projectedPct = null;
+    let projectedStatus = null;
+    try {
+      const todayStr = (typeof localToday === 'function') ? localToday() : '';
+      const fc = todayStr
+        ? (root.mkAgg ? root.mkAgg.forecast(period, todayStr)
+          : (typeof FinanceAnalysis.computeCycleForecast === 'function'
+            ? FinanceAnalysis.computeCycleForecast(DB.transactions, DB.budgets, period, DB.payrollDay, todayStr)
+            : null))
+        : null;
+      if (fc && fc.isCurrentCycle && summary.budgetTotal > 0
+        && ['safe', 'warning', 'over'].includes(fc.status)) {
+        projectedPct = (fc.projectedExpense / summary.budgetTotal) * 100;
+        projectedStatus = fc.status;
+      }
+    } catch (_) { projectedPct = null; projectedStatus = null; }
+    const rank = { safe: 0, warning: 1, over: 2 };
+    const overall = (projectedStatus && rank[projectedStatus] > rank[usedStatus])
+      ? projectedStatus : usedStatus;
+    // Warna/teks status mengikuti status keseluruhan; ambang
+    // getBudgetStatusInfo dipetakan dari status, bukan persen
+    // terpakai saja (proyeksi warning memakai ambang 85% forecast).
+    const status = getBudgetStatusInfo(overall === 'over' ? 101 : overall === 'warning' ? 85 : pct);
     return {
       hasBudget: true,
       pct,
+      projectedPct,
+      projectedStatus,
+      usedStatus,
       nearCount,
       overCount,
-      status: pct > 100 ? 'over' : (pct >= 80 ? 'warning' : 'safe'),
+      status: overall,
       statusText: status.text,
       statusTextClass: status.textClass,
       progressClass: status.progressClass

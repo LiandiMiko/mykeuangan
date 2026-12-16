@@ -113,8 +113,10 @@
   }
 
   // --- Kesehatan cron (v3.20.31) ------------------------------------
-  // Kontrak RPC get_cron_job_health (migrasi 20261130010000): satu
-  // baris per 6 job terjadwal + run terbaru; job yang belum pernah
+  // Kontrak RPC get_cron_job_health (daftar job terakhir migrasi
+  // 20261210020000: 5 job — recurring, account-cleanup,
+  // webauthn-purge, reminders, snapshot): satu baris per job
+  // terjadwal + run terbaru; job yang belum pernah
   // jalan punya last_status null ("Belum pernah jalan"). refresh_prices
   // SENGAJA tidak ditampilkan (aksi manual pengguna, bukan job).
   // Ambang peringatan: 25 jam untuk job harian, 8 hari untuk weekly,
@@ -279,6 +281,13 @@
     try {
       const rows = await callServer('api_getCronHealth');
       const safeRows = Array.isArray(rows) ? rows : [];
+      // P3: hitung subtitle dari baris tabel yang benar-benar
+      // tampil (dulu kamus mengunci "6 job" padahal tabel kini 5).
+      const subtitle = document.getElementById('adm-cron-subtitle');
+      if (subtitle && safeRows.length) {
+        subtitle.dataset.i18nN = String(safeRows.length);
+        subtitle.textContent = admT('adm.cron_subtitle').replace('{n}', String(safeRows.length));
+      }
       if (list) renderHtml(list, buildCronHealthHtml(safeRows, new Date()));
       const problems = countProblemCronJobs(safeRows, new Date());
       if (badge) {

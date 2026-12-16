@@ -111,7 +111,7 @@ const I18N = {
     'adm.activity_title_rest': 'Aktivitas Admin',
     'adm.release_title_lead': 'Riwayat',
     'adm.release_title_rest': 'Pembaruan',
-    'adm.cron_subtitle': 'Status 6 job terjadwal — terakhir jalan, peringatan bila macet atau tidak pernah jalan.',
+    'adm.cron_subtitle': 'Status {n} job terjadwal — terakhir jalan, peringatan bila macet atau tidak pernah jalan.',
     'adm.cron_loading': 'Memuat status cron...',
     'adm.cron_ok': 'Sehat',
     'adm.cron_warn_stale': 'Terlambat',
@@ -263,6 +263,7 @@ const I18N = {
     'dash.budget_near': 'kategori mendekati batas',
     'dash.budget_over': 'kategori over budget',
     'dash.budget_safe': 'Budget terpakai s.d. sekarang',
+    'dash.budget_projected': 'proyeksi akhir siklus',
     'start.title': 'Mulai di sini',
     'start.title_lead': 'Mulai',
     'start.title_rest': 'di sini',
@@ -1382,7 +1383,7 @@ const I18N = {
     'adm.activity_title_rest': 'Activity Log',
     'adm.release_title_lead': 'Update',
     'adm.release_title_rest': 'History',
-    'adm.cron_subtitle': 'Status of 6 scheduled jobs — last run, with a warning when stuck or never run.',
+    'adm.cron_subtitle': 'Status of {n} scheduled jobs — last run, with a warning when stuck or never run.',
     'adm.cron_loading': 'Loading cron status...',
     'adm.cron_ok': 'Healthy',
     'adm.cron_warn_stale': 'Stale',
@@ -1531,7 +1532,8 @@ const I18N = {
     'dash.budget_used': 'used',
     'dash.budget_near': 'categories near the limit',
     'dash.budget_over': 'categories over budget',
-    'dash.budget_safe': 'Budget is safe',
+    'dash.budget_safe': 'Budget used so far',
+    'dash.budget_projected': 'projected by cycle end',
     'start.title': 'Start here',
     'start.title_lead': 'Start',
     'start.title_rest': 'here',
@@ -2653,7 +2655,11 @@ function applyTranslations() {
   // Text content
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
-    const val = t(key);
+    let val = t(key);
+    // P3: angka dinamis (mis. jumlah job cron dari tabel server)
+    // lewat data-i18n-n — kamus tidak lagi mengunci angka yang
+    // bisa basi saat daftar job berubah.
+    if (val && el.dataset && el.dataset.i18nN) val = val.replace('{n}', el.dataset.i18nN);
     if (val) el.textContent = val;
   });
 

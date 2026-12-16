@@ -194,7 +194,7 @@
       if (cs.dueDay) subLabel += ' · JT Tgl ' + cs.dueDay;
     }
     return `
-      <div class="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+      <div class="px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 dark:hover:bg-slate-800/40${isBank && currencyOf(w) === 'IDR' && !isPrimary ? ' mk-wallet-row-nonprimary' : ''}">
         <span class="w-10 h-10 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
           <i class="ph ph-${icon} text-xl" aria-hidden="true"></i>
         </span>

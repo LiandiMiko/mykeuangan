@@ -382,8 +382,8 @@ test('tema-pixel (8): LOCK v2 — bezel konsol, HUD, quest log, dialog box, boot
   // v2.6 — layar kunci + login = boot screen cartridge.
   assert.match(stylesHtml, /\.theme-pixel #mkPinLockOverlay::before \{\s*content: "MYKEUGUECH";/);
   assert.match(stylesHtml, /\.theme-pixel #mkPinLockOverlay::after \{\s*content: "▶ PRESS START";/);
-  assert.match(stylesHtml, /\.theme-pixel div:has\(> #mkAuthForm\)::before \{\s*content: "▶ PRESS START";/);
-  assert.match(stylesHtml, /\.theme-pixel div:has\(> #mkAuthForm\)::after \{\s*content: "INSERT COIN";/);
+  assert.match(stylesHtml, /\.theme-pixel \.mk-auth-card::before \{\s*content: "▶ PRESS START";/);
+  assert.match(stylesHtml, /\.theme-pixel \.mk-auth-card::after \{\s*content: "INSERT COIN";/);
   // v2 tidak menambah inline style/script: styles.html tetap berisi
   // tepat 3 tag <script> lama (Tailwind CDN + tailwind.config inline
   // + Phosphor — semuanya sudah ada sebelum v2, dicek

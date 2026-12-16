@@ -712,16 +712,12 @@
         }
       };
     }
-    if (typeof root.setTheme === 'function' && !root._origSetTheme) {
-      root._origSetTheme = root.setTheme;
-      root.setTheme = function (t) {
-        root._origSetTheme(t);
-        if (root.isDataReady) {
-          try { renderBudgetCharts(); } catch (_) { /* ignore */ }
-          try { renderNetWorthChart(); } catch (_) { /* ignore */ }
-        }
-      };
-    }
+    // PERF (16 Des 2026): wrapper setTheme lama di sini me-render
+    // renderBudgetCharts + renderNetWorthChart SEKALI LAGI sesudah
+    // setTheme ui-shell (yang sudah menggambar grafik view aktif +
+    // menandai view lain kotor) — render dobel ±228 ms/ganti tema
+    // @5.000 tx throttle 4x. Dihapus; ui-shell satu-satunya pemilik
+    // gambar-ulang grafik saat ganti tema.
   }
 
   // S2 penantang PR #90: renderDebtLists/renderAssets berasal dari
