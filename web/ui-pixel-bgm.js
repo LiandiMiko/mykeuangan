@@ -209,11 +209,19 @@
     if (bufferPromise) return bufferPromise;
     var context = ensureContext();
     if (!context || typeof root.fetch !== 'function') return Promise.resolve(null);
-    bufferPromise = root.fetch(ASSET_URL)
-      .then(function (res) {
-        if (!res || !res.ok) throw new Error('backsound tidak ditemukan');
-        return res.arrayBuffer();
-      })
+    // P1: pakai hasil pemanasan idle (scheduleThemeAssetWarmup)
+    // bila sudah ada — klik Pixel tidak fetch lagi. Janji yang
+    // gagal (null) jatuh ke fetch biasa di bawah.
+    var warmed = root.__mkPixelBgmDataPromise;
+    bufferPromise = (warmed
+      ? warmed.then(function (data) {
+          if (!data) throw new Error('pemanasan backsound gagal');
+          return data;
+        })
+      : root.fetch(ASSET_URL).then(function (res) {
+          if (!res || !res.ok) throw new Error('backsound tidak ditemukan');
+          return res.arrayBuffer();
+        }))
       .then(function (data) { return context.decodeAudioData(data); })
       .then(function (decoded) { buffer = decoded; return buffer; })
       .catch(function (err) {

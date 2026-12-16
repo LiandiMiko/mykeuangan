@@ -26,7 +26,12 @@ test('native-only: blur header+nav mati hanya di bawah .mk-native-app', () => {
   }
   // Aturan ini tidak menyentuh warna: latar opak per tema yang sudah
   // ada (var(--mk-surface-card)) tetap satu-satunya penentu warna.
-  assert.ok(!/background/.test(block), 'blok native tidak boleh mengubah background');
+  // P2 16 Des: satu-satunya background di blok ini adalah latar
+  // opak header tanggal Histori native (.mk-histori-day) pengganti
+  // blur-nya; header/nav tetap tidak disentuh warnanya.
+  const bgLines = block.split('\n').filter((l) => /background/.test(l) && !l.trim().startsWith('/*') && !l.trim().startsWith('*'));
+  assert.ok(bgLines.every((l) => /mk-histori-day|background-color:#(ffffff|0f172a)/.test(l)),
+    'background tak terduga di blok native: ' + bgLines.join(' | '));
   assert.match(stylesHtml, /:is\(#appHeader, #sidebar, #mobileBottomNav\) \{\s*background-color: var\(--mk-surface-card\);/);
   // Web tetap blur: class Tailwind-nya masih di markup header + nav.
   assert.equal((indexHtml.match(/backdrop-blur-md/g) || []).length >= 2, true);
@@ -39,9 +44,9 @@ test('content-visibility panel panjang, form dikecualikan', () => {
 test('dropdown details terbuka tidak ditimpa panel berikutnya', () => {
   // Regresi E2E backup 10 Des: stacking context content-visibility
   // mengurung dropdown z-30 menu Ekspor Laporan di bawah panel
-  // sesudahnya. Panel berisi details[open] wajib lepas containment
+  // sesudahnya. Panel berisi details[open] (class .mk-panel-open-details dari listener toggle ui-shell, P1) wajib lepas containment
   // + terangkat z-index-nya.
-  assert.match(block, /\.view-section:not\(#view-form-transaction\) > \*:has\(details\[open\]\),\s*#view-settings > div > \*:has\(details\[open\]\) \{\s*content-visibility: visible;\s*position: relative;\s*z-index: 40;\s*\}/);
+  assert.match(block, /\.view-section:not\(#view-form-transaction\) > \*\.mk-panel-open-details,\s*#view-settings > div > \*\.mk-panel-open-details \{\s*content-visibility: visible;\s*position: relative;\s*z-index: 40;\s*\}/);
 });
 
 test('pause animasi infinite saat scroll/hidden, tanpa menghidupkan animasi', () => {

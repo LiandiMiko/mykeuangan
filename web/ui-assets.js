@@ -92,8 +92,9 @@
       const d = new Date(s.tanggal + 'T00:00:00');
       return d.getDate() + ' ' + months[d.getMonth()];
     });
-    const style = getComputedStyle(document.documentElement);
-    const brandColor = style.getPropertyValue('--color-brand').trim() || '#7c3aed';
+    // P1: brand dari cache token tema (satu getComputedStyle/tema).
+    const brandColor = (typeof root.mkBrandColor === 'function' ? root.mkBrandColor('#7c3aed')
+      : (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#7c3aed');
     const isDark = document.documentElement.classList.contains('dark');
     const gridColor = isDark ? 'rgba(148,163,184,0.15)' : 'rgba(148,163,184,0.2)';
     const textColor = isDark ? '#cbd5e1' : '#475569';
@@ -133,6 +134,13 @@
     const placeholder = document.getElementById('portfolioChartPlaceholder');
 
     if (snapshots.length < 2) {
+      if (portfolioChartInstance) {
+        portfolioChartInstance.destroy();
+        portfolioChartInstance = null;
+      }
+      if (typeof root.registerThemeChartInstance === 'function') {
+        root.registerThemeChartInstance('line-portfolio', null, null, true);
+      }
       canvas.style.display = 'none';
       canvas.setAttribute('aria-label', t('chart.portfolio_title') + '. ' + t('chart.portfolio_empty'));
       if (typeof root.setChartA11yTable === 'function') {
@@ -162,9 +170,16 @@
         ui-assets.js dimuat sebelum ui-feat-charts.js (build.mjs) —
         saat render, semua modul sudah termuat; fallback pixelize
         hanya bila dispatch belum ada (bundle lama). */
+      // P1: snapshot gaya dasar sebelum palet tema, supaya ganti
+      // tema cukup recolor instance ini (update tanpa animasi).
+      const portfolioBase = (typeof root.snapshotChartBase === 'function')
+        ? root.snapshotChartBase(portfolioCfg) : null;
       if (typeof root.applyThemeToChartConfig === 'function') root.applyThemeToChartConfig(portfolioCfg, 'line-portfolio');
       else if (typeof root.pixelizeChartConfig === 'function') root.pixelizeChartConfig(portfolioCfg, 'line-portfolio');
       portfolioChartInstance = new Chart(canvas.getContext('2d'), portfolioCfg);
+      if (typeof root.registerThemeChartInstance === 'function') {
+        root.registerThemeChartInstance('line-portfolio', portfolioChartInstance, portfolioBase, false);
+      }
       // Gelombang 6 (U20): ringkasan tren untuk screen reader, diperbarui tiap render.
       const firstTotal = Number(snapshots[0].total) || 0;
       const lastTotal = Number(snapshots[snapshots.length - 1].total) || 0;

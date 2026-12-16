@@ -645,7 +645,7 @@
       el.classList.toggle('mk-auth-tour-overlay', tour);
       el.scrollTop = 0;
       const markup = `
-        <div ${tour ? 'class="mk-auth-tour-card"' : ''} style="background:${theme.cardBg};padding:24px 22px;border-radius:28px;width:min(92vw,410px);box-shadow:0 25px 60px -15px rgba(15,23,42,${theme.isDark ? '0.65' : '0.18'});border:1px solid ${theme.inputBorder}">
+        <div class="${tour ? 'mk-auth-tour-card' : 'mk-auth-card'}" style="background:${theme.cardBg};padding:24px 22px;border-radius:28px;width:min(92vw,410px);box-shadow:0 25px 60px -15px rgba(15,23,42,${theme.isDark ? '0.65' : '0.18'});border:1px solid ${theme.inputBorder}">
           <div class="mk-auth-header-row">
             <div style="display:flex;align-items:center;gap:12px">
               <div style="width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--color-brand,#4f46e5) 0%,var(--color-brand-accent,#6366f1) 100%);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 10px 24px -10px rgb(var(--color-brand-rgb,79 70 229)/0.6)">
@@ -669,6 +669,7 @@
     }
 
     document.body.appendChild(el);
+    if (document.body.classList) document.body.classList.add('mk-auth-open');
     renderForm();
     if (typeof window.hideNativeSplash === 'function') window.hideNativeSplash();
   }
@@ -678,6 +679,7 @@
       activeLoginEl.remove();
       activeLoginEl = null;
     }
+    if (document.body.classList) document.body.classList.remove('mk-auth-open');
   };
 
   window.__mkApplySessionIdentity = applySessionIdentity;

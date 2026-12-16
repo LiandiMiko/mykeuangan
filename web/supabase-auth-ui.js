@@ -139,7 +139,7 @@
             <span id="mkTourBudgetLabel" style="font-weight:700">${en ? 'Food · Rp 450rb / 1jt' : 'Makanan · Rp 450rb / 1jt'}</span>
             <strong id="mkTourBudgetPct" style="color:#059669">45% · ${en ? 'Safe' : 'Aman'}</strong>
           </div>
-          <div class="mk-tour-bar-track"><div id="mkTourBudgetFill" class="mk-tour-bar-fill" style="width:45%"></div></div>
+          <div class="mk-tour-bar-track"><div id="mkTourBudgetFill" class="mk-tour-bar-fill" style="--mk-tour-fill:0.45"></div></div>
         </div>`;
     }
     return `
@@ -221,7 +221,7 @@
         const color = pct > 100 ? '#e11d48' : pct >= 80 ? '#d97706' : '#059669';
         if (labelEl) labelEl.textContent = `${state.name} · ${formatIdrShort(state.spent)} / ${formatIdrShort(state.plan).replace('Rp ', '')}`;
         if (pctEl) { pctEl.textContent = `${pct}% · ${status}`; pctEl.style.color = color; }
-        if (fillEl) { fillEl.style.width = `${Math.min(100, Math.max(0, pct))}%`; fillEl.style.background = color; }
+        if (fillEl) { fillEl.style.setProperty('--mk-tour-fill', String(Math.min(100, Math.max(0, pct)) / 100)); fillEl.style.background = color; }
       };
       const catBtns = Array.from(el.querySelectorAll('[data-tour-bcat]'));
       catBtns.forEach((btn) => {

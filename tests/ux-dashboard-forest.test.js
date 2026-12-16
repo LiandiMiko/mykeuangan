@@ -388,7 +388,7 @@ test('ux-forest (15): kunci i18n baru ada di ID dan EN', () => {
 });
 
 test('ux-forest (16): syncThemeColorMeta membaca token --mk-surface-canvas dengan fallback aman', () => {
-  assert.match(uiShellJs, /getPropertyValue\('--mk-surface-canvas'\)/);
+  assert.match(uiShellJs, /themeToken\('--mk-surface-canvas'\)/, 'P1: token lewat cache per tema');
   const metas = [{ attr: '', setAttribute(k, v) { if (k === 'content') this.attr = v; } }];
   const classes = new Set();
   const storage = new Map();

@@ -38,8 +38,13 @@ function makeSandbox() {
       setItem: (k, v) => store.set(k, String(v))
     },
     isDataReady: true,
-    console
+    console,
+    // P1: kerja grafik dijadwalkan rAF — antrean manual supaya tes
+    // bisa flush deterministik (klik beruntun di-coalesce).
+    __rafQueue: [],
+    requestAnimationFrame: (cb) => { sandbox.__rafQueue.push(cb); return sandbox.__rafQueue.length; }
   };
+  sandbox.__flushRaf = () => { sandbox.__rafQueue.splice(0).forEach((cb) => cb()); };
   sandbox.window = sandbox;
   vm.runInNewContext(uiShellJs, sandbox);
   const calls = { portfolio: 0, budget: 0, networth: 0, sparkline: 0, allocation: 0 };
@@ -55,6 +60,7 @@ test('pindah-tema: dashboard aktif — hanya sparkline sekarang, budgeting+aset 
   const { sandbox, calls } = makeSandbox();
   for (const theme of ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']) {
     sandbox.setTheme(theme);
+    sandbox.__flushRaf();
   }
   assert.deepEqual(calls, { portfolio: 0, budget: 0, networth: 0, sparkline: 5, allocation: 0 },
     'panel tersembunyi tidak boleh digambar ulang saat ganti tema');
@@ -68,6 +74,7 @@ test('pindah-tema: tanpa registry malas — perilaku lama gambar semua (muat par
   const { sandbox, calls } = makeSandbox();
   sandbox.mkLazyRender = undefined;
   sandbox.setTheme('theme-pixel');
+  sandbox.__flushRaf();
   assert.deepEqual(calls, { portfolio: 1, budget: 1, networth: 1, sparkline: 1, allocation: 1 });
 });
 

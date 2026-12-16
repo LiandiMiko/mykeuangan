@@ -92,11 +92,34 @@
     if (typeof bindReportControls === 'function') bindReportControls();
   }
 
+  /* P1 (16 Des 2026): token tema dibaca getComputedStyle SEKALI per
+     (tema+gelap) lalu di-cache — dulu syncThemeColorMeta +
+     genericChartPalette + renderBudgetCharts + networth + portfolio
+     masing-masing membaca --color-brand/--mk-surface-canvas sendiri
+     (5-7x getComputedStyle per ganti tema, tiap baca memaksa style
+     recalc sesudah class tema berubah). Kunci cache = class tema +
+     dark yang sedang aktif, jadi ganti tema/gelap otomatis baca
+     ulang sekali; nilai mentah di-cache, fallback tetap milik
+     pemanggil. */
+  const themeTokenCache = new Map();
+  function themeToken(name) {
+    const cls = document.documentElement.classList;
+    const key = name + '|' + (cls.contains('dark') ? 'dark' : 'light') + '|'
+      + ['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'].filter((c) => cls.contains(c)).join(',');
+    if (themeTokenCache.has(key)) return themeTokenCache.get(key);
+    let value = '';
+    if (typeof root.getComputedStyle === 'function') {
+      try { value = root.getComputedStyle(document.documentElement).getPropertyValue(name).trim(); } catch (_) { value = ''; }
+    }
+    themeTokenCache.set(key, value);
+    return value;
+  }
+  root.mkThemeToken = themeToken;
+  root.mkBrandColor = (fallback) => themeToken('--color-brand') || fallback || '';
+
   function syncThemeColorMeta() {
     const isDark = document.documentElement.classList.contains('dark');
-    const canvasColor = typeof root.getComputedStyle === 'function'
-      ? root.getComputedStyle(document.documentElement).getPropertyValue('--mk-surface-canvas').trim()
-      : '';
+    const canvasColor = themeToken('--mk-surface-canvas');
     const color = canvasColor || (isDark ? '#0C1512' : '#F5F7F5');
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', color);
@@ -163,6 +186,77 @@
     }
   }
 
+  /* Keputusan Liandi 16 Des 2026: tema/aset/font/animasi dibundel di
+     dalam aplikasi — ukuran besar tidak masalah, yang penting
+     animasi + pindah tema tidak lemot; database saja yang online.
+     Semua aset tema memang sudah lokal (font Pixel/VT323/Plus
+     Jakarta + backsound di web/pixel & web/plus-jakarta, disalin
+     build ke dist/vendor — tidak ada fetch eksternal saat klik).
+     Yang ditambah: panaskan (unduh lokal + decode) font semua tema
+     + backsound Pixel saat IDLE sesudah boot, supaya klik ganti
+     tema pertama tidak membayar fetch/decode font (sebelumnya
+     woff2 Pixel + mp3 baru diminta tepat saat klik Pixel).
+     Sekali saja, gagal diam-diam (klik tetap jalan seperti dulu). */
+  let themeAssetsWarmed = false;
+  function scheduleThemeAssetWarmup() {
+    if (themeAssetsWarmed) return;
+    themeAssetsWarmed = true;
+    const warm = () => {
+      try {
+        if (document.fonts && typeof document.fonts.load === 'function') {
+          ['12px "Press Start 2P"', '16px "VT323"', '700 16px "Plus Jakarta Sans"']
+            .forEach((f) => { document.fonts.load(f).catch(() => {}); });
+        }
+      } catch (_) { /* abaikan */ }
+      try {
+        // Backsound diputar ui-pixel-bgm via fetch+decodeAudioData,
+        // jadi panaskan jalur yang sama: fetch berkas lokal saat
+        // idle, simpan janjinya; klik Pixel tinggal decode buffer
+        // yang sudah ada, tanpa fetch saat klik.
+        if (typeof root.fetch === 'function' && !root.__mkPixelBgmDataPromise) {
+          root.__mkPixelBgmDataPromise = root.fetch('./vendor/pixel/pixel-backsound.mp3')
+            .then((res) => {
+              if (!res || !res.ok) throw new Error('backsound tidak ditemukan');
+              return res.arrayBuffer();
+            })
+            .catch(() => null);
+        }
+      } catch (_) { /* abaikan */ }
+    };
+    if (typeof root.requestIdleCallback === 'function') root.requestIdleCallback(warm, { timeout: 4000 });
+    else setTimeout(warm, 1200);
+  }
+  root.scheduleThemeAssetWarmup = scheduleThemeAssetWarmup;
+
+  /* P1: selector :has(details[open]) mahal (style recalc memindai
+     keturunan tiap panel tiap perubahan DOM) diganti class
+     .mk-panel-open-details yang dipasang listener toggle capture
+     ini + pemindaian awal sekali. Event toggle tidak bubble,
+     tapi fase capture di document tetap menerimanya. */
+  function syncOpenDetailsPanel(detailsEl) {
+    if (!detailsEl || !detailsEl.closest) return;
+    const panel = detailsEl.closest('.view-section > *, #view-settings > div > *');
+    if (!panel || !panel.querySelector) return;
+    panel.classList.toggle('mk-panel-open-details', Boolean(panel.querySelector('details[open]')));
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('toggle', (ev) => {
+      if (ev.target && ev.target.tagName === 'DETAILS') syncOpenDetailsPanel(ev.target);
+    }, true);
+    // Details yang sudah open dari markup (filter Laporan) tidak
+    // memicu toggle — pindai sekali saat DOM siap.
+    const scanOpenDetails = () => {
+      if (document.querySelectorAll) {
+        document.querySelectorAll('details[open]').forEach(syncOpenDetailsPanel);
+      }
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', scanOpenDetails, { once: true });
+    } else {
+      scanOpenDetails();
+    }
+  }
+
   function setTheme(t) {
     const theme = availableThemes.has(t) ? t : '';
     // Transisi warna mulus hanya saat pengguna mengganti tema
@@ -197,22 +291,27 @@
     if (root.isDataReady) {
       /* FIX (v3.20.54): tooltip/gaya grafik ketinggalan tema lama.
          Chart.js membekukan gaya ke dalam config saat grafik dibuat
-         (pixelizeChartConfig() hanya saat theme-pixel aktif) — ganti tema
-         TIDAK mengubah instance Chart yang sudah ada, jadi grafik harus
-         digambar ulang sesudah ganti tema (laporan Liandi 6 Des 2026:
-         tooltip Pixel masih muncul di tema Ramp).
-         PERF (16 Des 2026, laporan pindah tema lemot): dulu kelima
-         grafik + alokasi digambar ulang TANPA peduli view aktif —
-         terukur HP390 throttle 4x seed 5.000: sinkron 298-478 ms,
-         renderBudgetCharts sendiri ±228 ms/ganti walau panel budgeting
-         tersembunyi. Sekarang hanya grafik view AKTIF yang digambar
-         ulang sekarang; view grafik lain ditandai kotor dan digambar
-         switchView saat dibuka (sebelum paint), jadi tidak ada grafik
-         basi yang bisa terlihat — regresi tooltip tetap tertutup.
-         Tanpa registry malas (muat parsial): perilaku lama, gambar
-         semua. Tidak memakai renderAll(): DOM sudah diperbarui lewat
-         class CSS, hanya canvas Chart.js (+ alokasi) yang butuh gambar
-         ulang. */
+         — ganti tema TIDAK mengubah instance yang sudah ada, jadi
+         grafik harus diwarnai ulang sesudah ganti tema (laporan
+         Liandi 6 Des 2026: tooltip Pixel masih muncul di Ramp).
+         PERF tahap 1 (16 Des): hanya grafik view AKTIF sekarang,
+         view lain ditandai kotor + digambar switchView saat dibuka.
+         PERF P1 (audit Claude, 16 Des): (a) kerja grafik dijadwalkan
+         requestAnimationFrame sesudah class tema terpasang — paint
+         tema baru jalan dulu, klik tidak terblokir gambar grafik;
+         klik beruntun di-coalesce (hanya tema terakhir yang
+         dikerjakan, token naik tiap klik). (b) Jalur utama bukan
+         lagi hancurkan+buat-ulang chart: recolorThemeCharts()
+         (ui-feat-charts) memulihkan gaya dasar, menerapkan palet
+         tema baru ke instance yang sama, lalu update tanpa animasi
+         — tanpa agregasi ulang data 5.000 transaksi. Render penuh
+         hanya cadangan bila instance belum ada (data kosong/Chart
+         belum termuat). Janji kerja disimpan di
+         root.__mkThemeChartWork supaya gerbang perf/E2E mengukur
+         sampai kerja selesai, bukan hanya bagian sinkron.
+         Bila pengguna pindah view sebelum rAF jalan, view asal
+         ditandai kotor (digambar ulang saat dibuka lagi) — tidak
+         ada grafik basi yang bisa terlihat. */
       const chartViews = {
         dashboard: () => { if (typeof renderDashTrendSparkline === 'function') renderDashTrendSparkline(); },
         budgeting: () => { if (typeof renderBudgetCharts === 'function') renderBudgetCharts(); },
@@ -222,19 +321,46 @@
           try { if (typeof renderAssetAllocation === 'function') renderAssetAllocation(); } catch (_) { /* ignore */ }
         }
       };
-      if (root.mkLazyRender && typeof root.mkLazyRender.markDirty === 'function') {
-        const active = activeViewId();
+      const hasLazy = Boolean(root.mkLazyRender && typeof root.mkLazyRender.markDirty === 'function');
+      const active = hasLazy ? activeViewId() : null;
+      if (hasLazy) {
         for (const view of Object.keys(chartViews)) {
-          if (view === active) {
+          if (view !== active) root.mkLazyRender.markDirty(view);
+        }
+      }
+      const token = (root.__mkThemeChartToken || 0) + 1;
+      root.__mkThemeChartToken = token;
+      const work = () => {
+        if (root.__mkThemeChartToken !== token) return; // klik lebih baru menang
+        if (hasLazy && activeViewId() !== active) {
+          root.mkLazyRender.markDirty(active);
+          return;
+        }
+        const views = hasLazy ? [active] : Object.keys(chartViews);
+        for (const view of views) {
+          if (!chartViews[view]) continue;
+          let recolored = false;
+          try {
+            recolored = typeof root.recolorThemeCharts === 'function'
+              && root.recolorThemeCharts(view);
+          } catch (_) { recolored = false; }
+          if (!recolored) {
             try { chartViews[view](); } catch (_) { /* ignore */ }
-          } else {
-            root.mkLazyRender.markDirty(view);
+          } else if (view === 'aset' && typeof renderAssetAllocation === 'function') {
+            // Bar alokasi DOM: warna segmen inline, bukan canvas —
+            // render ulang murah (tanpa agregasi transaksi: hanya
+            // saldo dompet/aset) dan menjaga palet ikut tema.
+            try { renderAssetAllocation(); } catch (_) { /* ignore */ }
           }
         }
+      };
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.__mkThemeChartWork = new Promise((resolve) => {
+          root.requestAnimationFrame(() => { try { work(); } finally { resolve(); } });
+        });
       } else {
-        for (const view of Object.keys(chartViews)) {
-          try { chartViews[view](); } catch (_) { /* ignore */ }
-        }
+        work();
+        root.__mkThemeChartWork = Promise.resolve();
       }
     }
   }
@@ -792,6 +918,7 @@
       }, 1500);
     }
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(); } catch (_) { /* abaikan */ }
+    scheduleThemeAssetWarmup();
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
 

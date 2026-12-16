@@ -390,8 +390,11 @@
      bukan default hitam Chart.js. */
   function genericChartPalette() {
     const isDark = isDarkMode();
-    let brand = '';
-    if (typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement) {
+    // P1: brand dari cache token tema (ui-shell) — satu
+    // getComputedStyle per tema, bukan per grafik. Fallback lama
+    // dipertahankan bila cache belum termuat (tes vm parsial).
+    let brand = (typeof root.mkBrandColor === 'function') ? root.mkBrandColor('') : '';
+    if (!brand && typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.documentElement) {
       try { brand = getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim(); } catch (_) { brand = ''; }
     }
     brand = brand || '#4f46e5';
@@ -586,6 +589,7 @@
       setChartA11yTable(catCanvas, t('chart.category_title') + '. ' + t('chart.category_empty'),
         [t('chart.col_category'), t('chart.col_amount'), t('chart.col_share')], []);
       if (catEmpty) catEmpty.classList.remove('hidden');
+      registerThemeChartInstance('doughnut', null, null, true);
       return;
     }
 
@@ -629,8 +633,10 @@
         }
       }
     };
+    const donutBase = snapshotChartBase(donutCfg);
     applyThemeToChartConfig(donutCfg, 'doughnut');
     budgetCategoryChartInstance = new Chart(catCanvas.getContext('2d'), donutCfg);
+    registerThemeChartInstance('doughnut', budgetCategoryChartInstance, donutBase, false);
   }
 
   function renderCashflowBarChart(theme) {
@@ -653,6 +659,7 @@
       setChartA11yTable(cfCanvas, t('chart.cashflow_title') + '. ' + t('chart.cashflow_empty'),
         [t('chart.col_period'), t('chart.income'), t('chart.expense'), t('chart.col_net')], []);
       if (cfEmpty) cfEmpty.classList.remove('hidden');
+      registerThemeChartInstance('bar', null, null, true);
       return;
     }
     // Gelombang 6 (U20): ringkasan siklus terakhir untuk screen reader.
@@ -706,8 +713,180 @@
         }
       }
     };
+    const cashflowBase = snapshotChartBase(cashflowCfg);
     applyThemeToChartConfig(cashflowCfg, 'bar');
     budgetCashflowChartInstance = new Chart(cfCanvas.getContext('2d'), cashflowCfg);
+    registerThemeChartInstance('bar', budgetCashflowChartInstance, cashflowBase, false);
+  }
+
+  /* ============================================================
+     P1 (16 Des 2026): ganti tema = WARNAl ULANG instance Chart
+     yang sama (update tanpa animasi), bukan hancurkan+buat ulang
+     + agregasi ulang. Syaratnya gaya dasar (sebelum palet tema
+     diterapkan) disimpan saat grafik dibuat: palet Pixel/Ramp
+     menimpa warna dataset/tooltip/font, dan jalur generik
+     applyThemeToChartConfig sengaja tidak memulihkan warna
+     dataset — tanpa snapshot dasar, Pixel -> Forest akan
+     meninggalkan warna Game Boy (regresi 6 Des). Recolor:
+     pulihkan gaya dasar -> segarkan warna turunan brand generik
+     (brand Forest/Pink/Blue beda) -> applyThemeToChartConfig
+     palet tema baru -> update tanpa animasi (data dan
+     skala tidak dihitung ulang). Render penuh tetap dipakai bila
+     data berubah (renderAll) atau instance belum ada.
+     ============================================================ */
+  const CHART_STYLE_FIELDS = ['backgroundColor', 'borderColor', 'borderWidth', 'borderRadius',
+    'borderSkipped', 'tension', 'stepped', 'borderJoinStyle', 'borderCapStyle', 'pointStyle',
+    'pointRadius', 'pointHoverRadius', 'pointBackgroundColor', 'pointBorderColor',
+    'pointBorderWidth', 'borderDash', 'fill'];
+  const themeChartState = {}; // kind -> { instance, empty, base }
+  const cloneStyleValue = (v) => (Array.isArray(v) ? v.slice() : v);
+
+  function snapshotChartBase(config) {
+    const datasets = (config && config.data && Array.isArray(config.data.datasets))
+      ? config.data.datasets : [];
+    const opts = (config && config.options) || {};
+    return {
+      datasets: datasets.map((ds) => {
+        const out = {};
+        CHART_STYLE_FIELDS.forEach((f) => { if (f in ds) out[f] = cloneStyleValue(ds[f]); });
+        return out;
+      }),
+      // JSON membuang callback tooltip/tick — callback dipertahankan
+      // dari instance saat restore, yang disimpan hanya gaya.
+      plugins: JSON.parse(JSON.stringify(opts.plugins || {})),
+      scales: JSON.parse(JSON.stringify(opts.scales || {}))
+    };
+  }
+
+  function registerThemeChartInstance(kind, instance, base, empty) {
+    themeChartState[kind] = { instance: instance || null, base: base || null, empty: Boolean(empty) };
+  }
+
+  function restoreChartBase(instance, base) {
+    if (!instance || !base) return;
+    const datasets = (instance.data && instance.data.datasets) || [];
+    datasets.forEach((ds, i) => {
+      const saved = base.datasets[i] || {};
+      CHART_STYLE_FIELDS.forEach((f) => {
+        if (f in saved) ds[f] = cloneStyleValue(saved[f]);
+        else delete ds[f];
+      });
+    });
+    const opts = instance.options || {};
+    const plugins = opts.plugins || (opts.plugins = {});
+    const baseTip = (base.plugins && base.plugins.tooltip) || {};
+    const tip = plugins.tooltip || (plugins.tooltip = {});
+    ['backgroundColor', 'titleColor', 'bodyColor', 'footerColor', 'borderColor', 'borderWidth',
+      'cornerRadius', 'padding', 'boxPadding', 'titleFont', 'bodyFont', 'footerFont'].forEach((f) => {
+      if (f in baseTip) tip[f] = baseTip[f]; else delete tip[f];
+    });
+    const baseLabels = (base.plugins && base.plugins.legend && base.plugins.legend.labels) || null;
+    if (plugins.legend && baseLabels) {
+      const labels = plugins.legend.labels || (plugins.legend.labels = {});
+      ['color', 'font', 'boxWidth', 'usePointStyle', 'pointStyle'].forEach((f) => {
+        if (f in baseLabels) labels[f] = baseLabels[f]; else delete labels[f];
+      });
+    }
+    if (opts.scales && base.scales) {
+      Object.keys(base.scales).forEach((key) => {
+        const scale = opts.scales[key];
+        const baseScale = base.scales[key] || {};
+        if (!scale) return;
+        if (scale.ticks && baseScale.ticks) {
+          if ('color' in baseScale.ticks) scale.ticks.color = baseScale.ticks.color;
+          else delete scale.ticks.color;
+          if ('font' in baseScale.ticks) scale.ticks.font = baseScale.ticks.font;
+        }
+        if (scale.grid && baseScale.grid) {
+          if ('color' in baseScale.grid) scale.grid.color = baseScale.grid.color;
+          else delete scale.grid.color;
+          if ('borderDash' in baseScale.grid) scale.grid.borderDash = baseScale.grid.borderDash.slice();
+          else delete scale.grid.borderDash;
+        }
+      });
+    }
+  }
+
+  /* Warna turunan brand pada jalur generik (Forest/Pink/Blue):
+     snapshot dasar membawa brand tema saat grafik dibuat, jadi
+     sesudah restore warna brand harus diganti brand tema baru.
+     Pixel/Ramp menimpa penuh lewat applyThemeToChartConfig,
+     jadi segarkan hanya untuk generik. */
+  function refreshGenericBrandColors(instance, kind) {
+    if (isPixelTheme() || isRampTheme()) return;
+    const brand = (typeof root.mkBrandColor === 'function') ? root.mkBrandColor('') : '';
+    if (!brand) return;
+    const datasets = (instance.data && instance.data.datasets) || [];
+    const isDark = isDarkMode();
+    if (kind === 'doughnut' && datasets[0]) {
+      const palette = [brand, '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6', '#64748b'];
+      datasets[0].backgroundColor = (datasets[0].data || []).map((_, i) => palette[i % palette.length]);
+      datasets[0].borderColor = isDark ? '#0f172a' : '#ffffff';
+    } else if (kind === 'bar' && datasets[2]) {
+      datasets[2].backgroundColor = brand + '66';
+      datasets[2].borderColor = brand;
+    } else if (kind === 'line-networth' && datasets[0]) {
+      datasets[0].borderColor = brand;
+      datasets[0].pointBackgroundColor = brand;
+    } else if (kind === 'line-portfolio' && datasets[0]) {
+      datasets[0].borderColor = brand;
+      datasets[0].backgroundColor = brand + '20';
+    }
+  }
+
+  const THEME_CHART_VIEWS = {
+    dashboard: ['line-sparkline'],
+    budgeting: ['doughnut', 'bar'],
+    aset: ['line-portfolio', 'line-networth']
+  };
+
+  /* Warnai ulang grafik view aktif untuk tema yang sedang aktif.
+     true = semua grafik view itu sudah benar temanya (instance
+     di-update atau memang kosong); false = pemanggil harus
+     render penuh (instance belum pernah dibuat / Chart belum
+     termuat / modul portfolio belum mendaftar). */
+  function recolorThemeCharts(view) {
+    const kinds = THEME_CHART_VIEWS[view];
+    if (!kinds) return false;
+    for (const kind of kinds) {
+      const st = themeChartState[kind];
+      if (!st || (!st.instance && !st.empty)) return false;
+    }
+    for (const kind of kinds) {
+      const st = themeChartState[kind];
+      if (!st.instance) continue;
+      restoreChartBase(st.instance, st.base);
+      refreshGenericBrandColors(st.instance, kind);
+      applyThemeToChartConfig({ data: st.instance.data, options: st.instance.options }, kind);
+      if (typeof st.instance.update === 'function') {
+        /* update('none') TIDAK cukup: terukur di Chromium, warna
+           elemen batang tetap warna tema lama (canvas basi walau
+           config sudah benar) karena opsi elemen ter-cache.
+           update() biasa dengan animation=false sesaat mengecat
+           ulang seketika tanpa animasi. */
+        const prevAnim = st.instance.options ? st.instance.options.animation : undefined;
+        if (st.instance.options) st.instance.options.animation = false;
+        try { st.instance.update(); } finally {
+          if (st.instance.options) st.instance.options.animation = prevAnim;
+        }
+      }
+      // Titik legenda sparkline DOM mengikuti palet (pola render).
+      if (kind === 'line-sparkline' && typeof document !== 'undefined' && document.getElementById) {
+        const pal = chartThemePalette();
+        let dots = null;
+        if (isPixelTheme()) {
+          const pc = pixelChartColors();
+          dots = { income: pc.brand, expense: pc.deep };
+        } else if (pal && pal.name !== 'generic') {
+          dots = { income: pal.income, expense: pal.expense };
+        }
+        const dotIn = document.getElementById('dashTrendLegendIncomeDot');
+        const dotEx = document.getElementById('dashTrendLegendExpenseDot');
+        if (dotIn) dotIn.style.backgroundColor = dots ? dots.income : '';
+        if (dotEx) dotEx.style.backgroundColor = dots ? dots.expense : '';
+      }
+    }
+    return true;
   }
 
   // Gelombang 7d (P2): Chart.js dimuat malas — bila belum ada, picu
@@ -727,7 +906,8 @@
       isDark,
       textColor: isDark ? '#cbd5e1' : '#475569',
       gridColor: isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)',
-      brandHex: getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() || '#4f46e5',
+      brandHex: (typeof root.mkBrandColor === 'function' ? root.mkBrandColor('#4f46e5')
+        : (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#4f46e5'),
       incomeHex: '#10b981',
       expenseHex: '#f43f5e',
       axisFont: 'Inter',
@@ -752,6 +932,11 @@
 
     const series = FinanceAnalysis.computeNetWorthSeries(DB, DB.currentPeriod, DB.payrollDay, 6);
     if (!series || !series.length) {
+      if (root._netWorthChartInstance) {
+        root._netWorthChartInstance.destroy();
+        root._netWorthChartInstance = null;
+      }
+      registerThemeChartInstance('line-networth', null, null, true);
       canvas.setAttribute('aria-label', t('chart.networth_title') + '. ' + t('chart.networth_empty'));
       setChartA11yTable(canvas, t('chart.networth_title') + '. ' + t('chart.networth_empty'),
         [t('chart.col_period'), t('chart.col_value')], []);
@@ -767,7 +952,8 @@
     const textColor = isDark ? '#94a3b8' : '#475569';
     const axisFont = 'Inter';
     const areaFill = 'rgba(16, 185, 129, 0.12)';
-    const brandColor = (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#10b981';
+    const brandColor = (typeof root.mkBrandColor === 'function' ? root.mkBrandColor('#10b981')
+      : (typeof getComputedStyle === 'function' ? getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim() : '') || '#10b981');
 
     // Gelombang 6 (U20): ringkasan tren untuk screen reader, diperbarui tiap render.
     const firstNW = Number(series[0].estimatedNetWorth) || 0;
@@ -830,8 +1016,10 @@
         }
       }
     };
+    const netWorthBase = snapshotChartBase(netWorthCfg);
     applyThemeToChartConfig(netWorthCfg, 'line-networth');
     root._netWorthChartInstance = new Chart(canvas.getContext('2d'), netWorthCfg);
+    registerThemeChartInstance('line-networth', root._netWorthChartInstance, netWorthBase, false);
   }
 
   // ============================================================
@@ -921,6 +1109,7 @@
         dashTrendChartInstance = null;
       }
       dashTrendState = 'idle';
+      registerThemeChartInstance('line-sparkline', null, null, true);
       canvas.style.display = 'none';
       if (sentenceEl) sentenceEl.textContent = '';
       canvas.setAttribute('aria-label', t('dash.trend_no_data'));
@@ -1051,11 +1240,13 @@
         interaction: { intersect: false, mode: 'index' }
       }
     };
+    const sparkBase = snapshotChartBase(sparkCfg);
     applyThemeToChartConfig(sparkCfg, 'line-sparkline');
     dashTrendChartInstance = new Chart(canvas.getContext('2d'), sparkCfg);
+    registerThemeChartInstance('line-sparkline', dashTrendChartInstance, sparkBase, false);
     // Ringkasan untuk screen reader (pola U20 yang sama).
     canvas.setAttribute('aria-label', t('dash.trend_title') + '. ' + sentence + '.');
   }
 
-  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, setChartA11yTable, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig });
+  Object.assign(root, { renderBudgetCharts, renderNetWorthChart, renderDashTrendSparkline, setChartA11yTable, buildDashTrendSentence, computeTrendYScale, setChartRange, isPixelTheme, isRampTheme, pixelChartColors, pixelizeChartConfig, rampChartPalette, genericChartPalette, chartThemePalette, applyThemeToChartConfig, recolorThemeCharts, registerThemeChartInstance, snapshotChartBase });
 })(typeof window !== 'undefined' ? window : globalThis);

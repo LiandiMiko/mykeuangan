@@ -139,11 +139,15 @@ test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ 
 // Gerbang performa pindah tema (laporan Liandi 16 Des 2026):
 // setTheme dulu menggambar ulang kelima grafik semua view +
 // wrapper hooks menggambar budget/networth sekali lagi — sinkron
-// median 298-478 ms HP390 throttle 4x seed 5.000. Sesudah fix
-// (grafik view aktif saja, view lain ditandai kotor): 123-201 ms.
-// Ambang median per tema < 350 ms menangkap regresi lama
-// (4 dari 5 tema lama di atasnya) dengan margin runner bersama.
-const THEME_BUDGET_MS = 350;
+// median 298-478 ms HP390 throttle 4x seed 5.000. Tahap 1
+// (grafik view aktif saja): 123-201 ms lokal, 53-74 ms CI.
+// P1 audit Claude: kerja grafik di rAF + recolor
+// update tanpa animasi tanpa agregasi ulang. Ukuran gerbang =
+// klik sampai kerja tema SELESAI (__mkThemeChartWork), bukan
+// hanya bagian sinkron — rAF tidak boleh jadi tempat sembunyi.
+// Ambang ditajamkan 350 -> 150 ms median-5 (temuan penantang:
+// 350 terlalu tumpul, regresi lama lolos di CI).
+const THEME_BUDGET_MS = 150;
 const THEMES = [['forest', ''], ['pink', 'theme-pink'], ['blue', 'theme-blue'], ['pixel', 'theme-pixel'], ['ramp', 'theme-ramp']];
 
 test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page }) => {
@@ -187,9 +191,10 @@ test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page 
   const samples = Object.fromEntries(THEMES.map(([n]) => [n, []]));
   for (let round = 0; round < 5; round += 1) {
     for (const [name, cls] of THEMES) {
-      samples[name].push(await page.evaluate((theme) => {
+      samples[name].push(await page.evaluate(async (theme) => {
         const t0 = performance.now();
         window.setTheme(theme);
+        if (window.__mkThemeChartWork) await window.__mkThemeChartWork;
         return performance.now() - t0;
       }, cls));
       await page.waitForTimeout(80);
@@ -203,9 +208,49 @@ test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page 
 
   // Grafik view tersembunyi tidak basi: sesudah ganti tema dari
   // dashboard, membuka budgeting menggambar grafiknya (panel kotor).
-  await page.evaluate(() => window.setTheme('theme-pixel'));
+  await page.evaluate(async () => { window.setTheme('theme-pixel'); await window.__mkThemeChartWork; });
   await page.evaluate(() => window.switchView('budgeting'));
   await expect(page.locator('#view-budgeting')).toBeVisible();
+  await page.locator('#budgetCategoryChart').scrollIntoViewIfNeeded();
   await expect(page.locator('#budgetCategoryChart')).toBeVisible();
-  await page.evaluate(() => window.setTheme(''));
+  await page.screenshot({ path: 'test-results/tema-pixel-budgeting-grafik.png' });
+
+  // Asersi config/gaya Chart (bukan hanya canvas terlihat):
+  // Pixel = tooltip Game Boy + font Press Start 2P + dataset
+  // palet pixel; lalu ganti ke Ramp DI view budgeting yang sama
+  // harus mewarnai ulang instance yang SAMA (id Chart tetap,
+  // recolor tanpa animasi) dengan tooltip Ramp, dan ke Forest
+  // tidak boleh menyisakan warna/font Pixel.
+  const chartState = () => page.evaluate(() => {
+    const chart = window.Chart && window.Chart.getChart('budgetCategoryChart');
+    if (!chart) return null;
+    const tip = chart.options.plugins.tooltip;
+    return {
+      id: chart.id,
+      tooltipBg: tip.backgroundColor,
+      tooltipFont: tip.titleFont && tip.titleFont.family,
+      datasetColors: chart.data.datasets[0].backgroundColor,
+      legendFont: chart.options.plugins.legend.labels.font.family
+    };
+  });
+  const pixelState = await chartState();
+  expect(pixelState, 'chart donat budgeting ada').not.toBeNull();
+  expect(pixelState.tooltipBg).toBe('#0f380f');
+  expect(pixelState.tooltipFont).toContain('Press Start 2P');
+  expect(pixelState.datasetColors[0]).toBe('#0f380f');
+
+  await page.evaluate(async () => { window.setTheme('theme-ramp'); await window.__mkThemeChartWork; });
+  const rampState = await chartState();
+  expect(rampState.id, 'recolor memakai instance Chart yang sama').toBe(pixelState.id);
+  expect(rampState.tooltipFont).toContain('Inter');
+  expect(rampState.datasetColors[0]).toBe('#e4f222');
+  await page.locator('#budgetCategoryChart').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/tema-ramp-budgeting-grafik.png' });
+
+  await page.evaluate(async () => { window.setTheme(''); await window.__mkThemeChartWork; });
+  const forestState = await chartState();
+  expect(forestState.id).toBe(pixelState.id);
+  expect(forestState.tooltipFont).toContain('Inter');
+  expect(forestState.datasetColors).not.toContain('#0f380f');
+  expect(forestState.datasetColors).not.toContain('#e4f222');
 });
