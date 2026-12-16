@@ -264,9 +264,13 @@
     const statusLine = projectedText && detail !== projectedText
       ? info.statusText + ' · ' + projectedText
       : info.statusText;
+    // Pembaca layar mendengar isi yang sama dengan yang terlihat:
+    // status + proyeksi akhir siklus ikut di aria-label, bukan
+    // hanya persen terpakai di baris utama.
+    const ariaText = mainText + ' · ' + statusLine;
     strip.classList.remove('hide');
     renderHtml(strip, `
-      <button type="button" ${mkActionAttrs('switchView', ['budgeting'])} title="${escapeHtmlJS(mainText)}" aria-label="${escapeHtmlJS(mainText)} — ${escapeHtmlJS(t('nav.budgeting'))}" class="w-full text-left rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mk-card-surface hover:border-brand/40 transition-colors">
+      <button type="button" ${mkActionAttrs('switchView', ['budgeting'])} title="${escapeHtmlJS(ariaText)}" aria-label="${escapeHtmlJS(ariaText)} — ${escapeHtmlJS(t('nav.budgeting'))}" class="w-full text-left rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3.5 mk-card-surface hover:border-brand/40 transition-colors">
         <span class="flex items-center justify-between gap-3">
           <span class="flex items-center gap-2.5 min-w-0 flex-1">
             <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">

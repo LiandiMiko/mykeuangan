@@ -209,23 +209,39 @@
     if (bufferPromise) return bufferPromise;
     var context = ensureContext();
     if (!context || typeof root.fetch !== 'function') return Promise.resolve(null);
+    function fetchFresh() {
+      return root.fetch(ASSET_URL).then(function (res) {
+        if (!res || !res.ok) throw new Error('backsound tidak ditemukan');
+        return res.arrayBuffer();
+      });
+    }
+    function fetchAndDecode() {
+      return fetchFresh().then(function (data) { return context.decodeAudioData(data); });
+    }
     // P1: pakai hasil pemanasan idle (scheduleThemeAssetWarmup)
-    // bila sudah ada — klik Pixel tidak fetch lagi. Janji yang
-    // gagal (null) jatuh ke fetch biasa di bawah.
+    // bila sudah ada — klik Pixel tidak fetch lagi. S1 penantang:
+    // pemanasan gagal sekali (janji null/menolak) tidak boleh
+    // mematikan backsound se-sesi — kosongkan janjinya lalu fetch
+    // biasa sekarang juga. Decode data pemanasan gagal pun fetch
+    // ulang: decodeAudioData men-detach ArrayBuffer, jadi buffer
+    // lama tidak bisa dipakai ulang untuk percobaan berikutnya.
     var warmed = root.__mkPixelBgmDataPromise;
-    bufferPromise = (warmed
-      ? warmed.then(function (data) {
-          if (!data) throw new Error('pemanasan backsound gagal');
-          return data;
+    var attempt = warmed
+      ? Promise.resolve(warmed).then(function (data) {
+          if (root.__mkPixelBgmDataPromise === warmed) root.__mkPixelBgmDataPromise = null;
+          if (!data) return fetchAndDecode();
+          return context.decodeAudioData(data).catch(function () { return fetchAndDecode(); });
+        }, function () {
+          if (root.__mkPixelBgmDataPromise === warmed) root.__mkPixelBgmDataPromise = null;
+          return fetchAndDecode();
         })
-      : root.fetch(ASSET_URL).then(function (res) {
-          if (!res || !res.ok) throw new Error('backsound tidak ditemukan');
-          return res.arrayBuffer();
-        }))
-      .then(function (data) { return context.decodeAudioData(data); })
+      : fetchAndDecode();
+    bufferPromise = attempt
       .then(function (decoded) { buffer = decoded; return buffer; })
       .catch(function (err) {
         // Gagal muat = diam saja; aplikasi tidak boleh terganggu.
+        // bufferPromise dikosongkan supaya klik/sync berikutnya
+        // mencoba fetch lagi, bukan mengulang kegagalan yang sama.
         if (root.console && root.console.warn) root.console.warn('[pixel-bgm] gagal memuat backsound:', err);
         bufferPromise = null;
         return null;

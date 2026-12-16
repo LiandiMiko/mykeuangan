@@ -28,7 +28,7 @@ function classListStub(initial = []) {
   };
 }
 
-test('P1 recolor: instance sama, update(none), Pixel->Ramp->Forest tanpa sisa warna', () => {
+test('P1 recolor: instance sama, update() biasa + animation=false sesaat, Pixel->Ramp->Forest tanpa sisa warna', () => {
   const cls = classListStub(['theme-pixel']);
   const sandbox = {
     document: {
@@ -165,6 +165,20 @@ test('P1 warmup aset tema idle: font Pixel/VT323/Plus Jakarta dimuat sebelum kli
   assert.match(loaded.join(' '), /Plus Jakarta Sans/);
 });
 
+test('S1 warmup backsound gagal: janji dikosongkan, tidak mengunci se-sesi', async () => {
+  let idleCb = null;
+  const sandbox = loadShell({
+    requestIdleCallback: (cb) => { idleCb = cb; },
+    fetch: () => Promise.resolve({ ok: false })
+  });
+  sandbox.scheduleThemeAssetWarmup();
+  idleCb();
+  assert.ok(sandbox.__mkPixelBgmDataPromise, 'janji pemanasan terpasang saat fetch jalan');
+  await sandbox.__mkPixelBgmDataPromise;
+  assert.equal(sandbox.__mkPixelBgmDataPromise, null,
+    'gagal pemanasan mengosongkan janji supaya klik Pixel fetch biasa (fallback loadBuffer)');
+});
+
 test('P1/P2 CSS: transisi tanpa button, native mati, blur histori native mati, :has tinggal Swal', () => {
   assert.doesNotMatch(styles, /mk-theme-anim button/);
   assert.match(styles, /html\.mk-native-app\.mk-theme-anim body/);
@@ -207,6 +221,11 @@ test('P4 label budget EN sama definisi ID + kunci proyeksi dua bahasa', () => {
   assert.doesNotMatch(i18n, /Budget is safe/);
   assert.match(i18n, /'dash\.budget_projected': 'proyeksi akhir siklus'/);
   assert.match(i18n, /'dash\.budget_projected': 'projected by cycle end'/);
+  // Aria strip memuat status + proyeksi yang sama dengan baris
+  // status terlihat, bukan hanya persen terpakai.
+  const dash = fs.readFileSync('web/ui-dashboard.js', 'utf8');
+  assert.match(dash, /const ariaText = mainText \+ ' · ' \+ statusLine;/);
+  assert.match(dash, /aria-label="\$\{escapeHtmlJS\(ariaText\)\} — /);
 });
 
 test('P4 strip: terpakai 40% tapi proyeksi 120% -> status over (definisi kartu Budgeting)', () => {

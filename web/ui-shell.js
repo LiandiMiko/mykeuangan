@@ -214,12 +214,20 @@
         // idle, simpan janjinya; klik Pixel tinggal decode buffer
         // yang sudah ada, tanpa fetch saat klik.
         if (typeof root.fetch === 'function' && !root.__mkPixelBgmDataPromise) {
-          root.__mkPixelBgmDataPromise = root.fetch('./vendor/pixel/pixel-backsound.mp3')
+          const warmed = root.fetch('./vendor/pixel/pixel-backsound.mp3')
             .then((res) => {
               if (!res || !res.ok) throw new Error('backsound tidak ditemukan');
               return res.arrayBuffer();
             })
-            .catch(() => null);
+            .catch(() => {
+              // S1 penantang: gagal pemanasan sekali tidak boleh
+              // mematikan backsound se-sesi. Kosongkan janji supaya
+              // klik Pixel berikutnya fetch biasa di loadBuffer
+              // (ui-pixel-bgm juga punya fallback yang sama).
+              if (root.__mkPixelBgmDataPromise === warmed) root.__mkPixelBgmDataPromise = null;
+              return null;
+            });
+          root.__mkPixelBgmDataPromise = warmed;
         }
       } catch (_) { /* abaikan */ }
     };
