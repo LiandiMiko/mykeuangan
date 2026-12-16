@@ -1377,7 +1377,9 @@
   [role="button"]:not([aria-disabled="true"]),
   [role="tab"]:not([aria-disabled="true"]),
   [role="switch"]:not([aria-disabled="true"]) {
-    transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+    /* Restrukturisasi tema: hanya transform/opacity (GPU). Transisi
+       warna global adalah biang badai repaint saat ganti tema. */
+    transition-property: opacity, transform;
     transition-duration: 150ms;
     transition-timing-function: var(--ease-out);
   }
@@ -3951,11 +3953,12 @@
         animation: mk-theme-nav-select var(--mk-enter-time) var(--mk-interaction-ease);
       }
 
+      /* Restrukturisasi tema: transisi interaksi hanya properti GPU
+         (translate); warna/bayangan berubah instan supaya ganti
+         tema tidak memicu badai transisi warna. */
       :is(#sidebar .nav-btn, #mobileBottomNav .mobile-nav-tab, .view-section button.bg-brand,
         .view-section summary, [data-theme-btn]) {
-        transition: translate 140ms var(--mk-interaction-ease),
-          background-color 140ms var(--mk-interaction-ease), color 140ms var(--mk-interaction-ease),
-          box-shadow 140ms var(--mk-interaction-ease);
+        transition: translate 140ms var(--mk-interaction-ease);
       }
 
       :is(#sidebar .nav-btn, #mobileBottomNav .mobile-nav-tab, .view-section button.bg-brand,
@@ -4341,14 +4344,14 @@
   /* Umpan balik tekan tombol/kartu/tab. */
   @media (prefers-reduced-motion: no-preference) {
     button:not(:disabled), [role="button"], .mobile-nav-tab, .nav-btn {
-      transition-property: transform, background-color, color, border-color, opacity;
+      transition-property: transform, opacity;
       transition-duration: 140ms;
       transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
     }
     button:not(:disabled):active, [role="button"]:active,
     .mobile-nav-tab:active, .nav-btn:active { transform: scale(0.96); }
     #mobileFabBtn:active { transform: scale(0.92) rotate(8deg); }
-    .mk-card-surface { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms; }
+    .mk-card-surface { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); }
     @media (hover: hover) {
       .mk-card-surface:hover { transform: translateY(-2px); }
     }
@@ -4425,24 +4428,22 @@
       100% { box-shadow: 0 0 0 14px rgba(23, 107, 77, 0); }
     }
 
-    /* Ganti tema: warna bertransisi mulus sesaat (kelas dipasang
-       setTheme hanya saat pengguna benar-benar mengganti tema).
-       P1 (audit Claude 16 Des): transisi TIDAK lagi dipasang ke
-       semua button — ratusan elemen bertransisi 380 ms membuat
-       WebView/HP mengecat ulang terus selama transisi; permukaan
-       besar (body/kartu/sidebar/nav) saja sudah memberi rasa
-       mulus yang sama di web. Di APK (native) transisi tema
-       dimatikan total: ganti tema instan, nol paint beruntun. */
-    html.mk-theme-anim body, html.mk-theme-anim .mk-card-surface,
-    html.mk-theme-anim #sidebar, html.mk-theme-anim #mobileBottomNav,
-    html.mk-theme-anim .brand-gradient {
-      transition: background-color 380ms ease, color 380ms ease, border-color 380ms ease !important;
-    }
-    html.mk-native-app.mk-theme-anim body,
-    html.mk-native-app.mk-theme-anim .mk-card-surface,
-    html.mk-native-app.mk-theme-anim #sidebar,
-    html.mk-native-app.mk-theme-anim #mobileBottomNav,
-    html.mk-native-app.mk-theme-anim .brand-gradient {
+    /* RESTRUKTURISASI TEMA (16 Des 2026): ganti tema ATOMIK.
+       Diagnosis: transisi warna mk-theme-anim 380 ms (dulu di sini)
+       + transisi warna global tombol/tautan + transition-colors
+       Tailwind membuat 34-110 transisi berjalan serentak tiap ganti
+       tema; browser me-recalc style + repaint viewport tiap frame
+       ±380 ms (RecalcStyle terukur 348-560 ms, paint 212-1.059 ms
+       HP390 throttle 4x seed 5.000) — itulah lemot yang dirasakan
+       di HP fisik walau kerja sinkron setTheme kecil. Sekarang
+       setTheme/toggleDarkMode memasang .mk-theme-switching sebelum
+       class tema berubah dan melepasnya sesudah dua frame: semua
+       transisi mati selama jendela itu, tema baru tampil dalam satu
+       paint. Selector universal hanya hidup dua frame, bukan
+       permanen. Identitas kelima tema tidak berubah. */
+    html.mk-theme-switching *,
+    html.mk-theme-switching *::before,
+    html.mk-theme-switching *::after {
       transition: none !important;
     }
 
@@ -4605,5 +4606,34 @@
   }
   html.dark.mk-native-app .mk-histori-day{background-color:#0f172a}
   @media (max-width:639px){.mk-tx-actions{flex-basis:100%;justify-content:flex-end}}
+
+  /* ===== Restrukturisasi tema 16 Des 2026 (lanjutan) =====
+     (1) Blur header + nav bawah mati di layar HP (<1024px) juga di
+     web, bukan hanya native: latarnya sudah opak per tema, blur
+     selebar layar hanya membakar raster tiap frame scroll/ganti
+     tema di GPU HP. Desktop mempertahankan blur.
+     (2) Halaman tersembunyi: SEMUA animasi pause (dulu daftar
+     manual per elemen, mudah ketinggalan) — tidak ada animasi
+     infinite yang jalan di balik layar.
+     (3) Panel view aktif di-contain layout+style supaya recalc
+     tema tidak merambat keluar panel; paint tidak di-contain
+     (dropdown/bayangan tidak boleh terpotong). */
+  @media (max-width:1023px){
+    #appHeader,#mobileBottomNav{
+      backdrop-filter:none;
+      -webkit-backdrop-filter:none;
+    }
+  }
+  html.mk-page-hidden *,
+  html.mk-page-hidden *::before,
+  html.mk-page-hidden *::after{
+    animation-play-state:paused !important;
+  }
+  .view-section:not(.hide) > *{
+    contain:layout style;
+  }
+  .view-section:not(.hide) > *.mk-panel-open-details{
+    contain:none;
+  }
 
 </style>

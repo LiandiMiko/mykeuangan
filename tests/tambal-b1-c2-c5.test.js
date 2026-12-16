@@ -360,9 +360,9 @@ test('C5 UI: pemilih format angka + pratinjau mentah->hasil baca + total', () =>
 });
 
 // ---------- Versi + What's New ----------
-test('versi 3.24.1, minSupportedVersion tetap 3.23.0, target klik terdaftar', () => {
+test('versi 3.24.2, minSupportedVersion tetap 3.23.0, target klik terdaftar', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '3.24.1');
+  assert.equal(pkg.version, '3.24.2');
   assert.equal(pkg.appUpdate.minSupportedVersion, '3.23.0',
     'minimum tidak dinaikkan tanpa alasan kuat');
   const updates = read('web/ui-feat-updates.js');

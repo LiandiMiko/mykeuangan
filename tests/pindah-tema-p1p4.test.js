@@ -180,8 +180,11 @@ test('S1 warmup backsound gagal: janji dikosongkan, tidak mengunci se-sesi', asy
 });
 
 test('P1/P2 CSS: transisi tanpa button, native mati, blur histori native mati, :has tinggal Swal', () => {
-  assert.doesNotMatch(styles, /mk-theme-anim button/);
-  assert.match(styles, /html\.mk-native-app\.mk-theme-anim body/);
+  // Restrukturisasi tema 16 Des 2026: mk-theme-anim dihapus total,
+  // diganti ganti tema atomik .mk-theme-switching (transisi mati
+  // selama jendela ganti tema, di web maupun native).
+  assert.doesNotMatch(styles, /\.mk-theme-anim[ ,{]/);
+  assert.match(styles, /html\.mk-theme-switching \*/);
   assert.match(styles, /\.mk-native-app \.mk-histori-day\{[^}]*backdrop-filter:none/);
   assert.match(styles, /html\.dark\.mk-native-app \.mk-histori-day\{background-color:#0f172a\}/);
   // Web tetap blur: class Tailwind backdrop-blur-sm di markup histori tidak dihapus.
