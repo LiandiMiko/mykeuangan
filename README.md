@@ -211,7 +211,7 @@ mykeuangan/
 │   ├── patch-android-project.mjs  # Patch SDK API 36, deep link OAuth & release keystore gradle
 │   └── build-android.mjs          # Build lokal 1-perintah APK/AAB (cap:apk, cap:apk:release, cap:aab)
 │
-├── capacitor.config.json          # Konfigurasi Capacitor 8 (com.mykeuguech.app, SystemBars, Splash)
+├── capacitor.config.json          # Konfigurasi Capacitor 9 (com.mykeuguech.app, SystemBars, Splash)
 ├── package.json                   # Skrip npm standar & Play Store Android build (`cap:sync`, `cap:apk`, `vendors:fetch`)
 ├── tailwind.config.js      # Konfigurasi build Tailwind CSS statis
 ├── build.mjs               # Build script: src/* + web/*.js → dist/index.html
@@ -937,7 +937,7 @@ Fitur PWA:
 
 ## 🤖 Aplikasi Android (.apk / .aab — Capacitor 8)
 
-MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
+MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`com.mykeuguech.app`) menargetkan **Android 17 (API 37)** / `minSdk 26`:
 
 - **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. Pemeriksa pembaruan di aplikasi mendeteksi APK yang diterbitkan ke GitHub Releases — APK bertanda tangan diutamakan, APK debug diterima sebagai cadangan (jalur debug, 6 Des 2026). Jangan memaksa pergantian sertifikat pada instalasi lama.
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
@@ -1523,7 +1523,7 @@ Fase v1–v3.20 (Multi-User SaaS, Offline-First PWA, Native Android Capacitor 8,
 | Frontend | Vanilla HTML5 & Modular JavaScript ES6+ (`web/*.js`, `src/*.html`, zero runtime framework) |
 | Styling & UI | Static Tailwind CSS v3.4.17, Chart.js 4.4, SweetAlert2 11, Flatpickr 4.6, jsPDF + AutoTable, Phosphor Icons 2.1, Inter Variable Font (self-hosted di `dist/vendor/`) |
 | Offline & PWA | Custom Service Worker (`web/sw.js` Network-First HTML + SHA-256 build cache) + IndexedDB (`mykeuangan_offline_db`) |
-| Mobile Native | Capacitor 8 (`@capacitor/app`, `browser`, `filesystem`, `share`, `splash-screen`) — Android 16 (API 36 / `minSdk 24`) |
+| Mobile Native | Capacitor 9 (`@capacitor/app`, `browser`, `filesystem`, `share`, `splash-screen`) — Android 17 (API 37 / `minSdk 26`) |
 | Backend & DB | Supabase (PostgreSQL + Row Level Security + PL/pgSQL RPC + Auth Email/Google OAuth 2.0) |
 | Serverless | Deno TypeScript Edge Functions (`telegram-bot`, `admin-password`, `delete-account`) |
 | Build & Test | Custom Node.js 22 bundler (`build.mjs`), syntax check (`check-syntax.mjs`), Built-in `node --test` |

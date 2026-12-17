@@ -188,7 +188,7 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(deployYml, /\bverify:/);
   assert.match(deployYml, /\bdeploy:/);
   assert.match(deployYml, /needs:\s*verify/);
-  assert.match(deployYml, /node-version:\s*22/);
+  assert.match(deployYml, /node-version:\s*24/);
   assert.match(deployYml, /actions\/configure-pages@v5/);
   assert.match(deployYml, /actions\/upload-pages-artifact@v4/);
   assert.ok(
@@ -315,8 +315,8 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.equal(capCfg.plugins.SystemBars.insetsHandling, 'css');
 
   const patchScript = fs.readFileSync('scripts/patch-android-project.mjs', 'utf8');
-  assert.match(patchScript, /targetSdkVersion = 36/);
-  assert.match(patchScript, /compileSdkVersion = 36/);
+  assert.match(patchScript, /targetSdkVersion: 37/);
+  assert.match(patchScript, /compileSdkVersion: 37/);
   assert.match(patchScript, /android:allowBackup="false"/);
 
   const deleteHtml = fs.readFileSync('web/delete-account.html', 'utf8');
@@ -419,7 +419,7 @@ test('wave v3.18 configures cloud Android CI, Play Store release kit, gradle pat
   const botCommandsTs = fs.readFileSync('supabase/functions/telegram-bot/commands.ts', 'utf8');
   const botIndexTs = fs.readFileSync('supabase/functions/telegram-bot/index.ts', 'utf8');
 
-  assert.match(androidBuildYml, /platforms;android-36/);
+  assert.match(androidBuildYml, /platforms;android-37/);
   assert.match(androidBuildYml, /java-version:\s*21/);
   assert.match(androidBuildYml, /assembleDebug/);
   assert.match(androidBuildYml, /bundleRelease/);

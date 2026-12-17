@@ -2,7 +2,7 @@
   "name": "mykeuangan",
   "version": "3.24.4",
   "private": true,
-  "description": "MyKeuGuech \u2014 Personal Finance SaaS, PWA & Android App powered by Vanilla JS, Supabase, and Capacitor 8",
+  "description": "MyKeuGuech — Personal Finance SaaS, PWA & Android App powered by Vanilla JS, Supabase, and Capacitor 9",
   "appUpdate": {
     "minSupportedVersion": "3.23.0",
     "androidUrl": "https://github.com/LiandiMiko/mykeuangan/releases/latest",
@@ -30,20 +30,20 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@capacitor/app": "8.1.2",
-    "@capacitor/browser": "8.0.5",
-    "@capacitor/camera": "8.2.7",
-    "@capacitor/core": "8.6.3",
-    "@capacitor/filesystem": "8.1.6",
-    "@capacitor/haptics": "8.0.2",
-    "@capacitor/local-notifications": "8.3.1",
-    "@capacitor/share": "8.0.3",
-    "@capacitor/splash-screen": "8.0.2"
+    "@capacitor/app": "9.0.2",
+    "@capacitor/browser": "9.0.2",
+    "@capacitor/camera": "9.0.1",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/local-notifications": "9.0.0",
+    "@capacitor/share": "9.0.2",
+    "@capacitor/splash-screen": "9.0.2"
   },
   "devDependencies": {
-    "@capacitor/android": "8.6.3",
+    "@capacitor/android": "9.2.0",
     "@capacitor/assets": "4.0.0",
-    "@capacitor/cli": "8.6.3",
+    "@capacitor/cli": "9.2.0",
     "@playwright/test": "1.65.2",
     "esbuild": "0.28.2"
   },
@@ -53,5 +53,8 @@
     "@capacitor/cli": {
       "tar": "8.1.3"
     }
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

@@ -28,7 +28,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
       # Tambal drift 11 Des 2026: gerbang drift migrasi di job
       # verify yang sudah required — PR merah bila file migrasi
       # belum tercatat applied di manifest atau RPC klien tidak
