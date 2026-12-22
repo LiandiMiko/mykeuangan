@@ -4544,7 +4544,7 @@
   /* Loading berlogo ganti akun/tema. Non-blokir: sentuhan tembus,
      tema di bawahnya sudah berganti atomik sebelum veil tampil. */
   .mk-brand-loading {
-    position: fixed; inset: 0; z-index: 1250; display: flex;
+    position: fixed; inset: 0; z-index: 1010; /* di atas auth 1000, di bawah Swal 1060 */ display: flex;
     align-items: center; justify-content: center; pointer-events: none;
     background: rgb(var(--color-brand-rgb) / 0.10);
     opacity: 0; transition: opacity 160ms ease;

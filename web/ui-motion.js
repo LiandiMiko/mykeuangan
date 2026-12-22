@@ -391,7 +391,7 @@
     try { en = root.localStorage && root.localStorage.getItem('lang') === 'en'; } catch (_) { /* abaikan */ }
     if (!en || !text) return text || '';
     if (BRAND_LOADING_EN[text]) return BRAND_LOADING_EN[text];
-    return text.replace(/^Tema (.+) diterapkan$/, 'Theme $1 applied');
+    return text.replace(/^Tema (.+) diterapkan$/, function (_, n) { return 'Theme ' + (n === 'Biru' ? 'Blue' : n) + ' applied'; });
   }
   function brandLoadingEl() {
     return root.document && root.document.getElementById

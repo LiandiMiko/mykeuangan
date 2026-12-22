@@ -225,6 +225,7 @@
     window.__mkAuthUserId = '';
     const user = session && session.user;
     if (!user || !user.id) {
+      if (window.mkMotion) window.mkMotion.hideBrandLoading();
       await showAuthNotice('Sesi Tidak Tersedia', 'Sesi tidak dapat dipulihkan. Muat ulang aplikasi dan masuk kembali.');
       return;
     }
@@ -244,6 +245,7 @@
           throw new Error('Profil akun belum tersedia. Hubungi administrator untuk menyelesaikan penyiapan akun.');
         }
         if (prof.status !== 'active') {
+          if (window.mkMotion) window.mkMotion.hideBrandLoading();
           await showAuthNotice('Akun Nonaktif', 'Akun Anda belum aktif. Hubungi administrator untuk bantuan.');
           await sb.auth.signOut();
           location.reload();
@@ -259,9 +261,9 @@
       // start a session for an account the server does not recognise.
       if (profileMissing && online) {
         console.error('finishLogin', e);
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         await showAuthNotice('Profil Tidak Ditemukan', 'Profil akun belum tersedia. Hubungi administrator untuk menyelesaikan penyiapan akun.');
         try { await sb.auth.signOut(); } catch (_) { /* ignore sign-out failure */ }
-        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         return;
       }
       // Cache is only a fallback while genuinely offline — and a cached
@@ -272,14 +274,14 @@
           applySessionIdentity(cached.displayName || fallbackName, 'user');
         } else {
           console.error('finishLogin', e);
-          await showAuthNotice('Gagal Memuat Profil', 'Profil offline tidak dapat diverifikasi. Sambungkan internet dan muat ulang aplikasi.');
           if (window.mkMotion) window.mkMotion.hideBrandLoading();
+          await showAuthNotice('Gagal Memuat Profil', 'Profil offline tidak dapat diverifikasi. Sambungkan internet dan muat ulang aplikasi.');
           return;
         }
       } else {
         console.error('finishLogin', e);
-        await showAuthNotice('Gagal Memuat Profil', (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Tidak dapat memverifikasi profil akun.') + ' Muat ulang aplikasi untuk mencoba lagi.');
         if (window.mkMotion) window.mkMotion.hideBrandLoading();
+        await showAuthNotice('Gagal Memuat Profil', (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Tidak dapat memverifikasi profil akun.') + ' Muat ulang aplikasi untuk mencoba lagi.');
         return;
       }
     }
@@ -293,8 +295,8 @@
       window.__mkAuthUserId=user.id;
     } catch (error) {
       applySessionIdentity(fallbackName,'user');
-      await showAuthNotice('Pemulihan Antrean', 'Penyimpanan lokal belum dapat dipulihkan. Data dipertahankan; muat ulang aplikasi.');
       if (window.mkMotion) window.mkMotion.hideBrandLoading();
+      await showAuthNotice('Pemulihan Antrean', 'Penyimpanan lokal belum dapat dipulihkan. Data dipertahankan; muat ulang aplikasi.');
       return;
     }
     // Report legacy queue existence only, never reveal or claim its payload.
@@ -1049,8 +1051,8 @@
       try {
         archiveQueuePin(deletingUid);
       } catch (error) {
-        await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
         if (window.mkMotion) window.mkMotion.hideBrandLoading();
+        await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
         return;
       }
     }
