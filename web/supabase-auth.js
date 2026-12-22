@@ -411,8 +411,10 @@
     el.querySelectorAll('input').forEach((inp) => inp.removeAttribute('aria-invalid'));
     if (submitMode === 'login') {
       const pass = el.querySelector('#mkPass').value;
+      if (window.mkMotion) window.mkMotion.showBrandLoading('Masuk ke akunmu…', 'Memuat dompet, transaksi, dan tema', true);
       const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
       if (error) {
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         errEl.textContent = toUserErrorMessage(error, en ? 'en' : 'id');
         authUi.focusAuthErrorField(el, 'mkPass', true);
         return;
@@ -1035,6 +1037,7 @@
       }
       if (!mayProceed) return;
     }
+    if (window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Mengamankan sesi dan data lokal', true);
     if (purgeDeleted) {
       await purgeDeletedAccountLocalData(deletingUid);
     } else {
@@ -1121,6 +1124,7 @@
     if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') {
       sb.auth.onAuthStateChange((event,session) => {
         if (event==='SIGNED_OUT' || (window.__mkAuthUserId && session?.user?.id && session.user.id!==window.__mkAuthUserId)) {
+          if (window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
           const wasActive=Boolean(window.__mkAuthUserId);
           window.__mkAuthUserId='';
           if (wasActive) setTimeout(()=>location.reload(),0);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.24.2">
+  <meta name="app-version" content="3.24.3">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -88,6 +88,34 @@
         <div class="lg:col-span-7 h-72 rounded-3xl bg-slate-200 dark:bg-slate-800"></div>
         <div class="lg:col-span-5 h-72 rounded-3xl bg-slate-200 dark:bg-slate-800"></div>
       </div>
+    </div>
+  </div>
+
+
+  <!-- Loading berlogo: ganti akun (tahan sampai proses selesai) dan
+       ganti tema (veil singkat non-blokir, tema tetap atomik). -->
+  <div id="mkBrandLoading" class="mk-brand-loading hide" role="status" aria-live="polite" aria-hidden="true">
+    <div class="mk-brand-loading-card">
+      <svg class="mk-brand-loading-logo" viewBox="0 0 512 512" role="img" aria-label="Logo MyKeuGuech">
+        <defs>
+          <linearGradient id="mkLoadBg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="var(--color-brand)"/><stop offset="100%" stop-color="var(--color-brand-ink)"/>
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="128" fill="url(#mkLoadBg)"/>
+        <g class="mk-load-wallet" transform="translate(96,120)">
+          <rect x="0" y="40" width="320" height="210" rx="32" fill="#ffffff"/>
+          <path d="M0 50 C0 30 20 20 50 20 L270 20 C300 20 320 30 320 50 L320 90 L0 90 Z" fill="#e2e8f0" opacity="0.85"/>
+          <rect x="220" y="115" width="100" height="60" rx="18" fill="#1e293b"/>
+          <circle class="mk-load-coin" cx="250" cy="145" r="14" fill="#fbbf24" stroke="#d97706" stroke-width="4"/>
+          <path class="mk-load-spark" d="M280 20 L290 0 L300 20 L320 30 L300 40 L290 60 L280 40 L260 30 Z" fill="#fef08a"/>
+          <path class="mk-load-spark mk-load-spark-b" d="M20 230 L26 215 L32 230 L47 236 L32 242 L26 257 L20 242 L5 236 Z" fill="#fef08a" opacity="0.9"/>
+        </g>
+      </svg>
+      <p class="mk-brand-loading-name">MyKeu<span>Guech</span></p>
+      <p class="mk-brand-loading-label" data-mk-loading-label>Memuat…</p>
+      <p class="mk-brand-loading-detail" data-mk-loading-detail></p>
+      <div class="mk-brand-loading-track" aria-hidden="true"><span class="mk-brand-loading-bar"></span></div>
     </div>
   </div>
 
@@ -180,7 +208,7 @@
             <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
           <span class="flex items-center gap-1.5 pl-8 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.24.2</span>
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.24.3</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>
@@ -337,6 +365,7 @@
   <!-- Android M3 Bottom Navigation Bar -->
   <nav id="mobileBottomNav" aria-label="Navigasi mobile"
        class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 px-1.5 pt-1.5 grid grid-cols-5 items-end">
+    <span class="mk-nav-indicator" aria-hidden="true"></span>
     <button type="button" data-action="switchView" data-args='["dashboard"]' data-mobile-nav="dashboard" class="mobile-nav-tab mobile-nav-active min-h-[56px] flex flex-col items-center justify-center gap-1 text-xs font-semibold text-slate-600 dark:text-slate-400 transition-colors">
       <span class="mobile-nav-icon w-14 h-8 rounded-full flex items-center justify-center">
         <i class="ph ph-squares-four text-[21px]" aria-hidden="true"></i>

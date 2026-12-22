@@ -18,6 +18,9 @@
       if (active && section !== 'more') btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     });
+    if (root.mkMotion && typeof root.mkMotion.slideNavIndicator === 'function') {
+      root.mkMotion.slideNavIndicator(true);
+    }
   }
 
   async function toggleBrowserNotifications() {

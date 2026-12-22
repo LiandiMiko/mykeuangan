@@ -363,6 +363,79 @@
     }
   }
 
+
+  // ---- Loading berlogo (23 Des 2026, permintaan Liandi) ----
+  // Overlay merek untuk ganti akun (login/logout/ganti user) dan
+  // ganti tema. Prinsip rasa cepat: tema tetap diterapkan atomik
+  // SEBELUM veil tampil dan veil tidak memblokir sentuhan
+  // (pointer-events:none di CSS) serta memudar sendiri <=320 ms —
+  // ia hanya memberi detail visual, bukan menahan pekerjaan.
+  // Ganti akun memakai mode tahan (hold) sampai proses nyata
+  // selesai/reload; pemanggil menyembunyikan saat gagal.
+  var brandLoadingTimer = 0;
+  function brandLoadingEl() {
+    return root.document && root.document.getElementById
+      ? root.document.getElementById('mkBrandLoading') : null;
+  }
+  function showBrandLoading(label, detail, hold) {
+    var el = brandLoadingEl();
+    if (!el || !el.classList) return false;
+    var labelEl = el.querySelector ? el.querySelector('[data-mk-loading-label]') : null;
+    var detailEl = el.querySelector ? el.querySelector('[data-mk-loading-detail]') : null;
+    if (labelEl && label) labelEl.textContent = label;
+    if (detailEl) detailEl.textContent = detail || '';
+    el.classList.remove('hide');
+    el.classList.add('mk-brand-loading-open');
+    el.setAttribute('aria-hidden', 'false');
+    if (brandLoadingTimer) root.clearTimeout(brandLoadingTimer);
+    brandLoadingTimer = 0;
+    if (!hold) {
+      brandLoadingTimer = root.setTimeout(hideBrandLoading, reducedMotion() ? 60 : 320);
+    }
+    return true;
+  }
+  function hideBrandLoading() {
+    var el = brandLoadingEl();
+    if (brandLoadingTimer) { root.clearTimeout(brandLoadingTimer); brandLoadingTimer = 0; }
+    if (!el || !el.classList) return false;
+    el.classList.remove('mk-brand-loading-open');
+    el.classList.add('hide');
+    el.setAttribute('aria-hidden', 'true');
+    return true;
+  }
+
+  // Indikator pil navigasi bawah yang meluncur antar-tab (pola
+  // tab-pill glide, ditulis ulang transform-only): posisi dihitung
+  // dari ikon tab aktif, digerakkan translateX; lebar tetap 56px
+  // (w-14 ikon) jadi tanpa scale/layout. Resize = reposisi instan
+  // lewat class tanpa transisi sesaat.
+  function slideNavIndicator(animate) {
+    var nav = root.document && root.document.getElementById
+      ? root.document.getElementById('mobileBottomNav') : null;
+    if (!nav || !nav.querySelector) return false;
+    var indicator = nav.querySelector('.mk-nav-indicator');
+    var active = nav.querySelector('.mobile-nav-active .mobile-nav-icon');
+    if (!indicator || !active || typeof active.getBoundingClientRect !== 'function') return false;
+    var navRect = nav.getBoundingClientRect();
+    var iconRect = active.getBoundingClientRect();
+    if (!navRect.width || !iconRect.width) return false;
+    var x = iconRect.left - navRect.left + (iconRect.width - 56) / 2;
+    if (!animate || reducedMotion()) indicator.classList.add('mk-nav-indicator-instant');
+    indicator.style.transform = 'translateX(' + Math.round(x) + 'px)';
+    indicator.classList.add('mk-nav-indicator-ready');
+    if (indicator.classList.contains('mk-nav-indicator-instant')
+      && typeof root.requestAnimationFrame === 'function') {
+      root.requestAnimationFrame(function () {
+        indicator.classList.remove('mk-nav-indicator-instant');
+      });
+    }
+    return true;
+  }
+  if (root.document && typeof root.addEventListener === 'function') {
+    root.addEventListener('resize', function () { slideNavIndicator(false); }, { passive: true });
+    root.addEventListener('orientationchange', function () { slideNavIndicator(false); }, { passive: true });
+  }
+
   root.mkMotion = {
     reducedMotion: reducedMotion,
     armUserMotion: armUserMotion,
@@ -377,7 +450,10 @@
     shake: shake,
     fillBars: fillBars,
     highlight: highlight,
-    exitItem: exitItem
+    exitItem: exitItem,
+    showBrandLoading: showBrandLoading,
+    hideBrandLoading: hideBrandLoading,
+    slideNavIndicator: slideNavIndicator
   };
   // Helper murni diekspos untuk tes (pola __mkPro di modul lain).
   root.__mkMotionPure = {

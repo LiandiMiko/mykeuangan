@@ -329,6 +329,14 @@
     });
 
     syncThemeColorMeta();
+    // Loading berlogo singkat: tema SUDAH terpasang atomik di atas,
+    // veil hanya detail visual non-blokir <=320ms (permintaan
+    // Liandi 23 Des). Boot/katalog (data belum siap) tidak tampil.
+    if (root.isDataReady && !alreadyApplied && root.mkMotion) {
+      const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
+      const found = names.find((n) => n[0] === theme);
+      root.mkMotion.showBrandLoading('Mengganti tema…', 'Tema ' + (found ? found[1] : theme) + ' diterapkan', false);
+    }
     // Backsound Pixel: hanya bunyi saat tema Pixel aktif (modul
     // menjaga sendiri aturan autoplay/bisu/terkunci/tersembunyi).
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
@@ -417,6 +425,9 @@
     const isDark = document.documentElement.classList.contains('dark');
     localStorage.setItem('mode', isDark ? 'dark' : 'light');
     syncThemeColorMeta();
+    if (root.isDataReady && root.mkMotion) {
+      root.mkMotion.showBrandLoading(isDark ? 'Mode gelap…' : 'Mode terang…', 'Tampilan disesuaikan', false);
+    }
     renderAll();
   }
 
@@ -1045,6 +1056,7 @@
       root.__mkInitialLoadInFlight = false;
       const loader = document.getElementById('appLoader');
       if (loader) loader.classList.add('hide');
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       // Tambal lag 2 langkah 3: jalur mana pun yang mengakhiri muat
       // awal (sukses, banner error, snapshot offline, tetap
       // terkunci PIN) harus melepas splash native — render pertama

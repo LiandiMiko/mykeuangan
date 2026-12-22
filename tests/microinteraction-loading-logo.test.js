@@ -1,0 +1,42 @@
+// Kontrak microinteraction + loading berlogo 23 Des 2026.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+test('overlay loading berlogo ada, non-blokir, detail label', () => {
+  const index = read('src/Index.html');
+  assert.match(index, /id="mkBrandLoading"/);
+  assert.match(index, /mk-load-coin/);
+  assert.match(index, /data-mk-loading-label/);
+  assert.match(index, /data-mk-loading-detail/);
+  const css = read('src/styles.html');
+  assert.match(css, /\.mk-brand-loading \{[^}]*pointer-events: none/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.mk-nav-indicator/);
+});
+
+test('ganti tema: veil sesudah tema atomik, hanya data siap + tema berubah', () => {
+  const shell = read('web/ui-shell.js');
+  assert.match(shell, /isDataReady && !alreadyApplied && root\.mkMotion/);
+  assert.match(shell, /showBrandLoading\('Mengganti tema…'/);
+  const motion = read('web/ui-motion.js');
+  assert.match(motion, /reducedMotion\(\) \? 60 : 320/);
+});
+
+test('ganti akun: login/logout/auth-change menampilkan loading tahan', () => {
+  const auth = read('web/supabase-auth.js');
+  assert.match(auth, /showBrandLoading\('Masuk ke akunmu…', '[^']+', true\)/);
+  assert.match(auth, /showBrandLoading\('Mengganti akun…', '[^']+', true\)/);
+  assert.match(auth, /hideBrandLoading\(\)/);
+});
+
+test('indikator nav transform-only, tanpa animasi layout', () => {
+  const motion = read('web/ui-motion.js');
+  assert.match(motion, /translateX\(' \+ Math\.round\(x\) \+ 'px\)/);
+  assert.doesNotMatch(motion, /indicator\.style\.(left|width)/);
+  const css = read('src/styles.html');
+  assert.match(css, /\.mk-nav-indicator \{[^}]*transition: transform/);
+  assert.match(read('src/Index.html'), /class="mk-nav-indicator"/);
+  assert.match(read('web/ui-pro-hooks.js'), /slideNavIndicator\(true\)/);
+});
