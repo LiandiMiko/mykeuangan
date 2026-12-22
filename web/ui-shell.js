@@ -425,10 +425,10 @@
     const isDark = document.documentElement.classList.contains('dark');
     localStorage.setItem('mode', isDark ? 'dark' : 'light');
     syncThemeColorMeta();
+    renderAll();
     if (root.isDataReady && root.mkMotion) {
       root.mkMotion.showBrandLoading(isDark ? 'Mode gelap…' : 'Mode terang…', 'Tampilan disesuaikan', false);
     }
-    renderAll();
   }
 
   function toggleSidebar() {

@@ -373,34 +373,72 @@
   // Ganti akun memakai mode tahan (hold) sampai proses nyata
   // selesai/reload; pemanggil menyembunyikan saat gagal.
   var brandLoadingTimer = 0;
+  var brandLoadingHold = false;
+  var brandLoadingToken = 0;
+  var BRAND_LOADING_EN = {
+    'Mengganti tema…': 'Switching theme…',
+    'Mode gelap…': 'Dark mode…',
+    'Mode terang…': 'Light mode…',
+    'Tampilan disesuaikan': 'Appearance updated',
+    'Masuk ke akunmu…': 'Signing in…',
+    'Memuat dompet, transaksi, dan tema': 'Loading wallets, transactions, and theme',
+    'Mengganti akun…': 'Switching account…',
+    'Mengamankan sesi dan data lokal': 'Securing your session and local data',
+    'Memuat sesi baru': 'Loading the new session'
+  };
+  function brandLoadingText(text) {
+    var en = false;
+    try { en = root.localStorage && root.localStorage.getItem('lang') === 'en'; } catch (_) { /* abaikan */ }
+    if (!en || !text) return text || '';
+    if (BRAND_LOADING_EN[text]) return BRAND_LOADING_EN[text];
+    return text.replace(/^Tema (.+) diterapkan$/, 'Theme $1 applied');
+  }
   function brandLoadingEl() {
     return root.document && root.document.getElementById
       ? root.document.getElementById('mkBrandLoading') : null;
   }
   function showBrandLoading(label, detail, hold) {
+    // Veil tema tidak menimpa loading akun yang sedang ditahan, dan
+    // pengguna reduced-motion tidak diberi kedip kartu tanpa gerak.
+    if (!hold && (brandLoadingHold || reducedMotion())) return false;
     var el = brandLoadingEl();
     if (!el || !el.classList) return false;
     var labelEl = el.querySelector ? el.querySelector('[data-mk-loading-label]') : null;
     var detailEl = el.querySelector ? el.querySelector('[data-mk-loading-detail]') : null;
-    if (labelEl && label) labelEl.textContent = label;
-    if (detailEl) detailEl.textContent = detail || '';
+    if (labelEl && label) labelEl.textContent = brandLoadingText(label);
+    if (detailEl) detailEl.textContent = brandLoadingText(detail || '');
+    var token = ++brandLoadingToken;
     el.classList.remove('hide');
-    el.classList.add('mk-brand-loading-open');
     el.setAttribute('aria-hidden', 'false');
-    if (brandLoadingTimer) root.clearTimeout(brandLoadingTimer);
-    brandLoadingTimer = 0;
-    if (!hold) {
-      brandLoadingTimer = root.setTimeout(hideBrandLoading, reducedMotion() ? 60 : 320);
+    if (typeof root.requestAnimationFrame === 'function') {
+      root.requestAnimationFrame(function () {
+        if (brandLoadingToken === token) el.classList.add('mk-brand-loading-open');
+      });
+    } else {
+      el.classList.add('mk-brand-loading-open');
     }
+    if (brandLoadingTimer) root.clearTimeout(brandLoadingTimer);
+    brandLoadingHold = Boolean(hold);
+    // Failsafe: hold pun tidak boleh nyangkut permanen bila jalur
+    // gagal pemanggil lupa menyembunyikan (audit penantang S1).
+    brandLoadingTimer = root.setTimeout(hideBrandLoading, hold ? 15000 : 320);
     return true;
   }
   function hideBrandLoading() {
     var el = brandLoadingEl();
     if (brandLoadingTimer) { root.clearTimeout(brandLoadingTimer); brandLoadingTimer = 0; }
+    brandLoadingHold = false;
     if (!el || !el.classList) return false;
+    var token = ++brandLoadingToken;
     el.classList.remove('mk-brand-loading-open');
-    el.classList.add('hide');
     el.setAttribute('aria-hidden', 'true');
+    if (reducedMotion() || typeof root.setTimeout !== 'function') {
+      el.classList.add('hide');
+    } else {
+      root.setTimeout(function () {
+        if (brandLoadingToken === token) el.classList.add('hide');
+      }, 170);
+    }
     return true;
   }
 

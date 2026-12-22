@@ -21,7 +21,7 @@ test('ganti tema: veil sesudah tema atomik, hanya data siap + tema berubah', () 
   assert.match(shell, /isDataReady && !alreadyApplied && root\.mkMotion/);
   assert.match(shell, /showBrandLoading\('Mengganti tema…'/);
   const motion = read('web/ui-motion.js');
-  assert.match(motion, /reducedMotion\(\) \? 60 : 320/);
+  assert.match(motion, /hold \? 15000 : 320/);
 });
 
 test('ganti akun: login/logout/auth-change menampilkan loading tahan', () => {
@@ -39,4 +39,37 @@ test('indikator nav transform-only, tanpa animasi layout', () => {
   assert.match(css, /\.mk-nav-indicator \{[^}]*transition: transform/);
   assert.match(read('src/Index.html'), /class="mk-nav-indicator"/);
   assert.match(read('web/ui-pro-hooks.js'), /slideNavIndicator\(true\)/);
+});
+
+test('perilaku: hold punya failsafe, veil tidak menimpa hold, reduced-motion tanpa veil', () => {
+  const vm = require('node:vm');
+  const timers = [];
+  const classes = new Set(['hide']);
+  const el = {
+    classList: {
+      add: (c) => classes.add(c), remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c), toggle: () => {}
+    },
+    setAttribute: () => {}, querySelector: () => null
+  };
+  const sandbox = {
+    console, localStorage: { getItem: () => 'id' },
+    document: {
+      hidden: false, documentElement: { classList: { add() {}, remove() {}, toggle() {} } },
+      getElementById: () => el, addEventListener: () => {}
+    },
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: (fn) => fn(),
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: () => {}, addEventListener: () => {}
+  };
+  sandbox.window = sandbox; sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/ui-motion.js'), sandbox);
+  assert.equal(sandbox.mkMotion.showBrandLoading('Mengganti akun…', '', true), true);
+  assert.equal(timers.at(-1).ms, 15000, 'hold wajib failsafe 15 detik');
+  assert.equal(sandbox.mkMotion.showBrandLoading('Mengganti tema…', '', false), false,
+    'veil tema tidak boleh menimpa hold akun');
+  timers.at(-1).fn();
+  assert.equal(classes.has('mk-brand-loading-open'), false, 'failsafe menyembunyikan');
 });

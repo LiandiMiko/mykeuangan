@@ -261,6 +261,7 @@
         console.error('finishLogin', e);
         await showAuthNotice('Profil Tidak Ditemukan', 'Profil akun belum tersedia. Hubungi administrator untuk menyelesaikan penyiapan akun.');
         try { await sb.auth.signOut(); } catch (_) { /* ignore sign-out failure */ }
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         return;
       }
       // Cache is only a fallback while genuinely offline — and a cached
@@ -272,11 +273,13 @@
         } else {
           console.error('finishLogin', e);
           await showAuthNotice('Gagal Memuat Profil', 'Profil offline tidak dapat diverifikasi. Sambungkan internet dan muat ulang aplikasi.');
+          if (window.mkMotion) window.mkMotion.hideBrandLoading();
           return;
         }
       } else {
         console.error('finishLogin', e);
         await showAuthNotice('Gagal Memuat Profil', (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Tidak dapat memverifikasi profil akun.') + ' Muat ulang aplikasi untuk mencoba lagi.');
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         return;
       }
     }
@@ -291,6 +294,7 @@
     } catch (error) {
       applySessionIdentity(fallbackName,'user');
       await showAuthNotice('Pemulihan Antrean', 'Penyimpanan lokal belum dapat dipulihkan. Data dipertahankan; muat ulang aplikasi.');
+      if (window.mkMotion) window.mkMotion.hideBrandLoading();
       return;
     }
     // Report legacy queue existence only, never reveal or claim its payload.
@@ -594,6 +598,7 @@
         try {
           await executeAuthSubmit(mode, el, errEl);
         } catch (error) {
+          if (window.mkMotion) window.mkMotion.hideBrandLoading();
           errEl.textContent = toUserErrorMessage(error, isAuthEn() ? 'en' : 'id');
         } finally {
           isSubmitting = false;
@@ -1045,6 +1050,7 @@
         archiveQueuePin(deletingUid);
       } catch (error) {
         await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         return;
       }
     }
@@ -1124,8 +1130,8 @@
     if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') {
       sb.auth.onAuthStateChange((event,session) => {
         if (event==='SIGNED_OUT' || (window.__mkAuthUserId && session?.user?.id && session.user.id!==window.__mkAuthUserId)) {
-          if (window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
           const wasActive=Boolean(window.__mkAuthUserId);
+          if (wasActive && window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
           window.__mkAuthUserId='';
           if (wasActive) setTimeout(()=>location.reload(),0);
         }
