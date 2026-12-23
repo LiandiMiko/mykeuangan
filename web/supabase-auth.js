@@ -225,6 +225,7 @@
     window.__mkAuthUserId = '';
     const user = session && session.user;
     if (!user || !user.id) {
+      if (window.mkMotion) window.mkMotion.hideBrandLoading();
       await showAuthNotice('Sesi Tidak Tersedia', 'Sesi tidak dapat dipulihkan. Muat ulang aplikasi dan masuk kembali.');
       return;
     }
@@ -244,6 +245,7 @@
           throw new Error('Profil akun belum tersedia. Hubungi administrator untuk menyelesaikan penyiapan akun.');
         }
         if (prof.status !== 'active') {
+          if (window.mkMotion) window.mkMotion.hideBrandLoading();
           await showAuthNotice('Akun Nonaktif', 'Akun Anda belum aktif. Hubungi administrator untuk bantuan.');
           await sb.auth.signOut();
           location.reload();
@@ -259,6 +261,7 @@
       // start a session for an account the server does not recognise.
       if (profileMissing && online) {
         console.error('finishLogin', e);
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         await showAuthNotice('Profil Tidak Ditemukan', 'Profil akun belum tersedia. Hubungi administrator untuk menyelesaikan penyiapan akun.');
         try { await sb.auth.signOut(); } catch (_) { /* ignore sign-out failure */ }
         return;
@@ -271,11 +274,13 @@
           applySessionIdentity(cached.displayName || fallbackName, 'user');
         } else {
           console.error('finishLogin', e);
+          if (window.mkMotion) window.mkMotion.hideBrandLoading();
           await showAuthNotice('Gagal Memuat Profil', 'Profil offline tidak dapat diverifikasi. Sambungkan internet dan muat ulang aplikasi.');
           return;
         }
       } else {
         console.error('finishLogin', e);
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         await showAuthNotice('Gagal Memuat Profil', (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : 'Tidak dapat memverifikasi profil akun.') + ' Muat ulang aplikasi untuk mencoba lagi.');
         return;
       }
@@ -290,6 +295,7 @@
       window.__mkAuthUserId=user.id;
     } catch (error) {
       applySessionIdentity(fallbackName,'user');
+      if (window.mkMotion) window.mkMotion.hideBrandLoading();
       await showAuthNotice('Pemulihan Antrean', 'Penyimpanan lokal belum dapat dipulihkan. Data dipertahankan; muat ulang aplikasi.');
       return;
     }
@@ -411,8 +417,10 @@
     el.querySelectorAll('input').forEach((inp) => inp.removeAttribute('aria-invalid'));
     if (submitMode === 'login') {
       const pass = el.querySelector('#mkPass').value;
+      if (window.mkMotion) window.mkMotion.showBrandLoading('Masuk ke akunmu…', 'Memuat dompet, transaksi, dan tema', true);
       const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
       if (error) {
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         errEl.textContent = toUserErrorMessage(error, en ? 'en' : 'id');
         authUi.focusAuthErrorField(el, 'mkPass', true);
         return;
@@ -592,6 +600,7 @@
         try {
           await executeAuthSubmit(mode, el, errEl);
         } catch (error) {
+          if (window.mkMotion) window.mkMotion.hideBrandLoading();
           errEl.textContent = toUserErrorMessage(error, isAuthEn() ? 'en' : 'id');
         } finally {
           isSubmitting = false;
@@ -1035,12 +1044,14 @@
       }
       if (!mayProceed) return;
     }
+    if (window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Mengamankan sesi dan data lokal', true);
     if (purgeDeleted) {
       await purgeDeletedAccountLocalData(deletingUid);
     } else {
       try {
         archiveQueuePin(deletingUid);
       } catch (error) {
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
         return;
       }
@@ -1122,6 +1133,7 @@
       sb.auth.onAuthStateChange((event,session) => {
         if (event==='SIGNED_OUT' || (window.__mkAuthUserId && session?.user?.id && session.user.id!==window.__mkAuthUserId)) {
           const wasActive=Boolean(window.__mkAuthUserId);
+          if (wasActive && window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
           window.__mkAuthUserId='';
           if (wasActive) setTimeout(()=>location.reload(),0);
         }
