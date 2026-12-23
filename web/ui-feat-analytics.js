@@ -23,6 +23,16 @@
     return /^(utang|piutang)/i.test(String((tx && tx.kategori) || '').trim());
   }
 
+  // Audit lag 23 Des 2026: pencarian histori tanpa debounce =
+  // scan+render 100 baris per ketikan. Jalur input ditunda 180 ms;
+  // pemanggil programatik tetap langsung filterHistoriView().
+  let _historiSearchTimer = 0;
+  function filterHistoriViewDebounced() {
+    if (_historiSearchTimer) clearTimeout(_historiSearchTimer);
+    _historiSearchTimer = setTimeout(() => { _historiSearchTimer = 0; filterHistoriView(); }, 180);
+  }
+  root.filterHistoriViewDebounced = filterHistoriViewDebounced;
+
   function filterHistoriView() {
     const listIn = document.getElementById('listViewIn');
     const listOut = document.getElementById('listViewOut');

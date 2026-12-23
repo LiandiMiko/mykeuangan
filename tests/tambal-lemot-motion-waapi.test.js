@@ -47,8 +47,8 @@ test('waapi: enterView menganimasikan anak via el.animate, arah+stagger lama, ta
     assert.equal(keyframes[0].opacity, 0);
     assert.equal(keyframes[1].opacity, 1);
     assert.doesNotMatch(JSON.stringify(keyframes), /scale/, 'scale dibuang dari jalur masuk');
-    assert.equal(options.duration, 380);
-    assert.equal(options.delay, i * 45, 'stagger 45 ms dipertahankan');
+    assert.equal(options.duration, 240);
+    assert.equal(options.delay, i * 18, 'stagger 18 ms audit lag');
     assert.equal(options.fill, 'backwards');
     assert.equal(el.calls[0].id, 'mk-motion');
   });
@@ -64,8 +64,8 @@ test('waapi: staggerIn + fillBars terdaftar, maks 12/24, delay berurutan', () =>
   const container = { querySelectorAll: () => rows };
   assert.equal(mkMotion.staggerIn(container), true);
   assert.equal(rows.filter((r) => r.calls.length).length, 12, 'stagger maks 12 baris');
-  assert.equal(rows[3].calls[0].options.delay, 120);
-  assert.equal(rows[3].calls[0].options.duration, 320);
+  assert.equal(rows[3].calls[0].options.delay, 60);
+  assert.equal(rows[3].calls[0].options.duration, 240);
   assert.doesNotMatch(JSON.stringify(rows[0].calls[0].keyframes), /scale/, 'scale dibuang dari stagger');
 
   const bars = Array.from({ length: 30 }, () => fakeEl());
@@ -74,8 +74,8 @@ test('waapi: staggerIn + fillBars terdaftar, maks 12/24, delay berurutan', () =>
   assert.equal(bars.filter((b) => b.calls.length).length, 24, 'fillBars maks 24 bar');
   assert.match(bars[0].calls[0].keyframes[0].transform, /scaleX\(0\)/);
   assert.match(bars[0].calls[0].keyframes[1].transform, /scaleX\(0\.5\)/, 'fraksi dari data-fraction');
-  assert.equal(bars[0].calls[0].options.duration, 650);
-  assert.equal(bars[10].calls[0].options.delay, 320, 'delay mentok di bar ke-8');
+  assert.equal(bars[0].calls[0].options.duration, 400);
+  assert.equal(bars[10].calls[0].options.delay, 200, 'delay mentok di bar ke-8');
 });
 
 test('waapi: animasi baru membatalkan mk-motion lama saja, bukan animasi CSS', () => {

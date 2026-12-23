@@ -153,21 +153,26 @@
     const f = Math.pow(10, currencyDecimals(code));
     return Math.round(n * f) / f;
   }
+  const _moneyFmtCache = {};
+  function _moneyFmt(key, make) {
+    if (!_moneyFmtCache[key]) _moneyFmtCache[key] = make();
+    return _moneyFmtCache[key];
+  }
   function formatMoney(amount, code, locale) {
     const cur = normalizeCurrency(code);
     const meta = CURRENCY_BY_CODE[cur];
     const n = Number(amount) || 0;
     if (cur === 'USDT' || cur === 'USDC') {
-      const body = new Intl.NumberFormat(locale || 'id-ID', {
+      const body = _moneyFmt((locale || 'id-ID') + '|' + cur + '|6', () => new Intl.NumberFormat(locale || 'id-ID', {
         minimumFractionDigits: meta.decimals, maximumFractionDigits: 6
-      }).format(n);
+      })).format(n);
       return cur + ' ' + body;
     }
     try {
-      return new Intl.NumberFormat(locale || 'id-ID', {
+      return _moneyFmt((locale || 'id-ID') + '|' + cur, () => new Intl.NumberFormat(locale || 'id-ID', {
         style: 'currency', currency: cur,
         minimumFractionDigits: meta.decimals, maximumFractionDigits: meta.decimals
-      }).format(n);
+      })).format(n);
     } catch (_) {
       return cur + ' ' + n.toFixed(meta.decimals);
     }

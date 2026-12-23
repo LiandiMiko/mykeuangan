@@ -21,7 +21,7 @@ test('ganti tema: veil sesudah tema atomik, hanya data siap + tema berubah', () 
   assert.match(shell, /isDataReady && !alreadyApplied && root\.mkMotion/);
   assert.match(shell, /showBrandLoading\('Mengganti tema…'/);
   const motion = read('web/ui-motion.js');
-  assert.match(motion, /hold \? 15000 : 320/);
+  assert.match(motion, /hold \? 15000 : 180/);
 });
 
 test('ganti akun: login/logout/auth-change menampilkan loading tahan', () => {

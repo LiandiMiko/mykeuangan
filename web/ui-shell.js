@@ -421,11 +421,35 @@
   function toggleDarkMode() {
     // Sama seperti ganti tema: atomik, tanpa badai transisi warna.
     beginAtomicThemeSwitch();
+    // Audit lag 23 Des 2026: renderAll() di sini menggambar ulang
+    // panel aktif penuh + memicu prewarm panel lain (terukur
+    // 419-575 ms sinkron throttle 4x seed 5.000) padahal gelap/
+    // terang murni class CSS — hanya canvas grafik yang perlu
+    // diwarnai ulang, sama seperti setTheme. Panel grafik view
+    // lain ditandai kotor, digambar saat dibuka.
     document.documentElement.classList.toggle('dark');
     const isDark = document.documentElement.classList.contains('dark');
     localStorage.setItem('mode', isDark ? 'dark' : 'light');
     syncThemeColorMeta();
-    renderAll();
+    if (root.isDataReady) {
+      const active = activeViewId();
+      ['dashboard', 'budgeting', 'aset'].forEach((v) => { if (v !== active) dirtyViews.add(v); });
+      const token = (root.__mkThemeChartToken || 0) + 1;
+      root.__mkThemeChartToken = token;
+      const work = () => {
+        if (root.__mkThemeChartToken !== token || activeViewId() !== active) { dirtyViews.add(active); return; }
+        let recolored = false;
+        try { recolored = typeof root.recolorThemeCharts === 'function' && root.recolorThemeCharts(active); } catch (_) { recolored = false; }
+        if (!recolored && (active === 'dashboard' || active === 'budgeting' || active === 'aset')) {
+          dirtyViews.add(active); renderViewPanels(active);
+        }
+      };
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.__mkThemeChartWork = new Promise((resolve) => {
+          root.requestAnimationFrame(() => { try { work(); } finally { resolve(); } });
+        });
+      } else { work(); root.__mkThemeChartWork = Promise.resolve(); }
+    }
     if (root.isDataReady && root.mkMotion) {
       root.mkMotion.showBrandLoading(isDark ? 'Mode gelap…' : 'Mode terang…', 'Tampilan disesuaikan', false);
     }
@@ -441,9 +465,9 @@
   }
 
   if (typeof document !== 'undefined' && document.addEventListener) {
-    const markNavigated = () => { root.__mkUserNavigated = true; };
-    document.addEventListener('pointerdown', markNavigated, { once: true, passive: true });
-    document.addEventListener('keydown', markNavigated, { once: true });
+    const markNavigated = () => { root.__mkUserNavigated = true; root.__mkLastInteractionAt = Date.now(); };
+    document.addEventListener('pointerdown', markNavigated, { passive: true });
+    document.addEventListener('keydown', markNavigated);
   }
 
   const DEMO_ALLOWED_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);
@@ -706,6 +730,15 @@
 
     // Gelombang 1 muat bertahap: modul view berat dimuat saat view
     // pertama dibuka (dari cache SW, jadi instan + offline bisa).
+    // Audit lag 23 Des 2026: view tanpa modul lazy (dashboard,
+    // histori, budgeting, form) dulu tetap ditandai kotor dan
+    // digambar ULANG di lazyReady.then di bawah — render dobel
+    // tiap pindah tab (terukur long task 221-439 ms throttle 4x
+    // seed 5.000 walau panel bersih). Gambar ulang hanya perlu
+    // bila modul lazy view ini benar-benar belum termuat saat
+    // switch (panel pertama bisa melewatkan fungsi lazy).
+    const lazyModulesPending = !root.mkLazy || !root.mkLazy.viewModules
+      || (root.mkLazy.viewModules[id] || []).some((f) => !root.mkLazy.isLoaded(f));
     const lazyReady = (root.mkLazy && typeof root.mkLazy.ensureView === 'function')
       ? root.mkLazy.ensureView(id).then(() => true).catch((e) => { console.error('lazy view err:', e); return false; })
       : Promise.resolve(true);
@@ -713,6 +746,12 @@
     // ini masih aktif (pengguna bisa sudah pindah tab); gagal muat =
     // pesan jujur + retry, view tetap kotor (tidak ditelan).
     lazyReady.then((ok) => {
+      if (!lazyModulesPending && ok) {
+        // Tidak ada modul baru tiba: panel sudah mutakhir dari
+        // renderViewPanels sinkron di atas, jangan gambar ulang.
+        if (id === 'laporan' && activeViewId() === id && typeof root.bindReportControls === 'function') root.bindReportControls();
+        return;
+      }
       dirtyViews.add(id);
       if (activeViewId() !== id) return;
       if (!ok) { showLazyLoadError(id); return; }
@@ -794,7 +833,13 @@
       const scrolling = typeof document !== 'undefined' && document.documentElement
         && document.documentElement.classList
         && document.documentElement.classList.contains('mk-scrolling');
-      if (scrolling) {
+      // Audit lag 23 Des 2026: prewarm panel berat (270-620 ms)
+      // tidak boleh menyela interaksi yang baru saja terjadi
+      // (login, catat, ganti tema/gelap) — tunda sampai pengguna
+      // benar-benar diam, maks ±6 dtk lalu serahkan ke buka tab.
+      const justInteracted = root.__mkLastInteractionAt
+        && (Date.now() - root.__mkLastInteractionAt) < 1500;
+      if (scrolling || justInteracted) {
         if (scrollRetries < 20) setTimeout(() => queueIdlePrewarm(version, warmAgg, scrollRetries + 1), 300);
         return;
       }

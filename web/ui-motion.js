@@ -182,7 +182,7 @@
         { transform: 'translate(' + (dir * 18) + 'px, 14px)', opacity: 0 },
         { transform: 'translate(0px, 0px)', opacity: 1 }
       ], {
-        duration: DUR.view * 1000, delay: i * 45,
+        duration: 240, delay: i * 18,
         easing: EASE_OUT, fill: 'backwards'
       });
       if (anim) started = true;
@@ -202,7 +202,7 @@
         { transform: 'translate(10px, 8px)', opacity: 0 },
         { transform: 'translate(0px, 0px)', opacity: 1 }
       ], {
-        duration: 320, delay: i * 40,
+        duration: 240, delay: i * 20,
         easing: EASE_OUT, fill: 'backwards'
       });
       if (anim) started = true;
@@ -294,7 +294,7 @@
         { transform: 'scaleX(0)' },
         { transform: 'scaleX(' + f + ')' }
       ], {
-        duration: 650, delay: Math.min(i, 8) * 40,
+        duration: 400, delay: Math.min(i, 8) * 25,
         easing: EASE_OUT, fill: 'backwards'
       });
       if (anim) started = true;
@@ -421,7 +421,7 @@
     brandLoadingHold = Boolean(hold);
     // Failsafe: hold pun tidak boleh nyangkut permanen bila jalur
     // gagal pemanggil lupa menyembunyikan (audit penantang S1).
-    brandLoadingTimer = root.setTimeout(hideBrandLoading, hold ? 15000 : 320);
+    brandLoadingTimer = root.setTimeout(hideBrandLoading, hold ? 15000 : 180);
     return true;
   }
   function hideBrandLoading() {
@@ -437,7 +437,7 @@
     } else {
       root.setTimeout(function () {
         if (brandLoadingToken === token) el.classList.add('hide');
-      }, 170);
+      }, 120);
     }
     return true;
   }

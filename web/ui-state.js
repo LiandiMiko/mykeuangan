@@ -613,9 +613,13 @@
     });
   }
 
-  const _origFormatRupiah = (a) => new Intl.NumberFormat('id-ID', {
+  // Audit lag 23 Des 2026: formatter Intl dibuat ulang per panggilan
+  // (daftar 100 baris = ratusan konstruksi). Cache sekali pakai ulang.
+  const _rupiahFmt = new Intl.NumberFormat('id-ID', {
     style: 'currency', currency: 'IDR', minimumFractionDigits: 0
-  }).format(a || 0);
+  });
+  const _origFormatRupiah = (a) => _rupiahFmt.format(a || 0);
+  const _tanggalFmt = {};
 
   // U6: tanggal tampil lokal (15 Des), ISO tetap nilai tersembunyi.
   root.formatTanggalLokal = function (iso) {
@@ -623,7 +627,8 @@
     if (!m) return s;
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     const loc = (typeof root.currentLang !== 'undefined' && root.currentLang === 'en') ? 'en-GB' : 'id-ID';
-    return new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' }).format(d);
+    if (!_tanggalFmt[loc]) _tanggalFmt[loc] = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short' });
+    return _tanggalFmt[loc].format(d);
   };
   const formatRupiah = (a) => {
     if (root.hideNominal) return 'Rp ••••••';
