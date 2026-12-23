@@ -379,6 +379,13 @@
   // - Mode tahan (hold, login/logout/demo) tampil sampai pemanggil
   //   menyembunyikan saat selesai/gagal; failsafe 15 dtk per tahap
   //   (di-reset tiap langkah) supaya tidak nyangkut permanen.
+  //   Pengecualian menunggu PIN pengguna: suspendBrandLoading()
+  //   menyembunyikan kartu + mencabut failsafe selama prompt PIN
+  //   (pengguna boleh berpikir selama apa pun, label "mengambil
+  //   data" tidak boleh berbohong di belakang prompt), lalu
+  //   resumeBrandLoading() menampilkannya lagi tepat saat tahap
+  //   nyata berikutnya jalan — failsafe yang sudah lewat selama
+  //   PIN tidak membuat kartu hilang permanen.
   // - Reduced-motion: kartu teks statis (animasi CSS hanya di
   //   @media no-preference), langkah tetap terbaca + aria-live.
   // - Non-blokir (pointer-events:none), z-1010 di bawah Swal 1060.
@@ -386,6 +393,9 @@
   var brandLoadingWatchTimer = 0;
   var brandLoadingHold = false;
   var brandLoadingShown = false;
+  var brandLoadingSuspended = false;
+  var brandLoadingLabel = '';
+  var brandLoadingDetail = '';
   var brandLoadingToken = 0;
   var BRAND_LOADING_THRESHOLD_MS = 140;
   var BRAND_LOADING_FAILSAFE_MS = 15000;
@@ -405,6 +415,9 @@
     'Mendaftarkan akun ke server': 'Registering your account with the server',
     'Masuk dengan Google…': 'Signing in with Google…',
     'Membuka halaman Google': 'Opening the Google page',
+    'Menunggu kamu selesai di Google': 'Waiting for you to finish in Google',
+    'Keluar dari akun…': 'Signing out…',
+    'Membersihkan data akun terhapus': 'Clearing the deleted account data',
     'Mengalihkan ke Google': 'Redirecting to Google',
     'Menukar kode Google menjadi sesi': 'Exchanging the Google code for a session',
     'Mengganti akun…': 'Switching account…',
@@ -424,6 +437,10 @@
     if (!en || !text) return text || '';
     if (BRAND_LOADING_EN[text]) return BRAND_LOADING_EN[text];
     return text
+      .replace(/^Menggambar tampilan (.+)$/, function (_, n) {
+        var names = { histori: 'history', 'catat transaksi': 'the transaction form', laporan: 'reports', aset: 'assets', budgeting: 'budgeting', utang: 'debts', AI: 'AI', pengaturan: 'settings', admin: 'admin', pembaruan: 'updates' };
+        return 'Drawing ' + (names[n] || n);
+      })
       .replace(/^Tema (.+) diterapkan$/, function (_, n) { return 'Theme ' + (n === 'Biru' ? 'Blue' : n) + ' applied'; })
       .replace(/^Mewarnai ulang grafik tema (.+)$/, function (_, n) { return 'Recolouring ' + (n === 'Biru' ? 'Blue' : n) + ' theme charts'; })
       .replace(/^Mewarnai ulang grafik mode (gelap|terang)$/, function (_, n) { return 'Recolouring charts for ' + (n === 'gelap' ? 'dark' : 'light') + ' mode'; });
@@ -433,6 +450,8 @@
       ? root.document.getElementById('mkBrandLoading') : null;
   }
   function setBrandLoadingTexts(label, detail) {
+    if (label) brandLoadingLabel = label;
+    if (detail !== undefined) brandLoadingDetail = detail || '';
     var el = brandLoadingEl();
     if (!el || !el.querySelector) return;
     var labelEl = el.querySelector('[data-mk-loading-label]');
@@ -452,6 +471,7 @@
     setBrandLoadingTexts(label, detail);
     brandLoadingToken += 1;
     brandLoadingShown = true;
+    brandLoadingSuspended = false;
     el.classList.remove('hide');
     el.setAttribute('aria-hidden', 'false');
     if (typeof root.requestAnimationFrame === 'function') {
@@ -470,6 +490,13 @@
   // aktif (mis. sesi dipulihkan/OAuth kembali), langkah pertama ini
   // yang memulainya sebagai hold dengan label yang diberikan.
   function stepBrandLoading(detail, label, onlyIfActive) {
+    if (brandLoadingSuspended) {
+      // Selama prompt PIN: catat teks tahap berikutnya saja,
+      // jangan tampilkan kartu dan jangan pasang failsafe —
+      // resumeBrandLoading() yang menampilkannya lagi.
+      setBrandLoadingTexts(label, detail);
+      return true;
+    }
     if (!brandLoadingHold) {
       // onlyIfActive: tahap muat awal tidak boleh MEMULAI loading
       // sendiri — cold start tamu menunggu di layar masuk, bukan
@@ -482,7 +509,39 @@
     return true;
   }
   function isBrandLoadingActive() {
-    return brandLoadingHold && brandLoadingShown;
+    return brandLoadingHold && brandLoadingShown && !brandLoadingSuspended;
+  }
+  // Jeda kartu selama menunggu PIN pengguna (temuan penantang
+  // PR #94): kartu disembunyikan di belakang prompt PIN dan
+  // failsafe 15 dtk dicabut, jadi label tahap fetch tidak
+  // berbohong selama pengguna berpikir dan kartu tidak mati
+  // permanen bila PIN dimasukkan sesudah 15 dtk. Hanya menjeda
+  // kartu hold yang memang sedang tampil; cold start tamu
+  // (tidak ada kartu) tetap tidak ditutupi apa pun.
+  function suspendBrandLoading() {
+    if (!brandLoadingHold || !brandLoadingShown || brandLoadingSuspended) return false;
+    if (brandLoadingTimer) { root.clearTimeout(brandLoadingTimer); brandLoadingTimer = 0; }
+    if (brandLoadingWatchTimer) { root.clearTimeout(brandLoadingWatchTimer); brandLoadingWatchTimer = 0; }
+    brandLoadingSuspended = true;
+    brandLoadingShown = false;
+    brandLoadingToken += 1;
+    var el = brandLoadingEl();
+    if (el && el.classList) {
+      el.classList.remove('mk-brand-loading-open');
+      el.classList.add('hide');
+      el.setAttribute('aria-hidden', 'true');
+    }
+    return true;
+  }
+  // PIN benar -> tampilkan lagi kartu mengikuti tahap nyata
+  // berikutnya (detail/label boleh diganti pemanggil; bawaan:
+  // teks terakhir sebelum jeda). Tanpa jeda sebelumnya, tidak
+  // memulai kartu baru.
+  function resumeBrandLoading(detail, label) {
+    if (!brandLoadingSuspended) return false;
+    brandLoadingSuspended = false;
+    return showBrandLoading(label || brandLoadingLabel || 'Masuk ke akunmu…',
+      detail !== undefined ? detail : brandLoadingDetail, true);
   }
   // Pantau kerja nyata (ganti tema/gelap): kartu hanya muncul bila
   // kerja belum selesai sesudah ambang, lalu hilang segera selesai.
@@ -517,6 +576,7 @@
     if (brandLoadingWatchTimer) { root.clearTimeout(brandLoadingWatchTimer); brandLoadingWatchTimer = 0; }
     brandLoadingHold = false;
     brandLoadingShown = false;
+    brandLoadingSuspended = false;
     if (!el || !el.classList) return false;
     var token = ++brandLoadingToken;
     el.classList.remove('mk-brand-loading-open');
@@ -580,6 +640,8 @@
     exitItem: exitItem,
     showBrandLoading: showBrandLoading,
     stepBrandLoading: stepBrandLoading,
+    suspendBrandLoading: suspendBrandLoading,
+    resumeBrandLoading: resumeBrandLoading,
     watchBrandLoading: watchBrandLoading,
     isBrandLoadingActive: isBrandLoadingActive,
     hideBrandLoading: hideBrandLoading,

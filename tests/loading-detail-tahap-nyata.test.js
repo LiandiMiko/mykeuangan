@@ -137,9 +137,12 @@ test('pengikat tahap nyata per jalur (sebelum await/render tahap itu)', () => {
   assert.ok(auth.indexOf('Mendaftarkan akun ke server') < auth.indexOf('sb.auth.signUp'));
   assert.match(auth, /Membuka halaman Google/);
   assert.match(auth, /Mengalihkan ke Google/);
-  // logout berurutan
-  const order = ['Memeriksa antrean offline', 'Mengamankan sesi dan data lokal', 'Menutup sesi di server', 'Membersihkan data lokal']
-    .map((t) => auth.indexOf(t));
+  // logout berurutan (label awal force/normal dipilih ternary
+  // sebelum guard; langkah sesudahnya berurutan)
+  assert.ok(auth.indexOf('Memeriksa antrean offline') < auth.indexOf('await guardOfflineQueueBeforeLogout()'));
+  const logoutBody = auth.slice(auth.indexOf('window.logout'));
+  const order = ['Mengamankan sesi dan data lokal', 'Menutup sesi di server', 'Membersihkan data lokal']
+    .map((t) => logoutBody.lastIndexOf(t));
   assert.deepEqual(order, [...order].sort((x, y) => x - y));
   const api = read('web/supabase-api.js');
   assert.match(api, /Menyiapkan mode demo…/);
@@ -150,7 +153,8 @@ test('pengikat tahap nyata per jalur (sebelum await/render tahap itu)', () => {
   const shell = shellFull.slice(shellFull.indexOf('async function loadInitialAppData'));
   assert.ok(shell.indexOf('Mengambil dompet, transaksi, dan tema') < shell.indexOf("callServer('getInitialData')"));
   assert.ok(shell.indexOf('Menyusun data keuanganmu') < shell.indexOf('applyLoadedInitialData(data)'));
-  assert.ok(shell.indexOf('Menggambar dashboard') < shell.indexOf('finishReadyUiState();'));
+  assert.ok(shell.indexOf('initialRenderDetail()') < shell.indexOf('finishReadyUiState();'),
+    'label render pertama mengikuti view hash nyata, sebelum render');
   // tidak ada persen karangan / delay kosmetik di jalur loading
   const motion = read('web/ui-motion.js');
   assert.doesNotMatch(motion, /brandLoading[^;]*%|setTimeout\([^,]+,\s*(?:[1-9]\d{2,})\)[^;]*step/);

@@ -1048,7 +1048,13 @@
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
     const deletingUid = window.__mkAuthUserId || localStorage.getItem('mk_last_user_id') || '';
-    if (window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memeriksa antrean offline', true);
+    // Logout force (sesudah hapus akun) melewati pemeriksaan
+    // antrean offline — labelnya tidak boleh mengklaim tahap
+    // yang tidak jalan (temuan ringan penantang PR #94).
+    if (window.mkMotion) window.mkMotion.showBrandLoading(
+      force ? 'Keluar dari akun…' : 'Mengganti akun…',
+      force ? (purgeDeleted ? 'Membersihkan data akun terhapus' : 'Mengamankan sesi dan data lokal')
+        : 'Memeriksa antrean offline', true);
     if (!force) {
       let mayProceed = false;
       try {
@@ -1065,7 +1071,12 @@
     }
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Mengamankan sesi dan data lokal');
     if (purgeDeleted) {
-      await purgeDeletedAccountLocalData(deletingUid);
+      // Best-effort: purge yang melempar tidak boleh membuat
+      // logout macet dengan kartu loading nyangkut — sesi tetap
+      // ditutup dan halaman dimuat ulang di bawah.
+      try {
+        await purgeDeletedAccountLocalData(deletingUid);
+      } catch (_) { /* abaikan: lanjut tutup sesi */ }
     } else {
       try {
         archiveQueuePin(deletingUid);

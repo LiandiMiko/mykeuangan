@@ -330,6 +330,28 @@
     root.mkMotion.watchBrandLoading(label, detail, painted);
   }
 
+  // Temuan penantang PR #94: kerja sinkron+paint ganti tema yang
+  // melewati ambang 140 ms membuat kartu watch baru terpaint
+  // SESUDAH kerja beratnya selesai (timer tidak bisa jalan
+  // selama main thread sibuk). Untuk tema yang terprediksi
+  // berat — Pixel (CRT/filter + backsound), masuk maupun keluar
+  // — kartu ditampilkan SEBELUM class tema berubah, jadi ia
+  // ikut terpaint bersama tema baru dan hilang segera kerja
+  // grafik+paint selesai (watchThemeWork yang menyembunyikan).
+  // Tema ringan tidak diubah sama sekali: tetap instan tanpa
+  // kartu bila selesai sebelum ambang. Batas jujur: pada
+  // perangkat sangat lambat paint tema baru tetap bisa mendahului
+  // kartu sesaat; kartu tidak pernah menahan/menunda ganti tema.
+  function preShowHeavyThemeWork(label, detail) {
+    if (!root.mkMotion || typeof root.mkMotion.showBrandLoading !== 'function') return;
+    root.mkMotion.showBrandLoading(label, detail, false);
+  }
+  function themeDisplayName(theme) {
+    const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
+    const found = names.find((n) => n[0] === theme);
+    return found ? found[1] : theme;
+  }
+
   function setTheme(t) {
     const theme = availableThemes.has(t) ? t : '';
     const rootCls = document.documentElement.classList;
@@ -341,6 +363,10 @@
       : !['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'].some((c) => rootCls.contains(c)))
       && rootCls.contains('dark') === (localStorage.getItem('mode') === 'dark')
       && localStorage.getItem('theme') === theme;
+    if (!alreadyApplied && root.isDataReady
+      && (theme === 'theme-pixel' || rootCls.contains('theme-pixel'))) {
+      preShowHeavyThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + themeDisplayName(theme));
+    }
     if (!alreadyApplied) beginAtomicThemeSwitch();
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
@@ -434,15 +460,21 @@
         work();
         root.__mkThemeChartWork = Promise.resolve();
       }
-      const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
-      const found = names.find((n) => n[0] === theme);
-      watchThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + (found ? found[1] : theme));
+      watchThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + themeDisplayName(theme));
     }
   }
 
   function toggleDarkMode() {
     // Sama seperti ganti tema: atomik, tanpa badai transisi warna.
     beginAtomicThemeSwitch();
+    // Di tema Pixel kerja paint-nya terprediksi berat: kartu
+    // ditampilkan sebelum class dark berubah (lihat
+    // preShowHeavyThemeWork); tema lain tetap jalur ambang.
+    if (root.isDataReady && document.documentElement.classList.contains('theme-pixel')) {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      preShowHeavyThemeWork(nextDark ? 'Mode gelap…' : 'Mode terang…',
+        'Mewarnai ulang grafik mode ' + (nextDark ? 'gelap' : 'terang'));
+    }
     // Audit lag 23 Des 2026: renderAll() di sini menggambar ulang
     // panel aktif penuh + memicu prewarm panel lain (terukur
     // 419-575 ms sinkron throttle 4x seed 5.000) padahal gelap/
@@ -1048,6 +1080,20 @@
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
 
+  // Label render pertama mengikuti view hash yang benar-benar
+  // digambar (temuan ringan penantang PR #94: deep-link #histori
+  // dulu tetap berlabel "Menggambar dashboard").
+  function initialRenderDetail() {
+    const names = {
+      dashboard: 'dashboard', 'form-transaction': 'catat transaksi',
+      histori: 'histori', laporan: 'laporan', aset: 'aset',
+      budgeting: 'budgeting', utang: 'utang', ai: 'AI',
+      settings: 'pengaturan', admin: 'admin', updates: 'pembaruan'
+    };
+    const view = viewFromHash() || 'dashboard';
+    return view === 'dashboard' ? 'Menggambar dashboard' : 'Menggambar tampilan ' + (names[view] || view);
+  }
+
   async function loadInitialAppData() {
     const banner = document.getElementById('appLoadErrorBanner');
     if (root.__mkInitialLoadInFlight) return;
@@ -1060,10 +1106,26 @@
       // Bila pengguna memilih keluar saat terkunci, batalkan pemuatan.
       const feat = root.__mkFeat || {};
       if (!root.__mkDemoMode && typeof feat.verifyAppPinIfEnabled === 'function') {
+        // Temuan penantang PR #94: kartu dari finishLogin sudah
+        // berlabel "Mengambil dompet, transaksi, dan tema"
+        // padahal fetch belum jalan selama prompt PIN, dan
+        // failsafe 15 dtk bisa membunuhnya permanen (langkah
+        // onlyIfActive sesudah PIN tidak menghidupkan lagi).
+        // Jeda kartu selama verifikasi PIN (disembunyikan di
+        // belakang prompt, failsafe dicabut); sesudah PIN benar
+        // tampilkan lagi tepat sebelum fetch nyata di bawah.
+        // Tanpa PIN, verifikasi kembali seketika dan jeda+lanjut
+        // terjadi dalam tick yang sama — tidak ada kedip paint.
+        if (root.mkMotion && typeof root.mkMotion.suspendBrandLoading === 'function') {
+          root.mkMotion.suspendBrandLoading();
+        }
         const unlocked = await feat.verifyAppPinIfEnabled();
         if (!unlocked) {
           root.isDataReady = false;
           return;
+        }
+        if (root.mkMotion && typeof root.mkMotion.resumeBrandLoading === 'function') {
+          root.mkMotion.resumeBrandLoading('Mengambil dompet, transaksi, dan tema');
         }
         // Prompt kunci selesai -> animasi masuk baru boleh tampil.
         showPixelBootScreen();
@@ -1096,7 +1158,7 @@
       // frame supaya labelnya sempat terpaint sebelum render sinkron
       // besar — hanya bila kartu loading memang sedang tampil.
       if (root.mkMotion && root.mkMotion.isBrandLoadingActive()) {
-        root.mkMotion.stepBrandLoading('Menggambar dashboard', undefined, true);
+        root.mkMotion.stepBrandLoading(initialRenderDetail(), undefined, true);
         await new Promise((resolve) => {
           if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(resolve);
           else resolve();
@@ -1122,7 +1184,7 @@
         if (root.mkMotion) root.mkMotion.stepBrandLoading('Menyusun data keuanganmu', undefined, true);
         applyLoadedInitialData(merged);
         if (root.mkMotion && root.mkMotion.isBrandLoadingActive()) {
-          root.mkMotion.stepBrandLoading('Menggambar dashboard', undefined, true);
+          root.mkMotion.stepBrandLoading(initialRenderDetail(), undefined, true);
           await new Promise((resolve) => {
             if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(resolve);
             else resolve();
