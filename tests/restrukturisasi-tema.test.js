@@ -25,7 +25,7 @@ test('restrukturisasi: ganti tema atomik, mk-theme-anim hilang', () => {
   assert.doesNotMatch(styles, /\.mk-theme-anim[ ,{]/);
   assert.match(styles, /html\.mk-theme-switching \*,[\s\S]*?transition: none !important/);
   // toggleDarkMode ikut atomik.
-  assert.match(shell, /function toggleDarkMode\(\) \{\s*\n\s*\/\/[^\n]*\n\s*beginAtomicThemeSwitch\(\)/);
+  assert.match(shell, /function toggleDarkModeWork\(\) \{\s*\n\s*\/\/[^\n]*\n\s*beginAtomicThemeSwitch\(\)/);
 });
 
 test('restrukturisasi: transisi global hanya transform/opacity', () => {

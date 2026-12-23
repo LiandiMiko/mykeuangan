@@ -9,7 +9,19 @@
   const MARKET_REFRESH_TS_KEY = 'mk_last_market_refresh_ts';
   const MARKET_REFRESH_COOLDOWN_MS = 600000;
 
+  // Harga pasar adalah DATA live (CoinGecko/kurs), bukan aset yang
+  // bisa dibundel lokal — tapi fetch-nya tidak boleh menyela jalur
+  // login/cold-start. Tunda sampai idle sesudah dashboard tampil;
+  // cooldown 10 menit tetap di dalam fungsi nyatanya.
+  let marketRefreshScheduled = false;
   function refreshMarketPricesInBackground() {
+    if (marketRefreshScheduled) return;
+    marketRefreshScheduled = true;
+    const run = () => { marketRefreshScheduled = false; refreshMarketPricesNow(); };
+    if (typeof root.requestIdleCallback === 'function') root.requestIdleCallback(run, { timeout: 6000 });
+    else setTimeout(run, 2500);
+  }
+  function refreshMarketPricesNow() {
     const hasMarketAsset = (DB.assets || []).some((a) =>
       ['crypto', 'emas', 'usd'].includes(String(a.type || '').toLowerCase())
     );
@@ -303,7 +315,77 @@
     }
   }
 
+  // Loading berdetail ganti tema/gelap: kartu logo hanya muncul
+  // bila kerja nyata (recolor grafik + paint tema baru) belum
+  // selesai sesudah ambang 140 ms di mkMotion.watchBrandLoading.
+  // Tema atomik yang selesai cepat tidak menampilkan apa pun.
+  // Kartu pre-show tema berat yang belum diambil alih
+  // watchThemeWork: bila kerja sinkron di antaranya melempar,
+  // penjaga di bawah menyembunyikan kartu (tidak nyangkut
+  // sampai failsafe) lalu melempar ulang errornya.
+  let heavyThemePreShown = false;
+  function watchThemeWork(label, detail) {
+    if (!root.mkMotion || typeof root.mkMotion.watchBrandLoading !== 'function') {
+      if (heavyThemePreShown) {
+        heavyThemePreShown = false;
+        if (root.mkMotion && typeof root.mkMotion.hideBrandLoading === 'function') {
+          root.mkMotion.hideBrandLoading();
+        }
+      }
+      return;
+    }
+    heavyThemePreShown = false;
+    const chartWork = root.__mkThemeChartWork || Promise.resolve();
+    const painted = chartWork.then(() => new Promise((resolve) => {
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.requestAnimationFrame(() => root.requestAnimationFrame(resolve));
+      } else resolve();
+    }));
+    root.mkMotion.watchBrandLoading(label, detail, painted);
+  }
+
+  // Temuan penantang PR #94: kerja sinkron+paint ganti tema yang
+  // melewati ambang 140 ms membuat kartu watch baru terpaint
+  // SESUDAH kerja beratnya selesai (timer tidak bisa jalan
+  // selama main thread sibuk). Untuk tema yang terprediksi
+  // berat — Pixel (CRT/filter + backsound), masuk maupun keluar
+  // — kartu ditampilkan SEBELUM class tema berubah, jadi ia
+  // ikut terpaint bersama tema baru dan hilang segera kerja
+  // grafik+paint selesai (watchThemeWork yang menyembunyikan).
+  // Tema ringan tidak diubah sama sekali: tetap instan tanpa
+  // kartu bila selesai sebelum ambang. Batas jujur: pada
+  // perangkat sangat lambat paint tema baru tetap bisa mendahului
+  // kartu sesaat; kartu tidak pernah menahan/menunda ganti tema.
+  function preShowHeavyThemeWork(label, detail) {
+    if (!root.mkMotion || typeof root.mkMotion.showBrandLoading !== 'function') return;
+    // Hanya tandai bila kartu benar-benar tampil (show menolak
+    // menimpa kartu hold akun) — penjaga throw tidak boleh
+    // menyembunyikan kartu milik proses lain.
+    if (root.mkMotion.showBrandLoading(label, detail, false)) heavyThemePreShown = true;
+  }
+  function guardHeavyThemeWork(work) {
+    try {
+      return work();
+    } catch (err) {
+      if (heavyThemePreShown) {
+        heavyThemePreShown = false;
+        if (root.mkMotion && typeof root.mkMotion.hideBrandLoading === 'function') {
+          root.mkMotion.hideBrandLoading();
+        }
+      }
+      throw err;
+    }
+  }
+  function themeDisplayName(theme) {
+    const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
+    const found = names.find((n) => n[0] === theme);
+    return found ? found[1] : theme;
+  }
+
   function setTheme(t) {
+    return guardHeavyThemeWork(() => setThemeWork(t));
+  }
+  function setThemeWork(t) {
     const theme = availableThemes.has(t) ? t : '';
     const rootCls = document.documentElement.classList;
     // Tema sama + sudah terpasang: tidak ada yang perlu di-recalc
@@ -314,6 +396,10 @@
       : !['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'].some((c) => rootCls.contains(c)))
       && rootCls.contains('dark') === (localStorage.getItem('mode') === 'dark')
       && localStorage.getItem('theme') === theme;
+    if (!alreadyApplied && root.isDataReady
+      && (theme === 'theme-pixel' || rootCls.contains('theme-pixel'))) {
+      preShowHeavyThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + themeDisplayName(theme));
+    }
     if (!alreadyApplied) beginAtomicThemeSwitch();
     rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
     rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
@@ -329,14 +415,6 @@
     });
 
     syncThemeColorMeta();
-    // Loading berlogo singkat: tema SUDAH terpasang atomik di atas,
-    // veil hanya detail visual non-blokir <=320ms (permintaan
-    // Liandi 23 Des). Boot/katalog (data belum siap) tidak tampil.
-    if (root.isDataReady && !alreadyApplied && root.mkMotion) {
-      const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
-      const found = names.find((n) => n[0] === theme);
-      root.mkMotion.showBrandLoading('Mengganti tema…', 'Tema ' + (found ? found[1] : theme) + ' diterapkan', false);
-    }
     // Backsound Pixel: hanya bunyi saat tema Pixel aktif (modul
     // menjaga sendiri aturan autoplay/bisu/terkunci/tersembunyi).
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
@@ -415,19 +493,56 @@
         work();
         root.__mkThemeChartWork = Promise.resolve();
       }
+      watchThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + themeDisplayName(theme));
     }
   }
 
   function toggleDarkMode() {
+    return guardHeavyThemeWork(() => toggleDarkModeWork());
+  }
+  function toggleDarkModeWork() {
     // Sama seperti ganti tema: atomik, tanpa badai transisi warna.
     beginAtomicThemeSwitch();
+    // Di tema Pixel kerja paint-nya terprediksi berat: kartu
+    // ditampilkan sebelum class dark berubah (lihat
+    // preShowHeavyThemeWork); tema lain tetap jalur ambang.
+    if (root.isDataReady && document.documentElement.classList.contains('theme-pixel')) {
+      const nextDark = !document.documentElement.classList.contains('dark');
+      preShowHeavyThemeWork(nextDark ? 'Mode gelap…' : 'Mode terang…',
+        'Mewarnai ulang grafik mode ' + (nextDark ? 'gelap' : 'terang'));
+    }
+    // Audit lag 23 Des 2026: renderAll() di sini menggambar ulang
+    // panel aktif penuh + memicu prewarm panel lain (terukur
+    // 419-575 ms sinkron throttle 4x seed 5.000) padahal gelap/
+    // terang murni class CSS — hanya canvas grafik yang perlu
+    // diwarnai ulang, sama seperti setTheme. Panel grafik view
+    // lain ditandai kotor, digambar saat dibuka.
     document.documentElement.classList.toggle('dark');
     const isDark = document.documentElement.classList.contains('dark');
     localStorage.setItem('mode', isDark ? 'dark' : 'light');
     syncThemeColorMeta();
-    renderAll();
-    if (root.isDataReady && root.mkMotion) {
-      root.mkMotion.showBrandLoading(isDark ? 'Mode gelap…' : 'Mode terang…', 'Tampilan disesuaikan', false);
+    if (root.isDataReady) {
+      const active = activeViewId();
+      ['dashboard', 'budgeting', 'aset'].forEach((v) => { if (v !== active) dirtyViews.add(v); });
+      const token = (root.__mkThemeChartToken || 0) + 1;
+      root.__mkThemeChartToken = token;
+      const work = () => {
+        if (root.__mkThemeChartToken !== token || activeViewId() !== active) { dirtyViews.add(active); return; }
+        let recolored = false;
+        try { recolored = typeof root.recolorThemeCharts === 'function' && root.recolorThemeCharts(active); } catch (_) { recolored = false; }
+        if (!recolored && (active === 'dashboard' || active === 'budgeting' || active === 'aset')) {
+          dirtyViews.add(active); renderViewPanels(active);
+        }
+      };
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.__mkThemeChartWork = new Promise((resolve) => {
+          root.requestAnimationFrame(() => { try { work(); } finally { resolve(); } });
+        });
+      } else { work(); root.__mkThemeChartWork = Promise.resolve(); }
+    }
+    if (root.isDataReady) {
+      watchThemeWork(isDark ? 'Mode gelap…' : 'Mode terang…',
+        'Mewarnai ulang grafik mode ' + (isDark ? 'gelap' : 'terang'));
     }
   }
 
@@ -441,9 +556,9 @@
   }
 
   if (typeof document !== 'undefined' && document.addEventListener) {
-    const markNavigated = () => { root.__mkUserNavigated = true; };
-    document.addEventListener('pointerdown', markNavigated, { once: true, passive: true });
-    document.addEventListener('keydown', markNavigated, { once: true });
+    const markNavigated = () => { root.__mkUserNavigated = true; root.__mkLastInteractionAt = Date.now(); };
+    document.addEventListener('pointerdown', markNavigated, { passive: true });
+    document.addEventListener('keydown', markNavigated);
   }
 
   const DEMO_ALLOWED_VIEWS = new Set(['dashboard', 'form-transaction', 'laporan', 'histori', 'budgeting', 'updates']);
@@ -706,6 +821,15 @@
 
     // Gelombang 1 muat bertahap: modul view berat dimuat saat view
     // pertama dibuka (dari cache SW, jadi instan + offline bisa).
+    // Audit lag 23 Des 2026: view tanpa modul lazy (dashboard,
+    // histori, budgeting, form) dulu tetap ditandai kotor dan
+    // digambar ULANG di lazyReady.then di bawah — render dobel
+    // tiap pindah tab (terukur long task 221-439 ms throttle 4x
+    // seed 5.000 walau panel bersih). Gambar ulang hanya perlu
+    // bila modul lazy view ini benar-benar belum termuat saat
+    // switch (panel pertama bisa melewatkan fungsi lazy).
+    const lazyModulesPending = !root.mkLazy || !root.mkLazy.viewModules
+      || (root.mkLazy.viewModules[id] || []).some((f) => !root.mkLazy.isLoaded(f));
     const lazyReady = (root.mkLazy && typeof root.mkLazy.ensureView === 'function')
       ? root.mkLazy.ensureView(id).then(() => true).catch((e) => { console.error('lazy view err:', e); return false; })
       : Promise.resolve(true);
@@ -713,6 +837,12 @@
     // ini masih aktif (pengguna bisa sudah pindah tab); gagal muat =
     // pesan jujur + retry, view tetap kotor (tidak ditelan).
     lazyReady.then((ok) => {
+      if (!lazyModulesPending && ok) {
+        // Tidak ada modul baru tiba: panel sudah mutakhir dari
+        // renderViewPanels sinkron di atas, jangan gambar ulang.
+        if (id === 'laporan' && activeViewId() === id && typeof root.bindReportControls === 'function') root.bindReportControls();
+        return;
+      }
       dirtyViews.add(id);
       if (activeViewId() !== id) return;
       if (!ok) { showLazyLoadError(id); return; }
@@ -794,7 +924,13 @@
       const scrolling = typeof document !== 'undefined' && document.documentElement
         && document.documentElement.classList
         && document.documentElement.classList.contains('mk-scrolling');
-      if (scrolling) {
+      // Audit lag 23 Des 2026: prewarm panel berat (270-620 ms)
+      // tidak boleh menyela interaksi yang baru saja terjadi
+      // (login, catat, ganti tema/gelap) — tunda sampai pengguna
+      // benar-benar diam, maks ±6 dtk lalu serahkan ke buka tab.
+      const justInteracted = root.__mkLastInteractionAt
+        && (Date.now() - root.__mkLastInteractionAt) < 1500;
+      if (scrolling || justInteracted) {
         if (scrollRetries < 20) setTimeout(() => queueIdlePrewarm(version, warmAgg, scrollRetries + 1), 300);
         return;
       }
@@ -980,6 +1116,20 @@
     if (typeof root.hideNativeSplash === 'function') root.hideNativeSplash();
   }
 
+  // Label render pertama mengikuti view hash yang benar-benar
+  // digambar (temuan ringan penantang PR #94: deep-link #histori
+  // dulu tetap berlabel "Menggambar dashboard").
+  function initialRenderDetail() {
+    const names = {
+      dashboard: 'dashboard', 'form-transaction': 'catat transaksi',
+      histori: 'histori', laporan: 'laporan', aset: 'aset',
+      budgeting: 'budgeting', utang: 'utang', ai: 'AI',
+      settings: 'pengaturan', admin: 'admin', updates: 'pembaruan'
+    };
+    const view = viewFromHash() || 'dashboard';
+    return view === 'dashboard' ? 'Menggambar dashboard' : 'Menggambar tampilan ' + (names[view] || view);
+  }
+
   async function loadInitialAppData() {
     const banner = document.getElementById('appLoadErrorBanner');
     if (root.__mkInitialLoadInFlight) return;
@@ -992,10 +1142,26 @@
       // Bila pengguna memilih keluar saat terkunci, batalkan pemuatan.
       const feat = root.__mkFeat || {};
       if (!root.__mkDemoMode && typeof feat.verifyAppPinIfEnabled === 'function') {
+        // Temuan penantang PR #94: kartu dari finishLogin sudah
+        // berlabel "Mengambil dompet, transaksi, dan tema"
+        // padahal fetch belum jalan selama prompt PIN, dan
+        // failsafe 15 dtk bisa membunuhnya permanen (langkah
+        // onlyIfActive sesudah PIN tidak menghidupkan lagi).
+        // Jeda kartu selama verifikasi PIN (disembunyikan di
+        // belakang prompt, failsafe dicabut); sesudah PIN benar
+        // tampilkan lagi tepat sebelum fetch nyata di bawah.
+        // Tanpa PIN, verifikasi kembali seketika dan jeda+lanjut
+        // terjadi dalam tick yang sama — tidak ada kedip paint.
+        if (root.mkMotion && typeof root.mkMotion.suspendBrandLoading === 'function') {
+          root.mkMotion.suspendBrandLoading();
+        }
         const unlocked = await feat.verifyAppPinIfEnabled();
         if (!unlocked) {
           root.isDataReady = false;
           return;
+        }
+        if (root.mkMotion && typeof root.mkMotion.resumeBrandLoading === 'function') {
+          root.mkMotion.resumeBrandLoading('Mengambil dompet, transaksi, dan tema');
         }
         // Prompt kunci selesai -> animasi masuk baru boleh tampil.
         showPixelBootScreen();
@@ -1007,6 +1173,8 @@
       // menjadi jalur error yang sudah ada (snapshot offline / banner
       // + tombol Muat Ulang Data). Prompt PIN di atas TIDAK dibatasi —
       // pengguna boleh berpikir selama apa pun saat memasukkan PIN.
+      // Langkah nyata: tepat sebelum mengambil data awal.
+      if (root.mkMotion) root.mkMotion.stepBrandLoading('Mengambil dompet, transaksi, dan tema', undefined, true);
       let loadTimer = null;
       const data = await Promise.race([
         callServer('getInitialData'),
@@ -1014,6 +1182,7 @@
           loadTimer = setTimeout(() => reject(new Error('Memuat data terlalu lama. Periksa koneksi lalu coba lagi.')), 45000);
         })
       ]).finally(() => { if (loadTimer) clearTimeout(loadTimer); });
+      if (root.mkMotion) root.mkMotion.stepBrandLoading('Menyusun data keuanganmu', undefined, true);
       applyLoadedInitialData(data);
       if (!root.__mkDemoMode && typeof root.saveOfflineSnapshot === 'function') root.saveOfflineSnapshot(data);
       if (banner) {
@@ -1021,6 +1190,16 @@
         banner.textContent = '';
       }
       renderDemoModeBanner();
+      // Langkah nyata: tepat sebelum render pertama. Beri satu
+      // frame supaya labelnya sempat terpaint sebelum render sinkron
+      // besar — hanya bila kartu loading memang sedang tampil.
+      if (root.mkMotion && root.mkMotion.isBrandLoadingActive()) {
+        root.mkMotion.stepBrandLoading(initialRenderDetail(), undefined, true);
+        await new Promise((resolve) => {
+          if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(resolve);
+          else resolve();
+        });
+      }
       finishReadyUiState();
       if (!root.__mkDemoMode) {
         loadThemeCatalog();
@@ -1038,7 +1217,15 @@
       const cached = typeof root.loadOfflineSnapshot === 'function' ? await root.loadOfflineSnapshot() : null;
       if (cached && cached.data) {
         const merged = typeof root.mergeQueuedOfflineTx === 'function' ? await root.mergeQueuedOfflineTx(cached.data) : cached.data;
+        if (root.mkMotion) root.mkMotion.stepBrandLoading('Menyusun data keuanganmu', undefined, true);
         applyLoadedInitialData(merged);
+        if (root.mkMotion && root.mkMotion.isBrandLoadingActive()) {
+          root.mkMotion.stepBrandLoading(initialRenderDetail(), undefined, true);
+          await new Promise((resolve) => {
+            if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(resolve);
+            else resolve();
+          });
+        }
         finishReadyUiState();
         showOfflineCacheBanner(cached.savedAt);
         return;

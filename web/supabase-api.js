@@ -733,6 +733,7 @@
   };
 
   root.startDemoMode = async function () {
+    if (root.mkMotion) root.mkMotion.showBrandLoading('Menyiapkan mode demo…', 'Menyiapkan data contoh', true);
     root.__mkDemoMode = true;
     root.__mkDemo.resetState();
     if (typeof root.__mkApplySessionIdentity === 'function') {
@@ -743,10 +744,15 @@
     }
     if (typeof root.__mkCloseAuthEntry === 'function') root.__mkCloseAuthEntry();
     if (typeof core.resolveReady === 'function') core.resolveReady();
-    if (root.isDataReady === true && typeof root.refreshFromServer === 'function') {
-      await root.refreshFromServer(root.__mkDemo.resetState());
-    } else if (!root.__mkInitialLoadInFlight && typeof root.retryInitialAppLoad === 'function') {
-      await root.retryInitialAppLoad();
+    try {
+      if (root.isDataReady === true && typeof root.refreshFromServer === 'function') {
+        if (root.mkMotion) root.mkMotion.stepBrandLoading('Menggambar dashboard');
+        await root.refreshFromServer(root.__mkDemo.resetState());
+      } else if (!root.__mkInitialLoadInFlight && typeof root.retryInitialAppLoad === 'function') {
+        await root.retryInitialAppLoad();
+      }
+    } finally {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
     }
   };
 
@@ -767,6 +773,7 @@
   };
 
   root.exitDemoMode = async function (authMode) {
+    if (root.mkMotion) root.mkMotion.showBrandLoading('Keluar dari mode demo…', 'Menyiapkan layar masuk', true);
     root.__mkDemoMode = false;
     demoState = null;
     try {

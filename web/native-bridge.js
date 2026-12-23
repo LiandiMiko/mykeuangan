@@ -275,6 +275,91 @@
     };
   }
 
+  // Temuan penantang PR #94: startNativeOAuth selesai begitu
+  // browser eksternal terbuka; bila pengguna menutup halaman
+  // Google manual tanpa callback, kartu "Membuka halaman
+  // Google" bertahan sampai failsafe 15 dtk. Watcher ini
+  // mendeteksi kembali ke aplikasi tanpa sesi — event
+  // browserFinished Capacitor Browser (tab kustom ditutup),
+  // atau aplikasi terlihat/fokus/aktif lagi sesudah sempat
+  // pergi — lalu menyembunyikan kartu seketika. Kunci pending
+  // TIDAK dihapus: callback yang datang belakangan (balapan
+  // urutan event) tetap diproses handleNativeAppUrlOpen dan
+  // menampilkan kartu tukar kode; TTL 10 menit tetap menjaga.
+  let oauthReturnGeneration = 0;
+  let oauthReturnCleanup = null;
+  function disarmNativeOAuthReturnWatcher() {
+    oauthReturnGeneration += 1;
+    if (oauthReturnCleanup) {
+      try { oauthReturnCleanup(); } catch (_) { /* abaikan */ }
+      oauthReturnCleanup = null;
+    }
+  }
+  function armNativeOAuthReturnWatcher() {
+    disarmNativeOAuthReturnWatcher();
+    const generation = oauthReturnGeneration;
+    let sawAway = false;
+    const cleanups = [];
+    const onReturn = () => {
+      if (generation !== oauthReturnGeneration || !sawAway) return;
+      disarmNativeOAuthReturnWatcher();
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
+    };
+    const onAway = () => { if (generation === oauthReturnGeneration) sawAway = true; };
+    const Browser = getCapPlugin('Browser');
+    if (Browser && typeof Browser.addListener === 'function') {
+      try {
+        const handle = Browser.addListener('browserFinished', () => {
+          // Tab kustom ditutup = pengguna sudah kembali; tidak
+          // perlu menunggu sinyal pergi/terlihat.
+          sawAway = true;
+          onReturn();
+        });
+        if (handle && typeof handle.then === 'function') {
+          handle.then((h) => {
+            if (generation !== oauthReturnGeneration) { try { h && h.remove(); } catch (_) { /* abaikan */ } }
+            else if (h && typeof h.remove === 'function') cleanups.push(() => h.remove());
+          }).catch(() => { /* abaikan */ });
+        } else if (handle && typeof handle.remove === 'function') {
+          cleanups.push(() => handle.remove());
+        }
+      } catch (_) { /* plugin lama tanpa event: sinyal lain di bawah */ }
+    }
+    const App = getCapPlugin('App');
+    if (App && typeof App.addListener === 'function') {
+      try {
+        const handle = App.addListener('appStateChange', (state) => {
+          if (state && state.isActive) onReturn(); else onAway();
+        });
+        if (handle && typeof handle.then === 'function') {
+          handle.then((h) => {
+            if (generation !== oauthReturnGeneration) { try { h && h.remove(); } catch (_) { /* abaikan */ } }
+            else if (h && typeof h.remove === 'function') cleanups.push(() => h.remove());
+          }).catch(() => { /* abaikan */ });
+        } else if (handle && typeof handle.remove === 'function') {
+          cleanups.push(() => handle.remove());
+        }
+      } catch (_) { /* abaikan */ }
+    }
+    if (root.document && typeof root.document.addEventListener === 'function') {
+      const onVisibility = () => {
+        if (root.document.hidden) onAway(); else onReturn();
+      };
+      root.document.addEventListener('visibilitychange', onVisibility);
+      cleanups.push(() => root.document.removeEventListener('visibilitychange', onVisibility));
+    }
+    if (typeof root.addEventListener === 'function') {
+      root.addEventListener('blur', onAway);
+      root.addEventListener('focus', onReturn);
+      cleanups.push(() => {
+        root.removeEventListener('blur', onAway);
+        root.removeEventListener('focus', onReturn);
+      });
+    }
+    oauthReturnCleanup = () => cleanups.forEach((fn) => { try { fn(); } catch (_) { /* abaikan */ } });
+    return generation;
+  }
+
   async function startNativeOAuth(sb, provider) {
     if (!sb || !sb.auth) return { error: new Error('Klien autentikasi belum siap.') };
     if (openingLogin) return { error: new Error('Login Google sedang dibuka.') };
@@ -287,9 +372,25 @@
       });
       if (error) throw error;
       if (!data || !data.url) throw new Error('Tautan autentikasi Google tidak tersedia.');
+      // Pasang watcher SEBELUM tab dibuka supaya penutupan
+      // manual yang sangat cepat pun tertangkap.
+      const watcherGeneration = armNativeOAuthReturnWatcher();
       await openExternalUrl(data.url);
+      // Tab Google terbuka: tahap nyata sekarang menunggu
+      // pengguna selesai di sana, bukan lagi "membuka".
+      // onlyIfActive: jalur reauth (hapus akun/reset biolock)
+      // tidak pernah menampilkan kartu, jadi langkah ini tidak
+      // boleh MEMULAI kartu "Masuk ke akunmu…" di sana; jalur
+      // login berkartu tetap berubah label. Penjaga generasi:
+      // bila watcher sudah menyembunyikan kartu (pengguna
+      // menutup tab sangat cepat) sebelum openExternalUrl
+      // resolve, langkah ini tidak menghidupkan kartu lagi.
+      if (watcherGeneration === oauthReturnGeneration && root.mkMotion) {
+        root.mkMotion.stepBrandLoading('Menunggu kamu selesai di Google', undefined, true);
+      }
       return { data };
     } catch (error) {
+      disarmNativeOAuthReturnWatcher();
       try { localStorage.removeItem(PENDING_LOGIN_KEY); } catch (_) { /* storage unavailable */ }
       return { error };
     } finally {
@@ -307,12 +408,17 @@
       return;
     }
     lastHandledOAuthUrl = url;
+    // Callback sungguhan datang: watcher batal tidak boleh
+    // menyembunyikan kartu tukar kode (browserFinished akibat
+    // Browser.close() di bawah harus jadi no-op).
+    disarmNativeOAuthReturnWatcher();
     const Browser = getCapPlugin('Browser');
     if (Browser && typeof Browser.close === 'function') {
       try { await Browser.close(); } catch (_) { /* ignore */ }
     }
     const parsed = parseOAuthCallbackParams(url);
     if (parsed.error) {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       const notice = root.__mkSb && root.__mkSb.showCoreNotice;
       if (typeof notice === 'function') notice('Login Google Gagal', parsed.error, { closable: true });
       return;
@@ -321,6 +427,7 @@
     try { started = Number(localStorage.getItem(PENDING_LOGIN_KEY)); } catch (_) { /* unavailable */ }
     const age = Date.now() - started;
     if (!started || !Number.isFinite(age) || age < 0 || age > LOGIN_TTL_MS) {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       root.__mkSb.showCoreNotice?.('Login Google Gagal', 'Mulai kembali login Google dari aplikasi.', { closable: true });
       return;
     }
@@ -331,6 +438,7 @@
       // access_token/refresh_token is rejected: tokens in a URL can be
       // planted by any app that fires the custom scheme.
       if (!parsed.code || parsed.accessToken || parsed.refreshToken) {
+        if (root.mkMotion) root.mkMotion.hideBrandLoading();
         const notice = root.__mkSb && root.__mkSb.showCoreNotice;
         if (typeof notice === 'function') {
           notice('Login Google Gagal',
@@ -340,13 +448,17 @@
         return;
       }
       localStorage.removeItem(PENDING_LOGIN_KEY);
+      if (root.mkMotion) root.mkMotion.showBrandLoading('Masuk dengan Google…', 'Menukar kode Google menjadi sesi', true);
       const res = await sb.auth.exchangeCodeForSession(parsed.code);
       if (res && res.error) throw res.error;
       const session = res && res.data && res.data.session;
       if (session && typeof root.__mkHandleNativeAuthSession === 'function') {
         root.__mkHandleNativeAuthSession(session);
+      } else if (root.mkMotion) {
+        root.mkMotion.hideBrandLoading();
       }
     } catch (err) {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       const notice = root.__mkSb && root.__mkSb.showCoreNotice;
       if (typeof notice === 'function') notice('Login Google Gagal', (err && err.message) || String(err), { closable: true });
     }
@@ -576,6 +688,7 @@
     syncNativeBillReminders,
     parseOAuthCallbackParams,
     startNativeOAuth,
+    disarmNativeOAuthReturnWatcher,
     handleNativeAppUrlOpen,
     checkNativeLaunchUrl,
     handleAndroidBackButton,

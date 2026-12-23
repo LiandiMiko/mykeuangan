@@ -235,6 +235,10 @@
     // S3: set when the server explicitly answered "no profile row".
     // That is different from a network/query error, and it is fail-closed.
     let profileMissing = false;
+    // Langkah nyata sebelum query profil; juga memulai loading
+    // untuk jalur yang belum menampilkannya (sesi dipulihkan,
+    // kembali dari Google OAuth web/native).
+    if (window.mkMotion) window.mkMotion.stepBrandLoading('Memeriksa profil akun', 'Masuk ke akunmu…');
     try {
       applySessionIdentity(fallbackName, 'user');
       if (user && user.id) {
@@ -285,6 +289,7 @@
         return;
       }
     }
+    if (window.mkMotion) window.mkMotion.stepBrandLoading('Menyiapkan data lokal akunmu');
     try {
       const prev=localStorage.getItem('mk_last_user_id');
       if (prev && prev!==user.id) {
@@ -333,6 +338,7 @@
           .eq('id', data.id);
       } catch (_) { /* abaikan — peringatan bukan jalur kritis login */ }
     })();
+    if (window.mkMotion) window.mkMotion.stepBrandLoading('Mengambil dompet, transaksi, dan tema');
     resolveReady();
     if (wasDataReady) location.reload();
   }
@@ -417,7 +423,7 @@
     el.querySelectorAll('input').forEach((inp) => inp.removeAttribute('aria-invalid'));
     if (submitMode === 'login') {
       const pass = el.querySelector('#mkPass').value;
-      if (window.mkMotion) window.mkMotion.showBrandLoading('Masuk ke akunmu…', 'Memuat dompet, transaksi, dan tema', true);
+      if (window.mkMotion) window.mkMotion.showBrandLoading('Masuk ke akunmu…', 'Memverifikasi email dan kata sandi', true);
       const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
       if (error) {
         if (window.mkMotion) window.mkMotion.hideBrandLoading();
@@ -446,12 +452,14 @@
       // signupEmailRedirectTo) — tanpa ini Supabase memakai Site URL
       // dashboard dan pengguna baru bisa mendarat di GitHub 404.
       const signupRedirectTo = signupEmailRedirectTo();
+      if (window.mkMotion) window.mkMotion.showBrandLoading('Membuat akunmu…', 'Mendaftarkan akun ke server', true);
       const { data, error } = await sb.auth.signUp({
         email,
         password: pass,
         ...(signupRedirectTo ? { options: { emailRedirectTo: signupRedirectTo } } : {})
       });
       if (error) {
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         errEl.textContent = toUserErrorMessage(error, en ? 'en' : 'id');
         authUi.focusAuthErrorField(el, 'mkEmail', false);
         return;
@@ -463,6 +471,7 @@
         activeLoginEl = null;
         finishLogin(data.session);
       } else {
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
         errEl.style.color = '#10b981';
         errEl.textContent = en ? 'Account created! Check your email or try signing in.' : 'Pendaftaran berhasil! Cek email untuk konfirmasi atau coba masuk.';
       }
@@ -569,11 +578,17 @@
           try {
             const useNativeOAuth = typeof window.isNativeApp === 'function' && window.isNativeApp() &&
               typeof window.startNativeOAuth === 'function';
+            if (window.mkMotion) window.mkMotion.showBrandLoading('Masuk dengan Google…',
+              useNativeOAuth ? 'Membuka halaman Google' : 'Mengalihkan ke Google', true);
             const { error } = useNativeOAuth
               ? await window.startNativeOAuth(sb, 'google')
               : await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: authRedirectUrl() } });
-            if (error && errEl) errEl.textContent = toUserErrorMessage(error, isAuthEn() ? 'en' : 'id');
+            if (error) {
+              if (window.mkMotion) window.mkMotion.hideBrandLoading();
+              if (errEl) errEl.textContent = toUserErrorMessage(error, isAuthEn() ? 'en' : 'id');
+            }
           } catch (oauthErr) {
+            if (window.mkMotion) window.mkMotion.hideBrandLoading();
             if (errEl) errEl.textContent = toUserErrorMessage(oauthErr, isAuthEn() ? 'en' : 'id');
           } finally {
             isSubmitting = false;
@@ -1033,6 +1048,13 @@
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
     const deletingUid = window.__mkAuthUserId || localStorage.getItem('mk_last_user_id') || '';
+    // Logout force (sesudah hapus akun) melewati pemeriksaan
+    // antrean offline — labelnya tidak boleh mengklaim tahap
+    // yang tidak jalan (temuan ringan penantang PR #94).
+    if (window.mkMotion) window.mkMotion.showBrandLoading(
+      force ? 'Keluar dari akun…' : 'Mengganti akun…',
+      force ? (purgeDeleted ? 'Membersihkan data akun terhapus' : 'Mengamankan sesi dan data lokal')
+        : 'Memeriksa antrean offline', true);
     if (!force) {
       let mayProceed = false;
       try {
@@ -1042,11 +1064,22 @@
         console.warn('Pemeriksaan antrean offline sebelum logout gagal:', err);
         mayProceed = false;
       }
-      if (!mayProceed) return;
+      if (!mayProceed) {
+        if (window.mkMotion) window.mkMotion.hideBrandLoading();
+        return;
+      }
     }
-    if (window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Mengamankan sesi dan data lokal', true);
+    // Label purge tidak boleh tertimpa sinkron oleh langkah
+    // "Mengamankan…" sebelum purge benar-benar jalan.
+    if (window.mkMotion) window.mkMotion.stepBrandLoading(
+      purgeDeleted ? 'Membersihkan data akun terhapus' : 'Mengamankan sesi dan data lokal');
     if (purgeDeleted) {
-      await purgeDeletedAccountLocalData(deletingUid);
+      // Best-effort: purge yang melempar tidak boleh membuat
+      // logout macet dengan kartu loading nyangkut — sesi tetap
+      // ditutup dan halaman dimuat ulang di bawah.
+      try {
+        await purgeDeletedAccountLocalData(deletingUid);
+      } catch (_) { console.warn('Purge data akun terhapus gagal; lanjut menutup sesi.'); }
     } else {
       try {
         archiveQueuePin(deletingUid);
@@ -1062,6 +1095,7 @@
       }
     } catch (_) { /* widget best-effort, logout tetap jalan */ }
     window.__mkAuthUserId='';
+    if (window.mkMotion) window.mkMotion.stepBrandLoading('Menutup sesi di server');
     try {
       await sb.auth.signOut();
     } catch (_) {
@@ -1077,6 +1111,7 @@
     try {
       if (sb.auth && typeof sb.auth.signOut === 'function') await sb.auth.signOut({ scope: 'local' });
     } catch (_) { /* ignore: sapuan kunci di bawah tetap berjalan */ }
+    if (window.mkMotion) window.mkMotion.stepBrandLoading('Membersihkan data lokal');
     try {
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
         const key = localStorage.key(i);

@@ -704,10 +704,15 @@
         if (root.__mkWidgetSnapshot && typeof root.__mkWidgetSnapshot.consumeWidgetLaunchAction === 'function') {
           root.__mkWidgetSnapshot.consumeWidgetLaunchAction();
         }
-        if (root.isDataReady && typeof root.checkRemoteAppUpdate === 'function') {
+        // Audit lag 23 Des 2026: timer cek-update + onboarding
+        // dulu dipasang di SETIAP renderAll (catat, sync, ganti
+        // periode) — cukup sekali per sesi, bukan tiap data berubah.
+        if (root.isDataReady && !root.__mkUpdateCheckScheduled && typeof root.checkRemoteAppUpdate === 'function') {
+          root.__mkUpdateCheckScheduled = true;
           setTimeout(() => { root.checkRemoteAppUpdate({ manual: false }); }, 2200);
         }
-        if (root.isDataReady && typeof root.maybeRunNewUserOnboarding === 'function') {
+        if (root.isDataReady && !root.__mkOnboardingCheckScheduled && typeof root.maybeRunNewUserOnboarding === 'function') {
+          root.__mkOnboardingCheckScheduled = true;
           setTimeout(() => { root.maybeRunNewUserOnboarding(); }, 1200);
         }
       };

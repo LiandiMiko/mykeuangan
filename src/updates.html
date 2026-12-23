@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-23-v3.24.3"
-  data-latest-version="v3.24.3">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-23-v3.24.4"
+  data-latest-version="v3.24.4">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.24.3</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.24.4</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 98 rilis</p>
+        aria-live="polite">Menampilkan 99 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,12 +91,47 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-23-v3.24.3" data-topics="ui-ux"
+    <article data-release-card data-release-id="2026-12-23-v3.24.4" data-topics="ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.4</span>
+          </div>
+          <time datetime="2026-12-23" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">23</span>
+            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
+          </time>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.24.4: Audit Lag, Pindah Tab &amp; Mode Gelap Jauh Lebih Ringan</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">⚡ Panel tidak lagi digambar dua kali <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Audit keseluruhan menemukan pindah tab menggambar panel yang sama dua kali dan mode gelap menggambar ulang seluruh panel aktif. Keduanya dibuang: tab yang sudah bersih kini tinggal tampil, mode gelap hanya mewarnai ulang grafik, dan animasi masuk tab dipadatkan supaya tidak terasa delay.</dd>
+            <dt class="font-semibold">🎨 Ganti tema tetap seketika <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Pilih tema di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Kelima tema dan mode gelap/terang tetap berganti atomik dalam satu paint; yang dikurangi hanya pekerjaan dobel di belakangnya.</dd>
+            <dt class="font-semibold">🪙 Loading berlogo dengan detail tahap nyata <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Pilih tema di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Saat masuk (email, Google, daftar dengan sesi langsung, mode demo), keluar, atau ganti akun, logo MyKeuGuech tampil dengan keterangan tahap yang benar-benar sedang berjalan — memverifikasi akun, memeriksa profil, mengambil dompet dan transaksi, lalu menggambar tampilan awal — dan hilang segera proses selesai atau gagal. Selama prompt PIN aplikasi, kartu dijeda di belakang prompt (waktu memasukkan PIN tidak dihitung sebagai mengambil data) dan tampil lagi sesudah PIN benar; membatalkan masuk Google di aplikasi Android mengembalikanmu ke layar masuk tanpa kartu yang nyangkut. Saat ganti tema/mode gelap, kartu yang sama hanya muncul bila menggambar ulang grafiknya memang memakan waktu terasa — khusus tema Pixel kartunya tampil sejak awal karena kerja gambarnya paling berat, dan pada perangkat yang sangat lambat tema baru bisa tampil sesaat sebelum kartunya; ganti tema yang seketika tetap seketika tanpa ditahan logo. Font, ikon, suara, tema, dan library aplikasi semuanya sudah dibundel lokal di dalam aplikasi (termasuk precache offline), jadi tidak ada aset yang diunduh dari CDN saat masuk atau ganti tema; yang online hanya database dan data live seperti harga pasar, yang kini diambil saat aplikasi idle sesudah dashboard tampil.</dd>
+          </dl>
+          <p class="mt-4 text-sm font-semibold">English summary</p>
+          <dl class="mt-2 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">⚡ Panels are no longer drawn twice <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>A full lag audit found tab switches drawing the same panel twice and dark mode redrawing the whole active panel. Both are gone: clean tabs now just appear, dark mode only recolours charts, and tab entry motion is tighter so nothing feels delayed.</dd>
+            <dt class="font-semibold">🎨 Theme switching stays instant <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="See it directly: Pick a theme in Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>All five themes and dark/light mode still switch atomically in one paint; only the duplicated work behind them was cut.</dd>
+            <dt class="font-semibold">🪙 Branded loading with real step detail <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="See it directly: Pick a theme in Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>When you sign in (email, Google, sign-up with an immediate session, demo mode), sign out, or switch accounts, the MyKeuGuech logo shows the step that is actually running — verifying your account, checking your profile, fetching wallets and transactions, then drawing the first view — and disappears as soon as the process finishes or fails. While the app PIN prompt is up, the card pauses behind it (time spent entering your PIN is not counted as fetching data) and returns once the PIN is correct; cancelling Google sign-in in the Android app returns you to the sign-in screen with no stuck card. When switching theme or dark mode, the same card only appears if redrawing the charts genuinely takes noticeable time — for the Pixel theme it shows from the start because its drawing work is the heaviest, and on a very slow device the new theme can appear a moment before the card; an instant theme switch stays instant with no logo holding it back. Fonts, icons, sounds, themes, and app libraries are all bundled locally inside the app (including the offline precache), so no asset is downloaded from a CDN while signing in or switching theme; only the database and live data such as market prices go online, and those prices are now fetched while the app is idle after the dashboard appears.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <article data-release-card data-release-id="2026-12-23-v3.24.3" data-topics="ui-ux"
+      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
+      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.3</span>
           </div>
           <time datetime="2026-12-23" class="block text-brand dark:text-brand-ink">
