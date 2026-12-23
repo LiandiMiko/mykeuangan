@@ -357,6 +357,7 @@
       });
     }
     oauthReturnCleanup = () => cleanups.forEach((fn) => { try { fn(); } catch (_) { /* abaikan */ } });
+    return generation;
   }
 
   async function startNativeOAuth(sb, provider) {
@@ -373,11 +374,20 @@
       if (!data || !data.url) throw new Error('Tautan autentikasi Google tidak tersedia.');
       // Pasang watcher SEBELUM tab dibuka supaya penutupan
       // manual yang sangat cepat pun tertangkap.
-      armNativeOAuthReturnWatcher();
+      const watcherGeneration = armNativeOAuthReturnWatcher();
       await openExternalUrl(data.url);
       // Tab Google terbuka: tahap nyata sekarang menunggu
       // pengguna selesai di sana, bukan lagi "membuka".
-      if (root.mkMotion) root.mkMotion.stepBrandLoading('Menunggu kamu selesai di Google');
+      // onlyIfActive: jalur reauth (hapus akun/reset biolock)
+      // tidak pernah menampilkan kartu, jadi langkah ini tidak
+      // boleh MEMULAI kartu "Masuk ke akunmu…" di sana; jalur
+      // login berkartu tetap berubah label. Penjaga generasi:
+      // bila watcher sudah menyembunyikan kartu (pengguna
+      // menutup tab sangat cepat) sebelum openExternalUrl
+      // resolve, langkah ini tidak menghidupkan kartu lagi.
+      if (watcherGeneration === oauthReturnGeneration && root.mkMotion) {
+        root.mkMotion.stepBrandLoading('Menunggu kamu selesai di Google', undefined, true);
+      }
       return { data };
     } catch (error) {
       disarmNativeOAuthReturnWatcher();
@@ -417,6 +427,7 @@
     try { started = Number(localStorage.getItem(PENDING_LOGIN_KEY)); } catch (_) { /* unavailable */ }
     const age = Date.now() - started;
     if (!started || !Number.isFinite(age) || age < 0 || age > LOGIN_TTL_MS) {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       root.__mkSb.showCoreNotice?.('Login Google Gagal', 'Mulai kembali login Google dari aplikasi.', { closable: true });
       return;
     }
@@ -427,6 +438,7 @@
       // access_token/refresh_token is rejected: tokens in a URL can be
       // planted by any app that fires the custom scheme.
       if (!parsed.code || parsed.accessToken || parsed.refreshToken) {
+        if (root.mkMotion) root.mkMotion.hideBrandLoading();
         const notice = root.__mkSb && root.__mkSb.showCoreNotice;
         if (typeof notice === 'function') {
           notice('Login Google Gagal',

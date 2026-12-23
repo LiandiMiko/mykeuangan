@@ -319,8 +319,22 @@
   // bila kerja nyata (recolor grafik + paint tema baru) belum
   // selesai sesudah ambang 140 ms di mkMotion.watchBrandLoading.
   // Tema atomik yang selesai cepat tidak menampilkan apa pun.
+  // Kartu pre-show tema berat yang belum diambil alih
+  // watchThemeWork: bila kerja sinkron di antaranya melempar,
+  // penjaga di bawah menyembunyikan kartu (tidak nyangkut
+  // sampai failsafe) lalu melempar ulang errornya.
+  let heavyThemePreShown = false;
   function watchThemeWork(label, detail) {
-    if (!root.mkMotion || typeof root.mkMotion.watchBrandLoading !== 'function') return;
+    if (!root.mkMotion || typeof root.mkMotion.watchBrandLoading !== 'function') {
+      if (heavyThemePreShown) {
+        heavyThemePreShown = false;
+        if (root.mkMotion && typeof root.mkMotion.hideBrandLoading === 'function') {
+          root.mkMotion.hideBrandLoading();
+        }
+      }
+      return;
+    }
+    heavyThemePreShown = false;
     const chartWork = root.__mkThemeChartWork || Promise.resolve();
     const painted = chartWork.then(() => new Promise((resolve) => {
       if (typeof root.requestAnimationFrame === 'function') {
@@ -344,7 +358,23 @@
   // kartu sesaat; kartu tidak pernah menahan/menunda ganti tema.
   function preShowHeavyThemeWork(label, detail) {
     if (!root.mkMotion || typeof root.mkMotion.showBrandLoading !== 'function') return;
-    root.mkMotion.showBrandLoading(label, detail, false);
+    // Hanya tandai bila kartu benar-benar tampil (show menolak
+    // menimpa kartu hold akun) — penjaga throw tidak boleh
+    // menyembunyikan kartu milik proses lain.
+    if (root.mkMotion.showBrandLoading(label, detail, false)) heavyThemePreShown = true;
+  }
+  function guardHeavyThemeWork(work) {
+    try {
+      return work();
+    } catch (err) {
+      if (heavyThemePreShown) {
+        heavyThemePreShown = false;
+        if (root.mkMotion && typeof root.mkMotion.hideBrandLoading === 'function') {
+          root.mkMotion.hideBrandLoading();
+        }
+      }
+      throw err;
+    }
   }
   function themeDisplayName(theme) {
     const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
@@ -353,6 +383,9 @@
   }
 
   function setTheme(t) {
+    return guardHeavyThemeWork(() => setThemeWork(t));
+  }
+  function setThemeWork(t) {
     const theme = availableThemes.has(t) ? t : '';
     const rootCls = document.documentElement.classList;
     // Tema sama + sudah terpasang: tidak ada yang perlu di-recalc
@@ -465,6 +498,9 @@
   }
 
   function toggleDarkMode() {
+    return guardHeavyThemeWork(() => toggleDarkModeWork());
+  }
+  function toggleDarkModeWork() {
     // Sama seperti ganti tema: atomik, tanpa badai transisi warna.
     beginAtomicThemeSwitch();
     // Di tema Pixel kerja paint-nya terprediksi berat: kartu

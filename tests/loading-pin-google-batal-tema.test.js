@@ -142,7 +142,7 @@ function makeNative() {
     },
     mkMotion: {
       showBrandLoading: (label, detail, hold) => motionCalls.push(['show', label, detail, hold]),
-      stepBrandLoading: (detail) => motionCalls.push(['step', detail]),
+      stepBrandLoading: (detail, label, onlyIfActive) => motionCalls.push(['step', detail, label, onlyIfActive]),
       hideBrandLoading: () => motionCalls.push(['hide'])
     }
   };
@@ -160,7 +160,7 @@ test('batal Google native: browserFinished menyembunyikan kartu, label menunggu 
   const res = await n.sandbox.startNativeOAuth(n.sb, 'google');
   assert.equal(res.error, undefined);
   await n.flush();
-  assert.deepEqual(n.motionCalls, [['step', 'Menunggu kamu selesai di Google']],
+  assert.deepEqual(n.motionCalls, [['step', 'Menunggu kamu selesai di Google', undefined, true]],
     'sesudah tab terbuka labelnya menunggu pengguna, bukan membuka');
   assert.equal(typeof n.browserListeners.browserFinished, 'function');
   // Pengguna menutup halaman Google manual tanpa callback.

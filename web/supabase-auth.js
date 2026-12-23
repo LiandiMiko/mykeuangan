@@ -1069,14 +1069,17 @@
         return;
       }
     }
-    if (window.mkMotion) window.mkMotion.stepBrandLoading('Mengamankan sesi dan data lokal');
+    // Label purge tidak boleh tertimpa sinkron oleh langkah
+    // "Mengamankan…" sebelum purge benar-benar jalan.
+    if (window.mkMotion) window.mkMotion.stepBrandLoading(
+      purgeDeleted ? 'Membersihkan data akun terhapus' : 'Mengamankan sesi dan data lokal');
     if (purgeDeleted) {
       // Best-effort: purge yang melempar tidak boleh membuat
       // logout macet dengan kartu loading nyangkut — sesi tetap
       // ditutup dan halaman dimuat ulang di bawah.
       try {
         await purgeDeletedAccountLocalData(deletingUid);
-      } catch (_) { /* abaikan: lanjut tutup sesi */ }
+      } catch (_) { console.warn('Purge data akun terhapus gagal; lanjut menutup sesi.'); }
     } else {
       try {
         archiveQueuePin(deletingUid);
