@@ -313,6 +313,7 @@
     }
     const parsed = parseOAuthCallbackParams(url);
     if (parsed.error) {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       const notice = root.__mkSb && root.__mkSb.showCoreNotice;
       if (typeof notice === 'function') notice('Login Google Gagal', parsed.error, { closable: true });
       return;
@@ -340,13 +341,17 @@
         return;
       }
       localStorage.removeItem(PENDING_LOGIN_KEY);
+      if (root.mkMotion) root.mkMotion.showBrandLoading('Masuk dengan Google…', 'Menukar kode Google menjadi sesi', true);
       const res = await sb.auth.exchangeCodeForSession(parsed.code);
       if (res && res.error) throw res.error;
       const session = res && res.data && res.data.session;
       if (session && typeof root.__mkHandleNativeAuthSession === 'function') {
         root.__mkHandleNativeAuthSession(session);
+      } else if (root.mkMotion) {
+        root.mkMotion.hideBrandLoading();
       }
     } catch (err) {
+      if (root.mkMotion) root.mkMotion.hideBrandLoading();
       const notice = root.__mkSb && root.__mkSb.showCoreNotice;
       if (typeof notice === 'function') notice('Login Google Gagal', (err && err.message) || String(err), { closable: true });
     }

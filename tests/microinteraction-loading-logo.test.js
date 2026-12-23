@@ -16,12 +16,13 @@ test('overlay loading berlogo ada, non-blokir, detail label', () => {
   assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.mk-nav-indicator/);
 });
 
-test('ganti tema: veil sesudah tema atomik, hanya data siap + tema berubah', () => {
+test('ganti tema: watch ambang sesudah tema atomik, aksi instan tidak ditahan', () => {
   const shell = read('web/ui-shell.js');
-  assert.match(shell, /isDataReady && !alreadyApplied && root\.mkMotion/);
-  assert.match(shell, /showBrandLoading\('Mengganti tema…'/);
+  assert.match(shell, /watchThemeWork\('Mengganti tema…', 'Mewarnai ulang grafik tema '/);
+  assert.doesNotMatch(shell, /showBrandLoading\('Mengganti tema…'/);
   const motion = read('web/ui-motion.js');
-  assert.match(motion, /hold \? 15000 : 180/);
+  assert.match(motion, /BRAND_LOADING_THRESHOLD_MS = 140/);
+  assert.match(motion, /BRAND_LOADING_FAILSAFE_MS = 15000/);
 });
 
 test('ganti akun: login/logout/auth-change menampilkan loading tahan', () => {
@@ -69,7 +70,7 @@ test('perilaku: hold punya failsafe, veil tidak menimpa hold, reduced-motion tan
   assert.equal(sandbox.mkMotion.showBrandLoading('Mengganti akun…', '', true), true);
   assert.equal(timers.at(-1).ms, 15000, 'hold wajib failsafe 15 detik');
   assert.equal(sandbox.mkMotion.showBrandLoading('Mengganti tema…', '', false), false,
-    'veil tema tidak boleh menimpa hold akun');
+    'watch tema tidak boleh menimpa hold akun');
   timers.at(-1).fn();
   assert.equal(classes.has('mk-brand-loading-open'), false, 'failsafe menyembunyikan');
 });

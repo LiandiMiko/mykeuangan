@@ -364,70 +364,159 @@
   }
 
 
-  // ---- Loading berlogo (23 Des 2026, permintaan Liandi) ----
-  // Overlay merek untuk ganti akun (login/logout/ganti user) dan
-  // ganti tema. Prinsip rasa cepat: tema tetap diterapkan atomik
-  // SEBELUM veil tampil dan veil tidak memblokir sentuhan
-  // (pointer-events:none di CSS) serta memudar sendiri <=320 ms —
-  // ia hanya memberi detail visual, bukan menahan pekerjaan.
-  // Ganti akun memakai mode tahan (hold) sampai proses nyata
-  // selesai/reload; pemanggil menyembunyikan saat gagal.
+  // ---- Loading berlogo berdetail tahap nyata (23 Des 2026) ----
+  // Permintaan Liandi: render ulang besar (masuk/ganti akun/ganti
+  // tema) menampilkan logo + detail prosesnya, supaya terasa
+  // "sedang render", bukan lag. Aturan jujur:
+  // - Tiap label langkah dipasang pemanggil TEPAT sebelum tahap
+  //   nyata itu jalan (await/render), lewat stepBrandLoading().
+  //   Tidak ada timer kosmetik, persen karangan, atau delay palsu.
+  // - Aksi instan tetap instan: watchBrandLoading() hanya
+  //   menampilkan kartu bila kerja nyata belum selesai sesudah
+  //   ambang 140 ms, dan menyembunyikannya segera kerja selesai
+  //   (tanpa minimum-duration). Ganti tema atomik yang selesai
+  //   cepat tidak pernah ditahan veil.
+  // - Mode tahan (hold, login/logout/demo) tampil sampai pemanggil
+  //   menyembunyikan saat selesai/gagal; failsafe 15 dtk per tahap
+  //   (di-reset tiap langkah) supaya tidak nyangkut permanen.
+  // - Reduced-motion: kartu teks statis (animasi CSS hanya di
+  //   @media no-preference), langkah tetap terbaca + aria-live.
+  // - Non-blokir (pointer-events:none), z-1010 di bawah Swal 1060.
   var brandLoadingTimer = 0;
+  var brandLoadingWatchTimer = 0;
   var brandLoadingHold = false;
+  var brandLoadingShown = false;
   var brandLoadingToken = 0;
+  var BRAND_LOADING_THRESHOLD_MS = 140;
+  var BRAND_LOADING_FAILSAFE_MS = 15000;
   var BRAND_LOADING_EN = {
     'Mengganti tema…': 'Switching theme…',
     'Mode gelap…': 'Dark mode…',
     'Mode terang…': 'Light mode…',
     'Tampilan disesuaikan': 'Appearance updated',
     'Masuk ke akunmu…': 'Signing in…',
-    'Memuat dompet, transaksi, dan tema': 'Loading wallets, transactions, and theme',
+    'Memverifikasi email dan kata sandi': 'Verifying your email and password',
+    'Memeriksa profil akun': 'Checking your account profile',
+    'Menyiapkan data lokal akunmu': 'Preparing your local account data',
+    'Mengambil dompet, transaksi, dan tema': 'Fetching wallets, transactions, and theme',
+    'Menyusun data keuanganmu': 'Assembling your financial data',
+    'Menggambar dashboard': 'Drawing your dashboard',
+    'Membuat akunmu…': 'Creating your account…',
+    'Mendaftarkan akun ke server': 'Registering your account with the server',
+    'Masuk dengan Google…': 'Signing in with Google…',
+    'Membuka halaman Google': 'Opening the Google page',
+    'Mengalihkan ke Google': 'Redirecting to Google',
+    'Menukar kode Google menjadi sesi': 'Exchanging the Google code for a session',
     'Mengganti akun…': 'Switching account…',
+    'Memeriksa antrean offline': 'Checking the offline queue',
     'Mengamankan sesi dan data lokal': 'Securing your session and local data',
-    'Memuat sesi baru': 'Loading the new session'
+    'Menutup sesi di server': 'Closing your server session',
+    'Membersihkan data lokal': 'Clearing local data',
+    'Memuat sesi baru': 'Loading the new session',
+    'Menyiapkan mode demo…': 'Preparing demo mode…',
+    'Menyiapkan data contoh': 'Preparing sample data',
+    'Keluar dari mode demo…': 'Leaving demo mode…',
+    'Menyiapkan layar masuk': 'Preparing the sign-in screen'
   };
   function brandLoadingText(text) {
     var en = false;
     try { en = root.localStorage && root.localStorage.getItem('lang') === 'en'; } catch (_) { /* abaikan */ }
     if (!en || !text) return text || '';
     if (BRAND_LOADING_EN[text]) return BRAND_LOADING_EN[text];
-    return text.replace(/^Tema (.+) diterapkan$/, function (_, n) { return 'Theme ' + (n === 'Biru' ? 'Blue' : n) + ' applied'; });
+    return text
+      .replace(/^Tema (.+) diterapkan$/, function (_, n) { return 'Theme ' + (n === 'Biru' ? 'Blue' : n) + ' applied'; })
+      .replace(/^Mewarnai ulang grafik tema (.+)$/, function (_, n) { return 'Recolouring ' + (n === 'Biru' ? 'Blue' : n) + ' theme charts'; })
+      .replace(/^Mewarnai ulang grafik mode (gelap|terang)$/, function (_, n) { return 'Recolouring charts for ' + (n === 'gelap' ? 'dark' : 'light') + ' mode'; });
   }
   function brandLoadingEl() {
     return root.document && root.document.getElementById
       ? root.document.getElementById('mkBrandLoading') : null;
   }
+  function setBrandLoadingTexts(label, detail) {
+    var el = brandLoadingEl();
+    if (!el || !el.querySelector) return;
+    var labelEl = el.querySelector('[data-mk-loading-label]');
+    var detailEl = el.querySelector('[data-mk-loading-detail]');
+    if (labelEl && label) labelEl.textContent = brandLoadingText(label);
+    if (detailEl && detail !== undefined) detailEl.textContent = brandLoadingText(detail || '');
+  }
+  function armBrandLoadingFailsafe() {
+    if (brandLoadingTimer) root.clearTimeout(brandLoadingTimer);
+    brandLoadingTimer = root.setTimeout(hideBrandLoading, BRAND_LOADING_FAILSAFE_MS);
+  }
   function showBrandLoading(label, detail, hold) {
-    // Veil tema tidak menimpa loading akun yang sedang ditahan, dan
-    // pengguna reduced-motion tidak diberi kedip kartu tanpa gerak.
-    if (!hold && (brandLoadingHold || reducedMotion())) return false;
+    // Veil/watch tidak menimpa loading akun yang sedang ditahan.
+    if (!hold && brandLoadingHold) return false;
     var el = brandLoadingEl();
     if (!el || !el.classList) return false;
-    var labelEl = el.querySelector ? el.querySelector('[data-mk-loading-label]') : null;
-    var detailEl = el.querySelector ? el.querySelector('[data-mk-loading-detail]') : null;
-    if (labelEl && label) labelEl.textContent = brandLoadingText(label);
-    if (detailEl) detailEl.textContent = brandLoadingText(detail || '');
-    var token = ++brandLoadingToken;
+    setBrandLoadingTexts(label, detail);
+    brandLoadingToken += 1;
+    brandLoadingShown = true;
     el.classList.remove('hide');
     el.setAttribute('aria-hidden', 'false');
     if (typeof root.requestAnimationFrame === 'function') {
       root.requestAnimationFrame(function () {
-        if (brandLoadingToken === token) el.classList.add('mk-brand-loading-open');
+        if (brandLoadingShown) el.classList.add('mk-brand-loading-open');
       });
     } else {
       el.classList.add('mk-brand-loading-open');
     }
-    if (brandLoadingTimer) root.clearTimeout(brandLoadingTimer);
     brandLoadingHold = Boolean(hold);
-    // Failsafe: hold pun tidak boleh nyangkut permanen bila jalur
-    // gagal pemanggil lupa menyembunyikan (audit penantang S1).
-    brandLoadingTimer = root.setTimeout(hideBrandLoading, hold ? 15000 : 180);
+    armBrandLoadingFailsafe();
     return true;
+  }
+  // Langkah berikutnya dari proses yang sedang ditahan: teks diganti
+  // tepat sebelum tahap nyata itu jalan. Bila belum ada loading
+  // aktif (mis. sesi dipulihkan/OAuth kembali), langkah pertama ini
+  // yang memulainya sebagai hold dengan label yang diberikan.
+  function stepBrandLoading(detail, label, onlyIfActive) {
+    if (!brandLoadingHold) {
+      // onlyIfActive: tahap muat awal tidak boleh MEMULAI loading
+      // sendiri — cold start tamu menunggu di layar masuk, bukan
+      // ditutupi kartu. Yang memulai: login/demo/finishLogin.
+      if (onlyIfActive) return false;
+      return showBrandLoading(label || 'Masuk ke akunmu…', detail, true);
+    }
+    setBrandLoadingTexts(label, detail);
+    armBrandLoadingFailsafe();
+    return true;
+  }
+  function isBrandLoadingActive() {
+    return brandLoadingHold && brandLoadingShown;
+  }
+  // Pantau kerja nyata (ganti tema/gelap): kartu hanya muncul bila
+  // kerja belum selesai sesudah ambang, lalu hilang segera selesai.
+  // Kerja cepat (< ambang) tidak pernah menampilkan apa pun.
+  function watchBrandLoading(label, detail, work) {
+    if (!work || typeof work.then !== 'function') return work;
+    if (brandLoadingHold) return work;
+    var token = ++brandLoadingToken;
+    if (brandLoadingWatchTimer) root.clearTimeout(brandLoadingWatchTimer);
+    var settled = false;
+    brandLoadingWatchTimer = root.setTimeout(function () {
+      brandLoadingWatchTimer = 0;
+      if (!settled && brandLoadingToken === token && !brandLoadingHold) {
+        showBrandLoading(label, detail, false);
+        // showBrandLoading menaikkan token; samakan lagi supaya
+        // penyelesaian kerja ini yang berhak menyembunyikan.
+        brandLoadingToken = token;
+      }
+    }, BRAND_LOADING_THRESHOLD_MS);
+    var done = function () {
+      settled = true;
+      if (brandLoadingToken !== token) return; // kerja lebih baru menang
+      if (brandLoadingWatchTimer) { root.clearTimeout(brandLoadingWatchTimer); brandLoadingWatchTimer = 0; }
+      if (brandLoadingShown && !brandLoadingHold) hideBrandLoading();
+    };
+    work.then(done, done);
+    return work;
   }
   function hideBrandLoading() {
     var el = brandLoadingEl();
     if (brandLoadingTimer) { root.clearTimeout(brandLoadingTimer); brandLoadingTimer = 0; }
+    if (brandLoadingWatchTimer) { root.clearTimeout(brandLoadingWatchTimer); brandLoadingWatchTimer = 0; }
     brandLoadingHold = false;
+    brandLoadingShown = false;
     if (!el || !el.classList) return false;
     var token = ++brandLoadingToken;
     el.classList.remove('mk-brand-loading-open');
@@ -436,7 +525,7 @@
       el.classList.add('hide');
     } else {
       root.setTimeout(function () {
-        if (brandLoadingToken === token) el.classList.add('hide');
+        if (brandLoadingToken === token && !brandLoadingShown) el.classList.add('hide');
       }, 120);
     }
     return true;
@@ -490,6 +579,9 @@
     highlight: highlight,
     exitItem: exitItem,
     showBrandLoading: showBrandLoading,
+    stepBrandLoading: stepBrandLoading,
+    watchBrandLoading: watchBrandLoading,
+    isBrandLoadingActive: isBrandLoadingActive,
     hideBrandLoading: hideBrandLoading,
     slideNavIndicator: slideNavIndicator
   };

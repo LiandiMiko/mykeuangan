@@ -92,8 +92,10 @@
   </div>
 
 
-  <!-- Loading berlogo: ganti akun (tahan sampai proses selesai) dan
-       ganti tema (veil singkat non-blokir, tema tetap atomik). -->
+  <!-- Loading berlogo berdetail tahap nyata: masuk/ganti akun/demo
+       ditahan sampai proses selesai/gagal; ganti tema/gelap hanya
+       tampil bila kerja nyata melewati ambang 140 ms (aksi instan
+       tidak ditahan). Non-blokir, di bawah modal error/Swal. -->
   <div id="mkBrandLoading" class="mk-brand-loading hide" role="status" aria-live="polite" aria-hidden="true">
     <div class="mk-brand-loading-card">
       <svg class="mk-brand-loading-logo" viewBox="0 0 512 512" role="img" aria-label="Logo MyKeuGuech">
@@ -114,7 +116,7 @@
       </svg>
       <p class="mk-brand-loading-name">MyKeu<span>Guech</span></p>
       <p class="mk-brand-loading-label" data-mk-loading-label>Memuat…</p>
-      <p class="mk-brand-loading-detail" data-mk-loading-detail></p>
+      <p class="mk-brand-loading-detail" data-mk-loading-detail aria-live="polite"></p>
       <div class="mk-brand-loading-track" aria-hidden="true"><span class="mk-brand-loading-bar"></span></div>
     </div>
   </div>

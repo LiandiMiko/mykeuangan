@@ -9,7 +9,19 @@
   const MARKET_REFRESH_TS_KEY = 'mk_last_market_refresh_ts';
   const MARKET_REFRESH_COOLDOWN_MS = 600000;
 
+  // Harga pasar adalah DATA live (CoinGecko/kurs), bukan aset yang
+  // bisa dibundel lokal — tapi fetch-nya tidak boleh menyela jalur
+  // login/cold-start. Tunda sampai idle sesudah dashboard tampil;
+  // cooldown 10 menit tetap di dalam fungsi nyatanya.
+  let marketRefreshScheduled = false;
   function refreshMarketPricesInBackground() {
+    if (marketRefreshScheduled) return;
+    marketRefreshScheduled = true;
+    const run = () => { marketRefreshScheduled = false; refreshMarketPricesNow(); };
+    if (typeof root.requestIdleCallback === 'function') root.requestIdleCallback(run, { timeout: 6000 });
+    else setTimeout(run, 2500);
+  }
+  function refreshMarketPricesNow() {
     const hasMarketAsset = (DB.assets || []).some((a) =>
       ['crypto', 'emas', 'usd'].includes(String(a.type || '').toLowerCase())
     );
@@ -303,6 +315,21 @@
     }
   }
 
+  // Loading berdetail ganti tema/gelap: kartu logo hanya muncul
+  // bila kerja nyata (recolor grafik + paint tema baru) belum
+  // selesai sesudah ambang 140 ms di mkMotion.watchBrandLoading.
+  // Tema atomik yang selesai cepat tidak menampilkan apa pun.
+  function watchThemeWork(label, detail) {
+    if (!root.mkMotion || typeof root.mkMotion.watchBrandLoading !== 'function') return;
+    const chartWork = root.__mkThemeChartWork || Promise.resolve();
+    const painted = chartWork.then(() => new Promise((resolve) => {
+      if (typeof root.requestAnimationFrame === 'function') {
+        root.requestAnimationFrame(() => root.requestAnimationFrame(resolve));
+      } else resolve();
+    }));
+    root.mkMotion.watchBrandLoading(label, detail, painted);
+  }
+
   function setTheme(t) {
     const theme = availableThemes.has(t) ? t : '';
     const rootCls = document.documentElement.classList;
@@ -329,14 +356,6 @@
     });
 
     syncThemeColorMeta();
-    // Loading berlogo singkat: tema SUDAH terpasang atomik di atas,
-    // veil hanya detail visual non-blokir <=320ms (permintaan
-    // Liandi 23 Des). Boot/katalog (data belum siap) tidak tampil.
-    if (root.isDataReady && !alreadyApplied && root.mkMotion) {
-      const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
-      const found = names.find((n) => n[0] === theme);
-      root.mkMotion.showBrandLoading('Mengganti tema…', 'Tema ' + (found ? found[1] : theme) + ' diterapkan', false);
-    }
     // Backsound Pixel: hanya bunyi saat tema Pixel aktif (modul
     // menjaga sendiri aturan autoplay/bisu/terkunci/tersembunyi).
     try { if (root.mkPixelBgm) root.mkPixelBgm.sync(theme); } catch (_) { /* abaikan */ }
@@ -415,6 +434,9 @@
         work();
         root.__mkThemeChartWork = Promise.resolve();
       }
+      const names = [['', 'Forest'], ['theme-pink', 'Pink'], ['theme-blue', 'Biru'], ['theme-pixel', 'Pixel'], ['theme-ramp', 'Ramp']];
+      const found = names.find((n) => n[0] === theme);
+      watchThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + (found ? found[1] : theme));
     }
   }
 
@@ -450,8 +472,9 @@
         });
       } else { work(); root.__mkThemeChartWork = Promise.resolve(); }
     }
-    if (root.isDataReady && root.mkMotion) {
-      root.mkMotion.showBrandLoading(isDark ? 'Mode gelap…' : 'Mode terang…', 'Tampilan disesuaikan', false);
+    if (root.isDataReady) {
+      watchThemeWork(isDark ? 'Mode gelap…' : 'Mode terang…',
+        'Mewarnai ulang grafik mode ' + (isDark ? 'gelap' : 'terang'));
     }
   }
 
@@ -1052,6 +1075,8 @@
       // menjadi jalur error yang sudah ada (snapshot offline / banner
       // + tombol Muat Ulang Data). Prompt PIN di atas TIDAK dibatasi —
       // pengguna boleh berpikir selama apa pun saat memasukkan PIN.
+      // Langkah nyata: tepat sebelum mengambil data awal.
+      if (root.mkMotion) root.mkMotion.stepBrandLoading('Mengambil dompet, transaksi, dan tema', undefined, true);
       let loadTimer = null;
       const data = await Promise.race([
         callServer('getInitialData'),
@@ -1059,6 +1084,7 @@
           loadTimer = setTimeout(() => reject(new Error('Memuat data terlalu lama. Periksa koneksi lalu coba lagi.')), 45000);
         })
       ]).finally(() => { if (loadTimer) clearTimeout(loadTimer); });
+      if (root.mkMotion) root.mkMotion.stepBrandLoading('Menyusun data keuanganmu', undefined, true);
       applyLoadedInitialData(data);
       if (!root.__mkDemoMode && typeof root.saveOfflineSnapshot === 'function') root.saveOfflineSnapshot(data);
       if (banner) {
@@ -1066,6 +1092,16 @@
         banner.textContent = '';
       }
       renderDemoModeBanner();
+      // Langkah nyata: tepat sebelum render pertama. Beri satu
+      // frame supaya labelnya sempat terpaint sebelum render sinkron
+      // besar — hanya bila kartu loading memang sedang tampil.
+      if (root.mkMotion && root.mkMotion.isBrandLoadingActive()) {
+        root.mkMotion.stepBrandLoading('Menggambar dashboard', undefined, true);
+        await new Promise((resolve) => {
+          if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(resolve);
+          else resolve();
+        });
+      }
       finishReadyUiState();
       if (!root.__mkDemoMode) {
         loadThemeCatalog();
@@ -1083,7 +1119,15 @@
       const cached = typeof root.loadOfflineSnapshot === 'function' ? await root.loadOfflineSnapshot() : null;
       if (cached && cached.data) {
         const merged = typeof root.mergeQueuedOfflineTx === 'function' ? await root.mergeQueuedOfflineTx(cached.data) : cached.data;
+        if (root.mkMotion) root.mkMotion.stepBrandLoading('Menyusun data keuanganmu', undefined, true);
         applyLoadedInitialData(merged);
+        if (root.mkMotion && root.mkMotion.isBrandLoadingActive()) {
+          root.mkMotion.stepBrandLoading('Menggambar dashboard', undefined, true);
+          await new Promise((resolve) => {
+            if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(resolve);
+            else resolve();
+          });
+        }
         finishReadyUiState();
         showOfflineCacheBanner(cached.savedAt);
         return;

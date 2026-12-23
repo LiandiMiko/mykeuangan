@@ -19,9 +19,10 @@ test('toggleDarkMode tidak renderAll, hanya recolor grafik', () => {
   assert.match(body, /recolorThemeCharts/);
 });
 
-test('veil tema singkat dan stagger tab padat', () => {
+test('loading tema ambang 140ms (bukan veil tetap) dan stagger tab padat', () => {
   const motion = read('web/ui-motion.js');
-  assert.match(motion, /hold \? 15000 : 180/);
+  assert.match(motion, /BRAND_LOADING_THRESHOLD_MS = 140/);
+  assert.doesNotMatch(motion, /hold \? 15000 : 180/);
   assert.match(motion, /duration: 240, delay: i \* 18/);
 });
 
