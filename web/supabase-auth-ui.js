@@ -495,6 +495,15 @@
         errEl.textContent = toUserErrorMessage(error, en ? 'en' : 'id');
         return;
       }
+      // Audit 23 Des 2026: lewat recovery link password lama tidak
+      // diketahui, jadi wrap password kunci aplikasi dibuang (wrap
+      // biometrik tetap); password lama tidak lagi membuka perangkat ini.
+      try {
+        const bio = window.__mkFeat && window.__mkFeat.biolock;
+        if (bio && typeof bio.rotateBiolockPasswordWrap === 'function') {
+          await bio.rotateBiolockPasswordWrap(null, pass);
+        }
+      } catch (_) { /* best-effort */ }
       wrap.remove();
       await showAuthNotice(
         en ? 'Password Updated' : 'Kata Sandi Diperbarui',

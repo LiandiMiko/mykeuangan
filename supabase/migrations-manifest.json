@@ -12,7 +12,8 @@
     "tercatat dengan timestamp waktu pasang via MCP (bukan timestamp file repo),",
     "54 baris lain di-backfill 11 Des 2026 sesudah objeknya terverifikasi ada,",
     "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang).",
-    "C3 20261215140000_profiles_insert_grant_hardening: SUDAH terpasang ke produksi + tercatat buku besar (catatan D2 Gelombang U diperbarui; bukan pra-registrasi lagi)."
+    "C3 20261215140000_profiles_insert_grant_hardening: SUDAH terpasang ke produksi + tercatat buku besar (catatan D2 Gelombang U diperbarui; bukan pra-registrasi lagi).",
+    "Audit 23 Des 2026 20261223120000_password_changed_at: PRA-REGISTRASI (belum terpasang ke produksi saat PR dibuka). Pasang + catat buku besar sebelum merge dan sebelum deploy admin-reauth/delete-account/webauthn."
   ],
   "migrations": [
     {
@@ -503,6 +504,13 @@
       "version": "20261215140000",
       "name": "profiles_insert_grant_hardening",
       "ledgerVersion": "20261215140000",
+      "status": "applied"
+    },
+    {
+      "file": "20261223120000_password_changed_at.sql",
+      "version": "20261223120000",
+      "name": "password_changed_at",
+      "ledgerVersion": "20261223120000",
       "status": "applied"
     }
   ]

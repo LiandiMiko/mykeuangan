@@ -187,7 +187,8 @@ mykeuangan/
 │       ├── 20261215090000_rate_limit_refresh_prices.sql
 │       ├── 20261215090100_gemini_quota_persistent.sql
 │       ├── 20261215090200_drift_probe_readonly_role.sql
-│       └── 20261215140000_profiles_insert_grant_hardening.sql
+│       ├── 20261215140000_profiles_insert_grant_hardening.sql
+│       └── 20261223120000_password_changed_at.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -818,6 +819,14 @@ Membuat role Postgres `drift_probe_ro` TANPA password (password dibuat pemilik s
 ```
 
 Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `public, anon, authenticated` — profil hanya lahir dari trigger `handle_new_user()` atau `service_role`, klien login tidak pernah insert profil secara sah — dan menghapus policy mati `admins_update_profiles` (tidak pernah terpicu sejak `UPDATE` authenticated dicabut Gelombang 1; tanpa policy, RLS default-deny tetap menolak bila privilege kembali tanpa sengaja). `SELECT` profil sendiri dan jalur admin `service_role` tidak berubah. Regresi sintetis: `tests/sql/profiles-insert-grant-regression.sql`. **Sudah terpasang ke produksi** (D2 Gelombang U: catatan diperbarui — migrasi C3 `20261215140000` terpasang + tercatat buku besar; entri manifest berstatus applied). Jalankan sesudah Step 69.
+
+#### Step 71 — Catat waktu ganti password (`profiles.password_changed_at`)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261223120000_password_changed_at.sql
+```
+
+Menambah kolom `profiles.password_changed_at` yang diisi trigger `AFTER UPDATE OF encrypted_password ON auth.users` (SECURITY DEFINER, bukan klien). `admin-reauth`, `delete-account`, dan pendaftaran passkey admin di `webauthn` menolak bukti password selama 24 jam sesudah password berganti, karena pemegang sesi curian bisa memilih password baru lewat `PUT /auth/v1/user` lalu memakainya sebagai "bukti segar" (audit 23 Des 2026). **Belum terpasang ke produksi saat PR dibuka** (entri manifest pra-registrasi). Pasang dan catat buku besar sebelum deploy ketiga fungsi itu; fungsi gagal tertutup bila kolom belum ada. Jalankan sesudah Step 70.
 
 ### Impor transaksi CSV
 

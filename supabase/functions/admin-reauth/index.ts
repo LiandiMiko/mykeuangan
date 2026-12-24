@@ -100,6 +100,23 @@ export function isValidReauthBinding(action: unknown, targetUserId: unknown, det
   return d === '';
 }
 
+// Audit 23 Des 2026 (X-9cd792d412): password yang baru diganti tidak
+// boleh menjadi bukti segar. Pemegang sesi curian bisa mengganti
+// password langsung ke GoTrue (cek password lama hanya di browser),
+// lalu memakai password pilihannya sendiri di cabang 'password'.
+// profiles.password_changed_at diisi trigger auth.users (migrasi
+// 20261223120000), bukan klien. Selama jendela ini metode password
+// ditolak; admin memakai passkey, atau menunggu jendela lewat.
+export const PASSWORD_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+
+export function isPasswordProofBlocked(passwordChangedAt: unknown, nowMs: number): boolean {
+  if (passwordChangedAt === null || passwordChangedAt === undefined || passwordChangedAt === '') return false;
+  const changedMs = typeof passwordChangedAt === 'string' ? Date.parse(passwordChangedAt) : NaN;
+  // Nilai tidak terbaca = fail-closed (anggap baru diganti).
+  if (!Number.isFinite(changedMs)) return true;
+  return nowMs - changedMs < PASSWORD_CHANGE_COOLDOWN_MS;
+}
+
 export function isReauthLockedOut(recentFailureCount: number): boolean {
   return recentFailureCount >= REAUTH_MAX_FAILURES;
 }
@@ -187,7 +204,7 @@ async function handleRequest(req: Request): Promise<Response> {
   if (authError || !authData.user) return jsonResponse(req, { error: 'Sesi login tidak valid.' }, 401);
   const actorId = authData.user.id as string;
 
-  const { data: requester } = await adminClient.from('profiles').select('role,status,email').eq('id', actorId).maybeSingle();
+  const { data: requester } = await adminClient.from('profiles').select('role,status,email,password_changed_at').eq('id', actorId).maybeSingle();
   if (!requester || requester.role !== 'admin' || requester.status !== 'active') {
     return jsonResponse(req, { error: 'Akses ditolak: hanya administrator aktif.' }, 403);
   }
@@ -272,6 +289,14 @@ async function handleRequest(req: Request): Promise<Response> {
   let verified = false;
   if (method === 'password') {
     const password = typeof body.password === 'string' ? body.password : '';
+    if (isPasswordProofBlocked(requester.password_changed_at, Date.now())) {
+      // Bukan tebakan password, jadi tidak dihitung sebagai percobaan
+      // gagal; pesannya jelas supaya admin sah tahu memakai passkey.
+      return jsonResponse(req, {
+        error: 'Password akun ini baru diganti. Verifikasi dengan passkey, atau coba lagi setelah 24 jam.',
+        code: 'password_recently_changed',
+      }, 403);
+    }
     if (password && authData.user.email) {
       const { error: passwordError } = await userClient.auth.signInWithPassword({
         email: authData.user.email, password,
