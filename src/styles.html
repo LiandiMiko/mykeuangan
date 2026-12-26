@@ -4512,6 +4512,14 @@
   @media (prefers-reduced-motion: reduce) {
     .mk-release-highlight { transition: none; }
   }
+  /* Kartu rilis dwibahasa (27 Des 2026): label "English summary"
+     dihapus. Blok <dl lang="en"> hanya tampil saat bahasa EN dipilih
+     (<html lang> diatur setLang) dan menggantikan blok Indonesia.
+     Kartu tanpa blok EN tetap tampil dalam bahasa Indonesia. Kartu
+     berblok EN ditandai data-has-en (bukan :has, aturan performa). */
+  [data-release-card] dl[lang="en"] { display: none; }
+  html[lang="en"] [data-release-card] dl[lang="en"] { display: block; }
+  html[lang="en"] [data-release-card][data-has-en] dl:not([lang="en"]) { display: none; }
     /* ===== Microinteraction + loading berlogo (23 Des 2026) =====
      Pola generik terinspirasi katalog motion publik, ditulis ulang
      orisinal: hanya transform/opacity, sekali per aksi, warna token

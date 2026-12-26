@@ -503,7 +503,11 @@ function buildTimestamp() {
 function extractLatestReleaseMeta(updatesHtml) {
   const releaseMatch = updatesHtml.match(/data-latest-release="([^"]+)"/);
   const articleMatch = updatesHtml.match(/<article\b[^>]*data-release-card[^>]*>([\s\S]*?)<\/article>/i);
-  const articleHtml = articleMatch ? articleMatch[1] : '';
+  // Blok <dl lang="en"> adalah terjemahan poin yang sama (tampil saat
+  // bahasa EN dipilih); notes diambil dari blok Indonesia saja agar
+  // poin tidak dobel dalam dua bahasa.
+  const articleHtml = (articleMatch ? articleMatch[1] : '')
+    .replace(/<dl\b[^>]*\blang="en"[^>]*>[\s\S]*?<\/dl>/gi, '');
   const titleMatch = articleHtml.match(/<h[34][^>]*>([\s\S]*?)<\/h[34]>/i);
   const notes = [];
   for (const rowMatch of articleHtml.matchAll(/<dt[^>]*>([\s\S]*?)<\/dt>\s*<dd[^>]*>([\s\S]*?)<\/dd>/gi)) {
