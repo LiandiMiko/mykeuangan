@@ -15,12 +15,27 @@ Baseline: `ff23d88` (v3.24.4, merge PR #94). Audit penuh v3.24.2 plus audit inkr
 | SIGN-ROT | APK release memakai rotasi kunci APK Signature Scheme v3. Skema v2 tetap kunci debug CI (Android 8.0–8.1), sedangkan skema v3 plus lineage memakai kunci release (Android 9+). Gerbang publikasi membandingkan sertifikat per rentang SDK. Kunci v2 wajib sama, dan kunci 9+ hanya boleh berganti sekali ke `EXPECTED_RELEASE_CERT_SHA256`. |
 | REL-3250 | Versi naik ke 3.25.0, dengan kartu What's New, README, dan `supabase/README.md` ikut diperbarui. `minSupportedVersion` tetap 3.23.0. |
 
-## Bukti pengujian dan keputusan rilis
+## Status verifikasi
 
-- Produksi Supabase: migrasi `password_changed_at` terpasang dengan versi buku besar `20261224034921`, sesudah itu tiga fungsi di-deploy dengan `verify_jwt` tetap aktif. Preflight OPTIONS ketiganya 200. Sumber `webauthn` yang di-deploy belum dibandingkan byte demi byte dengan commit.
-- CI PR #95: verify, dua mode Release migrations, wallet-ownership, E2E, dan gitleaks hijau. Kegagalan `database-regression` karena stub `auth.users` tanpa `encrypted_password` diperbaiki di stub CI, bukan dengan mengubah migrasi.
-- Tes lokal yang menyentuh file berubah lulus. Suite penuh di Windows gagal 31 tes karena akhir baris CRLF dan URL ESM; kegagalan itu tidak terjadi di CI Linux.
-- Format keluaran `apksigner` untuk APK berotasi belum terbukti. Langkah build berhenti (fail-closed) bila format berbeda. Run `release-apk` pertama dari branch menjadi buktinya.
+| Pemeriksaan | Status |
+|---|---|
+| Migrasi `password_changed_at` di produksi (buku besar `20261224034921`), lalu deploy `admin-reauth`, `delete-account`, `webauthn` dengan `verify_jwt` aktif; preflight OPTIONS ketiganya 200 | PASS |
+| CI PR #95 (verify, dua mode Release migrations, wallet-ownership, E2E, gitleaks). Kegagalan `database-regression` diperbaiki di stub CI `auth.users`, bukan di migrasi | PASS |
+| Build `main` sesudah PR #96 (API 36) | PASS |
+| Suite Node penuh pada checkout LF, TZ=UTC dan TZ=Asia/Jakarta: 1529/1529 | PASS |
+| Build web lokal v3.25.0; `version.json` notes membaca kalimat pembuka tiap poin | PASS |
+| Kartu What's New dilihat di 390 px gelap dan 1280 px terang (mode demo), tanpa overflow | PASS |
+| E2E Playwright `whatsnew-klik` lokal | BLOCKED: browser Playwright tidak terpasang di mesin lokal; berjalan di CI |
+| Run `release-apk` dengan rotasi kunci | BLOCKED: menunggu run pertama dari branch |
+
+Suite penuh pada checkout Windows (CRLF) gagal 25–32 tes yang sama sebelum dan sesudah perubahan ini; penyebabnya akhir baris dan URL ESM, bukan kode.
+
+## Belum diverifikasi
+
+- Format keluaran `apksigner verify --print-certs` untuk APK berotasi per rentang SDK. Langkah build berhenti (fail-closed) bila formatnya berbeda.
+- Pemasangan APK release menimpa v3.24.4 debug di HP fisik, Android 9+ dan Android 8.x.
+- Login Google di APK release (butuh SHA-1 kunci release di Google Cloud).
+- Sumber `webauthn` yang di-deploy belum dibandingkan byte demi byte dengan commit.
 
 ## Gate sebelum publikasi APK
 
