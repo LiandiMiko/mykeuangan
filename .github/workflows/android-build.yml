@@ -163,16 +163,19 @@ jobs:
           node scripts/patch-android-project.mjs
           chmod +x android/gradlew
 
+      # Release APK juga butuh kunci debug persisten: kunci itu yang
+      # menandatangani APK publik lama, dan menjadi kunci asal rotasi
+      # (skema v2 + lineage v3) supaya pengguna bisa update timpa.
       - name: Restore persistent CI debug keystore
         id: debug_ks_cache
-        if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'all'
+        if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'release-apk' || steps.cfg.outputs.build_type == 'all'
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.android/debug.keystore
           key: android-debug-keystore-v1
 
       - name: Ensure persistent CI debug keystore
-        if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'all'
+        if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'release-apk' || steps.cfg.outputs.build_type == 'all'
         env:
           ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
         run: |
@@ -274,13 +277,47 @@ jobs:
           if [ "$BUILD_TYPE" = "release-apk" ] || [ "$BUILD_TYPE" = "all" ]; then
             (cd android && ./gradlew assembleRelease --stacktrace --no-daemon)
             APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-            "$APKSIGNER" verify --print-certs android/app/build/outputs/apk/release/app-release.apk > /tmp/release-certs.txt
-            ACTUAL_REL_HEX="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' /tmp/release-certs.txt | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
-            if [ -z "$RELEASE_NORM" ] || [ -z "$ACTUAL_REL_HEX" ] || [ "$ACTUAL_REL_HEX" != "$RELEASE_NORM" ]; then
-              echo "::error::Sertifikat release APK ($ACTUAL_REL_HEX) tidak cocok dengan upload keystore ($RELEASE_NORM)."
+            RELEASE_APK="release/MyKeuGuech-v${APP_VERSION}-release.apk"
+            # Rotasi kunci (APK Signature Scheme v3): kunci lama = keystore
+            # debug persisten yang menandatangani APK publik sebelumnya
+            # (sudah dicek pin-nya di langkah "Ensure persistent CI debug
+            # keystore"). Skema v2 tetap kunci lama untuk Android 8.0-8.1;
+            # skema v3 + lineage memakai kunci release untuk Android 9+.
+            OLD_KS="$HOME/.android/debug.keystore"
+            if [ ! -f "$OLD_KS" ]; then
+              echo "::error::Kunci lama (keystore debug persisten CI) tidak tersedia; rotasi kunci tidak bisa dibuat. Jangan rilis."
               exit 1
             fi
-            cp android/app/build/outputs/apk/release/app-release.apk "release/MyKeuGuech-v${APP_VERSION}-release.apk"
+            OLD_SHA256="$({ keytool -list -v -keystore "$OLD_KS" -alias androiddebugkey -storepass android 2>/dev/null | awk '/^[[:space:]]*SHA-?256:/ {print $2; exit}'; } || true)"
+            OLD_NORM="$(printf '%s' "$OLD_SHA256" | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
+            LINEAGE="$RUNNER_TEMP/mykeuguech-signing-lineage.bin"
+            "$APKSIGNER" rotate --out "$LINEAGE" \
+              --old-signer --ks "$OLD_KS" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+              --new-signer --ks android/mykeuguech-upload.jks --ks-key-alias "$ANDROID_KEY_ALIAS" \
+                --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD
+            "$APKSIGNER" sign \
+              --ks "$OLD_KS" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+              --next-signer --ks android/mykeuguech-upload.jks --ks-key-alias "$ANDROID_KEY_ALIAS" \
+                --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+              --lineage "$LINEAGE" --rotation-min-sdk-version 28 \
+              --out "$RELEASE_APK" android/app/build/outputs/apk/release/app-release.apk
+            # Verifikasi penuh (semua skema, termasuk konsistensi v2 vs
+            # lineage v3), lalu per rentang SDK.
+            "$APKSIGNER" verify "$RELEASE_APK"
+            "$APKSIGNER" verify --print-certs --min-sdk-version 28 "$RELEASE_APK" > /tmp/release-certs.txt
+            "$APKSIGNER" verify --print-certs --max-sdk-version 27 "$RELEASE_APK" > /tmp/release-legacy-certs.txt
+            "$APKSIGNER" lineage --in "$RELEASE_APK" --print-certs || true
+            ACTUAL_REL_HEX="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' /tmp/release-certs.txt | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
+            ACTUAL_OLD_HEX="$(awk '/Signer #1 certificate SHA-256 digest:/ {print $NF; exit}' /tmp/release-legacy-certs.txt | tr -d ': \r\n' | tr '[:lower:]' '[:upper:]')"
+            if [ -z "$RELEASE_NORM" ] || [ -z "$ACTUAL_REL_HEX" ] || [ "$ACTUAL_REL_HEX" != "$RELEASE_NORM" ]; then
+              echo "::error::Sertifikat Android 9+ APK release ($ACTUAL_REL_HEX) tidak cocok dengan upload keystore ($RELEASE_NORM)."
+              exit 1
+            fi
+            if [ -z "$OLD_NORM" ] || [ -z "$ACTUAL_OLD_HEX" ] || [ "$ACTUAL_OLD_HEX" != "$OLD_NORM" ]; then
+              echo "::error::Sertifikat Android 8.x APK release ($ACTUAL_OLD_HEX) tidak cocok dengan kunci lama ($OLD_NORM)."
+              exit 1
+            fi
+            echo "LEGACY_CERT_SHA256=${OLD_SHA256}" >> "$GITHUB_ENV"
             HAS_APK=true
           fi
           if [ "$BUILD_TYPE" = "release-aab" ] || [ "$BUILD_TYPE" = "all" ]; then
@@ -309,7 +346,7 @@ jobs:
 
       - name: Bersihkan file keystore sementara
         if: always()
-        run: rm -f android/mykeuguech-upload.jks android/keystore.properties android/ci-debug.keystore android/debug-keystore.properties
+        run: rm -f android/mykeuguech-upload.jks android/keystore.properties android/ci-debug.keystore android/debug-keystore.properties "$RUNNER_TEMP/mykeuguech-signing-lineage.bin"
 
       - name: Tulis ringkasan build
         if: success()
@@ -318,7 +355,7 @@ jobs:
           APP_VERSION: ${{ steps.cfg.outputs.version }}
         run: |
           if [ "$HAS_RELEASE_APK" = "true" ]; then
-            SIGN_TRACK="Signed Release Keystore (Permanen, apksigner verified)"
+            SIGN_TRACK="Signed Release Keystore + rotasi kunci v3 (Android 9+: kunci release; Android 8.x: kunci lama ${LEGACY_CERT_SHA256:-unavailable})"
             CERT_SHA256="${RELEASE_CERT_SHA256:-unavailable}"
           else
             SIGN_TRACK="Persistent CI Debug Keystore (explicit signingConfigs.debug + apksigner verified + 5-day keepalive)"
@@ -408,12 +445,19 @@ jobs:
             echo "::error::APK publik pembanding harus tunggal; hentikan rilis."
             exit 1
           fi
-          "$APKSIGNER" verify --print-certs "${PREVIOUS_APKS[0]}" > "$CHECK_DIR/previous.certs"
-          "$APKSIGNER" verify --print-certs "${RELEASE_APKS[0]}" > "$CHECK_DIR/candidate.certs"
+          # Dua rentang SDK per APK: Android 9+ (skema v3, kunci hasil
+          # rotasi) dan Android 8.x (skema v2, kunci lama). Verifikasi
+          # penuh kandidat dulu agar v2 dan lineage v3 dijamin konsisten.
+          "$APKSIGNER" verify "${RELEASE_APKS[0]}"
+          "$APKSIGNER" verify --print-certs --min-sdk-version 28 "${PREVIOUS_APKS[0]}" > "$CHECK_DIR/previous.certs"
+          "$APKSIGNER" verify --print-certs --max-sdk-version 27 "${PREVIOUS_APKS[0]}" > "$CHECK_DIR/previous.legacy.certs"
+          "$APKSIGNER" verify --print-certs --min-sdk-version 28 "${RELEASE_APKS[0]}" > "$CHECK_DIR/candidate.certs"
+          "$APKSIGNER" verify --print-certs --max-sdk-version 27 "${RELEASE_APKS[0]}" > "$CHECK_DIR/candidate.legacy.certs"
           "$AAPT" dump badging "${PREVIOUS_APKS[0]}" > "$CHECK_DIR/previous.badging"
           "$AAPT" dump badging "${RELEASE_APKS[0]}" > "$CHECK_DIR/candidate.badging"
           node scripts/check-android-release.mjs "$CHECK_DIR" "$PREV_TAG" "$TAG_NAME" > "$CHECK_DIR/verified.json"
           CERT_SHA256="$(jq -er '.certificate' "$CHECK_DIR/verified.json")"
+          LEGACY_SHA256="$(jq -er '.legacyCertificate' "$CHECK_DIR/verified.json")"
 
           # Never change an existing release/asset or publish an APK under another commit's tag.
           REMOTE_TAGS="$(git ls-remote --tags origin "refs/tags/$TAG_NAME" "refs/tags/$TAG_NAME^{}")"
@@ -433,8 +477,10 @@ jobs:
           cat > "$CHECK_DIR/notes.md" <<EOF
           ## MyKeuGuech ${TAG_NAME}
           - Kanal: APK release bertanda tangan.
-          - SHA-256 sertifikat: ${CERT_SHA256}
+          - SHA-256 sertifikat (Android 9+): ${CERT_SHA256}
+          - SHA-256 sertifikat (Android 8.x): ${LEGACY_SHA256}
           - Identitas paket, sertifikat dan versionCode diperiksa terhadap APK publik ${PREV_TAG}.
+          - Rotasi kunci v3: pasang di atas versi lama tanpa uninstall; data lokal tetap ada.
           - Jika instalasi menolak update, jangan uninstall atau clear storage. Sinkronkan antrean dan gunakan web sementara jika diperlukan.
           EOF
           gh release create "$TAG_NAME" "${RELEASE_APKS[0]}" --repo "$GITHUB_REPOSITORY" "${VERIFY_TAG[@]}" --target "$GITHUB_SHA" --title "MyKeuGuech ${TAG_NAME}" --notes-file "$CHECK_DIR/notes.md" --latest
