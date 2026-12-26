@@ -104,7 +104,7 @@
                 <div style="display:flex;align-items:center;gap:5px;font-size:11px;font-weight:700;color:var(--color-brand-ink)">
                   <i class="ph ph-${w.icon}" aria-hidden="true"></i><span>${w.label}</span>
                 </div>
-                <div class="mk-tour-w-amt" style="margin-top:4px;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums">${w.amt}</div>
+                <div class="mk-tour-w-amt" style="margin-top:4px;font-size:clamp(10px,2.8vw,12px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap">${w.amt}</div>
                 <div style="font-size:10px;color:var(--mk-text-muted)">${w.sub}</div>
               </button>`).join('')}
           </div>

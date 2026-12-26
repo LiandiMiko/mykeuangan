@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-27-v3.25.0"
-  data-latest-version="v3.25.0">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-27-v3.26.0"
+  data-latest-version="v3.26.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.25.0</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.26.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 100 rilis</p>
+        aria-live="polite">Menampilkan 101 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,13 +91,13 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-27-v3.25.0" data-topics="security"
+    <article data-release-card data-release-id="2026-12-27-v3.26.0" data-topics="ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.25.0</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.26.0</span>
           </div>
           <time datetime="2026-12-27" class="block text-brand dark:text-brand-ink">
             <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">27</span>
@@ -105,7 +105,56 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.25.0: Keamanan Akun Diperketat &amp; Aplikasi Android Resmi</h3>
+          <h3 class="text-base font-bold">Update v3.26.0: Tampilan Lebih Ringkas &amp; Gerak Lebih Hidup</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">🧾 Daftar transaksi lebih ringkas <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Baris transaksi di HP kini satu baris: kategori, tanggal, dan nominal. Salin, ubah, dan hapus ada di tombol ⋯ di ujung baris; di laptop tombolnya tetap muncul saat kursor di atas baris.</dd>
+            <dt class="font-semibold">📊 Budgeting per tab <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="Lihat langsung: Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Ringkasan, Budget Kategori, Target &amp; Zakat, dan Tagihan kini tab terpisah, jadi tidak perlu menggulir panjang. Grafik proporsi pengeluaran kini menampilkan persen dan nominal tiap kategori.</dd>
+            <dt class="font-semibold">🗂️ Halaman lain lebih padat <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="Lihat langsung: Laporan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Filter Laporan kini terlipat di HP dengan ringkasan tanggal dan jumlah filter aktif. Riwayat Pembaruan menampilkan 12 rilis terbaru (sisanya satu ketukan), rasio di Aset jadi satu kartu, riwayat transfer menampilkan 5 terbaru, dan pengingat Telegram memakai sakelar.</dd>
+            <dt class="font-semibold">✨ Gerak yang lebih hidup <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Setelah transaksi tersimpan, nominal kekayaan bersih berdenyut sekali dan baris barunya tersorot. Bagian yang dilipat terbuka dan tertutup halus, isi tab Budgeting bergeser searah tab, dan baris yang dihapus menutup celahnya pelan. Pengaturan kurangi gerak di perangkat tetap dihormati.</dd>
+            <dt class="font-semibold">🔧 Saldo tidak lagi terpotong <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Di tablet, nominal kekayaan bersih yang panjang kini mengecil agar muat, tidak lagi terpotong di tengah angka.</dd>
+          </dl>
+          <dl class="mt-3 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">🧾 A more compact transaction list <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>On phones each transaction now fits on one line: category, date, and amount. Copy, edit, and delete live behind the ⋯ button at the end of the row; on laptops they still appear when you hover the row.</dd>
+            <dt class="font-semibold">📊 Budgeting in tabs <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="See it directly: Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Summary, Category Budgets, Goals &amp; Zakat, and Bills are now separate tabs, so there is no long scroll. The spending breakdown chart now shows the share and amount of each category.</dd>
+            <dt class="font-semibold">🗂️ Denser pages elsewhere <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="See it directly: Reports"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The Reports filter now starts folded on phones, with a summary of the date range and active filters. What's New shows the 12 latest releases (the rest are one tap away), the Assets ratios share one card, transfer history shows the latest 5, and Telegram reminders use switches.</dd>
+            <dt class="font-semibold">✨ Livelier motion <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>After a transaction is saved, the net worth figure pulses once and the new row is highlighted. Folded sections open and close smoothly, Budgeting tabs slide in the direction you chose, and deleted rows close their gap gently. Your device's reduce-motion setting is still respected.</dd>
+            <dt class="font-semibold">🔧 Balance no longer cut off <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>On tablets a long net worth figure now shrinks to fit instead of being cut off mid-number.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <details data-release-card data-release-details data-release-id="2026-12-27-v3.25.0" data-topics="security"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-27" class="text-xs font-bold text-slate-500 dark:text-slate-400">27 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.25.0</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.25.0: Keamanan Akun Diperketat &amp; Aplikasi Android Resmi</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🔐 Ganti password lebih aman <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat langsung: Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Selama 24 jam sesudah ganti password, password itu belum bisa dipakai untuk menghapus akun atau verifikasi admin. Ini hasil audit keamanan 23 Desember: orang yang sempat mengambil alih sesimu tidak bisa langsung menghapus akunmu. Kunci aplikasi di perangkat tempat kamu mengganti password juga ikut diperbarui, jadi password lama tidak lagi membukanya.</dd>
@@ -122,24 +171,30 @@
             <dt class="font-semibold">📱 Officially signed Android app <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See it directly: Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>The Android APK is now officially signed and installs over the previous version without uninstalling. The app engine also moves to Capacitor 9. The old debug key approves the switch to the release key, so your data stays.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-23-v3.24.4" data-topics="ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.4</span>
+    <details data-release-card data-release-details data-release-id="2026-12-23-v3.24.4" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-23" class="text-xs font-bold text-slate-500 dark:text-slate-400">23 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.24.4</span>
           </div>
-          <time datetime="2026-12-23" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">23</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.24.4: Audit Lag, Pindah Tab &amp; Mode Gelap Jauh Lebih Ringan</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.24.4: Audit Lag, Pindah Tab &amp; Mode Gelap Jauh Lebih Ringan</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">⚡ Panel tidak lagi digambar dua kali <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Audit keseluruhan menemukan pindah tab menggambar panel yang sama dua kali dan mode gelap menggambar ulang seluruh panel aktif. Keduanya dibuang: tab yang sudah bersih kini tinggal tampil, mode gelap hanya mewarnai ulang grafik, dan animasi masuk tab dipadatkan supaya tidak terasa delay.</dd>
@@ -156,24 +211,30 @@
             <dt class="font-semibold">🪙 Branded loading with real step detail <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="See it directly: Pick a theme in Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>When you sign in (email, Google, sign-up with an immediate session, demo mode), sign out, or switch accounts, the MyKeuGuech logo shows the step that is actually running — verifying your account, checking your profile, fetching wallets and transactions, then drawing the first view — and disappears as soon as the process finishes or fails. While the app PIN prompt is up, the card pauses behind it (time spent entering your PIN is not counted as fetching data) and returns once the PIN is correct; cancelling Google sign-in in the Android app returns you to the sign-in screen with no stuck card. When switching theme or dark mode, the same card only appears if redrawing the charts genuinely takes noticeable time — for the Pixel theme it shows from the start because its drawing work is the heaviest, and on a very slow device the new theme can appear a moment before the card; an instant theme switch stays instant with no logo holding it back. Fonts, icons, sounds, themes, and app libraries are all bundled locally inside the app (including the offline precache), so no asset is downloaded from a CDN while signing in or switching theme; only the database and live data such as market prices go online, and those prices are now fetched while the app is idle after the dashboard appears.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-23-v3.24.3" data-topics="ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.3</span>
+    <details data-release-card data-release-details data-release-id="2026-12-23-v3.24.3" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-23" class="text-xs font-bold text-slate-500 dark:text-slate-400">23 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.24.3</span>
           </div>
-          <time datetime="2026-12-23" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">23</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.24.3: Loading Berlogo &amp; Sentuhan Animasi</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.24.3: Loading Berlogo &amp; Sentuhan Animasi</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">2
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🪙 Loading berlogo saat ganti akun dan ganti tema <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Pilih tema di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Dompet logo MyKeuGuech kini tampil dengan koin dan kilau saat kamu masuk, keluar, atau berganti akun, lengkap dengan keterangan prosesnya. Saat ganti tema atau mode gelap/terang, logo yang sama muncul sekilas sebagai penanda — temanya tetap berganti seketika di belakangnya dan sentuhanmu tidak ditahan, jadi tidak terasa lebih lambat.</dd>
@@ -186,24 +247,30 @@
             <dt class="font-semibold">🧭 Bottom-menu pill glides to the selected tab <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>On phones, the bottom-menu icon pill now glides smoothly to the tab you pick, and selected chips/themes give a small pop. All motion uses transform/opacity only, stops for reduced-motion users, and adds no library.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-16-v3.24.2" data-topics="ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.2</span>
+    <details data-release-card data-release-details data-release-id="2026-12-16-v3.24.2" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-16" class="text-xs font-bold text-slate-500 dark:text-slate-400">16 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.24.2</span>
           </div>
-          <time datetime="2026-12-16" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">16</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.24.2: Restrukturisasi Tema, Ganti Warna Seketika</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.24.2: Restrukturisasi Tema, Ganti Warna Seketika</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">2
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🎨 Ganti tema kini seketika, tanpa animasi pudar yang membebani HP <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Pilih tema di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Ketahuan biang lemotnya: setiap ganti tema, puluhan tombol dan kartu menganimasikan perubahan warnanya serentak selama hampir setengah detik, dan HP harus menggambar ulang seluruh layar berkali-kali. Sekarang tema berganti dalam satu kedipan bersih — Forest, Pink, Blue, Pixel, dan Ramp tampil persis seperti sebelumnya, hanya jauh lebih ringan. Klik tema yang sedang aktif juga tidak lagi mengerjakan apa pun.</dd>
@@ -216,24 +283,30 @@
             <dt class="font-semibold">📱 Lighter scrolling on phones</dt>
             <dd>The blur behind the header and bottom menu is turned off on phone screens (colours stay the same), and animations pause completely while the app is not visible, so nothing runs quietly in the background.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-16-v3.24.1" data-topics="ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.1</span>
+    <details data-release-card data-release-details data-release-id="2026-12-16-v3.24.1" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-16" class="text-xs font-bold text-slate-500 dark:text-slate-400">16 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.24.1</span>
           </div>
-          <time datetime="2026-12-16" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">16</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.24.1: Pindah Tema Tidak Lagi Lemot</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.24.1: Pindah Tema Tidak Lagi Lemot</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🎨 Ganti tema jauh lebih ringan di data besar <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Pilih tema di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Sebelumnya setiap ganti tema menggambar ulang semua grafik di semua halaman — termasuk halaman yang sedang tidak dibuka — bahkan ada yang digambar dua kali. Sekarang hanya grafik halaman yang sedang kamu lihat yang digambar ulang; halaman lain menyusul otomatis saat dibuka, tetap dengan tema barumu. Tampilan kelima tema tidak berubah sama sekali.</dd>
@@ -250,24 +323,30 @@
             <dt class="font-semibold">🧭 Budget labels and the admin job count fixed</dt>
             <dd>The Dashboard budget strip now shows two honest numbers: the percentage used so far, plus the end-of-cycle projection using the same maths as the Budgeting card — the strip no longer says safe when the projection is already at risk. Its English label now means the same thing too. In the Admin Panel, the Cron Health caption now counts the jobs in the table actually shown (5 jobs), not a stale number.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-16-v3.24.0" data-topics="ui-ux reports"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.0</span>
+    <details data-release-card data-release-details data-release-id="2026-12-16-v3.24.0" data-topics="ui-ux reports"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-16" class="text-xs font-bold text-slate-500 dark:text-slate-400">16 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.24.0</span>
           </div>
-          <time datetime="2026-12-16" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">16</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.24.0: Angka Satu Sumber, Demo Lebih Jujur</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.24.0: Angka Satu Sumber, Demo Lebih Jujur</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">6
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🧮 Penyesuaian saldo tidak lagi dihitung belanja/penghasilan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Dashboard, Budgeting, grafik, dan kalender kini memakai definisi yang sama: penyesuaian saldo dan utang/piutang mengubah saldo, bukan arus belanja. Label budget juga dibedakan antara terpakai s.d. sekarang dan proyeksi akhir siklus.</dd>
@@ -296,25 +375,30 @@
             <dt class="font-semibold">🔐 Clearer bot &amp; AI status <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="See it directly: Telegram reminders in Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Telegram reminder switches stay disabled until the bot is connected, Set API Key becomes the primary AI action when no key exists, raw import-preview amounts are masked with hidden amounts, and overdue bills are clearly labelled with a Record button.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-15-v3.23.1" data-topics="security reports"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.23.1</span>
+    <details data-release-card data-release-details data-release-id="2026-12-15-v3.23.1" data-topics="security reports"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-15" class="text-xs font-bold text-slate-500 dark:text-slate-400">15 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.23.1</span>
           </div>
-          <time datetime="2026-12-15" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">15</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.23.1: Blokir Screenshot Android, Impor CSV Tidak Lagi Menebak Nominal</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.23.1: Blokir Screenshot Android, Impor CSV Tidak Lagi Menebak Nominal</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🙈 Blokir screenshot &amp; rekam layar di Android <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["screen-privacy"]' aria-label="Lihat langsung: Blokir Screenshot di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Aplikasi Android kini bisa memblokir screenshot, rekam layar, dan pratinjau di daftar aplikasi terakhir. Bila kunci PIN/biometrik kamu aktif, blokir ini menyala otomatis; bila tidak, layar tetap seperti biasa. Sakelarnya ada di Pengaturan &gt; Privasi — matikan kapan pun kamu perlu screenshot untuk dibagikan, pilihanmu yang menang. Di web, baris yang sama bertanda khusus Android karena browser tidak bisa memblokir screenshot.</dd>
@@ -331,25 +415,30 @@
             <dt class="font-semibold">🛡️ Behind-the-scenes security fixes</dt>
             <dd>Several server surfaces were tightened: direct write access to the profiles table was revoked from clients (profiles are only created by sign-up or an admin), raw technical database errors are no longer forwarded to the app/chat (details stay in server logs for diagnosis), and the key-rotation notes in the repo now state their status plainly. Nothing for you to do, and no data changes.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-15-v3.23.0" data-topics="security ai"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.23.0</span>
+    <details data-release-card data-release-details data-release-id="2026-12-15-v3.23.0" data-topics="security ai"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-15" class="text-xs font-bold text-slate-500 dark:text-slate-400">15 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.23.0</span>
           </div>
-          <time datetime="2026-12-15" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">15</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.23.0: Keamanan Server Diperketat, Refresh Harga &amp; Kuota AI Bot Lebih Adil</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.23.0: Keamanan Server Diperketat, Refresh Harga &amp; Kuota AI Bot Lebih Adil</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🔐 Aplikasi siap memakai kunci akses format baru</dt>
             <dd>Kami sedang memindahkan server ke format kunci akses terbaru yang lebih aman dan bisa dirotasi per komponen. Versi ini sudah siap memakainya, jadi perpindahannya nanti tidak terasa. Satu hal yang perlu kamu tahu: sesudah tahap akhir perpindahan di server selesai, versi aplikasi di bawah 3.23.0 tidak lagi bisa terhubung — jadi sempatkan update, terutama APK di HP. Data kamu tetap aman di server dan tidak perlu daftar ulang.</dd>
@@ -366,25 +455,30 @@
             <dt class="font-semibold">🤖 Telegram bot AI quota now recorded on the server</dt>
             <dd>The bot AI limits (receipt photos/voice notes, text parsing, insights) are now counted persistently in the database instead of in server memory that reset on every restart. The limits themselves are unchanged — what changed is that counting is now consistent and fair for everyone. Automated checks were also added to every code change to catch known secret-key formats before they enter the repo, and the weekly server probe now uses a tightly limited read-only access.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-11-v3.22.3" data-topics="security ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.3</span>
+    <details data-release-card data-release-details data-release-id="2026-12-11-v3.22.3" data-topics="security ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-11" class="text-xs font-bold text-slate-500 dark:text-slate-400">11 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.22.3</span>
           </div>
-          <time datetime="2026-12-11" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">11</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.22.3: Split &amp; Workspace Bersama Hidup Lagi, Gerbang Anti-Drift &amp; Performa</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.22.3: Split &amp; Workspace Bersama Hidup Lagi, Gerbang Anti-Drift &amp; Performa</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">4
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🧾 Split transaksi dan workspace bersama diperbaiki di server <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["split"]' aria-label="Lihat langsung: Split Bill di form Catat"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button> <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["workspace"]' aria-label="Lihat langsung: Workspace Bersama di Pengaturan"><span>Workspace</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Kami menemukan dua pembaruan database tanggal 5 Desember ternyata belum terpasang di server, jadi split transaksi dan sebagian fitur workspace bersama (daftar workspace, halaman buku besar, arsip, serah terima kepemilikan) bisa gagal dari aplikasi. Keduanya kini sudah dipasang dan diuji: split tercatat atomik dan aman diulang tanpa dobel, anggota workspace tidak lagi bisa melihat email anggota lain, dan menghapus akun pemilik tidak lagi ikut menghapus buku besar workspace anggota lain. Saat ditemukan, belum ada workspace bersama yang terdaftar, jadi tidak ada data yang terdampak; antrean split yang tertahan di HP akan terkirim sendiri saat aplikasi dibuka.</dd>
@@ -405,25 +499,30 @@
             <dt class="font-semibold">⚡ Tab-switch and scroll performance gate</dt>
             <dd>Lesson from the version that briefly felt sluggish: an automated test with 5,000 transactions and a 4×-slowed CPU now measures tab switching and scroll smoothness before release. A release that makes tab switching slow again will fail the test instead of waiting for complaints. Test numbers are not a promise for every phone.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-10-v3.22.2" data-topics="ui-ux reports assets"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.2</span>
+    <details data-release-card data-release-details data-release-id="2026-12-10-v3.22.2" data-topics="ui-ux reports assets"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-10" class="text-xs font-bold text-slate-500 dark:text-slate-400">10 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.22.2</span>
           </div>
-          <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">10</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.22.2: APK Lebih Ringan Saat Scroll &amp; Pindah Tab, Harga Emas Zakat Otomatis</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.22.2: APK Lebih Ringan Saat Scroll &amp; Pindah Tab, Harga Emas Zakat Otomatis</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">📱 Lag di aplikasi Android ditambal lagi</dt>
             <dd>Versi web sudah ringan, jadi putaran ini menyasar beban khas APK: efek blur header dan navigasi bawah dimatikan di aplikasi Android (warnanya tetap sama, web tidak berubah), animasi yang berputar terus dijeda saat kamu scroll, panel di luar layar tidak digambar sebelum dibutuhkan, dan layar pembuka tidak lagi menunggu. Pustaka dialog dan kamus bahasa Inggris juga baru dimuat saat benar-benar dipakai. Hasil ukur di browser uji: scroll sekitar 57–60 FPS dan pindah tab sekitar 51–124 milidetik. Itu angka uji, bukan janji untuk semua HP — rasa di HP fisik tetap perlu dibuktikan sesudah APK versi ini terpasang.</dd>
@@ -440,25 +539,30 @@
             <dt class="font-semibold">🚀 Initial load in one trip</dt>
             <dd>Startup data that used to take several server requests can now arrive in a single call (the get_initial_data RPC), with new database indexes alongside. The old path stays ready as a fallback if the new call is not available yet, so the app does not stall just because the server has not been updated.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-10-v3.22.1" data-topics="ui-ux reports"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.1</span>
+    <details data-release-card data-release-details data-release-id="2026-12-10-v3.22.1" data-topics="ui-ux reports"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-10" class="text-xs font-bold text-slate-500 dark:text-slate-400">10 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.22.1</span>
           </div>
-          <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">10</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.22.1: Pindah Tab Jauh Lebih Cepat — Animasi Tetap Ada, Render Seperlunya</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.22.1: Pindah Tab Jauh Lebih Cepat — Animasi Tetap Ada, Render Seperlunya</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">⚡ Pindah tab tidak lagi menunggu</dt>
             <dd>Keluhan versi sebelumnya: pindah tab terasa lama, apalagi riwayat transaksi sudah banyak. Penyebabnya ketemu dan ditambal: animasi masuk yang berat diganti animasi bawaan browser yang ringan (tampilannya sama, animasi tetap ada), panel tab lain tidak lagi digambar ulang diam-diam setiap ada perubahan — panel digambar saat tabnya dibuka, selalu dengan data terbaru — dan deteksi pola langganan tidak lagi memindai seluruh riwayat setiap render.</dd>
@@ -475,25 +579,30 @@
             <dt class="font-semibold">🎨 No visual or feature changes</dt>
             <dd>This is a speed fix only: no new features, no data, theme, or Pixel background-music changes. Tab animations and filling bars still run, just on a lighter engine.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-10-v3.22.0" data-topics="ui-ux reports ai security"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.22.0</span>
+    <details data-release-card data-release-details data-release-id="2026-12-10-v3.22.0" data-topics="ui-ux reports ai security"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-10" class="text-xs font-bold text-slate-500 dark:text-slate-400">10 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.22.0</span>
           </div>
-          <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">10</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.22.0: Catat Cepat + Dipercaya — Template 1-Ketuk, Langganan, Zakat Terbuka, Pengingat Opt-In</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.22.0: Catat Cepat + Dipercaya — Template 1-Ketuk, Langganan, Zakat Terbuka, Pengingat Opt-In</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">9
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">⚡ Layar catat lebih ringkas <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["catat"]' aria-label="Lihat langsung: Catat transaksi"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Nominal di form catat naik ke atas, layar pertama di HP lebih ringkas, dan hero dashboard lebih rapi. Musik latar hanya di tema Pixel, seperti sebelumnya.</dd>
@@ -534,25 +643,30 @@
             <dt class="font-semibold">🛡️ Account deletion, certificate, accessibility</dt>
             <dd>Inactive-account deletion re-checks profile and login activity right before deleting and stops when in doubt. Android builds fail hard if the debug certificate changes from the pinned fingerprint. The calendar uses +/− signs, charts have text tables for screen readers, and extreme hero amounts no longer overflow.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-10-v3.21.4" data-topics="security ai reports"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.4</span>
+    <details data-release-card data-release-details data-release-id="2026-12-10-v3.21.4" data-topics="security ai reports"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-10" class="text-xs font-bold text-slate-500 dark:text-slate-400">10 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.21.4</span>
           </div>
-          <time datetime="2026-12-10" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">10</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.21.4: Perbaikan Temuan Kritis Audit — Peringatan Akun Nonaktif, Copy Jujur, Skor Kesehatan dari Data</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.21.4: Perbaikan Temuan Kritis Audit — Peringatan Akun Nonaktif, Copy Jujur, Skor Kesehatan dari Data</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">4
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">⏰ Akun nonaktif 7 hari: kamu diperingatkan dulu</dt>
             <dd>Keputusan pemilik aplikasi: ambang penghapusan akun non-admin yang tidak aktif tetap 7 hari — yang berubah, peringatan hari ke-6 kini sampai ke kamu sendiri (notifikasi di aplikasi dan bot Telegram bila terpasang), bukan hanya admin. Aktivitas lewat bot Telegram dan transaksi rutin otomatis ikut terhitung sebagai aktivitas, dan aktivitas apa pun sesudah peringatan membatalkan penghapusan. Kebijakan ini kini tertulis jelas di Privasi &amp; Syarat.</dd>
@@ -563,47 +677,58 @@
             <dt class="font-semibold">🧪 Tes browser perjalanan kritis</dt>
             <dd>Ditambah tes end-to-end Playwright (login demo → PIN → dashboard, catat reimburse → Piutang, backup/restore) yang berjalan di CI setiap perubahan, supaya regresi layar blank tidak terulang. Form reimburse dan restore backup di Mode Demo juga kini berfungsi penuh.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-08-v3.21.3" data-topics="ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.3</span>
+    <details data-release-card data-release-details data-release-id="2026-12-08-v3.21.3" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-08" class="text-xs font-bold text-slate-500 dark:text-slate-400">8 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.21.3</span>
           </div>
-          <time datetime="2026-12-08" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">8</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.21.3: Bunyi Pencet Pixel Ikut Volume HP</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.21.3: Bunyi Pencet Pixel Ikut Volume HP</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">1
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🔊 Slider hanya volume musik <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Bunyi klik dan koin tema Pixel kini mengikuti volume HP saja: slider musik dikecilkan sampai habis atau musik dibisukan, bunyi pencet-pencetnya tetap terdengar. Yang mematikannya hanya sakelar Efek Suara &amp; Getar Pixel di Pengaturan.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-08-v3.21.2" data-topics="security assets reports ai ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.2</span>
+    <details data-release-card data-release-details data-release-id="2026-12-08-v3.21.2" data-topics="security assets reports ai ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-08" class="text-xs font-bold text-slate-500 dark:text-slate-400">8 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.21.2</span>
           </div>
-          <time datetime="2026-12-08" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">8</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.21.2: Perbaikan Audit Pasca Update Besar — Valas Tidak Lagi Tercampur Rupiah</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.21.2: Perbaikan Audit Pasca Update Besar — Valas Tidak Lagi Tercampur Rupiah</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">4
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">💱 Bot Telegram dan jadwal rutin hanya Rupiah</dt>
             <dd>Bot Telegram kini menolak transfer/pencatatan ke dompet valas dan mengarahkan ke aplikasi, total kas bot murni Rupiah dengan saldo valas tampil terpisah berlabel. Jadwal rutin otomatis tidak akan lagi jatuh ke dompet valas: tujuannya selalu dompet Rupiah, atau dilewati dengan catatan jelas bila belum ada dompet Rupiah.</dd>
@@ -614,50 +739,60 @@
             <dt class="font-semibold">✨ Perbaikan kecil lain</dt>
             <dd>Widget langsung tersamar saat logout, cache analisis AI tidak lagi persisten saat kunci aktif, hapus pengguna oleh admin ikut membersihkan foto struk, total banner jadwal rutin dipisah masuk/keluar, subtitle tema menyebut Ramp, label frekuensi mengikuti bahasa, dan target sentuh beberapa tombol diperbesar.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-08-v3.21.1" data-topics="ui-ux"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.1</span>
+    <details data-release-card data-release-details data-release-id="2026-12-08-v3.21.1" data-topics="ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-08" class="text-xs font-bold text-slate-500 dark:text-slate-400">8 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.21.1</span>
           </div>
-          <time datetime="2026-12-08" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">8</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.21.1: Backsound Pixel Kini Tiga Lagu Bergantian</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.21.1: Backsound Pixel Kini Tiga Lagu Bergantian</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">2
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">🎵 Musik Pixel tidak lagi menumpuk <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Backsound tema Pixel diganti: tiga lagu aslinya kini diputar bergantian satu per satu utuh — Kota Kecil Ceria, lalu Warung Santai, lalu Arcade Nabung — dengan jeda sebentar di antaranya, lalu mengulang dari awal. Versi sebelumnya mengaransemen tiga melodi jadi satu lagu sehingga terasa menumpuk dan temponya tidak enak; itu sudah dibuang.</dd>
             <dt class="font-semibold">🔊 Pengaturan backsound bisa dicoba di mode demo <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pixel-backsound"]' aria-label="Lihat langsung: Backsound Pixel di Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Tombol Bunyi/Bisu dan pengatur volume backsound Pixel kini tampil di banner mode demo, jadi bisa diatur tanpa harus mendaftar dulu. Fitur akun lain tetap terkunci di demo seperti sebelumnya.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
-    <article data-release-card data-release-id="2026-12-08-v3.21.0" data-topics="ui-ux security assets reports"
-      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
-      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
-        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
-          <div class="flex flex-wrap items-center gap-1.5 mb-2">
-
+    <details data-release-card data-release-details data-release-id="2026-12-08-v3.21.0" data-topics="ui-ux security assets reports"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-08" class="text-xs font-bold text-slate-500 dark:text-slate-400">8 Des 2026</time>
             <span
-              class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.21.0</span>
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.21.0</span>
           </div>
-          <time datetime="2026-12-08" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">8</span>
-            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
-          </time>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.21.0: Update Besar — Foto Struk, Duplikat, Jadwal Fleksibel, Valas, Kunci Sidik Jari &amp; Widget Baru</h3>
         </div>
-        <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.21.0: Update Besar — Foto Struk, Duplikat, Jadwal Fleksibel, Valas, Kunci Sidik Jari &amp; Widget Baru</h3>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">10
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">📸 Foto struk nempel di transaksi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="Lihat langsung: Histori"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Foto struk kini bisa dilampirkan permanen ke transaksi (maksimal 3 foto per transaksi) dan dibuka lagi kapan pun dari histori atau dashboard. Foto diperkecil dan dibersihkan dari data lokasi sebelum diunggah, disimpan privat hanya untuk akunmu, dan ikut terhapus bila transaksinya atau akunmu dihapus. Saat offline, foto mengantre dan terkirim sendiri saat sinyal kembali.</dd>
@@ -680,9 +815,8 @@
             <dt class="font-semibold">Yang perlu diketahui</dt>
             <dd>Ini update besar: nomor versi naik ke v3.21.0. Fitur foto struk, jadwal fleksibel, valas, dan keamanan admin baru aktif penuh setelah migrasi database dan fungsi server dipasang sesudah versi ini digabung — sampai itu selesai, aplikasi jalan seperti sebelumnya dan fitur baru yang butuh server akan menolak dengan pesan jelas, bukan error diam-diam. Kunci biometrik dan widget baru butuh APK v3.21.0; APK publik masih v3.20.62 sampai publikasi berikutnya.</dd>
                </dl>
-        </div>
       </div>
-    </article>
+    </details>
 
     <details data-release-card data-release-details data-release-id="2026-12-07-v3.20.62" data-topics="ui-ux"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
@@ -4507,6 +4641,14 @@
       </div>
     </details>
   </section>
+
+  <!-- Audit tampilan 27 Des 2026: hanya 12 rilis terbaru yang tampil
+       saat tanpa cari/filter; sisanya lewat tombol ini (ui-feat-updates.js). -->
+  <button type="button" id="updatesShowOlderBtn" data-action="showOlderReleases"
+    class="hide w-full min-h-11 px-4 py-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-sm font-bold text-slate-700 dark:text-slate-200 hover:border-brand hover:text-brand dark:hover:text-brand-ink transition-colors flex items-center justify-center gap-2">
+    <i class="ph ph-caret-down" aria-hidden="true"></i>
+    <span id="updatesShowOlderText">Tampilkan rilis lama</span>
+  </button>
 
   <div id="updatesEmptyState"
     class="hide bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 text-center text-sm text-slate-500 dark:text-slate-400">

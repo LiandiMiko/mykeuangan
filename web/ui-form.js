@@ -574,9 +574,20 @@
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
       const undoTxId = !rowId && root.__mkUndoAfterSave && data.transaction && data.transaction.id;
       root.__mkUndoAfterSave = false;
+      // Momen "tersimpan": baris baru tersorot + nominal hero berdenyut,
+      // dijalankan sesudah dialog sukses tertutup (audit tampilan 27 Des
+      // 2026 — dulu sorotan 1,4 dtk habis di bawah dialog 1,5 dtk).
+      const playSavedMoment = () => {
+        const first = document.querySelector('#dashRecentList > *');
+        const hero = document.getElementById('dash-total-aset');
+        if (root.mkMotion && typeof root.mkMotion.savedMoment === 'function') root.mkMotion.savedMoment(first, hero);
+        else if (first && root.mkMotion) root.mkMotion.highlight(first);
+      };
+      let momentAfterDialog = false;
       if (undoTxId && typeof root.showQuickUndoToast === 'function') {
         root.showQuickUndoToast(undoTxId, p.keterangan || p.kategori, p.nominal);
       } else {
+        momentAfterDialog = true;
         Swal.fire({
           icon: 'success',
           title: 'Tersimpan!',
@@ -584,14 +595,12 @@
           timer: 1500,
           showConfirmButton: false,
           timerProgressBar: true,
-          customClass: { popup: getSwalClass() + ' mk-swal-success' }
+          customClass: { popup: getSwalClass() + ' mk-swal-success' },
+          didClose: () => setTimeout(playSavedMoment, 60)
         });
       }
       switchView('dashboard');
-      setTimeout(() => {
-        const first = document.querySelector('#dashRecentList > *');
-        if (first && root.mkMotion) root.mkMotion.highlight(first);
-      }, 350);
+      if (!momentAfterDialog) setTimeout(playSavedMoment, 350);
     } catch (err) {
       console.error('[submitTransaction] error:', err);
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('error'); } catch (_) { /* abaikan */ } }
@@ -1115,7 +1124,8 @@
         const btn = Array.prototype.find.call(
           document.querySelectorAll('button[data-args]'),
           (b) => (b.getAttribute('data-args') || '').includes(String(id)));
-        const row = btn && btn.closest('article, li, .mk-tx-item, div');
+        // Baris transaksi utuh (.mk-tx-row), bukan grup tombol aksinya.
+        const row = btn && (btn.closest('.mk-tx-row') || btn.closest('article, li, .mk-tx-item, div'));
         if (row && root.mkMotion) root.mkMotion.exitItem(row);
       } catch (_) { /* abaikan */ }
       try {

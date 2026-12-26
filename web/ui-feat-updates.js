@@ -114,18 +114,29 @@
     textEl.textContent = typeof t === 'function' ? t(key) : (allOpen ? 'Tutup Semua' : 'Buka Semua');
   }
 
+  // Audit tampilan 27 Des 2026: tanpa cari/filter hanya 12 rilis
+  // terbaru yang tampil (100 kartu = belasan layar di HP); tombol
+  // #updatesShowOlderBtn menampilkan sisanya. Cari/filter topik
+  // tetap menyisir SEMUA rilis.
+  const RELEASE_PREVIEW_LIMIT = 12;
+  let showAllReleases = false;
+
   function filterUpdatesList() {
     const input = document.getElementById('updatesSearchInput');
     const query = String((input && input.value) || '').trim().toLowerCase();
     const cards = Array.from(document.querySelectorAll('#updatesList [data-release-card]'));
     const autoExpand = Boolean(query) || activeUpdatesTopic !== 'all';
+    const limit = !autoExpand && !showAllReleases ? RELEASE_PREVIEW_LIMIT : Infinity;
+    let matchCount = 0;
     let visibleCount = 0;
 
     cards.forEach((card) => {
       const topics = String(card.getAttribute('data-topics') || '').split(/\s+/).filter(Boolean);
       const topicMatch = activeUpdatesTopic === 'all' || topics.includes(activeUpdatesTopic);
       const textMatch = !query || String(card.textContent || '').toLowerCase().includes(query);
-      const visible = topicMatch && textMatch;
+      const matches = topicMatch && textMatch;
+      if (matches) matchCount++;
+      const visible = matches && matchCount <= limit;
       card.classList.toggle('hide', !visible);
       if (card.hasAttribute('data-release-details')) card.open = visible && autoExpand;
       if (visible) visibleCount++;
@@ -135,11 +146,33 @@
     if (countEl) {
       const prefix = typeof t === 'function' ? t('updates.count_showing') : 'Menampilkan';
       const unit = typeof t === 'function' ? t('updates.count_unit') : 'rilis';
-      countEl.textContent = `${prefix} ${visibleCount} ${unit}`;
+      countEl.textContent = visibleCount < matchCount
+        ? `${prefix} ${visibleCount} / ${matchCount} ${unit}`
+        : `${prefix} ${visibleCount} ${unit}`;
+    }
+    const olderBtn = document.getElementById('updatesShowOlderBtn');
+    if (olderBtn) {
+      const hidden = matchCount - visibleCount;
+      olderBtn.classList.toggle('hide', hidden <= 0);
+      const textEl = document.getElementById('updatesShowOlderText');
+      if (textEl && hidden > 0) {
+        const tpl = typeof t === 'function' ? t('updates.show_older') : 'Tampilkan {n} rilis lama';
+        textEl.textContent = String(tpl).replace('{n}', String(hidden));
+      }
     }
     const emptyEl = document.getElementById('updatesEmptyState');
     if (emptyEl) emptyEl.classList.toggle('hide', visibleCount > 0);
     syncToggleAllReleasesButton();
+  }
+
+  function showOlderReleases() {
+    const firstHidden = document.querySelector('#updatesList [data-release-card].hide');
+    showAllReleases = true;
+    filterUpdatesList();
+    if (firstHidden && typeof firstHidden.focus === 'function') {
+      const summary = firstHidden.querySelector('summary');
+      if (summary) summary.focus({ preventScroll: false });
+    }
   }
 
   function setUpdatesTopic(topic) {
@@ -700,10 +733,16 @@
     // belum ada) atau karena tema (kontrol Pixel di tema lain):
     // jatuh ke bagian relevan (fallbackAnchor), jangan sorot
     // elemen hide / judul view yang tak menjelaskan apa-apa.
-    let anchor = target.anchor ? document.getElementById(target.anchor) : null;
+    // Budgeting bertab (27 Des 2026): buka panel pemilik anchor dulu,
+    // kalau tidak anchor di panel tersembunyi dianggap tak terlihat.
+    const revealPanel = (el) => {
+      if (el && typeof root.revealBudgetPanelFor === 'function') root.revealBudgetPanelFor(el);
+      return el;
+    };
+    let anchor = target.anchor ? revealPanel(document.getElementById(target.anchor)) : null;
     let usedFallback = false;
     if (!releaseAnchorVisible(anchor) && target.fallbackAnchor) {
-      anchor = document.getElementById(target.fallbackAnchor);
+      anchor = revealPanel(document.getElementById(target.fallbackAnchor));
       usedFallback = releaseAnchorVisible(anchor);
     }
     if (!releaseAnchorVisible(anchor)) anchor = viewEl.querySelector('h2') || viewEl;
@@ -723,6 +762,7 @@
     markLatestReleaseSeen,
     setUpdatesTopic,
     filterUpdatesList,
+    showOlderReleases,
     toggleAllReleaseDetails,
     getCurrentNotifications,
     refreshNotificationBell,

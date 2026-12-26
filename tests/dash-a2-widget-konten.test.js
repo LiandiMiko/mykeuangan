@@ -175,7 +175,7 @@ test('A2/9 urutan mobile: DICABUT v3.20.29 — urutan global menggantikan order-
   assert.doesNotMatch(dashboardHtml, /saran 9 opsi \(a\): order dibalik/, 'komentar order Fase A harus diperbarui');
   assert.match(dashboardHtml, /DICABUT: Dompet kini #3 di alur utama/, 'pencabutan urutan Fase A harus terdokumentasi di markup');
   const walletPos = dashboardHtml.indexOf('id="wallet-panel"');
-  const gridPos = dashboardHtml.indexOf('xl:grid-cols-12');
+  const gridPos = dashboardHtml.indexOf('lg:grid-cols-12');
   assert.ok(walletPos > -1 && gridPos > -1 && walletPos < gridPos, 'Dompet harus di alur utama SEBELUM grid kalender');
 });
 

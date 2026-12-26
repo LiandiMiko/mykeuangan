@@ -296,12 +296,12 @@
     (kiri 7/12) dan Utang & Piutang (kanan 5/12). Dompet pindah ke alur
     utama di atas grid (urutan global #3) dan trik order Fase A dihapus:
     urutan DOM = urutan visual di semua viewport, tanpa class order-*. -->
-  <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start mb-6">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start mb-6">
     <!-- KALENDER HARIAN (KIRI 7/12 DESKTOP) — v3.20.29 urutan global #5
       (terakhir dari lima seksi). Urutan khusus mobile Fase A (kalender
       order-1 di atas Dompet) DICABUT: Dompet kini #3 di alur utama,
       jadi kalender tetap di bawahnya di mobile maupun desktop. -->
-    <div class="xl:col-span-7 min-w-0">
+    <div class="lg:col-span-7 min-w-0">
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden transition-colors">
         <div class="p-3.5 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div class="flex items-center justify-between gap-2">
@@ -415,7 +415,7 @@
 
     <!-- KOLOM KANAN DESKTOP (5/12) — v3.20.29: kini hanya Utang &
       Piutang. Dompet pindah ke alur utama (urutan global #3). -->
-    <div class="xl:col-span-5 min-w-0">
+    <div class="lg:col-span-5 min-w-0">
       <!-- UTANG & PIUTANG COMPACT SPLIT -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
         <div class="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">

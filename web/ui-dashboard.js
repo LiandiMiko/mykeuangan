@@ -81,10 +81,15 @@
     // FASE A2 (saran 6): nominal memakai tanda +/− (dulu hanya warna)
     // — berlaku juga untuk Histori karena rendernya dipakai bersama.
     const sign = tx.tipe === 'Pemasukan' ? '+' : '−';
+    // Audit tampilan 27 Des 2026: di HP baris transaksi dulu ±190px
+    // karena tiga tombol aksi selalu tampil di baris kedua. Kini satu
+    // baris (ikon, nama, tanggal, nominal) + tombol ⋯ yang membuka
+    // laci aksi yang sama (.mk-tx-open). Desktop tidak berubah: aksi
+    // muncul saat hover/fokus.
     return `
-      <div class="relative flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
+      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-3 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
         <div class="mk-tx-main flex items-center gap-3 min-w-0 flex-1">
-          <div class="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
             <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
           </div>
           <div class="min-w-0 flex-1">
@@ -92,9 +97,9 @@
             <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}</p>
           </div>
         </div>
-        <div class="flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
+        <div class="mk-tx-side flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
           ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
-          <p class="${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
+          <p class="mk-tx-amount ${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
           <div class="mk-tx-actions flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
             <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${safeCatHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
               <i class="ph ph-copy text-base" aria-hidden="true"></i>
@@ -107,7 +112,43 @@
             </button>
           </div>
         </div>
+        ${txMoreButtonHtml(tx.kategori)}
       </div>`;
+  }
+
+  // Tombol ⋯ (HP saja) pembuka laci aksi baris transaksi.
+  function txMoreButtonHtml(kategori) {
+    const label = escapeHtmlJS(t('tx.more_actions') + ' ' + String(kategori || ''));
+    return `<button type="button" class="mk-tx-more sm:hidden w-11 h-11 -mr-1.5 rounded-xl text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0" data-action="toggleTxActions" data-args='["$this"]' aria-expanded="false" aria-label="${label}" title="${label}"><i class="ph ph-dots-three text-xl" aria-hidden="true"></i></button>`;
+  }
+
+  // Buka/tutup laci aksi satu baris; baris lain yang terbuka ditutup
+  // supaya hanya satu laci aktif. Tutup juga dengan Escape.
+  function toggleTxActions(btn) {
+    const row = btn && btn.closest ? btn.closest('.mk-tx-row') : null;
+    if (!row) return;
+    const open = !row.classList.contains('mk-tx-open');
+    document.querySelectorAll('.mk-tx-row.mk-tx-open').forEach((other) => {
+      if (other === row) return;
+      other.classList.remove('mk-tx-open');
+      const ob = other.querySelector('.mk-tx-more');
+      if (ob) ob.setAttribute('aria-expanded', 'false');
+    });
+    row.classList.toggle('mk-tx-open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && root.mkMotion && typeof root.mkMotion.revealTray === 'function') {
+      root.mkMotion.revealTray(row.querySelector('.mk-tx-actions'));
+    }
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const row = document.querySelector('.mk-tx-row.mk-tx-open');
+      if (!row) return;
+      row.classList.remove('mk-tx-open');
+      const b = row.querySelector('.mk-tx-more');
+      if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+    });
   }
 
   function showNetWorthInfo() {
@@ -331,12 +372,15 @@
   function applyHeroNominal() {
     const el = document.getElementById('dash-total-aset');
     if (!el) return;
+    observeHeroFit();
     if (typeof root.hideNominal !== 'undefined' && root.hideNominal) {
       el.classList.remove('mk-hero-value-long');
       el.innerText = formatRupiah(lastNetWorth);
+      el.dataset.mkFinal = el.innerText;
       el.title = formatRupiah(lastNetWorth);
       el.setAttribute('aria-label', t('dash.networth'));
       prevNetWorth = lastNetWorth;
+      fitHeroValue(el);
       return;
     }
     const full = formatRupiah(lastNetWorth);
@@ -355,12 +399,63 @@
     // hanya visual. Reduced-motion/tanpa rAF = teks final langsung.
     const from = prevNetWorth === null ? 0 : prevNetWorth;
     prevNetWorth = lastNetWorth;
-    const canCount = root.mkMotion && root.__mkMotionPure
+    const willCount = !!(root.mkMotion && root.__mkMotionPure
       && root.__mkMotionPure.shouldCountMoney(from, lastNetWorth, {
         hidden: false, fullTextLength: full.length, expanded: heroNominalExpanded
-      })
+      }));
+    // Audit tampilan 27 Des 2026: di tablet 768px nominal 48px
+    // (3rem) terpotong diam-diam ("Rp 110.039.3") karena berbagi
+    // baris dengan tombol mata + Pemasukan/Pengeluaran. Teks FINAL
+    // dipasang dulu lalu diukur; bila lebih lebar dari ruangnya,
+    // huruf dikecilkan secukupnya. Count-up sesudahnya hanya visual.
+    el.innerText = willCount ? full : text;
+    el.dataset.mkFinal = el.innerText;
+    fitHeroValue(el);
+    const canCount = willCount
       && root.mkMotion.countMoney(el, from, lastNetWorth, (v) => formatRupiah(Math.round(v)));
     if (!canCount) el.innerText = text;
+  }
+
+  // Kecilkan nominal hero sampai muat di ruangnya (tanpa wrap, tanpa
+  // terpotong). Mode panjang (.mk-hero-value-long) sudah wrap sendiri.
+  // Batas bawah 18px; dipanggil ulang saat lebar kartu berubah.
+  const HERO_FIT_MIN_PX = 18;
+  function fitHeroValue(el) {
+    if (!el || !el.style || typeof root.getComputedStyle !== 'function') return;
+    el.style.fontSize = '';
+    if (el.classList.contains('mk-hero-value-long') || !el.clientWidth) return;
+    const over = el.scrollWidth - el.clientWidth;
+    if (over <= 0) return;
+    const current = parseFloat(root.getComputedStyle(el).fontSize) || 0;
+    if (!current) return;
+    const fitted = Math.max(HERO_FIT_MIN_PX, Math.floor(current * (el.clientWidth / el.scrollWidth) * 0.98));
+    el.style.fontSize = fitted + 'px';
+  }
+  // Induk nominal ikut menyusut mengikuti isinya (flex), jadi yang
+  // diamati lebar jendela, bukan elemen di sekitarnya.
+  let heroFitBound = false;
+  function observeHeroFit() {
+    if (heroFitBound || typeof root.addEventListener !== 'function') return;
+    heroFitBound = true;
+    let lastWidth = root.innerWidth || 0;
+    let frame = 0;
+    root.addEventListener('resize', () => {
+      if (frame || typeof root.requestAnimationFrame !== 'function') return;
+      frame = root.requestAnimationFrame(() => {
+        frame = 0;
+        const w = root.innerWidth || 0;
+        if (w === lastWidth) return;
+        lastWidth = w;
+        const el = document.getElementById('dash-total-aset');
+        if (!el) return;
+        const saved = el.innerText;
+        const finalText = el.dataset.mkFinal || saved;
+        // Ukur dengan teks final walau count-up sedang berjalan.
+        if (finalText && saved !== finalText) el.innerText = finalText;
+        fitHeroValue(el);
+        if (el.innerText !== saved) el.innerText = saved;
+      });
+    }, { passive: true });
   }
 
   // Audit+rombak 7 Des 2026: pita siklus gajian di hero.
@@ -962,6 +1057,8 @@
     openGoalForm,
     deleteGoal,
     buildEmptyTxPlaceholder,
+    toggleTxActions,
+    txMoreButtonHtml,
     __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

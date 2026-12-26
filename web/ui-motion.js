@@ -314,22 +314,83 @@
     return true;
   }
 
-  // Item dihapus: mengecil + memudar, lalu done() dipanggil pemanggil
-  // untuk render ulang. Data sudah ditentukan pemanggil sebelum ini;
-  // animasi tidak menentukan state. Tanpa WAAPI/reduced-motion atau
-  // animasi dibatalkan di tengah: done() tetap dipanggil sekali.
+  // Item dihapus: bergeser + memudar, lalu celahnya MENUTUP (tinggi ke
+  // 0) supaya baris di bawahnya naik halus, bukan melompat saat render
+  // ulang (audit tampilan 27 Des 2026). Satu animasi per elemen. Data
+  // sudah ditentukan pemanggil; animasi tidak menentukan state. Tanpa
+  // WAAPI/reduced-motion atau dibatalkan di tengah: done() tetap sekali.
   function exitItem(el, done) {
     var finish = typeof done === 'function' ? done : function () {};
     var called = false;
     var once = function () { if (!called) { called = true; finish(); } };
-    var anim = waapi(el, [
-      { transform: 'translateX(0px) scale(1)', opacity: 1 },
-      { transform: 'translateX(-12px) scale(0.96)', opacity: 0 }
-    ], { duration: 220, easing: EASE_IN, fill: 'forwards' });
+    var h = el && typeof el.offsetHeight === 'number' ? el.offsetHeight : 0;
+    var cs = h > 0 && typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
+    if (!cs) h = 0;
+    var keyframes = h > 0
+      ? [
+        { transform: 'translateX(0px) scale(1)', opacity: 1, height: h + 'px', marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom },
+        { transform: 'translateX(-16px) scale(0.97)', opacity: 0, height: h + 'px', marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, offset: 0.55 },
+        { transform: 'translateX(-16px) scale(0.97)', opacity: 0, height: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }
+      ]
+      : [
+        { transform: 'translateX(0px) scale(1)', opacity: 1 },
+        { transform: 'translateX(-12px) scale(0.96)', opacity: 0 }
+      ];
+    if (h > 0 && el.style) el.style.overflow = 'hidden';
+    var anim = waapi(el, keyframes, { duration: h > 0 ? 340 : 220, easing: EASE_IN_OUT, fill: 'forwards' });
     if (!anim) { once(); return false; }
     anim.onfinish = once;
     anim.oncancel = once;
     return true;
+  }
+
+  // Laci aksi baris transaksi (tombol ⋯): tombol muncul berurutan,
+  // turun sedikit + membesar dari 0.9. Hanya transform/opacity.
+  function revealTray(tray) {
+    if (!tray || !motionReady() || !tray.children) return false;
+    var items = Array.prototype.slice.call(tray.children, 0, 6);
+    var started = false;
+    items.forEach(function (el, i) {
+      var anim = waapi(el, [
+        { transform: 'translateY(-6px) scale(0.9)', opacity: 0 },
+        { transform: 'translateY(0px) scale(1)', opacity: 1 }
+      ], { duration: 200, delay: i * 35, easing: EASE_OUT, fill: 'backwards' });
+      if (anim) started = true;
+    });
+    return started;
+  }
+
+  // Pindah panel tab (Budgeting): isi panel bergeser searah tab yang
+  // dipilih (kanan = maju), maks 6 blok pertama, stagger 24 ms.
+  function enterPanel(panel, direction) {
+    if (!panel || !motionReady()) return false;
+    var dir = direction === -1 ? -1 : 1;
+    var items = Array.prototype.slice.call(panel.children || [], 0, 6)
+      .filter(function (el) { return el && el.nodeType === 1 && !el.classList.contains('hide'); });
+    var started = false;
+    items.forEach(function (el, i) {
+      var anim = waapi(el, [
+        { transform: 'translateX(' + (dir * 28) + 'px)', opacity: 0 },
+        { transform: 'translateX(0px)', opacity: 1 }
+      ], { duration: 280, delay: i * 24, easing: EASE_OUT, fill: 'backwards' });
+      if (anim) started = true;
+    });
+    return started;
+  }
+
+  // Momen "transaksi tersimpan" (satu-satunya momen fokus aplikasi):
+  // nominal kekayaan bersih berdenyut sekali dan baris baru di
+  // Transaksi Terakhir tersorot. Dipanggil SESUDAH dialog sukses
+  // tertutup — dulu sorotan berjalan di bawah dialog dan tak terlihat.
+  function savedMoment(row, heroEl) {
+    var did = false;
+    if (row) did = highlight(row) || did;
+    if (heroEl && waapi(heroEl, [
+      { transform: 'scale(1)' },
+      { transform: 'scale(1.045)', offset: 0.35 },
+      { transform: 'scale(1)' }
+    ], { duration: 520, easing: EASE_OUT })) did = true;
+    return did;
   }
 
   // Tambal lag putaran 2 langkah 1: animasi infinite tema (flicker CRT
@@ -638,6 +699,9 @@
     fillBars: fillBars,
     highlight: highlight,
     exitItem: exitItem,
+    revealTray: revealTray,
+    enterPanel: enterPanel,
+    savedMoment: savedMoment,
     showBrandLoading: showBrandLoading,
     stepBrandLoading: stepBrandLoading,
     suspendBrandLoading: suspendBrandLoading,
