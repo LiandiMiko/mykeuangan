@@ -14,11 +14,27 @@ async function enterDemoUpdates(page) {
   await expect(page.locator('.mk-release-go').first()).toBeVisible();
 }
 
+// Sejak audit tampilan 27 Des 2026 hanya rilis terbaru yang terbuka;
+// kartu lama terlipat. Buka kartu pemilik tombol seperti pengguna
+// mengetuk ringkasannya, baru klik "Lihat".
+async function showOlderReleases(page) {
+  const older = page.locator('#updatesShowOlderBtn');
+  if (await older.isVisible()) await older.click();
+}
+
+async function clickReleaseTarget(page, key) {
+  await showOlderReleases(page);
+  const button = page.locator(`.mk-release-go[data-args='["${key}"]']`).first();
+  const summary = button.locator('xpath=ancestor::details[1]/summary');
+  if (await summary.count()) await summary.click();
+  await button.click();
+}
+
 test('What\'s New: klik Lihat zakat → Budgeting + sorotan zakat', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(String(e)));
   await enterDemoUpdates(page);
-  await page.locator('.mk-release-go[data-args=\'["zakat"]\']').first().click();
+  await clickReleaseTarget(page, 'zakat');
   await expect(page.locator('#view-budgeting')).toBeVisible();
   await expect(page.locator('#view-updates')).toBeHidden();
   await expect(page.locator('#zakatSection.mk-release-highlight')).toBeVisible();
@@ -29,21 +45,23 @@ test('What\'s New: klik Lihat zakat → Budgeting + sorotan zakat', async ({ pag
 
 test('What\'s New: klik Lihat template → Dashboard', async ({ page }) => {
   await enterDemoUpdates(page);
-  await page.locator('.mk-release-go[data-args=\'["template"]\']').first().click();
+  await clickReleaseTarget(page, 'template');
   await expect(page.locator('#view-dashboard')).toBeVisible();
   await expect(page.locator('#view-updates')).toBeHidden();
 });
 
 test('What\'s New: workspace terkunci demo → gerbang jujur, tidak blank', async ({ page }) => {
   await enterDemoUpdates(page);
-  await page.locator('.mk-release-go[data-args=\'["workspace"]\']').first().click();
+  await clickReleaseTarget(page, 'workspace');
   // Dialog gerbang demo muncul; halaman pembaruan tetap utuh di belakang.
   await expect(page.locator('.swal2-popup')).toBeVisible();
   await expect(page.locator('#view-updates')).toBeVisible();
 });
 
 async function clickDemoBacksoundPoint(page) {
-  // Kartu v3.21.1 ada di details tertutup: buka semua dulu.
+  // Kartu v3.21.1 ada di luar 12 rilis terbaru dan di details
+  // tertutup: tampilkan rilis lama, lalu buka semua.
+  await showOlderReleases(page);
   await page.evaluate(() => {
     document.querySelectorAll('#updatesList details').forEach((d) => { d.open = true; });
   });
