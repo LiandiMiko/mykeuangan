@@ -107,7 +107,10 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
-          { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          # Sejak API 36.1 Google memberi nomor minor pada paket platform:
+          # Android 17 (API 37) bernama "platforms;android-37.0", bukan
+          # "platforms;android-37" (paket itu tidak ada dan sdkmanager gagal).
+          { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
 
       - name: Install npm dependencies
         run: npm ci --no-audit --no-fund
