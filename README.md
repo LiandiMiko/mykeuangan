@@ -3,15 +3,15 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.24.4** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 8 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.25.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
-Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 8)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
+Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 9)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.24.4-10b981)](./src/updates.html)
-[![Android](https://img.shields.io/badge/Android-Capacitor%208%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-8)
+[![Version](https://img.shields.io/badge/Version-v3.25.0-10b981)](./src/updates.html)
+[![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
 
@@ -33,7 +33,7 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 - [Admin Panel](#-admin-panel)
 - [Menghubungkan Telegram (Self-Service OTP)](#-menghubungkan-telegram-self-service-otp)
 - [PWA — Install sebagai Aplikasi](#-pwa--install-sebagai-aplikasi)
-- [Aplikasi Android (.apk / .aab — Capacitor 8)](#-aplikasi-android-apk--aab--capacitor-8)
+- [Aplikasi Android (.apk / .aab — Capacitor 9)](#-aplikasi-android-apk--aab--capacitor-9)
 - [Keamanan & Catatan Penting](#-keamanan--catatan-penting)
 - [Changelog — What's New in v2.0](#-changelog--whats-new-in-v20)
 - [Roadmap](#-roadmap)
@@ -50,7 +50,7 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 | **Aset** | Portofolio Crypto, Emas (gram), Valas USD, Saham/Reksa Dana dengan auto refresh harga, beli/top-up dari dompet, dan cairkan/jual ke dompet |
 | **Multi-User** | Registrasi mandiri (min. 8 karakter), Google Sign-In OAuth, login/register dark mode, lupa password via email, hapus akun mandiri |
 | **Admin Panel** | Statistik global platform, cari & filter user, suspend/aktifkan akun, atur password, putus Telegram, hapus akun user & log audit |
-| **PWA & Android** | Web PWA offline + antrean mutasi penuh + backup AES-GCM; Capacitor 8 (API 36), Camera OCR, Haptics, Local Notifications, Pull-to-Refresh, Biometrik & popup update |
+| **PWA & Android** | Web PWA offline + antrean mutasi penuh + backup AES-GCM; Capacitor 9 (API 36), Camera OCR, Haptics, Local Notifications, Pull-to-Refresh, Biometrik & popup update |
 | **Telegram** | Notifikasi, query saldo, dan baca foto struk + voice note AI via Gemini 4 Hydrogen (Interactions API); pairing via OTP mandiri + tombol salin perintah |
 | **AI** | Analisis arus keuangan mendalam, Scan Struk Vision, & Tanya Jawab / Simulasi Keuangan on-demand dengan Google Gemini 4 Hydrogen |
 | **Keamanan** | XSS sanitization, RLS Supabase, constant-time secret verification, purge cache saat logout |
@@ -191,7 +191,7 @@ mykeuangan/
 │       └── 20261223120000_password_changed_at.sql
 │
 ├── docs/
-│   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
+│   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
 │   └── PLAYSTORE_LISTING_KIT.md   # Kit teks Store Listing ID/EN, Data Safety & deklarasi Play Console
 │
 ├── tests/
@@ -218,7 +218,7 @@ mykeuangan/
 ├── build.mjs               # Build script: src/* + web/*.js → dist/index.html
 └── .github/
     └── workflows/
-        ├── android-build.yml # Cloud build APK & AAB Android Capacitor 8 (API 36)
+        ├── android-build.yml # Cloud build APK & AAB Android Capacitor 9 (API 36)
         └── deploy.yml        # GitHub Actions: test, build & deploy ke Pages
 ```
 
@@ -233,7 +233,7 @@ Prasyarat: **Node.js 22+**.
 git clone https://github.com/LiandiMiko/mykeuangan.git
 cd mykeuangan
 
-# Install dependensi (Capacitor 8 + asset generator)
+# Install dependensi (Capacitor 9 + asset generator)
 npm install
 
 # Siapkan konfigurasi web/config.js (isi SUPABASE_URL & SUPABASE_ANON_KEY)
@@ -944,20 +944,20 @@ Fitur PWA:
 
 ---
 
-## 🤖 Aplikasi Android (.apk / .aab — Capacitor 8)
+## 🤖 Aplikasi Android (.apk / .aab — Capacitor 9)
 
 MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`com.mykeuguech.app`) menargetkan **Android 17 (API 37)** / `minSdk 26`:
 
-- **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. Pemeriksa pembaruan di aplikasi mendeteksi APK yang diterbitkan ke GitHub Releases — APK bertanda tangan diutamakan, APK debug diterima sebagai cadangan (jalur debug, 6 Des 2026). Jangan memaksa pergantian sertifikat pada instalasi lama.
+- **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. Pemeriksa pembaruan di aplikasi mendeteksi APK yang diterbitkan ke GitHub Releases — APK bertanda tangan diutamakan, APK debug diterima sebagai cadangan (jalur debug, 6 Des 2026). Mulai v3.25.0 APK release memakai rotasi kunci APK Signature Scheme v3: Android 9+ memakai kunci release dengan lineage yang disetujui kunci debug lama, Android 8.0–8.1 tetap kunci debug lama, jadi instalasi lama bisa update tanpa uninstall (lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) §3A.1). Keystore debug persisten CI wajib tetap hidup untuk setiap rilis.
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.24.4-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.24.4-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.24.4-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.25.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.25.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.25.0-release.aab
   ```
-- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa update/uninstall untuk mengganti sertifikat; pertahankan kanal yang kompatibel atau siapkan migrasi pengguna terpisah.
+- **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
 
 ---

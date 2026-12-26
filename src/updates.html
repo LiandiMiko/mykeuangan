@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-23-v3.24.4"
-  data-latest-version="v3.24.4">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-27-v3.25.0"
+  data-latest-version="v3.25.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.24.4</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.25.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 99 rilis</p>
+        aria-live="polite">Menampilkan 100 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,12 +91,47 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-23-v3.24.4" data-topics="ui-ux"
+    <article data-release-card data-release-id="2026-12-27-v3.25.0" data-topics="security"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.25.0</span>
+          </div>
+          <time datetime="2026-12-27" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">27</span>
+            <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
+          </time>
+        </div>
+        <div class="min-w-0">
+          <h3 class="text-base font-bold">Update v3.25.0: Keamanan Akun Diperketat &amp; Aplikasi Android Resmi</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">🔐 Ganti password lebih aman <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat langsung: Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Hasil audit keamanan 23 Desember. Selama 24 jam sesudah password diganti, password itu belum bisa dipakai untuk menghapus akun atau untuk verifikasi admin, supaya orang yang sempat mengambil alih sesimu tidak bisa langsung menghapus akunmu. Kunci aplikasi juga ikut diperbarui saat kamu ganti password, jadi password lama tidak lagi membuka aplikasi di HP-mu.</dd>
+            <dt class="font-semibold">👛 Nama dompet aman ditampilkan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["aset"]' aria-label="Lihat langsung: Aset &amp; Dompet"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Nama dompet yang mengandung simbol khusus kini tampil apa adanya di jendela hapus, ubah, dan rekonsiliasi, dan tidak bisa lagi menjalankan kode tersembunyi.</dd>
+            <dt class="font-semibold">📱 Aplikasi Android bertanda tangan resmi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat langsung: Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Mesin aplikasi Android naik ke Capacitor 9. APK yang diterbitkan kini ditandatangani kunci rilis resmi, bukan lagi kunci debug. Kunci lama ikut menyetujui pergantian ini, jadi update dipasang langsung di atas versi lama tanpa uninstall dan datamu tetap ada.</dd>
+          </dl>
+          <p class="mt-4 text-sm font-semibold">English summary</p>
+          <dl class="mt-2 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">🔐 Safer password changes <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See it directly: Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>From the 23 December security audit. For 24 hours after a password change, that password cannot be used to delete the account or for admin verification, so someone who took over your session cannot delete your account right away. The app lock is also updated when you change your password, so the old password no longer unlocks the app on your phone.</dd>
+            <dt class="font-semibold">👛 Wallet names shown safely <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["aset"]' aria-label="See it directly: Assets &amp; Wallets"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Wallet names containing special symbols now appear as plain text in the delete, edit, and reconcile dialogs, and can no longer run hidden code.</dd>
+            <dt class="font-semibold">📱 Officially signed Android app <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See it directly: Settings"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The Android app engine moves to Capacitor 9. Published APKs are now signed with the official release key instead of the debug key. The old key approves the switch, so the update installs over the previous version without uninstalling and your data stays.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+
+    <article data-release-card data-release-id="2026-12-23-v3.24.4" data-topics="ui-ux"
+      class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6">
+      <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
+        <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
+          <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.24.4</span>
           </div>
           <time datetime="2026-12-23" class="block text-brand dark:text-brand-ink">
