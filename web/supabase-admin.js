@@ -303,6 +303,14 @@
       if (verifyError) throw new Error('Password lama tidak valid.');
       const { error } = await sb.auth.updateUser({ password: newPassword });
       fail(error);
+      // Audit 23 Des 2026: password lama jangan tetap membuka kunci
+      // aplikasi di perangkat ini (wrap ulang, atau buang wrap password).
+      try {
+        const bio = window.__mkFeat && window.__mkFeat.biolock;
+        if (bio && typeof bio.rotateBiolockPasswordWrap === 'function') {
+          await bio.rotateBiolockPasswordWrap(oldPassword, newPassword);
+        }
+      } catch (_) { /* best-effort: password server sudah berganti */ }
       try {
         await sb.auth.signOut({ scope: 'others' });
       } catch (revokeError) {

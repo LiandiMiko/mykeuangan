@@ -71,7 +71,8 @@ test('security headers, modular UI build wiring, package.json, and static Tailwi
   assert.match(indexHtml, /name="referrer"/);
   assert.ok(fs.existsSync('tailwind.config.js'), 'tailwind.config.js must exist');
   assert.ok(fs.existsSync('web/tailwind-input.css'), 'web/tailwind-input.css must exist');
-  assert.match(deployYml, /tailwindcss@3\.4\.17/);
+  assert.equal(pkg.devDependencies.tailwindcss, '3.4.17');
+  assert.match(deployYml, /npx --no-install tailwindcss/);
   assert.match(buildMjs, /UI_CORE_MODULES/);
   assert.match(buildMjs, /UI_FEATURES_MODULES/);
   assert.match(buildMjs, /UI_PRO_MODULES/);

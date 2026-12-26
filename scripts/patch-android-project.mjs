@@ -332,13 +332,19 @@ export function computeAndroidVersion(pkgVersion) {
   return { versionName: `${major}.${minor}.${patch}`, versionCode: major * 1000000 + minor * 1000 + patch };
 }
 
+// Capacitor 9 (Android 17 / API 37): template `cap add android` sudah
+// memakai minSdk 26 dan compile/target 37. Patch ini menyamakan proyek
+// android/ lama (dibuat dengan Capacitor 8) ke nilai yang sama, dan
+// tidak pernah menurunkan nilai yang lebih baru.
+const ANDROID_SDK_LEVELS = { minSdkVersion: 26, compileSdkVersion: 37, targetSdkVersion: 37 };
+
 export function patchVariablesGradle(filePath) {
   if (!fs.existsSync(filePath)) return;
   let text = fs.readFileSync(filePath, 'utf8');
-  text = text
-    .replace(/minSdkVersion\s*=\s*\d+/, 'minSdkVersion = 24')
-    .replace(/compileSdkVersion\s*=\s*\d+/, 'compileSdkVersion = 36')
-    .replace(/targetSdkVersion\s*=\s*\d+/, 'targetSdkVersion = 36');
+  for (const [key, wanted] of Object.entries(ANDROID_SDK_LEVELS)) {
+    text = text.replace(new RegExp(`${key}\\s*=\\s*(\\d+)`), (match, current) =>
+      Number(current) >= wanted ? match : `${key} = ${wanted}`);
+  }
   fs.writeFileSync(filePath, text);
 }
 
@@ -462,7 +468,34 @@ export function patchAppBuildGradle(filePath, versionInfo) {
   if (!gradle.includes('androidx.biometric:biometric')) {
     gradle = gradle.replace(/^dependencies\s*\{/m, `dependencies {\n    ${BIOMETRIC_DEP}`);
   }
+  gradle = disableReleaseMinify(gradle);
   fs.writeFileSync(filePath, gradle);
+}
+
+// Capacitor 9 menyalakan R8 (`minifyEnabled true`) di build release.
+// Plugin native kita (NativeBiometric, WidgetSnapshot, ScreenPrivacy)
+// dan widget belum diuji di bawah R8, jadi release tetap tanpa minify
+// seperti di Capacitor 8 sampai APK release R8 lolos QA di HP fisik.
+function disableReleaseMinify(gradle) {
+  const btMatch = /\bbuildTypes\s*\{/.exec(gradle);
+  if (!btMatch) return gradle;
+  const btEnd = findMatchingBraceEnd(gradle, btMatch.index + btMatch[0].length - 1);
+  if (btEnd <= btMatch.index) return gradle;
+  let btBlock = gradle.slice(btMatch.index, btEnd);
+  const relMatch = /\brelease\s*\{/.exec(btBlock);
+  if (!relMatch) return gradle;
+  const relEnd = findMatchingBraceEnd(btBlock, relMatch.index + relMatch[0].length - 1);
+  if (relEnd <= relMatch.index) return gradle;
+  let relBlock = btBlock.slice(relMatch.index, relEnd);
+  if (/minifyEnabled\s+true/.test(relBlock)) {
+    relBlock = relBlock.replace(/minifyEnabled\s+true/, 'minifyEnabled false');
+  } else if (!/minifyEnabled\s+false/.test(relBlock)) {
+    relBlock = relBlock.replace(/(\brelease\s*\{)/, '$1\n            minifyEnabled false');
+  } else {
+    return gradle;
+  }
+  btBlock = btBlock.slice(0, relMatch.index) + relBlock + btBlock.slice(relEnd);
+  return gradle.slice(0, btMatch.index) + btBlock + gradle.slice(btEnd);
 }
 
 export function writeNativeBiometricPlugin(androidDir) {
@@ -658,6 +691,23 @@ export function patchMainActivityScreenPrivacy(filePath) {
   fs.writeFileSync(filePath, java);
 }
 
+// Capacitor 9: SystemBars (insetsHandling 'css' maupun 'native') butuh
+// MainActivity edge-to-edge, dipanggil SESUDAH super.onCreate. Template
+// Capacitor 9 / `npx cap migrate` biasanya sudah memasangnya; patch ini
+// menutup proyek android/ lama. Idempoten. Jalankan setelah patch lain
+// yang menjamin onCreate ada.
+export function patchMainActivityEdgeToEdge(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  let java = fs.readFileSync(filePath, 'utf8');
+  if (/EdgeToEdge\.enable\s*\(|enableEdgeToEdge\s*\(/.test(java)) return;
+  if (!/super\.onCreate\s*\([^)]*\)\s*;/.test(java)) return;
+  if (!java.includes('import androidx.activity.EdgeToEdge;')) {
+    java = java.replace(/(package\s+[^;]+;)/, '$1\n\nimport androidx.activity.EdgeToEdge;');
+  }
+  java = java.replace(/([ \t]*)(super\.onCreate\s*\([^)]*\)\s*;)/, '$1$2\n$1EdgeToEdge.enable(this);');
+  fs.writeFileSync(filePath, java);
+}
+
 function writeKeystoreExample(androidDir) {
   const dest = path.join(androidDir, 'keystore.properties.example');
   const content = [
@@ -684,6 +734,7 @@ export function patchAndroidProject(androidDir = ANDROID_DIR, pkgVersion = null)
   patchMainActivityWidget(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
   writeScreenPrivacyPlugin(androidDir);
   patchMainActivityScreenPrivacy(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
+  patchMainActivityEdgeToEdge(path.join(androidDir, 'app', 'src', 'main', 'java', 'com', 'mykeuguech', 'app', 'MainActivity.java'));
   writeKeystoreExample(androidDir);
   return versionInfo;
 }
@@ -694,7 +745,7 @@ function main() {
     return;
   }
   const versionInfo = patchAndroidProject(ANDROID_DIR);
-  process.stdout.write(`✅ Android project patched (API 36, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
+  process.stdout.write(`✅ Android project patched (API 37, Capacitor 9 edge-to-edge, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

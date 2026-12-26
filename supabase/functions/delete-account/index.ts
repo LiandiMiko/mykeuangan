@@ -116,6 +116,16 @@ function isFreshTimestamp(value: unknown, nowSeconds: number): boolean {
     nowSeconds - value <= OAUTH_FRESH_WINDOW_SECONDS;
 }
 
+// Audit 23 Des 2026: sama persis dengan isPasswordProofBlocked di
+// admin-reauth (null = belum pernah diganti; nilai tak terbaca = tolak).
+const PASSWORD_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+function isPasswordRecentlyChanged(passwordChangedAt: unknown, nowMs: number): boolean {
+  if (passwordChangedAt === null || passwordChangedAt === undefined || passwordChangedAt === '') return false;
+  const changedMs = typeof passwordChangedAt === 'string' ? Date.parse(passwordChangedAt) : NaN;
+  if (!Number.isFinite(changedMs)) return true;
+  return nowMs - changedMs < PASSWORD_CHANGE_COOLDOWN_MS;
+}
+
 // Gelombang 2: berkas foto struk di bucket privat TIDAK ikut cascade
 // saat akun dihapus (hanya baris metadata). Hapus berkasnya eksplisit
 // SEBELUM deleteUser. Best-effort: kegagalan tidak menggagalkan
@@ -225,6 +235,22 @@ Deno.serve(async (req) => {
   } else {
     if (typeof body.password !== 'string' || !body.password) {
       return jsonResponse(req, { error: 'Kata sandi tidak valid.' }, 401);
+    }
+    // Audit 23 Des 2026: password yang baru diganti bisa saja dipilih
+    // oleh pemegang sesi curian (PUT /auth/v1/user langsung ke GoTrue),
+    // jadi tidak sah sebagai bukti untuk menghapus akun. Kolom diisi
+    // trigger auth.users (migrasi 20261223120000). Gagal baca = tolak.
+    const { data: pwRow, error: pwError } = await adminClient
+      .from('profiles').select('password_changed_at').eq('id', userId).maybeSingle();
+    if (pwError) {
+      console.error('delete-account: failed to load password_changed_at', pwError.message);
+      return jsonResponse(req, { error: 'Tidak dapat memverifikasi profil pengguna.' }, 500);
+    }
+    if (isPasswordRecentlyChanged(pwRow && pwRow.password_changed_at, Date.now())) {
+      return jsonResponse(req, {
+        error: 'Kata sandi baru saja diganti. Demi keamanan, penghapusan akun bisa dilakukan 24 jam setelahnya.',
+        code: 'password_recently_changed',
+      }, 403);
     }
     const { error: passwordError } = await userClient.auth.signInWithPassword({
       email: authData.user.email,

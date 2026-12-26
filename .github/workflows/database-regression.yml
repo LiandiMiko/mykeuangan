@@ -20,7 +20,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Run migrations and regression tests on disposable database
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
@@ -73,7 +73,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Apply repository migrations and run feature regression
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
