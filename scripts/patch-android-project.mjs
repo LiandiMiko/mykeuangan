@@ -332,11 +332,11 @@ export function computeAndroidVersion(pkgVersion) {
   return { versionName: `${major}.${minor}.${patch}`, versionCode: major * 1000000 + minor * 1000 + patch };
 }
 
-// Capacitor 9 (Android 17 / API 37): template `cap add android` sudah
-// memakai minSdk 26 dan compile/target 37. Patch ini menyamakan proyek
+// Capacitor 9 (Android 16 / API 36): template `cap add android` sudah
+// memakai minSdk 26 dan compile/target 36. Patch ini menyamakan proyek
 // android/ lama (dibuat dengan Capacitor 8) ke nilai yang sama, dan
 // tidak pernah menurunkan nilai yang lebih baru.
-const ANDROID_SDK_LEVELS = { minSdkVersion: 26, compileSdkVersion: 37, targetSdkVersion: 37 };
+const ANDROID_SDK_LEVELS = { minSdkVersion: 26, compileSdkVersion: 36, targetSdkVersion: 36 };
 
 export function patchVariablesGradle(filePath) {
   if (!fs.existsSync(filePath)) return;
@@ -745,7 +745,7 @@ function main() {
     return;
   }
   const versionInfo = patchAndroidProject(ANDROID_DIR);
-  process.stdout.write(`✅ Android project patched (API 37, Capacitor 9 edge-to-edge, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
+  process.stdout.write(`✅ Android project patched (API 36, Capacitor 9 edge-to-edge, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
