@@ -8,7 +8,7 @@ Baseline: `ff23d88` (v3.24.4, merge PR #94). Audit penuh v3.24.2 plus audit inkr
 |---|---|
 | SEC-REAUTH | `admin-reauth`, `delete-account`, dan enrollment passkey admin di `webauthn` menolak bukti berbasis password selama 24 jam sesudah password berganti. Waktu ganti diisi trigger `auth.users` ke `profiles.password_changed_at` (migrasi `20261223120000`), bukan oleh klien. Gagal membaca kolom itu berarti permintaan ditolak. |
 | SEC-XSS | Nama dompet di judul dialog hapus, ubah, dan rekonsiliasi di-escape. |
-| SEC-LOCK | Ganti password membungkus ulang (atau membuang) wrap password kunci aplikasi, jadi password lama tidak lagi membuka perangkat. |
+| SEC-LOCK | Ganti password membungkus ulang (atau membuang) wrap password kunci aplikasi di perangkat tempat password diganti, jadi password lama tidak lagi membuka perangkat itu. Wrap di perangkat lain tidak ikut diubah. |
 | SEC-CI | Semua GitHub Actions di-pin ke SHA commit. Tailwind dipasang dari lockfile, bukan `npx --yes`. |
 | CAP-9 | Paket `@capacitor/*` naik ke 9.x, Node 24 wajib di semua workflow. `MainActivity` memanggil `EdgeToEdge.enable`, fade splash 200 ms dipertahankan, dan R8 tetap mati sampai APK minified lolos QA di HP. |
 | SDK-36 | Target awal API 37 gagal di CI karena paket `platforms;android-37` tidak ada (nama yang benar `android-37.0`). PR #96 menurunkan target ke API 36, dan build `main` kembali hijau. Naik ke API 37 butuh PR terpisah yang diuji di CI. |
