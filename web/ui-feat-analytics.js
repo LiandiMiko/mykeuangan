@@ -75,8 +75,8 @@
       // Audit tampilan 27 Des 2026: satu baris di HP + tombol ⋯
       // (txMoreButtonHtml di ui-dashboard.js) pembuka laci aksi.
       return `
-        <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-3 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
-          <div class="mk-tx-main flex items-center gap-3 min-w-0 flex-1">
+        <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
+          <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
             <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
               <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
             </div>
@@ -87,7 +87,7 @@
           </div>
           <div class="mk-tx-side flex items-center gap-2 shrink-0 ml-auto">
             ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
-            <p class="mk-tx-amount ${colClass} font-bold text-sm tabular-nums whitespace-nowrap">${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal))}</p>
+            <p class="mk-tx-amount ${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal))}</p>
             <div class="mk-tx-actions flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
               <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${catHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-lg bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
                 <i class="ph ph-copy text-base" aria-hidden="true"></i>

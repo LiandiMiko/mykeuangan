@@ -87,8 +87,8 @@
     // laci aksi yang sama (.mk-tx-open). Desktop tidak berubah: aksi
     // muncul saat hover/fokus.
     return `
-      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-3 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
-        <div class="mk-tx-main flex items-center gap-3 min-w-0 flex-1">
+      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
+        <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
             <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
           </div>
@@ -119,7 +119,7 @@
   // Tombol ⋯ (HP saja) pembuka laci aksi baris transaksi.
   function txMoreButtonHtml(kategori) {
     const label = escapeHtmlJS(t('tx.more_actions') + ' ' + String(kategori || ''));
-    return `<button type="button" class="mk-tx-more sm:hidden w-11 h-11 -mr-1.5 rounded-xl text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0" data-action="toggleTxActions" data-args='["$this"]' aria-expanded="false" aria-label="${label}" title="${label}"><i class="ph ph-dots-three text-xl" aria-hidden="true"></i></button>`;
+    return `<button type="button" class="mk-tx-more sm:hidden w-11 h-11 -mr-2.5 rounded-xl text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0" data-action="toggleTxActions" data-args='["$this"]' aria-expanded="false" aria-label="${label}" title="${label}"><i class="ph ph-dots-three text-xl" aria-hidden="true"></i></button>`;
   }
 
   // Buka/tutup laci aksi satu baris; baris lain yang terbuka ditutup
