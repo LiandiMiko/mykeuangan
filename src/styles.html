@@ -4553,6 +4553,55 @@
      rilis lain terlipat (<details>) dengan ringkasan rapat di HP, jarak
      antar-lipatan 8px. Dulu 17 kartu terbuka = 33 layar di HP. */
   #updatesList > details[data-release-card] + details[data-release-card] { margin-top: 0.5rem; }
+  /* Aset: tiga rasio (runway, savings rate, utang) di HP jadi satu
+     kartu bergaris pemisah, bukan tiga kartu penuh (±390px -> ±270px).
+     Isi tetap lengkap: label, status, nilai, keterangan. */
+  @media (max-width: 639.98px) {
+    #financialRatiosPanel {
+      gap: 0; overflow: hidden;
+      border: 1px solid var(--mk-outline-subtle, rgb(226 232 240));
+      border-radius: var(--mk-panel-radius, 1rem);
+      background: var(--mk-surface-card, #fff);
+    }
+    #financialRatiosPanel > div.bg-white {
+      border-width: 0 0 1px; border-radius: 0; box-shadow: none;
+      padding: 0.75rem 1rem; background: transparent;
+    }
+    #financialRatiosPanel > div.bg-white:last-child { border-bottom-width: 0; }
+    #financialRatiosPanel > div.bg-white > div:first-child { margin-bottom: 0.125rem; }
+    #financialRatiosPanel > div.bg-white > p.text-2xl { font-size: 1.25rem; line-height: 1.75rem; }
+    #financialRatiosPanel > div.bg-white > p.mt-1 { margin-top: 0.125rem; }
+  }
+  /* Sakelar (pengingat Telegram): pengganti tombol pil Nyala/Mati.
+     Area sentuh 44px, jalur 44x26, kenop bergeser 160ms; status
+     dibacakan lewat role=switch + aria-checked. */
+  .mk-switch {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none;
+    cursor: pointer; border-radius: 999px;
+  }
+  .mk-switch-track {
+    position: relative; display: block; width: 44px; height: 26px; border-radius: 999px;
+    background: rgb(148 163 184 / 0.45);
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mk-switch-knob {
+    position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px;
+    background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 0.25);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mk-switch[aria-checked="true"] .mk-switch-track { background: var(--color-brand); }
+  .mk-switch[aria-checked="true"] .mk-switch-knob { transform: translateX(18px); }
+  .mk-switch:disabled { cursor: not-allowed; opacity: 0.5; }
+  .mk-switch:focus-visible { outline: 3px solid rgb(var(--color-brand-rgb) / 0.85); outline-offset: 2px; }
+  .mk-switch:active:not(:disabled) .mk-switch-knob { width: 24px; }
+  .mk-switch[aria-checked="true"]:active:not(:disabled) .mk-switch-knob { transform: translateX(14px); }
+  @media (prefers-reduced-motion: reduce) {
+    .mk-switch-track, .mk-switch-knob { transition: none; }
+  }
+  /* Filter Laporan: panah ikut status buka/tutup panel. */
+  #lapFilterDetails > summary::-webkit-details-marker { display: none; }
+  #lapFilterDetails[open] > summary .mk-filter-caret { transform: rotate(180deg); }
   @media (max-width: 639.98px) {
     #updatesList .release-summary { padding: 0.75rem 0.875rem; }
     #updatesList .release-summary > div:first-child { gap: 0.25rem; }

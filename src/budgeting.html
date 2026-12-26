@@ -51,12 +51,13 @@
   </div>
 
   <!-- U18: sub-tab Budgeting + pintu HP ke Target/Tagihan; ringkasan di atas form simpan. -->
-  <nav class="mb-4 flex gap-1.5 overflow-x-auto no-scrollbar" aria-label="Bagian Budgeting" data-budget-subtabs>
-    <button type="button" data-action="openBudgetingSection" data-args='["budgetAnalysisTitle"]' class="min-h-11 px-4 rounded-full bg-brand text-white text-xs font-bold shrink-0">Ringkasan</button>
-    <button type="button" data-action="openBudgetingSection" data-args='["budgetListTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0">Budget Kategori</button>
-    <button type="button" data-action="openBudgetingSection" data-args='["financialGoalsTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0">Target</button>
-    <button type="button" data-action="openBudgetingSection" data-args='["recurringTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0">Tagihan</button>
+  <nav class="mb-4 flex gap-1.5 overflow-x-auto no-scrollbar" aria-label="Bagian Budgeting" data-budget-subtabs role="tablist">
+    <button type="button" role="tab" id="budgetTab-ringkasan" data-budget-tab="ringkasan" aria-controls="budgetPanel-ringkasan" aria-selected="true" tabindex="0" data-action="openBudgetingSection" data-args='["budgetAnalysisTitle"]' class="min-h-11 px-4 rounded-full bg-brand text-white text-xs font-bold shrink-0" data-i18n="budget.tab_summary">Ringkasan</button>
+    <button type="button" role="tab" id="budgetTab-kategori" data-budget-tab="kategori" aria-controls="budgetPanel-kategori" aria-selected="false" tabindex="-1" data-action="openBudgetingSection" data-args='["budgetListTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0" data-i18n="budget.tab_categories">Budget Kategori</button>
+    <button type="button" role="tab" id="budgetTab-target" data-budget-tab="target" aria-controls="budgetPanel-target" aria-selected="false" tabindex="-1" data-action="openBudgetingSection" data-args='["financialGoalsTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0" data-i18n="budget.tab_goals">Target &amp; Zakat</button>
+    <button type="button" role="tab" id="budgetTab-tagihan" data-budget-tab="tagihan" aria-controls="budgetPanel-tagihan" aria-selected="false" tabindex="-1" data-action="openBudgetingSection" data-args='["recurringTitle"]' class="min-h-11 px-4 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold shrink-0" data-i18n="budget.tab_bills">Tagihan</button>
   </nav>
+  <div id="budgetPanel-ringkasan" data-budget-panel="ringkasan" role="tabpanel" aria-labelledby="budgetTab-ringkasan" tabindex="-1">
   <section class="mb-5 sm:mb-6" aria-labelledby="budgetAnalysisTitle">
     <div class="mb-3">
       <h3 id="budgetAnalysisTitle" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="budget.analysis_title_lead">Analisis</span> <span class="mk-tt-rest" data-i18n="budget.analysis_title_rest">keuangan</span></h3>
@@ -67,7 +68,7 @@
     </div>
     <div id="budgetForecastCard" class="mb-4"></div>
     <div id="budgetInsights" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4" aria-live="polite"></div>
-    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-4">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
         <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <h4 class="font-bold text-sm text-slate-800 dark:text-white flex items-center gap-2">
@@ -75,9 +76,14 @@
             <span data-i18n="budget.chart_category">Proporsi Pengeluaran per Kategori</span>
           </h4>
         </div>
-        <div class="p-4 relative" style="height: 250px;">
-          <canvas id="budgetCategoryChart" role="img" aria-label="Grafik proporsi pengeluaran per kategori. Memuat data."></canvas>
-          <p id="budgetCategoryChartEmpty" class="hidden text-center text-xs text-slate-500 pt-20" data-i18n="budget.no_activity_category">Belum ada transaksi pengeluaran di periode ini.</p>
+        <!-- Audit tampilan 27 Des 2026: donat kecil + daftar kategori
+             berisi persen dan nominal (renderCategoryLegend). -->
+        <div class="p-4 flex items-center gap-4">
+          <div class="relative shrink-0 w-[120px] h-[120px] sm:w-[150px] sm:h-[150px]">
+            <canvas id="budgetCategoryChart" role="img" aria-label="Grafik proporsi pengeluaran per kategori. Memuat data."></canvas>
+          </div>
+          <ul id="budgetCategoryLegend" class="flex-1 min-w-0 space-y-1.5 text-xs" aria-hidden="true"></ul>
+          <p id="budgetCategoryChartEmpty" class="hidden flex-1 text-center text-xs text-slate-500" data-i18n="budget.no_activity_category">Belum ada transaksi pengeluaran di periode ini.</p>
         </div>
       </div>
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
@@ -100,7 +106,9 @@
       </div>
     </div>
   </section>
+  </div>
 
+  <div id="budgetPanel-kategori" data-budget-panel="kategori" role="tabpanel" aria-labelledby="budgetTab-kategori" tabindex="-1" class="hide">
   <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5 mb-5">
     <h3 class="text-sm font-bold text-slate-800 dark:text-white mb-3.5 sm:mb-4 flex items-center gap-2">
       <i class="ph ph-plus-circle text-brand" aria-hidden="true"></i>
@@ -124,7 +132,9 @@
   <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden mb-6 sm:mb-8">
     <h3 id="budgetListTitle" class="sr-only">Budget per Kategori</h3><div id="budgetList"></div>
   </div>
+  </div>
 
+  <div id="budgetPanel-target" data-budget-panel="target" role="tabpanel" aria-labelledby="budgetTab-target" tabindex="-1" class="hide">
   <!-- TARGET KEUANGAN (FINANCIAL GOALS) -->
   <section class="mb-6 sm:mb-8" aria-labelledby="financialGoalsTitle">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -159,7 +169,9 @@
     </div>
     <div id="zakatPanel" class="hide"></div>
   </section>
+  </div>
 
+  <div id="budgetPanel-tagihan" data-budget-panel="tagihan" role="tabpanel" aria-labelledby="budgetTab-tagihan" tabindex="-1" class="hide">
   <!-- TAGIHAN & TRANSAKSI RUTIN (RECURRING BILLS) -->
   <section id="recurringSection" class="mb-6 sm:mb-8" aria-labelledby="recurringTitle">
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -180,4 +192,5 @@
     <div id="subscriptionPanel" class="hide mb-4"></div>
     <div id="recurringList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-4"></div>
   </section>
+  </div>
 </section>

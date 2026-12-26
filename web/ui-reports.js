@@ -139,6 +139,7 @@
       limit: laporanState.pageSize
     };
     const key = JSON.stringify(filters);
+    updateReportFilterSummary(filters);
     const resetBtn = document.getElementById('lapResetFilterBtn');
     if (resetBtn) {
       const defRange = getPeriodRange(DB.currentPeriod, DB.payrollDay);
@@ -184,7 +185,30 @@
     }
   }
 
+  // Audit tampilan 27 Des 2026: di HP panel filter (±560px) dimulai
+  // terlipat; ringkasannya menyebut rentang tanggal + jumlah filter
+  // lain yang aktif, jadi isinya tetap terbaca tanpa membuka panel.
+  function updateReportFilterSummary(filters) {
+    const el = document.getElementById('lapFilterSummary');
+    if (!el) return;
+    const fmt = (iso) => (iso && typeof formatTanggalLokal === 'function' ? formatTanggalLokal(iso) : (iso || '…'));
+    const extra = ['search', 'type', 'category', 'walletId'].filter((k) => filters[k]).length;
+    let text = `${fmt(filters.start)} – ${fmt(filters.end)}`;
+    if (extra) text += ` · ${extra} ${t('lap.filter_active')}`;
+    el.textContent = text;
+  }
+
+  function collapseReportFilterOnPhone() {
+    const details = document.getElementById('lapFilterDetails');
+    if (!details || details.dataset.mkInitCollapsed === 'true') return;
+    details.dataset.mkInitCollapsed = 'true';
+    if (typeof root.matchMedia === 'function' && root.matchMedia('(max-width: 639.98px)').matches) {
+      details.open = false;
+    }
+  }
+
   function renderLaporan() {
+    collapseReportFilterOnPhone();
     const start = document.getElementById('lapStart');
     const end = document.getElementById('lapEnd');
     if (laporanState.period !== DB.currentPeriod) {

@@ -733,10 +733,16 @@
     // belum ada) atau karena tema (kontrol Pixel di tema lain):
     // jatuh ke bagian relevan (fallbackAnchor), jangan sorot
     // elemen hide / judul view yang tak menjelaskan apa-apa.
-    let anchor = target.anchor ? document.getElementById(target.anchor) : null;
+    // Budgeting bertab (27 Des 2026): buka panel pemilik anchor dulu,
+    // kalau tidak anchor di panel tersembunyi dianggap tak terlihat.
+    const revealPanel = (el) => {
+      if (el && typeof root.revealBudgetPanelFor === 'function') root.revealBudgetPanelFor(el);
+      return el;
+    };
+    let anchor = target.anchor ? revealPanel(document.getElementById(target.anchor)) : null;
     let usedFallback = false;
     if (!releaseAnchorVisible(anchor) && target.fallbackAnchor) {
-      anchor = document.getElementById(target.fallbackAnchor);
+      anchor = revealPanel(document.getElementById(target.fallbackAnchor));
       usedFallback = releaseAnchorVisible(anchor);
     }
     if (!releaseAnchorVisible(anchor)) anchor = viewEl.querySelector('h2') || viewEl;

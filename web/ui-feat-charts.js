@@ -1,4 +1,4 @@
-/* global DB, FinanceAnalysis, Chart, formatRupiah, formatShortIDR, getMonthShort, t, setTwoToneHeading */
+/* global DB, FinanceAnalysis, Chart, formatRupiah, formatShortIDR, getMonthShort, t, setTwoToneHeading, escapeHtmlJS, renderHtml */
 /* ============================================================
    FEATURES — BUDGET CHARTS & NET WORTH EVOLUTION CHART
    ============================================================ */
@@ -585,15 +585,18 @@
     }
     if (!nonZero.length) {
       catCanvas.style.display = 'none';
+      if (catCanvas.parentElement) catCanvas.parentElement.style.display = 'none';
       catCanvas.setAttribute('aria-label', t('chart.category_title') + '. ' + t('chart.category_empty'));
       setChartA11yTable(catCanvas, t('chart.category_title') + '. ' + t('chart.category_empty'),
         [t('chart.col_category'), t('chart.col_amount'), t('chart.col_share')], []);
       if (catEmpty) catEmpty.classList.remove('hidden');
+      renderCategoryLegend(null, [], 0);
       registerThemeChartInstance('doughnut', null, null, true);
       return;
     }
 
     catCanvas.style.display = 'block';
+    if (catCanvas.parentElement) catCanvas.parentElement.style.display = '';
     if (catEmpty) catEmpty.classList.add('hidden');
     const top = nonZero.slice(0, 6);
     const restSum = nonZero.slice(6).reduce((s, r) => s + r.actual, 0);
@@ -611,8 +614,18 @@
       top.map((r) => [r.category, chartMoney(r.actual),
         (catTotal > 0 ? Math.round((r.actual / catTotal) * 100) : 0) + '%']));
     const palette = [theme.brandHex, '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6', '#64748b'];
+    // Audit tampilan 27 Des 2026: legenda bawaan Chart.js hanya nama
+    // kategori. Kini donat lebih kecil + daftar HTML di sampingnya
+    // berisi nominal dan persen tiap kategori (lebih detail, lebih
+    // pendek). Digambar ulang di afterUpdate supaya warna kotak ikut
+    // pewarnaan ulang tema (recolorThemeCharts memanggil update()).
+    const legendPlugin = {
+      id: 'mkCategoryLegend',
+      afterUpdate(chart) { renderCategoryLegend(chart, top, catTotal); }
+    };
     const donutCfg = {
       type: 'doughnut',
+      plugins: [legendPlugin],
       data: {
         labels: top.map((r) => r.category),
         datasets: [{
@@ -635,8 +648,34 @@
     };
     const donutBase = snapshotChartBase(donutCfg);
     applyThemeToChartConfig(donutCfg, 'doughnut');
+    // Legenda kanvas disembunyikan SESUDAH tema diterapkan (tema Pixel
+    // tetap mengganti font legendanya); yang tampil daftar HTML.
+    if (donutCfg.options && donutCfg.options.plugins && donutCfg.options.plugins.legend) {
+      donutCfg.options.plugins.legend.display = false;
+    }
     budgetCategoryChartInstance = new Chart(catCanvas.getContext('2d'), donutCfg);
     registerThemeChartInstance('doughnut', budgetCategoryChartInstance, donutBase, false);
+  }
+
+  function renderCategoryLegend(chart, rows, total) {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    if (typeof escapeHtmlJS !== 'function' || typeof renderHtml !== 'function') return;
+    const list = document.getElementById('budgetCategoryLegend');
+    if (!list) return;
+    const ds = chart && chart.data && chart.data.datasets && chart.data.datasets[0];
+    const colors = ds ? [].concat(ds.backgroundColor || []) : [];
+    const html = rows.map((r, i) => {
+      const share = total > 0 ? Math.round((r.actual / total) * 100) : 0;
+      const color = String(colors[i % Math.max(1, colors.length)] || '#94a3b8');
+      const safeColor = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%deg]+\))$/i.test(color) ? color : '#94a3b8';
+      return `<li class="flex items-center gap-2 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-sm shrink-0" style="background-color:${safeColor}" aria-hidden="true"></span>
+          <span class="flex-1 min-w-0 truncate font-semibold text-slate-700 dark:text-slate-200" title="${escapeHtmlJS(r.category)}">${escapeHtmlJS(r.category)}</span>
+          <span class="shrink-0 tabular-nums text-slate-500 dark:text-slate-400">${share}%</span>
+          <span class="shrink-0 tabular-nums font-bold text-slate-800 dark:text-white mk-privacy-target">${escapeHtmlJS(chartMoney(r.actual))}</span>
+        </li>`;
+    }).join('');
+    renderHtml(list, html);
   }
 
   function renderCashflowBarChart(theme) {

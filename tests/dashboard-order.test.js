@@ -167,8 +167,8 @@ test('tanpa class order-*: tidak ada order-1/2/first/last di class mana pun (vis
 });
 
 test('struktur visual: dompet + due di luar grid (baris penuh); grid hanya kalender + utang', () => {
-  const grid = docNodes.find((n) => n.cls.includes('xl:grid-cols-12'));
-  assert.ok(grid, 'grid xl:grid-cols-12 harus ada');
+  const grid = docNodes.find((n) => n.cls.includes('lg:grid-cols-12'));
+  assert.ok(grid, 'grid lg:grid-cols-12 harus ada');
   const inGrid = new Set(walk(grid, []).map((n) => n.id).filter(Boolean));
   assert.ok(inGrid.has('kalenderGrid') && inGrid.has('dash-hutang'),
     'grid berisi kalender + Utang & Piutang');
@@ -182,8 +182,8 @@ test('struktur visual: dompet + due di luar grid (baris penuh); grid hanya kalen
   // grid-cols-1 (satu kolom) → urutan visual = urutan DOM. Karena
   // dompet + due sudah di luar grid sebagai baris penuh, urutan visual
   // kelima seksi = urutan DOM di KEDUA viewport — tanpa class order.
-  const leftCol = docNodes.find((n) => n.cls.includes('xl:col-span-7'));
-  const rightCol = docNodes.find((n) => n.cls.includes('xl:col-span-5'));
+  const leftCol = docNodes.find((n) => n.cls.includes('lg:col-span-7'));
+  const rightCol = docNodes.find((n) => n.cls.includes('lg:col-span-5'));
   assert.ok(leftCol && rightCol, 'kolom grid 7/12 + 5/12 harus ada');
   assert.ok(docPos.get(leftCol) < docPos.get(rightCol), 'kolom kalender (kiri) harus sebelum kolom utang (kanan)');
   assert.ok(walk(leftCol, []).some((n) => n.id === 'kalenderGrid'), 'kalender harus di kolom kiri');

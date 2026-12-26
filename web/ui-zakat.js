@@ -594,6 +594,7 @@
   }
   function openZakatPanel() {
     if (typeof switchView === 'function') switchView('budgeting');
+    if (typeof root.revealBudgetPanelFor === 'function') root.revealBudgetPanelFor(document.getElementById('zakatSection'));
     root.setTimeout(() => {
       const section = document.getElementById('zakatSection');
       if (section) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
