@@ -14,7 +14,8 @@
       "launchAutoHide": false,
       "backgroundColor": "#0f172a",
       "androidScaleType": "CENTER_CROP",
-      "showSpinner": false
+      "showSpinner": false,
+      "launchFadeOutDuration": 200
     },
     "SystemBars": {
       "insetsHandling": "css",

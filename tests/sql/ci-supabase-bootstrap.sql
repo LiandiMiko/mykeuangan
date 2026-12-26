@@ -11,6 +11,7 @@ CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
 CREATE TABLE auth.users (
   id uuid PRIMARY KEY,
   email text,
+  encrypted_password text,
   raw_user_meta_data jsonb NOT NULL DEFAULT '{}',
   raw_app_meta_data jsonb NOT NULL DEFAULT '{}',
   last_sign_in_at timestamptz,

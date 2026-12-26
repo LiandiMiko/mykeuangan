@@ -1130,6 +1130,32 @@
       return await biolockAesDecrypt(kek, wrap);
     } catch (_) { return null; }
   }
+  // Audit 23 Des 2026 (X-7cf3101ae8 dan saudaranya): password akun
+  // yang diganti tidak boleh tetap membuka kunci aplikasi di perangkat
+  // ini. Dipanggil sesudah updateUser({password}) berhasil.
+  //   * password lama diketahui dan membuka wrap -> wrap ulang dengan
+  //     password baru (dibuktikan dulu sebelum ditulis).
+  //   * selain itu (recovery link, wrap sudah basi) -> buang
+  //     passwordWrap; wrap biometrik tetap ada.
+  // Hasil: 'none' | 'rewrapped' | 'dropped'.
+  async function rotateBiolockPasswordWrap(oldPassword, newPassword) {
+    const blob = readBiolock();
+    if (!blob || !blob.passwordWrap) return 'none';
+    const secret = oldPassword ? await unwrapSecretWithPassword(blob, oldPassword) : null;
+    if (secret && newPassword) {
+      try {
+        const next = Object.assign({}, blob, { passwordWrap: await wrapSecretWithPassword(secret, newPassword) });
+        if (await unwrapSecretWithPassword(next, newPassword) === secret) {
+          writeBiolock(next);
+          return 'rewrapped';
+        }
+      } catch (_) { /* jatuh ke buang wrap */ }
+    }
+    const dropped = Object.assign({}, blob);
+    delete dropped.passwordWrap;
+    writeBiolock(dropped);
+    return 'dropped';
+  }
   async function biolockPrfKek(prfOutput, saltBytes) {
     const mat = await crypto.subtle.importKey('raw', prfOutput, 'HKDF', false, ['deriveKey']);
     return crypto.subtle.deriveKey(
@@ -1323,7 +1349,7 @@
   root.__mkFeat.biolock = {
     BIOLOCK_KEY, readBiolock, isBiolockEnrolled, writeBiolock, clearBiolock,
     randomSecret: () => biolockRandomB64Url(32),
-    wrapSecretWithPassword, unwrapSecretWithPassword,
+    wrapSecretWithPassword, unwrapSecretWithPassword, rotateBiolockPasswordWrap,
     createBiometricWrap, unwrapSecretWithBiometric, deleteNativeLockKey,
     checkBiolockAvailability, enrollPrfWrap
   };

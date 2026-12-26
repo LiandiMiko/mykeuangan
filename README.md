@@ -187,7 +187,8 @@ mykeuangan/
 │       ├── 20261215090000_rate_limit_refresh_prices.sql
 │       ├── 20261215090100_gemini_quota_persistent.sql
 │       ├── 20261215090200_drift_probe_readonly_role.sql
-│       └── 20261215140000_profiles_insert_grant_hardening.sql
+│       ├── 20261215140000_profiles_insert_grant_hardening.sql
+│       └── 20261223120000_password_changed_at.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 8 (API 36) & Play Console
@@ -211,7 +212,7 @@ mykeuangan/
 │   ├── patch-android-project.mjs  # Patch SDK API 36, deep link OAuth & release keystore gradle
 │   └── build-android.mjs          # Build lokal 1-perintah APK/AAB (cap:apk, cap:apk:release, cap:aab)
 │
-├── capacitor.config.json          # Konfigurasi Capacitor 8 (com.mykeuguech.app, SystemBars, Splash)
+├── capacitor.config.json          # Konfigurasi Capacitor 9 (com.mykeuguech.app, SystemBars, Splash)
 ├── package.json                   # Skrip npm standar & Play Store Android build (`cap:sync`, `cap:apk`, `vendors:fetch`)
 ├── tailwind.config.js      # Konfigurasi build Tailwind CSS statis
 ├── build.mjs               # Build script: src/* + web/*.js → dist/index.html
@@ -819,6 +820,14 @@ Membuat role Postgres `drift_probe_ro` TANPA password (password dibuat pemilik s
 
 Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `public, anon, authenticated` — profil hanya lahir dari trigger `handle_new_user()` atau `service_role`, klien login tidak pernah insert profil secara sah — dan menghapus policy mati `admins_update_profiles` (tidak pernah terpicu sejak `UPDATE` authenticated dicabut Gelombang 1; tanpa policy, RLS default-deny tetap menolak bila privilege kembali tanpa sengaja). `SELECT` profil sendiri dan jalur admin `service_role` tidak berubah. Regresi sintetis: `tests/sql/profiles-insert-grant-regression.sql`. **Sudah terpasang ke produksi** (D2 Gelombang U: catatan diperbarui — migrasi C3 `20261215140000` terpasang + tercatat buku besar; entri manifest berstatus applied). Jalankan sesudah Step 69.
 
+#### Step 71 — Catat waktu ganti password (`profiles.password_changed_at`)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261223120000_password_changed_at.sql
+```
+
+Menambah kolom `profiles.password_changed_at` yang diisi trigger `AFTER UPDATE OF encrypted_password ON auth.users` (SECURITY DEFINER, bukan klien). `admin-reauth`, `delete-account`, dan pendaftaran passkey admin di `webauthn` menolak bukti password selama 24 jam sesudah password berganti, karena pemegang sesi curian bisa memilih password baru lewat `PUT /auth/v1/user` lalu memakainya sebagai "bukti segar" (audit 23 Des 2026). **Sudah terpasang ke produksi** dan tercatat di buku besar dengan versi `20261224034921` (entri manifest berstatus applied, `ledgerVersion` mengikuti buku besar); ketiga fungsi sudah di-deploy sesudahnya. Fungsi gagal tertutup bila kolom belum ada. Jalankan sesudah Step 70.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -937,7 +946,7 @@ Fitur PWA:
 
 ## 🤖 Aplikasi Android (.apk / .aab — Capacitor 8)
 
-MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 8** (`com.mykeuguech.app`) menargetkan **Android 16 (API 36)** / `minSdk 24`:
+MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`com.mykeuguech.app`) menargetkan **Android 17 (API 37)** / `minSdk 26`:
 
 - **Cloud Build via GitHub Actions:** Build pada push ke `main` atau tag `v*` menyimpan paket CI sebagai artefak. Publikasi APK bertanda tangan dijalankan terpisah setelah verifikasi upgrade dan Google OAuth pada perangkat fisik. Pemeriksa pembaruan di aplikasi mendeteksi APK yang diterbitkan ke GitHub Releases — APK bertanda tangan diutamakan, APK debug diterima sebagai cadangan (jalur debug, 6 Des 2026). Jangan memaksa pergantian sertifikat pada instalasi lama.
 - **Build Lokal 1-Perintah (Windows):** Setelah JDK 21 & Android SDK 36 siap, jalankan:
@@ -1523,7 +1532,7 @@ Fase v1–v3.20 (Multi-User SaaS, Offline-First PWA, Native Android Capacitor 8,
 | Frontend | Vanilla HTML5 & Modular JavaScript ES6+ (`web/*.js`, `src/*.html`, zero runtime framework) |
 | Styling & UI | Static Tailwind CSS v3.4.17, Chart.js 4.4, SweetAlert2 11, Flatpickr 4.6, jsPDF + AutoTable, Phosphor Icons 2.1, Inter Variable Font (self-hosted di `dist/vendor/`) |
 | Offline & PWA | Custom Service Worker (`web/sw.js` Network-First HTML + SHA-256 build cache) + IndexedDB (`mykeuangan_offline_db`) |
-| Mobile Native | Capacitor 8 (`@capacitor/app`, `browser`, `filesystem`, `share`, `splash-screen`) — Android 16 (API 36 / `minSdk 24`) |
+| Mobile Native | Capacitor 9 (`@capacitor/app`, `browser`, `filesystem`, `share`, `splash-screen`) — Android 17 (API 37 / `minSdk 26`) |
 | Backend & DB | Supabase (PostgreSQL + Row Level Security + PL/pgSQL RPC + Auth Email/Google OAuth 2.0) |
 | Serverless | Deno TypeScript Edge Functions (`telegram-bot`, `admin-password`, `delete-account`) |
 | Build & Test | Custom Node.js 22 bundler (`build.mjs`), syntax check (`check-syntax.mjs`), Built-in `node --test` |

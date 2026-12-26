@@ -108,6 +108,8 @@ const EXPECTED_MIGRATIONS = [
     // C3 tambal 15 Des: cabut grant INSERT profiles + drop
     // policy mati admins_update_profiles.
     '20261215140000_profiles_insert_grant_hardening.sql',
+    // Audit 23 Des 2026: waktu ganti password untuk guard re-auth.
+    '20261223120000_password_changed_at.sql',
 ];
 
 const TABLES_26 = [

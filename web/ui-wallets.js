@@ -401,7 +401,7 @@
     }
     const conf = await Swal.fire({
       icon: 'warning',
-      title: t('wallet.delete_title').replace('{name}', name),
+      title: t('wallet.delete_title').replace('{name}', () => escapeHtmlJS(name)),
       text: t('wallet.delete_confirm_text'),
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
@@ -513,7 +513,7 @@
     };
 
     const res = await Swal.fire({
-      title: t('wallet.reconcile_title').replace('{name}', w.name),
+      title: t('wallet.reconcile_title').replace('{name}', () => escapeHtmlJS(w.name)),
       html: `
         <div class="text-left space-y-3">
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 flex items-center justify-between text-xs">
@@ -572,7 +572,7 @@
     const roundedBal = Math.round(bal);
     const balDisplay = (roundedBal < 0 ? '-' : '') + (formatNominalInputValue(Math.abs(roundedBal)) || '0');
     const res = await Swal.fire({
-      title: t('wallet.edit_title').replace('{name}', w.name),
+      title: t('wallet.edit_title').replace('{name}', () => escapeHtmlJS(w.name)),
       html: `
         <div class="text-left space-y-3">
           <div>

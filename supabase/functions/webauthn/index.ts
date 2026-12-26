@@ -392,6 +392,17 @@ export function enrollmentProofRequirement(
   return providers.length === 1 && providers[0] === 'google' ? 'oauth' : 'password';
 }
 
+// Audit 23 Des 2026 (sama dengan admin-reauth): password yang baru
+// diganti bisa dipilih pemegang sesi curian, jadi tidak sah sebagai
+// bukti enrollment passkey admin. Kolom diisi trigger auth.users.
+export const PASSWORD_CHANGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+export function isPasswordProofBlocked(passwordChangedAt: unknown, nowMs: number): boolean {
+  if (passwordChangedAt === null || passwordChangedAt === undefined || passwordChangedAt === '') return false;
+  const changedMs = typeof passwordChangedAt === 'string' ? Date.parse(passwordChangedAt) : NaN;
+  if (!Number.isFinite(changedMs)) return true;
+  return nowMs - changedMs < PASSWORD_CHANGE_COOLDOWN_MS;
+}
+
 export function decodeJwtPayload(token: string): Record<string, unknown> | null {
   const parts = token.split('.');
   if (parts.length !== 3 || !parts[1]) return null;
@@ -517,7 +528,7 @@ async function handleRequest(req: Request): Promise<Response> {
   // bila wajib tapi tidak lolos; null bila boleh lanjut.
   async function verifyEnrollmentProof(): Promise<Response | null> {
     const { data: profile, error: profileError } = await adminClient.from('profiles')
-      .select('role,status').eq('id', userId).maybeSingle();
+      .select('role,status,password_changed_at').eq('id', userId).maybeSingle();
     if (profileError) {
       console.error('webauthn: gagal membaca profil', profileError.message);
       return jsonResponse(req, { error: 'Tidak dapat memverifikasi pendaftaran.' }, 500);
@@ -534,6 +545,12 @@ async function handleRequest(req: Request): Promise<Response> {
     let verified = false;
     if (requirement === 'password') {
       const password = typeof body.password === 'string' ? body.password : '';
+      if (isPasswordProofBlocked(profile && profile.password_changed_at, Date.now())) {
+        return jsonResponse(req, {
+          error: 'Password akun ini baru diganti. Pendaftaran passkey admin bisa dilakukan 24 jam setelahnya.',
+          code: 'password_recently_changed',
+        }, 403);
+      }
       if (body.proofMethod === 'password' && password && authData.user.email) {
         const { error: passwordError } = await userClient.auth.signInWithPassword({
           email: authData.user.email, password,
