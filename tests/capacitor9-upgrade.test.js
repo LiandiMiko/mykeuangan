@@ -55,7 +55,7 @@ test('Capacitor 9: package.json pins every Capacitor package to major 9 and Node
     const text = fs.readFileSync(path.join('.github', 'workflows', wf), 'utf8');
     assert.doesNotMatch(text, /node-version:\s*22\b/, wf);
   }
-  assert.match(fs.readFileSync('.github/workflows/android-build.yml', 'utf8'), /platforms;android-37/);
+  assert.match(fs.readFileSync('.github/workflows/android-build.yml', 'utf8'), /platforms;android-36/);
 });
 
 test('Capacitor 9: config keeps CSS safe-area variables and the 200 ms splash fade', () => {
@@ -67,7 +67,7 @@ test('Capacitor 9: config keeps CSS safe-area variables and the 200 ms splash fa
 test('Capacitor 9: patch raises old SDK levels but never lowers a newer template', async () => {
   const mod = await loadPatch();
   const old = makeAndroidDir({
-    vars: 'minSdkVersion = 24\ncompileSdkVersion = 36\ntargetSdkVersion = 36\n',
+    vars: 'minSdkVersion = 24\ncompileSdkVersion = 35\ntargetSdkVersion = 35\n',
     gradle: CAP9_GRADLE,
     mainActivity: 'package com.mykeuguech.app;\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n'
   });
@@ -79,7 +79,7 @@ test('Capacitor 9: patch raises old SDK levels but never lowers a newer template
   try {
     mod.patchAndroidProject(old.dir, '3.24.2');
     mod.patchAndroidProject(newer.dir, '3.24.2');
-    assert.match(old.read('variables.gradle'), /minSdkVersion = 26\ncompileSdkVersion = 37\ntargetSdkVersion = 37/);
+    assert.match(old.read('variables.gradle'), /minSdkVersion = 26\ncompileSdkVersion = 36\ntargetSdkVersion = 36/);
     assert.match(newer.read('variables.gradle'), /minSdkVersion = 27\ncompileSdkVersion = 38\ntargetSdkVersion = 38/);
   } finally {
     fs.rmSync(old.dir, { recursive: true, force: true });
@@ -90,7 +90,7 @@ test('Capacitor 9: patch raises old SDK levels but never lowers a newer template
 test('Capacitor 9: MainActivity enables edge-to-edge once, after super.onCreate and after plugin registration', async () => {
   const mod = await loadPatch();
   const a = makeAndroidDir({
-    vars: 'minSdkVersion = 26\ncompileSdkVersion = 37\ntargetSdkVersion = 37\n',
+    vars: 'minSdkVersion = 26\ncompileSdkVersion = 36\ntargetSdkVersion = 36\n',
     gradle: CAP9_GRADLE,
     mainActivity: 'package com.mykeuguech.app;\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n'
   });
@@ -115,7 +115,7 @@ test('Capacitor 9: MainActivity enables edge-to-edge once, after super.onCreate 
 test('Capacitor 9: a template that already enables edge-to-edge is left alone', async () => {
   const mod = await loadPatch();
   const a = makeAndroidDir({
-    vars: 'minSdkVersion = 26\ncompileSdkVersion = 37\ntargetSdkVersion = 37\n',
+    vars: 'minSdkVersion = 26\ncompileSdkVersion = 36\ntargetSdkVersion = 36\n',
     gradle: CAP9_GRADLE,
     mainActivity: [
       'package com.mykeuguech.app;',
@@ -147,7 +147,7 @@ test('Capacitor 9: a template that already enables edge-to-edge is left alone', 
 test('Capacitor 9: release build keeps R8 off until a minified APK passes device QA', async () => {
   const mod = await loadPatch();
   const a = makeAndroidDir({
-    vars: 'minSdkVersion = 26\ncompileSdkVersion = 37\ntargetSdkVersion = 37\n',
+    vars: 'minSdkVersion = 26\ncompileSdkVersion = 36\ntargetSdkVersion = 36\n',
     gradle: CAP9_GRADLE,
     mainActivity: 'package com.mykeuguech.app;\n\nimport com.getcapacitor.BridgeActivity;\n\npublic class MainActivity extends BridgeActivity {}\n'
   });

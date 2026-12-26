@@ -93,7 +93,7 @@ jobs:
           fi
           printf 'build_type=%s\nversion=%s\n' "$BUILD_TYPE" "$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
 
-      - name: Setup Android 17 (API 37) SDK & Build-Tools
+      - name: Setup Android 16 (API 36) SDK & Build-Tools
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -107,7 +107,7 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
           { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
-          { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-37" "build-tools;36.0.0"
+          { yes || true; } | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Install npm dependencies
         run: npm ci --no-audit --no-fund
@@ -154,7 +154,7 @@ jobs:
           path: playstore-assets/
           retention-days: 30
 
-      - name: Initialize, patch, and sync Capacitor Android (API 37)
+      - name: Initialize, patch, and sync Capacitor Android (API 36)
         run: |
           test -d android || npx cap add android
           node scripts/patch-android-project.mjs
