@@ -283,6 +283,10 @@ test('C4: admin-user-ops tidak meneruskan pesan DB mentah ke klien', () => {
   // Detail tetap di log server.
   assert.match(src, /console\.error\('admin-user-ops: update profiles gagal', action, updateError\.message\)/);
   assert.doesNotMatch(src, /return error\.message/);
+  // Review akatsuki v3.27: delete-account juga tidak meneruskan pesan GoTrue mentah.
+  const del = read('supabase/functions/delete-account/index.ts');
+  assert.doesNotMatch(del, /error:\s*deleteError\.message/);
+  assert.ok(del.includes("code: 'user_delete_failed'"));
 });
 
 test('C4/R2: telegram-bot tidak mengirim e.message ke chat / pemanggil job', () => {
@@ -360,9 +364,9 @@ test('C5 UI: pemilih format angka + pratinjau mentah->hasil baca + total', () =>
 });
 
 // ---------- Versi + What's New ----------
-test('versi 3.26.1, minSupportedVersion tetap 3.23.0, target klik terdaftar', () => {
+test('versi 3.27.0, minSupportedVersion tetap 3.23.0, target klik terdaftar', () => {
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '3.26.1');
+  assert.equal(pkg.version, '3.27.0');
   assert.equal(pkg.appUpdate.minSupportedVersion, '3.23.0',
     'minimum tidak dinaikkan tanpa alasan kuat');
   const updates = read('web/ui-feat-updates.js');

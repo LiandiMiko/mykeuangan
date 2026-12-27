@@ -355,8 +355,10 @@ Deno.serve(async (req) => {
 
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
   if (deleteError) {
+    // Review akatsuki v3.27: pesan error GoTrue mentah tidak diteruskan ke
+    // klien (pola C4 admin-user-ops); detailnya tetap di log server.
     console.error('delete-account: deleteUser failed', deleteError.message);
-    return jsonResponse(req, { error: deleteError.message || 'Gagal menghapus akun.' }, 500);
+    return jsonResponse(req, { error: 'Gagal menghapus akun. Coba lagi beberapa saat lagi.', code: 'user_delete_failed' }, 500);
   }
 
   return jsonResponse(req, { success: true });
