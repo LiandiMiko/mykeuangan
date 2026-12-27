@@ -33,13 +33,13 @@ Suite penuh pada checkout Windows (CRLF) gagal 25–32 tes yang sama sebelum dan
 ## Belum diverifikasi
 
 - Pemasangan APK release menimpa v3.24.4 debug di HP fisik, Android 9+ dan Android 8.x.
-- Login Google di APK release (butuh SHA-1 kunci release di Google Cloud).
+- Login Google di APK release. Tidak butuh SHA-1: login memakai `signInWithOAuth` Supabase di Chrome Custom Tab dan deep link `com.mykeuguech.app://auth-callback`, jadi tidak bergantung pada kunci APK; tetap diuji di HP fisik.
 - Sumber `webauthn` yang di-deploy belum dibandingkan byte demi byte dengan commit.
 
 ## Gate sebelum publikasi APK
 
 1. Keystore release dibuat dan empat secret `ANDROID_KEYSTORE_*` terpasang (selesai 27 Des 2026).
 2. Run `release-apk` dari branch hijau, lalu SHA-256 sertifikat release dipin ke `EXPECTED_RELEASE_CERT_SHA256` lewat PR (selesai 27 Des 2026: `E3:80:36:1E:…:99:48:BC:F6`, run 52050761646).
-3. SHA-1 kunci release didaftarkan sebagai Android OAuth client baru di Google Cloud. Client lama jangan dihapus.
+3. Redirect URL `com.mykeuguech.app://auth-callback` terdaftar di Supabase Auth (sudah dipakai APK debug v3.24.4 dengan package yang sama). OAuth client Android dan SHA-1 tidak diperlukan karena login Google tidak memakai Google Sign-In native.
 4. APK release dipasang menimpa v3.24.4 debug di HP fisik tanpa uninstall: data utuh, dan login Google berhasil.
 5. Keystore debug persisten CI (cache `android-debug-keystore-v1`) wajib tetap hidup untuk setiap rilis. Bila hilang, pengguna Android 8.x harus uninstall sekali.
