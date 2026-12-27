@@ -754,18 +754,46 @@
     if (target.prepend) target.prepend(box); else target.appendChild(box);
   }
 
+  // Jalankan fn sesudah frame berikutnya tampil (rAF lalu task baru),
+  // jadi kerja yang memaksa hitung gaya/tata letak tidak menunda paint.
+  function afterFirstPaint(fn) {
+    if (typeof root.requestAnimationFrame === 'function' && typeof root.setTimeout === 'function') {
+      root.requestAnimationFrame(() => root.setTimeout(fn, 0));
+    } else if (typeof root.setTimeout === 'function') root.setTimeout(fn, 0);
+    else fn();
+  }
+
   function switchView(id) {
     if (root.__mkDemoMode && !DEMO_ALLOWED_VIEWS.has(id)) {
       showDemoFeatureGateDialog();
       return;
     }
+    // Gulir ke atas SEBELUM view ditukar: tata letak masih bersih dari
+    // frame sebelumnya, jadi tidak memaksa hitung tata letak view baru
+    // (profil CPU 6x: scrollTo sesudah unhide = 795 ms / 9 pindah tab).
+    window.scrollTo({ top: 0, behavior: 'auto' });
     document.querySelectorAll('.view-section').forEach((el) => el.classList.add('hide'));
     const target = document.getElementById('view-' + id);
     if (target) target.classList.remove('hide');
-    if (HASH_VIEWS.has(id) && !suppressHashPush && root.history && root.location
-      && root.location.hash !== '#' + id) {
-      try { root.history.pushState({ mkView: id }, '', '#' + id); } catch (_) { /* abaikan */ }
-    }
+    // Lag pindah tab APK 27 Des 2026 (profil CPU 6x, seed 5.000): URL
+    // dan fokus judul dulu dikerjakan sinkron di sini, masing-masing
+    // memaksa hitung gaya/tata letak view yang baru tampil SEBELUM
+    // frame pertama. Kini dikerjakan sesudah frame tampil; hanya bila
+    // view ini masih aktif (ganti tab cepat tidak menumpuk entri URL).
+    const pushHash = HASH_VIEWS.has(id) && !suppressHashPush;
+    afterFirstPaint(() => {
+      if (activeViewId() !== id) return;
+      if (pushHash && root.history && root.location && root.location.hash !== '#' + id) {
+        try { root.history.pushState({ mkView: id }, '', '#' + id); } catch (_) { /* abaikan */ }
+      }
+      if (target && root.__mkUserNavigated) {
+        const heading = target.querySelector('h2');
+        if (heading) {
+          if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+          try { heading.focus({ preventScroll: true }); } catch (_) { /* abaikan */ }
+        }
+      }
+    });
     // Motion masuk view (WAAPI mkMotion) + fokus ke judul view untuk keyboard/
     // screen reader. Fokus hanya dipindah bila pengguna memang
     // bernavigasi (bukan render awal tanpa interaksi): penanda
@@ -793,14 +821,6 @@
         root.mkMotion.fillBars(target);
       } catch (_) { /* abaikan */ }
     }
-    if (target && root.__mkUserNavigated) {
-      const heading = target.querySelector('h2');
-      if (heading) {
-        if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
-        try { heading.focus({ preventScroll: true }); } catch (_) { /* abaikan */ }
-      }
-    }
-
     document.querySelectorAll('.nav-btn').forEach((btn) => {
       btn.classList.remove('active-nav', 'bg-brand-light', 'text-brand', 'dark:bg-slate-800', 'dark:text-white');
       btn.classList.add('text-slate-500', 'dark:text-slate-400');
@@ -816,8 +836,6 @@
       nav.classList.add('active-nav');
       nav.setAttribute('aria-current', 'page');
     }
-
-    window.scrollTo({ top: 0, behavior: 'auto' });
 
     // Gelombang 1 muat bertahap: modul view berat dimuat saat view
     // pertama dibuka (dari cache SW, jadi instan + offline bisa).
@@ -1349,15 +1367,64 @@
   // dalam view Budgeting (Target Keuangan / Tagihan Rutin): pindah
   // view dulu, lalu gulir ke judul seksi (nav Budgeting tetap yang
   // aktif, karena seksi-seksi itu bagian dari view budgeting).
+  // Audit tampilan 27 Des 2026: sub-tab Budgeting kini panel sungguhan
+  // (Ringkasan / Kategori / Target+Zakat / Tagihan), bukan lompatan di
+  // satu halaman 5-7 layar. Semua jalan masuk ke bagian tertentu
+  // (sidebar Target/Tagihan, panel Zakat, What's New) membuka panel
+  // yang memuat bagian itu lewat revealBudgetPanelFor().
+  const BUDGET_PANEL_INACTIVE = ['bg-white', 'dark:bg-slate-900', 'border', 'border-slate-200', 'dark:border-slate-800'];
+  function showBudgetPanel(name) {
+    const panels = Array.from(document.querySelectorAll('#view-budgeting [data-budget-panel]'));
+    if (!panels.length) return null;
+    const target = panels.find((p) => p.dataset.budgetPanel === name) || panels[0];
+    const previous = panels.find((p) => !p.classList.contains('hide'));
+    panels.forEach((p) => p.classList.toggle('hide', p !== target));
+    document.querySelectorAll('#view-budgeting [data-budget-tab]').forEach((btn) => {
+      const on = btn.dataset.budgetTab === target.dataset.budgetPanel;
+      btn.setAttribute('aria-selected', on ? 'true' : 'false');
+      btn.tabIndex = on ? 0 : -1;
+      btn.classList.toggle('bg-brand', on);
+      btn.classList.toggle('text-white', on);
+      BUDGET_PANEL_INACTIVE.forEach((c) => btn.classList.toggle(c, !on));
+    });
+    if (previous !== target && root.mkMotion && typeof root.mkMotion.enterPanel === 'function') {
+      const order = panels.map((p) => p.dataset.budgetPanel);
+      root.mkMotion.enterPanel(target, order.indexOf(target.dataset.budgetPanel) > order.indexOf(previous ? previous.dataset.budgetPanel : '') ? 1 : -1);
+    }
+    return target;
+  }
+  function revealBudgetPanelFor(el) {
+    const panel = el && el.closest ? el.closest('[data-budget-panel]') : null;
+    if (panel && panel.classList.contains('hide')) showBudgetPanel(panel.dataset.budgetPanel);
+    return panel;
+  }
   function openBudgetingSection(headingId) {
     switchView('budgeting');
+    const el = document.getElementById(headingId);
+    const panel = revealBudgetPanelFor(el);
     setTimeout(() => {
-      const el = document.getElementById(headingId);
-      if (el && typeof el.scrollIntoView === 'function') {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // Tab Budgeting: gulir ke baris tab (konteks tetap terlihat),
+      // bukan ke judul di tengah panel. Jalan masuk lain: ke judulnya.
+      const tabs = document.querySelector('#view-budgeting [data-budget-subtabs]');
+      const goal = panel && tabs ? (tabs.getBoundingClientRect().top < 0 ? tabs : null) : el;
+      if (goal && typeof goal.scrollIntoView === 'function') {
+        const reduced = typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        goal.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
       }
     }, 60);
   }
+  // Panah kiri/kanan/Home/End di tablist Budgeting (pola ARIA tabs).
+  document.addEventListener('keydown', (e) => {
+    const tab = e.target && e.target.closest ? e.target.closest('[data-budget-tab]') : null;
+    if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    const tabs = Array.from(document.querySelectorAll('#view-budgeting [data-budget-tab]'));
+    const i = tabs.indexOf(tab);
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+      : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    e.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  });
 
   document.addEventListener('DOMContentLoaded', async () => {
     if (localStorage.getItem('mode') === 'dark') {
@@ -1382,6 +1449,8 @@
     toggleSidebar,
     switchView,
     openBudgetingSection,
+    showBudgetPanel,
+    revealBudgetPanelFor,
     openMoreSheet,
     renderAll,
     refreshMarketPricesInBackground,

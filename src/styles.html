@@ -164,7 +164,10 @@
     --mk-page-radius: 22px;
     --mk-panel-radius: 20px;
     --mk-control-radius: 12px;
-    --mk-page-edge: 4px;
+    /* Audit tampilan 27 Des 2026: garis tebal sisi kiri kepala halaman
+       dihapus (1px = sama dengan tepi lain). Pixel tetap 3px: kotak
+       bersudut tajam bergaris tebal bagian dari dunia retronya. */
+    --mk-page-edge: 1px;
   }
 
   /* Sprint 1 UX: Plus Jakarta Sans untuk judul (bukan badan teks) —
@@ -244,7 +247,7 @@
     --mk-page-radius: 12px;
     --mk-panel-radius: 12px;
     --mk-control-radius: 8px;
-    --mk-page-edge: 3px;
+    --mk-page-edge: 1px;
   }
 
   .dark.theme-blue,
@@ -1277,6 +1280,33 @@
      boleh menyusut ke 0px di HP — min-width memaksa blok nominal+aksi
      (shrink-0 ±258px) wrap ke baris kedua, kategori+tanggal terbaca. */
   .mk-tx-main { min-width: min(10rem, 100%); }
+  /* Audit tampilan 27 Des 2026: baris transaksi ringkas di HP. Aksi
+     salin/ubah/hapus tersimpan di laci yang dibuka tombol ⋯
+     (.mk-tx-more, toggleTxActions). Kolom teks cukup 7rem agar
+     nominal + ⋯ muat satu baris di 360-390px. Desktop (>=640px)
+     tetap memakai aksi saat hover/fokus. */
+  @media (max-width: 639.98px) {
+    /* Grid: teks | lampiran | nominal | ⋯ di baris 1, laci aksi di
+       baris 2 rata kanan, jadi ⋯ tidak turun saat laci dibuka. */
+    .mk-tx-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      column-gap: 0.375rem;
+      align-items: center;
+    }
+    .mk-tx-row > .mk-tx-side { display: contents; }
+    .mk-tx-row > .mk-tx-main { grid-column: 1; grid-row: 1; min-width: 0; }
+    .mk-tx-row > .mk-tx-side > * { grid-column: 2; grid-row: 1; }
+    .mk-tx-row > .mk-tx-side > .mk-tx-amount { grid-column: 3; }
+    .mk-tx-row > .mk-tx-more { grid-column: 4; grid-row: 1; }
+    .mk-tx-row .mk-tx-actions { display: none; }
+    .mk-tx-row.mk-tx-open .mk-tx-actions {
+      display: flex; grid-column: 1 / -1; grid-row: 2;
+      justify-self: end; margin-top: 0.25rem;
+    }
+    .mk-tx-row.mk-tx-open { border-color: rgb(var(--color-brand-rgb) / 0.35); }
+    .mk-tx-more[aria-expanded="true"] { background: rgb(var(--color-brand-rgb) / 0.12); color: rgb(var(--color-brand-rgb)); }
+  }
   #dash-total-aset.mk-hero-value { font-size: 1.625rem; }
   @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.875rem; } }
   @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
@@ -1344,6 +1374,25 @@
 
   .hide {
     display: none !important;
+  }
+
+  /* Lag pindah tab APK (27 Des 2026): view tersembunyi memakai
+     content-visibility: hidden, bukan display: none. display: none
+     membuang hasil hitung gaya + tata letak, jadi tiap tab dibuka
+     lagi 700-1.100 elemen dihitung ulang dari nol (terukur CPU 6x:
+     gaya+tata letak 1.361 ms -> 236 ms per 12 pindah tab).
+     content-visibility: hidden tetap melewati render isinya (tidak
+     tampil, tidak bisa difokus, tidak dibaca pembaca layar) tapi
+     menyimpan hasilnya. Tetap di alur (bukan absolute) supaya lebar
+     sama dengan saat tampil dan tata letak yang disimpan tetap sah. */
+  .view-section.hide {
+    display: block !important;
+    content-visibility: hidden;
+    height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    overflow: hidden;
+    pointer-events: none;
   }
 
   :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"], #mobileBottomNav) {
@@ -3919,11 +3968,15 @@
   }
 
 
+  /* --mk-enter-shift: arah geser searah navigasi (±16px), dipasang
+     mkMotion.enterView sebelum frame pertama. Satu lapisan untuk
+     seluruh view, bukan animasi per kartu (lag pindah tab APK). */
   @keyframes mk-theme-enter {
     from {
       opacity: 0.55;
       translate: var(--mk-enter-from);
       scale: var(--mk-enter-scale, 1);
+      transform: translateX(var(--mk-enter-shift, 0px));
     }
   }
 
@@ -4326,8 +4379,10 @@
   .mk-empty-state p { font-size: 13px; color: var(--mk-text-muted); max-width: 34ch; }
   .mk-empty-state button { min-height: var(--mk-touch); }
 
-  /* Daftar panjang: lewati render baris di luar layar. */
-  .mk-long-list > * { content-visibility: auto; contain-intrinsic-size: auto 64px; }
+  /* Daftar panjang: lewati render baris di luar layar. Perkiraan tinggi
+     isi 44px = baris transaksi ringkas (audit tampilan 27 Des 2026;
+     dulu 64px untuk baris berdua-baris), jadi scroll tidak meloncat. */
+  .mk-long-list > * { content-visibility: auto; contain-intrinsic-size: auto 44px; }
 
   /* Judul view menerima fokus programatik saat ganti view (a11y)
     tanpa cincin fokus visual untuk pengguna mouse/sentuh. */
@@ -4394,7 +4449,10 @@
       content: ""; position: absolute; inset: 0;
       background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,0.55) 50%, transparent 70%);
       transform: translateX(-100%);
-      animation: mk-shimmer 2.8s ease-in-out 0.7s infinite;
+      /* Audit tampilan 27 Des 2026: kilau lewat SEKALI saat hero
+         tampil (dulu tak berujung tiap 2,8 dtk = gerak hiasan yang
+         menarik mata terus). */
+      animation: mk-shimmer 1.8s ease-in-out 0.7s 1;
     }
 
     /* Bar budget/target terisi (scaleX; WAAPI mkMotion.fillBars
@@ -4512,6 +4570,101 @@
   @media (prefers-reduced-motion: reduce) {
     .mk-release-highlight { transition: none; }
   }
+  /* Kartu rilis dwibahasa (27 Des 2026): label "English summary"
+     dihapus. Blok <dl lang="en"> hanya tampil saat bahasa EN dipilih
+     (<html lang> diatur setLang) dan menggantikan blok Indonesia.
+     Kartu tanpa blok EN tetap tampil dalam bahasa Indonesia. Kartu
+     berblok EN ditandai data-has-en (bukan :has, aturan performa). */
+  /* Audit tampilan 27 Des 2026: hanya rilis terbaru yang terbuka;
+     rilis lain terlipat (<details>) dengan ringkasan rapat di HP, jarak
+     antar-lipatan 8px. Dulu 17 kartu terbuka = 33 layar di HP. */
+  #updatesList > details[data-release-card] + details[data-release-card] { margin-top: 0.5rem; }
+  /* Aset: tiga rasio (runway, savings rate, utang) di HP jadi satu
+     kartu bergaris pemisah, bukan tiga kartu penuh (±390px -> ±270px).
+     Isi tetap lengkap: label, status, nilai, keterangan. */
+  @media (max-width: 639.98px) {
+    #financialRatiosPanel {
+      gap: 0; overflow: hidden;
+      border: 1px solid var(--mk-outline-subtle, rgb(226 232 240));
+      border-radius: var(--mk-panel-radius, 1rem);
+      background: var(--mk-surface-card, #fff);
+    }
+    #financialRatiosPanel > div.bg-white {
+      border-width: 0 0 1px; border-radius: 0; box-shadow: none;
+      padding: 0.75rem 1rem; background: transparent;
+    }
+    #financialRatiosPanel > div.bg-white:last-child { border-bottom-width: 0; }
+    #financialRatiosPanel > div.bg-white > div:first-child { margin-bottom: 0.125rem; }
+    #financialRatiosPanel > div.bg-white > p.text-2xl { font-size: 1.25rem; line-height: 1.75rem; }
+    #financialRatiosPanel > div.bg-white > p.mt-1 { margin-top: 0.125rem; }
+  }
+  /* Sakelar (pengingat Telegram): pengganti tombol pil Nyala/Mati.
+     Area sentuh 44px, jalur 44x26, kenop bergeser 160ms; status
+     dibacakan lewat role=switch + aria-checked. */
+  .mk-switch {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none;
+    cursor: pointer; border-radius: 999px;
+  }
+  .mk-switch-track {
+    position: relative; display: block; width: 44px; height: 26px; border-radius: 999px;
+    background: rgb(148 163 184 / 0.45);
+    transition: background-color 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mk-switch-knob {
+    position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px;
+    background: #fff; box-shadow: 0 1px 3px rgb(15 23 42 / 0.25);
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .mk-switch[aria-checked="true"] .mk-switch-track { background: var(--color-brand); }
+  .mk-switch[aria-checked="true"] .mk-switch-knob { transform: translateX(18px); }
+  .mk-switch:disabled { cursor: not-allowed; opacity: 0.5; }
+  .mk-switch:focus-visible { outline: 3px solid rgb(var(--color-brand-rgb) / 0.85); outline-offset: 2px; }
+  .mk-switch:active:not(:disabled) .mk-switch-knob { width: 24px; }
+  .mk-switch[aria-checked="true"]:active:not(:disabled) .mk-switch-knob { transform: translateX(14px); }
+  @media (prefers-reduced-motion: reduce) {
+    .mk-switch-track, .mk-switch-knob { transition: none; }
+  }
+  /* Animasi buka/tutup bagian lipat (<details>) di semua halaman:
+     isi tumbuh/menyusut halus 260ms, bukan muncul tiba-tiba. Memakai
+     ::details-content + interpolate-size (Chromium 131+, termasuk
+     WebView Android terbaru); browser lama tetap buka instan. */
+  @media (prefers-reduced-motion: no-preference) {
+    .view-section details { interpolate-size: allow-keywords; }
+    .view-section details::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition: block-size 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        content-visibility 260ms allow-discrete;
+    }
+    .view-section details[open]::details-content { block-size: auto; }
+  }
+  /* Filter Laporan: panah ikut status buka/tutup panel. */
+  #lapFilterDetails > summary::-webkit-details-marker { display: none; }
+  #lapFilterDetails[open] > summary .mk-filter-caret { transform: rotate(180deg); }
+  @media (max-width: 639.98px) {
+    #updatesList .release-summary { padding: 0.75rem 0.875rem; }
+    #updatesList .release-summary > div:first-child { gap: 0.25rem; }
+    /* Kartu terbaru: lencana + versi + tanggal satu baris (dulu angka
+       hari 30px ditumpuk di atas judul, ±90px). */
+    #updatesList article[data-release-card] > .grid > div:first-child {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.5rem;
+      padding-bottom: 0.625rem;
+    }
+    #updatesList article[data-release-card] > .grid > div:first-child > div { margin-bottom: 0; }
+    #updatesList article[data-release-card] > .grid > div:first-child time {
+      display: inline-flex; align-items: baseline; gap: 0.25rem;
+    }
+    #updatesList article[data-release-card] > .grid > div:first-child time span {
+      display: inline; margin: 0; font-size: 0.75rem; line-height: 1rem;
+    }
+    #updatesList article[data-release-card] > .grid > div:first-child time span:first-child {
+      font-size: 0.875rem; font-weight: 800;
+    }
+  }
+  [data-release-card] dl[lang="en"] { display: none; }
+  html[lang="en"] [data-release-card] dl[lang="en"] { display: block; }
+  html[lang="en"] [data-release-card][data-has-en] dl:not([lang="en"]) { display: none; }
     /* ===== Microinteraction + loading berlogo (23 Des 2026) =====
      Pola generik terinspirasi katalog motion publik, ditulis ulang
      orisinal: hanya transform/opacity, sekali per aksi, warna token

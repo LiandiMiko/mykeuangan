@@ -321,7 +321,22 @@
       renderHtml(box, `<div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('wallet.empty_transfers'))}</div>`);
       return;
     }
-    renderHtml(box, list.map(buildTransferRowHtml).join(''));
+    // Audit tampilan 27 Des 2026: 5 transfer terbaru dulu; sisanya
+    // (maks 10) lewat tombol, supaya panel Aset tidak 10 baris penuh.
+    const preview = showAllTransfers ? list : list.slice(0, TRANSFER_PREVIEW_LIMIT);
+    let html = preview.map(buildTransferRowHtml).join('');
+    if (preview.length < list.length) {
+      const label = String(t('wallet.show_more_transfers')).replace('{n}', String(list.length - preview.length));
+      html += `<div class="p-2"><button type="button" data-action="showAllWalletTransfers" class="w-full min-h-11 rounded-xl text-xs font-bold text-brand dark:text-brand-ink hover:bg-brand/10 transition-colors">${escapeHtmlJS(label)}</button></div>`;
+    }
+    renderHtml(box, html);
+  }
+
+  const TRANSFER_PREVIEW_LIMIT = 5;
+  let showAllTransfers = false;
+  function showAllWalletTransfers() {
+    showAllTransfers = true;
+    renderWallets();
   }
 
   async function addWallet() {
@@ -1000,6 +1015,7 @@
   }
 
   Object.assign(root, {
+    showAllWalletTransfers,
     localToday,
     openCurrencyRatesModal,
     cycleOfDate,

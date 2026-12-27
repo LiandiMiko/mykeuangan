@@ -84,16 +84,19 @@
   // mk-motion lama pada elemen yang sama supaya tidak menumpuk.
   // Mengembalikan Animation atau null (reduced-motion / tanpa WAAPI /
   // animate melempar) — pemanggil memasang state akhir sendiri.
+  // Animasi mk-motion terakhir per elemen dicatat sendiri. Dulu
+  // el.getAnimations() dipanggil per elemen; panggilan itu memaksa
+  // hitung gaya seluruh view yang baru tampil dan menjadi biaya
+  // terbesar pindah tab (profil CPU 6x 27 Des 2026: 474 ms / 9 kali).
+  var lastMotion = typeof WeakMap === 'function' ? new WeakMap() : null;
   function waapi(el, keyframes, options) {
     if (!el || typeof el.animate !== 'function' || !motionReady()) return null;
     try {
-      if (typeof el.getAnimations === 'function') {
-        el.getAnimations().forEach(function (a) {
-          if (a && a.id === 'mk-motion' && typeof a.cancel === 'function') a.cancel();
-        });
-      }
+      var prev = lastMotion ? lastMotion.get(el) : null;
+      if (prev && typeof prev.cancel === 'function') prev.cancel();
       var anim = el.animate(keyframes, options);
       if (anim) anim.id = 'mk-motion';
+      if (anim && lastMotion) lastMotion.set(el, anim);
       return anim || null;
     } catch (_) {
       return null;
@@ -164,32 +167,23 @@
 
   // ---- Animasi ----
 
-  // Masuk view: anak langsung view (zona/kartu) naik halus berurutan,
-  // maks 12 elemen pertama. Menggantikan kesan "lompat" toggle .hide
-  // tanpa menumpuk animasi CSS mk-theme-enter pada elemen yang sama
-  // (CSS itu menganimasikan section-nya, WAAPI anak-anaknya).
-  // Geser searah navigasi + naik, stagger 45 ms, total < 0,6 dtk —
-  // sama seperti pola GSAP lama minus scale yang mahal.
+  // Masuk view: SATU lapisan (section) bergeser searah navigasi +
+  // memudar, lewat animasi CSS mk-theme-enter yang sudah melekat pada
+  // .view-section (durasi/easing per tema). enterView hanya memasang
+  // arah geser (--mk-enter-shift) sebelum frame pertama.
+  // Lag pindah tab APK 27 Des 2026: dulu stagger WAAPI 12 anak. Anak di
+  // bawah layar memakai content-visibility: auto (tidak dirender), dan
+  // menganimasikannya memaksa semuanya dirender + masing-masing jadi
+  // lapisan GPU. Terukur CPU 6x seed 5.000, 12x ganti tab cepat: frame
+  // macet 971-1.419 ms -> 552-579 ms, frame >100 ms 9-14 -> 4-6, frame
+  // terburuk 349-366 -> 150 ms. Stagger 3 anak teratas masih 846-946 ms.
+  var ENTER_SHIFT_PX = 16;
   function enterView(section, direction) {
-    if (!section || !motionReady()) return false;
+    if (!section || !motionReady() || !section.style || typeof section.style.setProperty !== 'function') return false;
     var dir = direction === 1 || direction === -1 ? direction : 0;
-    var items = Array.prototype.slice.call(section.children || [], 0, 12)
-      .filter(function (el) { return el && el.nodeType === 1 && !el.classList.contains('hide'); });
-    if (!items.length) return false;
-    var started = false;
-    items.forEach(function (el, i) {
-      var anim = waapi(el, [
-        { transform: 'translate(' + (dir * 18) + 'px, 14px)', opacity: 0 },
-        { transform: 'translate(0px, 0px)', opacity: 1 }
-      ], {
-        duration: 240, delay: i * 18,
-        easing: EASE_OUT, fill: 'backwards'
-      });
-      if (anim) started = true;
-    });
-    return started;
+    section.style.setProperty('--mk-enter-shift', (dir * ENTER_SHIFT_PX) + 'px');
+    return true;
   }
-
   // Daftar (histori/transaksi terakhir): stagger maks 12 baris pertama.
   function staggerIn(container, selector) {
     if (!container || !motionReady() || motionSuppressed || !userMotionArmed() || !container.querySelectorAll) return false;
@@ -314,22 +308,83 @@
     return true;
   }
 
-  // Item dihapus: mengecil + memudar, lalu done() dipanggil pemanggil
-  // untuk render ulang. Data sudah ditentukan pemanggil sebelum ini;
-  // animasi tidak menentukan state. Tanpa WAAPI/reduced-motion atau
-  // animasi dibatalkan di tengah: done() tetap dipanggil sekali.
+  // Item dihapus: bergeser + memudar, lalu celahnya MENUTUP (tinggi ke
+  // 0) supaya baris di bawahnya naik halus, bukan melompat saat render
+  // ulang (audit tampilan 27 Des 2026). Satu animasi per elemen. Data
+  // sudah ditentukan pemanggil; animasi tidak menentukan state. Tanpa
+  // WAAPI/reduced-motion atau dibatalkan di tengah: done() tetap sekali.
   function exitItem(el, done) {
     var finish = typeof done === 'function' ? done : function () {};
     var called = false;
     var once = function () { if (!called) { called = true; finish(); } };
-    var anim = waapi(el, [
-      { transform: 'translateX(0px) scale(1)', opacity: 1 },
-      { transform: 'translateX(-12px) scale(0.96)', opacity: 0 }
-    ], { duration: 220, easing: EASE_IN, fill: 'forwards' });
+    var h = el && typeof el.offsetHeight === 'number' ? el.offsetHeight : 0;
+    var cs = h > 0 && typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
+    if (!cs) h = 0;
+    var keyframes = h > 0
+      ? [
+        { transform: 'translateX(0px) scale(1)', opacity: 1, height: h + 'px', marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom },
+        { transform: 'translateX(-16px) scale(0.97)', opacity: 0, height: h + 'px', marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, offset: 0.55 },
+        { transform: 'translateX(-16px) scale(0.97)', opacity: 0, height: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }
+      ]
+      : [
+        { transform: 'translateX(0px) scale(1)', opacity: 1 },
+        { transform: 'translateX(-12px) scale(0.96)', opacity: 0 }
+      ];
+    if (h > 0 && el.style) el.style.overflow = 'hidden';
+    var anim = waapi(el, keyframes, { duration: h > 0 ? 340 : 220, easing: EASE_IN_OUT, fill: 'forwards' });
     if (!anim) { once(); return false; }
     anim.onfinish = once;
     anim.oncancel = once;
     return true;
+  }
+
+  // Laci aksi baris transaksi (tombol ⋯): tombol muncul berurutan,
+  // turun sedikit + membesar dari 0.9. Hanya transform/opacity.
+  function revealTray(tray) {
+    if (!tray || !motionReady() || !tray.children) return false;
+    var items = Array.prototype.slice.call(tray.children, 0, 6);
+    var started = false;
+    items.forEach(function (el, i) {
+      var anim = waapi(el, [
+        { transform: 'translateY(-6px) scale(0.9)', opacity: 0 },
+        { transform: 'translateY(0px) scale(1)', opacity: 1 }
+      ], { duration: 200, delay: i * 35, easing: EASE_OUT, fill: 'backwards' });
+      if (anim) started = true;
+    });
+    return started;
+  }
+
+  // Pindah panel tab (Budgeting): isi panel bergeser searah tab yang
+  // dipilih (kanan = maju), maks 6 blok pertama, stagger 24 ms.
+  function enterPanel(panel, direction) {
+    if (!panel || !motionReady()) return false;
+    var dir = direction === -1 ? -1 : 1;
+    var items = Array.prototype.slice.call(panel.children || [], 0, 6)
+      .filter(function (el) { return el && el.nodeType === 1 && !el.classList.contains('hide'); });
+    var started = false;
+    items.forEach(function (el, i) {
+      var anim = waapi(el, [
+        { transform: 'translateX(' + (dir * 28) + 'px)', opacity: 0 },
+        { transform: 'translateX(0px)', opacity: 1 }
+      ], { duration: 280, delay: i * 24, easing: EASE_OUT, fill: 'backwards' });
+      if (anim) started = true;
+    });
+    return started;
+  }
+
+  // Momen "transaksi tersimpan" (satu-satunya momen fokus aplikasi):
+  // nominal kekayaan bersih berdenyut sekali dan baris baru di
+  // Transaksi Terakhir tersorot. Dipanggil SESUDAH dialog sukses
+  // tertutup — dulu sorotan berjalan di bawah dialog dan tak terlihat.
+  function savedMoment(row, heroEl) {
+    var did = false;
+    if (row) did = highlight(row) || did;
+    if (heroEl && waapi(heroEl, [
+      { transform: 'scale(1)' },
+      { transform: 'scale(1.045)', offset: 0.35 },
+      { transform: 'scale(1)' }
+    ], { duration: 520, easing: EASE_OUT })) did = true;
+    return did;
   }
 
   // Tambal lag putaran 2 langkah 1: animasi infinite tema (flicker CRT
@@ -596,6 +651,13 @@
   // dari ikon tab aktif, digerakkan translateX; lebar tetap 56px
   // (w-14 ikon) jadi tanpa scale/layout. Resize = reposisi instan
   // lewat class tanpa transisi sesaat.
+  // Posisi ikon nav bawah hanya berubah saat ukuran layar berubah,
+  // jadi dihitung sekali per lebar layar dan disimpan. Dulu dibaca
+  // (getBoundingClientRect) di tiap pindah tab tepat sesudah view
+  // baru tampil = tata letak paksa sebelum frame pertama.
+  // Cache dibatalkan hanya lewat event resize/orientationchange:
+  // membaca window.innerWidth di sini juga memaksa tata letak.
+  var navOffsets = {};
   function slideNavIndicator(animate) {
     var nav = root.document && root.document.getElementById
       ? root.document.getElementById('mobileBottomNav') : null;
@@ -603,10 +665,16 @@
     var indicator = nav.querySelector('.mk-nav-indicator');
     var active = nav.querySelector('.mobile-nav-active .mobile-nav-icon');
     if (!indicator || !active || typeof active.getBoundingClientRect !== 'function') return false;
-    var navRect = nav.getBoundingClientRect();
-    var iconRect = active.getBoundingClientRect();
-    if (!navRect.width || !iconRect.width) return false;
-    var x = iconRect.left - navRect.left + (iconRect.width - 56) / 2;
+    var key = active.closest && active.closest('[data-mobile-nav]')
+      ? active.closest('[data-mobile-nav]').getAttribute('data-mobile-nav') : '';
+    var x = key ? navOffsets[key] : undefined;
+    if (typeof x !== 'number') {
+      var navRect = nav.getBoundingClientRect();
+      var iconRect = active.getBoundingClientRect();
+      if (!navRect.width || !iconRect.width) return false;
+      x = iconRect.left - navRect.left + (iconRect.width - 56) / 2;
+      if (key) navOffsets[key] = x;
+    }
     if (!animate || reducedMotion()) indicator.classList.add('mk-nav-indicator-instant');
     indicator.style.transform = 'translateX(' + Math.round(x) + 'px)';
     indicator.classList.add('mk-nav-indicator-ready');
@@ -619,8 +687,8 @@
     return true;
   }
   if (root.document && typeof root.addEventListener === 'function') {
-    root.addEventListener('resize', function () { slideNavIndicator(false); }, { passive: true });
-    root.addEventListener('orientationchange', function () { slideNavIndicator(false); }, { passive: true });
+    root.addEventListener('resize', function () { navOffsets = {}; slideNavIndicator(false); }, { passive: true });
+    root.addEventListener('orientationchange', function () { navOffsets = {}; slideNavIndicator(false); }, { passive: true });
   }
 
   root.mkMotion = {
@@ -638,6 +706,9 @@
     fillBars: fillBars,
     highlight: highlight,
     exitItem: exitItem,
+    revealTray: revealTray,
+    enterPanel: enterPanel,
+    savedMoment: savedMoment,
     showBrandLoading: showBrandLoading,
     stepBrandLoading: stepBrandLoading,
     suspendBrandLoading: suspendBrandLoading,

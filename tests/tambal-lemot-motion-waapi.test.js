@@ -35,26 +35,26 @@ function loadMotion(extra) {
   return sandbox;
 }
 
-test('waapi: enterView menganimasikan anak via el.animate, arah+stagger lama, tanpa scale', () => {
+function fakeSection(kids) {
+  const props = {};
+  return { children: kids || [], props, style: { setProperty(k, v) { props[k] = v; } } };
+}
+
+test('enterView: satu lapisan section searah navigasi, anak tidak dianimasikan (lag pindah tab APK)', () => {
   const { mkMotion } = loadMotion();
   const kids = [fakeEl(), fakeEl(), fakeEl()];
-  const section = { children: kids };
+  const section = fakeSection(kids);
   assert.equal(mkMotion.enterView(section, 1), true);
-  kids.forEach((el, i) => {
-    assert.equal(el.calls.length, 1, 'el.animate terpanggil sekali per anak');
-    const { keyframes, options } = el.calls[0];
-    assert.match(keyframes[0].transform, /translate\(18px, 14px\)/, 'geser searah navigasi maju');
-    assert.equal(keyframes[0].opacity, 0);
-    assert.equal(keyframes[1].opacity, 1);
-    assert.doesNotMatch(JSON.stringify(keyframes), /scale/, 'scale dibuang dari jalur masuk');
-    assert.equal(options.duration, 240);
-    assert.equal(options.delay, i * 18, 'stagger 18 ms audit lag');
-    assert.equal(options.fill, 'backwards');
-    assert.equal(el.calls[0].id, 'mk-motion');
-  });
-  const back = fakeEl();
-  mkMotion.enterView({ children: [back] }, -1);
-  assert.match(back.calls[0].keyframes[0].transform, /translate\(-18px, 14px\)/, 'mundur geser berlawanan');
+  assert.equal(section.props['--mk-enter-shift'], '16px', 'geser searah navigasi maju');
+  kids.forEach((el) => assert.equal(el.calls.length, 0, 'anak tidak lagi di-stagger (memaksa render kartu di bawah layar)'));
+  const back = fakeSection();
+  mkMotion.enterView(back, -1);
+  assert.equal(back.props['--mk-enter-shift'], '-16px', 'mundur geser berlawanan');
+  const same = fakeSection();
+  mkMotion.enterView(same, 0);
+  assert.equal(same.props['--mk-enter-shift'], '0px');
+  const styles = fs.readFileSync('src/styles.html', 'utf8');
+  assert.match(styles, /@keyframes mk-theme-enter \{[\s\S]*?transform: translateX\(var\(--mk-enter-shift, 0px\)\);/);
 });
 
 test('waapi: staggerIn + fillBars terdaftar, maks 12/24, delay berurutan', () => {
@@ -177,8 +177,7 @@ test('gerbang: stagger/fill diam di render latar, jalan sesudah arm aksi penggun
 test('gerbang: enterView/countMoney/pop tidak digerbangi (tab + umpan balik tetap hidup)', () => {
   const queue = [];
   const { mkMotion } = loadMotion({ requestAnimationFrame: (cb) => queue.push(cb) });
-  const kid = fakeEl();
-  assert.equal(mkMotion.enterView({ children: [kid] }, 1), true, 'pindah tab tetap beranimasi');
+  assert.equal(mkMotion.enterView(fakeSection([fakeEl()]), 1), true, 'pindah tab tetap beranimasi');
   assert.equal(mkMotion.pop(fakeEl()), true);
   assert.equal(mkMotion.countMoney(fakeEl(), 0, 10, String), true, 'count hanya saat nilai berubah, tetap jalan');
 });

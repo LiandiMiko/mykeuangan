@@ -68,7 +68,7 @@ test('mobile bottom nav, responsive dropdowns, and Phosphor v2 icons use valid c
   assert.match(navMatch[0], /id="mobileFabBtn"[\s\S]*?ph-bold ph-plus/);
   assert.match(laporanHtml, /left-0 sm:left-auto sm:right-0/);
   assert.match(formHtml, /id="tr_kategori"[^>]*min-w-0/);
-  assert.match(dashboardHtml, /xl:grid-cols-12/);
+  assert.match(dashboardHtml, /lg:grid-cols-12/);
   assert.match(dashboardHtml, /no-scrollbar/);
   assert.match(dashboardHtml, /id="dash-saldo-aktif"/);
   assert.match(dashboardHtml, /id="dash-cash-in"/);
@@ -360,7 +360,7 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(fs.readFileSync('web/ui-feat-account.js', 'utf8'), /localStorage\.getItem\('lang'\) === 'en'/);
 
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.24.4');
+  assert.equal(pkg.version, '3.26.0');
   assert.ok(pkg.dependencies && pkg.dependencies['@capacitor/core']);
   assert.ok(pkg.scripts && pkg.scripts['cap:sync'] && pkg.scripts['vendors:fetch']);
 });

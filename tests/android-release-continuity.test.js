@@ -4,8 +4,9 @@ const fs = require('node:fs');
 
 const helper = import('../scripts/check-android-release.mjs');
 const cert = 'a'.repeat(64);
-const synthetic = ({ version = '3.20.53', code = 3020053, certs = cert, debuggable = false } = {}) => ({
+const synthetic = ({ version = '3.20.53', code = 3020053, certs = cert, legacy = certs, debuggable = false } = {}) => ({
   certs: 'Signer #1 certificate SHA-256 digest: ' + certs + '\n',
+  legacyCerts: 'Signer #1 certificate SHA-256 digest: ' + legacy + '\n',
   badging: "package: name='com.mykeuguech.app' versionCode='" + code + "' versionName='" + version + "'\n" +
     (debuggable ? 'application-debuggable\n' : ''),
 });
@@ -16,8 +17,46 @@ const candidateTag = 'v3.20.53';
 test('public APK gate accepts a verified non-debug candidate with forward version and identical signer', async () => {
   const { verifyAndroidRelease } = await helper;
   assert.deepEqual(verifyAndroidRelease(prior, synthetic(), previousTag, candidateTag), {
-    certificate: cert, version: '3.20.53', versionCode: 3020053, debuggable: false,
+    certificate: cert, legacyCertificate: cert, version: '3.20.53', versionCode: 3020053, debuggable: false,
   });
+});
+
+test('key rotation: first rotation from the pinned debug key to the pinned release key is accepted', async () => {
+  const { verifyAndroidRelease, ROTATION_SOURCE_CERT_SHA256 } = await helper;
+  const oldKey = ROTATION_SOURCE_CERT_SHA256.replaceAll(':', '').toLowerCase();
+  const newKey = 'c'.repeat(64);
+  const debugPrior = synthetic({ version: '3.20.52', code: 3020052, certs: oldKey, debuggable: true });
+  const rotated = synthetic({ certs: newKey, legacy: oldKey });
+  const pins = { release: newKey };
+  assert.equal(verifyAndroidRelease(debugPrior, rotated, previousTag, candidateTag, pins).certificate, newKey);
+  // The next release keeps both keys and is accepted against the rotated one.
+  const next = synthetic({ version: '3.20.54', code: 3020054, certs: newKey, legacy: oldKey });
+  assert.equal(verifyAndroidRelease(rotated, next, candidateTag, 'v3.20.54', pins).legacyCertificate, oldKey);
+});
+
+test('key rotation fails closed: no pin, wrong new key, dropped old key, or a source that is not the pinned debug key', async () => {
+  const { verifyAndroidRelease, ROTATION_SOURCE_CERT_SHA256, EXPECTED_RELEASE_CERT_SHA256 } = await helper;
+  const oldKey = ROTATION_SOURCE_CERT_SHA256.replaceAll(':', '').toLowerCase();
+  const newKey = 'c'.repeat(64);
+  const debugPrior = synthetic({ version: '3.20.52', code: 3020052, certs: oldKey, debuggable: true });
+  // Repo pin (27 Des 2026, run 52050761646): only the real release key is
+  // accepted by default; any other rotated key is refused.
+  assert.equal(EXPECTED_RELEASE_CERT_SHA256,
+    'E3:80:36:1E:18:FA:D7:E4:EA:02:12:CA:A1:51:BC:4F:52:34:88:A4:07:B5:15:B8:36:0E:20:DC:99:48:BC:F6');
+  const pinnedKey = EXPECTED_RELEASE_CERT_SHA256.replaceAll(':', '').toLowerCase();
+  assert.equal(verifyAndroidRelease(debugPrior, synthetic({ certs: pinnedKey, legacy: oldKey }), previousTag, candidateTag).certificate, pinnedKey);
+  assert.throws(() => verifyAndroidRelease(debugPrior, synthetic({ certs: newKey, legacy: oldKey }), previousTag, candidateTag), /belum dipin/);
+  const pins = { release: newKey };
+  assert.throws(() => verifyAndroidRelease(debugPrior, synthetic({ certs: 'd'.repeat(64), legacy: oldKey }), previousTag, candidateTag, pins), /belum dipin/);
+  // Signing only with the new key would strand Android 8.0-8.1 devices.
+  assert.throws(() => verifyAndroidRelease(debugPrior, synthetic({ certs: newKey, legacy: newKey }), previousTag, candidateTag, pins), /Sertifikat berbeda/);
+  // A previous APK signed by some other key is not a valid rotation source.
+  const otherPrior = synthetic({ version: '3.20.52', code: 3020052, certs: cert });
+  assert.throws(() => verifyAndroidRelease(otherPrior, synthetic({ certs: newKey, legacy: cert }), previousTag, candidateTag, pins), /Sertifikat berbeda/);
+  // After rotation, going back to the old key on API 28+ is refused.
+  const rotated = synthetic({ certs: newKey, legacy: oldKey });
+  assert.throws(() => verifyAndroidRelease(rotated, synthetic({ version: '3.20.54', code: 3020054, certs: oldKey, legacy: oldKey }), candidateTag, 'v3.20.54', pins), /Sertifikat berbeda/);
+  assert.throws(() => verifyAndroidRelease(debugPrior, synthetic({ certs: newKey, legacy: 'unknown' }), previousTag, candidateTag, pins), /memastikan satu/);
 });
 
 test('public APK gate rejects debug builds and incompatible signing continuity', async () => {

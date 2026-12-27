@@ -281,6 +281,22 @@ file saja membuat import tidak ketemu. Uji satu fungsi dulu +
 probe unauth (401/403) sebelum deploy sisanya. Kunci kanonis
 bernama `default`; lihat `docs/ROTASI-KUNCI.md` bagian B2.
 
+## Jeda 24 jam bukti password sesudah ganti password (audit 23 Des 2026, v3.25.0)
+Pemegang sesi curian bisa mengganti password langsung ke GoTrue (cek
+password lama hanya ada di browser), lalu memakai password pilihannya
+sebagai "bukti segar". Karena itu `admin-reauth`, `delete-account`, dan
+enrollment passkey admin di `webauthn` menolak bukti berbasis password
+selama 24 jam sesudah password berganti; admin tetap bisa memakai
+passkey. Waktu ganti dibaca dari `profiles.password_changed_at`, yang
+diisi trigger `AFTER UPDATE OF encrypted_password ON auth.users`
+(migrasi `20261223120000_password_changed_at.sql`), bukan oleh klien.
+Gagal membaca kolom itu = tolak.
+
+Urutan pasang wajib: migrasi dulu, baru deploy ketiga fungsi. Migrasi di
+produksi sudah terpasang (buku besar `20261224034921`, lihat
+`supabase/migrations-manifest.json`) dan ketiga fungsi sudah di-deploy
+sesudahnya dengan `verify_jwt` tetap aktif.
+
 ## ALLOWED_ORIGIN fail-closed (semua fungsi)
 Sejak Gelombang 3.3, CORS **tidak lagi fail-open**: nilai default `*`
 dihapus dari `admin-password`, `admin-user-ops`, `telegram-setup`, dan
