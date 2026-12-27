@@ -1,0 +1,25 @@
+# Semua file teks disimpan dan di-checkout dengan LF, termasuk di
+# Windows dengan core.autocrlf=true. Tes statis membaca file apa adanya,
+# jadi CRLF di checkout membuat regex multi-baris gagal.
+* text=auto eol=lf
+
+# Biner: jangan pernah dikonversi akhir barisnya.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.mp3 binary
+*.ogg binary
+*.wav binary
+*.jks binary
+*.keystore binary
+*.apk binary
+*.aab binary
+*.jar binary
+*.zip binary
+*.pdf binary
