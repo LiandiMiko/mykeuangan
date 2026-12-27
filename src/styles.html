@@ -4986,6 +4986,11 @@
   .mk-onboarding :is(button,input):focus-visible{outline:3px solid var(--color-brand);outline-offset:2px;box-shadow:0 0 0 5px rgb(23 107 77 / .25)}
   #view-budgeting :is(h3,h4){scroll-margin-top:5.5rem}
   .mk-histori-day{position:sticky;top:0;z-index:2}
+  /* Gelombang 2 v3.28: <1024px daftar Histori ikut scroll halaman (tanpa
+     scroll bersarang), jadi header tanggal menempel di bawah header
+     aplikasi yang sticky. Tingginya diukur ui-shell.js
+     (--mk-app-header-h, ResizeObserver); 3.5rem = min-h header. */
+  @media (max-width:1023.98px){.mk-histori-day{top:var(--mk-app-header-h,3.5rem)}}
   /* P2 (16 Des 2026): header tanggal Histori sticky memakai
      backdrop-blur-sm + latar tembus 90% — di APK WebView blur itu
      dihitung ulang tiap frame scroll untuk tiap header yang

@@ -1550,7 +1550,24 @@
     tabs[next].click();
   });
 
+  // Gelombang 2 v3.28: tinggi header aplikasi sticky (bisa 2 baris di
+  // HP sempit + safe-area) sebagai --mk-app-header-h, dipakai header
+  // tanggal Histori yang menempel di bawahnya saat halaman di-scroll.
+  function trackAppHeaderHeight() {
+    const header = document.getElementById('appHeader');
+    if (!header || typeof root.ResizeObserver !== 'function') return;
+    let last = -1;
+    new root.ResizeObserver((entries) => {
+      const box = entries[0] && entries[0].borderBoxSize && entries[0].borderBoxSize[0];
+      const h = Math.round(box ? box.blockSize : header.offsetHeight);
+      if (h === last) return;
+      last = h;
+      document.documentElement.style.setProperty('--mk-app-header-h', h + 'px');
+    }).observe(header);
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
+    trackAppHeaderHeight();
     if (localStorage.getItem('mode') === 'dark') {
       document.documentElement.classList.add('dark');
     }
