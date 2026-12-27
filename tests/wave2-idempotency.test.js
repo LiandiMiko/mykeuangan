@@ -192,6 +192,14 @@ function loadRecordsClient({ hideExistingOnSelect = false } = {}) {
   const calls = { inserts: [], selects: [], updates: [], deletes: [] };
   const { trxRow, trxFromRow } = makeTrxHelpers();
   const sb = {
+    // v3.27: RPC add/update_transaction_v2 belum terpasang di fake ini ->
+    // handler jatuh ke jalur PostgREST lama yang diuji di sini. Jalur RPC
+    // diuji di tests/v327-transaction-write-rpc.test.js.
+    rpc: async (fn) => ({
+      data: null,
+      error: { code: 'PGRST202', message: `Could not find the function public.${fn} in the schema cache` },
+      status: 404
+    }),
     from: (table) => {
       if (table !== 'transactions') throw new Error('unexpected table ' + table);
       return {
