@@ -371,7 +371,7 @@ export function reminderKindLabel(kind: ReminderKind, lang: ReminderLang): strin
 }
 
 /** Baris kaki setiap pesan: cara mematikan, tanpa nada menghukum. */
-export function reminderFooter(kind: ReminderKind, lang: ReminderLang): string {
+export function reminderFooter(_kind: ReminderKind, lang: ReminderLang): string {
   return lang === 'en'
     ? `\n\n<i>You asked for this reminder. Turn it off anytime with the button below or /pengingat.</i>`
     : `\n\n<i>Pengingat ini kamu nyalakan sendiri. Matikan kapan saja lewat tombol di bawah atau /pengingat.</i>`;

@@ -47,3 +47,30 @@ terpisah dari job deploy. Retry terbatas 2x di CI (di
 `playwright.config.js`): flake sesaat tidak menggagalkan gerbang,
 kegagalan nyata tetap merah. Laporan HTML diunggah sebagai artifact
 bila job gagal.
+
+## Gerbang performa relatif (v3.28)
+
+`e2e/perf-gate.spec.js` tidak lagi memakai ambang absolut saja. Sesudah
+throttle CPU 4x dipasang, `e2e/perf-baseline.js` menjalankan beban
+sintetis tetap (sort angka, format Rupiah, DOM kecil di batas layout
+`contain: strict`) tujuh kali di halaman yang sama. Mediannya adalah
+baseline runner. Ambang efektif setiap metrik:
+
+```
+ambang = ambangAcuan * clamp(baseline / BASELINE_REF_MS, 1, 3)
+```
+
+- Runner secepat mesin acuan atau lebih cepat: ambang acuan tetap
+  (tab 300 ms, render pertama 2.000 ms, tema 150 ms, paint tema
+  300 ms). Pengetatan tidak hilang.
+- Runner lebih lambat: ambang naik sebanding, paling banyak 3x, jadi
+  regresi besar (kelas v3.22.0, 2.069 ms) tetap merah.
+- FPS scroll tidak diskalakan (diukur tanpa throttle).
+
+`BASELINE_REF_MS` (60 ms) masih estimasi: laptop dev terukur baseline
+~200 ms dengan pindah tema 154-390 ms, sedangkan CI pernah mencatat
+53-74 ms untuk kerja tema yang sama. Setiap run mencetak
+`perf baseline runner: sampel=... median=... skala=...x`; sesudah
+beberapa run CI, ganti `BASELINE_REF_MS` dengan median baseline CI
+yang biasa. Batas waktu tes tema dinaikkan ke 180 detik supaya runner
+lambat tidak gagal karena waktu dinding.

@@ -17,6 +17,10 @@
 // transaksi disuntikkan ke DB sesi demo (bentuk baris meniru
 // transaksi demo yang sudah ada, tanggal relatif hari ini).
 const { test, expect } = require('@playwright/test');
+// v3.28: ambang di bawah adalah ambang ACUAN; ambang efektif diskalakan
+// terhadap baseline beban sintetis di runner + throttle yang sama
+// (e2e/perf-baseline.js), bukan angka absolut yang flaky di VM lambat.
+const { measureBaseline, relativeBudget } = require('./perf-baseline');
 
 const TAB_BUDGET_MS = 300;
 // Render pertama sesudah data berubah (panel kotor, seed 5.000):
@@ -63,6 +67,13 @@ test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ 
   // CPU diperlambat 4x menyerupai HP menengah (pola ukur v3.22.x).
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const baseline = await measureBaseline(page);
+  const tabBudget = relativeBudget(TAB_BUDGET_MS, baseline.median);
+  const firstBudget = relativeBudget(FIRST_RENDER_BUDGET_MS, baseline.median);
+  console.log(
+    `perf baseline runner: sampel=${baseline.samples.map((x) => Math.round(x)).join('/')}ms ` +
+    `median=${Math.round(baseline.median)}ms skala=${tabBudget.scale.toFixed(2)}x`
+  );
 
   async function switchAndMeasure(tab) {
     // Waktu sinkron switchView (render panel + motion arm):
@@ -80,8 +91,8 @@ test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ 
   // module): digerbang longgar, ini jalur yang meledak di v3.22.0.
   for (const tab of TABS) {
     const first = await switchAndMeasure(tab);
-    console.log(`perf render-pertama ${tab}: ${Math.round(first)}ms ambang=${FIRST_RENDER_BUDGET_MS}ms`);
-    expect(first, `render pertama ${tab} ${Math.round(first)}ms`).toBeLessThan(FIRST_RENDER_BUDGET_MS);
+    console.log(`perf render-pertama ${tab}: ${Math.round(first)}ms ambang=${Math.round(firstBudget.budget)}ms (acuan ${FIRST_RENDER_BUDGET_MS}ms)`);
+    expect(first, `render pertama ${tab} ${Math.round(first)}ms`).toBeLessThan(firstBudget.budget);
   }
 
   const samples = Object.fromEntries(TABS.map((t) => [t, []]));
@@ -98,9 +109,9 @@ test('gerbang performa: pindah tab + scroll FPS seed 5.000 transaksi', async ({ 
     medians[tab] = sorted[2];
     console.log(
       `perf tab ${tab}: sampel=${samples[tab].map((x) => Math.round(x)).join('/')}ms ` +
-      `median=${Math.round(medians[tab])}ms ambang=${TAB_BUDGET_MS}ms`
+      `median=${Math.round(medians[tab])}ms ambang=${Math.round(tabBudget.budget)}ms (acuan ${TAB_BUDGET_MS}ms)`
     );
-    expect(medians[tab], `pindah tab ${tab} median ${Math.round(medians[tab])}ms`).toBeLessThan(TAB_BUDGET_MS);
+    expect(medians[tab], `pindah tab ${tab} median ${Math.round(medians[tab])}ms`).toBeLessThan(tabBudget.budget);
   }
 
   // Scroll FPS di Histori (daftar terpanjang). Throttle CPU
@@ -158,7 +169,9 @@ const THEME_PAINT_BUDGET_MS = 300;
 const THEMES = [['forest', ''], ['pink', 'theme-pink'], ['blue', 'theme-blue'], ['pixel', 'theme-pixel'], ['ramp', 'theme-ramp']];
 
 test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page }) => {
-  test.setTimeout(120_000);
+  // v3.28: 180 dtk — runner lambat (skala baseline s.d. 3x) butuh waktu
+  // dinding lebih panjang untuk 25 pindah tema + cek grafik.
+  test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/', { waitUntil: 'networkidle' });
   await page.locator('#mkDemoBtn').click();
@@ -194,6 +207,13 @@ test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page 
 
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const baseline = await measureBaseline(page);
+  const themeBudget = relativeBudget(THEME_BUDGET_MS, baseline.median);
+  const paintBudget = relativeBudget(THEME_PAINT_BUDGET_MS, baseline.median);
+  console.log(
+    `perf baseline runner (tema): sampel=${baseline.samples.map((x) => Math.round(x)).join('/')}ms ` +
+    `median=${Math.round(baseline.median)}ms skala=${themeBudget.scale.toFixed(2)}x`
+  );
 
   const samples = Object.fromEntries(THEMES.map(([n]) => [n, []]));
   const paintSamples = Object.fromEntries(THEMES.map(([n]) => [n, []]));
@@ -222,9 +242,9 @@ test('gerbang performa: pindah tema 5 tema seed 5.000 transaksi', async ({ page 
   for (const [name] of THEMES) {
     const median = [...samples[name]].sort((a, b) => a - b)[2];
     const paintMedian = [...paintSamples[name]].sort((a, b) => a - b)[2];
-    console.log(`perf tema ${name}: sampel=${samples[name].map((x) => Math.round(x)).join('/')}ms median=${Math.round(median)}ms ambang=${THEME_BUDGET_MS}ms paint=${paintSamples[name].map((x) => Math.round(x)).join('/')}ms paintMedian=${Math.round(paintMedian)}ms ambangPaint=${THEME_PAINT_BUDGET_MS}ms`);
-    expect(median, `pindah tema ${name} median ${Math.round(median)}ms`).toBeLessThan(THEME_BUDGET_MS);
-    expect(paintMedian, `paint pindah tema ${name} median ${Math.round(paintMedian)}ms`).toBeLessThan(THEME_PAINT_BUDGET_MS);
+    console.log(`perf tema ${name}: sampel=${samples[name].map((x) => Math.round(x)).join('/')}ms median=${Math.round(median)}ms ambang=${Math.round(themeBudget.budget)}ms (acuan ${THEME_BUDGET_MS}ms) paint=${paintSamples[name].map((x) => Math.round(x)).join('/')}ms paintMedian=${Math.round(paintMedian)}ms ambangPaint=${Math.round(paintBudget.budget)}ms (acuan ${THEME_PAINT_BUDGET_MS}ms)`);
+    expect(median, `pindah tema ${name} median ${Math.round(median)}ms`).toBeLessThan(themeBudget.budget);
+    expect(paintMedian, `paint pindah tema ${name} median ${Math.round(paintMedian)}ms`).toBeLessThan(paintBudget.budget);
   }
 
   // Grafik view tersembunyi tidak basi: sesudah ganti tema dari

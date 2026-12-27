@@ -11,20 +11,47 @@ concurrency:
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.head_ref) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # v3.28 dedupe gitleaks: SATU pemindaian per event (dulu dua: langkah
+  # di verify + workflow secret-scan.yml, sama-sama PR + push main).
+  # Job ini memakai nama check lama "Secret scanning (gitleaks)" supaya
+  # aturan branch protection yang mungkin mewajibkannya tetap terpenuhi;
+  # verify (required) bergantung padanya dan gagal bila job ini tidak
+  # sukses (tambal penantang S-2 tetap berlaku). Versi + checksum ada di
+  # scripts/gitleaks-scan.sh; secret-scan.yml kini hanya manual/mingguan.
+  gitleaks:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth 0: memindai seluruh riwayat, bukan hanya commit PR.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secret scanning riwayat (gitleaks terpin)
+        run: bash scripts/gitleaks-scan.sh
+
   verify:
+    needs: gitleaks
+    # Jalan walau gitleaks gagal, lalu gagal sendiri di langkah pertama:
+    # job yang di-skip karena dependensinya gagal dihitung "lolos" oleh
+    # required status check, jadi verify tidak boleh sekadar di-skip.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     outputs:
       pages_artifact: ${{ steps.artifact_meta.outputs.name }}
       build_id: ${{ steps.artifact_meta.outputs.build_id }}
     steps:
-      # fetch-depth 0: job verify ini REQUIRED di branch
-      # protection, dan langkah secret scanning di bawah memindai
-      # seluruh riwayat — jadi PR merah secret scan tidak bisa
-      # merge (tambal penantang S-2), tanpa mengubah branch
-      # protection diam-diam.
+      - name: Gerbang secret scan (job gitleaks wajib sukses)
+        env:
+          GITLEAKS_RESULT: ${{ needs.gitleaks.result }}
+        run: |
+          if [ "$GITLEAKS_RESULT" != "success" ]; then
+            echo "::error::Secret scanning (gitleaks) berstatus '$GITLEAKS_RESULT'. PR tidak boleh merge sebelum secret scan hijau."
+            exit 1
+          fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -37,22 +64,11 @@ jobs:
       # sebelum npm ci supaya gagalnya cepat dan jelas.
       - name: Gerbang drift migrasi (manifest vs file vs RPC klien)
         run: node scripts/check-migration-drift.mjs
-      # Secret scanning di job required (S-2): versi + checksum
-      # sama persis dengan .github/workflows/secret-scan.yml;
-      # naikkan keduanya bersamaan. Aturan .gitleaks.toml +
-      # bukti perilaku dummy scripts/check-secret-scan-rules.mjs.
-      - name: Secret scanning riwayat (gitleaks terpin)
-        env:
-          GITLEAKS_VERSION: 8.30.1
-          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-        run: |
-          set -euo pipefail
-          curl -sSfLo /tmp/gitleaks.tar.gz \
-            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "${GITLEAKS_SHA256}  /tmp/gitleaks.tar.gz" | sha256sum -c -
-          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
-          /tmp/gitleaks git . --config .gitleaks.toml --redact --no-banner
-          node scripts/check-secret-scan-rules.mjs /tmp/gitleaks
+      # v3.28: konsistensi Edge Functions (entrypoint, config.toml,
+      # docs/EDGE-FUNCTIONS.md, impor _shared). Tanpa Deno; deno
+      # lint/check ada di .github/workflows/edge-functions.yml.
+      - name: Probe drift Edge Functions (konsistensi repo)
+        run: node scripts/check-edge-functions.mjs
       - name: Install dependencies (npm ci)
         # Gelombang 5.2: package-lock.json kini ada + build.mjs memakai
         # esbuild (devDependency) untuk minifikasi. Tanpa install,
@@ -177,8 +193,8 @@ jobs:
           path: ./dist
 
   deploy:
-    needs: verify
-    if: github.event_name != 'pull_request'
+    needs: [gitleaks, verify]
+    if: github.event_name != 'pull_request' && needs.gitleaks.result == 'success' && needs.verify.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       pages: write

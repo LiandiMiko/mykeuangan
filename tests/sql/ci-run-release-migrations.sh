@@ -44,3 +44,6 @@ apply tests/sql/profiles-insert-grant-regression.sql
 apply tests/sql/rls-active-user-initplan-regression.sql
 apply tests/sql/delete-account-password-attempts-regression.sql
 apply tests/sql/transaction-write-rpc-v2-regression.sql
+# Gelombang 2 v3.28 (belum terpasang ke produksi saat ditambahkan).
+apply tests/sql/client-errors-regression.sql
+apply tests/sql/cron-watchdog-regression.sql

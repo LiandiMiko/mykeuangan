@@ -23,6 +23,14 @@ kegagalannya tidak boleh terulang diam-diam.
    belum `applied`, atau RPC yang dipanggil klien tidak
    didefinisikan migrasi mana pun.
 
+Pra-registrasi (sejak v3.28): migrasi yang ditulis di branch tetapi
+belum dipasang boleh langsung masuk manifest dengan
+`"status": "pending"` dan `"ledgerVersion": null`. Gerbang tetap
+merah (dua masalah per file: status bukan `applied` dan
+`ledgerVersion` tidak valid), tetapi pesannya menyebut file mana yang
+menunggu pemasangan, bukan "manifest tertinggal". Pemasang mengganti
+keduanya sesudah langkah 2-3 di atas, di PR yang sama sebelum merge.
+
 Catatan sejarah: 11 migrasi lama tercatat di buku besar dengan
 timestamp waktu pasang via MCP (bukan timestamp file); 54 baris
 di-backfill 11 Des 2026 sesudah objeknya terverifikasi ada, dengan

@@ -37,6 +37,7 @@
 --             jam pilihan pengguna + opt-in per jenis, langkah 6)
 --   recurring 01:00 WIB = 18:00 UTC     snapshot 23:00 WIB = 16:00 UTC
 --   cleanup   02:00 WIB = 19:00 UTC     webauthn-purge 03:00 WIB = 20:00 UTC
+--   cron-watchdog tiap jam menit 30     cron-log-retention 04:00 WIB = 21:00 UTC
 -- Job lama daily (21:00 WIB) + weekly (Minggu 20:00 WIB) yang
 -- mengirim ke semua chat tanpa opt-in DIGANTI job reminders:
 -- unschedule di bawah menghapusnya. Selama jadwal lama belum
@@ -130,6 +131,32 @@ $$);
 -- tanpa menulis log (webauthn-purge tampil "Belum pernah jalan" di panel).
 select cron.schedule('mk-webauthn-purge', '0 20 * * *', $$
   select public.run_webauthn_purge_logged();
+$$);
+
+-- v3.28 alarm cron mati (migrasi 20261227130100): tiap jam menit 30
+-- (setengah jam sesudah mk-reminders supaya run reminders terbaru
+-- sudah selesai tercatat). Job membaca cron_job_runs, mengklaim
+-- anti-dobel per job per hari WIB, lalu mengirim ke chat Telegram
+-- admin aktif yang sudah pairing. Pasang migrasi + deploy
+-- telegram-bot baru DULU; sebelum itu job ini mencatat error
+-- 'unknown job' di cron_job_runs tanpa mengirim apa pun.
+select cron.unschedule('mk-cron-watchdog') where exists (select 1 from cron.job where jobname = 'mk-cron-watchdog');
+select cron.schedule('mk-cron-watchdog', '30 * * * *', $$
+  select net.http_post(
+    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/telegram-bot',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
+    body := jsonb_build_object('job', 'cron_watchdog'),
+    timeout_milliseconds := 30000
+  );
+$$);
+
+-- v3.28 retensi log (migrasi 20261227130200): harian 04:00 WIB =
+-- 21:00 UTC, panggilan SQL langsung (pola mk-webauthn-purge, tanpa
+-- Vault/Edge). Simpan 14 hari cron.job_run_details; cron_job_runs
+-- minimal 30 hari; client_errors + cron_alert_deliveries 30 hari.
+select cron.unschedule('mk-cron-log-retention') where exists (select 1 from cron.job where jobname = 'mk-cron-log-retention');
+select cron.schedule('mk-cron-log-retention', '0 21 * * *', $$
+  select public.purge_cron_logs(14);
 $$);
 
 -- Cek jadwal:      select jobid, jobname, schedule from cron.job;

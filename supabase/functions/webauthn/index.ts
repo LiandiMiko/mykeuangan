@@ -752,6 +752,7 @@ async function handleRequest(req: Request): Promise<Response> {
     const boundAction = typeof challengeRow.admin_action === 'string' ? challengeRow.admin_action : '';
     const boundTarget = typeof challengeRow.target_user_id === 'string' ? challengeRow.target_user_id : '';
     const boundDetail = typeof challengeRow.detail === 'string' ? challengeRow.detail : '';
+    // deno-lint-ignore no-inner-declarations -- closure atas purpose/challengeRow per request.
     async function assertionFailed(message: string): Promise<Response> {
       if (purpose === 'admin_reauth') {
         await recordAdminReauthAttempt(false, boundAction, boundTarget);

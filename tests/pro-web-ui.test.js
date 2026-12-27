@@ -187,7 +187,8 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
 
   assert.match(deployYml, /\bverify:/);
   assert.match(deployYml, /\bdeploy:/);
-  assert.match(deployYml, /needs:\s*verify/);
+  // v3.28: deploy menunggu job gitleaks (dedupe secret scan) dan verify.
+  assert.match(deployYml, /needs:\s*\[gitleaks, verify\]/);
   assert.match(deployYml, /node-version:\s*24/);
   assert.match(deployYml, /actions\/configure-pages@[0-9a-f]{40} # v6/);
   assert.match(deployYml, /actions\/upload-pages-artifact@[0-9a-f]{40} # v5/);
