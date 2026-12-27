@@ -539,22 +539,22 @@
       "file": "20261227130000_client_errors.sql",
       "version": "20261227130000",
       "name": "client_errors",
-      "ledgerVersion": null,
-      "status": "pending"
+      "ledgerVersion": "20261227164650",
+      "status": "applied"
     },
     {
       "file": "20261227130100_cron_watchdog_alerts.sql",
       "version": "20261227130100",
       "name": "cron_watchdog_alerts",
-      "ledgerVersion": null,
-      "status": "pending"
+      "ledgerVersion": "20261227164718",
+      "status": "applied"
     },
     {
       "file": "20261227130200_cron_log_retention.sql",
       "version": "20261227130200",
       "name": "cron_log_retention",
-      "ledgerVersion": null,
-      "status": "pending"
+      "ledgerVersion": "20261227164740",
+      "status": "applied"
     }
   ]
 }
