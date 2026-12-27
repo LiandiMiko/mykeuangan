@@ -178,6 +178,9 @@
       // Langkah 6 Catat Cepat: pengingat opt-in ikut backup;
       // restore hanya mengisi akun yang belum menyalakan apa pun.
       reminderSettings: DB.reminderSettings || null,
+      // Gelombang 2 v3.28: ikon/emoji kategori pilihan pengguna ikut
+      // backup; restore hanya mengisi kategori yang belum punya pilihan.
+      categoryIcons: DB.categoryIcons || { pengeluaran: {}, pemasukan: {} },
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -409,6 +412,22 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Gelombang 2 v3.28: ikon/emoji kategori pola sama — digabung ke
+    // pilihan akun (yang sudah ada tidak ditimpa). Gagal dilaporkan jujur.
+    if (plan.newCategoryIcons) {
+      const current = DB.categoryIcons || {};
+      const merged = {
+        pengeluaran: Object.assign({}, plan.newCategoryIcons.pengeluaran, current.pengeluaran || {}),
+        pemasukan: Object.assign({}, plan.newCategoryIcons.pemasukan, current.pemasukan || {})
+      };
+      try {
+        const saved = await callServer('api_saveCategoryIcons', merged);
+        DB.categoryIcons = (saved && saved.categoryIcons) ? saved.categoryIcons : merged;
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi ikon kategori gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
     // Langkah 6: pengingat opt-in pola sama — hanya mengisi
     // akun yang belum menyalakan pengingat (plan menyaringnya).
     if (plan.newReminderSettings) {
@@ -441,7 +460,8 @@
       ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0],
       ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0],
       ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0],
-      ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0]
+      ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0],
+      ['Ikon kategori baru', plan.newCategoryIconCount || 0, plan.skippedCategoryIcons || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500 dark:text-slate-400">(${skip} dilewati)</span></li>`
@@ -513,6 +533,7 @@
       + (plan.newQuickTemplates || []).length + (plan.newCategoryRules || []).length
       + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0)
       + (plan.newReminderSettings ? 1 : 0)
+      + (plan.newCategoryIconCount || 0)
       // Langkah 8: usulan langganan yang ditolak + kurs manual
       // juga data baru yang benar-benar digabung saat restore —
       // dulu tidak terhitung, jadi restore yang hanya membawa

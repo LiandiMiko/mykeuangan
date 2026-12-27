@@ -168,7 +168,9 @@ const LAZY_MODULES = [
   'ui-pro-insights.js',
   // Gelombang 2 v3.28: zakat + onboarding tidak lagi dieksekusi saat boot.
   'ui-zakat.js',
-  'ui-feat-onboarding.js'
+  'ui-feat-onboarding.js',
+  // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
+  'ui-category-icons.js'
 ];
 
 const SUPABASE_MODULES = [

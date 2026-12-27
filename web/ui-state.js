@@ -37,6 +37,9 @@
     quickTemplates: [],
     // Langkah 3 Catat Cepat: aturan auto-kategori per pengguna.
     categoryRules: [],
+    // Gelombang 2 v3.28: ikon/emoji kategori pilihan pengguna
+    // { pengeluaran: {nama: {icon}|{emoji}}, pemasukan: {...} }.
+    categoryIcons: { pengeluaran: {}, pemasukan: {} },
     // Langkah 4 Catat Cepat: penanda langganan per pengguna
     // {confirmed, dismissed} (settings server; demo = state sesi).
     subscriptionTracker: { confirmed: [], dismissed: [] },
@@ -842,6 +845,8 @@
       if (has('currencyRates')) root.DB.currencyRates = payload.currencyRates || {};
       if (has('quickTemplates')) root.DB.quickTemplates = Array.isArray(payload.quickTemplates) ? payload.quickTemplates : [];
       if (has('categoryRules')) root.DB.categoryRules = Array.isArray(payload.categoryRules) ? payload.categoryRules : [];
+      if (has('categoryIcons')) root.DB.categoryIcons = payload.categoryIcons && typeof payload.categoryIcons === 'object'
+        ? payload.categoryIcons : { pengeluaran: {}, pemasukan: {} };
       if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'
         ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
       if (has('zakatSettings')) root.DB.zakatSettings = payload.zakatSettings && typeof payload.zakatSettings === 'object'

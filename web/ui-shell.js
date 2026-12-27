@@ -1144,6 +1144,8 @@
     DB.debtDueDates = data.debtDueDates || DB.debtDueDates || {};
     DB.quickTemplates = Array.isArray(data.quickTemplates) ? data.quickTemplates : (DB.quickTemplates || []);
     DB.categoryRules = Array.isArray(data.categoryRules) ? data.categoryRules : (DB.categoryRules || []);
+    DB.categoryIcons = data.categoryIcons && typeof data.categoryIcons === 'object'
+      ? data.categoryIcons : (DB.categoryIcons || { pengeluaran: {}, pemasukan: {} });
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'

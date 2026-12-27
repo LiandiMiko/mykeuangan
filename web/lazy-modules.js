@@ -41,7 +41,8 @@
     'ui-pro-reports.js',
     'ui-pro-insights.js',
     'ui-zakat.js',
-    'ui-feat-onboarding.js'
+    'ui-feat-onboarding.js',
+    'ui-category-icons.js'
   ];
 
   // View -> modul yang harus ada sebelum view itu dipakai penuh.
@@ -111,6 +112,8 @@
     useAutoZakatGoldPrice: 'ui-zakat.js',
     // ui-feat-onboarding.js (Gelombang 2 v3.28: lazy)
     openOnboardingWizard: 'ui-feat-onboarding.js',
+    // ui-category-icons.js (Gelombang 2 v3.28: pemilih ikon kategori)
+    pickCategoryIconUI: 'ui-category-icons.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',

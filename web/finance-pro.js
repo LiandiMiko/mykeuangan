@@ -101,6 +101,72 @@
     return '';
   }
 
+  // Gelombang 2 v3.28: IKON / EMOJI KATEGORI pilihan pengguna.
+  // Disimpan di settings per pengguna (key 'categoryIcons', RLS
+  // own-rows, tanpa migrasi — pola categoryRules/zakatSettings).
+  // Bentuk: { pengeluaran: { <nama>: { icon } | { emoji } },
+  //           pemasukan:   { ... } }. Ikon hanya dari daftar ini
+  // (semuanya ada di subset Phosphor regular — DYNAMIC_ICONS di
+  // scripts/subset-phosphor.mjs); emoji 1 karakter tampilan
+  // (grafem) tanpa huruf/angka/markup. Baca longgar: entri rusak
+  // dibuang; mode strict menolak dengan alasan.
+  const CATEGORY_ICON_CHOICES = [
+    'shopping-cart', 'shopping-bag', 'basket', 'coffee', 'hamburger', 'fork-knife', 'bowl-food', 'pizza',
+    'cake', 'car', 'motorcycle', 'bus', 'train', 'airplane', 'gas-pump', 'house',
+    'lightning', 'drop', 'wifi-high', 'phone', 'television', 't-shirt', 'scissors', 'heart',
+    'first-aid-kit', 'pill', 'baby', 'graduation-cap', 'book-open', 'game-controller', 'film-strip', 'music-notes',
+    'gift', 'hand-heart', 'mosque', 'paw-print', 'plant', 'barbell', 'wrench', 'briefcase',
+    'bank', 'piggy-bank', 'coins', 'credit-card', 'wallet', 'receipt', 'tag', 'star'
+  ];
+  const CATEGORY_ICON_TYPES = ['pengeluaran', 'pemasukan'];
+  const CATEGORY_ICON_MAX_PER_TYPE = 200;
+  function cleanCategoryEmoji(raw) {
+    const s = String(raw == null ? '' : raw).trim();
+    if (!s || s.length > 16) return '';
+    if (/[\p{L}\p{N}<>&"'`\s]/u.test(s.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ''))) return '';
+    if (!/\p{Extended_Pictographic}|[\u{1F1E6}-\u{1F1FF}]/u.test(s)) return '';
+    let graphemes = 0;
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      for (const _ of new Intl.Segmenter('id', { granularity: 'grapheme' }).segment(s)) graphemes += 1;
+    } else {
+      graphemes = 1;
+    }
+    return graphemes === 1 ? s : '';
+  }
+  function normalizeCategoryIcons(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const errors = [];
+    const icons = { pengeluaran: {}, pemasukan: {} };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      if (strict && raw !== undefined && raw !== null) errors.push('Ikon kategori tidak valid.');
+      return { icons, errors };
+    }
+    CATEGORY_ICON_TYPES.forEach((type) => {
+      const map = raw[type];
+      if (map === undefined || map === null) return;
+      if (typeof map !== 'object' || Array.isArray(map)) { errors.push('Ikon kategori ' + type + ' tidak valid.'); return; }
+      let count = 0;
+      Object.keys(map).forEach((rawName) => {
+        const name = String(rawName).trim();
+        const entry = map[rawName];
+        if (!name || name.length > 60) { errors.push('Nama kategori ikon tidak valid.'); return; }
+        if (!entry || typeof entry !== 'object') { errors.push('Ikon untuk "' + name + '" tidak valid.'); return; }
+        if (count >= CATEGORY_ICON_MAX_PER_TYPE) { errors.push('Terlalu banyak ikon kategori (maks ' + CATEGORY_ICON_MAX_PER_TYPE + ').'); return; }
+        if (entry.icon !== undefined && entry.icon !== null && entry.icon !== '') {
+          if (CATEGORY_ICON_CHOICES.indexOf(String(entry.icon)) === -1) { errors.push('Ikon "' + String(entry.icon).slice(0, 30) + '" tidak tersedia.'); return; }
+          icons[type][name] = { icon: String(entry.icon) };
+          count += 1;
+          return;
+        }
+        const emoji = cleanCategoryEmoji(entry.emoji);
+        if (!emoji) { errors.push('Emoji untuk "' + name + '" harus satu emoji.'); return; }
+        icons[type][name] = { emoji };
+        count += 1;
+      });
+    });
+    return { icons, errors: strict ? errors : [] };
+  }
+
   // Langkah 3 Catat Cepat (F5): aturan auto-kategori TRANSPARAN
   // buatan pengguna. Deterministik, bukan AI: keterangan MENGANDUNG
   // kata kunci (case-insensitive, alternatif dipisah '|') -> kategori
@@ -1623,6 +1689,7 @@
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
     normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules, computePeriodIncome,
     CATEGORY_RULE_MAX,
+    CATEGORY_ICON_CHOICES, normalizeCategoryIcons, cleanCategoryEmoji,
     parseQuickTxInput, buildFrequentTemplates, normalizeQuickTemplates, sortQuickTemplates,
     QUICK_TEMPLATE_MAX, computeAnnualRecap, compareTwoPeriods,
     normalizeSubscriptionTracker, detectSubscriptionPatterns,

@@ -117,8 +117,23 @@
   }
   // Hasil di-cache per kategori+tipe: render 5.000 baris hanya
   // menguji regex sekali per kategori unik.
+  // Gelombang 2 v3.28: cache dibuang saat peta ikon pilihan pengguna
+  // berganti (refreshFromServer/muat awal selalu memasang objek baru).
   const txVisualCache = new Map();
+  let txVisualIcons = null;
+  // Ikon/emoji pilihan pengguna untuk kategori ini (DB.categoryIcons,
+  // dipilih di Kelola Kategori) — null bila tidak ada.
+  function customCategoryIcon(kategori, tipe) {
+    const all = (typeof DB !== 'undefined' && DB && DB.categoryIcons) || null;
+    const map = all && all[tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran'];
+    const entry = map && Object.prototype.hasOwnProperty.call(map, kategori) ? map[kategori] : null;
+    if (!entry || typeof entry !== 'object') return null;
+    if (entry.emoji) return { emoji: String(entry.emoji) };
+    return entry.icon ? { icon: String(entry.icon) } : null;
+  }
   function txCategoryVisual(kategori, tipe) {
+    const icons = (typeof DB !== 'undefined' && DB && DB.categoryIcons) || null;
+    if (icons !== txVisualIcons) { txVisualCache.clear(); txVisualIcons = icons; }
     const cacheKey = String(tipe || '') + '|' + String(kategori || '');
     const cached = txVisualCache.get(cacheKey);
     if (cached) return cached;
@@ -129,13 +144,16 @@
       if (key) group = TX_CATEGORY_GROUPS.find((g) => g.key === key) || null;
     }
     const isIn = tipe === 'Pemasukan';
-    const visual = group
+    const base = group
       ? { key: group.key, icon: group.icon, tint: group.tint }
       : {
         key: '',
         icon: isIn ? 'arrow-down-left' : 'receipt',
         tint: isIn ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10' : 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10'
       };
+    // Pilihan pengguna menang atas ikon tebakan; warna/kunci grup tetap.
+    const custom = customCategoryIcon(String(kategori || ''), tipe);
+    const visual = custom ? Object.assign({}, base, { icon: custom.icon || base.icon, emoji: custom.emoji || '' }) : base;
     if (txVisualCache.size > 500) txVisualCache.clear();
     txVisualCache.set(cacheKey, visual);
     return visual;

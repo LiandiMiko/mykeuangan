@@ -720,6 +720,28 @@
     };
   }
 
+  // Gelombang 2 v3.28: ikon/emoji kategori — hanya nama kategori yang
+  // BELUM punya pilihan di akun ini (pilihan akun tidak ditimpa).
+  // Validasi lewat FinancePro.normalizeCategoryIcons (daftar ikon +
+  // aturan emoji yang sama dengan simpan biasa).
+  function filterNewBackupCategoryIcons(rawIcons, existingIcons) {
+    const fp = (typeof module !== 'undefined' && module.exports) ? require('./finance-pro.js') : root.FinancePro;
+    const added = { pengeluaran: {}, pemasukan: {} };
+    let count = 0;
+    let skipped = 0;
+    if (!fp || typeof fp.normalizeCategoryIcons !== 'function') return { added, count, skipped };
+    const incoming = fp.normalizeCategoryIcons(rawIcons).icons;
+    const current = fp.normalizeCategoryIcons(existingIcons).icons;
+    ['pengeluaran', 'pemasukan'].forEach((type) => {
+      Object.keys(incoming[type]).forEach((name) => {
+        if (current[type][name]) { skipped += 1; return; }
+        added[type][name] = incoming[type][name];
+        count += 1;
+      });
+    });
+    return { added, count, skipped };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -813,6 +835,7 @@
     const subRes = filterNewBackupSubscriptionTracker(rawSubscriptionTracker, existing.subscriptionTracker);
     const zakatRes = filterNewBackupZakatSettings(rawZakatSettings, existing.zakatSettings);
     const reminderRes = filterNewBackupReminderSettings(rawReminderSettings, existing.reminderSettings);
+    const iconRes = filterNewBackupCategoryIcons(src.categoryIcons, existing.categoryIcons);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -845,6 +868,7 @@
       newSubscriptionDismissed: subRes.newDismissed,
       newZakatSettings: zakatRes.added, skippedZakatSettings: zakatRes.skipped,
       newReminderSettings: reminderRes.added, skippedReminderSettings: reminderRes.skipped,
+      newCategoryIcons: iconRes.count ? iconRes.added : null, newCategoryIconCount: iconRes.count, skippedCategoryIcons: iconRes.skipped,
       unmappedTransactions
     };
   }
@@ -853,7 +877,7 @@
     prepareBackupRestorePayload,
     filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings, filterNewBackupReminderSettings,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
-    filterNewBackupWallets, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
+    filterNewBackupWallets, filterNewBackupCategoryIcons, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };
   root.FinanceAnalysisRestore = restoreApi;
   if (root.FinanceAnalysisBackup) Object.assign(root.FinanceAnalysisBackup, restoreApi);
