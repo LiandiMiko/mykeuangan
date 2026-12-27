@@ -59,7 +59,11 @@ jobs:
           set -uo pipefail
           entrypoints=$(find . -mindepth 2 -maxdepth 2 -name index.ts -not -path './_shared/*' | sort)
           echo "Entrypoint:"; echo "$entrypoints"
+          # Shell bawaan Actions = bash -e: exit non-nol deno check (45 error
+          # tipe lama di baseline) tidak boleh menghentikan langkah sebelum
+          # ratchet menilai hasilnya. Keputusan lolos/gagal ada di ratchet.
+          rc=0
           # shellcheck disable=SC2086
-          deno check --frozen $entrypoints > "$RUNNER_TEMP/deno-check.txt" 2>&1
-          echo "deno check exit: $?"
+          deno check --frozen $entrypoints > "$RUNNER_TEMP/deno-check.txt" 2>&1 || rc=$?
+          echo "deno check exit: $rc"
           node ../../scripts/deno-check-ratchet.mjs "$RUNNER_TEMP/deno-check.txt"

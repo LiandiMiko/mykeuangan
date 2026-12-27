@@ -577,13 +577,20 @@ test('v3.28 migrasi: search_path kosong, DEFINER hanya log_client_error, grant m
   assert.match(rt, /revoke all on function public\.purge_cron_logs\(integer\) from public, anon, authenticated;/);
 });
 
-test('v3.28 manifest pending + runner regresi + README + schedule', () => {
+test('v3.28 manifest applied + runner regresi + README + schedule', () => {
+  // Dipasang ke produksi 27 Des 2026 lewat MCP Supabase (buku besar
+  // 20261227164650 / 164718 / 164740).
+  const ledger = {
+    '20261227130000_client_errors.sql': '20261227164650',
+    '20261227130100_cron_watchdog_alerts.sql': '20261227164718',
+    '20261227130200_cron_log_retention.sql': '20261227164740',
+  };
   const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
   for (const f of NEW_MIGRATIONS) {
     const e = manifest.migrations.find((m) => m.file === f);
     assert.ok(e, `manifest ${f}`);
-    assert.equal(e.status, 'pending', `${f} ditandai belum terpasang`);
-    assert.equal(e.ledgerVersion, null);
+    assert.equal(e.status, 'applied', `${f} tercatat terpasang`);
+    assert.equal(e.ledgerVersion, ledger[f], `${f} ledgerVersion`);
   }
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /apply tests\/sql\/client-errors-regression\.sql/);
@@ -591,7 +598,8 @@ test('v3.28 manifest pending + runner regresi + README + schedule', () => {
   const readme = read('README.md');
   for (const step of ['Step 75', 'Step 76', 'Step 77']) {
     const block = readme.split(`#### ${step}`)[1].split('####')[0];
-    assert.match(block, /\*\*Belum terpasang ke produksi\.\*\*/, step);
+    assert.match(block, /\*\*Sudah terpasang ke produksi\*\* \(buku besar `20261227164[0-9]{3}`\)/, step);
+    assert.doesNotMatch(block, /Belum terpasang ke produksi/, step);
   }
   const schedule = read('supabase/schedule.sql');
   for (const job of ['mk-cron-watchdog', 'mk-cron-log-retention']) {
