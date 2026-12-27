@@ -25,14 +25,13 @@ Baseline: `ff23d88` (v3.24.4, merge PR #94). Audit penuh v3.24.2 plus audit inkr
 | Suite Node penuh pada checkout LF, TZ=UTC dan TZ=Asia/Jakarta: 1529/1529 | PASS |
 | Build web lokal v3.25.0; `version.json` notes membaca kalimat pembuka tiap poin | PASS |
 | Kartu What's New dilihat di 390 px gelap dan 1280 px terang (mode demo), tanpa overflow | PASS |
-| E2E Playwright `whatsnew-klik` lokal | BLOCKED: browser Playwright tidak terpasang di mesin lokal; berjalan di CI |
-| Run `release-apk` dengan rotasi kunci | BLOCKED: menunggu run pertama dari branch |
+| E2E Playwright di CI PR #97 (commit `3acbc26`, termasuk `whatsnew-klik` dan `tambal-pr90`) | PASS |
+| Run `release-apk` dengan rotasi kunci v3 (run 52050761646, commit `3acbc26`): APK bertanda tangan terbentuk, verifikasi `apksigner` per rentang SDK lulus | PASS |
 
 Suite penuh pada checkout Windows (CRLF) gagal 25–32 tes yang sama sebelum dan sesudah perubahan ini; penyebabnya akhir baris dan URL ESM, bukan kode.
 
 ## Belum diverifikasi
 
-- Format keluaran `apksigner verify --print-certs` untuk APK berotasi per rentang SDK. Langkah build berhenti (fail-closed) bila formatnya berbeda.
 - Pemasangan APK release menimpa v3.24.4 debug di HP fisik, Android 9+ dan Android 8.x.
 - Login Google di APK release (butuh SHA-1 kunci release di Google Cloud).
 - Sumber `webauthn` yang di-deploy belum dibandingkan byte demi byte dengan commit.
@@ -40,7 +39,7 @@ Suite penuh pada checkout Windows (CRLF) gagal 25–32 tes yang sama sebelum dan
 ## Gate sebelum publikasi APK
 
 1. Keystore release dibuat dan empat secret `ANDROID_KEYSTORE_*` terpasang (selesai 27 Des 2026).
-2. Run `release-apk` dari branch hijau, lalu SHA-256 sertifikat release dipin ke `EXPECTED_RELEASE_CERT_SHA256` lewat PR. Sampai pin terisi, publikasi rotasi ditolak.
+2. Run `release-apk` dari branch hijau, lalu SHA-256 sertifikat release dipin ke `EXPECTED_RELEASE_CERT_SHA256` lewat PR (selesai 27 Des 2026: `E3:80:36:1E:…:99:48:BC:F6`, run 52050761646).
 3. SHA-1 kunci release didaftarkan sebagai Android OAuth client baru di Google Cloud. Client lama jangan dihapus.
 4. APK release dipasang menimpa v3.24.4 debug di HP fisik tanpa uninstall: data utuh, dan login Google berhasil.
 5. Keystore debug persisten CI (cache `android-debug-keystore-v1`) wajib tetap hidup untuk setiap rilis. Bila hilang, pengguna Android 8.x harus uninstall sekali.

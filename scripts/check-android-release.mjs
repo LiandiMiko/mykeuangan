@@ -24,10 +24,10 @@ export const ROTATION_SOURCE_CERT_SHA256 = EXPECTED_DEBUG_CERT_SHA256;
 
 /**
  * Fingerprint SHA-256 sertifikat kunci release baru (publik, bukan rahasia).
- * null = belum dipin: APK hasil rotasi DITOLAK sampai pin diisi lewat PR.
- * Ambil nilainya dari ringkasan build release ("Signing Cert SHA-256").
+ * Dipin 27 Des 2026 dari ringkasan build release run 52050761646 (#154,
+ * commit 3acbc26, langkah rotasi v3 lulus). Kunci lain tetap DITOLAK.
  */
-export const EXPECTED_RELEASE_CERT_SHA256 = null;
+export const EXPECTED_RELEASE_CERT_SHA256 = 'E3:80:36:1E:18:FA:D7:E4:EA:02:12:CA:A1:51:BC:4F:52:34:88:A4:07:B5:15:B8:36:0E:20:DC:99:48:BC:F6';
 
 function normalize(value) {
   const hex = String(value || '').replace(/[^0-9a-f]/gi, '').toLowerCase();

@@ -39,8 +39,12 @@ test('key rotation fails closed: no pin, wrong new key, dropped old key, or a so
   const oldKey = ROTATION_SOURCE_CERT_SHA256.replaceAll(':', '').toLowerCase();
   const newKey = 'c'.repeat(64);
   const debugPrior = synthetic({ version: '3.20.52', code: 3020052, certs: oldKey, debuggable: true });
-  // Repo default: no release pin yet, so any rotated APK is refused.
-  assert.equal(EXPECTED_RELEASE_CERT_SHA256, null);
+  // Repo pin (27 Des 2026, run 52050761646): only the real release key is
+  // accepted by default; any other rotated key is refused.
+  assert.equal(EXPECTED_RELEASE_CERT_SHA256,
+    'E3:80:36:1E:18:FA:D7:E4:EA:02:12:CA:A1:51:BC:4F:52:34:88:A4:07:B5:15:B8:36:0E:20:DC:99:48:BC:F6');
+  const pinnedKey = EXPECTED_RELEASE_CERT_SHA256.replaceAll(':', '').toLowerCase();
+  assert.equal(verifyAndroidRelease(debugPrior, synthetic({ certs: pinnedKey, legacy: oldKey }), previousTag, candidateTag).certificate, pinnedKey);
   assert.throws(() => verifyAndroidRelease(debugPrior, synthetic({ certs: newKey, legacy: oldKey }), previousTag, candidateTag), /belum dipin/);
   const pins = { release: newKey };
   assert.throws(() => verifyAndroidRelease(debugPrior, synthetic({ certs: 'd'.repeat(64), legacy: oldKey }), previousTag, candidateTag, pins), /belum dipin/);
