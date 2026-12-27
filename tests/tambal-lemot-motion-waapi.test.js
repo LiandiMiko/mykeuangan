@@ -40,16 +40,19 @@ function fakeSection(kids) {
   return { children: kids || [], props, style: { setProperty(k, v) { props[k] = v; } } };
 }
 
-test('enterView: satu lapisan section searah navigasi, anak tidak dianimasikan (lag pindah tab APK)', () => {
+test('enterView: section searah navigasi + hanya judul (anak pertama) menyusul (lag pindah tab APK)', () => {
   const { mkMotion } = loadMotion();
   const kids = [fakeEl(), fakeEl(), fakeEl()];
   const section = fakeSection(kids);
   assert.equal(mkMotion.enterView(section, 1), true);
-  assert.equal(section.props['--mk-enter-shift'], '16px', 'geser searah navigasi maju');
-  kids.forEach((el) => assert.equal(el.calls.length, 0, 'anak tidak lagi di-stagger (memaksa render kartu di bawah layar)'));
+  assert.equal(section.props['--mk-enter-shift'], '24px', 'geser searah navigasi maju');
+  assert.equal(kids[0].calls.length, 1, 'judul/kepala halaman menyusul');
+  assert.equal(kids[0].calls[0].options.delay, 70);
+  assert.match(kids[0].calls[0].keyframes[0].transform, /translateY\(10px\)/);
+  kids.slice(1).forEach((el) => assert.equal(el.calls.length, 0, 'kartu lain tidak di-stagger (memaksa render kartu di bawah layar)'));
   const back = fakeSection();
   mkMotion.enterView(back, -1);
-  assert.equal(back.props['--mk-enter-shift'], '-16px', 'mundur geser berlawanan');
+  assert.equal(back.props['--mk-enter-shift'], '-24px', 'mundur geser berlawanan');
   const same = fakeSection();
   mkMotion.enterView(same, 0);
   assert.equal(same.props['--mk-enter-shift'], '0px');

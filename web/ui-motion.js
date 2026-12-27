@@ -177,11 +177,25 @@
   // lapisan GPU. Terukur CPU 6x seed 5.000, 12x ganti tab cepat: frame
   // macet 971-1.419 ms -> 552-579 ms, frame >100 ms 9-14 -> 4-6, frame
   // terburuk 349-366 -> 150 ms. Stagger 3 anak teratas masih 846-946 ms.
-  var ENTER_SHIFT_PX = 16;
+  // Lapisan kedua: hanya anak PERTAMA (judul/kepala halaman, elemen
+  // ringan di puncak layar) menyusul 70 ms kemudian supaya masuk tab
+  // terasa berlapis. Kartu berat (hero blur, grafik) tidak disentuh.
+  var ENTER_SHIFT_PX = 24;
   function enterView(section, direction) {
     if (!section || !motionReady() || !section.style || typeof section.style.setProperty !== 'function') return false;
     var dir = direction === 1 || direction === -1 ? direction : 0;
     section.style.setProperty('--mk-enter-shift', (dir * ENTER_SHIFT_PX) + 'px');
+    var head = null;
+    var kids = section.children || [];
+    for (var i = 0; i < kids.length; i++) {
+      if (kids[i] && kids[i].nodeType === 1 && !(kids[i].classList && kids[i].classList.contains('hide'))) { head = kids[i]; break; }
+    }
+    if (head) {
+      waapi(head, [
+        { transform: 'translateY(10px)', opacity: 0 },
+        { transform: 'translateY(0px)', opacity: 1 }
+      ], { duration: 280, delay: 70, easing: EASE_OUT, fill: 'backwards' });
+    }
     return true;
   }
   // Daftar (histori/transaksi terakhir): stagger maks 12 baris pertama.

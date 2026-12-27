@@ -261,10 +261,31 @@
     }
   }
 
+  // Lag menetap sesudah ganti tema di APK (27 Des 2026): AudioContext
+  // dulu dibiarkan "running" selamanya sesudah musik/efek berhenti.
+  // Di Android itu menjalankan thread audio prioritas tinggi (memproses
+  // hening) terus-menerus sampai aplikasi ditutup. Kini konteks
+  // di-suspend begitu tidak ada suara, dan dibangunkan lagi saat perlu
+  // (startPlayback/playSfx sudah memanggil resume bila suspended).
+  var suspendTimer = null;
+  function cancelIdleSuspend() {
+    if (suspendTimer) { root.clearTimeout(suspendTimer); suspendTimer = null; }
+  }
+  function scheduleIdleSuspend(delayMs) {
+    cancelIdleSuspend();
+    if (!ctx || typeof ctx.suspend !== 'function' || typeof root.setTimeout !== 'function') return;
+    suspendTimer = root.setTimeout(function () {
+      suspendTimer = null;
+      if (playing || starting || !ctx || ctx.state !== 'running') return;
+      try { ctx.suspend().catch(function () { /* abaikan */ }); } catch (_) { /* abaikan */ }
+    }, Math.max(0, delayMs || 0));
+  }
+
   function startPlayback() {
     if (playing || starting) return;
     var context = ensureContext();
     if (!context) return;
+    cancelIdleSuspend();
     starting = true;
     var resume = context.state === 'suspended' && typeof context.resume === 'function'
       ? context.resume().catch(function () { /* abaikan */ })
@@ -272,10 +293,10 @@
     Promise.all([resume, loadBuffer()]).then(function (results) {
       starting = false;
       var decoded = results[1];
-      if (!decoded || playing) return;
+      if (!decoded || playing) { if (!playing) scheduleIdleSuspend(250); return; }
       // Keadaan bisa berubah selama fetch/decode (ganti tema, bisu,
       // tab disembunyikan, terkunci) — periksa ulang sebelum bunyi.
-      if (!shouldPlay(desiredState())) return;
+      if (!shouldPlay(desiredState())) { scheduleIdleSuspend(250); return; }
       if (stopTimer) { root.clearTimeout(stopTimer); stopTimer = null; }
       source = context.createBufferSource();
       source.buffer = decoded;
@@ -288,19 +309,25 @@
   }
 
   function stopPlayback(immediate) {
-    if (!playing || !source) { playing = false; return; }
+    if (!playing || !source) {
+      playing = false;
+      if (!starting) scheduleIdleSuspend(250);
+      return;
+    }
     var src = source;
     source = null;
     playing = false;
     if (immediate || !ctx) {
       try { src.stop(0); } catch (_) { /* abaikan */ }
       if (gainNode) gainNode.gain.value = 0;
+      scheduleIdleSuspend(250);
       return;
     }
     rampGain(0, FADE_SECONDS);
     stopTimer = root.setTimeout(function () {
       stopTimer = null;
       try { src.stop(0); } catch (_) { /* abaikan */ }
+      scheduleIdleSuspend(250);
     }, FADE_SECONDS * 1000 + 60);
   }
 
@@ -374,6 +401,7 @@
     }
     var context = ensureContext();
     if (!context || typeof context.createOscillator !== 'function') return false;
+    cancelIdleSuspend();
     if (context.state === 'suspended' && typeof context.resume === 'function') {
       context.resume().catch(function () { /* abaikan */ });
     }
@@ -402,6 +430,8 @@
       });
     } catch (_) { return false; }
     duckBacksound(total);
+    // Tanpa musik latar: tidurkan konteks lagi sesudah efek selesai.
+    if (!playing && !starting) scheduleIdleSuspend(total * 1000 + 400);
     return true;
   }
 
