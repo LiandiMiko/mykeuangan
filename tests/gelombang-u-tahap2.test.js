@@ -28,9 +28,13 @@ test('U17/U29 histori grup tanggal total harian + aksi wrap', () => {
     const s = read(f);
     assert.match(s, /mk-histori-day/, f);
     assert.match(s, /histori\.day_total/, f);
-    assert.match(s, /mk-tx-actions/, f);
-    assert.match(s, /flex flex-wrap items-center/, f);
   }
+  // Gelombang 1 v3.27: satu pembangun baris (ui-dashboard.js) dipakai
+  // Histori tersaring lewat root.buildTxRowHtml.
+  const dash = read('web/ui-dashboard.js');
+  assert.match(dash, /mk-tx-actions/);
+  assert.match(dash, /flex flex-wrap items-center/);
+  assert.match(read('web/ui-feat-analytics.js'), /root\.buildTxRowHtml\(tx, colClass\)/);
 });
 test('U18/U35/U9 subtab budgeting, filter lipat, dashboard lipat', () => {
   const b = read('src/budgeting.html');

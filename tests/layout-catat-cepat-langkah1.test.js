@@ -66,7 +66,9 @@ test('S5: meta histori dapat lebar penuh — tombol aksi overlay hover/fokus di 
   const dashJs = read('web/ui-dashboard.js');
   assert.match(dashJs, /sm:absolute sm:right-3 sm:top-1\/2 sm:-translate-y-1\/2/,
     'tombol duplikat/edit/hapus tidak lagi memakan lebar meta di desktop');
-  assert.match(dashJs, /title=.*formatTanggalLokal\(tx\.tanggal\).*tx\.keterangan/,
+  assert.match(dashJs, /const dateText = .*formatTanggalLokal\(tx\.tanggal\)/);
+  assert.match(dashJs, /const meta = dateText \+ ' · ' \+ escapeHtmlJS\(tx\.keterangan/);
+  assert.match(dashJs, /truncate" title="\$\{meta\}">\$\{meta\}<\/p>/,
     'catatan panjang tetap truncate dengan title penuh');
 });
 

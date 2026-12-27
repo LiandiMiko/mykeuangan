@@ -813,6 +813,15 @@
     // unhide + arm motion, sebelum animasi masuk/paint — isi
     // selalu mutakhir dan stagger/fill bekerja di DOM baru.
     renderViewPanels(id);
+    // Gelombang 1 v3.27: View Transitions API sengaja TIDAK dipakai.
+    // startViewTransition menjalankan callback penukar DOM secara async
+    // (sesudah snapshot lama di frame berikutnya), padahal pemanggil
+    // switchView (render, tes, deep link) mengandalkan DOM sudah
+    // tertukar saat fungsi kembali; menukar DOM dulu lalu memanggilnya
+    // membuat snapshot "lama" = tampilan baru (tanpa transisi). Ia juga
+    // menggambar dua snapshot layar penuh per pindah tab — biaya raster
+    // yang justru dibuang dari APK. Masuk view tetap satu lapisan CSS
+    // (mk-theme-enter via enterView).
     if (target && root.mkMotion) {
       try {
         root.mkMotion.enterView(target, dir);
