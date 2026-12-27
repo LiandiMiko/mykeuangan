@@ -179,7 +179,7 @@
 
   function stepRow(text, strong) {
     return `<li class="flex items-start gap-2 ${strong ? 'font-extrabold text-slate-800 dark:text-white' : 'text-slate-600 dark:text-slate-300'}">
-      <i class="ph ${strong ? 'ph-check-circle text-brand dark:text-brand-ink' : 'ph-caret-right text-slate-400'} shrink-0 mt-0.5" aria-hidden="true"></i>
+      <i class="ph ${strong ? 'ph-check-circle text-brand dark:text-brand-ink' : 'ph-caret-right text-slate-500 dark:text-slate-400'} shrink-0 mt-0.5" aria-hidden="true"></i>
       <span class="tabular-nums break-words min-w-0">${escapeHtmlJS(text)}</span>
     </li>`;
   }
@@ -361,7 +361,7 @@
           ? 'bg-brand text-white border-brand'
           : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">
         <span class="block text-sm font-extrabold">${escapeHtmlJS(t(labelKey))}</span>
-        <span class="block text-xs ${settings.incomeMode === mode ? 'text-white' : 'text-slate-500 dark:text-slate-400'}">${escapeHtmlJS(t(hintKey))}</span>
+        <span class="block text-xs ${settings.incomeMode === mode ? '' : 'text-slate-500 dark:text-slate-400'}">${escapeHtmlJS(t(hintKey))}</span>
       </button>`;
 
     renderHtml(el, `

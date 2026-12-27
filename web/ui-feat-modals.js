@@ -34,11 +34,11 @@
       html: `
         <div class="text-left space-y-3">
           <div>
-            <label for="debt-due-input" class="block text-xs font-bold text-slate-500 mb-1">Tanggal Jatuh Tempo (opsional)</label>
+            <label for="debt-due-input" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Tanggal Jatuh Tempo (opsional)</label>
             <input id="debt-due-input" type="date" class="swal2-input" style="margin:0;width:100%" value="${escapeHtmlJS(currentDue)}">
           </div>
           <div>
-            <p class="text-xs font-bold text-slate-500 mb-1">Riwayat Transaksi (${history.length})</p>
+            <p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Riwayat Transaksi (${history.length})</p>
             <div class="max-h-52 overflow-y-auto">${rowsHtml}</div>
           </div>
         </div>`,
@@ -274,7 +274,7 @@
             <div class="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-500/10"><p class="text-xs text-rose-600 dark:text-rose-400 uppercase font-bold">Total Keluar</p><p class="font-bold tabular-nums text-rose-600 dark:text-rose-400">-${formatRupiah(st.totalOut).replace(',00', '')}</p></div>
           </div>
           <p class="text-xs text-slate-500 dark:text-slate-400">Mutasi Transfer Netto: <strong class="tabular-nums text-slate-700 dark:text-slate-200">${st.netTransfers >= 0 ? '+' : ''}${formatRupiah(st.netTransfers).replace(',00', '')}</strong></p>
-          <div><p class="text-xs font-bold text-slate-500 mb-1">10 Transaksi Terakhir</p><div class="max-h-52 overflow-y-auto pr-1">${recentHtml}</div></div>
+          <div><p class="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">10 Transaksi Terakhir</p><div class="max-h-52 overflow-y-auto pr-1">${recentHtml}</div></div>
         </div>`,
       showCancelButton: true,
       showDenyButton: true,
@@ -315,13 +315,13 @@
         </span>
         <span class="text-right shrink-0">
           <span class="font-black text-brand dark:text-brand-ink">${formatRupiah(r.recommendedAmount).replace(',00', '')}</span>
-          <span class="block text-xs text-slate-500">rata² ${formatRupiah(r.averageActual).replace(',00', '')}</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400">rata² ${formatRupiah(r.averageActual).replace(',00', '')}</span>
         </span>
       </label>`).join('');
 
     const conf = await Swal.fire({
       title: 'Rekomendasi Budget (' + escapeHtmlJS(DB.currentPeriod) + ')',
-      html: `<p class="text-xs text-slate-500 mb-3">Dihitung otomatis dari rata-rata 3 siklus terakhir:</p><div class="space-y-2 max-h-64 overflow-y-auto text-left">${rowsHtml}</div>`,
+      html: `<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Dihitung otomatis dari rata-rata 3 siklus terakhir:</p><div class="space-y-2 max-h-64 overflow-y-auto text-left">${rowsHtml}</div>`,
       showCancelButton: true,
       confirmButtonText: 'Terapkan Budget Terpilih',
       cancelButtonText: t('btn.batal'),

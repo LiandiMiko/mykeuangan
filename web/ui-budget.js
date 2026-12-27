@@ -237,25 +237,25 @@
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Burn Rate &amp; Proyeksi Akhir Siklus</h4>
-            <p class="text-xs text-slate-500 mt-0.5">Hari ke-${fc.elapsedDays} dari ${fc.totalDays} · ${fc.remainingDays} hari tersisa</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Hari ke-${fc.elapsedDays} dari ${fc.totalDays} · ${fc.remainingDays} hari tersisa</p>
           </div>
           <span class="px-2.5 py-1 rounded-full text-xs font-bold ${badge.cls}">${badge.label}</span>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-            <p class="text-xs font-bold uppercase text-slate-500">Burn Rate Harian</p>
+            <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Burn Rate Harian</p>
             <p class="text-sm sm:text-base font-black text-slate-800 dark:text-white mt-0.5 tabular-nums">${fmt(fc.dailyBurnRate)}/hr</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-            <p class="text-xs font-bold uppercase text-slate-500">Proyeksi Keluar</p>
+            <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Proyeksi Keluar</p>
             <p class="text-sm sm:text-base font-black ${fc.status === 'over' ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'} mt-0.5 tabular-nums">${fmt(fc.projectedExpense)}</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-            <p class="text-xs font-bold uppercase text-slate-500">Batas belanja harian (sesudah hari ini)</p>
+            <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Batas belanja harian (sesudah hari ini)</p>
             <p class="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">${fc.dailySafeAllowance !== null ? fmt(fc.dailySafeAllowance) + '/hr' : '—'}</p>
           </div>
           <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-            <p class="text-xs font-bold uppercase text-slate-500">Estimasi Sisa Budget</p>
+            <p class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Estimasi Sisa Budget</p>
             <p class="text-sm sm:text-base font-black ${fc.projectedVariance !== null && fc.projectedVariance < 0 ? 'text-rose-600 dark:text-rose-400' : 'text-slate-800 dark:text-white'} mt-0.5 tabular-nums">${fc.projectedVariance !== null ? (fc.projectedVariance >= 0 ? '+' : '-') + fmt(Math.abs(fc.projectedVariance)) : '—'}</p>
           </div>
         </div>
@@ -285,14 +285,14 @@
           <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('budget.insight_title'))}</h4>
           <p class="mt-2 text-sm font-semibold ${comparisonTone}">${escapeHtmlJS(comparisonText)}</p>
           ${insights.spendingChangePercent !== null
-            ? `<p class="mt-1 text-xs text-slate-500">${formatRupiah(Math.abs(insights.spendingChange)).replace(',00', '')} · ${escapeHtmlJS(t('budget.previous_period'))} ${escapeHtmlJS(getPeriodLabel(insights.previousPeriod.period, DB.payrollDay))}</p>`
+            ? `<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">${formatRupiah(Math.abs(insights.spendingChange)).replace(',00', '')} · ${escapeHtmlJS(t('budget.previous_period'))} ${escapeHtmlJS(getPeriodLabel(insights.previousPeriod.period, DB.payrollDay))}</p>`
             : ''}
         </article>
         <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('budget.highest_category'))}</h4>
           ${insights.highestSpending
-            ? `<p class="mt-2 text-sm font-semibold text-slate-800 dark:text-white">${escapeHtmlJS(insights.highestSpending.category)}</p><p class="mt-1 text-xs text-slate-500">${formatRupiah(insights.highestSpending.actual).replace(',00', '')}</p>`
-            : `<p class="mt-2 text-sm text-slate-500">${escapeHtmlJS(t('budget.no_activity_category'))}</p>`}
+            ? `<p class="mt-2 text-sm font-semibold text-slate-800 dark:text-white">${escapeHtmlJS(insights.highestSpending.category)}</p><p class="mt-1 text-xs text-slate-500 dark:text-slate-400">${formatRupiah(insights.highestSpending.actual).replace(',00', '')}</p>`
+            : `<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('budget.no_activity_category'))}</p>`}
         </article>
         <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
           <h4 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('budget.over_budget'))}</h4>
@@ -335,7 +335,7 @@
     if (catTxns.length === 0) {
       return `
         <div class="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700 text-center">
-          <p class="text-xs text-slate-500 italic">Belum ada transaksi kategori ini di siklus ini</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 italic">Belum ada transaksi kategori ini di siklus ini</p>
         </div>`;
     }
     return `
@@ -396,7 +396,7 @@
                 <span class="flex flex-wrap items-center gap-1.5">
                   <span class="font-bold text-slate-800 dark:text-white text-sm truncate" title="${escapeHtmlJS(b.kategori)}">${escapeHtmlJS(b.kategori)}</span>
                   ${rolloverBadge}
-                  <i class="ph ph-caret-${isExpanded ? 'up' : 'down'} text-xs text-slate-500" aria-hidden="true"></i>
+                  <i class="ph ph-caret-${isExpanded ? 'up' : 'down'} text-xs text-slate-500 dark:text-slate-400" aria-hidden="true"></i>
                 </span>
                 <span class="block text-xs ${status.textClass} font-bold uppercase tracking-wider tabular-nums">
                   ${escapeHtmlJS(status.text)} · ${pct.toFixed(0)}% · ${catTxns.length} transaksi
@@ -461,7 +461,7 @@
               <span class="min-w-0 flex-1">
                 <span class="flex items-center gap-1.5">
                   <span class="font-bold text-slate-800 dark:text-white text-sm truncate">Pengeluaran di Luar Budget</span>
-                  <i class="ph ph-caret-${isExpanded ? 'up' : 'down'} text-xs text-slate-500" aria-hidden="true"></i>
+                  <i class="ph ph-caret-${isExpanded ? 'up' : 'down'} text-xs text-slate-500 dark:text-slate-400" aria-hidden="true"></i>
                 </span>
                 <span class="block text-xs font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider tabular-nums">
                   ${unbudgetedTxs.length} transaksi · ${catsCount} kategori · Klik untuk periksa
@@ -563,7 +563,7 @@
       const emptyHtml = `
         <div class="p-8 text-center">
           <i class="ph ph-piggy-bank text-5xl text-slate-300 dark:text-slate-600 mb-3"></i>
-          <p class="text-sm text-slate-500">${escapeHtmlJS(t('budget.empty'))}</p>
+          <p class="text-sm text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('budget.empty'))}</p>
         </div>`;
       renderHtml(container, unbudgetedHtml ? `<div class="divide-y divide-slate-100 dark:divide-slate-800">${emptyHtml}${unbudgetedHtml}</div>` : emptyHtml);
       bindBudgetListEvents(container, budgets);

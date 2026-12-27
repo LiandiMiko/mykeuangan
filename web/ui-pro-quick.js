@@ -726,7 +726,7 @@
             ${iconBtn('tplDelete', [tpl.id], 'ph-trash', tplT('tpl.delete', 'Hapus'), 'bg-rose-500/10 text-rose-600 dark:text-rose-400')}
             </span>
           </div>`).join('')
-      : `<p class="text-xs text-slate-500">${escapeHtmlJS(tplT('tpl.none_saved', 'Belum ada template tersimpan.'))}</p>`;
+      : `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(tplT('tpl.none_saved', 'Belum ada template tersimpan.'))}</p>`;
 
     const res = await Swal.fire(swalOpt({
       title: tplT('tpl.title', 'Template Transaksi'),
@@ -1003,7 +1003,7 @@
     const listHtml = rules.length
       ? rules.map((rule, i) => `
           <div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs ${rule.active ? '' : 'opacity-60'}">
-            <span class="block min-w-0 font-semibold" title="${escapeHtmlJS(ruleSentence(rule))}"><span class="text-brand dark:text-brand-ink font-black">${i + 1}.</span> ${escapeHtmlJS(ruleSentence(rule))}${rule.active ? '' : ` <span class="font-bold text-slate-500">(${escapeHtmlJS(tplT('rule.inactive', 'nonaktif'))})</span>`}</span>
+            <span class="block min-w-0 font-semibold" title="${escapeHtmlJS(ruleSentence(rule))}"><span class="text-brand dark:text-brand-ink font-black">${i + 1}.</span> ${escapeHtmlJS(ruleSentence(rule))}${rule.active ? '' : ` <span class="font-bold text-slate-500 dark:text-slate-400">(${escapeHtmlJS(tplT('rule.inactive', 'nonaktif'))})</span>`}</span>
             <span class="flex items-center justify-end gap-1 mt-1">
             ${iconBtn('ruleToggleActive', [rule.id], rule.active ? 'ph-eye-slash' : 'ph-eye', rule.active ? tplT('rule.deactivate', 'Nonaktifkan') : tplT('rule.activate', 'Aktifkan'), 'bg-brand/10 text-brand dark:text-brand-ink')}
             ${iconBtn('ruleMove', [rule.id, -1], 'ph-caret-down rotate-180 inline-block', tplT('rule.move_up', 'Naikkan prioritas'), 'bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300')}
@@ -1012,13 +1012,13 @@
             <button type="button" data-del-rule="${escapeHtmlJS(rule.id)}" ${mkActionAttrs('ruleDelete', [rule.id, '$target'])} title="${escapeHtmlJS(tplT('rule.delete', 'Hapus'))}" aria-label="${escapeHtmlJS(tplT('rule.delete', 'Hapus'))}" class="min-w-11 min-h-11 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 inline-flex items-center justify-center shrink-0"><i class="ph ph-trash text-sm" aria-hidden="true"></i></button>
             </span>
           </div>`).join('')
-      : `<p class="text-xs text-slate-500">${escapeHtmlJS(tplT('rule.none', 'Belum ada aturan buatanmu. Aturan bawaan aplikasi tetap membantu mengisi kategori, dan selalu ditandai.'))}</p>`;
+      : `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(tplT('rule.none', 'Belum ada aturan buatanmu. Aturan bawaan aplikasi tetap membantu mengisi kategori, dan selalu ditandai.'))}</p>`;
     const sugHtml = suggestions.length ? `
           <div class="space-y-1.5">
             <p class="text-xs font-bold text-slate-600 dark:text-slate-300">${escapeHtmlJS(tplT('rule.suggestions', 'Usulan dari kebiasaanmu'))}</p>
             ${suggestions.map((sug, i) => `
             <div class="flex items-center justify-between gap-2 p-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-600 text-xs">
-              <span class="min-w-0">${escapeHtmlJS(tplT('rule.sentence', 'Keterangan mengandung'))} "${escapeHtmlJS(sug.keyword)}" → <strong>${escapeHtmlJS(sug.kategori)}</strong> <span class="text-slate-500">(${sug.count}×)</span></span>
+              <span class="min-w-0">${escapeHtmlJS(tplT('rule.sentence', 'Keterangan mengandung'))} "${escapeHtmlJS(sug.keyword)}" → <strong>${escapeHtmlJS(sug.kategori)}</strong> <span class="text-slate-500 dark:text-slate-400">(${sug.count}×)</span></span>
               <button type="button" ${mkActionAttrs('ruleAcceptSuggestion', [i])} class="min-h-11 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold shrink-0">${escapeHtmlJS(tplT('rule.make_rule', 'Jadikan aturan'))}</button>
             </div>`).join('')}
           </div>` : '';

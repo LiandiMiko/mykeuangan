@@ -208,7 +208,9 @@
     --color-brand-hover: #be185d;
     --color-brand-accent: #f43f5e;
     --color-brand-light: #fdf2f8;
-    --color-brand-ink: #db2777;
+    /* Gelombang 2 v3.28: tinta teks brand terang pink-700 (pink-600
+      hanya 3,8-4,4:1 di atas tint pink); latar brand tetap pink-600. */
+    --color-brand-ink: #be185d;
     --color-brand-rgb: 219 39 119;
     --mk-surface-canvas: #fbeef4;
     --mk-surface-card: #fff9fc;
@@ -237,7 +239,9 @@
     --color-brand-hover: #1d4ed8;
     --color-brand-accent: #0ea5e9;
     --color-brand-light: #eff6ff;
-    --color-brand-ink: #2563eb;
+    /* Gelombang 2 v3.28: tinta teks brand terang blue-700 (blue-600
+      hanya 4,0-4,4:1 di atas tint biru); latar brand tetap blue-600. */
+    --color-brand-ink: #1d4ed8;
     --color-brand-rgb: 37 99 235;
     --mk-surface-canvas: #eaf2fa;
     --mk-surface-card: #f8fcff;
@@ -731,6 +735,21 @@
 
   .theme-ramp #sidebar [class~="bg-slate-100"] {
     background-color: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Gelombang 2 v3.28: kartu pengguna + tombol Logout/Akun di kaki
+    sidebar dulu tetap berlatar terang (bg-slate-50/200/white) di
+    atas charcoal, jadi teks #a3a3a3 hanya 2,2-2,5:1 di mode terang.
+    Latar dibuat tembus gelap seperti bg-slate-100 di atas. */
+  .theme-ramp #sidebar :is([class~="bg-slate-50"], [class~="bg-slate-200/70"], [class~="bg-white"]) {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+
+  /* Tombol di atas kartu kaki sidebar (dua lapis tembus = #3c3b3b):
+    #a3a3a3 hanya 4,3:1 di sana — teksnya dibuat lebih terang. */
+  .theme-ramp #sidebar :is([class~="bg-slate-200/70"], [class~="bg-white"]) {
+    color: #e5e5e5;
   }
 
   .theme-ramp #sidebar [class~="bg-brand/10"] {
@@ -1263,7 +1282,7 @@
       min-height: 28px;
       max-width: 100%;
       padding: 4px 6px;
-      font-size: .625rem;
+      font-size: .6875rem;
     }
   }
 
@@ -2216,7 +2235,8 @@
   .theme-pixel #cashflowRunwayStrip .rounded-full {
     border-radius: 0;
     font-family: 'Press Start 2P', 'Inter', ui-sans-serif, system-ui, sans-serif;
-    font-size: 10px;
+    /* Gelombang 2 v3.28: teks info (runway aman) minimal 11px. */
+    font-size: 11px;
     line-height: 1.6;
   }
 
@@ -5033,5 +5053,19 @@
     contain:none;
   }
 
+
+  /* ===== Gelombang 2 v3.28 — kontras WCAG AA (4,5:1) =====
+     Audit otomatis 10 kombinasi tema x terang/gelap: teks sekunder
+     slate-500 dan nominal rose-600 hanya 4,0-4,4:1 di atas permukaan
+     berwarna terang (kartu --mk-surface-elevated, baris transaksi,
+     tint brand/10); teks brand Pink/Blue terang 3,4-4,4:1 di atas
+     tint-nya. Nada dinaikkan sedikit (warna sama, lebih gelap):
+     #586679 >= 4,9:1, #c8163f >= 4,8:1, pink-700/blue-700 >= 5:1 di
+     permukaan itu. :where() menjaga spesifisitas setara utilitas,
+     jadi hover:text-* tetap menang. Pixel/Ramp punya override
+     slate-500 sendiri (lihat blok tema masing-masing). */
+  :where(html:not(.dark):not(.theme-pixel):not(.theme-ramp)) .text-slate-500 { color: #586679; }
+  :where(html:not(.dark):not(.theme-ramp)) .text-rose-600 { color: #c8163f; }
+  :where(html.theme-pink:not(.dark), html.theme-blue:not(.dark)) .text-brand { color: var(--color-brand-ink); }
 
 </style>

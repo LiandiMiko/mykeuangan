@@ -78,7 +78,7 @@
     cmdFiltered = cachedCmdItems.filter((it) => !q || `${it.label} ${it.hint}`.toLowerCase().includes(q)).slice(0, 14);
     cmdActiveIdx = 0;
     if (!cmdFiltered.length) {
-      renderHtml(listEl, '<p class="p-4 text-xs text-slate-500 text-center">Tidak ditemukan perintah yang cocok.</p>');
+      renderHtml(listEl, '<p class="p-4 text-xs text-slate-500 dark:text-slate-400 text-center">Tidak ditemukan perintah yang cocok.</p>');
       if (input && typeof input.removeAttribute === 'function') input.removeAttribute('aria-activedescendant');
       return;
     }
@@ -89,7 +89,7 @@
           <i class="ph ${escapeHtmlJS(it.icon)} text-base text-brand dark:text-brand-ink shrink-0" aria-hidden="true"></i>
           <span class="truncate">${escapeHtmlJS(it.label)}</span>
         </span>
-        <span class="shrink-0 max-w-[42%] truncate text-xs text-slate-500">${escapeHtmlJS(it.hint)}</span>
+        <span class="shrink-0 max-w-[42%] truncate text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(it.hint)}</span>
       </button>
     `).join(''));
     listEl.querySelectorAll('[data-cmd-idx]').forEach((btn) => {
@@ -190,7 +190,7 @@
         return;
       }
       bar.classList.remove('hide');
-      renderHtml(bar, '<span class="text-xs font-bold text-slate-500 mr-1">Tag:</span>' +
+      renderHtml(bar, '<span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1">Tag:</span>' +
         items.slice(0, 10).map((it) => `
           <button type="button" ${mkActionAttrs('applyTagFilter', [target, it.tag])}
                   class="px-2.5 py-1 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">

@@ -323,7 +323,7 @@
           <p class="font-black text-sm mt-1 tabular-nums ${amountClass}">${isIncome ? '+' : '-'}${formatRupiah(r.nominal)}</p>
         </div>
         <div class="flex items-center gap-1 shrink-0">
-          <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="min-h-11 px-2.5 rounded-xl ${overdue ? 'bg-amber-500 text-white' : 'bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink'} text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
+          <button type="button" ${mkActionAttrs('recordRecurringFromNotif', [r.id])} aria-label="Catat sekarang ${catHtml}" title="Catat transaksi ini sekarang" class="min-h-11 px-2.5 rounded-xl ${overdue ? 'bg-amber-500 text-amber-950' : 'bg-brand/10 dark:bg-brand/20 text-brand dark:text-brand-ink'} text-xs font-bold flex items-center justify-center gap-1 hover:bg-brand hover:text-white transition-colors">
             <i class="ph-bold ph-lightning" aria-hidden="true"></i> <span>Catat</span>
           </button>
           ${skipBtn}
@@ -468,7 +468,7 @@
     const itemsHtml = summary.items.length
       ? `<div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">${summary.items.map(subItemCard).join('')}</div>`
       : `<div class="mt-4 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-5 text-center">
-           <i class="ph ph-arrows-clockwise text-2xl text-slate-400" aria-hidden="true"></i>
+           <i class="ph ph-arrows-clockwise text-2xl text-slate-500 dark:text-slate-400" aria-hidden="true"></i>
            <p class="font-bold text-sm text-slate-700 dark:text-slate-200 mt-2">${escapeHtmlJS(t('sub.empty_title'))}</p>
            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-2xl mx-auto">${escapeHtmlJS(t('sub.empty_body'))}</p>
          </div>`;
@@ -621,7 +621,7 @@
     if (!container) return;
     const list = (DB.recurring || []).slice().sort((a, b) => Number(a.dayOfMonth) - Number(b.dayOfMonth));
     if (!list.length) {
-      renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500">${escapeHtmlJS(t('rec.empty'))}</p>`);
+      renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('rec.empty'))}</p>`);
       return;
     }
     renderHtml(container, list.map(buildRecurringCardHtml).join(''));
