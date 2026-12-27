@@ -1,0 +1,65 @@
+name: Edge Functions (deno lint + check)
+
+# v3.28: gerbang kode Edge Functions tanpa akses produksi.
+#   1. probe drift repo (scripts/check-edge-functions.mjs): entrypoint,
+#      daftar fungsi = config.toml = docs/EDGE-FUNCTIONS.md, impor
+#      _shared valid, impor remote dipin;
+#   2. deno lint memakai supabase/functions/deno.json;
+#   3. deno check --frozen (dependensi wajib cocok deno.lock) +
+#      ratchet error tipe lama (scripts/deno-check-ratchet.mjs).
+# Tidak men-deploy apa pun dan tidak memakai secret.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      - 'docs/EDGE-FUNCTIONS.md'
+      - 'scripts/check-edge-functions.mjs'
+      - 'scripts/deno-check-ratchet.mjs'
+      - '.github/workflows/edge-functions.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/config.toml'
+      - 'docs/EDGE-FUNCTIONS.md'
+      - 'scripts/check-edge-functions.mjs'
+      - 'scripts/deno-check-ratchet.mjs'
+      - '.github/workflows/edge-functions.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: edge-functions-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  deno:
+    name: Edge Functions (deno lint + check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - name: Probe drift Edge Functions (konsistensi repo)
+        run: node scripts/check-edge-functions.mjs
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.10
+      - name: deno lint
+        working-directory: supabase/functions
+        run: deno lint
+      - name: deno check --frozen + ratchet error tipe lama
+        working-directory: supabase/functions
+        run: |
+          set -uo pipefail
+          entrypoints=$(find . -mindepth 2 -maxdepth 2 -name index.ts -not -path './_shared/*' | sort)
+          echo "Entrypoint:"; echo "$entrypoints"
+          # shellcheck disable=SC2086
+          deno check --frozen $entrypoints > "$RUNNER_TEMP/deno-check.txt" 2>&1
+          echo "deno check exit: $?"
+          node ../../scripts/deno-check-ratchet.mjs "$RUNNER_TEMP/deno-check.txt"

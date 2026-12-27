@@ -13,7 +13,8 @@
     "54 baris lain di-backfill 11 Des 2026 sesudah objeknya terverifikasi ada,",
     "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang).",
     "C3 20261215140000_profiles_insert_grant_hardening: SUDAH terpasang ke produksi + tercatat buku besar (catatan D2 Gelombang U diperbarui; bukan pra-registrasi lagi).",
-    "Audit 23 Des 2026 20261223120000_password_changed_at: SUDAH terpasang ke produksi + tercatat buku besar dengan versi 20261224034921 (beda dari versi nama file); admin-reauth/delete-account/webauthn sudah di-deploy sesudahnya."
+    "Audit 23 Des 2026 20261223120000_password_changed_at: SUDAH terpasang ke produksi + tercatat buku besar dengan versi 20261224034921 (beda dari versi nama file); admin-reauth/delete-account/webauthn sudah di-deploy sesudahnya.",
+    "Gelombang 2 v3.28 (20261227130000/130100/130200): status 'pending' + ledgerVersion null = BELUM terpasang produksi. Gerbang drift sengaja merah sampai pemasang mengganti status 'applied' + ledgerVersion buku besar."
   ],
   "migrations": [
     {
@@ -533,6 +534,27 @@
       "name": "transaction_write_rpc_v2",
       "ledgerVersion": "20261227115955",
       "status": "applied"
+    },
+    {
+      "file": "20261227130000_client_errors.sql",
+      "version": "20261227130000",
+      "name": "client_errors",
+      "ledgerVersion": null,
+      "status": "pending"
+    },
+    {
+      "file": "20261227130100_cron_watchdog_alerts.sql",
+      "version": "20261227130100",
+      "name": "cron_watchdog_alerts",
+      "ledgerVersion": null,
+      "status": "pending"
+    },
+    {
+      "file": "20261227130200_cron_log_retention.sql",
+      "version": "20261227130200",
+      "name": "cron_log_retention",
+      "ledgerVersion": null,
+      "status": "pending"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import {
   Any, Ctx, Tx, TOKEN, SECRET, sb, esc, safeEqual, getCategories, isActiveUser,
   setTemp, getTemp, delTemp, saveTx, savedMsg, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
-  decryptBotToken, getBotRowByLink,
+  decryptBotToken, getBotRowByLink, readJsonLimited,
 } from './core.ts';
 import { getWallets, idrWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
 import { confirmPreview, handleMediaMessage, handleInsight } from './ai.ts';
@@ -194,12 +194,33 @@ async function handlePairingCommand(chat: number, firstName: string, otp: string
   return sendWithToken(token, chat, '🎉 <b>Selamat!</b> Akun Telegram Anda berhasil terhubung dengan MyKeuGuech.', mainKb());
 }
 
+const bodyError = (status: 400 | 413) =>
+  new Response(status === 413 ? 'payload too large' : 'bad request', { status });
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
-  let update: Any;
-  try { update = await req.json(); } catch { return new Response('bad request', { status: 400 }); }
-  if (typeof update?.job === 'string') return handleJob(req, update.job, update);
+
+  // v3.28: autentikasi SEBELUM body dibaca, body dibatasi 64 KB.
+  // Jalur ditentukan dari header/URL, bukan dari isi body:
+  //   * ada ?bot= atau header x-telegram-bot-api-secret-token -> webhook
+  //     Telegram (secret diverifikasi dulu, baru body di-parse);
+  //   * selain itu -> job (cron x-cron-secret atau JWT pengguna untuk
+  //     refresh_prices/reminder_test). Pemanggil tanpa keduanya ditolak
+  //     403 tanpa body dibaca; verifikasi penuh tetap di handleJob.
+  const url = new URL(req.url);
+  const linkSecret = url.searchParams.get('bot') || '';
+  const tgSecretHeader = req.headers.get('x-telegram-bot-api-secret-token');
+  if (!linkSecret && tgSecretHeader === null) {
+    const hasCron = (req.headers.get('x-cron-secret') ?? '') !== '';
+    const hasBearer = /^Bearer\s+\S+/i.test(req.headers.get('authorization') ?? '');
+    if (!hasCron && !hasBearer) return new Response('forbidden', { status: 403 });
+    const body = await readJsonLimited(req);
+    if (!body.ok) return bodyError(body.status);
+    const jobBody = body.value as Any;
+    if (typeof jobBody?.job !== 'string') return new Response('forbidden', { status: 403 });
+    return handleJob(req, jobBody.job, jobBody);
+  }
 
   // --- Resolusi bot (Gelombang 2.2) ---
   // Webhook bot personal membawa ?bot=<link_secret> dan header
@@ -207,8 +228,6 @@ Deno.serve(async (req) => {
   // Webhook lama (bot bersama, tanpa parameter) memakai secret env.
   // link_secret HANYA mengidentifikasi bot; otentikasi tetap di header —
   // bocornya link_secret saja tidak cukup untuk memalsukan update (T8).
-  const url = new URL(req.url);
-  const linkSecret = url.searchParams.get('bot') || '';
   let requestToken = TOKEN;
   let requestBotId = 0;
   let knownUid: string | null = null;
@@ -225,6 +244,13 @@ Deno.serve(async (req) => {
   } else {
     if (!await safeEqual(req.headers.get('x-telegram-bot-api-secret-token') ?? '', SECRET)) return new Response('forbidden', { status: 403 });
   }
+
+  const parsed = await readJsonLimited(req);
+  if (!parsed.ok) return bodyError(parsed.status);
+  const update = parsed.value as Any;
+  // Kompatibilitas: body job yang datang lewat jalur webhook tetap
+  // diserahkan ke handleJob (yang memverifikasi x-cron-secret/JWT sendiri).
+  if (typeof update?.job === 'string') return handleJob(req, update.job, update);
 
   try {
     if (update.update_id) {

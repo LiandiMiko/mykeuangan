@@ -81,6 +81,7 @@ import type { AdminNotification, CleanupUser, UserNotification } from './logic.t
 
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
+// deno-lint-ignore no-unused-vars -- impor seragam B3; fungsi ini hanya butuh secret key.
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 
 

@@ -2,7 +2,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
-import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 
 
 export const TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN')!;
@@ -186,6 +186,44 @@ export function isValidCalendarDate(ymd: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
   const d = new Date(ymd + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === ymd;
+}
+
+// --- Batas ukuran body request (v3.28) ------------------------------------
+// Update Telegram dan body job cron jauh di bawah 64 KB. Body lebih besar
+// ditolak 413 tanpa di-parse: Content-Length dicek dulu, lalu stream
+// dibaca dengan hitungan byte nyata (Content-Length bisa dipalsukan atau
+// absen pada chunked transfer).
+export const MAX_BODY_BYTES = 64 * 1024;
+
+export type BodyRead =
+  | { ok: true; value: unknown }
+  | { ok: false; status: 400 | 413 };
+
+export async function readJsonLimited(req: Request, maxBytes = MAX_BODY_BYTES): Promise<BodyRead> {
+  const declared = Number(req.headers.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > maxBytes) return { ok: false, status: 413 };
+  if (!req.body) return { ok: false, status: 400 };
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return { ok: false, status: 413 };
+    }
+    chunks.push(value);
+  }
+  const buf = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) { buf.set(c, offset); offset += c.byteLength; }
+  try {
+    return { ok: true, value: JSON.parse(new TextDecoder().decode(buf)) };
+  } catch {
+    return { ok: false, status: 400 };
+  }
 }
 
 export async function safeEqual(a: string, b: string): Promise<boolean> {

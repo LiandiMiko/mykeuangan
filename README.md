@@ -115,8 +115,10 @@ mykeuangan/
 │   │   │   └── index.ts
 │   │   ├── telegram-setup/ # Setup bot Telegram personal pengguna (JWT required)
 │   │   │   └── index.ts
-│   │   └── webauthn/      # Pendaftaran & verifikasi passkey (JWT required)
-│   │       └── index.ts
+│   │   ├── webauthn/      # Pendaftaran & verifikasi passkey (JWT required)
+│   │   │   └── index.ts
+│   │   ├── deno.json      # Config deno lint/check + lock (v3.28; daftar fungsi: docs/EDGE-FUNCTIONS.md)
+│   │   └── deno.lock
 │   └── migrations/  # URUTAN WAJIB: jalankan sesuai timestamp nama file (lihat "Langkah Migrasi" di bawah)
 │       ├── 20261012000000_bot.sql                             # telegram_pending (status sementara bot)
 │       ├── 20261013000000_bot_lock.sql                       # kind 'lock' anti-spam bot
@@ -191,10 +193,17 @@ mykeuangan/
 │       ├── 20261223120000_password_changed_at.sql
 │       ├── 20261227090000_rls_active_user_initplan.sql
 │       ├── 20261227090100_delete_account_password_attempts.sql
-│       └── 20261227090200_transaction_write_rpc_v2.sql
+│       ├── 20261227090200_transaction_write_rpc_v2.sql
+│       ├── 20261227130000_client_errors.sql
+│       ├── 20261227130100_cron_watchdog_alerts.sql
+│       └── 20261227130200_cron_log_retention.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
+│   ├── AUTH-CONFIG.md             # Checklist konfigurasi Supabase Auth yang diharapkan (v3.28)
+│   ├── BACKUP-DB.md               # Backup DB terenkripsi + latihan restore, langkah isi secret (v3.28)
+│   ├── EDGE-FUNCTIONS.md          # Daftar Edge Function + verify_jwt + gerbang deno (v3.28)
+│   ├── RENCANA-PINDAH-REGION-SINGAPURA.md # Rencana (belum diputuskan) pindah Sydney -> Singapura
 │   └── PLAYSTORE_LISTING_KIT.md   # Kit teks Store Listing ID/EN, Data Safety & deklarasi Play Console
 │
 ├── tests/
@@ -222,7 +231,9 @@ mykeuangan/
 └── .github/
     └── workflows/
         ├── android-build.yml # Cloud build APK & AAB Android Capacitor 9 (API 36)
-        └── deploy.yml        # GitHub Actions: test, build & deploy ke Pages
+        ├── db-backup.yml     # Backup DB harian terenkripsi + latihan restore (v3.28)
+        ├── edge-functions.yml # deno lint + check --frozen + probe drift Edge Functions (v3.28)
+        └── deploy.yml        # GitHub Actions: secret scan, test, build & deploy ke Pages
 ```
 
 ---
@@ -854,6 +865,30 @@ Membuat `public.delete_account_password_failures` (RLS deny-all, hanya `service_
 ```
 
 Menambah `add_transaction_v2`, `update_transaction_v2`, dan `sync_current_period_for_date` (SECURITY INVOKER, EXECUTE `authenticated`): insert/update + cek versi + `currentPeriod` dihitung server dalam satu transaksi. Klien web memakai RPC ini bila ada dan jatuh ke jalur PostgREST lama bila belum terpasang (PGRST202/404), jadi urutan deploy web vs migrasi bebas. Regresi sintetis: `tests/sql/transaction-write-rpc-v2-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115955`). Jalankan sesudah Step 73.
+
+#### Step 75 — Pencatat error klien (v3.28)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227130000_client_errors.sql
+```
+
+Membuat `public.client_errors` (RLS: SELECT hanya admin aktif lewat policy `is_admin()`, tanpa grant INSERT/UPDATE/DELETE untuk klien) + RPC `log_client_error` (SECURITY DEFINER, `search_path` kosong, EXECUTE hanya `authenticated`; anon dan akun nonaktif ditolak dengan `false`). Batas: 10 baris/menit dan 200 baris/24 jam per pengguna, payload mentah > 16 KB ditolak, pesan 300 / stack 2.000 / sumber 200 karakter. Email, token mirip JWT, string acak panjang, nominal (deret angka >= 4 digit di pesan), serta query string dan fragmen URL dibuang server-side oleh `client_error_scrub`; stack hanya menyimpan baris frame (`client_error_stack_frames`). Lock per pengguna memakai `pg_try_advisory_xact_lock` (kalah lock = `false`, tidak antre) dan dicek bersama batas laju sebelum regex penyaring. Klien `web/client-error-reporter.js` diam saja bila RPC belum ada, jadi urutan deploy web vs migrasi bebas. Regresi sintetis: `tests/sql/client-errors-regression.sql` + `tests/sql/client-errors-trylock.sh`. **Belum terpasang ke produksi.** Jalankan sesudah Step 74.
+
+#### Step 76 — Alarm Telegram bila cron mati (v3.28)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227130100_cron_watchdog_alerts.sql
+```
+
+Membuat `public.cron_alert_deliveries` (anti-dobel, RLS deny-all, hanya `service_role`) + `cron_watchdog_claim_alerts()` (SECURITY INVOKER, EXECUTE hanya `service_role`). Job `cron_watchdog` di Edge Function `telegram-bot` (tiap jam, jadwal `mk-cron-watchdog` di `supabase/schedule.sql`) mengirim alarm ke chat Telegram admin aktif yang sudah pairing bila job tidak punya run `ok` dalam ambang (reminders 3 jam, job harian 26 jam) atau run terbarunya `error`. Paling banyak satu pesan per job per alasan per hari WIB; klaim dilepas bila tidak ada pesan yang terkirim. Urutan: migrasi ini, lalu deploy `telegram-bot` (`verify_jwt = false`), lalu jadwalkan `mk-cron-watchdog`. Regresi sintetis: `tests/sql/cron-watchdog-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 75.
+
+#### Step 77 — Retensi log pg_cron (v3.28)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227130200_cron_log_retention.sql
+```
+
+Membuat `public.purge_cron_logs(p_keep_days)` (SECURITY INVOKER, EXECUTE dicabut dari klien): hapus `cron.job_run_details` lebih tua dari N hari (dilewati bila pg_cron tidak ada), `cron_job_runs` lebih tua dari max(N, 30) hari, `cron_alert_deliveries` dan `client_errors` lebih tua dari 30 hari. Run tercatat di `cron_job_runs` sebagai `cron-log-retention` sehingga watchdog Step 76 ikut memantaunya. Jadwal harian `mk-cron-log-retention` (04.00 WIB) ada di `supabase/schedule.sql`. Diuji juga di image `supabase/postgres` 17 dengan pg_cron sebagai role `postgres` non-superuser. Regresi sintetis: `tests/sql/cron-watchdog-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 76.
 
 ### Impor transaksi CSV
 

@@ -84,6 +84,8 @@ const WEB_MODULES = [
   'finance-analysis-backup.js',
   'finance-analysis.js',
   'finance-pro.js',
+  // v3.28: pencatat error klien (listener dipasang sebelum modul UI).
+  'client-error-reporter.js',
 ];
 
 const UI_CORE_MODULES = [

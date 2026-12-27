@@ -30,7 +30,9 @@ const MIN_NODE24_MAJOR = {
   'actions/configure-pages': 6,
   'actions/upload-pages-artifact': 5,
   'actions/deploy-pages': 5,
-  'gradle/actions/setup-gradle': 5
+  'gradle/actions/setup-gradle': 5,
+  // v3.28 edge-functions.yml: setup-deno v2 memakai runs.using node24.
+  'denoland/setup-deno': 2
 };
 
 test('Workflow: semua action di major node24, tetap di-pin SHA + komentar versi', () => {
