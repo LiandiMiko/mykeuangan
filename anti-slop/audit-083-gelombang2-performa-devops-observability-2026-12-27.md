@@ -47,7 +47,16 @@ Baseline: `0837801` (main, v3.27.0 + rilis APK otomatis). Sumber: rencana 5 gelo
 | actionlint, shellcheck, gitleaks 8.30.1, `deno lint`, ratchet `deno check` 45/45 | PASS (@anbu) |
 | E2E `v328-gelombang2.spec.js` 5/5; cek fungsional Chrome 390×844 sentuh dan 1280, terang + gelap | PASS (@jonin) |
 | perf A/B CPU 6x, 5.000 transaksi: tidak ada regresi blocking; long task prewarm terbesar turun dari 1317 ke 779 ms | PASS (@jonin) |
-| Suite Node penuh hasil integrasi, checkout LF, UTC + WIB | lihat PR |
+| Suite Node penuh hasil integrasi, checkout LF, UTC + WIB | PASS (1635/1635) |
+| CI PR #102: verify, E2E, Edge Functions (deno lint + ratchet), gitleaks, release migrations fresh + upgrade, wallet-ownership | PASS |
+| Produksi: 3 migrasi terpasang (buku besar `20261227164650`, `20261227164718`, `20261227164740`) | PASS |
+| Produksi: `telegram-bot` v40 `verify_jwt` false; POST tanpa secret 403, secret webhook salah 403, OPTIONS 204, GET 405 | PASS |
+| Produksi: jadwal `mk-cron-watchdog` (tiap jam :30) dan `mk-cron-log-retention` (04.00 WIB) aktif; run pertama keduanya `ok`, watchdog 0 alarm | PASS |
+
+## Catatan CI saat integrasi
+
+- `edge-functions.yml`: shell bawaan Actions memakai `bash -e`, sehingga exit non-nol `deno check` menghentikan langkah sebelum ratchet sempat menilai. Exit code kini ditangkap (`|| rc=$?`).
+- `tests/webauthn.test.js` 7c §1 gagal acak: tanda tangan DER P-256 sah kadang hanya 69 byte. Tes kini memeriksa struktur DER, bukan panjang 70–72 byte.
 
 ## Belum tercapai atau belum diverifikasi
 
