@@ -4925,6 +4925,28 @@
   }
 
 
+  /* ===== Gelombang 2 v3.28 — kontras WCAG AA (4,5:1) =====
+     Audit otomatis 10 kombinasi tema x terang/gelap: teks sekunder
+     slate-500 dan nominal rose-600 hanya 4,0-4,4:1 di atas permukaan
+     berwarna terang (kartu --mk-surface-elevated, baris transaksi,
+     tint brand/10); teks brand Pink/Blue terang 3,4-4,4:1 di atas
+     tint-nya. Nada dinaikkan sedikit (warna sama, lebih gelap):
+     #586679 >= 4,9:1, #c8163f >= 4,8:1, pink-700/blue-700 >= 5:1 di
+     permukaan itu. :where() menjaga spesifisitas setara utilitas,
+     jadi hover:text-* tetap menang. Pixel/Ramp punya override
+     slate-500 sendiri (lihat blok tema masing-masing). */
+  :where(html:not(.dark):not(.theme-pixel):not(.theme-ramp)) .text-slate-500 { color: #586679; }
+  :where(html:not(.dark):not(.theme-ramp)) .text-rose-600 { color: #c8163f; }
+  :where(html.theme-pink:not(.dark), html.theme-blue:not(.dark)) .text-brand { color: var(--color-brand-ink); }
+
+  /* Gelombang 2 v3.28: pemilih ikon kategori (ui-category-icons.js). */
+  .mk-caticon-opt[aria-pressed="true"] {
+    background-color: var(--color-brand);
+    color: #ffffff;
+    box-shadow: 0 0 0 2px var(--color-brand);
+  }
+  .theme-ramp .mk-caticon-opt[aria-pressed="true"] { color: #0c0a08; }
+
   /* ===== Tambal lag putaran 2 langkah 1 (v3.22.2): paint/scroll
      native. Diagnosis 10 Des 2026: web ringan, lag hanya APK WebView
      Capacitor; scroll 11–21 FPS di Pixel/Ramp/Forest. =====
@@ -5052,28 +5074,5 @@
   .view-section:not(.hide) > *.mk-panel-open-details{
     contain:none;
   }
-
-
-  /* ===== Gelombang 2 v3.28 — kontras WCAG AA (4,5:1) =====
-     Audit otomatis 10 kombinasi tema x terang/gelap: teks sekunder
-     slate-500 dan nominal rose-600 hanya 4,0-4,4:1 di atas permukaan
-     berwarna terang (kartu --mk-surface-elevated, baris transaksi,
-     tint brand/10); teks brand Pink/Blue terang 3,4-4,4:1 di atas
-     tint-nya. Nada dinaikkan sedikit (warna sama, lebih gelap):
-     #586679 >= 4,9:1, #c8163f >= 4,8:1, pink-700/blue-700 >= 5:1 di
-     permukaan itu. :where() menjaga spesifisitas setara utilitas,
-     jadi hover:text-* tetap menang. Pixel/Ramp punya override
-     slate-500 sendiri (lihat blok tema masing-masing). */
-  :where(html:not(.dark):not(.theme-pixel):not(.theme-ramp)) .text-slate-500 { color: #586679; }
-  :where(html:not(.dark):not(.theme-ramp)) .text-rose-600 { color: #c8163f; }
-  :where(html.theme-pink:not(.dark), html.theme-blue:not(.dark)) .text-brand { color: var(--color-brand-ink); }
-
-  /* Gelombang 2 v3.28: pemilih ikon kategori (ui-category-icons.js). */
-  .mk-caticon-opt[aria-pressed="true"] {
-    background-color: var(--color-brand);
-    color: #ffffff;
-    box-shadow: 0 0 0 2px var(--color-brand);
-  }
-  .theme-ramp .mk-caticon-opt[aria-pressed="true"] { color: #0c0a08; }
 
 </style>

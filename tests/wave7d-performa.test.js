@@ -208,7 +208,7 @@ test('7d-b dist: SEMUA tag app defer, jumlah = file dist/app minus modul lazy, u
   const lazyFiles = ['ui-assets.js','ui-asset-ops.js','ui-debts.js','ui-reports.js','ui-feat-settings.js','ui-reminders.js','transaction-import.js', 'ui-admin.js', 'ui-ai.js', 'ui-export.js',
     'ui-feat-backup.js', 'ui-pro-palette.js', 'ui-pro-reports.js', 'ui-pro-insights.js',
     // Gelombang 2 v3.28: restore backup, zakat, onboarding ikut malas.
-    'finance-analysis-restore.js', 'ui-zakat.js', 'ui-feat-onboarding.js',
+    'finance-analysis-restore.js', 'ui-zakat.js', 'ui-feat-onboarding.js', 'ui-category-icons.js',
     // Tambal lag 2 langkah 3: kamus EN malas, dimuat ensureLangDict.
     'i18n-en.js'];
   assert.equal(deferTags.length, appFiles.length - lazyFiles.length,

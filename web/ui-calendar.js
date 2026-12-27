@@ -221,7 +221,7 @@
     let html = '<div class="flex items-center justify-between mb-1">' +
       '<span class="text-xs font-bold ' +
       (isToday ? 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-brand text-white inline-flex items-center justify-center' : 'text-slate-700 dark:text-slate-200') + '">' + d + '</span>';
-    if (dateStr > (typeof localToday==='function'?localToday():'')) html += '<span class="text-[11px] font-bold px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">nanti</span>';
+    if (dateStr > (typeof localToday==='function'?localToday():'')) html += '<span class="text-xs font-bold px-1 rounded bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">nanti</span>';
     if (hasData) html += '<span class="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">' + visibleCount + 'x</span>';
     html += '</div>';
 
