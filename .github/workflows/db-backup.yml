@@ -1,18 +1,22 @@
 name: Backup DB terenkripsi + latihan restore
 
-# v3.28: backup harian DB produksi (skema public + auth) dengan
-# pg_dump Postgres 17, dienkripsi age ke kunci publik pemilik, disimpan
-# sebagai artifact 7 hari. Job kedua memulihkan backup itu ke Postgres
-# sekali pakai dan mencocokkan hitungan baris tabel kunci.
+# v3.28: backup harian DB produksi (skema public + auth, tanpa data
+# sesi/token auth) dengan pg_dump Postgres 17, dienkripsi age, lalu
+# dipulihkan di job yang SAMA ke Postgres sekali pakai dan dicocokkan
+# hitungan baris tabel kunci.
 #
-# Secret (diisi pemilik, lihat docs/BACKUP-DB.md):
-#   SUPABASE_DB_URL               connection string session pooler
-#   BACKUP_ENCRYPTION_PUBLIC_KEY  recipient age (age1...)
-#   BACKUP_ENCRYPTION_PRIVATE_KEY identitas age khusus backup (opsional;
-#                                 tanpa ini latihan restore dilewati)
+# Kunci (review @akatsuki F1):
+#   * dump dienkripsi ke DUA recipient: kunci publik pemilik dan kunci
+#     efemeral yang dibuat di job ini. Latihan restore memakai identitas
+#     efemeral, lalu identitas itu dihapus. Kunci privat pemilik tidak
+#     pernah ada di GitHub.
+#   * job memakai Environment `backup`: SUPABASE_DB_URL dan
+#     BACKUP_ENCRYPTION_PUBLIC_KEY adalah secret Environment itu, dan
+#     Environment dibatasi ke branch main (lihat docs/BACKUP-DB.md).
+#   * upload artifact OPT-IN (variabel BACKUP_UPLOAD_ARTIFACT=true):
+#     repo publik, artifact bisa diunduh akun GitHub mana pun.
 # Secret belum ada = run hijau dengan notice "dilewati", bukan merah.
-# Repo publik: log, ringkasan, dan artifact bisa dilihat publik, jadi
-# tidak ada angka baris/isi data di log dan artifact selalu terenkripsi.
+# Log/ringkasan publik: tidak ada angka baris/isi data.
 on:
   schedule:
     # 21:30 UTC = 04:30 WIB, sesudah mk-cron-log-retention (04:00 WIB).
@@ -25,12 +29,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   backup:
-    name: Backup DB terenkripsi
+    name: Backup DB terenkripsi + latihan restore
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      ran: ${{ steps.gate.outputs.ran }}
-      file: ${{ steps.dump.outputs.file }}
+    environment: backup
+    services:
+      postgres:
+        # Digest = indeks multi-arch postgres:17 (17.12); sama dengan
+        # PG_IMAGE di scripts/db-backup.sh (asal digest dicatat di sana).
+        image: postgres:17@sha256:00bac32e99d4924150fa2a55aa5ae7ef0cea493b04f9484af55219ca20152a57
+        env:
+          POSTGRES_PASSWORD: drill-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Cek secret backup (lewati bila belum diisi)
         id: gate
@@ -42,11 +56,11 @@ jobs:
           [ -n "$SUPABASE_DB_URL" ] || missing="$missing SUPABASE_DB_URL"
           [ -n "$BACKUP_ENCRYPTION_PUBLIC_KEY" ] || missing="$missing BACKUP_ENCRYPTION_PUBLIC_KEY"
           if [ -n "$missing" ]; then
-            echo "::notice title=Backup DB dilewati::Secret belum diisi:$missing. Langkah pengisian ada di docs/BACKUP-DB.md."
+            echo "::notice title=Backup DB dilewati::Secret Environment 'backup' belum diisi:$missing. Langkah pengisian ada di docs/BACKUP-DB.md."
             {
               echo "### Backup DB dilewati"
               echo
-              echo "Secret belum diisi:$missing. Ini BUKAN bukti backup berjalan."
+              echo "Secret Environment \`backup\` belum diisi:$missing. Ini BUKAN bukti backup berjalan."
               echo "Isi secret sesuai docs/BACKUP-DB.md lalu jalankan ulang workflow ini."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "ran=false" >> "$GITHUB_OUTPUT"
@@ -57,20 +71,36 @@ jobs:
         if: steps.gate.outputs.ran == 'true'
         with:
           persist-credentials: false
-      - name: Pasang age terpin (versi + SHA-256)
+      - name: Pasang age + age-keygen terpin (versi + SHA-256)
         if: steps.gate.outputs.ran == 'true'
         run: bash scripts/install-age.sh
-      - name: pg_dump + enkripsi age
-        id: dump
+      - name: pg_dump + enkripsi + latihan restore (kunci efemeral)
         if: steps.gate.outputs.ran == 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_ENCRYPTION_PUBLIC_KEY: ${{ secrets.BACKUP_ENCRYPTION_PUBLIC_KEY }}
+          PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          set -euo pipefail
+          umask 077
+          keydir="$(mktemp -d)"
+          trap 'rm -rf -- "$keydir"' EXIT
+          # Identitas efemeral sejenis kunci pemilik: age menolak campuran
+          # recipient post-quantum (age1pq1...) dan X25519 klasik.
+          case "$BACKUP_ENCRYPTION_PUBLIC_KEY" in
+            age1pq1*) age-keygen -o "$keydir/drill.agekey" 2>/dev/null ;;
+            *) age-keygen -pq=false -o "$keydir/drill.agekey" 2>/dev/null ;;
+          esac
+          drill_recipient="$(age-keygen -y "$keydir/drill.agekey")"
           mkdir -p "$RUNNER_TEMP/backup-out"
-          BACKUP_OUT="$RUNNER_TEMP/backup-out" bash scripts/db-backup.sh
-      - name: Unggah backup terenkripsi (7 hari)
-        if: steps.gate.outputs.ran == 'true'
+          BACKUP_OUT="$RUNNER_TEMP/backup-out" BACKUP_EXTRA_RECIPIENT="$drill_recipient" \
+            bash scripts/db-backup.sh
+          backups=("$RUNNER_TEMP"/backup-out/*.tar.age)
+          env -u SUPABASE_DB_URL -u BACKUP_ENCRYPTION_PUBLIC_KEY \
+            BACKUP_FILE="${backups[0]}" AGE_IDENTITY_FILE="$keydir/drill.agekey" \
+            bash scripts/db-restore-drill.sh
+      - name: Unggah backup terenkripsi (opt-in, 7 hari)
+        if: steps.gate.outputs.ran == 'true' && vars.BACKUP_UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: db-backup-encrypted
@@ -78,60 +108,3 @@ jobs:
           retention-days: 7
           if-no-files-found: error
           compression-level: 0
-
-  restore-drill:
-    name: Latihan restore backup
-    needs: backup
-    if: needs.backup.outputs.ran == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: drill-only
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    steps:
-      - name: Cek kunci privat latihan restore
-        id: gate
-        env:
-          BACKUP_ENCRYPTION_PRIVATE_KEY: ${{ secrets.BACKUP_ENCRYPTION_PRIVATE_KEY }}
-        run: |
-          if [ -z "$BACKUP_ENCRYPTION_PRIVATE_KEY" ]; then
-            echo "::notice title=Latihan restore dilewati::Secret BACKUP_ENCRYPTION_PRIVATE_KEY belum diisi. Backup tetap tersimpan; latihan restore manual ada di docs/BACKUP-DB.md."
-            echo "### Latihan restore dilewati (BACKUP_ENCRYPTION_PRIVATE_KEY belum diisi)" >> "$GITHUB_STEP_SUMMARY"
-            echo "ran=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ran=true" >> "$GITHUB_OUTPUT"
-          fi
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-        if: steps.gate.outputs.ran == 'true'
-        with:
-          persist-credentials: false
-      - name: Unduh backup terenkripsi
-        if: steps.gate.outputs.ran == 'true'
-        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
-        with:
-          name: db-backup-encrypted
-          path: ${{ runner.temp }}/backup-in
-      - name: Pasang age terpin (versi + SHA-256)
-        if: steps.gate.outputs.ran == 'true'
-        run: bash scripts/install-age.sh
-      - name: Dekripsi, restore, cocokkan hitungan baris kunci
-        if: steps.gate.outputs.ran == 'true'
-        env:
-          BACKUP_ENCRYPTION_PRIVATE_KEY: ${{ secrets.BACKUP_ENCRYPTION_PRIVATE_KEY }}
-          BACKUP_NAME: ${{ needs.backup.outputs.file }}
-          PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: |
-          set -euo pipefail
-          umask 077
-          identity="$RUNNER_TEMP/age-identity.txt"
-          trap 'rm -f -- "$identity"' EXIT
-          printf '%s\n' "$BACKUP_ENCRYPTION_PRIVATE_KEY" > "$identity"
-          BACKUP_FILE="$RUNNER_TEMP/backup-in/$BACKUP_NAME" AGE_IDENTITY_FILE="$identity" \
-            bash scripts/db-restore-drill.sh

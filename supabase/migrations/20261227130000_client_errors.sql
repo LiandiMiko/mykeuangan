@@ -10,6 +10,9 @@
 --     >= 4 digit (nominal, nomor telepon) di PESAN diganti penanda;
 --   * query string dan fragmen URL (skema://...) dibuang dari pesan,
 --     sumber, dan stack (callback OAuth membawa token di fragmen);
+--   * stack hanya menyimpan baris frame ("    at ..." V8 atau
+--     "fn@url:baris:kolom" Firefox/Safari); baris "Nama: pesan" di awal
+--     stack V8 (salinan pesan mentah sebelum disaring) dibuang;
 --   * tidak ada user agent, IP, atau payload transaksi.
 --
 -- Akses:
@@ -17,8 +20,11 @@
 --     klien tidak punya grant INSERT). EXECUTE hanya authenticated;
 --     anon ditolak (klien diam saja).
 --   * SELECT hanya admin aktif (policy is_admin) dan service_role.
---   * Batas laju per pengguna: 10 baris per menit, 200 per 24 jam
---     (advisory lock per pengguna, jadi request paralel tidak lolos).
+--   * Batas laju per pengguna: 10 baris per menit, 200 per 24 jam.
+--     pg_try_advisory_xact_lock per pengguna: request paralel yang kalah
+--     lock langsung ditolak (false), tidak antre. Lock + batas laju
+--     dicek SEBELUM regex penyaring dijalankan, jadi spam yang sudah
+--     melewati batas tidak membakar CPU regex.
 --   * Payload mentah > 16 KB ditolak utuh (return false).
 --
 -- Retensi 30 hari lewat public.purge_cron_logs (migrasi 20261227130200).
@@ -104,6 +110,29 @@ revoke all on function public.client_error_scrub(text, integer, boolean)
 grant execute on function public.client_error_scrub(text, integer, boolean)
   to service_role;
 
+-- Hanya baris frame stack: V8 "    at fn (url:1:2)" dan Firefox/Safari
+-- "fn@url:1:2". Baris lain (pesan "TypeError: ...", teks bebas) dibuang
+-- sebelum client_error_scrub. Sama dengan filter di
+-- web/client-error-reporter.js (stackFrames).
+create or replace function public.client_error_stack_frames(p_stack text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select pg_catalog.string_agg(t.line, E'\n' order by t.n)
+  from pg_catalog.regexp_split_to_table(
+         pg_catalog.replace(pg_catalog.left(p_stack, 8000), E'\r', ''), E'\n')
+       with ordinality as t(line, n)
+  where t.line ~ '^[[:space:]]+at[[:space:]]'
+     or t.line ~ '^[^[:space:]]*@[^[:space:]]*:[0-9]+:[0-9]+$';
+$$;
+
+revoke all on function public.client_error_stack_frames(text)
+  from public, anon, authenticated;
+grant execute on function public.client_error_stack_frames(text)
+  to service_role;
+
 create or replace function public.log_client_error(
   p_kind        text,
   p_message     text,
@@ -145,13 +174,10 @@ begin
     return false;
   end if;
 
-  v_message := public.client_error_scrub(p_message, 300, true);
-  if v_message is null then
+  if not pg_catalog.pg_try_advisory_xact_lock(
+       pg_catalog.hashtextextended('client_errors:' || v_uid::text, 0)) then
     return false;
   end if;
-
-  perform pg_catalog.pg_advisory_xact_lock(
-    pg_catalog.hashtextextended('client_errors:' || v_uid::text, 0));
 
   if (select count(*) from public.client_errors e
        where e.user_id = v_uid
@@ -161,6 +187,11 @@ begin
   if (select count(*) from public.client_errors e
        where e.user_id = v_uid
          and e.created_at > pg_catalog.now() - interval '24 hours') >= v_per_day then
+    return false;
+  end if;
+
+  v_message := public.client_error_scrub(p_message, 300, true);
+  if v_message is null then
     return false;
   end if;
 
@@ -174,7 +205,7 @@ begin
     v_uid,
     p_kind,
     v_message,
-    public.client_error_scrub(p_stack, 2000, false),
+    public.client_error_scrub(public.client_error_stack_frames(p_stack), 2000, false),
     public.client_error_scrub(p_source, 200, false),
     case when p_line between 0 and 10000000 then p_line end,
     case when p_col between 0 and 10000000 then p_col end,

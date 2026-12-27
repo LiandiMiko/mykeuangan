@@ -392,7 +392,13 @@ test('v3.28 dedupe gitleaks: satu pemindaian per PR/push, verify required bergan
   assert.doesNotMatch(scan, /name: Secret scanning \(gitleaks\)\r?\n\s+runs-on/, 'nama check tidak boleh dobel');
   const verify = deploy.split(/\r?\n  verify:\r?\n/)[1].split(/\r?\n  deploy:\r?\n/)[0];
   assert.match(verify, /needs: gitleaks/);
-  assert.match(verify, /if: \$\{\{ !cancelled\(\) \}\}/);
+  // Review F5: always(), bukan !cancelled(); langkah pertama gagal bila
+  // gitleaks bukan success (termasuk cancelled/skipped).
+  assert.match(verify, /if: \$\{\{ always\(\) \}\}/);
+  assert.doesNotMatch(verify, /!cancelled\(\)/);
+  // Grup concurrency PR memakai nomor PR, bukan head_ref.
+  assert.match(deploy, /format\('pr-\{0\}', github\.event\.pull_request\.number\)/);
+  assert.doesNotMatch(deploy, /github\.head_ref/);
   assert.match(verify, /GITLEAKS_RESULT: \$\{\{ needs\.gitleaks\.result \}\}/);
   assert.match(verify, /"\$GITLEAKS_RESULT" != "success"/);
   assert.doesNotMatch(verify, /gitleaks git \./, 'verify tidak memindai ulang');

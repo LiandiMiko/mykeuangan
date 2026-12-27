@@ -31,7 +31,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: edge-functions-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  group: edge-functions-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   deno:

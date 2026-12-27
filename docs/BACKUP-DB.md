@@ -5,10 +5,19 @@ produksi setiap hari pukul 04.30 WIB dan bisa dijalankan manual
 (**Actions → Backup DB terenkripsi + latihan restore → Run workflow**).
 
 Isi backup: skema `public` (semua data aplikasi) dan `auth` (akun,
-identitas Google, sesi) dalam format `pg_dump --format=custom`, plus
-hitungan baris tabel kunci sebelum dan sesudah dump. Bundel dienkripsi
-dengan [age](https://age-encryption.org) ke kunci publik pemilik, lalu
-disimpan sebagai artifact `db-backup-encrypted` selama 7 hari.
+identitas Google, faktor MFA) dalam format `pg_dump --format=custom`,
+plus hitungan baris tabel kunci sebelum dan sesudah dump. Data sesi dan
+token auth sengaja TIDAK ikut (`--exclude-table-data`):
+`auth.refresh_tokens`, `auth.sessions`, `auth.mfa_amr_claims`,
+`auth.mfa_challenges`, `auth.flow_state`, `auth.one_time_tokens`,
+`auth.audit_log_entries`. Strukturnya tetap ikut; sesudah restore,
+pengguna cukup login ulang.
+
+Bundel dienkripsi dengan [age](https://age-encryption.org) ke dua
+penerima: kunci publik pemilik dan kunci efemeral yang dibuat job itu
+sendiri. Job yang sama lalu memulihkan bundel ke Postgres 17 sekali
+pakai memakai kunci efemeral, mencocokkan hitungan baris, dan menghapus
+kunci efemeral. Kunci privat pemilik tidak pernah ada di GitHub.
 
 Yang TIDAK ikut: file Storage (foto struk di bucket), secret Edge
 Functions, isi Vault, jadwal pg_cron, dan konfigurasi Auth dashboard.
@@ -16,21 +25,34 @@ Itu didokumentasikan terpisah (`docs/AUTH-CONFIG.md`,
 `supabase/schedule.sql`, `docs/ROTASI-KUNCI.md`).
 
 Selama secret di bawah belum diisi, workflow tetap hijau dengan notice
-"Backup DB dilewati". Hijau tanpa notice = backup benar-benar jalan.
+"Backup DB dilewati". Hijau tanpa notice = backup + latihan restore
+benar-benar jalan.
 
-## Kenapa wajib terenkripsi
+## Kenapa wajib terenkripsi, dan kenapa artifact opt-in
 
 Repo ini **publik**. Log, ringkasan job, dan artifact workflow bisa
-diunduh orang lain. Karena itu:
+dilihat dan diunduh akun GitHub mana pun, dan unduhan itu bisa disimpan
+penyerang selamanya (simpan sekarang, coba buka nanti). Karena itu:
 
 - dump tidak pernah diunggah tanpa enkripsi;
+- **upload artifact mati secara bawaan.** Hanya aktif bila variabel
+  repo `BACKUP_UPLOAD_ARTIFACT` bernilai `true` (Settings → Secrets and
+  variables → Actions → Variables). Tanpa itu, workflow tetap
+  membuktikan backup bisa dibuat dan dipulihkan, tetapi bundelnya ikut
+  hilang bersama runner;
+- arsip jangka panjang sebaiknya disimpan di storage privat milik
+  pemilik (mis. drive pribadi atau bucket privat), tetap dalam bentuk
+  terenkripsi, bukan sebagai artifact repo publik;
 - log dan ringkasan hanya berisi status cocok/tidak per tabel, tanpa
   angka baris, ukuran dump, atau teks error pg_restore;
-- connection string hanya lewat env ke container `postgres:17`, tidak
-  pernah sebagai argumen baris perintah.
+- connection string masuk ke container `postgres:17` lewat env, jadi
+  tidak muncul di argumen `docker run` maupun log. Di dalam container,
+  `psql`/`pg_dump` menerimanya sebagai argumen proses; itu dapat
+  diterima karena runner dan container sekali pakai. `tar` dan `age`
+  dijalankan tanpa variabel URL itu di environment-nya.
 
-Siapa pun yang memegang kunci privat age bisa membaca backup. Simpan
-kunci privat di pengelola password, bukan di repo.
+Siapa pun yang memegang kunci privat age pemilik bisa membaca backup.
+Simpan kunci privat di pengelola password, bukan di repo.
 
 ## Langkah pemilik mengisi secret (sekali)
 
@@ -45,15 +67,15 @@ age-keygen -o mykeuguech-backup.agekey
 
 Perintah itu mencetak `Public key: age1...`. age 1.3 ke atas membuat
 kunci post-quantum hybrid secara bawaan (`age1pq1...`, kunci privat
-`AGE-SECRET-KEY-PQ-1...`); itu yang disarankan karena artifact repo
-publik bisa disimpan orang lalu dicoba dibuka bertahun-tahun kemudian.
-Workflow memasang age 1.4.0 terpin (`scripts/install-age.sh`), jadi
-kunci PQ maupun X25519 klasik sama-sama didukung. Untuk restore manual,
-pakai age 1.3 atau lebih baru.
+`AGE-SECRET-KEY-PQ-1...`); itu yang disarankan karena bundel bisa
+disimpan orang lalu dicoba dibuka bertahun-tahun kemudian. Workflow
+membuat kunci efemeral sejenis dengan kunci pemilik (age menolak
+campuran penerima PQ dan X25519 klasik), jadi kedua jenis didukung.
+Untuk restore manual, pakai age 1.3 atau lebih baru.
 
 File `mykeuguech-backup.agekey` berisi kunci privat. Simpan file itu di
 pengelola password + satu salinan offline. Simpan di luar folder repo
-dan jangan pernah commit.
+dan jangan pernah commit. Kunci privat ini TIDAK diisi ke GitHub.
 
 ### 2. Ambil connection string session pooler
 
@@ -69,44 +91,67 @@ Reset password bila lupa; reset memutus koneksi lain yang memakai
 password lama). Role `postgres` dibutuhkan karena dump membaca skema
 `auth`.
 
-### 3. Isi GitHub Secrets
+### 3. Buat Environment `backup` dan isi secret di sana
 
-GitHub repo → **Settings → Secrets and variables → Actions → New
-repository secret**:
+Secret backup disimpan di Environment, bukan secret repo, supaya hanya
+job yang memakai Environment itu dari branch `main` yang bisa
+membacanya.
 
-| Nama secret | Isi | Wajib |
-| --- | --- | --- |
-| `SUPABASE_DB_URL` | connection string langkah 2 | ya |
-| `BACKUP_ENCRYPTION_PUBLIC_KEY` | baris `age1...` dari langkah 1 | ya |
-| `BACKUP_ENCRYPTION_PRIVATE_KEY` | isi lengkap file `.agekey` (baris `AGE-SECRET-KEY-...`) | tidak; tanpa ini latihan restore dilewati |
+1. GitHub repo → **Settings → Environments → New environment** → nama
+   `backup` → **Configure environment**.
+2. **Deployment branches and tags** → **Selected branches and tags** →
+   tambahkan aturan branch `main`. Jangan tambahkan required reviewer:
+   run terjadwal akan menunggu persetujuan setiap hari.
+3. Di bagian **Environment secrets** → **Add environment secret**:
 
-Pertimbangan `BACKUP_ENCRYPTION_PRIVATE_KEY`: latihan restore otomatis
-butuh kunci privat di GitHub Secrets. Secret hanya terbaca workflow di
-repo ini (tidak oleh PR dari fork), tetapi siapa pun yang bisa
-mengubah workflow di branch repo ini bisa membacanya. Bila itu tidak
-bisa diterima, kosongkan secret ini dan lakukan latihan restore manual
-(bagian di bawah) sebulan sekali.
+| Nama secret (Environment `backup`) | Isi |
+| --- | --- |
+| `SUPABASE_DB_URL` | connection string langkah 2 |
+| `BACKUP_ENCRYPTION_PUBLIC_KEY` | baris `age1...` / `age1pq1...` dari langkah 1 |
+
+Bila secret yang sama pernah dibuat sebagai secret repo, hapus versi
+repo-nya supaya hanya Environment `backup` yang menyimpannya.
+
+4. Opsional, hanya bila memang ingin menyimpan bundel terenkripsi
+   sebagai artifact 7 hari (lihat risiko di atas): **Settings → Secrets
+   and variables → Actions → Variables → New repository variable**,
+   nama `BACKUP_UPLOAD_ARTIFACT`, nilai `true`.
 
 ### 4. Jalankan sekali manual
 
 Actions → **Backup DB terenkripsi + latihan restore** → **Run
-workflow**. Harapan:
+workflow** (branch `main`). Harapan: job **Backup DB terenkripsi +
+latihan restore** hijau tanpa notice "dilewati", dengan tabel status
+"cocok" untuk `auth.users`, `public.profiles`, `public.transactions`,
+`public.wallets`, dan tabel kunci lain di ringkasan run. Artifact
+`db-backup-encrypted` hanya muncul bila langkah 3.4 diaktifkan.
 
-- job **Backup DB terenkripsi** hijau, artifact `db-backup-encrypted`
-  muncul di halaman run;
-- job **Latihan restore backup** hijau dengan tabel status "cocok"
-  untuk `auth.users`, `public.profiles`, `public.transactions`,
-  `public.wallets`, dan tabel kunci lain.
+## Backup manual ke storage privat
 
-## Latihan restore manual / restore sungguhan
-
-Butuh Docker dan age di komputer sendiri.
+Untuk arsip jangka panjang tanpa artifact publik, jalankan skrip yang
+sama di komputer sendiri (butuh Docker + age, Linux/macOS/WSL):
 
 ```bash
-# 1. Unduh artifact db-backup-encrypted dari halaman run, ekstrak zip-nya.
-# 2. Jalankan Postgres 17 kosong.
+export SUPABASE_DB_URL='<connection string langkah 2>'   # ketik sendiri, jangan simpan di riwayat bersama
+export BACKUP_ENCRYPTION_PUBLIC_KEY='age1...'
+mkdir -p ~/arsip-mykeuguech
+BACKUP_OUT=~/arsip-mykeuguech bash scripts/db-backup.sh
+unset SUPABASE_DB_URL
+```
+
+Bundel `.tar.age` + `.sha256` di `~/arsip-mykeuguech` lalu dipindah ke
+storage privat.
+
+## Restore manual / restore sungguhan
+
+Butuh Docker, age 1.3+, dan bundel `.tar.age` (dari artifact opt-in
+atau arsip privat pemilik).
+
+```bash
+# 1. Jalankan Postgres 17 kosong.
 docker run -d --name mk-drill -e POSTGRES_PASSWORD=drill-only postgres:17
-# 3. Pulihkan + cocokkan hitungan (skrip yang sama dengan CI).
+# 2. Pulihkan + cocokkan hitungan (skrip yang sama dengan CI), memakai
+#    kunci privat pemilik.
 BACKUP_FILE=./mykeuguech-db-<UTC>.tar.age \
 AGE_IDENTITY_FILE=./mykeuguech-backup.agekey \
 PG_CONTAINER=mk-drill \
@@ -119,6 +164,19 @@ project Supabase baru (bencana), lihat urutan di
 yang sama dipakai, tetapi skema `auth` dipulihkan dengan
 `--data-only` ke project yang skema auth-nya sudah dibuat Supabase.
 
+## Rantai pasok
+
+- age 1.4.0 dipasang dari arsip rilis resmi dengan SHA-256 terpin
+  (`scripts/install-age.sh`, berisi `age` dan `age-keygen`). Hash itu
+  diambil dari unduhan pertama 27 Des 2026 (trust on first use) dan
+  belum diverifikasi dari sumber kedua. Pemilik sebaiknya memverifikasi
+  sekali, mis. mengunduh arsip yang sama dari jaringan lain lalu
+  membandingkan `sha256sum`, atau memeriksa bukti transparansi rilis
+  age (`.proof`) dengan alat yang disarankan proyek age.
+- Image Postgres dipin ke digest indeks multi-arch `postgres:17`
+  (17.12) di `scripts/db-backup.sh` dan service container workflow.
+  Menaikkan versi = ganti digest di kedua tempat bersamaan.
+
 ## Batas yang diketahui
 
 - Hitungan baris diambil sebelum dan sesudah `pg_dump` (bukan dalam
@@ -129,5 +187,6 @@ yang sama dipakai, tetapi skema `auth` dipulihkan dengan
   internal) bisa gagal dibuat di Postgres biasa. Itu dicatat sebagai
   jumlah "error objek" dan tidak menggagalkan latihan selama data
   tabel kunci lengkap.
-- Artifact hanya 7 hari. Untuk arsip lebih lama, unduh artifact
-  mingguan ke penyimpanan pribadi (tetap terenkripsi).
+- Tanpa `BACKUP_UPLOAD_ARTIFACT=true` workflow hanya membuktikan
+  backup + restore berjalan; salinan yang bisa dipulihkan harus
+  disimpan pemilik di storage privat.

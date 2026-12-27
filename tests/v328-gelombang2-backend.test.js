@@ -350,7 +350,7 @@ test('v3.28 reporter: error window dikirim tersaring (tanpa email/nominal/token/
   const r = loadReporter();
   r.listeners.error({
     message: 'x',
-    error: { message: 'Gagal simpan budi@contoh.id Rp 25.000 eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig', stack: 'at f (https://a.example/app/x.js?token=abc:1:2)' },
+    error: { message: 'Gagal simpan budi@contoh.id Rp 25.000 eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig', stack: 'Error: Gagal simpan budi@contoh.id Rp 25.000\n    at f (https://a.example/app/x.js?token=abc:1:2)' },
     filename: 'https://a.example/app/x.js?v=1#access_token=rahasia', lineno: 10, colno: 5,
   });
   await r.runTimers();
@@ -362,12 +362,42 @@ test('v3.28 reporter: error window dikirim tersaring (tanpa email/nominal/token/
   assert.match(args.p_message, /\[email\].*\[n\].*\[token\]/);
   assert.equal(args.p_source, 'https://a.example/app/x.js');
   assert.doesNotMatch(args.p_stack, /token=abc/);
+  // Review F4: baris "Nama: pesan" V8 tidak ikut di stack.
+  assert.equal(args.p_stack, 'at f (https://a.example/app/x.js)');
   assert.equal(args.p_line, 10);
   assert.equal(args.p_app_version, '3.28.0');
   assert.equal(args.p_platform, 'web');
   assert.match(args.p_fingerprint, /^[a-z0-9]{1,64}$/);
   assert.deepEqual(Object.keys(args).sort(), ['p_app_version', 'p_col', 'p_fingerprint', 'p_kind', 'p_line',
     'p_message', 'p_platform', 'p_source', 'p_stack']);
+});
+
+test('review F4: stackFrames hanya baris frame V8 + Firefox/Safari', () => {
+  const { api } = loadReporter();
+  const v8 = 'TypeError: gagal budi@contoh.id\n    at simpan (https://a/x.js:1:2)\r\n    at async Promise.all (index 0)';
+  assert.equal(api.stackFrames(v8), '    at simpan (https://a/x.js:1:2)\n    at async Promise.all (index 0)');
+  const ff = 'simpan@https://a/x.js:3:4\ncatatan bebas budi@contoh.id\n@https://a/y.js:5:6';
+  assert.equal(api.stackFrames(ff), 'simpan@https://a/x.js:3:4\n@https://a/y.js:5:6');
+  assert.equal(api.stackFrames('Error: hanya pesan'), null);
+  assert.equal(api.stackFrames(null), null);
+  // Filter sama persis dengan server (migrasi client_errors).
+  const sql = read('supabase/migrations/20261227130000_client_errors.sql');
+  assert.match(sql, /create or replace function public\.client_error_stack_frames\(p_stack text\)/);
+  assert.match(sql, /where t\.line ~ '\^\[\[:space:\]\]\+at\[\[:space:\]\]'/);
+  assert.match(sql, /or t\.line ~ '\^\[\^\[:space:\]\]\*@\[\^\[:space:\]\]\*:\[0-9\]\+:\[0-9\]\+\$'/);
+  assert.match(sql, /public\.client_error_scrub\(public\.client_error_stack_frames\(p_stack\), 2000, false\)/);
+});
+
+test('review H2: try-lock + batas laju sebelum regex penyaring', () => {
+  const sql = read('supabase/migrations/20261227130000_client_errors.sql');
+  const body = sql.split('create or replace function public.log_client_error(')[1];
+  assert.match(body, /if not pg_catalog\.pg_try_advisory_xact_lock\(/);
+  assert.doesNotMatch(body, /perform pg_catalog\.pg_advisory_xact_lock\(/);
+  const lock = body.indexOf('pg_try_advisory_xact_lock');
+  const perDay = body.indexOf("interval '24 hours'");
+  const scrub = body.indexOf('client_error_scrub(p_message');
+  assert.ok(lock > 0 && lock < perDay && perDay < scrub, 'lock -> batas laju -> scrub');
+  assert.match(read('tests/sql/ci-run-release-migrations.sh'), /bash tests\/sql\/client-errors-trylock\.sh/);
 });
 
 test('v3.28 reporter: dedupe, sampling, noise, dan rejection', async () => {
@@ -579,7 +609,6 @@ test('v3.28 db-backup: lewati dengan notice bila secret kosong, terenkripsi, ret
   assert.match(wf, /schedule:/);
   assert.match(wf, /::notice title=Backup DB dilewati::/);
   assert.match(wf, /echo "ran=false" >> "\$GITHUB_OUTPUT"/);
-  assert.match(wf, /if: needs\.backup\.outputs\.ran == 'true'/);
   assert.match(wf, /retention-days: 7/);
   assert.match(wf, /BACKUP_ENCRYPTION_PUBLIC_KEY: \$\{\{ secrets\.BACKUP_ENCRYPTION_PUBLIC_KEY \}\}/);
   assert.match(wf, /SUPABASE_DB_URL: \$\{\{ secrets\.SUPABASE_DB_URL \}\}/);
@@ -597,9 +626,12 @@ test('v3.28 db-backup: lewati dengan notice bila secret kosong, terenkripsi, ret
   assert.match(installAge, /^AGE_VERSION=1\.4\.0$/m);
   assert.match(installAge, /^AGE_SHA256=[0-9a-f]{64}$/m);
   assert.match(installAge, /sha256sum -c/);
+  assert.match(installAge, /install -m 0755 "\$work\/age\/age-keygen" \/usr\/local\/bin\/age-keygen/);
   const backup = read('scripts/db-backup.sh');
-  assert.match(backup, /age -r "\$BACKUP_ENCRYPTION_PUBLIC_KEY"/);
-  assert.match(backup, /-e SUPABASE_DB_URL /, 'URL lewat env, bukan argumen');
+  assert.match(backup, /recipients=\(-r "\$BACKUP_ENCRYPTION_PUBLIC_KEY"\)/);
+  assert.match(backup, /recipients\+=\(-r "\$BACKUP_EXTRA_RECIPIENT"\)/);
+  assert.match(backup, /env -u SUPABASE_DB_URL age "\$\{recipients\[@\]\}"/);
+  assert.match(backup, /-e SUPABASE_DB_URL /, 'URL lewat env docker, bukan argumen docker run');
   assert.match(backup, /trap cleanup EXIT/);
   assert.match(backup, /--schema=public --schema=auth/);
   const drill = read('scripts/db-restore-drill.sh');
@@ -607,6 +639,47 @@ test('v3.28 db-backup: lewati dengan notice bila secret kosong, terenkripsi, ret
   assert.match(drill, /db-backup-counts\.sql/);
   assert.doesNotMatch(drill, /\$before\.\.\$after/, 'angka baris tidak dicetak ke log publik');
   assert.ok(fs.existsSync('docs/BACKUP-DB.md'));
+});
+
+test('review F1: tanpa kunci privat di GitHub, Environment backup, artifact opt-in', () => {
+  const wf = read('.github/workflows/db-backup.yml');
+  const docs = read('docs/BACKUP-DB.md');
+  for (const [name, text] of [['db-backup.yml', wf], ['BACKUP-DB.md', docs],
+    ['db-backup.sh', read('scripts/db-backup.sh')], ['db-restore-drill.sh', read('scripts/db-restore-drill.sh')]]) {
+    assert.doesNotMatch(text, /BACKUP_ENCRYPTION_PRIVATE_KEY/, name);
+  }
+  // Satu job: backup + latihan restore, service Postgres di job itu.
+  const jobs = wf.split(/\njobs:\r?\n/)[1];
+  assert.equal([...jobs.matchAll(/^ {2}[a-z-]+:\r?\n/gm)].length, 1, 'hanya satu job');
+  assert.match(jobs, /^ {4}environment: backup$/m);
+  assert.match(jobs, /^ {4}services:\r?\n {6}postgres:/m);
+  // Identitas efemeral sejenis kunci pemilik, dua recipient, dihapus.
+  assert.match(wf, /age1pq1\*\) age-keygen -o "\$keydir\/drill\.agekey"/);
+  assert.match(wf, /\*\) age-keygen -pq=false -o "\$keydir\/drill\.agekey"/);
+  assert.match(wf, /drill_recipient="\$\(age-keygen -y "\$keydir\/drill\.agekey"\)"/);
+  assert.match(wf, /BACKUP_EXTRA_RECIPIENT="\$drill_recipient"/);
+  assert.match(wf, /trap 'rm -rf -- "\$keydir"' EXIT/);
+  assert.match(wf, /AGE_IDENTITY_FILE="\$keydir\/drill\.agekey"/);
+  // Upload artifact hanya bila variabel opt-in.
+  assert.match(wf, /if: steps\.gate\.outputs\.ran == 'true' && vars\.BACKUP_UPLOAD_ARTIFACT == 'true'\r?\n\s+uses: actions\/upload-artifact@/);
+  assert.match(docs, /BACKUP_UPLOAD_ARTIFACT/);
+  assert.match(docs, /Environment `backup`/);
+  assert.match(docs, /trust on first use/);
+});
+
+test('review F2/F3: data sesi/token auth tidak di-dump; image postgres dipin digest', () => {
+  const backup = read('scripts/db-backup.sh');
+  for (const t of ['refresh_tokens', 'sessions', 'mfa_amr_claims', 'mfa_challenges', 'flow_state',
+    'one_time_tokens', 'audit_log_entries']) {
+    assert.match(backup, new RegExp(`--exclude-table-data=auth\\.${t} `), t);
+  }
+  const digest = /postgres:17@sha256:([0-9a-f]{64})/;
+  const wf = read('.github/workflows/db-backup.yml');
+  const fromScript = digest.exec(backup);
+  const fromWf = digest.exec(wf);
+  assert.ok(fromScript && fromWf, 'digest dipin di skrip dan workflow');
+  assert.equal(fromScript[1], fromWf[1], 'digest skrip = digest service container');
+  assert.doesNotMatch(wf, /image: postgres:17\s*$/m);
 });
 
 test('v3.28 workflow baru dipin SHA + suite Node jalan di UTC dan WIB + cache npm', () => {

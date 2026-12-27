@@ -348,6 +348,9 @@ function formatWib(iso: string | null): string {
 export function formatCronAlert(alerts: CronAlert[]): string {
   const lines = alerts.map((a) => {
     const hours = thresholdHours(a.threshold);
+    // last_error (cron_job_runs.error, dipotong) ikut ke chat admin. Pesan error
+    // job TIDAK BOLEH memuat email, user id, atau isi data pengguna; tulis
+    // konteks umum saja (mis. 'recurring partial') saat melempar error job.
     const head = a.reason === 'failed'
       ? `run terakhir gagal${a.last_error ? ` (${esc(String(a.last_error).slice(0, 200))})` : ''}`
       : `tidak ada run sukses dalam ${hours ?? '?'} jam`;

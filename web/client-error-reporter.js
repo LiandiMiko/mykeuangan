@@ -10,6 +10,7 @@
 //   * tanpa PII: email, token mirip JWT, string acak panjang, deret
 //     angka >= 4 digit di pesan (nominal), dan query/fragmen URL dibuang
 //     sebelum dikirim (server menyaring ulang dengan aturan yang sama);
+//     stack hanya menyimpan baris frame (baris "Nama: pesan" V8 dibuang);
 //     tidak ada isi transaksi, user agent, atau isi DB;
 //   * dedupe per sidik jari 10 menit, sampling SAMPLE_RATE per kejadian,
 //     maksimal MAX_PER_SESSION kiriman per sesi halaman;
@@ -59,6 +60,17 @@
     if (digits) v = v.replace(/[0-9][0-9.,]{2,}[0-9]/g, '[n]');
     v = v.trim();
     return v ? v.slice(0, max) : null;
+  }
+
+  // Hanya baris frame: V8 "    at fn (url:1:2)", Firefox/Safari
+  // "fn@url:1:2". Baris pertama stack V8 adalah "Nama: pesan" mentah
+  // (belum disaring) dan teks bebas lain tidak boleh ikut terkirim.
+  // Sama dengan public.client_error_stack_frames di server.
+  function stackFrames(stack) {
+    if (stack == null) return null;
+    const frames = String(stack).slice(0, 8000).replace(/\r/g, '').split('\n')
+      .filter((l) => /^\s+at\s|^\S*@\S*:\d+:\d+$/.test(l));
+    return frames.length ? frames.join('\n') : null;
   }
 
   function fingerprint(parts) {
@@ -121,7 +133,7 @@
       state.queue.push({
         p_kind: kind,
         p_message: msg,
-        p_stack: scrub(stack, 2000, false),
+        p_stack: scrub(stackFrames(stack), 2000, false),
         p_source: src,
         p_line: Number.isInteger(line) ? line : null,
         p_col: Number.isInteger(col) ? col : null,
@@ -217,5 +229,5 @@
     root.addEventListener('online', () => { flush(); });
   }
 
-  root.__mkClientErrorReporter = { capture, flush, scrub, fingerprint, state };
+  root.__mkClientErrorReporter = { capture, flush, scrub, stackFrames, fingerprint, state };
 })(typeof window !== 'undefined' ? window : globalThis);

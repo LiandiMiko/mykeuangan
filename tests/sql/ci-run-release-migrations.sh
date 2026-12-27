@@ -47,3 +47,5 @@ apply tests/sql/transaction-write-rpc-v2-regression.sql
 # Gelombang 2 v3.28 (belum terpasang ke produksi saat ditambahkan).
 apply tests/sql/client-errors-regression.sql
 apply tests/sql/cron-watchdog-regression.sql
+# Review H2: log_client_error kalah advisory lock -> false tanpa antre.
+bash tests/sql/client-errors-trylock.sh

@@ -12,8 +12,15 @@ begin
     raise exception 'authenticated wajib bisa memanggil log_client_error';
   end if;
   if has_function_privilege('authenticated', 'public.client_error_scrub(text, integer, boolean)', 'execute')
-     or has_function_privilege('anon', 'public.client_error_scrub(text, integer, boolean)', 'execute') then
-    raise exception 'helper scrub tidak boleh dipanggil klien';
+     or has_function_privilege('anon', 'public.client_error_scrub(text, integer, boolean)', 'execute')
+     or has_function_privilege('authenticated', 'public.client_error_stack_frames(text)', 'execute')
+     or has_function_privilege('anon', 'public.client_error_stack_frames(text)', 'execute') then
+    raise exception 'helper scrub/stack tidak boleh dipanggil klien';
+  end if;
+  if not exists (select 1 from pg_proc
+                 where oid = 'public.client_error_stack_frames(text)'::regprocedure
+                   and proconfig @> array['search_path=""']) then
+    raise exception 'client_error_stack_frames wajib search_path kosong';
   end if;
   if has_table_privilege('authenticated', 'public.client_errors', 'insert')
      or has_table_privilege('authenticated', 'public.client_errors', 'update')
@@ -59,6 +66,31 @@ begin
   end if;
 end $$;
 
+-- Review F4: stack hanya baris frame. Baris "Nama: pesan" V8 (salinan
+-- pesan mentah) dan teks bebas dibuang; frame V8 + Firefox/Safari tetap.
+do $$
+declare
+  v text;
+begin
+  v := public.client_error_stack_frames(
+    E'TypeError: gagal budi@contoh.id 25000\r\n'
+    || E'    at simpan (https://a.example/app/x.js?t=1:1:2)\n'
+    || E'catatan bebas budi@contoh.id\n'
+    || E'tambah@https://a.example/app/y.js:3:4\n'
+    || E'    at async Promise.all (index 0)');
+  if v is distinct from E'    at simpan (https://a.example/app/x.js?t=1:1:2)\n'
+                        || E'tambah@https://a.example/app/y.js:3:4\n'
+                        || E'    at async Promise.all (index 0)' then
+    raise exception 'filter frame salah: %', v;
+  end if;
+  if public.client_error_stack_frames(E'Error: hanya pesan\nbaris lain') is not null then
+    raise exception 'stack tanpa frame harus null';
+  end if;
+  if public.client_error_stack_frames(null) is not null then
+    raise exception 'stack null harus tetap null';
+  end if;
+end $$;
+
 insert into auth.users(id, email) values
   ('83000000-0000-0000-0000-000000000001', 'err-a@example.test'),
   ('83000000-0000-0000-0000-000000000002', 'err-b@example.test'),
@@ -96,7 +128,8 @@ begin
     raise exception 'pesan kosong harus ditolak';
   end if;
   for i in 1..12 loop
-    if public.log_client_error('error', 'TypeError ' || i, 'at f (https://x/app/a.js:1:2)',
+    if public.log_client_error('error', 'TypeError ' || i,
+         E'TypeError: rahasia budi@contoh.id\n    at f (https://x/app/a.js:1:2)',
          'https://x/app/a.js?token=abc', 1, 2, '3.28.0', 'android', 'abc123') then
       accepted := accepted + 1;
     end if;
@@ -126,6 +159,11 @@ begin
   end if;
   if exists (select 1 from public.client_errors where source ~ 'token' or source ~ '\?') then
     raise exception 'query string sumber tidak dibuang';
+  end if;
+  if exists (select 1 from public.client_errors
+             where user_id = '83000000-0000-0000-0000-000000000001'
+               and stack is distinct from 'at f (https://x/app/a.js:1:2)') then
+    raise exception 'stack tersimpan harus hanya baris frame (tanpa "TypeError: ..." / email)';
   end if;
   if exists (select 1 from public.client_errors where platform <> 'android' or app_version <> '3.28.0') then
     raise exception 'platform/app_version tervalidasi hilang';

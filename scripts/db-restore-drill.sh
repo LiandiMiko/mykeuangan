@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Latihan restore backup DB terenkripsi (v3.28). Dipanggil job
-# restore-drill di .github/workflows/db-backup.yml; bisa juga dipakai
-# pemilik secara lokal untuk restore sungguhan ke Postgres kosong.
+# Latihan restore backup DB terenkripsi (v3.28). Dipanggil job backup
+# di .github/workflows/db-backup.yml (identitas age efemeral yang dibuat
+# job itu); bisa juga dipakai pemilik secara lokal dengan kunci privatnya
+# sendiri untuk restore sungguhan ke Postgres kosong.
 #
 # Masukan (env):
 #   BACKUP_FILE         path mykeuguech-db-<UTC>.tar.age
-#   AGE_IDENTITY_FILE   file identitas age (kunci privat), mode 600
+#   AGE_IDENTITY_FILE   file identitas age (kunci privat efemeral atau
+#                       milik pemilik), mode 600
 #   PG_CONTAINER        ID container Postgres 17 sekali pakai (CI service)
 # Langkah: verifikasi sha256 -> dekripsi -> siapkan peran/ekstensi yang
 # dirujuk dump Supabase -> pg_restore (--no-owner --no-privileges) ->

@@ -8,7 +8,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.head_ref) || 'pages' }}
+  # Nomor PR (bukan head_ref: nama branch bisa sama di fork berbeda dan
+  # bisa dipakai ulang). Push/dispatch tetap satu grup 'pages'.
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # v3.28 dedupe gitleaks: SATU pemindaian per event (dulu dua: langkah
@@ -33,10 +35,11 @@ jobs:
 
   verify:
     needs: gitleaks
-    # Jalan walau gitleaks gagal, lalu gagal sendiri di langkah pertama:
-    # job yang di-skip karena dependensinya gagal dihitung "lolos" oleh
-    # required status check, jadi verify tidak boleh sekadar di-skip.
-    if: ${{ !cancelled() }}
+    # Selalu jalan (juga saat gitleaks gagal/batal/di-skip), lalu gagal
+    # sendiri di langkah pertama bila gitleaks bukan 'success': job yang
+    # di-skip karena dependensinya gagal dihitung "lolos" oleh required
+    # status check, jadi verify tidak boleh sekadar di-skip.
+    if: ${{ always() }}
     runs-on: ubuntu-latest
     outputs:
       pages_artifact: ${{ steps.artifact_meta.outputs.name }}
