@@ -491,7 +491,8 @@
   // renderDashboard. Utang/Piutang dikecualikan seperti di Histori.
 
   // U29: grup tanggal + total harian untuk Histori (per kolom tipe).
-  function historiGroupedHtml(rows, colClass, _iconCol, _iconBG, allRows) {
+  // Dipakai filterHistoriView (ui-feat-analytics.js) lewat root.
+  function historiGroupedHtml(rows, colClass, allRows) {
     let lastDay = '';
     return rows.map((tx) => {
       const day = String(tx.tanggal || '').slice(0, 10);
@@ -823,7 +824,6 @@
   function showAllHistori() {
     root.__mkHistoriShowAll = true;
     if (root.mkMotion) root.mkMotion.armUserMotion();
-    renderDashboard();
     if (typeof root.filterHistoriView === 'function') {
       try { root.filterHistoriView(); } catch (_) { /* abaikan */ }
     }
@@ -1120,26 +1120,12 @@
       el.innerText = '(' + periodLabel + ')';
     });
 
-    const listIn = document.getElementById('listViewIn');
-    const listOut = document.getElementById('listViewOut');
-    const hLimit = historiLimitFor(period);
-    if (listIn) {
-      const inData = txs.filter((tx) => tx.tipe === 'Pemasukan' && !isDebtRow(tx));
-      const shown = inData.slice(0, hLimit);
-      renderHtml(listIn, historiGroupedHtml(shown, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10', inData) ||
-        buildEmptyTxPlaceholder('Pemasukan'));
-      if (inData.length > shown.length) listIn.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(inData.length));
-      if (root.mkMotion) root.mkMotion.staggerIn(listIn);
-    }
-    if (listOut) {
-      const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtRow(tx));
-      const shown = outData.slice(0, hLimit);
-      renderHtml(listOut, historiGroupedHtml(shown, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10', outData) ||
-        buildEmptyTxPlaceholder('Pengeluaran'));
-      if (outData.length > shown.length) listOut.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(outData.length));
-      if (root.mkMotion) root.mkMotion.staggerIn(listOut);
-    }
-    if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
+    // Gelombang 2 v3.28: daftar Histori (#listViewIn/#listViewOut) TIDAK
+    // lagi digambar di sini — sisa sebelum render malas per view: tiap
+    // render Dashboard menggambar 2x50 baris + stagger di view Histori
+    // yang tersembunyi, lalu filterHistoriView (panel view histori,
+    // ui-feat-analytics.js) menggambarnya ulang saat Histori dibuka.
+    // Pemilik tunggalnya kini filterHistoriView.
 
     // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
     // sendiri supaya kegagalan satu widget tidak menggagalkan render
@@ -1363,8 +1349,10 @@
     buildEmptyTxPlaceholder,
     toggleTxActions,
     closeTxActions,
-    txMoreButtonHtml,
     buildTxRowHtml: buildDashTxItemHtml,
+    historiGroupedHtml,
+    historiLimitFor,
+    historiShowAllButtonHtml,
     txCategoryVisual,
     __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
   });

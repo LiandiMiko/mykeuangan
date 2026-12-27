@@ -32,7 +32,10 @@ test('baris transaksi: satu baris di HP + laci aksi ⋯ (Dashboard dan Histori)'
   assert.match(dashJs, /class="mk-tx-amount /);
   assert.match(dashJs, /\$\{txMoreButtonHtml\(tx\.kategori\)\}/);
   assert.match(dashJs, /buildTxRowHtml: buildDashTxItemHtml/);
-  assert.match(histJs, /root\.buildTxRowHtml\(tx, colClass\)/);
+  // Gelombang 2 v3.28: Histori memakai grup tanggal + pembangun baris
+  // bersama ui-dashboard.js (historiGroupedHtml -> buildDashTxItemHtml).
+  assert.match(histJs, /root\.historiGroupedHtml\(rows, colClass, allRows\)/);
+  assert.match(dashJs, /return head \+ buildDashTxItemHtml\(tx, colClass\);/);
   assert.doesNotMatch(histJs, /class="mk-tx-row /, 'tidak ada salinan kedua pembangun baris');
   assert.match(dashJs, /data-action="toggleTxActions" data-args='\["\$this"\]' aria-expanded="false"/);
   assert.match(dashJs, /ph ph-dots-three/, 'ikon dari subset Phosphor (dots-three regular)');

@@ -224,8 +224,12 @@ test('A2/6 render: 5 terakhir, terbaru dulu, nominal bertanda +/−, tanpa load 
   assert.ok(!html.includes('kopi'), 'transaksi ke-6/7 (terlama) tidak tampil');
   assert.match(html, /\+Rp\s500\.000/, 'pemasukan bertanda +');
   assert.match(html, /−Rp\s75\.000/, 'pengeluaran bertanda − (U+2212)');
-  // Histori memakai render yang sama: ikut bertanda.
-  assert.match(elements.listViewIn.innerHTML, /\+Rp\s8\.000\.000/);
+  // Gelombang 2 v3.28: renderDashboard tidak lagi menggambar daftar
+  // Histori (pemiliknya filterHistoriView, panel view histori); grup
+  // tanggal Histori memakai pembangun baris yang sama, jadi ikut bertanda.
+  assert.equal(elements.listViewIn.innerHTML || '', '', 'Dashboard tidak menyentuh daftar Histori');
+  const hist = sandbox.historiGroupedHtml(sandbox.DB.transactions.filter((x) => x.tipe === 'Pemasukan'), 'text-emerald-700');
+  assert.match(hist, /\+Rp\s8\.000\.000/);
 });
 
 test('A2/6 empty state memakai ulang placeholder + pesan campuran, dan Utang/Piutang dikecualikan', () => {
