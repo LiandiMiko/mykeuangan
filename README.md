@@ -837,7 +837,7 @@ Menambah kolom `profiles.password_changed_at` yang diisi trigger `AFTER UPDATE O
 -- Jalankan isi file: supabase/migrations/20261227090000_rls_active_user_initplan.sql
 ```
 
-Membuat ulang 19 policy yang memakai `public.is_active_user()` (11 "own rows", `users_read_own_chats`, 3 policy `transaction_attachments`, `workspace_members_delete_owner_or_self`, 3 policy `storage.objects` lampiran struk) dengan bentuk `(select public.is_active_user())`, supaya fungsi dievaluasi sekali per query, bukan per baris. Perintah, role, dan ekspresi lain tidak berubah. Regresi sintetis: `tests/sql/rls-active-user-initplan-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 71.
+Membuat ulang 19 policy yang memakai `public.is_active_user()` (11 "own rows", `users_read_own_chats`, 3 policy `transaction_attachments`, `workspace_members_delete_owner_or_self`, 3 policy `storage.objects` lampiran struk) dengan bentuk `(select public.is_active_user())`, supaya fungsi dievaluasi sekali per query, bukan per baris. Perintah, role, dan ekspresi lain tidak berubah. Regresi sintetis: `tests/sql/rls-active-user-initplan-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115219`, entri manifest applied). Jalankan sesudah Step 71.
 
 #### Step 73 — Batas percobaan password hapus akun (v3.27)
 
@@ -845,7 +845,7 @@ Membuat ulang 19 policy yang memakai `public.is_active_user()` (11 "own rows", `
 -- Jalankan isi file: supabase/migrations/20261227090100_delete_account_password_attempts.sql
 ```
 
-Membuat `public.delete_account_password_failures` (RLS deny-all, hanya `service_role`) + RPC `delete_account_begin_password_attempt` / `delete_account_clear_password_attempts` (EXECUTE hanya `service_role`). Edge Function `delete-account` mengunci verifikasi password setelah 5 gagal dalam 15 menit (429), sama dengan `admin-reauth`. Pasang SEBELUM deploy `delete-account` baru: fungsi gagal tertutup (500) bila RPC belum ada. Regresi sintetis: `tests/sql/delete-account-password-attempts-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 72.
+Membuat `public.delete_account_password_failures` (RLS deny-all, hanya `service_role`) + RPC `delete_account_begin_password_attempt` / `delete_account_clear_password_attempts` (EXECUTE hanya `service_role`). Edge Function `delete-account` mengunci verifikasi password setelah 5 gagal dalam 15 menit (429), sama dengan `admin-reauth`. Pasang SEBELUM deploy `delete-account` baru: fungsi gagal tertutup (500) bila RPC belum ada. Regresi sintetis: `tests/sql/delete-account-password-attempts-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115755`); `delete-account` baru di-deploy sesudahnya. Jalankan sesudah Step 72.
 
 #### Step 74 — RPC tulis transaksi satu round-trip (v3.27)
 
@@ -853,7 +853,7 @@ Membuat `public.delete_account_password_failures` (RLS deny-all, hanya `service_
 -- Jalankan isi file: supabase/migrations/20261227090200_transaction_write_rpc_v2.sql
 ```
 
-Menambah `add_transaction_v2`, `update_transaction_v2`, dan `sync_current_period_for_date` (SECURITY INVOKER, EXECUTE `authenticated`): insert/update + cek versi + `currentPeriod` dihitung server dalam satu transaksi. Klien web memakai RPC ini bila ada dan jatuh ke jalur PostgREST lama bila belum terpasang (PGRST202/404), jadi urutan deploy web vs migrasi bebas. Regresi sintetis: `tests/sql/transaction-write-rpc-v2-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 73.
+Menambah `add_transaction_v2`, `update_transaction_v2`, dan `sync_current_period_for_date` (SECURITY INVOKER, EXECUTE `authenticated`): insert/update + cek versi + `currentPeriod` dihitung server dalam satu transaksi. Klien web memakai RPC ini bila ada dan jatuh ke jalur PostgREST lama bila belum terpasang (PGRST202/404), jadi urutan deploy web vs migrasi bebas. Regresi sintetis: `tests/sql/transaction-write-rpc-v2-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115955`). Jalankan sesudah Step 73.
 
 ### Impor transaksi CSV
 

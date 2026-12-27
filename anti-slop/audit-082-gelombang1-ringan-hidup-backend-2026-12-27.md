@@ -23,7 +23,9 @@ Baseline: `a6ce560` (main, v3.26.1). Sumber: audit/brainstorm Konoha 27 Des 2026
 |---|---|
 | Review keamanan @akatsuki atas lockout, RLS, RPC v2 | PASS (tidak ada critical/high/medium) |
 | Regresi SQL di Postgres 17 lokal (fresh-feature + upgrade-v32052), migrasi dijalankan dua kali | PASS |
-| Suite Node penuh checkout LF, UTC + WIB | lihat commit rilis |
+| Suite Node penuh checkout LF, UTC + WIB | PASS (1582/1582) |
+| Produksi: 3 migrasi terpasang (buku besar `20261227115219`, `20261227115755`, `20261227115955`), `delete-account` v17 `verify_jwt` aktif | PASS |
+| Produksi: 19 policy terbungkus initplan, 0 tersisa; tabel percobaan RLS aktif; RPC lockout hanya service_role; RPC v2 authenticated, bukan anon | PASS |
 | Cek fungsional Chrome 390x844 touch: scrim tanpa blur, seret tutup/pantul, tarik-refresh, hapus baris FLIP, Chart 400 ms | PASS |
 | perf-ab CPU 6x: blocking tidak regresi (1354 vs 1357 ms median di mesin sibuk) | PASS |
 | `perf-gate` ganti tema lokal | FAIL lokal (juga pada baseline di mesin yang sama); lulus di CI |

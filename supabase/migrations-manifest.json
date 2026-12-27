@@ -512,6 +512,27 @@
       "name": "password_changed_at",
       "ledgerVersion": "20261224034921",
       "status": "applied"
+    },
+    {
+      "file": "20261227090000_rls_active_user_initplan.sql",
+      "version": "20261227090000",
+      "name": "rls_active_user_initplan",
+      "ledgerVersion": "20261227115219",
+      "status": "applied"
+    },
+    {
+      "file": "20261227090100_delete_account_password_attempts.sql",
+      "version": "20261227090100",
+      "name": "delete_account_password_attempts",
+      "ledgerVersion": "20261227115755",
+      "status": "applied"
+    },
+    {
+      "file": "20261227090200_transaction_write_rpc_v2.sql",
+      "version": "20261227090200",
+      "name": "transaction_write_rpc_v2",
+      "ledgerVersion": "20261227115955",
+      "status": "applied"
     }
   ]
 }
