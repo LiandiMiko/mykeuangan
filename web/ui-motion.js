@@ -84,16 +84,19 @@
   // mk-motion lama pada elemen yang sama supaya tidak menumpuk.
   // Mengembalikan Animation atau null (reduced-motion / tanpa WAAPI /
   // animate melempar) — pemanggil memasang state akhir sendiri.
+  // Animasi mk-motion terakhir per elemen dicatat sendiri. Dulu
+  // el.getAnimations() dipanggil per elemen; panggilan itu memaksa
+  // hitung gaya seluruh view yang baru tampil dan menjadi biaya
+  // terbesar pindah tab (profil CPU 6x 27 Des 2026: 474 ms / 9 kali).
+  var lastMotion = typeof WeakMap === 'function' ? new WeakMap() : null;
   function waapi(el, keyframes, options) {
     if (!el || typeof el.animate !== 'function' || !motionReady()) return null;
     try {
-      if (typeof el.getAnimations === 'function') {
-        el.getAnimations().forEach(function (a) {
-          if (a && a.id === 'mk-motion' && typeof a.cancel === 'function') a.cancel();
-        });
-      }
+      var prev = lastMotion ? lastMotion.get(el) : null;
+      if (prev && typeof prev.cancel === 'function') prev.cancel();
       var anim = el.animate(keyframes, options);
       if (anim) anim.id = 'mk-motion';
+      if (anim && lastMotion) lastMotion.set(el, anim);
       return anim || null;
     } catch (_) {
       return null;
@@ -164,32 +167,23 @@
 
   // ---- Animasi ----
 
-  // Masuk view: anak langsung view (zona/kartu) naik halus berurutan,
-  // maks 12 elemen pertama. Menggantikan kesan "lompat" toggle .hide
-  // tanpa menumpuk animasi CSS mk-theme-enter pada elemen yang sama
-  // (CSS itu menganimasikan section-nya, WAAPI anak-anaknya).
-  // Geser searah navigasi + naik, stagger 45 ms, total < 0,6 dtk —
-  // sama seperti pola GSAP lama minus scale yang mahal.
+  // Masuk view: SATU lapisan (section) bergeser searah navigasi +
+  // memudar, lewat animasi CSS mk-theme-enter yang sudah melekat pada
+  // .view-section (durasi/easing per tema). enterView hanya memasang
+  // arah geser (--mk-enter-shift) sebelum frame pertama.
+  // Lag pindah tab APK 27 Des 2026: dulu stagger WAAPI 12 anak. Anak di
+  // bawah layar memakai content-visibility: auto (tidak dirender), dan
+  // menganimasikannya memaksa semuanya dirender + masing-masing jadi
+  // lapisan GPU. Terukur CPU 6x seed 5.000, 12x ganti tab cepat: frame
+  // macet 971-1.419 ms -> 552-579 ms, frame >100 ms 9-14 -> 4-6, frame
+  // terburuk 349-366 -> 150 ms. Stagger 3 anak teratas masih 846-946 ms.
+  var ENTER_SHIFT_PX = 16;
   function enterView(section, direction) {
-    if (!section || !motionReady()) return false;
+    if (!section || !motionReady() || !section.style || typeof section.style.setProperty !== 'function') return false;
     var dir = direction === 1 || direction === -1 ? direction : 0;
-    var items = Array.prototype.slice.call(section.children || [], 0, 12)
-      .filter(function (el) { return el && el.nodeType === 1 && !el.classList.contains('hide'); });
-    if (!items.length) return false;
-    var started = false;
-    items.forEach(function (el, i) {
-      var anim = waapi(el, [
-        { transform: 'translate(' + (dir * 18) + 'px, 14px)', opacity: 0 },
-        { transform: 'translate(0px, 0px)', opacity: 1 }
-      ], {
-        duration: 240, delay: i * 18,
-        easing: EASE_OUT, fill: 'backwards'
-      });
-      if (anim) started = true;
-    });
-    return started;
+    section.style.setProperty('--mk-enter-shift', (dir * ENTER_SHIFT_PX) + 'px');
+    return true;
   }
-
   // Daftar (histori/transaksi terakhir): stagger maks 12 baris pertama.
   function staggerIn(container, selector) {
     if (!container || !motionReady() || motionSuppressed || !userMotionArmed() || !container.querySelectorAll) return false;
@@ -657,6 +651,13 @@
   // dari ikon tab aktif, digerakkan translateX; lebar tetap 56px
   // (w-14 ikon) jadi tanpa scale/layout. Resize = reposisi instan
   // lewat class tanpa transisi sesaat.
+  // Posisi ikon nav bawah hanya berubah saat ukuran layar berubah,
+  // jadi dihitung sekali per lebar layar dan disimpan. Dulu dibaca
+  // (getBoundingClientRect) di tiap pindah tab tepat sesudah view
+  // baru tampil = tata letak paksa sebelum frame pertama.
+  // Cache dibatalkan hanya lewat event resize/orientationchange:
+  // membaca window.innerWidth di sini juga memaksa tata letak.
+  var navOffsets = {};
   function slideNavIndicator(animate) {
     var nav = root.document && root.document.getElementById
       ? root.document.getElementById('mobileBottomNav') : null;
@@ -664,10 +665,16 @@
     var indicator = nav.querySelector('.mk-nav-indicator');
     var active = nav.querySelector('.mobile-nav-active .mobile-nav-icon');
     if (!indicator || !active || typeof active.getBoundingClientRect !== 'function') return false;
-    var navRect = nav.getBoundingClientRect();
-    var iconRect = active.getBoundingClientRect();
-    if (!navRect.width || !iconRect.width) return false;
-    var x = iconRect.left - navRect.left + (iconRect.width - 56) / 2;
+    var key = active.closest && active.closest('[data-mobile-nav]')
+      ? active.closest('[data-mobile-nav]').getAttribute('data-mobile-nav') : '';
+    var x = key ? navOffsets[key] : undefined;
+    if (typeof x !== 'number') {
+      var navRect = nav.getBoundingClientRect();
+      var iconRect = active.getBoundingClientRect();
+      if (!navRect.width || !iconRect.width) return false;
+      x = iconRect.left - navRect.left + (iconRect.width - 56) / 2;
+      if (key) navOffsets[key] = x;
+    }
     if (!animate || reducedMotion()) indicator.classList.add('mk-nav-indicator-instant');
     indicator.style.transform = 'translateX(' + Math.round(x) + 'px)';
     indicator.classList.add('mk-nav-indicator-ready');
@@ -680,8 +687,8 @@
     return true;
   }
   if (root.document && typeof root.addEventListener === 'function') {
-    root.addEventListener('resize', function () { slideNavIndicator(false); }, { passive: true });
-    root.addEventListener('orientationchange', function () { slideNavIndicator(false); }, { passive: true });
+    root.addEventListener('resize', function () { navOffsets = {}; slideNavIndicator(false); }, { passive: true });
+    root.addEventListener('orientationchange', function () { navOffsets = {}; slideNavIndicator(false); }, { passive: true });
   }
 
   root.mkMotion = {

@@ -1376,6 +1376,25 @@
     display: none !important;
   }
 
+  /* Lag pindah tab APK (27 Des 2026): view tersembunyi memakai
+     content-visibility: hidden, bukan display: none. display: none
+     membuang hasil hitung gaya + tata letak, jadi tiap tab dibuka
+     lagi 700-1.100 elemen dihitung ulang dari nol (terukur CPU 6x:
+     gaya+tata letak 1.361 ms -> 236 ms per 12 pindah tab).
+     content-visibility: hidden tetap melewati render isinya (tidak
+     tampil, tidak bisa difokus, tidak dibaca pembaca layar) tapi
+     menyimpan hasilnya. Tetap di alur (bukan absolute) supaya lebar
+     sama dengan saat tampil dan tata letak yang disimpan tetap sah. */
+  .view-section.hide {
+    display: block !important;
+    content-visibility: hidden;
+    height: 0;
+    margin-block: 0;
+    padding-block: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
   :where(button, a[href], summary, [role="button"], [role="tab"], [role="switch"], #mobileBottomNav) {
     touch-action: manipulation;
     user-select: none;
@@ -3949,11 +3968,15 @@
   }
 
 
+  /* --mk-enter-shift: arah geser searah navigasi (±16px), dipasang
+     mkMotion.enterView sebelum frame pertama. Satu lapisan untuk
+     seluruh view, bukan animasi per kartu (lag pindah tab APK). */
   @keyframes mk-theme-enter {
     from {
       opacity: 0.55;
       translate: var(--mk-enter-from);
       scale: var(--mk-enter-scale, 1);
+      transform: translateX(var(--mk-enter-shift, 0px));
     }
   }
 
