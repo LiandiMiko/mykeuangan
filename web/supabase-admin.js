@@ -466,6 +466,20 @@
       return { categoryRules: rules };
     },
 
+    // Gelombang 2 v3.28: ikon/emoji kategori ke settings per pengguna
+    // (key 'categoryIcons', RLS own-rows, tanpa migrasi). Validasi ketat:
+    // entri rusak DITOLAK dengan alasan.
+    async api_saveCategoryIcons(map) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeCategoryIcons !== 'function') {
+        throw new Error('Modul ikon kategori belum siap. Muat ulang aplikasi.');
+      }
+      const { icons, errors } = fp.normalizeCategoryIcons(map, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('categoryIcons', JSON.stringify(icons));
+      return { categoryIcons: icons };
+    },
+
     // Langkah 4 Catat Cepat: simpan penanda langganan ke settings
     // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
     // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.

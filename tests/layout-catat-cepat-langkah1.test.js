@@ -64,8 +64,12 @@ test('S6: label tombol Budgeting utuh di HP (tumpuk vertikal, tanpa truncate)', 
 
 test('S5: meta histori dapat lebar penuh — tombol aksi overlay hover/fokus di desktop', () => {
   const dashJs = read('web/ui-dashboard.js');
-  assert.match(dashJs, /sm:absolute sm:right-3 sm:top-1\/2 sm:-translate-y-1\/2/,
-    'tombol duplikat/edit/hapus tidak lagi memakan lebar meta di desktop');
+  // Gelombang 2 v3.28: aksi tidak lagi per baris — bilah inline laci
+  // bersama (#mkTxActions) menempel absolut di kanan baris saat hover.
+  const styles = read('src/styles.html');
+  assert.match(styles, /#mkTxActions\[data-mode="inline"\] \{\s*position: absolute; right: 0\.75rem; top: 50%; transform: translateY\(-50%\);/,
+    'tombol duplikat/edit/hapus tidak memakan lebar meta di desktop');
+  assert.match(styles, /\.mk-tx-row > \.mk-tx-more \{\s*position: absolute;/, '⋯ desktop juga tidak memakan lebar');
   assert.match(dashJs, /const dateText = .*formatTanggalLokal\(tx\.tanggal\)/);
   assert.match(dashJs, /const meta = dateText \+ ' · ' \+ escapeHtmlJS\(tx\.keterangan/);
   assert.match(dashJs, /truncate" title="\$\{meta\}">\$\{meta\}<\/p>/,

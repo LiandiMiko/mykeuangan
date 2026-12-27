@@ -24,7 +24,9 @@ test('U4/U10 form sticky lega + error dekat field aria', () => {
   assert.match(form, /aria-describedby/);
 });
 test('U17/U29 histori grup tanggal total harian + aksi wrap', () => {
-  for (const f of ['web/ui-dashboard.js', 'web/ui-feat-analytics.js']) {
+  // Gelombang 2 v3.28: grup tanggal satu sumber (ui-dashboard.js
+  // historiGroupedHtml) dipakai Histori lewat root.
+  for (const f of ['web/ui-dashboard.js']) {
     const s = read(f);
     assert.match(s, /mk-histori-day/, f);
     assert.match(s, /histori\.day_total/, f);
@@ -34,7 +36,7 @@ test('U17/U29 histori grup tanggal total harian + aksi wrap', () => {
   const dash = read('web/ui-dashboard.js');
   assert.match(dash, /mk-tx-actions/);
   assert.match(dash, /flex flex-wrap items-center/);
-  assert.match(read('web/ui-feat-analytics.js'), /root\.buildTxRowHtml\(tx, colClass\)/);
+  assert.match(read('web/ui-feat-analytics.js'), /root\.historiGroupedHtml\(rows, colClass, allRows\)/);
 });
 test('U18/U35/U9 subtab budgeting, filter lipat, dashboard lipat', () => {
   const b = read('src/budgeting.html');

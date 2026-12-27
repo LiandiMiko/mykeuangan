@@ -244,7 +244,7 @@
       return;
     }
     const walletSelectHtml = (typeof walletOptions === 'function')
-      ? `<div class="mt-3 text-left"><label for="batch-rec-wallet" class="block text-xs font-bold text-slate-500 mb-1">Dompet pencatatan (Rupiah)</label><select id="batch-rec-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions(defaultWalletId, false, { idrOnly: true })}</select></div>`
+      ? `<div class="mt-3 text-left"><label for="batch-rec-wallet" class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">Dompet pencatatan (Rupiah)</label><select id="batch-rec-wallet" class="swal2-input" style="margin:0;width:100%">${walletOptions(defaultWalletId, false, { idrOnly: true })}</select></div>`
       : '';
 
     const res = await Swal.fire({

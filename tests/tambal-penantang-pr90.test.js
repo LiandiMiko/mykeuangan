@@ -76,7 +76,8 @@ test('S3+S1 dashboard: total harian Histori hanya arus IDR; baris punya kolom te
     tx('Belanja USD', 'Pengeluaran', 500, { currency: 'USD', walletId: 'w-usd' }),
     tx('utang spinjam', 'Pengeluaran', 700000)
   ];
-  const html = sb.__mkDashPure.historiGroupedHtml(rows, 'c', 'i', 'b', rows);
+  // Gelombang 2 v3.28: parameter ikon/latar yang tak terpakai dibuang.
+  const html = sb.__mkDashPure.historiGroupedHtml(rows, 'c', rows);
   assert.match(html, /Total hari ini \(Rp\): Rp 100\.000/, 'total harian tidak mencampur penyesuaian/valas/utang');
   assert.match(html, /mk-tx-main/, 'kolom teks memakai kelas min-width S1');
   assert.match(html, /Makanan/);

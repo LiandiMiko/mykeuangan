@@ -365,7 +365,7 @@
     const container = document.getElementById('list-manual-assets');
     if (!container) return;
     if (!DB.assets || DB.assets.length === 0) {
-      renderHtml(container, '<p class="p-6 text-center text-xs text-slate-500 col-span-full">Belum ada aset. Klik "Tambah Aset".</p>');
+      renderHtml(container, '<p class="p-6 text-center text-xs text-slate-500 dark:text-slate-400 col-span-full">Belum ada aset. Klik "Tambah Aset".</p>');
       return;
     }
     renderHtml(container, DB.assets.map(buildAssetRowHtml).join(''));

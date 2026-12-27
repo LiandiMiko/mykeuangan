@@ -364,20 +364,29 @@
     const formTipeEl = document.getElementById('tr_tipe');
     const tipe = defaultTipe || (formTipeEl && formTipeEl.value === 'Pemasukan' ? 'pemasukan' : 'pengeluaran');
     const list = (DB.categories && DB.categories[tipe]) || [];
+    const txTipe = tipe === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran';
     const rowsHtml = list.length
       ? list.map((name) => {
         const safe = escapeHtmlJS(name);
-        const attr = escapeAttrJS(name);
+        // Gelombang 2 v3.28: ikon/emoji kategori — ketuk untuk memilih
+        // (pemilih di modul malas ui-category-icons.js).
+        const visual = typeof root.txCategoryVisual === 'function' ? root.txCategoryVisual(name, txTipe) : { icon: 'tag', tint: '' };
+        const glyph = visual.emoji
+          ? `<span class="mk-tx-emoji text-base leading-none" aria-hidden="true">${escapeHtmlJS(visual.emoji)}</span>`
+          : `<i class="ph ph-${visual.icon} text-base" aria-hidden="true"></i>`;
         return `
           <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 text-xs">
-            <span class="font-bold text-slate-800 dark:text-white truncate" title="${safe}">${safe}</span>
+            <span class="flex items-center gap-2 min-w-0">
+              <button type="button" ${mkActionAttrs('pickCategoryIconUI', [tipe, name])} aria-label="${escapeHtmlJS(t('caticon.change_for'))} ${safe}" title="${escapeHtmlJS(t('caticon.title'))}" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${visual.tint}">${glyph}</button>
+              <span class="font-bold text-slate-800 dark:text-white truncate" title="${safe}">${safe}</span>
+            </span>
             <div class="flex items-center gap-1 shrink-0">
               <button type="button" ${mkActionAttrs('renameCategoryUI', [tipe, name])} aria-label="Ubah nama ${safe}" class="w-9 h-9 rounded-lg bg-blue-50 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400 flex items-center justify-center"><i class="ph ph-pencil" aria-hidden="true"></i></button>
               <button type="button" ${mkActionAttrs('deleteCategoryUI', [tipe, name])} aria-label="Hapus kategori ${safe}" class="w-9 h-9 rounded-lg bg-rose-50 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center"><i class="ph ph-trash" aria-hidden="true"></i></button>
             </div>
           </div>`;
       }).join('')
-      : '<p class="text-xs text-slate-500 py-4 text-center">Belum ada kategori.</p>';
+      : '<p class="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Belum ada kategori.</p>';
 
     await Swal.fire({
       title: 'Kelola Kategori (' + (tipe === 'pemasukan' ? 'Pemasukan' : 'Pengeluaran') + ')',
@@ -408,6 +417,14 @@
     try {
       const data = await callServer('api_renameCategory', tipe, oldName, newName.trim());
       await refreshFromServer(data);
+      // Gelombang 2 v3.28: ikon/emoji pilihan ikut nama baru.
+      const icons = DB.categoryIcons && DB.categoryIcons[tipe];
+      if (icons && icons[oldName]) {
+        try {
+          if (root.mkLazy) await root.mkLazy.ensureAction('pickCategoryIconUI');
+          if (typeof root.moveCategoryIcon === 'function') await root.moveCategoryIcon(tipe, oldName, newName.trim());
+        } catch (_) { /* ganti nama tetap sukses; ikon bisa dipilih ulang */ }
+      }
       syncFormCategorySelect(newName.trim());
       await openManageCategoriesModal(tipe);
     } catch (e) { showActionError(e); }
@@ -1121,11 +1138,17 @@
       // Animasi keluar baris yang dihapus (visual saja; data tetap
       // ditentukan server + refreshFromServer di bawah).
       try {
-        const btn = Array.prototype.find.call(
+        // Baris transaksi utuh (.mk-tx-row) yang sedang terlihat. Gelombang
+        // 2 v3.28: tombol aksi Dashboard/Histori ada di laci bersama
+        // (#mkTxActions), bukan di dalam baris — baris dicari lewat
+        // data-tx-id. Baris lain (tabel Laporan) tetap lewat tombolnya.
+        const txRow = Array.prototype.find.call(
+          document.querySelectorAll('.mk-tx-row[data-tx-id]'),
+          (r) => r.getAttribute('data-tx-id') === String(id) && r.offsetParent !== null);
+        const btn = txRow ? null : Array.prototype.find.call(
           document.querySelectorAll('button[data-args]'),
-          (b) => (b.getAttribute('data-args') || '').includes(String(id)));
-        // Baris transaksi utuh (.mk-tx-row), bukan grup tombol aksinya.
-        const row = btn && (btn.closest('.mk-tx-row') || btn.closest('article, li, .mk-tx-item, div'));
+          (b) => !b.closest('#mkTxActions') && (b.getAttribute('data-args') || '').includes(String(id)));
+        const row = txRow || (btn && btn.closest('article, li, .mk-tx-item, div'));
         if (row && root.mkMotion) root.mkMotion.exitItem(row);
       } catch (_) { /* abaikan */ }
       try {

@@ -370,6 +370,17 @@
     } catch (_) { return []; }
   }
 
+  // Gelombang 2 v3.28: ikon/emoji kategori pilihan pengguna, pola sama
+  // (settings per pengguna, RLS own-rows, tanpa migrasi). Baca longgar.
+  function parseCategoryIconsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeCategoryIcons === 'function') return fp.normalizeCategoryIcons(parsed).icons;
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return { pengeluaran: {}, pemasukan: {} }; }
+  }
+
   // Langkah 4 Catat Cepat: penanda langganan (pola terkonfirmasi
   // + usulan ditolak), pola sama persis dengan template/aturan
   // (settings per pengguna, RLS own-rows, tanpa migrasi).
@@ -664,6 +675,7 @@
       debtDueDates: parseDebtDueDatesSetting(settings.debtDueDates),
       quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
       categoryRules: parseCategoryRulesSetting(settings.categoryRules),
+      categoryIcons: parseCategoryIconsSetting(settings.categoryIcons),
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
       reminderSettings: parseReminderSettingsSetting(settings.reminderSettings),

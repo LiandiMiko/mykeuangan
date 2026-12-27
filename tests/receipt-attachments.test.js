@@ -139,7 +139,8 @@ test('UI: kotak foto di form, thumbnail histori, viewer, i18n ID+EN', () => {
   assert.match(form, /accept="image\/jpeg,image\/png,image\/webp" capture="environment"/);
   const dash = read('web/ui-dashboard.js');
   assert.match(dash, /mkReceipt\.thumbHtml\(tx\)/);
-  assert.match(dash, /hydrateThumbs\(listIn\)/);
+  // Gelombang 2 v3.28: daftar Histori digambar filterHistoriView saja.
+  assert.match(read('web/ui-feat-analytics.js'), /hydrateThumbs\(listIn\)/);
   const i18n = read('src/i18n.html');
   assert.equal((i18n.match(/'receipt\.title'/g) || []).length, 2);
   assert.match(i18n, /'receipt\.title': 'Foto Struk'/);

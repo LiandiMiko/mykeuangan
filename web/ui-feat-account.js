@@ -883,11 +883,11 @@
     return `
       <div class="text-left space-y-3 text-xs">
         <div>
-          <label for="acc-display-name" class="block font-bold text-slate-500 mb-1">${t('akun.display_name')}</label>
+          <label for="acc-display-name" class="block font-bold text-slate-500 dark:text-slate-400 mb-1">${t('akun.display_name')}</label>
           <input id="acc-display-name" class="swal2-input" style="margin:0;width:100%" maxlength="60" value="${escapeHtmlJS(root.sessionUser || '')}">
         </div>
         <div class="pt-2 border-t border-slate-200 dark:border-slate-700" id="acc-biolock-section">
-          <span class="block font-bold text-slate-500 mb-1">${t('biolock.settings_label')} (${getBiolock() ? t('biolock.status_on') : hasPin ? t('biolock.status_pin') : t('biolock.status_off')})</span>
+          <span class="block font-bold text-slate-500 dark:text-slate-400 mb-1">${t('biolock.settings_label')} (${getBiolock() ? t('biolock.status_on') : hasPin ? t('biolock.status_pin') : t('biolock.status_off')})</span>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('biolock.settings_hint')}</p>
           <div class="flex flex-wrap gap-2 mt-2.5">
             ${getBiolock()
@@ -900,11 +900,11 @@
           <label for="acc-widget-balance" class="flex items-start gap-2 cursor-pointer">
             <input id="acc-widget-balance" type="checkbox" class="mt-0.5 accent-emerald-600" ${widgetBalanceShown ? 'checked' : ''}>
             <span>
-              <span class="block font-bold text-slate-500">${t('widget.show_balance')}</span>
+              <span class="block font-bold text-slate-500 dark:text-slate-400">${t('widget.show_balance')}</span>
               <span class="block text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">${t('widget.show_balance_hint')}</span>
             </span>
           </label>
-          <span class="block font-bold text-slate-500 mt-3 mb-1.5">${t('widget.theme')}</span>
+          <span class="block font-bold text-slate-500 dark:text-slate-400 mt-3 mb-1.5">${t('widget.theme')}</span>
           <div class="flex flex-wrap gap-1.5" role="radiogroup" aria-label="${t('widget.theme')}">${widgetThemeOptions}</div>
           <span class="block text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('widget.theme_hint')}</span>
         </div>

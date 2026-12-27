@@ -117,8 +117,23 @@
   }
   // Hasil di-cache per kategori+tipe: render 5.000 baris hanya
   // menguji regex sekali per kategori unik.
+  // Gelombang 2 v3.28: cache dibuang saat peta ikon pilihan pengguna
+  // berganti (refreshFromServer/muat awal selalu memasang objek baru).
   const txVisualCache = new Map();
+  let txVisualIcons = null;
+  // Ikon/emoji pilihan pengguna untuk kategori ini (DB.categoryIcons,
+  // dipilih di Kelola Kategori) — null bila tidak ada.
+  function customCategoryIcon(kategori, tipe) {
+    const all = (typeof DB !== 'undefined' && DB && DB.categoryIcons) || null;
+    const map = all && all[tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran'];
+    const entry = map && Object.prototype.hasOwnProperty.call(map, kategori) ? map[kategori] : null;
+    if (!entry || typeof entry !== 'object') return null;
+    if (entry.emoji) return { emoji: String(entry.emoji) };
+    return entry.icon ? { icon: String(entry.icon) } : null;
+  }
   function txCategoryVisual(kategori, tipe) {
+    const icons = (typeof DB !== 'undefined' && DB && DB.categoryIcons) || null;
+    if (icons !== txVisualIcons) { txVisualCache.clear(); txVisualIcons = icons; }
     const cacheKey = String(tipe || '') + '|' + String(kategori || '');
     const cached = txVisualCache.get(cacheKey);
     if (cached) return cached;
@@ -129,13 +144,16 @@
       if (key) group = TX_CATEGORY_GROUPS.find((g) => g.key === key) || null;
     }
     const isIn = tipe === 'Pemasukan';
-    const visual = group
+    const base = group
       ? { key: group.key, icon: group.icon, tint: group.tint }
       : {
         key: '',
         icon: isIn ? 'arrow-down-left' : 'receipt',
         tint: isIn ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10' : 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10'
       };
+    // Pilihan pengguna menang atas ikon tebakan; warna/kunci grup tetap.
+    const custom = customCategoryIcon(String(kategori || ''), tipe);
+    const visual = custom ? Object.assign({}, base, { icon: custom.icon || base.icon, emoji: custom.emoji || '' }) : base;
     if (txVisualCache.size > 500) txVisualCache.clear();
     txVisualCache.set(cacheKey, visual);
     return visual;
@@ -157,17 +175,15 @@
     const wallets = (typeof DB !== 'undefined' && DB && DB.wallets) || [];
     const walletText = wallets.length > 1 && typeof root.walletName === 'function' ? root.walletName(tx.walletId) : '';
     const meta = dateText + ' · ' + escapeHtmlJS(tx.keterangan || '-') + (walletText ? ' · ' + escapeHtmlJS(walletText) : '');
-    // Audit tampilan 27 Des 2026: di HP baris transaksi dulu ±190px
-    // karena tiga tombol aksi selalu tampil di baris kedua. Kini satu
-    // baris (ikon, nama, tanggal, nominal) + tombol ⋯ yang membuka
-    // laci aksi yang sama (.mk-tx-open). Desktop tidak berubah: aksi
-    // muncul saat hover/fokus.
+    // Audit tampilan 27 Des 2026: baris ringkas satu baris (ikon,
+    // nama, tanggal, nominal). Gelombang 2 v3.28: aksi salin/ubah/hapus
+    // TIDAK lagi dibangun per baris — tombol ⋯ membuka SATU laci aksi
+    // bersama (#mkTxActions) yang diisi sesuai baris ini (data-tx-id).
+    const rowId = escapeAttrJS(String(tx.id == null ? '' : tx.id));
     return `
-      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group" data-tx-cat="${visual.key || 'lain'}">
+      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors" data-tx-id="${rowId}" data-tx-cat="${visual.key || 'lain'}">
         <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-          <div class="mk-tx-icon w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${visual.tint}">
-            <i class="ph ph-${visual.icon} text-lg" aria-hidden="true"></i>
-          </div>
+          ${txIconHtml(visual)}
           <div class="min-w-0 flex-1">
             <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${safeCatHtml}">${safeCatHtml}</p>
             <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${meta}">${meta}</p>
@@ -176,56 +192,270 @@
         <div class="mk-tx-side flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
           ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
           <p class="mk-tx-amount ${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${sign}${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', ''))}</p>
-          <div class="mk-tx-actions flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
-            <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${safeCatHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-xl bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
-              <i class="ph ph-copy text-base" aria-hidden="true"></i>
-            </button>
-            <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${safeCatHtml}" title="Edit" class="w-11 h-11 rounded-xl bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
-              <i class="ph ph-pencil text-base" aria-hidden="true"></i>
-            </button>
-            <button type="button" ${mkActionAttrs('deleteTransaction', [tx.id])} aria-label="Hapus transaksi ${safeCatHtml}" title="Hapus" class="w-11 h-11 rounded-xl bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center hover:bg-rose-200 dark:hover:bg-rose-500/30">
-              <i class="ph ph-trash text-base" aria-hidden="true"></i>
-            </button>
-          </div>
         </div>
         ${txMoreButtonHtml(tx.kategori)}
       </div>`;
   }
 
-  // Tombol ⋯ (HP saja) pembuka laci aksi baris transaksi.
-  function txMoreButtonHtml(kategori) {
-    const label = escapeHtmlJS(t('tx.more_actions') + ' ' + String(kategori || ''));
-    return `<button type="button" class="mk-tx-more sm:hidden w-11 h-11 -mr-2.5 rounded-xl text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0" data-action="toggleTxActions" data-args='["$this"]' aria-expanded="false" aria-label="${label}" title="${label}"><i class="ph ph-dots-three text-xl" aria-hidden="true"></i></button>`;
+  // Ikon kategori baris: ikon Phosphor atau emoji pilihan pengguna.
+  function txIconHtml(visual) {
+    const glyph = visual.emoji
+      ? `<span class="mk-tx-emoji text-lg leading-none" aria-hidden="true">${escapeHtmlJS(visual.emoji)}</span>`
+      : `<i class="ph ph-${visual.icon} text-lg" aria-hidden="true"></i>`;
+    return `<div class="mk-tx-icon w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${visual.tint}">${glyph}</div>`;
   }
 
-  // Buka/tutup laci aksi satu baris; baris lain yang terbuka ditutup
-  // supaya hanya satu laci aktif. Tutup juga dengan Escape.
+  // Tombol ⋯ pembuka laci aksi bersama. Di HP selalu tampil; di
+  // desktop tampil saat hover/fokus baris (hover juga memasang bilah
+  // aksi langsung di baris, lihat bindTxActionHover).
+  function txMoreButtonHtml(kategori) {
+    const label = escapeHtmlJS(t('tx.more_actions') + ' ' + String(kategori || ''));
+    return `<button type="button" class="mk-tx-more w-11 h-11 -mr-2.5 sm:-mr-1 rounded-xl text-slate-500 dark:text-slate-400 flex items-center justify-center shrink-0" data-action="toggleTxActions" data-args='["$this"]' aria-expanded="false" aria-haspopup="true" aria-controls="mkTxActions" aria-label="${label}" title="${label}"><i class="ph ph-dots-three text-xl" aria-hidden="true"></i></button>`;
+  }
+
+  // ============================================================
+  // Gelombang 2 v3.28: LACI AKSI BERSAMA baris transaksi.
+  // Satu elemen #mkTxActions (dibuat sekali saat pertama dipakai)
+  // dipakai ulang untuk semua baris Dashboard + Histori; tombolnya
+  // diisi id baris aktif. Dulu tiap baris membawa 3 tombol aksi
+  // sendiri (ribuan elemen di Histori seed berat). Dua tampilan dari
+  // elemen yang sama:
+  //  - sheet  : HP/sentuh — sheet bawah modal (role=dialog, latar,
+  //             fokus terkurung, Esc/latar/seret ke bawah menutup,
+  //             fokus kembali ke ⋯).
+  //  - inline : desktop — bilah ikon menempel di kanan baris yang
+  //             di-hover / dibuka lewat ⋯ (role=toolbar), seperti
+  //             aksi hover lama.
+  // Aksi memakai rantai data-action "closeTxActions|<aksi>" dengan
+  // id baris, jadi dispatcher dan kontrak aksi lama
+  // (duplicateTransaction/editTransaction/deleteTransaction) utuh.
+  // ============================================================
+  const TX_ACTIONS = [
+    { action: 'duplicateTransaction', icon: 'ph-copy', key: 'tx.dup_short', cls: 'bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 hover:bg-slate-300/80 dark:hover:bg-slate-600/60' },
+    { action: 'editTransaction', icon: 'ph-pencil', key: 'btn.edit', cls: 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-500/30' },
+    { action: 'deleteTransaction', icon: 'ph-trash', key: 'btn.hapus', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-500/30' }
+  ];
+  let txSheet = null; // { el, scrim, title, meta, buttons }
+  let txSheetState = null; // { id, row, trigger, mode }
+  let lastTxPointerType = 'mouse';
+  let closeToken = 0;
+
+  function ensureTxSheet() {
+    if (txSheet && txSheet.el) return txSheet;
+    if (typeof document === 'undefined' || !document.createElement || !document.body) return null;
+    const scrim = document.createElement('div');
+    scrim.className = 'mk-txa-scrim';
+    scrim.hidden = true;
+    scrim.addEventListener('click', () => closeTxActions());
+    const el = document.createElement('div');
+    el.id = 'mkTxActions';
+    el.className = 'mk-tx-actions bg-white dark:bg-slate-900 mk-card-surface';
+    el.hidden = true;
+    renderHtml(el, '<span class="mk-txa-handle" aria-hidden="true"></span>'
+      + '<div class="mk-txa-head min-w-0"><p id="mkTxActionsTitle" class="text-sm font-bold text-slate-800 dark:text-white truncate"></p>'
+      + '<p id="mkTxActionsMeta" class="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums"></p></div>'
+      + '<div class="mk-txa-btns">' + TX_ACTIONS.map((a) => `<button type="button" data-action="closeTxActions|${a.action}" data-args="[]" class="mk-txa-btn rounded-xl flex items-center justify-center gap-2 font-bold text-sm ${a.cls}"><i class="ph ${a.icon} text-base" aria-hidden="true"></i><span class="mk-txa-label"></span></button>`).join('')
+      + '</div>');
+    el.addEventListener('keydown', onTxSheetKeydown);
+    // Fokus keluar dari bilah inline (Tab melewati baris): tutup.
+    el.addEventListener('focusout', (e) => {
+      if (!txSheetState || txSheetState.mode !== 'inline') return;
+      const next = e.relatedTarget;
+      if (next && (el.contains(next) || (txSheetState.row && txSheetState.row.contains(next)))) return;
+      closeTxActions({ restoreFocus: false });
+    });
+    // Seret ke bawah untuk menutup (initSheetDrag, ui-feat-native-ux).
+    el.__mkDismiss = () => { closeTxActions(); return true; };
+    document.body.appendChild(scrim);
+    document.body.appendChild(el);
+    txSheet = {
+      el,
+      scrim,
+      title: el.querySelector('#mkTxActionsTitle'),
+      meta: el.querySelector('#mkTxActionsMeta'),
+      buttons: Array.prototype.slice.call(el.querySelectorAll('.mk-txa-btn'))
+    };
+    return txSheet;
+  }
+
+  // HP (<640px) atau ketukan sentuh = sheet; mouse/keyboard desktop = inline.
+  function txSheetModeFor(pointerType) {
+    const phone = typeof root.matchMedia === 'function' && root.matchMedia('(max-width: 639.98px)').matches;
+    return phone || pointerType === 'touch' || pointerType === 'pen' ? 'sheet' : 'inline';
+  }
+
+  function txById(id) {
+    const list = (typeof DB !== 'undefined' && DB && DB.transactions) || [];
+    return list.find((x) => String(x.id) === String(id)) || null;
+  }
+
+  function fillTxSheet(sheet, tx, id) {
+    const cat = tx ? String(tx.kategori || '') : '';
+    sheet.title.textContent = cat || t('tx.actions_title');
+    const date = tx ? (typeof formatTanggalLokal === 'function' ? formatTanggalLokal(tx.tanggal) : String(tx.tanggal || '')) : '';
+    const amount = tx ? (typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', '')) : '';
+    sheet.meta.textContent = [date, amount].filter(Boolean).join(' · ');
+    const args = JSON.stringify([String(id)]);
+    sheet.buttons.forEach((btn, i) => {
+      const label = t(TX_ACTIONS[i].key);
+      btn.setAttribute('data-args', args);
+      btn.setAttribute('aria-label', label + (cat ? ' ' + cat : ''));
+      btn.title = label;
+      const span = btn.querySelector('.mk-txa-label');
+      if (span) span.textContent = label;
+    });
+  }
+
+  // Pasang laci untuk satu baris. 'inline' memindah elemen ke dalam
+  // baris (absolut kanan), 'sheet' ke body (fixed bawah).
+  function openTxActionsFor(row, trigger, mode, focusFirst) {
+    const sheet = ensureTxSheet();
+    if (!sheet || !row) return false;
+    const id = row.getAttribute('data-tx-id') || '';
+    const sameTarget = Boolean(txSheetState && txSheetState.row === row && txSheetState.mode === mode);
+    closeToken += 1; // batalkan animasi tutup yang masih berjalan
+    sheet.el.classList.remove('mk-txa-out', 'mk-sheet-out');
+    sheet.scrim.classList.remove('mk-txa-out');
+    if (txSheetState && !sameTarget) closeTxActions({ restoreFocus: false });
+    fillTxSheet(sheet, txById(id), id);
+    const el = sheet.el;
+    el.setAttribute('data-mode', mode);
+    if (mode === 'sheet') {
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-labelledby', 'mkTxActionsTitle');
+      el.removeAttribute('aria-label');
+      if (el.parentNode !== document.body) document.body.appendChild(el);
+      sheet.scrim.hidden = false;
+    } else {
+      el.setAttribute('role', 'toolbar');
+      el.removeAttribute('aria-modal');
+      el.removeAttribute('aria-labelledby');
+      el.setAttribute('aria-label', t('tx.actions_title') + ': ' + sheet.title.textContent);
+      if (el.parentNode !== row) row.appendChild(el);
+    }
+    el.hidden = false;
+    row.classList.add('mk-tx-open');
+    const more = row.querySelector('.mk-tx-more');
+    if (more) more.setAttribute('aria-expanded', 'true');
+    // opened = dibuka lewat ⋯ (bukan sekadar hover): ⋯ berikutnya menutup.
+    txSheetState = { id, row, trigger: trigger || more, mode, opened: Boolean(focusFirst) };
+    if (!sameTarget) {
+      // Sheet masuk lewat animasi CSS mkSheetUp (sama dengan sheet
+      // dialog); tombol muncul berurutan (revealTray, WAAPI murah).
+      if (root.mkMotion && typeof root.mkMotion.revealTray === 'function') {
+        root.mkMotion.revealTray(el.querySelector('.mk-txa-btns'));
+      }
+    }
+    if (focusFirst && sheet.buttons[0]) {
+      try { sheet.buttons[0].focus({ preventScroll: true }); } catch (_) { sheet.buttons[0].focus(); }
+    }
+    return true;
+  }
+
+  // Tutup laci. Sheet modal mengembalikan fokus ke ⋯ pemicunya
+  // (kecuali restoreFocus:false); bilah inline hanya bila diminta.
+  function closeTxActions(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    if (!txSheet || !txSheetState) return false;
+    const { row, trigger, mode } = txSheetState;
+    const el = txSheet.el;
+    txSheetState = null;
+    if (row) {
+      row.classList.remove('mk-tx-open');
+      const more = row.querySelector('.mk-tx-more');
+      if (more) more.setAttribute('aria-expanded', 'false');
+    }
+    const scrim = txSheet.scrim;
+    const token = ++closeToken;
+    const hide = () => {
+      if (token !== closeToken) return; // dibuka lagi sebelum animasi selesai
+      scrim.hidden = true;
+      scrim.classList.remove('mk-txa-out');
+      el.classList.remove('mk-txa-out', 'mk-sheet-out', 'mk-sheet-dragging');
+      el.style.removeProperty('transform');
+      el.style.removeProperty('transition');
+      el.hidden = true;
+      el.removeAttribute('data-mode');
+    };
+    const animate = mode === 'sheet' && !o.instant && typeof root.matchMedia === 'function'
+      && !root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (animate) {
+      // Keluar lebih cepat dari masuk (160 ms); seret-tutup melanjutkan
+      // dari posisi jari (mk-sheet-out, --mk-sheet-y dari initSheetDrag).
+      el.classList.remove('mk-sheet-dragging');
+      el.style.removeProperty('transform');
+      el.style.removeProperty('transition');
+      el.classList.add('mk-txa-out');
+      scrim.classList.add('mk-txa-out');
+      el.addEventListener('animationend', hide, { once: true });
+      setTimeout(hide, 320);
+    } else {
+      hide();
+    }
+    const wantFocus = o.restoreFocus === true || (mode === 'sheet' && o.restoreFocus !== false);
+    if (wantFocus && trigger && trigger.isConnected && typeof trigger.focus === 'function') {
+      try { trigger.focus({ preventScroll: true }); } catch (_) { trigger.focus(); }
+    }
+    return true;
+  }
+
+  // Aksi ⋯: buka laci untuk baris ini, atau tutup bila sudah terbuka.
   function toggleTxActions(btn) {
     const row = btn && btn.closest ? btn.closest('.mk-tx-row') : null;
-    if (!row) return;
-    const open = !row.classList.contains('mk-tx-open');
-    document.querySelectorAll('.mk-tx-row.mk-tx-open').forEach((other) => {
-      if (other === row) return;
-      other.classList.remove('mk-tx-open');
-      const ob = other.querySelector('.mk-tx-more');
-      if (ob) ob.setAttribute('aria-expanded', 'false');
-    });
-    row.classList.toggle('mk-tx-open', open);
-    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    if (open && root.mkMotion && typeof root.mkMotion.revealTray === 'function') {
-      root.mkMotion.revealTray(row.querySelector('.mk-tx-actions'));
+    if (!row) return false;
+    if (txSheetState && txSheetState.row === row && txSheetState.opened) {
+      closeTxActions({ restoreFocus: true });
+      return false;
     }
+    return openTxActionsFor(row, btn, txSheetModeFor(lastTxPointerType), true);
   }
-  if (typeof document !== 'undefined' && document.addEventListener) {
+
+  function onTxSheetKeydown(e) {
+    if (!txSheetState) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeTxActions({ restoreFocus: true });
+      return;
+    }
+    if (e.key !== 'Tab' || txSheetState.mode !== 'sheet') return;
+    // Fokus terkurung di sheet modal.
+    const items = txSheet.buttons;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+
+  // Desktop: hover baris memasang bilah aksi inline di baris itu
+  // (satu elemen yang berpindah), keluar baris = bilah dilepas.
+  function bindTxActionHover() {
+    if (typeof document === 'undefined' || !document.addEventListener || root.__mkTxActionHoverBound) return;
+    root.__mkTxActionHoverBound = true;
+    document.addEventListener('pointerdown', (e) => { lastTxPointerType = e.pointerType || 'mouse'; }, { capture: true, passive: true });
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      const row = document.querySelector('.mk-tx-row.mk-tx-open');
-      if (!row) return;
-      row.classList.remove('mk-tx-open');
-      const b = row.querySelector('.mk-tx-more');
-      if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+      lastTxPointerType = 'keyboard';
+      if (e.key !== 'Escape' || !txSheetState) return;
+      closeTxActions({ restoreFocus: true });
     });
+    document.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const row = e.target && e.target.closest ? e.target.closest('.mk-tx-row') : null;
+      if (!row || (txSheetState && (txSheetState.row === row || txSheetState.mode === 'sheet'))) return;
+      if (txSheetModeFor('mouse') !== 'inline') return;
+      openTxActionsFor(row, null, 'inline', false);
+    }, { passive: true });
+    document.addEventListener('pointerout', (e) => {
+      if (e.pointerType !== 'mouse' || !txSheetState || txSheetState.mode !== 'inline') return;
+      const row = txSheetState.row;
+      const next = e.relatedTarget;
+      if (next && row && row.contains(next)) return;
+      if (row && row.contains(document.activeElement)) return; // fokus keyboard di baris: biarkan
+      closeTxActions({ restoreFocus: false });
+    }, { passive: true });
   }
+  bindTxActionHover();
 
   function showNetWorthInfo() {
     Swal.fire({
@@ -261,7 +491,8 @@
   // renderDashboard. Utang/Piutang dikecualikan seperti di Histori.
 
   // U29: grup tanggal + total harian untuk Histori (per kolom tipe).
-  function historiGroupedHtml(rows, colClass, _iconCol, _iconBG, allRows) {
+  // Dipakai filterHistoriView (ui-feat-analytics.js) lewat root.
+  function historiGroupedHtml(rows, colClass, allRows) {
     let lastDay = '';
     return rows.map((tx) => {
       const day = String(tx.tanggal || '').slice(0, 10);
@@ -396,7 +627,7 @@
               <span class="block text-xs font-bold ${info.statusTextClass} truncate" title="${escapeHtmlJS(statusLine)}">${escapeHtmlJS(statusLine)}</span>
             </span>
           </span>
-          <i class="ph ph-arrow-right text-slate-400 shrink-0" aria-hidden="true"></i>
+          <i class="ph ph-arrow-right text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true"></i>
         </span>
         <span class="mt-2.5 block h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(mainText)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(info.pct, 100).toFixed(0)}" style="--mc-used: ${Math.min(info.pct, 100).toFixed(1)}">
           <span class="mk-fill-bar block h-full w-full rounded-full ${info.progressClass}" data-fraction="${(Math.min(info.pct, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(info.pct, 100) / 100).toFixed(3)}"></span>
@@ -593,7 +824,6 @@
   function showAllHistori() {
     root.__mkHistoriShowAll = true;
     if (root.mkMotion) root.mkMotion.armUserMotion();
-    renderDashboard();
     if (typeof root.filterHistoriView === 'function') {
       try { root.filterHistoriView(); } catch (_) { /* abaikan */ }
     }
@@ -890,26 +1120,12 @@
       el.innerText = '(' + periodLabel + ')';
     });
 
-    const listIn = document.getElementById('listViewIn');
-    const listOut = document.getElementById('listViewOut');
-    const hLimit = historiLimitFor(period);
-    if (listIn) {
-      const inData = txs.filter((tx) => tx.tipe === 'Pemasukan' && !isDebtRow(tx));
-      const shown = inData.slice(0, hLimit);
-      renderHtml(listIn, historiGroupedHtml(shown, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10', inData) ||
-        buildEmptyTxPlaceholder('Pemasukan'));
-      if (inData.length > shown.length) listIn.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(inData.length));
-      if (root.mkMotion) root.mkMotion.staggerIn(listIn);
-    }
-    if (listOut) {
-      const outData = txs.filter((tx) => tx.tipe === 'Pengeluaran' && !isDebtRow(tx));
-      const shown = outData.slice(0, hLimit);
-      renderHtml(listOut, historiGroupedHtml(shown, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10', outData) ||
-        buildEmptyTxPlaceholder('Pengeluaran'));
-      if (outData.length > shown.length) listOut.insertAdjacentHTML('beforeend', historiShowAllButtonHtml(outData.length));
-      if (root.mkMotion) root.mkMotion.staggerIn(listOut);
-    }
-    if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
+    // Gelombang 2 v3.28: daftar Histori (#listViewIn/#listViewOut) TIDAK
+    // lagi digambar di sini — sisa sebelum render malas per view: tiap
+    // render Dashboard menggambar 2x50 baris + stagger di view Histori
+    // yang tersembunyi, lalu filterHistoriView (panel view histori,
+    // ui-feat-analytics.js) menggambarnya ulang saat Histori dibuka.
+    // Pemilik tunggalnya kini filterHistoriView.
 
     // FASE A2: widget baru dashboard — masing-masing dijaga try/catch
     // sendiri supaya kegagalan satu widget tidak menggagalkan render
@@ -1132,8 +1348,11 @@
     deleteGoal,
     buildEmptyTxPlaceholder,
     toggleTxActions,
-    txMoreButtonHtml,
+    closeTxActions,
     buildTxRowHtml: buildDashTxItemHtml,
+    historiGroupedHtml,
+    historiLimitFor,
+    historiShowAllButtonHtml,
     txCategoryVisual,
     __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
   });

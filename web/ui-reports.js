@@ -160,8 +160,8 @@
     if (pageStatus) pageStatus.textContent = '';
     if (previous) previous.disabled = true;
     if (next) next.disabled = true;
-    renderHtml(tbody, `<tr><td colspan="8" class="px-8 py-16 text-center text-slate-500">${escapeHtmlJS(t('lap.loading'))}</td></tr>`);
-    if (mobileList) renderHtml(mobileList, `<div class="p-8 text-center text-xs text-slate-500">${escapeHtmlJS(t('lap.loading'))}</div>`);
+    renderHtml(tbody, `<tr><td colspan="8" class="px-8 py-16 text-center text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.loading'))}</td></tr>`);
+    if (mobileList) renderHtml(mobileList, `<div class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.loading'))}</div>`);
 
     try {
       const result = await callServer('api_searchTransactions', filters);

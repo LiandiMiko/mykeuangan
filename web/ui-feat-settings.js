@@ -241,8 +241,8 @@
 
       const inviteHtml = isOwner && invites.length
         ? `<div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1">
-            <p class="font-bold text-slate-500 uppercase">Kode Undangan Aktif</p>
-            ${invites.map((inv) => `<p class="font-mono font-bold text-slate-800 dark:text-white">${escapeHtmlJS(inv.inviteCode)} <span class="text-slate-500">(${escapeHtmlJS(inv.role)})</span></p>`).join('')}
+            <p class="font-bold text-slate-500 dark:text-slate-400 uppercase">Kode Undangan Aktif</p>
+            ${invites.map((inv) => `<p class="font-mono font-bold text-slate-800 dark:text-white">${escapeHtmlJS(inv.inviteCode)} <span class="text-slate-500 dark:text-slate-400">(${escapeHtmlJS(inv.role)})</span></p>`).join('')}
           </div>`
         : '';
 
@@ -279,11 +279,11 @@
             </div>
             ${inviteHtml}
             <div>
-              <p class="text-xs font-bold text-slate-500 uppercase mb-1">Anggota (${members.length})</p>
+              <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Anggota (${members.length})</p>
               <div class="max-h-36 overflow-y-auto px-2.5 rounded-xl border border-slate-200/80 dark:border-slate-800">${memberHtml}</div>
             </div>
             <div>
-              <p class="text-xs font-bold text-slate-500 uppercase mb-1">Histori transaksi · Halaman ${pages.length}</p>
+              <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase mb-1">Histori transaksi · Halaman ${pages.length}</p>
               <div class="max-h-48 overflow-y-auto pr-1">${txHtml}</div>
               <div class="flex gap-2 justify-between">
                 ${pages.length > 1 ? '<button type="button" id="ws-btn-prev" class="min-h-10 text-sm font-semibold">Sebelumnya</button>' : ''}
