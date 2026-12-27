@@ -24,12 +24,16 @@ test('hero: nominal diukur + dikecilkan bila lebih lebar dari ruangnya (bug 768p
 });
 
 test('baris transaksi: satu baris di HP + laci aksi ⋯ (Dashboard dan Histori)', () => {
-  for (const src of [dashJs, histJs]) {
-    assert.match(src, /class="mk-tx-row /);
-    assert.match(src, /class="mk-tx-side /);
-    assert.match(src, /class="mk-tx-amount /);
-  }
-  assert.match(histJs, /root\.txMoreButtonHtml\(tx\.kategori\)/);
+  // Gelombang 1 v3.27: SATU pembangun baris (ui-dashboard.js); Histori
+  // tersaring memanggilnya lewat root.buildTxRowHtml, jadi tombol ⋯
+  // dan kelas baris ikut sama persis.
+  assert.match(dashJs, /class="mk-tx-row /);
+  assert.match(dashJs, /class="mk-tx-side /);
+  assert.match(dashJs, /class="mk-tx-amount /);
+  assert.match(dashJs, /\$\{txMoreButtonHtml\(tx\.kategori\)\}/);
+  assert.match(dashJs, /buildTxRowHtml: buildDashTxItemHtml/);
+  assert.match(histJs, /root\.buildTxRowHtml\(tx, colClass\)/);
+  assert.doesNotMatch(histJs, /class="mk-tx-row /, 'tidak ada salinan kedua pembangun baris');
   assert.match(dashJs, /data-action="toggleTxActions" data-args='\["\$this"\]' aria-expanded="false"/);
   assert.match(dashJs, /ph ph-dots-three/, 'ikon dari subset Phosphor (dots-three regular)');
   assert.match(styles, /\.mk-tx-row \.mk-tx-actions \{ display: none; \}/);
@@ -115,13 +119,34 @@ test('motion: laci aksi, panel tab, momen tersimpan, hapus menutup celah', () =>
   const hero = fakeEl();
   assert.equal(mkMotion.savedMoment(row, hero), true);
   assert.match(JSON.stringify(hero.calls[0].keyframes), /scale\(1\.045\)/);
-  const item = fakeEl({ offsetHeight: 66 });
+  // Gelombang 1 v3.27: hapus = transform/opacity, lalu celah ditutup
+  // FLIP (saudara di bawah naik lewat translateY), bukan height per frame.
+  const sib2 = fakeEl();
+  const sib1 = fakeEl({ nextElementSibling: sib2 });
+  const item = fakeEl({ offsetHeight: 66, nextElementSibling: sib1 });
   let done = 0;
   assert.equal(mkMotion.exitItem(item, () => done++), true);
-  const last = item.calls[0].keyframes[item.calls[0].keyframes.length - 1];
-  assert.equal(last.height, '0px', 'celah menutup');
+  assert.doesNotMatch(JSON.stringify(item.calls[0].keyframes), /height|margin|padding/i, 'keluar hanya transform/opacity');
   item.calls[0].onfinish();
-  assert.equal(done, 1);
+  assert.equal(item.style.display, 'none', 'celah ditutup sekali (satu tata letak)');
+  assert.equal(done, 0, 'done menunggu saudara selesai naik');
+  for (const s of [sib1, sib2]) {
+    assert.match(s.calls[0].keyframes[0].transform, /translateY\(72px\)/, 'naik setinggi baris + margin');
+    assert.match(s.calls[0].keyframes[1].transform, /translateY\(0px\)/);
+  }
+  sib1.calls[0].onfinish();
+  assert.equal(done, 0);
+  sib2.calls[0].cancel();
+  assert.equal(done, 1, 'dibatalkan pun done jalan');
+  sib1.calls[0].onfinish();
+  item.calls[0].onfinish();
+  assert.equal(done, 1, 'done tepat sekali');
+  // Tanpa saudara: done langsung sesudah baris memudar.
+  const lone = fakeEl({ offsetHeight: 40 });
+  let doneLone = 0;
+  mkMotion.exitItem(lone, () => doneLone++);
+  lone.calls[0].onfinish();
+  assert.equal(doneLone, 1);
 });
 
 test('motion: reduced-motion tetap nol el.animate untuk animasi baru', () => {

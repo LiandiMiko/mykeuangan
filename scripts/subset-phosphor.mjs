@@ -44,7 +44,13 @@ export const DYNAMIC_ICONS = {
     // ui-wallets.js: jenis dompet (tunai/e-wallet/bank).
     'money',
     // supabase-auth-ui.js: tombol lihat/sembunyikan password.
-    'eye', 'eye-slash'
+    'eye', 'eye-slash',
+    // ui-dashboard.js TX_CATEGORY_GROUPS: ikon baris per kategori
+    // (dipilih lewat `ph-${visual.icon}`, tidak tertangkap pindai).
+    'scales', 'arrows-left-right', 'chart-line-up', 'coins', 'piggy-bank',
+    'receipt', 'gauge', 'device-mobile', 'file-text', 'key', 'tag',
+    'shield-check', 'music-notes', 'lightbulb', 'users', 'gear',
+    'arrow-down-left'
   ],
   // ui-feat-account.js buildQuickMenuCard(): menu cepat akun.
   bold: ['minus-circle', 'plus-circle', 'camera', 'arrows-left-right'],

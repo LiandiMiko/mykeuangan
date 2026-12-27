@@ -70,9 +70,20 @@
     if (chartDefaultsApplied || typeof root.Chart === 'undefined') return;
     chartDefaultsApplied = true;
     try {
-      root.Chart.defaults.font.family = "'Inter', sans-serif";
-      if (typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        root.Chart.defaults.animation = false;
+      var defaults = root.Chart.defaults;
+      defaults.font.family = "'Inter', sans-serif";
+      // Gelombang 1 v3.27: animasi grafik maks 400 ms (bawaan Chart.js
+      // 1.000 ms = 60 frame gambar ulang kanvas). Di APK dimatikan:
+      // tiap frame kanvas penuh digambar ulang di WebView HP.
+      var html = root.document && root.document.documentElement;
+      var nativeApp = !!(html && html.classList && html.classList.contains('mk-native-app'));
+      var reduced = typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced || nativeApp) {
+        defaults.animation = false;
+      } else if (defaults.animation && typeof defaults.animation === 'object') {
+        defaults.animation.duration = Math.min(Number(defaults.animation.duration) || 400, 400);
+      } else {
+        defaults.animation = { duration: 400 };
       }
     } catch (_) { /* abaikan — grafik tetap jalan dengan default Chart.js */ }
   }

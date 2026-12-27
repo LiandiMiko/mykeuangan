@@ -1,5 +1,5 @@
-// @depends-on: ui-state.js
-/* global DB, FinanceAnalysis, formatRupiah, formatTxMoney, escapeHtmlJS, escapeAttrJS, renderHtml, renderSelectOptions, buildEmptyTxPlaceholder, isInPeriod, walletName, walletBalances, t, mkActionAttrs */
+// @depends-on: ui-state.js, ui-dashboard.js
+/* global DB, FinanceAnalysis, formatRupiah, formatTxMoney, escapeHtmlJS, renderHtml, renderSelectOptions, buildEmptyTxPlaceholder, isInPeriod, walletBalances, t, mkActionAttrs */
 /* ============================================================
    FEATURES — HISTORI FILTER, FINANCIAL RATIOS, ALLOCATION & ANOMALIES
    ============================================================ */
@@ -69,40 +69,10 @@
       })
       .sort((a, b) => String(b.tanggal).localeCompare(String(a.tanggal)) || (b._idx - a._idx));
 
-    const buildRow = (tx, colClass, iconCol, iconBG) => {
-      const catHtml = escapeHtmlJS(tx.kategori);
-      const idAttr = escapeAttrJS(tx.id);
-      // Audit tampilan 27 Des 2026: satu baris di HP + tombol ⋯
-      // (txMoreButtonHtml di ui-dashboard.js) pembuka laci aksi.
-      return `
-        <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
-          <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
-              <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
-            </div>
-            <div class="min-w-0 flex-1" title="${catHtml} · ${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">
-              <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${catHtml}">${catHtml}</p>
-              <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')} · ${escapeHtmlJS(walletName(tx.walletId))}</p>
-            </div>
-          </div>
-          <div class="mk-tx-side flex items-center gap-2 shrink-0 ml-auto">
-            ${root.mkReceipt ? root.mkReceipt.thumbHtml(tx) : ''}
-            <p class="mk-tx-amount ${colClass} font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${(typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal))}</p>
-            <div class="mk-tx-actions flex gap-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-opacity sm:absolute sm:right-3 sm:top-1/2 sm:-translate-y-1/2 sm:p-1 sm:rounded-2xl sm:bg-slate-50 sm:dark:bg-slate-800 sm:shadow-lg">
-              <button type="button" ${mkActionAttrs('duplicateTransaction', [tx.id])} aria-label="${escapeHtmlJS(t('tx.duplicate'))} ${catHtml}" title="${escapeHtmlJS(t('tx.duplicate'))}" class="w-11 h-11 rounded-lg bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 flex items-center justify-center hover:bg-slate-300/80 dark:hover:bg-slate-600/60">
-                <i class="ph ph-copy text-base" aria-hidden="true"></i>
-              </button>
-              <button type="button" ${mkActionAttrs('editTransaction', [tx.id])} aria-label="Edit transaksi ${catHtml}" title="Edit" class="w-11 h-11 rounded-lg bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 flex items-center justify-center hover:bg-blue-200 dark:hover:bg-blue-500/30">
-                <i class="ph ph-pencil text-base" aria-hidden="true"></i>
-              </button>
-              <button type="button" ${mkActionAttrs('deleteTransaction', [tx.id])} aria-label="Hapus transaksi ${catHtml}" title="Hapus" class="w-11 h-11 rounded-lg bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 flex items-center justify-center hover:bg-rose-200 dark:hover:bg-rose-500/30">
-                <i class="ph ph-trash text-base" aria-hidden="true"></i>
-              </button>
-            </div>
-          </div>
-          ${typeof root.txMoreButtonHtml === 'function' ? root.txMoreButtonHtml(tx.kategori) : ''}
-        </div>`;
-    };
+    // Gelombang 1 v3.27: baris memakai pembangun bersama di
+    // ui-dashboard.js (root.buildTxRowHtml) — Histori tersaring dan
+    // render penuh kini identik (dulu dua salinan beda diam-diam).
+    const buildRow = (tx, colClass) => root.buildTxRowHtml(tx, colClass);
 
     // U25: filter aktif tapi tak ada hasil → jelaskan + tawarkan reset
     // (pola yang sama dengan laporan di ui-reports.js).
@@ -124,7 +94,7 @@
     // flag __mkHistoriShowAll dipegang ui-dashboard.js, direset tiap
     // ganti periode di sana).
 
-    const grouped = (rows, colClass, iconCol, iconBG, allRows) => {
+    const grouped = (rows, colClass, allRows) => {
       let lastDay = '';
       return rows.map((tx) => {
         const day = String(tx.tanggal || '').slice(0, 10);
@@ -137,7 +107,7 @@
           const totalText = root.hideNominal ? 'Rp ••••••' : formatRupiah(total).replace(',00', '');
           head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold ${colClass} tabular-nums" title="${escapeHtmlJS(t('histori.day_total_hint'))}">${escapeHtmlJS(t('histori.day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
         }
-        return head + buildRow(tx, colClass, iconCol, iconBG);
+        return head + buildRow(tx, colClass);
       }).join('');
     };
     const hLimit = root.__mkHistoriShowAll ? Infinity : 50;
@@ -145,13 +115,13 @@
     if (listIn) {
       const inRows = cycleTxs.filter((tx) => tx.tipe === 'Pemasukan');
       const shown = inRows.slice(0, hLimit);
-      renderHtml(listIn, grouped(shown, 'text-emerald-700 dark:text-emerald-400', 'text-emerald-700 dark:text-emerald-400', 'bg-emerald-50 dark:bg-emerald-500/10', inRows) || emptyFor('Pemasukan'));
+      renderHtml(listIn, grouped(shown, 'text-emerald-700 dark:text-emerald-400', inRows) || emptyFor('Pemasukan'));
       if (inRows.length > shown.length) listIn.insertAdjacentHTML('beforeend', showAllBtn(inRows.length));
     }
     if (listOut) {
       const outRows = cycleTxs.filter((tx) => tx.tipe === 'Pengeluaran');
       const shown = outRows.slice(0, hLimit);
-      renderHtml(listOut, grouped(shown, 'text-rose-600 dark:text-rose-400', 'text-rose-600 dark:text-rose-400', 'bg-rose-50 dark:bg-rose-500/10', outRows) || emptyFor('Pengeluaran'));
+      renderHtml(listOut, grouped(shown, 'text-rose-600 dark:text-rose-400', outRows) || emptyFor('Pengeluaran'));
       if (outRows.length > shown.length) listOut.insertAdjacentHTML('beforeend', showAllBtn(outRows.length));
     }
     if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }

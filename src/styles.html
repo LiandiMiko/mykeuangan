@@ -3039,6 +3039,45 @@
     background: rgba(2, 6, 23, 0.74) !important;
   }
 
+  /* Gelombang 1 v3.27 (lag APK): blur latar dialog + tombol hero
+     dihitung ulang tiap frame animasi buka/tutup sheet di WebView HP.
+     Di layar <1024px dan di APK blur dimatikan; scrim dibuat lebih
+     pekat supaya isi di belakang tetap redup seperti versi blur.
+     Desktop web tetap blur. */
+  @media (max-width: 1023.98px) {
+    .swal2-container.swal2-backdrop-show {
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      background: rgba(15, 23, 42, 0.62) !important;
+    }
+    .dark .swal2-container.swal2-backdrop-show {
+      background: rgba(2, 6, 23, 0.8) !important;
+    }
+    .mk-blur-wide {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+  }
+  .mk-native-app .swal2-container.swal2-backdrop-show {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(15, 23, 42, 0.62) !important;
+  }
+  .dark.mk-native-app .swal2-container.swal2-backdrop-show {
+    background: rgba(2, 6, 23, 0.8) !important;
+  }
+  .mk-native-app .mk-blur-wide {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Gumpalan cahaya hero: dulu div bg-white/15 + filter blur(40px)
+     (raster ulang tiap ganti tema/scroll). Kini gradien radial —
+     bentuk dan terangnya sama, tanpa filter. */
+  .mk-hero-blur {
+    background: radial-gradient(closest-side, rgba(255, 255, 255, 0.15) 44%, rgba(255, 255, 255, 0) 100%);
+  }
+
   .swal2-popup {
     border-radius: 24px !important;
     padding: 1.5rem 1.5rem 1.4rem !important;
@@ -3508,6 +3547,60 @@
       background: rgba(148, 163, 184, 0.45);
       margin: -0.35rem auto 0.9rem;
     }
+
+    /* Sheet bisa diseret ke bawah untuk ditutup (initSheetDrag di
+       web/ui-feat-native-ux.js). Selama diseret transform dipasang
+       inline; saat dilepas melewati ambang, animasi tutup melanjutkan
+       dari posisi jari (--mk-sheet-y), bukan melompat ke atas dulu. */
+    .swal2-container.swal2-center>.swal2-popup.mk-sheet-dragging:not(.swal2-toast) {
+      will-change: transform;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  }
+
+  @media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+    .swal2-container.swal2-center>.swal2-popup.swal2-hide.mk-sheet-out:not(.swal2-toast) {
+      animation: mkSheetDragOut var(--mk-sheet-ms, 220ms) var(--ease-drawer) forwards;
+    }
+  }
+
+  @keyframes mkSheetDragOut {
+    from {
+      transform: translateY(var(--mk-sheet-y, 0px));
+    }
+
+    to {
+      transform: translateY(calc(100% + 2rem));
+    }
+  }
+
+  /* Tarik-untuk-refresh elastis: pil mengikuti jari (transform inline
+     dari JS), saat dilepas memantul balik lewat transisi ini. */
+  #mkPullRefreshPill .mk-ptr-icon {
+    display: inline-block;
+    font-size: 1rem;
+  }
+  #mkPullRefreshPill.mk-ptr-release {
+    transition: transform 320ms var(--ease-drawer), opacity 200ms ease;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #mkPullRefreshPill .mk-ptr-icon.mk-ptr-spin {
+      animation: mkPtrSpin 720ms linear infinite;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #mkPullRefreshPill.mk-ptr-release {
+      transition: none;
+    }
+  }
+  @keyframes mkPtrSpin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  @media (max-width: 639px) {
 
     .swal2-close {
       top: 1.05rem;
