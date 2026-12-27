@@ -165,8 +165,11 @@ test('animasi diperbanyak: helper murni arah view + fraksi bar', () => {
 test('animasi diperbanyak: hook terpasang + CSS reduced-motion aman', () => {
   const dash = fs.readFileSync('web/ui-dashboard.js', 'utf8');
   assert.match(dash, /_prevMoney/, 'count-up angka dashboard hanya saat berubah');
-  assert.match(dash, /mkMotion\.staggerIn\(listIn\)/, 'histori pemasukan stagger');
-  assert.match(dash, /mkMotion\.staggerIn\(listOut\)/, 'histori pengeluaran stagger');
+  // Gelombang 2 v3.28: daftar Histori digambar (dan di-stagger) oleh
+  // pemilik tunggalnya, filterHistoriView (ui-feat-analytics.js).
+  const histori = fs.readFileSync('web/ui-feat-analytics.js', 'utf8');
+  assert.match(histori, /mkMotion\.staggerIn\(listIn\)/, 'histori pemasukan stagger');
+  assert.match(histori, /mkMotion\.staggerIn\(listOut\)/, 'histori pengeluaran stagger');
   assert.match(dash, /mkMotion\.fillBars/, 'bar target/strip terisi beranimasi');
   assert.match(dash, /mk-fill-bar/, 'bar memakai scaleX, bukan width');
   const budget = fs.readFileSync('web/ui-budget.js', 'utf8');

@@ -32,12 +32,18 @@ test('baris transaksi: satu baris di HP + laci aksi ⋯ (Dashboard dan Histori)'
   assert.match(dashJs, /class="mk-tx-amount /);
   assert.match(dashJs, /\$\{txMoreButtonHtml\(tx\.kategori\)\}/);
   assert.match(dashJs, /buildTxRowHtml: buildDashTxItemHtml/);
-  assert.match(histJs, /root\.buildTxRowHtml\(tx, colClass\)/);
+  // Gelombang 2 v3.28: Histori memakai grup tanggal + pembangun baris
+  // bersama ui-dashboard.js (historiGroupedHtml -> buildDashTxItemHtml).
+  assert.match(histJs, /root\.historiGroupedHtml\(rows, colClass, allRows\)/);
+  assert.match(dashJs, /return head \+ buildDashTxItemHtml\(tx, colClass\);/);
   assert.doesNotMatch(histJs, /class="mk-tx-row /, 'tidak ada salinan kedua pembangun baris');
   assert.match(dashJs, /data-action="toggleTxActions" data-args='\["\$this"\]' aria-expanded="false"/);
   assert.match(dashJs, /ph ph-dots-three/, 'ikon dari subset Phosphor (dots-three regular)');
-  assert.match(styles, /\.mk-tx-row \.mk-tx-actions \{ display: none; \}/);
-  assert.match(styles, /\.mk-tx-row\.mk-tx-open \.mk-tx-actions \{\s*display: flex; grid-column: 1 \/ -1; grid-row: 2;/);
+  // Gelombang 2 v3.28: laci per baris diganti SATU laci bersama
+  // (#mkTxActions) — sheet bawah di HP, bilah inline di desktop.
+  assert.doesNotMatch(dashJs, /<div class="mk-tx-actions/, 'tidak ada laci aksi per baris');
+  assert.match(dashJs, /el\.id = 'mkTxActions';/);
+  assert.match(styles, /#mkTxActions\[data-mode="sheet"\] \{\s*position: fixed;/);
   assert.match(styles, /\.mk-long-list > \* \{ content-visibility: auto; contain-intrinsic-size: auto 44px; \}/);
   for (const lang of ["'tx.more_actions': 'Aksi lain untuk'", "'tx.more_actions': 'More actions for'"]) assert.ok(i18n.includes(lang), lang);
 });
@@ -165,5 +171,6 @@ test('motion CSS: lipatan beranimasi, kilau pita siklus sekali, tanpa :has baru'
   assert.doesNotMatch(styles, /mk-shimmer 2\.8s ease-in-out 0\.7s infinite/);
   const form = read('web/ui-form.js');
   assert.match(form, /didClose: \(\) => setTimeout\(playSavedMoment, 60\)/, 'momen tersimpan sesudah dialog tertutup');
-  assert.match(form, /btn\.closest\('\.mk-tx-row'\)/, 'animasi hapus menargetkan baris utuh');
+  // Gelombang 2 v3.28: tombol hapus ada di laci bersama, baris dicari lewat data-tx-id.
+  assert.match(form, /document\.querySelectorAll\('\.mk-tx-row\[data-tx-id\]'\)/, 'animasi hapus menargetkan baris utuh');
 });

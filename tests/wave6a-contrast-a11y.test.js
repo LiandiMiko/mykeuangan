@@ -94,7 +94,8 @@ test('U3: tidak ada lagi teks mode-terang text-slate-400 (kecuali ikon dekoratif
   assert.match(budgetingHtml, /id="budgetCategoryChartEmpty"[^>]*text-slate-500/);
   assert.match(budgetingHtml, /id="budgetCashflowChartEmpty"[^>]*text-slate-500/);
   assert.match(uiPaletteJs, /Tidak ditemukan perintah yang cocok\.<\/p>'\)/);
-  assert.match(uiPaletteJs, /text-slate-500">\$\{escapeHtmlJS\(it\.hint\)\}/);
+  // Gelombang 2 v3.28: + varian gelap (slate-500 di kartu gelap 3,2:1).
+  assert.match(uiPaletteJs, /text-slate-500 dark:text-slate-400">\$\{escapeHtmlJS\(it\.hint\)\}/);
   assert.ok(contrast('#64748b', '#ffffff') >= 4.5, 'sanity: slate-500 harus >= 4,5:1');
 });
 

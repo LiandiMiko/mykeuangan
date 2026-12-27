@@ -358,12 +358,12 @@ test('tema-ramp (6): 7 tema lama + Pixel + Mission tidak berubah (snapshot var)'
     'theme-pink': {
       '--color-brand': '#db2777', '--color-brand-hover': '#be185d',
       '--color-brand-accent': '#f43f5e', '--color-brand-light': '#fdf2f8',
-      '--color-brand-ink': '#db2777', '--color-brand-rgb': '219 39 119'
+      '--color-brand-ink': '#be185d', '--color-brand-rgb': '219 39 119' /* v3.28: tinta teks pink-700 (AA) */
     },
     'theme-blue': {
       '--color-brand': '#2563eb', '--color-brand-hover': '#1d4ed8',
       '--color-brand-accent': '#0ea5e9', '--color-brand-light': '#eff6ff',
-      '--color-brand-ink': '#2563eb', '--color-brand-rgb': '37 99 235'
+      '--color-brand-ink': '#1d4ed8', '--color-brand-rgb': '37 99 235' /* v3.28: tinta teks blue-700 (AA) */
     },
     'theme-pixel': {
       '--color-brand': '#306230', '--color-brand-hover': '#244a24',

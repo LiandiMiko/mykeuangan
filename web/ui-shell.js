@@ -523,15 +523,15 @@
     syncThemeColorMeta();
     if (root.isDataReady) {
       const active = activeViewId();
-      ['dashboard', 'budgeting', 'aset'].forEach((v) => { if (v !== active) dirtyViews.add(v); });
+      markViewsDirty(['dashboard', 'budgeting', 'aset'].filter((v) => v !== active));
       const token = (root.__mkThemeChartToken || 0) + 1;
       root.__mkThemeChartToken = token;
       const work = () => {
-        if (root.__mkThemeChartToken !== token || activeViewId() !== active) { dirtyViews.add(active); return; }
+        if (root.__mkThemeChartToken !== token || activeViewId() !== active) { markViewsDirty([active]); return; }
         let recolored = false;
         try { recolored = typeof root.recolorThemeCharts === 'function' && root.recolorThemeCharts(active); } catch (_) { recolored = false; }
         if (!recolored && (active === 'dashboard' || active === 'budgeting' || active === 'aset')) {
-          dirtyViews.add(active); renderViewPanels(active);
+          markViewsDirty([active]); renderViewPanels(active);
         }
       };
       if (typeof root.requestAnimationFrame === 'function') {
@@ -672,13 +672,37 @@
   };
   const dirtyViews = new Set(VIEW_ORDER);
   const extraPanels = new Map(); // view -> Map(nama -> fn)
+  // Gelombang 2 v3.28: status per PANEL, bukan hanya per view.
+  // warmPanels = panel view kotor yang sudah digambar (prewarm per
+  // panel) sejak view itu terakhir ditandai kotor; buka view hanya
+  // menggambar sisanya. skippedPanels = panel yang dilewati karena
+  // fungsinya belum ada (modul lazy belum tiba); begitu modulnya
+  // tiba hanya panel itu yang digambar, bukan seluruh view lagi.
+  // Setiap penandaan kotor (markViewsDirty) menghapus keduanya.
+  const warmPanels = new Map(); // view -> Set(kunci panel)
+  const skippedPanels = new Map(); // view -> Set(kunci panel)
   function activeViewId() { return lastViewId || 'dashboard'; }
   function markViewsDirty(views) {
-    (views && views.length ? views : VIEW_ORDER).forEach((v) => dirtyViews.add(v));
+    (views && views.length ? views : VIEW_ORDER).forEach((v) => {
+      dirtyViews.add(v);
+      warmPanels.delete(v);
+      skippedPanels.delete(v);
+    });
   }
   function pinLocked() {
     return typeof localStorage !== 'undefined' && !!localStorage.getItem('mk_app_pin_hash')
       && sessionStorage.getItem('mk_pin_unlocked') !== '1';
+  }
+  // Daftar panel view: panel tetap (nama fungsi global, dibaca saat
+  // dipanggil — modul lazy bisa tiba kapan saja) lalu panel tambahan.
+  function viewPanelList(id) {
+    const list = (VIEW_PANELS[id] || []).map((name) => ({ key: name, name, fn: root[name] }));
+    const extras = extraPanels.get(id);
+    if (extras) extras.forEach((fn, name) => list.push({ key: 'x:' + name, name, fn }));
+    return list;
+  }
+  function runPanel(panel) {
+    try { panel.fn(); return true; } catch (e) { console.error(panel.name + ' err:', e); return false; }
   }
   function renderViewPanels(id) {
     if (!root.isDataReady || !dirtyViews.has(id)) return false;
@@ -687,15 +711,38 @@
     // kotor dan digambar sesudah unlock (renderAll wrapper).
     if (pinLocked()) return false;
     dirtyViews.delete(id);
+    const warm = warmPanels.get(id);
+    warmPanels.delete(id);
+    const skipped = new Set(skippedPanels.get(id) || []);
     let failed = false;
-    const run = (name, fn) => {
-      if (typeof fn !== 'function') return; // modul lazy belum termuat: paritas lama, callback lazy view menggambarnya
-      try { fn(); } catch (e) { failed = true; console.error(name + ' err:', e); }
-    };
-    (VIEW_PANELS[id] || []).forEach((name) => run(name, root[name]));
-    const extras = extraPanels.get(id);
-    if (extras) extras.forEach((fn, name) => run(name, fn));
-    if (failed) dirtyViews.add(id); // coba lagi saat view dibuka berikutnya
+    viewPanelList(id).forEach((panel) => {
+      if (warm && warm.has(panel.key)) return; // sudah digambar prewarm, data belum berubah
+      // Modul lazy belum termuat: dicatat, digambar saat modulnya tiba
+      // (renderSkippedPanels dari switchView).
+      if (typeof panel.fn !== 'function') { skipped.add(panel.key); return; }
+      skipped.delete(panel.key);
+      if (!runPanel(panel)) failed = true;
+    });
+    if (skipped.size) skippedPanels.set(id, skipped); else skippedPanels.delete(id);
+    if (failed) markViewsDirty([id]); // coba lagi (penuh) saat view dibuka berikutnya
+    return true;
+  }
+  // Modul lazy view baru tiba: gambar hanya panel yang tadi dilewati.
+  // View yang kotor lagi (data berubah selagi modul diunduh) tetap
+  // digambar penuh lewat renderViewPanels.
+  function renderSkippedPanels(id) {
+    if (dirtyViews.has(id)) return renderViewPanels(id);
+    if (!root.isDataReady || pinLocked()) return false;
+    const skipped = skippedPanels.get(id);
+    if (!skipped || !skipped.size) return false;
+    let failed = false;
+    viewPanelList(id).forEach((panel) => {
+      if (!skipped.has(panel.key) || typeof panel.fn !== 'function') return;
+      skipped.delete(panel.key);
+      if (!runPanel(panel)) failed = true;
+    });
+    if (!skipped.size) skippedPanels.delete(id);
+    if (failed) markViewsDirty([id]);
     return true;
   }
   // Panel tambahan dari modul hooks (histori, rasio/alokasi aset,
@@ -706,6 +753,11 @@
     if (!extraPanels.has(view)) extraPanels.set(view, new Map());
     const map = extraPanels.get(view);
     if (map.has(name)) return;
+    // View bersih: panel lain tetap mutakhir, hanya panel baru yang
+    // perlu digambar (bukan seluruh view).
+    if (!dirtyViews.has(view)) {
+      warmPanels.set(view, new Set(viewPanelList(view).map((p) => p.key)));
+    }
     map.set(name, fn);
     dirtyViews.add(view);
     if (root.isDataReady && activeViewId() === view) renderViewPanels(view);
@@ -715,7 +767,9 @@
     renderView: renderViewPanels,
     markDirty: (...views) => markViewsDirty(views),
     markAllDirty: () => markViewsDirty(),
-    isDirty: (id) => dirtyViews.has(id),
+    // Kotor = masih ada panel yang belum digambar dari data terkini
+    // (view kotor, atau panel lazy yang dilewati menunggu modulnya).
+    isDirty: (id) => dirtyViews.has(id) || Boolean(skippedPanels.get(id) && skippedPanels.get(id).size),
     activeView: activeViewId
   };
 
@@ -744,8 +798,7 @@
       retry.then(() => {
         clearLazyLoadError(id);
         if (typeof root.__mkWrapViewRenderHooks === 'function') root.__mkWrapViewRenderHooks();
-        dirtyViews.add(id);
-        if (activeViewId() === id) renderViewPanels(id);
+        if (activeViewId() === id) renderSkippedPanels(id);
       }).catch((e) => {
         console.error('lazy view retry err:', e);
         btn.disabled = false; // pesan tetap tampil, boleh coba lagi
@@ -813,6 +866,7 @@
     // unhide + arm motion, sebelum animasi masuk/paint — isi
     // selalu mutakhir dan stagger/fill bekerja di DOM baru.
     renderViewPanels(id);
+    if (skippedPanels.has(id)) renderSkippedPanels(id);
     // Gelombang 1 v3.27: View Transitions API sengaja TIDAK dipakai.
     // startViewTransition menjalankan callback penukar DOM secara async
     // (sesudah snapshot lama di frame berikutnya), padahal pemanggil
@@ -870,13 +924,16 @@
         if (id === 'laporan' && activeViewId() === id && typeof root.bindReportControls === 'function') root.bindReportControls();
         return;
       }
-      dirtyViews.add(id);
+      // Pengguna sudah pindah tab: panel yang dilewati tetap tercatat
+      // (skippedPanels) dan digambar saat view ini dibuka lagi.
       if (activeViewId() !== id) return;
       if (!ok) { showLazyLoadError(id); return; }
       clearLazyLoadError(id);
       if (typeof root.__mkWrapViewRenderHooks === 'function') root.__mkWrapViewRenderHooks();
       if (id === 'laporan' && typeof root.bindReportControls === 'function') root.bindReportControls();
-      renderViewPanels(id);
+      // Gelombang 2 v3.28: hanya panel yang tadi dilewati (fungsinya
+      // dari modul yang baru tiba) — bukan gambar ulang seluruh view.
+      renderSkippedPanels(id);
     });
     if (id === 'aset') {
       // Tambal lemot langkah 5: renderPortfolioChart TIDAK lagi
@@ -918,9 +975,12 @@
   // kotor prioritas (Dashboard + Budgeting — dua tab yang masih
   // di atas gerbang 400 ms sesudah catat pada seed berat) selagi
   // tersembunyi, supaya buka tab berikutnya tinggal unhide +
-  // paint. Satu panel per idle callback: render panel berat tidak
-  // menumpuk jadi satu long task, dan versi/PIN/scroll dicek
-  // ulang sebelum tiap panel.
+  // paint. Gelombang 2 v3.28: satu PANEL per giliran (dulu satu
+  // view = 4-6 panel sekaligus, jadi satu long task 270-620 ms),
+  // dengan jeda ke main thread di antara panel (yieldToMain), dan
+  // versi/PIN/scroll/interaksi dicek ulang sebelum tiap panel.
+  // Panel yang sudah digambar dicatat di warmPanels: view yang
+  // dibuka di tengah prewarm hanya menggambar sisanya.
   // Coalesce per versi data: renderAll beruntun hanya menjadwalkan
   // sekali untuk versi terakhir; versi berubah sebelum idle =
   // jadwal basi dibuang (renderAll baru menjadwalkan lagi), jadi
@@ -932,7 +992,22 @@
   // masuk (enterView + fillBars switchView) tetap milik aksi
   // pengguna membuka tab.
   const PREWARM_VIEWS = ['dashboard', 'budgeting'];
+  const PREWARM_MAX_RETRIES = 20;
   let prewarmScheduledVersion = -1;
+  // Beri giliran ke main thread (input, paint) lalu lanjutkan fn.
+  // scheduler.yield (Chrome 129+) melanjutkan dengan prioritas tugas
+  // asal (idle = background); cadangan requestIdleCallback, lalu
+  // setTimeout 0.
+  function yieldToMain(fn) {
+    const sched = root.scheduler;
+    if (sched && typeof sched.yield === 'function') {
+      sched.yield().then(fn, fn);
+    } else if (typeof root.requestIdleCallback === 'function') {
+      root.requestIdleCallback(fn, { timeout: 1000 });
+    } else {
+      setTimeout(fn, 0);
+    }
+  }
   function scheduleAggPrewarm() {
     if (!root.mkAgg || typeof root.mkAgg.prewarm !== 'function') return;
     if (pinLocked()) return; // terkunci: jangan hitung/gambar apa pun
@@ -941,54 +1016,94 @@
     prewarmScheduledVersion = version;
     queueIdlePrewarm(version, true, 0);
   }
-  function queueIdlePrewarm(version, warmAgg, scrollRetries) {
+  function prewarmStillValid(version) {
+    if (!root.isDataReady || !root.mkAgg || root.mkAgg.version() !== version) return false;
+    return !pinLocked(); // re-lock sesudah jadwal dibuat: buang, unlock menjadwalkan lagi
+  }
+  // Jangan gambar panel berat di tengah scroll aktif (class dari
+  // ui-motion, lepas 150 ms sesudah scroll terakhir) atau sesaat
+  // sesudah interaksi (login, catat, ganti tema/gelap) — tunda
+  // sampai pengguna benar-benar diam, maks ±6 dtk lalu serahkan ke
+  // buka tab.
+  function prewarmShouldWait() {
+    const scrolling = typeof document !== 'undefined' && document.documentElement
+      && document.documentElement.classList
+      && document.documentElement.classList.contains('mk-scrolling');
+    const justInteracted = root.__mkLastInteractionAt
+      && (Date.now() - root.__mkLastInteractionAt) < 1500;
+    return Boolean(scrolling || justInteracted);
+  }
+  function queueIdlePrewarm(version, warmAgg, retries) {
     const run = () => {
-      if (!root.isDataReady || !root.mkAgg || root.mkAgg.version() !== version) return;
-      if (pinLocked()) return; // re-lock sesudah jadwal dibuat: buang, unlock menjadwalkan lagi
-      // Jangan gambar panel berat di tengah scroll aktif (class
-      // dari ui-motion, lepas 150 ms sesudah scroll terakhir):
-      // tunda sebentar, maks ±6 dtk, lalu serahkan ke buka tab.
-      const scrolling = typeof document !== 'undefined' && document.documentElement
-        && document.documentElement.classList
-        && document.documentElement.classList.contains('mk-scrolling');
-      // Audit lag 23 Des 2026: prewarm panel berat (270-620 ms)
-      // tidak boleh menyela interaksi yang baru saja terjadi
-      // (login, catat, ganti tema/gelap) — tunda sampai pengguna
-      // benar-benar diam, maks ±6 dtk lalu serahkan ke buka tab.
-      const justInteracted = root.__mkLastInteractionAt
-        && (Date.now() - root.__mkLastInteractionAt) < 1500;
-      if (scrolling || justInteracted) {
-        if (scrollRetries < 20) setTimeout(() => queueIdlePrewarm(version, warmAgg, scrollRetries + 1), 300);
+      if (!prewarmStillValid(version)) return;
+      if (prewarmShouldWait()) {
+        if (retries < PREWARM_MAX_RETRIES) setTimeout(() => queueIdlePrewarm(version, warmAgg, retries + 1), 300);
         return;
       }
       if (warmAgg) {
         const today = typeof root.localToday === 'function' ? root.localToday() : '';
         root.mkAgg.prewarm(today);
         if (root.mkAgg.version() !== version) return;
-      }
-      const next = PREWARM_VIEWS.find((id) => id !== activeViewId() && dirtyViews.has(id));
-      if (!next) return;
-      const draw = () => renderViewPanels(next);
-      if (root.mkMotion && typeof root.mkMotion.withoutMotion === 'function') {
-        root.mkMotion.withoutMotion(draw);
-      } else {
-        draw();
-      }
-      if (root.mkAgg.version() !== version) {
-        markViewsDirty([next]); // data berubah di tengah gambar: hasil bisa basi, gambar ulang nanti
+        yieldToMain(() => prewarmNextPanel(version, retries));
         return;
       }
-      // Panel prioritas lain masih kotor: idle berikutnya, bukan
-      // sambung sinkron di callback ini.
-      if (PREWARM_VIEWS.some((id) => id !== activeViewId() && dirtyViews.has(id))) {
-        queueIdlePrewarm(version, false, 0);
-      }
+      prewarmNextPanel(version, retries);
     };
     if (typeof root.requestIdleCallback === 'function') {
       root.requestIdleCallback(run, { timeout: 2500 });
     } else {
       setTimeout(run, 600);
     }
+  }
+  // Gambar SATU panel kotor berikutnya dari view prioritas yang
+  // tersembunyi, lalu beri giliran ke main thread sebelum panel
+  // berikutnya. View selesai = bersih (buka tab tanpa gambar ulang).
+  function prewarmNextPanel(version, retries) {
+    if (!prewarmStillValid(version)) return;
+    if (prewarmShouldWait()) {
+      if (retries < PREWARM_MAX_RETRIES) setTimeout(() => queueIdlePrewarm(version, false, retries + 1), 300);
+      return;
+    }
+    const view = PREWARM_VIEWS.find((id) => id !== activeViewId() && dirtyViews.has(id));
+    if (!view) return;
+    if (!warmPanels.has(view)) warmPanels.set(view, new Set());
+    const warm = warmPanels.get(view);
+    const skipped = new Set(skippedPanels.get(view) || []);
+    const panel = viewPanelList(view).find((p) => {
+      if (warm.has(p.key)) return false;
+      if (typeof p.fn === 'function') return true;
+      warm.add(p.key); // modul lazy belum termuat: dicatat sebagai dilewati
+      skipped.add(p.key);
+      return false;
+    });
+    if (skipped.size) skippedPanels.set(view, skipped);
+    if (!panel) {
+      // Semua panel view ini sudah digambar dari versi data ini.
+      dirtyViews.delete(view);
+      warmPanels.delete(view);
+      yieldToMain(() => prewarmNextPanel(version, 0));
+      return;
+    }
+    let ok = true;
+    const draw = () => { ok = runPanel(panel); };
+    if (root.mkMotion && typeof root.mkMotion.withoutMotion === 'function') {
+      root.mkMotion.withoutMotion(draw);
+    } else {
+      draw();
+    }
+    if (root.mkAgg.version() !== version) {
+      markViewsDirty([view]); // data berubah di tengah gambar: hasil bisa basi, gambar ulang nanti
+      return;
+    }
+    if (!ok) {
+      // Panel gagal: view tetap kotor dan digambar penuh saat dibuka
+      // (renderViewPanels mencoba lagi); prewarm berhenti untuk versi
+      // ini supaya tidak mengulang panel yang sama tiap idle.
+      warmPanels.delete(view);
+      return;
+    }
+    warm.add(panel.key);
+    yieldToMain(() => prewarmNextPanel(version, 0));
   }
 
   function renderAll() {
@@ -1029,6 +1144,8 @@
     DB.debtDueDates = data.debtDueDates || DB.debtDueDates || {};
     DB.quickTemplates = Array.isArray(data.quickTemplates) ? data.quickTemplates : (DB.quickTemplates || []);
     DB.categoryRules = Array.isArray(data.categoryRules) ? data.categoryRules : (DB.categoryRules || []);
+    DB.categoryIcons = data.categoryIcons && typeof data.categoryIcons === 'object'
+      ? data.categoryIcons : (DB.categoryIcons || { pengeluaran: {}, pemasukan: {} });
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'
@@ -1435,7 +1552,24 @@
     tabs[next].click();
   });
 
+  // Gelombang 2 v3.28: tinggi header aplikasi sticky (bisa 2 baris di
+  // HP sempit + safe-area) sebagai --mk-app-header-h, dipakai header
+  // tanggal Histori yang menempel di bawahnya saat halaman di-scroll.
+  function trackAppHeaderHeight() {
+    const header = document.getElementById('appHeader');
+    if (!header || typeof root.ResizeObserver !== 'function') return;
+    let last = -1;
+    new root.ResizeObserver((entries) => {
+      const box = entries[0] && entries[0].borderBoxSize && entries[0].borderBoxSize[0];
+      const h = Math.round(box ? box.blockSize : header.offsetHeight);
+      if (h === last) return;
+      last = h;
+      document.documentElement.style.setProperty('--mk-app-header-h', h + 'px');
+    }).observe(header);
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
+    trackAppHeaderHeight();
     if (localStorage.getItem('mode') === 'dark') {
       document.documentElement.classList.add('dark');
     }

@@ -416,11 +416,19 @@ test('7c §1: verifyAssertionSignature — tanda tangan DER P-256 asli lolos, ya
   const { pair, jwk } = await makeKeyPair();
   const other = await makeKeyPair();
   const assertion = await makeAssertion({ keyPair: pair, challenge: 'sig-1', counter: 3 });
-  // Hotfix Bug #3: ini HARUS DER asli authenticator (70-72 byte) — tes
-  // lama memakai P1363 mentah dari subtle.sign sehingga lolos padahal
-  // produksi gagal.
-  assert.ok(assertion.signature.length >= 70 && assertion.signature.length <= 72,
-    `tanda tangan harus DER 70-72 byte, dapat ${assertion.signature.length}`);
+  // Hotfix Bug #3: ini HARUS DER asli authenticator — tes lama memakai
+  // P1363 mentah dari subtle.sign sehingga lolos padahal produksi gagal.
+  // Cek struktur DER (SEQUENCE berisi dua INTEGER), bukan panjang tetap:
+  // DER P-256 biasanya 70-72 byte, tetapi r atau s yang kebetulan diawali
+  // byte nol membuatnya 69 byte atau kurang (sekitar 1 dari 128 tanda
+  // tangan acak), yang dulu membuat tes ini gagal acak di CI.
+  const sig = assertion.signature;
+  assert.ok(sig.length >= 8 && sig.length <= 72, `panjang DER P-256 tidak wajar: ${sig.length}`);
+  assert.equal(sig[0], 0x30, 'DER dimulai SEQUENCE (0x30), bukan P1363 mentah');
+  assert.equal(sig[1], sig.length - 2, 'panjang SEQUENCE cocok dengan isi');
+  assert.equal(sig[2], 0x02, 'elemen pertama INTEGER r');
+  assert.equal(sig[4 + sig[3]], 0x02, 'elemen kedua INTEGER s');
+  assert.equal(4 + sig[3] + 2 + sig[5 + sig[3]], sig.length, 'r dan s mengisi SEQUENCE persis');
   assert.equal(
     await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, assertion.signature),
     true, 'tanda tangan DER asli harus lolos',

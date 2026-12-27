@@ -154,7 +154,7 @@
             class="block w-20 h-20 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
             <img data-receipt-thumb="${escapeAttrJS(att.id)}" src="${PLACEHOLDER}" alt="" class="w-full h-full object-cover">
           </button>
-          ${att.pending ? `<span class="absolute left-1 bottom-1 px-1.5 py-0.5 rounded-full bg-amber-800 text-white text-[10px] font-bold">${escapeHtmlJS(tt('receipt.pending', 'Menunggu sinkron'))}</span>` : ''}
+          ${att.pending ? `<span class="absolute left-1 bottom-1 px-1.5 py-0.5 rounded-full bg-amber-800 text-white text-[11px] font-bold">${escapeHtmlJS(tt('receipt.pending', 'Menunggu sinkron'))}</span>` : ''}
           <div class="flex gap-1 mt-1">
             <button type="button" ${mkActionAttrs('replaceReceiptAttachment', [att.id])}
               aria-label="${escapeAttrJS(tt('receipt.replace', 'Ganti foto'))}" title="${escapeAttrJS(tt('receipt.replace', 'Ganti foto'))}"
@@ -177,7 +177,7 @@
             class="block w-20 h-20 rounded-2xl overflow-hidden border-2 border-dashed border-brand/50 bg-slate-100 dark:bg-slate-800">
             <img src="${escapeAttrJS(p.dataUrl)}" alt="" class="w-full h-full object-cover">
           </button>
-          <span class="absolute left-1 bottom-8 px-1.5 py-0.5 rounded-full bg-brand text-white text-[10px] font-bold">${escapeHtmlJS(p.replacesId ? tt('receipt.will_replace', 'Pengganti') : tt('receipt.new', 'Baru'))}</span>
+          <span class="absolute left-1 bottom-8 px-1.5 py-0.5 rounded-full bg-brand text-white text-[11px] font-bold">${escapeHtmlJS(p.replacesId ? tt('receipt.will_replace', 'Pengganti') : tt('receipt.new', 'Baru'))}</span>
           <div class="flex gap-1 mt-1">
             <button type="button" ${mkActionAttrs('removePendingReceipt', [p.attachmentId])}
               aria-label="${escapeAttrJS(tt('receipt.remove_pending', 'Batalkan foto ini'))}" title="${escapeAttrJS(tt('receipt.remove_pending', 'Batalkan foto ini'))}"
@@ -427,7 +427,7 @@
         aria-label="${escapeAttrJS(tt('receipt.view', 'Lihat foto struk'))}" title="${escapeAttrJS(tt('receipt.view', 'Lihat foto struk'))}"
         class="relative w-11 h-11 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 shrink-0">
         <img data-receipt-thumb="${escapeAttrJS(first.id)}" src="${PLACEHOLDER}" alt="" loading="lazy" class="w-full h-full object-cover">
-        ${list.length > 1 ? `<span class="absolute right-0.5 bottom-0.5 px-1 rounded-full bg-slate-900/80 text-white text-[10px] font-bold">${list.length}</span>` : ''}
+        ${list.length > 1 ? `<span class="absolute right-0.5 bottom-0.5 px-1 rounded-full bg-slate-900/80 text-white text-[11px] font-bold">${list.length}</span>` : ''}
         ${first.pending ? '<span class="absolute left-0.5 top-0.5 w-2.5 h-2.5 rounded-full bg-amber-500 border border-white" aria-hidden="true"></span>' : ''}
       </button>`;
   }

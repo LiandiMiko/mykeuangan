@@ -362,11 +362,47 @@ test('gitleaks: aturan service_role/sb_secret + allowlist commit lama eksplisit'
   assert.match(cfg, /supabase-service-role-jwt/);
   assert.match(cfg, /sb_secret_/);
   assert.match(cfg, /1dcb5ef6144fcbf92918473c37064319c3b110f9/);
-  const yml = read('.github/workflows/secret-scan.yml');
-  assert.match(yml, /GITLEAKS_VERSION: 8\.30\.1/);
-  assert.match(yml, /GITLEAKS_SHA256: [0-9a-f]{64}/);
-  assert.match(yml, /sha256sum -c/);
-  assert.match(yml, /fetch-depth: 0/);
+  // v3.28 dedupe: versi + checksum hanya di scripts/gitleaks-scan.sh;
+  // kedua workflow memanggil skrip itu dengan riwayat penuh.
+  const script = read('scripts/gitleaks-scan.sh');
+  assert.match(script, /^GITLEAKS_VERSION=8\.30\.1$/m);
+  assert.match(script, /^GITLEAKS_SHA256=[0-9a-f]{64}$/m);
+  assert.match(script, /sha256sum -c/);
+  assert.match(script, /is-shallow-repository/);
+  for (const wf of ['deploy.yml', 'secret-scan.yml']) {
+    const yml = read(`.github/workflows/${wf}`);
+    assert.match(yml, /fetch-depth: 0/, wf);
+    assert.match(yml, /run: bash scripts\/gitleaks-scan\.sh/, wf);
+    assert.doesNotMatch(yml, /GITLEAKS_VERSION|GITLEAKS_SHA256/, `${wf}: versi gitleaks hanya di skrip`);
+  }
+});
+
+test('v3.28 dedupe gitleaks: satu pemindaian per PR/push, verify required bergantung padanya', () => {
+  const deploy = read('.github/workflows/deploy.yml');
+  const scan = read('.github/workflows/secret-scan.yml');
+  // deploy.yml memicu PR + push main; secret-scan.yml tidak lagi.
+  assert.match(deploy.split(/\r?\njobs:/)[0], /pull_request:/);
+  assert.match(deploy.split(/\r?\njobs:/)[0], /push:\s*\r?\n\s+branches: \[main\]/);
+  const scanTriggers = scan.split(/\r?\npermissions:/)[0];
+  assert.doesNotMatch(scanTriggers, /pull_request:|push:/, 'secret-scan.yml tidak boleh memindai ulang PR/push');
+  assert.match(scanTriggers, /workflow_dispatch:/);
+  assert.match(scanTriggers, /schedule:/);
+  // Job gitleaks memakai nama check lama; verify needs + gagal bila gitleaks tidak sukses.
+  assert.match(deploy, /\n  gitleaks:\r?\n    name: Secret scanning \(gitleaks\)\r?\n/);
+  assert.doesNotMatch(scan, /name: Secret scanning \(gitleaks\)\r?\n\s+runs-on/, 'nama check tidak boleh dobel');
+  const verify = deploy.split(/\r?\n  verify:\r?\n/)[1].split(/\r?\n  deploy:\r?\n/)[0];
+  assert.match(verify, /needs: gitleaks/);
+  // Review F5: always(), bukan !cancelled(); langkah pertama gagal bila
+  // gitleaks bukan success (termasuk cancelled/skipped).
+  assert.match(verify, /if: \$\{\{ always\(\) \}\}/);
+  assert.doesNotMatch(verify, /!cancelled\(\)/);
+  // Grup concurrency PR memakai nomor PR, bukan head_ref.
+  assert.match(deploy, /format\('pr-\{0\}', github\.event\.pull_request\.number\)/);
+  assert.doesNotMatch(deploy, /github\.head_ref/);
+  assert.match(verify, /GITLEAKS_RESULT: \$\{\{ needs\.gitleaks\.result \}\}/);
+  assert.match(verify, /"\$GITLEAKS_RESULT" != "success"/);
+  assert.doesNotMatch(verify, /gitleaks git \./, 'verify tidak memindai ulang');
+  assert.match(deploy, /needs: \[gitleaks, verify\]/);
 });
 
 test('APK: minSupportedVersion memaksa update hanya bila APK pengganti terbit', () => {
@@ -402,7 +438,7 @@ test('APK: minSupportedVersion memaksa update hanya bila APK pengganti terbit', 
   assert.equal(
     sandbox.evaluatePublishedAndroidRelease('3.23.0', release, manifest).hasUpdate, false);
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '3.27.0');
+  assert.equal(pkg.version, '3.28.0');
   assert.equal(pkg.appUpdate.minSupportedVersion, '3.23.0');
 });
 
@@ -472,12 +508,12 @@ test('S-1/S-2 gitleaks: perilaku regex dummy tiga alignment + format proyek', ()
   assert.equal(caught('ghp_' + 'Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2'), true);
   assert.equal(caught('postgresql://user:<PASSWORD>@host:5432/db'), false);
   assert.equal(caught("CRON_SECRET = 'GANTI-DENGAN-SECRET-ACAK-PANJANG'"), false);
-  // Secret scan masuk job required verify, bukan hanya job lepas.
-  const deploy = read('.github/workflows/deploy.yml');
-  assert.match(deploy, /gitleaks git \. --config \.gitleaks\.toml/);
-  assert.match(deploy, /check-secret-scan-rules\.mjs/);
-  assert.match(read('.github/workflows/secret-scan.yml'),
-    /check-secret-scan-rules\.mjs/);
+  // Secret scan + bukti aturan jalan di skrip bersama yang dipanggil
+  // job gitleaks deploy.yml (verify required bergantung padanya).
+  const script = read('scripts/gitleaks-scan.sh');
+  assert.match(script, /gitleaks" git \. --config \.gitleaks\.toml --redact/);
+  assert.match(script, /check-secret-scan-rules\.mjs/);
+  assert.match(read('.github/workflows/deploy.yml'), /bash scripts\/gitleaks-scan\.sh/);
 });
 
 test('S-4 Edge: prefix tertukar / tanpa default gagal tertutup, bukan fallback legacy', () => {

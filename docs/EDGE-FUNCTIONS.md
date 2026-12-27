@@ -1,0 +1,83 @@
+# Edge Functions: daftar, verify_jwt, dan gerbang CI
+
+Dokumen ini adalah daftar resmi Edge Function MyKeuGuech. Tabel di
+bawah dibaca oleh `scripts/check-edge-functions.mjs`: nama fungsi dan
+nilai `verify_jwt` harus sama persis dengan direktori
+`supabase/functions/<nama>/` dan `supabase/config.toml`. Menambah,
+menghapus, atau mengubah `verify_jwt` fungsi berarti mengubah ketiganya
+di PR yang sama.
+
+| Fungsi | verify_jwt | Autentikasi di handler | Dipanggil oleh |
+| --- | --- | --- | --- |
+| `account-cleanup` | `false` | `x-cron-secret` timing-safe (`safeEqual`) | pg_cron `mk-account-cleanup` |
+| `admin-password` | `true` | JWT + admin aktif + bukti re-auth segar | Panel admin web/APK |
+| `admin-reauth` | `true` | JWT + admin aktif + password/OAuth segar | Panel admin web/APK |
+| `admin-user-ops` | `true` | JWT + admin aktif + bukti re-auth segar | Panel admin web/APK |
+| `delete-account` | `true` | JWT + password/OAuth segar, batas 5 gagal/15 menit | Pengaturan akun, `delete-account.html` |
+| `telegram-bot` | `false` | Webhook: header `X-Telegram-Bot-Api-Secret-Token` per bot; job: `x-cron-secret` atau JWT pengguna (hanya `refresh_prices`, `reminder_test`) | Telegram, pg_cron, web |
+| `telegram-setup` | `true` | JWT pengguna aktif | Pengaturan bot Telegram |
+| `webauthn` | `true` | JWT + challenge sekali pakai | Passkey web/APK |
+
+`verify_jwt = false` hanya untuk pemanggil yang tidak membawa JWT
+Supabase (Telegram, pg_cron). Fungsi seperti itu wajib memeriksa secret
+sendiri secara timing-safe; probe gagal bila kode fungsinya tidak
+memanggil `safeEqual(`.
+
+## Gerbang CI
+
+Workflow `.github/workflows/edge-functions.yml` (PR dan push `main`
+yang menyentuh `supabase/functions/**`, `supabase/config.toml`, atau
+dokumen ini) menjalankan:
+
+1. `node scripts/check-edge-functions.mjs`: konsistensi repo, tanpa
+   akses produksi. Juga jalan di job `verify` (`deploy.yml`).
+   - setiap direktori fungsi punya `index.ts`;
+   - daftar fungsi sama di direktori, `config.toml`, dan tabel ini;
+   - impor relatif hanya ke file fungsi sendiri atau `../_shared/`,
+     file tujuan ada, nama yang diimpor dari `_shared` benar-benar
+     diekspor;
+   - impor `npm:`/`jsr:` dipin versi persis, tanpa URL `https://`;
+   - `deno.json` dan `deno.lock` ada.
+2. `deno lint` dengan `supabase/functions/deno.json` (aturan
+   `recommended` kecuali `no-explicit-any` dan `require-await`, dua
+   aturan gaya yang dilanggar kode lama di banyak tempat). Pelanggaran
+   lain wajib nol; dua pengecualian lokal memakai `deno-lint-ignore`
+   beralasan.
+3. `deno check --frozen` untuk semua entrypoint, lalu
+   `node scripts/deno-check-ratchet.mjs`. `--frozen` membuat CI gagal
+   bila dependensi tidak cocok dengan `deno.lock`. Saat gerbang dibuat
+   ada 45 error tipe lama (klien Supabase tanpa tipe `Database`, body
+   `unknown`, null-check) yang dibekukan di
+   `supabase/functions/deno-check-baseline.json`. Error tipe baru atau
+   error fatal (impor tidak ditemukan, lockfile tidak cocok) membuat CI
+   merah. Saat error lama diperbaiki, perkecil baseline:
+
+   ```bash
+   cd supabase/functions
+   deno check --frozen */index.ts > ../../deno-check.txt 2>&1
+   cd ../..
+   node scripts/deno-check-ratchet.mjs deno-check.txt --update
+   ```
+
+Versi Deno dipin di workflow (2.9.10). Menaikkan versi Deno bisa
+mengubah teks pesan error; jalankan ulang `--update` di PR yang sama.
+
+## Memperbarui `deno.lock`
+
+Lockfile hanya berubah bila versi dependensi berubah (mis. menaikkan
+`npm:@supabase/supabase-js@2.119.2` di semua fungsi):
+
+```bash
+cd supabase/functions
+deno install --entrypoint */index.ts
+```
+
+Commit `deno.lock` bersama perubahan versi.
+
+## Deploy
+
+CI tidak men-deploy fungsi. Deploy tetap manual oleh pemilik (CLI
+`supabase functions deploy <nama>` yang membaca `verify_jwt` dari
+`config.toml`, atau MCP/dashboard dengan nilai yang sama seperti tabel
+di atas). Sesudah deploy, cocokkan `verify_jwt` di dashboard dengan
+tabel ini.

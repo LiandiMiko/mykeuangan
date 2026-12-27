@@ -187,7 +187,8 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
 
   assert.match(deployYml, /\bverify:/);
   assert.match(deployYml, /\bdeploy:/);
-  assert.match(deployYml, /needs:\s*verify/);
+  // v3.28: deploy menunggu job gitleaks (dedupe secret scan) dan verify.
+  assert.match(deployYml, /needs:\s*\[gitleaks, verify\]/);
   assert.match(deployYml, /node-version:\s*24/);
   assert.match(deployYml, /actions\/configure-pages@[0-9a-f]{40} # v6/);
   assert.match(deployYml, /actions\/upload-pages-artifact@[0-9a-f]{40} # v5/);
@@ -360,7 +361,7 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(fs.readFileSync('web/ui-feat-account.js', 'utf8'), /localStorage\.getItem\('lang'\) === 'en'/);
 
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.27.0');
+  assert.equal(pkg.version, '3.28.0');
   assert.ok(pkg.dependencies && pkg.dependencies['@capacitor/core']);
   assert.ok(pkg.scripts && pkg.scripts['cap:sync'] && pkg.scripts['vendors:fetch']);
 });

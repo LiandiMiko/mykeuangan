@@ -369,7 +369,8 @@ test('I: widget logout termask, cache AI session, admin delete struk, copy/kontr
   assert.doesNotMatch(read('src/settings.html'), /Indigo tetap tersedia/);
   assert.doesNotMatch(read('web/ui-shell.js'), /migrateLegacyThemePreference/);
   const receipt = read('web/ui-feat-receipt.js');
-  assert.match(receipt, /bg-amber-800 text-white text-\[10px\]/);
+  // Gelombang 2 v3.28: lencana minimal 11px (kontras/ukuran AA).
+  assert.match(receipt, /bg-amber-800 text-white text-\[11px\]/);
   assert.doesNotMatch(receipt, /min-h-9/);
   const rec = read('web/ui-recurring.js');
   assert.doesNotMatch(rec, /w-10 h-10/);

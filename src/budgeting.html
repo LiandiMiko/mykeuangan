@@ -11,12 +11,12 @@
           <div class="flex items-center gap-1.5 sm:hidden shrink-0">
             <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                     aria-label="Bulan sebelumnya"
-                    class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 flex items-center justify-center">
+                    class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center">
               <i class="ph ph-caret-left" aria-hidden="true"></i>
             </button>
             <button type="button" data-action="shiftCurrentPeriod" data-args='[1]' data-i18n-title="budget.next_month" data-i18n-aria-label="budget.next_month"
                     aria-label="Bulan berikutnya"
-                    class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 flex items-center justify-center">
+                    class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center">
               <i class="ph ph-caret-right" aria-hidden="true"></i>
             </button>
           </div>
@@ -29,12 +29,12 @@
         <div class="mt-2.5 hidden sm:flex items-center gap-2">
           <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                   aria-label="Bulan sebelumnya"
-                  class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
+                  class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
             <i class="ph ph-caret-left" aria-hidden="true"></i>
           </button>
           <button type="button" data-action="shiftCurrentPeriod" data-args='[1]' data-i18n-title="budget.next_month" data-i18n-aria-label="budget.next_month"
                   aria-label="Bulan berikutnya"
-                  class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
+                  class="w-11 h-11 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 hover:text-brand dark:hover:text-brand-ink hover:border-brand transition-colors flex items-center justify-center">
             <i class="ph ph-caret-right" aria-hidden="true"></i>
           </button>
         </div>
@@ -61,7 +61,7 @@
   <section class="mb-5 sm:mb-6" aria-labelledby="budgetAnalysisTitle">
     <div class="mb-3">
       <h3 id="budgetAnalysisTitle" class="text-base sm:text-lg font-bold text-slate-800 dark:text-white"><span class="mk-tt-lead" data-i18n="budget.analysis_title_lead">Analisis</span> <span class="mk-tt-rest" data-i18n="budget.analysis_title_rest">keuangan</span></h3>
-      <p class="hidden sm:block text-xs text-slate-500 mt-1" data-i18n="budget.analysis_subtitle">Bandingkan rencana dan pengeluaran pada periode terpilih.</p>
+      <p class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="budget.analysis_subtitle">Bandingkan rencana dan pengeluaran pada periode terpilih.</p>
     </div>
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden mb-4">
       <div id="budgetSummary"></div>
@@ -83,7 +83,7 @@
             <canvas id="budgetCategoryChart" role="img" aria-label="Grafik proporsi pengeluaran per kategori. Memuat data."></canvas>
           </div>
           <ul id="budgetCategoryLegend" class="flex-1 min-w-0 space-y-1.5 text-xs" aria-hidden="true"></ul>
-          <p id="budgetCategoryChartEmpty" class="hidden flex-1 text-center text-xs text-slate-500" data-i18n="budget.no_activity_category">Belum ada transaksi pengeluaran di periode ini.</p>
+          <p id="budgetCategoryChartEmpty" class="hidden flex-1 text-center text-xs text-slate-500 dark:text-slate-400" data-i18n="budget.no_activity_category">Belum ada transaksi pengeluaran di periode ini.</p>
         </div>
       </div>
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
@@ -101,7 +101,7 @@
         </div>
         <div class="p-4 relative" style="height: 250px;">
           <canvas id="budgetCashflowChart" role="img" aria-label="Grafik arus kas 6 bulan. Memuat data."></canvas>
-          <p id="budgetCashflowChartEmpty" class="hidden text-center text-xs text-slate-500 pt-20" data-i18n="budget.no_activity_cashflow">Belum ada data arus kas.</p>
+          <p id="budgetCashflowChartEmpty" class="hidden text-center text-xs text-slate-500 dark:text-slate-400 pt-20" data-i18n="budget.no_activity_cashflow">Belum ada data arus kas.</p>
         </div>
       </div>
     </div>

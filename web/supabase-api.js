@@ -216,6 +216,7 @@
       debtDueDates: s.debtDueDates,
       quickTemplates: s.quickTemplates || [],
       categoryRules: s.categoryRules || [],
+      categoryIcons: s.categoryIcons || { pengeluaran: {}, pemasukan: {} },
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
       reminderSettings: s.reminderSettings || null,
@@ -496,6 +497,18 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       s.categoryRules = rules;
       return cloneVal({ categoryRules: s.categoryRules });
+    },
+    // Gelombang 2 v3.28 demo: ikon/emoji kategori hidup di state sesi.
+    api_saveCategoryIcons: (map) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeCategoryIcons !== 'function') {
+        throw new Error('Modul ikon kategori belum siap. Muat ulang aplikasi.');
+      }
+      const { icons, errors } = fp.normalizeCategoryIcons(map, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.categoryIcons = icons;
+      return cloneVal({ categoryIcons: s.categoryIcons });
     },
     // Langkah 4 Catat Cepat demo: penanda langganan hidup di
     // state sesi (konfirmasi/tolak usulan tidak membuat jadwal).

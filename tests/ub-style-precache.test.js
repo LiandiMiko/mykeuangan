@@ -105,7 +105,12 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // (fetch-vendors + build) → precache 111 - 1 = 110 entri.
   // Tambal lag 2 langkah 3: +1 app/i18n-en.js (kamus EN malas,
   // tetap ter-precache supaya offline) → 111 entri.
-  assert.equal(inv.entries.length, 103, `precache harus 103 entri (111 sebelumnya; -8 file font/CSS Mission dibuang Gelombang U), ketemu ${inv.entries.length}`);
+  // v3.28: +1 app/client-error-reporter.js (pencatat error klien),
+  // +1 app/finance-analysis-restore.js (restore backup dipisah dari
+  // finance-analysis-backup.js, dimuat malas tapi tetap ter-precache
+  // supaya restore jalan offline), +1 app/ui-category-icons.js (pemilih
+  // ikon kategori, lazy) → 106 entri.
+  assert.equal(inv.entries.length, 106, `precache harus 106 entri (103 Gelombang U + 3 v3.28: client-error-reporter.js, restore backup, pemilih ikon kategori), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan

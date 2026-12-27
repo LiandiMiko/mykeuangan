@@ -236,7 +236,7 @@
         </div>
         <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
           <p class="font-bold">Top Pengeluaran ${escapeHtmlJS(recap.year)}</p>
-          ${recap.topCategories.map((c) => `<div class="flex justify-between gap-2"><span>${escapeHtmlJS(c.category)}</span><strong class="tabular-nums">${escapeHtmlJS(fmt(c.amount))} (${c.sharePct}%)</strong></div>`).join('') || '<p class="text-slate-500">Belum ada pengeluaran.</p>'}
+          ${recap.topCategories.map((c) => `<div class="flex justify-between gap-2"><span>${escapeHtmlJS(c.category)}</span><strong class="tabular-nums">${escapeHtmlJS(fmt(c.amount))} (${c.sharePct}%)</strong></div>`).join('') || '<p class="text-slate-500 dark:text-slate-400">Belum ada pengeluaran.</p>'}
           ${recap.bestSavingMonth ? `<p class="pt-2 border-t border-slate-100 dark:border-slate-800 text-xs flex items-center gap-1.5"><i class="ph-bold ph-trophy text-amber-500" aria-hidden="true"></i><span>Paling hemat: <strong class="tabular-nums">${escapeHtmlJS(recap.bestSavingMonth.period)}</strong></span></p>` : ''}
         </div>
       </div>
@@ -261,7 +261,7 @@
           <div class="flex items-center justify-between p-2 rounded-lg bg-slate-50 dark:bg-slate-800/60">
             <span class="font-semibold truncate" title="${escapeHtmlJS(r.category)}">${escapeHtmlJS(r.category)}</span>
             <span class="shrink-0 tabular-nums">${escapeHtmlJS(formatShortIDR(r.amountA))} → <strong>${escapeHtmlJS(formatShortIDR(r.amountB))}</strong> <span class="${r.delta > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-400'}">(${r.delta >= 0 ? '+' : ''}${escapeHtmlJS(formatShortIDR(r.delta))})</span></span>
-          </div>`).join('') || '<p class="text-slate-500">Tidak ada transaksi untuk dibandingkan.</p>'}
+          </div>`).join('') || '<p class="text-slate-500 dark:text-slate-400">Tidak ada transaksi untuk dibandingkan.</p>'}
       </div>
     `);
   }

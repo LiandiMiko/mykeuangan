@@ -377,11 +377,15 @@ masuk riwayat:
 3. Sesudah aktif, push berisi pola rahasia yang dikenal GitHub
    akan ditolak dengan penjelasan. Itu perilaku yang diinginkan;
    jangan bypass kecuali benar-benar bukan rahasia.
-4. Catatan required check: secret scanning gitleaks proyek ini
-   sudah berjalan di dalam job `verify` yang required, jadi PR
-   merah secret scan tidak bisa merge tanpa mengubah branch
-   protection. Bila Liandi mau job terpisahnya
-   (`Secret scanning (gitleaks)`) juga required secara eksplisit:
+4. Catatan required check: sejak v3.28 gitleaks jalan SEKALI per
+   PR/push sebagai job `Secret scanning (gitleaks)` di
+   `deploy.yml` (versi + checksum di `scripts/gitleaks-scan.sh`).
+   Job `verify` yang required bergantung padanya dan gagal bila
+   secret scan tidak sukses, jadi PR merah secret scan tetap tidak
+   bisa merge tanpa mengubah branch protection.
+   `secret-scan.yml` kini hanya manual + mingguan (riwayat penuh).
+   Bila Liandi mau job `Secret scanning (gitleaks)` juga required
+   secara eksplisit:
    GitHub repo → **Settings → Branches** → aturan `main` →
    **Require status checks to pass** → tambahkan
    `Secret scanning (gitleaks)` → **Save**. Itu klik Liandi;

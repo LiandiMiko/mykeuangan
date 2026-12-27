@@ -1,7 +1,7 @@
 import {
   Any, CRON_SECRET, CG_KEY, sb, esc, rp, today, safeEqual, fetchAll,
-  isActiveUser, syncPeriod, send,
-  clearBotTokenCache, isIdrTxBot,
+  isActiveUser, syncPeriod, send, TZ,
+  clearBotTokenCache,
 } from './core.ts';
 import { runReminders, sendReminderTest } from './reminders-bot.ts';
 
@@ -312,6 +312,99 @@ async function snapshotAll() {
   return { users: done };
 }
 
+// --- Watchdog cron (v3.28, migrasi 20261227130100) -------------------------
+// Dipanggil pg_cron tiap jam (job 'cron_watchdog', hanya jalur x-cron-secret).
+// cron_watchdog_claim_alerts() menilai cron_job_runs dan mengklaim baris
+// anti-dobel per job per alasan per hari WIB; hanya klaim baru yang kembali.
+// Pesan dikirim ke chat Telegram admin aktif yang sudah pairing lewat send()
+// (bot personal admin bila ada). Bila tidak ada pesan yang pasti terkirim dan
+// tidak ada kiriman yang nasibnya tak diketahui (timeout), klaim dilepas
+// supaya run berikutnya mencoba lagi. RPC belum terpasang = error tercatat,
+// tidak ada pesan (gagal tertutup, bukan spam).
+export type CronAlert = {
+  job: string;
+  period_key: string;
+  reason: 'stale' | 'failed';
+  threshold: string | null;
+  last_ok_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+};
+
+function thresholdHours(threshold: string | null): number | null {
+  const m = /^(\d+):\d{2}:\d{2}$/.exec(String(threshold ?? ''));
+  return m ? Number(m[1]) : null;
+}
+
+function formatWib(iso: string | null): string {
+  if (!iso) return 'belum pernah';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'tidak diketahui';
+  return new Intl.DateTimeFormat('id-ID', {
+    timeZone: TZ, day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+  }).format(d) + ' WIB';
+}
+
+export function formatCronAlert(alerts: CronAlert[]): string {
+  const lines = alerts.map((a) => {
+    const hours = thresholdHours(a.threshold);
+    // last_error (cron_job_runs.error, dipotong) ikut ke chat admin. Pesan error
+    // job TIDAK BOLEH memuat email, user id, atau isi data pengguna; tulis
+    // konteks umum saja (mis. 'recurring partial') saat melempar error job.
+    const head = a.reason === 'failed'
+      ? `run terakhir gagal${a.last_error ? ` (${esc(String(a.last_error).slice(0, 200))})` : ''}`
+      : `tidak ada run sukses dalam ${hours ?? '?'} jam`;
+    return `• <b>${esc(a.job)}</b>: ${head}. Sukses terakhir: ${esc(formatWib(a.last_ok_at))}.`;
+  });
+  return [
+    '⚠️ <b>Cron MyKeuGuech bermasalah</b>',
+    ...lines,
+    '',
+    'Cek Admin → Kesehatan Cron dan log Edge Function. Pesan ini paling banyak sekali per job per hari.',
+  ].join('\n');
+}
+
+async function releaseCronAlerts(alerts: CronAlert[]): Promise<void> {
+  for (const a of alerts) {
+    const { error } = await sb.from('cron_alert_deliveries').delete().eq('job', a.job).eq('period_key', a.period_key);
+    if (error) console.error('cron_alert_deliveries release', error.message);
+  }
+}
+
+async function cronWatchdog() {
+  const { data, error } = await sb.rpc('cron_watchdog_claim_alerts', {});
+  if (error) throw new Error(`cron_watchdog_claim_alerts: ${error.message}`);
+  const alerts = (Array.isArray(data) ? data : []) as CronAlert[];
+  if (!alerts.length) return { alerts: 0, sent: 0, skipped: 0 };
+
+  const { data: admins, error: adminErr } = await sb.from('profiles').select('id').eq('role', 'admin').eq('status', 'active');
+  if (adminErr) { await releaseCronAlerts(alerts); throw new Error(`profiles admin: ${adminErr.message}`); }
+  const adminIds = (admins ?? []).map((a: Any) => String(a.id));
+  let chats: { chat_id: number; user_id: string }[] = [];
+  if (adminIds.length) {
+    const r = await sb.from('telegram_chats').select('chat_id,user_id').in('user_id', adminIds);
+    if (r.error) { await releaseCronAlerts(alerts); throw new Error(`telegram_chats admin: ${r.error.message}`); }
+    chats = r.data ?? [];
+  }
+
+  const text = formatCronAlert(alerts);
+  let sent = 0;
+  let unknown = 0;
+  for (const c of chats) {
+    try {
+      if (await send(Number(c.chat_id), text)) sent++;
+    } catch (e) {
+      unknown++;
+      console.error('cron_watchdog send', e);
+    }
+  }
+  if (sent === 0 && unknown === 0) {
+    await releaseCronAlerts(alerts);
+    throw new Error(chats.length ? 'cron_watchdog: Telegram menolak semua kiriman' : 'cron_watchdog: tidak ada chat admin yang terhubung');
+  }
+  return { alerts: alerts.length, sent, skipped: chats.length - sent };
+}
+
 // --- Pencatatan pemanggilan job (Gelombang 2.3, T9) -----------------------
 // Setiap pemanggilan yang lolos autentikasi dicatat di tabel
 // `cron_job_runs` (lihat migrasi 20261128010000): satu baris saat job
@@ -369,7 +462,7 @@ function countsFromJobResult(job: string, result: Record<string, unknown>): JobR
       notified: Number(result.notified) || 0,
     };
   }
-  if (job === 'daily' || job === 'weekly' || job === 'reminders') {
+  if (job === 'daily' || job === 'weekly' || job === 'reminders' || job === 'cron_watchdog') {
     return { notified: Number(result.sent) || 0, skipped: Number(result.skipped) || 0 };
   }
   return {};
@@ -482,7 +575,10 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
       for (const u of users) { try { await refreshPrices(u); done++; } catch (e) { console.error('refreshPrices', u, e); } }
       result = { users: done };
     } else {
-      const jobs: Record<string, () => Promise<unknown>> = { daily: dailyReminder, weekly: weeklyReport, reminders: remindersJob, recurring: runRecurring, snapshot: snapshotAll };
+      const jobs: Record<string, () => Promise<unknown>> = {
+        daily: dailyReminder, weekly: weeklyReport, reminders: remindersJob, recurring: runRecurring, snapshot: snapshotAll,
+        cron_watchdog: cronWatchdog,
+      };
       const fn = jobs[job];
       if (!fn) {
         await logJobRunFinish(runId, 'error', {}, `unknown job: ${job}`);

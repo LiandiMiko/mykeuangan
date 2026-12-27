@@ -920,7 +920,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -1073,6 +1073,8 @@
     'api_addWallet', 'api_addCategory', 'api_saveBudget', 'api_saveGoal',
     'api_saveRecurring', 'api_addAssetV2', 'api_deleteTransfer',
     'api_saveDebtDueDates', 'api_savePayrollDay', 'api_savePrimaryBankWallet', 'api_saveQuickTemplates', 'api_saveCategoryRules',
+    // Gelombang 2 v3.28: ikon/emoji kategori ikut antrean offline.
+    'api_saveCategoryIcons',
     // Langkah 4-5: penanda langganan + pengaturan zakat ikut
     // antrean (derive/apply-nya sudah ada; set ini yang membuat
     // simpan offline benar-benar mengantre, bukan gagal).
@@ -1095,6 +1097,7 @@
     if (op === 'api_saveDebtDueDates') return 'debtDueDates';
     if (op === 'api_saveQuickTemplates') return 'quickTemplates';
     if (op === 'api_saveCategoryRules') return 'categoryRules';
+    if (op === 'api_saveCategoryIcons') return 'categoryIcons';
     if (op === 'api_saveSubscriptionTracker') return 'subscriptionTracker';
     if (op === 'api_saveZakatSettings') return 'zakatSettings';
     if (op === 'api_saveReminderSettings') return 'reminderSettings';
@@ -1350,6 +1353,9 @@
         res.quickTemplates = payload.args[0];
       } else if (op === 'api_saveCategoryRules' && payload && Array.isArray(payload.args) && Array.isArray(payload.args[0])) {
         res.categoryRules = payload.args[0];
+      } else if (op === 'api_saveCategoryIcons' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object') {
+        res.categoryIcons = payload.args[0];
       } else if (op === 'api_saveSubscriptionTracker' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object') {
         res.subscriptionTracker = payload.args[0];

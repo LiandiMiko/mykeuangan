@@ -75,7 +75,7 @@
           <div class="flex gap-2">
             <div class="relative flex-1 min-w-0">
               <select id="tr_kategori" required aria-describedby="tr_kategori_error" class="w-full min-w-0 min-h-12 pl-4 pr-10 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand font-medium text-slate-800 dark:text-white appearance-none"></select>
-              <i class="ph ph-caret-down pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base" aria-hidden="true"></i>
+              <i class="ph ph-caret-down pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 text-base" aria-hidden="true"></i>
             </div>
             <button type="button" data-action="promptAddCategory" aria-label="Tambah kategori" title="Tambah kategori" data-i18n-aria-label="form.add_category" data-i18n-title="form.add_category" class="w-12 h-12 shrink-0 flex items-center justify-center bg-brand text-white hover:bg-brand-hover active:bg-brand-hover rounded-2xl transition-colors">
               <i class="ph-bold ph-plus" aria-hidden="true"></i>
@@ -97,7 +97,7 @@
         <label id="tr_wallet_label" for="tr_wallet" class="block text-xs font-bold mb-1.5 uppercase tracking-widest text-slate-600 dark:text-slate-400" data-i18n="form.wallet">Dompet</label>
         <div class="relative">
           <select id="tr_wallet" aria-describedby="tr_wallet_error" class="w-full min-h-12 pl-4 pr-10 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl outline-none focus:ring-2 focus:ring-brand text-slate-800 dark:text-white font-semibold appearance-none"></select>
-          <i class="ph ph-caret-down pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-base" aria-hidden="true"></i>
+          <i class="ph ph-caret-down pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 text-base" aria-hidden="true"></i>
         </div>
         <p id="tr_wallet_error" role="alert" class="hide mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400"></p>
       </div>
@@ -149,7 +149,7 @@
         biasa walau disclosure tertutup. -->
       <details id="tr_advanced_details" class="mb-4 sm:mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30">
         <summary class="min-h-11 px-4 py-3 cursor-pointer text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-2 select-none">
-          <i class="ph ph-caret-down text-base text-slate-400" aria-hidden="true"></i>
+          <i class="ph ph-caret-down text-base text-slate-500 dark:text-slate-400" aria-hidden="true"></i>
           <span data-i18n="form.advanced">Lanjutan (catatan, tag, Split Bill, Reimburse, kalkulator)</span>
         </summary>
         <div class="px-4 pb-4 pt-1 space-y-4">
@@ -207,7 +207,7 @@
         </div>
       </details>
       <div class="sticky bottom-[calc(4.75rem+var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px)))] z-20 -mx-4 px-4 py-3 bg-white/95 dark:bg-slate-900/95 border-t border-slate-100 dark:border-slate-800 sm:static sm:mx-0 sm:p-0 sm:bg-transparent sm:dark:bg-transparent sm:border-0">
-        <button id="btnSubmitTrans" type="submit" class="w-full min-h-[52px] text-white font-bold py-3.5 rounded-2xl shadow-xl transition-[background-color,opacity,transform] hover:opacity-95 flex items-center justify-center gap-2">
+        <button id="btnSubmitTrans" type="submit" class="w-full min-h-[52px] bg-rose-600 hover:bg-rose-700 text-white font-bold py-3.5 rounded-2xl shadow-xl transition-[background-color,opacity,transform] hover:opacity-95 flex items-center justify-center gap-2">
           <i class="ph-bold ph-check-circle text-xl" aria-hidden="true"></i> <span data-i18n="form.btn_save">Simpan Transaksi</span>
         </button>
       </div>

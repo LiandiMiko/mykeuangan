@@ -1,4 +1,4 @@
-// @depends-on: error-messages.js, ui-state.js
+// @depends-on: error-messages.js, ui-state.js, finance-analysis-restore.js
 /* global DB, FinanceAnalysis, sessionUser, Swal, callServer, refreshFromServer, formatRupiah, _origFormatRupiah, escapeHtmlJS, renderHtml, getSwalClass, showActionError, getFilteredReportTransactions, walletName, localToday, t, toUserErrorMessage */
 /* ============================================================
    FEATURES — EXCEL EXPORT, JSON BACKUP/RESTORE & PRINT STATEMENT
@@ -178,6 +178,9 @@
       // Langkah 6 Catat Cepat: pengingat opt-in ikut backup;
       // restore hanya mengisi akun yang belum menyalakan apa pun.
       reminderSettings: DB.reminderSettings || null,
+      // Gelombang 2 v3.28: ikon/emoji kategori pilihan pengguna ikut
+      // backup; restore hanya mengisi kategori yang belum punya pilihan.
+      categoryIcons: DB.categoryIcons || { pengeluaran: {}, pemasukan: {} },
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -409,6 +412,22 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Gelombang 2 v3.28: ikon/emoji kategori pola sama — digabung ke
+    // pilihan akun (yang sudah ada tidak ditimpa). Gagal dilaporkan jujur.
+    if (plan.newCategoryIcons) {
+      const current = DB.categoryIcons || {};
+      const merged = {
+        pengeluaran: Object.assign({}, plan.newCategoryIcons.pengeluaran, current.pengeluaran || {}),
+        pemasukan: Object.assign({}, plan.newCategoryIcons.pemasukan, current.pemasukan || {})
+      };
+      try {
+        const saved = await callServer('api_saveCategoryIcons', merged);
+        DB.categoryIcons = (saved && saved.categoryIcons) ? saved.categoryIcons : merged;
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi ikon kategori gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
     // Langkah 6: pengingat opt-in pola sama — hanya mengisi
     // akun yang belum menyalakan pengingat (plan menyaringnya).
     if (plan.newReminderSettings) {
@@ -441,10 +460,11 @@
       ['Aturan kategori baru', (plan.newCategoryRules || []).length, plan.skippedCategoryRules || 0],
       ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0],
       ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0],
-      ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0]
+      ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0],
+      ['Ikon kategori baru', plan.newCategoryIconCount || 0, plan.skippedCategoryIcons || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
-      `<li><strong>${label}:</strong> ${add} <span class="text-slate-500">(${skip} dilewati)</span></li>`
+      `<li><strong>${label}:</strong> ${add} <span class="text-slate-500 dark:text-slate-400">(${skip} dilewati)</span></li>`
     ).join('');
     // R-6 audit penantang: opt-in pengingat dari file backup
     // dirinci per jenis SEBELUM pengguna mengonfirmasi restore.
@@ -513,6 +533,7 @@
       + (plan.newQuickTemplates || []).length + (plan.newCategoryRules || []).length
       + (plan.newSubscriptionConfirmed || []).length + (plan.newZakatSettings ? 1 : 0)
       + (plan.newReminderSettings ? 1 : 0)
+      + (plan.newCategoryIconCount || 0)
       // Langkah 8: usulan langganan yang ditolak + kurs manual
       // juga data baru yang benar-benar digabung saat restore —
       // dulu tidak terhitung, jadi restore yang hanya membawa
@@ -602,7 +623,7 @@
         </div>
         <div style="${forPrint ? 'display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;' : ''}" class="${forPrint ? '' : 'grid grid-cols-1 sm:grid-cols-2 gap-3'}">
           <div class="${cardClass}" style="${cardStyle}">
-            <span style="${forPrint ? 'font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500'}">Kekayaan Bersih (Net Worth)</span>
+            <span style="${forPrint ? 'font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400'}">Kekayaan Bersih (Net Worth)</span>
             <p style="${forPrint ? 'margin:4px 0 8px;font-size:18px;font-weight:900;color:#0f172a;' : ''}" class="${forPrint ? '' : 'text-lg font-black text-slate-900 dark:text-white mt-0.5'}">${fmtFn(st.netWorth)}</p>
             <div style="${forPrint ? 'font-size:11px;color:#334155;' : ''}" class="${forPrint ? '' : 'text-xs text-slate-500 dark:text-slate-400 mt-1 space-y-0.5'}">
               <div style="display:flex;justify-content:space-between;"><span>Kas Dompet:</span> <strong>${fmtFn(st.walletsTotal)}</strong></div>
@@ -612,7 +633,7 @@
             </div>
           </div>
           <div class="${cardClass}" style="${cardStyle}">
-            <span style="${forPrint ? 'font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500'}">Arus Kas Siklus Berjalan</span>
+            <span style="${forPrint ? 'font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400'}">Arus Kas Siklus Berjalan</span>
             <p style="${forPrint ? `margin:4px 0 8px;font-size:18px;font-weight:900;color:${st.netCashflow >= 0 ? '#059669' : '#e11d48'};` : ''}" class="${forPrint ? '' : `text-lg font-black ${st.netCashflow >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'} mt-0.5`}">${st.netCashflow >= 0 ? '+' : ''}${fmtFn(st.netCashflow)}</p>
             <div style="${forPrint ? 'font-size:11px;color:#334155;' : ''}" class="${forPrint ? '' : 'text-xs text-slate-500 dark:text-slate-400 mt-1 space-y-0.5'}">
               <div style="display:flex;justify-content:space-between;"><span>Pemasukan:</span> <strong style="color:#059669;">${fmtFn(st.incomeTotal)}</strong></div>
@@ -623,14 +644,14 @@
           </div>
         </div>
         <div class="${cardClass}" style="${forPrint ? cardStyle + 'margin-bottom:12px;' : ''}">
-          <span style="${forPrint ? 'display:block;font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 block'}">Metrik Kesehatan Finansial</span>
+          <span style="${forPrint ? 'display:block;font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5 block'}">Metrik Kesehatan Finansial</span>
           <div style="${forPrint ? 'display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;' : ''}" class="${forPrint ? '' : 'grid grid-cols-2 gap-2 text-xs'}">
-            <div class="${innerCardClass}" style="${innerCardStyle}"><span style="${forPrint ? 'font-size:10px;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs text-slate-500'}">Runway Dana Darurat</span><p style="${forPrint ? 'margin:2px 0;font-weight:900;color:#0f172a;' : ''}" class="${forPrint ? '' : 'font-black text-slate-800 dark:text-white mt-0.5'}">${escapeHtmlJS(runwayText)}</p><span style="${forPrint ? `font-size:10px;font-weight:700;color:${printAccent};` : ''}" class="${forPrint ? '' : 'text-xs font-bold text-brand'}">${escapeHtmlJS(st.ratios.runwayStatus)}</span></div>
-            <div class="${innerCardClass}" style="${innerCardStyle}"><span style="${forPrint ? 'font-size:10px;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs text-slate-500'}">Rasio Utang / Aset</span><p style="${forPrint ? 'margin:2px 0;font-weight:900;color:#0f172a;' : ''}" class="${forPrint ? '' : 'font-black text-slate-800 dark:text-white mt-0.5'}">${st.ratios.debtToAssetPct}%</p><span style="${forPrint ? `font-size:10px;font-weight:700;color:${st.ratios.debtToAssetPct <= 30 ? '#059669' : '#d97706'};` : ''}" class="${forPrint ? '' : `text-xs font-bold ${st.ratios.debtToAssetPct <= 30 ? 'text-emerald-700' : 'text-amber-700'}`}">${escapeHtmlJS(st.ratios.debtStatus)}</span></div>
+            <div class="${innerCardClass}" style="${innerCardStyle}"><span style="${forPrint ? 'font-size:10px;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs text-slate-500 dark:text-slate-400'}">Runway Dana Darurat</span><p style="${forPrint ? 'margin:2px 0;font-weight:900;color:#0f172a;' : ''}" class="${forPrint ? '' : 'font-black text-slate-800 dark:text-white mt-0.5'}">${escapeHtmlJS(runwayText)}</p><span style="${forPrint ? `font-size:10px;font-weight:700;color:${printAccent};` : ''}" class="${forPrint ? '' : 'text-xs font-bold text-brand'}">${escapeHtmlJS(st.ratios.runwayStatus)}</span></div>
+            <div class="${innerCardClass}" style="${innerCardStyle}"><span style="${forPrint ? 'font-size:10px;color:#64748b;' : ''}" class="${forPrint ? '' : 'text-xs text-slate-500 dark:text-slate-400'}">Rasio Utang / Aset</span><p style="${forPrint ? 'margin:2px 0;font-weight:900;color:#0f172a;' : ''}" class="${forPrint ? '' : 'font-black text-slate-800 dark:text-white mt-0.5'}">${st.ratios.debtToAssetPct}%</p><span style="${forPrint ? `font-size:10px;font-weight:700;color:${st.ratios.debtToAssetPct <= 30 ? '#059669' : '#d97706'};` : ''}" class="${forPrint ? '' : `text-xs font-bold ${st.ratios.debtToAssetPct <= 30 ? 'text-emerald-700' : 'text-amber-700'}`}">${escapeHtmlJS(st.ratios.debtStatus)}</span></div>
           </div>
         </div>
         <div class="${cardClass}" style="${cardStyle}">
-          <span style="${forPrint ? 'display:block;font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 block'}">Pengeluaran Terbesar Periode Ini</span>
+          <span style="${forPrint ? 'display:block;font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:6px;' : ''}" class="${forPrint ? '' : 'text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5 block'}">Pengeluaran Terbesar Periode Ini</span>
           <div class="space-y-0.5">${topExpHtml}</div>
         </div>
       </div>`;

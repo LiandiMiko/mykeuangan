@@ -50,7 +50,17 @@ export const DYNAMIC_ICONS = {
     'scales', 'arrows-left-right', 'chart-line-up', 'coins', 'piggy-bank',
     'receipt', 'gauge', 'device-mobile', 'file-text', 'key', 'tag',
     'shield-check', 'music-notes', 'lightbulb', 'users', 'gear',
-    'arrow-down-left'
+    'arrow-down-left',
+    // Gelombang 2 v3.28: pilihan ikon kategori pengguna
+    // (FinancePro.CATEGORY_ICON_CHOICES di web/finance-pro.js; dipakai
+    // lewat `ph-${icon}` di ui-category-icons.js + ui-dashboard.js).
+    // Tes v328-category-icons menjaga daftar ini == daftar pilihan.
+    'shopping-cart', 'shopping-bag', 'basket', 'coffee', 'hamburger', 'fork-knife', 'bowl-food', 'pizza',
+    'cake', 'car', 'motorcycle', 'bus', 'train', 'airplane', 'gas-pump', 'house',
+    'lightning', 'drop', 'wifi-high', 'phone', 'television', 't-shirt', 'scissors', 'heart',
+    'first-aid-kit', 'pill', 'baby', 'graduation-cap', 'book-open', 'game-controller', 'film-strip', 'music-notes',
+    'gift', 'hand-heart', 'mosque', 'paw-print', 'plant', 'barbell', 'wrench', 'briefcase',
+    'bank', 'piggy-bank', 'coins', 'credit-card', 'wallet', 'receipt', 'tag', 'star'
   ],
   // ui-feat-account.js buildQuickMenuCard(): menu cepat akun.
   bold: ['minus-circle', 'plus-circle', 'camera', 'arrows-left-right'],
