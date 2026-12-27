@@ -128,7 +128,8 @@ test('form duplikat: form baru (openForm), tanggal hari ini, foto tidak ikut + d
 
 test('tombol duplikat 44px di histori/terakhir, laporan, kalender, transfer', () => {
   assert.match(dashJs, /duplicateTransaction', \[tx\.id\][\s\S]{0,220}w-11 h-11/);
-  assert.match(analyticsJs, /duplicateTransaction', \[tx\.id\][\s\S]{0,220}w-11 h-11/, 'histori (filterHistoriView) juga');
+  // Gelombang 1 v3.27: Histori tersaring memakai pembangun baris bersama.
+  assert.match(analyticsJs, /const buildRow = \(tx, colClass\) => root\.buildTxRowHtml\(tx, colClass\);/, 'histori (filterHistoriView) juga');
   assert.match(reportsJs, /duplicateTransaction', \[r\.id\][\s\S]{0,220}w-11 h-11/);
   assert.match(calendarJs, /swalClose\|duplicateTransaction', \[tx\.id\][\s\S]{0,220}w-11 h-11/);
   assert.match(walletsJs, /duplicateTransfer', \[x\.id\][\s\S]{0,220}min-w-11 min-h-11/);

@@ -981,11 +981,35 @@
       pill = document.createElement('div');
       pill.id = 'mkPullRefreshPill';
       pill.setAttribute('aria-live', 'polite');
-      pill.className = 'hide fixed left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-bold text-brand dark:text-brand-ink flex items-center gap-2 pointer-events-none';
+      pill.className = 'hide fixed left-1/2 z-40 whitespace-nowrap px-4 py-2 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-lg text-xs font-bold text-brand dark:text-brand-ink flex items-center gap-2 pointer-events-none';
       pill.style.top = 'calc(4.1rem + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))';
+      pill.style.transform = ptrTransform(0);
+      pill.style.opacity = '0';
+      const icon = document.createElement('i');
+      icon.className = 'ph ph-arrows-clockwise mk-ptr-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      const label = document.createElement('span');
+      label.className = 'mk-ptr-label';
+      pill.appendChild(icon);
+      pill.appendChild(label);
       document.body.appendChild(pill);
     }
     return pill;
+  }
+
+  // Tarik-untuk-refresh elastis (Gelombang 1 v3.27): pil mengikuti
+  // jari setengah jarak tarikan, sesudah ambang makin berat (redaman),
+  // ikon berputar sebanding tarikan, lalu memantul balik saat dilepas.
+  // Pil tersembunyi PTR_HIDE_PX di atas posisi diam; tepat di ambang
+  // ia sampai di posisi diam. Hanya transform/opacity.
+  const PTR_ARM_PX = 76;
+  const PTR_HIDE_PX = PTR_ARM_PX * 0.5;
+  function ptrOffset(dy) {
+    const pull = Math.max(0, Number(dy) || 0) * 0.5;
+    return pull <= PTR_HIDE_PX ? pull : PTR_HIDE_PX + (pull - PTR_HIDE_PX) * 0.35;
+  }
+  function ptrTransform(offset) {
+    return 'translate(-50%, ' + (offset - PTR_HIDE_PX).toFixed(1) + 'px)';
   }
 
   function initPullToRefresh() {
@@ -995,19 +1019,56 @@
     let tracking = false;
     let armed = false;
     let refreshing = false;
+    let lastDy = 0;
+    let frame = 0;
+    let hideTimer = 0;
 
+    const parts = (pill) => ({
+      icon: pill.querySelector('.mk-ptr-icon'),
+      label: pill.querySelector('.mk-ptr-label')
+    });
+    const paint = () => {
+      frame = 0;
+      const pill = document.getElementById('mkPullRefreshPill');
+      if (!pill || !tracking) return;
+      const off = ptrOffset(lastDy);
+      pill.style.transform = ptrTransform(off);
+      pill.style.opacity = String(Math.min(1, off / 24));
+      const { icon } = parts(pill);
+      if (icon) icon.style.transform = 'rotate(' + Math.round(off * 7) + 'deg)';
+    };
+    // Pantul balik ke posisi tersembunyi, lalu display:none supaya pil
+    // tidak ikut dihitung saat diam.
     const resetPill = () => {
       const pill = document.getElementById('mkPullRefreshPill');
-      if (pill) pill.classList.add('hide');
       tracking = false;
       armed = false;
+      if (frame && typeof root.cancelAnimationFrame === 'function') root.cancelAnimationFrame(frame);
+      frame = 0;
+      if (!pill) return;
+      const { icon } = parts(pill);
+      if (icon) icon.classList.remove('mk-ptr-spin');
+      delete pill.dataset.mkPtrLabel;
+      pill.classList.add('mk-ptr-release');
+      pill.style.transform = ptrTransform(0);
+      pill.style.opacity = '0';
+      clearTimeout(hideTimer);
+      hideTimer = setTimeout(() => {
+        if (tracking || refreshing) return;
+        pill.classList.add('hide');
+        pill.classList.remove('mk-ptr-release');
+      }, 340);
     };
 
     document.addEventListener('touchstart', (e) => {
       if (refreshing || !root.isDataReady || e.touches.length !== 1 || (root.scrollY || 0) > 2) return;
       if (typeof Swal !== 'undefined' && Swal.isVisible()) return;
       const sb = document.getElementById('sidebar');
-      if (sb && root.innerWidth < 1024 && !sb.classList.contains('-translate-x-full')) return;
+      // Sidebar HP kini selalu `hidden` (navigasi lewat bilah bawah);
+      // dulu cek -translate-x-full saja membuat tarik-refresh tidak
+      // pernah aktif di HP. Hanya sidebar yang benar-benar tampil
+      // yang menahan gestur.
+      if (sb && root.innerWidth < 1024 && !sb.classList.contains('hidden') && !sb.classList.contains('-translate-x-full')) return;
       const t = e.target;
       if (t && t.closest && t.closest('.overflow-y-auto, .overflow-x-auto, .flatpickr-calendar, input, textarea, select')) return;
       const active = document.querySelector('.view-section:not(.hide)');
@@ -1026,11 +1087,21 @@
       }
       const pill = ensurePullRefreshPill();
       if (!pill) return;
-      pill.classList.remove('hide');
-      const nowArmed = dy >= 76;
+      if (pill.classList.contains('hide') || pill.classList.contains('mk-ptr-release')) {
+        clearTimeout(hideTimer);
+        pill.classList.remove('hide', 'mk-ptr-release');
+      }
+      const nowArmed = dy >= PTR_ARM_PX;
       if (nowArmed && !armed && typeof root.triggerHaptic === 'function') root.triggerHaptic('light');
+      if (nowArmed !== armed || !pill.dataset.mkPtrLabel) {
+        const { label } = parts(pill);
+        const text = nowArmed ? msg('Lepas untuk menyegarkan...', 'Release to refresh...') : msg('Tarik ke bawah untuk refresh...', 'Pull down to refresh...');
+        if (label) label.textContent = text;
+        pill.dataset.mkPtrLabel = '1';
+      }
       armed = nowArmed;
-      pill.textContent = armed ? msg('Lepas untuk menyegarkan...', 'Release to refresh...') : msg('Tarik ke bawah untuk refresh...', 'Pull down to refresh...');
+      lastDy = dy;
+      if (!frame) frame = typeof root.requestAnimationFrame === 'function' ? root.requestAnimationFrame(paint) : (paint(), 0);
     }, { passive: true });
 
     document.addEventListener('touchend', async () => {
@@ -1038,17 +1109,214 @@
       const shouldRefresh = armed && !refreshing;
       if (!shouldRefresh) { resetPill(); return; }
       refreshing = true;
+      tracking = false;
       const pill = ensurePullRefreshPill();
-      if (pill) { pill.classList.remove('hide'); pill.textContent = msg('Menyegarkan data...', 'Refreshing data...'); }
+      if (pill) {
+        // Diam di posisi ambang sambil ikon berputar selama menyegarkan.
+        const { icon, label } = parts(pill);
+        pill.classList.remove('hide');
+        pill.classList.add('mk-ptr-release');
+        pill.style.transform = ptrTransform(PTR_HIDE_PX);
+        pill.style.opacity = '1';
+        if (icon) { icon.style.transform = ''; icon.classList.add('mk-ptr-spin'); }
+        if (label) label.textContent = msg('Menyegarkan data...', 'Refreshing data...');
+      }
+      // Putaran tampil minimal 600 ms: muat ulang yang instan (cache/
+      // demo) tidak boleh terlihat sebagai kedipan.
+      const minShow = new Promise((r) => setTimeout(r, 600));
       try {
         if (navigator.onLine && typeof root.flushOfflineQueue === 'function') await root.flushOfflineQueue(true);
         if (typeof root.retryInitialAppLoad === 'function') await root.retryInitialAppLoad();
+        await minShow;
         if (typeof root.triggerHaptic === 'function') root.triggerHaptic('success');
       } finally {
         refreshing = false;
         resetPill();
       }
     }, { passive: true });
+
+    document.addEventListener('touchcancel', () => {
+      if (tracking && !refreshing) resetPill();
+    }, { passive: true });
+  }
+
+  // Sheet dialog di HP (<640px) bisa diseret ke bawah untuk ditutup.
+  // Pointer events + transform saja. Seret hanya mulai dari pegangan/
+  // tepi atas sheet, atau dari isi yang sudah di puncak gulirnya, jadi
+  // menggulir isi panjang tetap normal. Saat dilepas: lewat ambang
+  // jarak/kecepatan = ditutup lewat jalur ketuk latar Swal (dialog
+  // allowOutsideClick:false tetap tidak bisa ditutup dan memantul
+  // balik), selain itu memantul balik ke posisinya.
+  const SHEET_SLOP_PX = 8;
+  const SHEET_HANDLE_PX = 40;
+  const SHEET_EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
+  // Tarikan ke atas teredam (rubber band), maks ±24px.
+  function sheetRubberBand(dy) {
+    const v = Number(dy) || 0;
+    if (v >= 0) return v;
+    const limit = 24;
+    return -limit * (1 - 1 / (1 + (-v * 0.55) / limit));
+  }
+  // Tutup bila kibasan cepat ke bawah (>0,5 px/ms) atau seretan
+  // melewati 30% tinggi sheet (maks 140px).
+  function sheetShouldDismiss(y, velocity, height) {
+    if (!(y > 0)) return false;
+    if (velocity > 0.5 && y > 16) return true;
+    const h = Number(height) > 0 ? Number(height) : 400;
+    return y > Math.min(140, h * 0.3);
+  }
+  function sheetVelocity(samples) {
+    if (!samples || samples.length < 2) return 0;
+    const last = samples[samples.length - 1];
+    let first = samples[0];
+    for (let i = samples.length - 2; i >= 0; i--) {
+      if (last.t - samples[i].t > 100) break;
+      first = samples[i];
+    }
+    const dt = last.t - first.t;
+    return dt > 0 ? (last.y - first.y) / dt : 0;
+  }
+
+  function initSheetDrag() {
+    if (root.__mkSheetDragBound || typeof document === 'undefined' || !document.body) return;
+    root.__mkSheetDragBound = true;
+    const phone = typeof root.matchMedia === 'function' ? root.matchMedia('(max-width: 639px)') : null;
+    const reduced = () => typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let s = null;
+    let frame = 0;
+
+    const sheetOf = (t) => (t && t.closest ? t.closest('.swal2-container.swal2-center > .swal2-popup:not(.swal2-toast)') : null);
+    const scrolledAbove = (t, popup) => {
+      for (let el = t; el && el !== popup.parentElement; el = el.parentElement) {
+        if (el.scrollTop > 0) return true;
+      }
+      return false;
+    };
+    const setY = (popup, y) => popup.style.setProperty('transform', 'translateY(' + y.toFixed(1) + 'px)', 'important');
+    const paint = () => { frame = 0; if (s && s.dragging) setY(s.popup, s.y); };
+    // Posisi sheet saat disentuh lagi di tengah pantulan: seret
+    // berlanjut dari situ, bukan melompat.
+    const currentY = (popup) => {
+      if (!popup.style.transform) return 0;
+      const m = /matrix\(([^)]+)\)/.exec(getComputedStyle(popup).transform || '');
+      return m ? Number(m[1].split(',')[5]) || 0 : 0;
+    };
+
+    const snapBack = (popup, y) => {
+      if (reduced() || !y) {
+        popup.style.removeProperty('transform');
+        popup.style.removeProperty('transition');
+        return;
+      }
+      popup.style.setProperty('transition', 'transform 300ms ' + SHEET_EASE, 'important');
+      setY(popup, 0);
+      const clear = () => {
+        popup.removeEventListener('transitionend', clear);
+        if (s && s.popup === popup && s.dragging) return;
+        popup.style.removeProperty('transition');
+        popup.style.removeProperty('transform');
+      };
+      popup.addEventListener('transitionend', clear);
+      setTimeout(clear, 420);
+    };
+
+    // Tutup lewat klik latar (container) — jalur resmi Swal yang
+    // menghormati allowOutsideClick. Klik kedua menutup kasus Swal
+    // sedang mengabaikan satu klik latar (sisa mousedown di popup).
+    const dismiss = (popup, y, velocity, height) => {
+      const container = popup.parentElement;
+      if (!container) return false;
+      const animate = !reduced();
+      if (animate) {
+        popup.style.setProperty('--mk-sheet-y', y.toFixed(1) + 'px');
+        // Sisa jarak ditempuh secepat jari saat dilepas (140-280 ms).
+        const rest = Math.max(0, (Number(height) || 400) + 32 - y);
+        const ms = Math.round(Math.min(280, Math.max(140, rest / Math.max(velocity, 1.2))));
+        popup.style.setProperty('--mk-sheet-ms', ms + 'ms');
+        popup.classList.add('mk-sheet-out');
+      }
+      popup.style.removeProperty('transition');
+      popup.style.removeProperty('transform');
+      const closed = () => popup.classList.contains('swal2-hide') || !popup.isConnected;
+      container.click();
+      if (!closed()) container.click();
+      if (closed()) {
+        if (typeof root.triggerHaptic === 'function') root.triggerHaptic('light');
+        return true;
+      }
+      popup.classList.remove('mk-sheet-out');
+      setY(popup, y);
+      return false;
+    };
+
+    document.addEventListener('pointerdown', (e) => {
+      if (s || !phone || !phone.matches || e.button !== 0 || !e.isPrimary || e.pointerType === 'mouse') return;
+      const popup = sheetOf(e.target);
+      if (!popup || popup.classList.contains('swal2-hide') || popup.classList.contains('swal2-loading')) return;
+      if (e.target.closest('input, textarea, select, [contenteditable="true"], .flatpickr-calendar')) return;
+      const rect = popup.getBoundingClientRect();
+      const onHandle = e.clientY - rect.top < SHEET_HANDLE_PX;
+      if (!onHandle && scrolledAbove(e.target, popup)) return;
+      s = { popup, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: 0, y: 0, h: rect.height, dragging: false, samples: [] };
+    }, { passive: true });
+
+    document.addEventListener('pointermove', (e) => {
+      if (!s || e.pointerId !== s.id) return;
+      if (!s.dragging) {
+        const dx = e.clientX - s.x0;
+        const dy0 = e.clientY - s.y0;
+        if (Math.abs(dy0) < SHEET_SLOP_PX && Math.abs(dx) < SHEET_SLOP_PX) return;
+        // Ke atas/menyamping = gulir/geser biasa, bukan seret sheet.
+        if (dy0 <= 0 || Math.abs(dx) > Math.abs(dy0)) { s = null; return; }
+        s.dragging = true;
+        s.y0 = e.clientY;
+        s.base = currentY(s.popup);
+        s.popup.style.setProperty('transition', 'none', 'important');
+        s.popup.classList.add('mk-sheet-dragging');
+      }
+      s.y = sheetRubberBand(s.base + e.clientY - s.y0);
+      s.samples.push({ t: e.timeStamp, y: e.clientY });
+      if (s.samples.length > 6) s.samples.shift();
+      if (!frame) frame = requestAnimationFrame(paint);
+    }, { passive: true });
+
+    const end = (e) => {
+      if (!s || e.pointerId !== s.id) return;
+      const cur = s;
+      s = null;
+      if (!cur.dragging) return;
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      cur.popup.classList.remove('mk-sheet-dragging');
+      setY(cur.popup, cur.y);
+      const v = sheetVelocity(cur.samples);
+      if (e.type === 'pointerup' && sheetShouldDismiss(cur.y, v, cur.h) && dismiss(cur.popup, cur.y, v, cur.h)) return;
+      snapBack(cur.popup, cur.y);
+    };
+    document.addEventListener('pointerup', end, { passive: true });
+    document.addEventListener('pointercancel', end, { passive: true });
+
+    // Selama seret aktif, gulir bawaan isi sheet dihentikan (kalau
+    // tidak, browser mengambil alih gestur dan pointercancel). Listener
+    // non-pasif dipasang hanya di container Swal, bukan dokumen —
+    // gulir halaman lain tetap tidak menunggu JS.
+    const bound = typeof WeakSet === 'function' ? new WeakSet() : null;
+    const bindContainer = (c) => {
+      if (!c || !bound || bound.has(c)) return;
+      bound.add(c);
+      c.addEventListener('touchmove', (e) => {
+        if (s && s.dragging && e.cancelable) e.preventDefault();
+      }, { passive: false });
+    };
+    if (typeof root.MutationObserver === 'function') {
+      new root.MutationObserver((records) => {
+        for (const r of records) {
+          for (const n of r.addedNodes) {
+            if (n.nodeType === 1 && n.classList.contains('swal2-container')) bindContainer(n);
+          }
+        }
+      }).observe(document.body, { childList: true });
+    }
+    bindContainer(document.querySelector('.swal2-container'));
   }
 
 
@@ -1312,6 +1580,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', initPullToRefresh);
+  document.addEventListener('DOMContentLoaded', initSheetDrag);
   document.addEventListener('click', (e) => {
     // Gelombang 4 (R17): selektor onclick lama sudah mati sejak Wave 2.4
     // (tombol kini memakai data-action) — diganti selektor data-action
@@ -1332,6 +1601,8 @@
   root.__mkFeat = root.__mkFeat || {};
   root.__mkFeat.tryBiometricUnlock = tryBiometricUnlock;
   // Gelombang 4: permukaan tes/diagnostik untuk pembatas percobaan.
+  // Gelombang 1 v3.27: helper murni gestur sheet + tarik-refresh (tes).
+  root.__mkFeat.gesture = { sheetRubberBand, sheetShouldDismiss, sheetVelocity, ptrOffset };
   root.__mkFeat.biometricLock = {
     readBiometricLockState,
     writeBiometricLockState,

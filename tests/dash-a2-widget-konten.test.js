@@ -215,7 +215,11 @@ test('A2/6 render: 5 terakhir, terbaru dulu, nominal bertanda +/−, tanpa load 
   });
   sandbox.renderDashboard();
   const html = elements.dashRecentList.innerHTML;
-  assert.equal((html.match(/ph ph-receipt/g) || []).length, 5, 'tepat 5 baris walau ada 7 transaksi');
+  assert.equal((html.match(/class="mk-tx-row /g) || []).length, 5, 'tepat 5 baris walau ada 7 transaksi');
+  // Gelombang 1 v3.27: ikon + warna per kategori (bukan ph-receipt semua).
+  assert.match(html, /data-tx-cat="transport"[\s\S]*?ph ph-gauge/);
+  assert.match(html, /data-tx-cat="gaji"[\s\S]*?ph ph-money/);
+  assert.match(html, /data-tx-cat="makan"[\s\S]*?bg-amber-50/);
   assert.ok(html.indexOf('makan malam') < html.indexOf('bensin'), 'terbaru (15 Nov) dulu');
   assert.ok(!html.includes('kopi'), 'transaksi ke-6/7 (terlama) tidak tampil');
   assert.match(html, /\+Rp\s500\.000/, 'pemasukan bertanda +');

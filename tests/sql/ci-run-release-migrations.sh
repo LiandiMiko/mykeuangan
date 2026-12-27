@@ -41,3 +41,6 @@ apply tests/sql/workspace-ledger-regression.sql
 apply tests/sql/initial-data-rpc-regression.sql
 apply tests/sql/rotasi-kunci-s1-s2-s5-regression.sql
 apply tests/sql/profiles-insert-grant-regression.sql
+apply tests/sql/rls-active-user-initplan-regression.sql
+apply tests/sql/delete-account-password-attempts-regression.sql
+apply tests/sql/transaction-write-rpc-v2-regression.sql

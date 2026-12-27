@@ -75,26 +75,102 @@
     return { saldoKas, utangTotal, piutangTotal, totalInvestasi, netWorth };
   }
 
-  function buildDashTxItemHtml(tx, colClass, iconCol, iconBG) {
+  // Gelombang 1 v3.27: ikon + warna per kategori (dulu semua baris
+  // ph-receipt). Ikon WAJIB ada di subset Phosphor regular
+  // (web/phosphor-subset/regular/style.css; subset tidak bisa dibuat
+  // ulang tanpa fontTools) — tests/wave7d-performa.test.js menjaga.
+  // Urutan penting: grup pertama yang cocok menang.
+  const TX_CATEGORY_GROUPS = [
+    { key: 'penyesuaian', re: /penyesuaian|koreksi saldo|adjust/, icon: 'scales', tint: 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-500/15' },
+    { key: 'transfer', re: /transfer|tarik tunai|top ?up/, icon: 'arrows-left-right', tint: 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-500/15' },
+    { key: 'gaji', re: /gaji|salary|payroll|\bthr\b|upah|honor|\bfee\b|komisi|bonus|insentif/, icon: 'money', tint: 'text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/10' },
+    { key: 'investasi', re: /investasi|saham|reksa|obligasi|deposito|dividen|kripto|crypto|bitcoin/, icon: 'chart-line-up', tint: 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10' },
+    { key: 'emas', re: /\bemas\b|logam mulia|\bgold\b/, icon: 'coins', tint: 'text-yellow-700 dark:text-yellow-300 bg-yellow-50 dark:bg-yellow-500/10' },
+    { key: 'tabungan', re: /tabung|saving|dana darurat/, icon: 'piggy-bank', tint: 'text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-500/10' },
+    { key: 'zakat', re: /zakat|sedekah|infa[qk]|donasi|amal|sumbangan|hadiah|kado|sosial/, icon: 'hand-coins', tint: 'text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-500/10' },
+    { key: 'makan', re: /makan|minum|kuliner|food|jajan|resto|kopi|snack|groceries|sembako|dapur/, icon: 'receipt', tint: 'text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/10' },
+    { key: 'transport', re: /transport|bensin|\bbbm\b|parkir|\btol\b|ojek|ojol|kendaraan|motor|mobil|kereta|\bkrl\b|\bmrt\b|\bbus\b|pesawat/, icon: 'gauge', tint: 'text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-500/10' },
+    { key: 'pulsa', re: /pulsa|paket data|kuota|telepon|\bhp\b|gadget/, icon: 'device-mobile', tint: 'text-cyan-700 dark:text-cyan-300 bg-cyan-50 dark:bg-cyan-500/10' },
+    { key: 'tagihan', re: /tagihan|listrik|\bpln\b|\bair\b|pdam|internet|wifi|indihome|bpjs|iuran|langganan/, icon: 'file-text', tint: 'text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-500/10' },
+    { key: 'rumah', re: /rumah|sewa|\bkos\b|kost|kontrakan|\bkpr\b|perabot/, icon: 'key', tint: 'text-stone-700 dark:text-stone-300 bg-stone-100 dark:bg-stone-500/15' },
+    { key: 'belanja', re: /belanja|shopping|pakaian|baju|fashion|elektronik|marketplace|kosmetik/, icon: 'tag', tint: 'text-pink-700 dark:text-pink-300 bg-pink-50 dark:bg-pink-500/10' },
+    { key: 'kesehatan', re: /sehat|obat|dokter|klinik|apotek|rumah sakit|medis|asuransi/, icon: 'shield-check', tint: 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-500/10' },
+    { key: 'hiburan', re: /hiburan|film|bioskop|musik|game|netflix|spotify|streaming|liburan|wisata|hobi/, icon: 'music-notes', tint: 'text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-500/10' },
+    { key: 'pendidikan', re: /pendidikan|sekolah|kuliah|kursus|\bbuku\b|\bles\b|\bspp\b|edukasi/, icon: 'lightbulb', tint: 'text-orange-700 dark:text-orange-300 bg-orange-50 dark:bg-orange-500/10' },
+    { key: 'keluarga', re: /keluarga|\banak\b|orang tua|ortu|istri|suami|arisan/, icon: 'users', tint: 'text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-500/10' },
+    { key: 'servis', re: /servis|service|darurat|perbaikan|bengkel/, icon: 'gear', tint: 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-500/15' }
+  ];
+  // Kategori bawaan aturan otomatis (finance-pro.js) -> grup di atas.
+  const AUTO_RULE_GROUP = { Makanan: 'makan', Tagihan: 'tagihan', Transportasi: 'transport', Belanja: 'belanja', Kesehatan: 'kesehatan', Hiburan: 'hiburan', Gaji: 'gaji' };
+  let autoRuleMatchers = null;
+  // Kata kunci per kata utuh (\b): "rs" tidak boleh cocok di "kursus".
+  function autoRuleGroup(cat) {
+    if (!autoRuleMatchers) {
+      const rules = (root.FinancePro && root.FinancePro.DEFAULT_AUTO_CATEGORY_RULES) || [];
+      if (!rules.length) return '';
+      autoRuleMatchers = rules.filter((r) => AUTO_RULE_GROUP[r.category]).map((r) => {
+        try { return { re: new RegExp('\\b(?:' + r.keyword + ')\\b'), key: AUTO_RULE_GROUP[r.category] }; } catch (_) { return null; }
+      }).filter(Boolean);
+    }
+    const hit = autoRuleMatchers.find((m) => m.re.test(cat));
+    return hit ? hit.key : '';
+  }
+  // Hasil di-cache per kategori+tipe: render 5.000 baris hanya
+  // menguji regex sekali per kategori unik.
+  const txVisualCache = new Map();
+  function txCategoryVisual(kategori, tipe) {
+    const cacheKey = String(tipe || '') + '|' + String(kategori || '');
+    const cached = txVisualCache.get(cacheKey);
+    if (cached) return cached;
+    const cat = String(kategori || '').trim().toLowerCase();
+    let group = cat ? TX_CATEGORY_GROUPS.find((g) => g.re.test(cat)) : null;
+    if (!group && cat) {
+      const key = autoRuleGroup(cat);
+      if (key) group = TX_CATEGORY_GROUPS.find((g) => g.key === key) || null;
+    }
+    const isIn = tipe === 'Pemasukan';
+    const visual = group
+      ? { key: group.key, icon: group.icon, tint: group.tint }
+      : {
+        key: '',
+        icon: isIn ? 'arrow-down-left' : 'receipt',
+        tint: isIn ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10' : 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10'
+      };
+    if (txVisualCache.size > 500) txVisualCache.clear();
+    txVisualCache.set(cacheKey, visual);
+    return visual;
+  }
+
+  // SATU pembangun baris transaksi untuk Dashboard (Transaksi Terakhir),
+  // Histori render penuh (renderDashboard) dan Histori tersaring
+  // (filterHistoriView, ui-feat-analytics.js lewat root.buildTxRowHtml).
+  // Dulu dua salinan yang beda diam-diam (latar gelap, radius ikon,
+  // tanda +/−, nama dompet). Warna ikon dari kategori; colClass hanya
+  // untuk nominal (hijau masuk / merah keluar).
+  function buildDashTxItemHtml(tx, colClass) {
     const safeCatHtml = escapeHtmlJS(tx.kategori);
-    const safeIdAttr = escapeAttrJS(tx.id);
-    // FASE A2 (saran 6): nominal memakai tanda +/− (dulu hanya warna)
-    // — berlaku juga untuk Histori karena rendernya dipakai bersama.
+    const visual = txCategoryVisual(tx.kategori, tx.tipe);
+    // FASE A2 (saran 6): nominal memakai tanda +/− (dulu hanya warna).
     const sign = tx.tipe === 'Pemasukan' ? '+' : '−';
+    const dateText = escapeHtmlJS(typeof formatTanggalLokal === 'function' ? formatTanggalLokal(tx.tanggal) : String(tx.tanggal).substring(5));
+    // Nama dompet hanya bila dompetnya lebih dari satu (tanpa itu derau).
+    const wallets = (typeof DB !== 'undefined' && DB && DB.wallets) || [];
+    const walletText = wallets.length > 1 && typeof root.walletName === 'function' ? root.walletName(tx.walletId) : '';
+    const meta = dateText + ' · ' + escapeHtmlJS(tx.keterangan || '-') + (walletText ? ' · ' + escapeHtmlJS(walletText) : '');
     // Audit tampilan 27 Des 2026: di HP baris transaksi dulu ±190px
     // karena tiga tombol aksi selalu tampil di baris kedua. Kini satu
     // baris (ikon, nama, tanggal, nominal) + tombol ⋯ yang membuka
     // laci aksi yang sama (.mk-tx-open). Desktop tidak berubah: aksi
     // muncul saat hover/fokus.
     return `
-      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group">
+      <div class="mk-tx-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 mb-1.5 sm:mb-2 hover:border-slate-300 dark:hover:border-slate-600 transition-colors group" data-tx-cat="${visual.key || 'lain'}">
         <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl flex items-center justify-center shrink-0 ${iconCol} ${iconBG}">
-            <i class="ph ph-receipt text-lg" aria-hidden="true"></i>
+          <div class="mk-tx-icon w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${visual.tint}">
+            <i class="ph ph-${visual.icon} text-lg" aria-hidden="true"></i>
           </div>
           <div class="min-w-0 flex-1">
             <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${safeCatHtml}">${safeCatHtml}</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}">${escapeHtmlJS((typeof formatTanggalLokal==='function'?formatTanggalLokal(tx.tanggal):String(tx.tanggal).substring(5)))} · ${escapeHtmlJS(tx.keterangan || '-')}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${meta}">${meta}</p>
           </div>
         </div>
         <div class="mk-tx-side flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
@@ -185,7 +261,7 @@
   // renderDashboard. Utang/Piutang dikecualikan seperti di Histori.
 
   // U29: grup tanggal + total harian untuk Histori (per kolom tipe).
-  function historiGroupedHtml(rows, colClass, iconCol, iconBG, allRows) {
+  function historiGroupedHtml(rows, colClass, _iconCol, _iconBG, allRows) {
     let lastDay = '';
     return rows.map((tx) => {
       const day = String(tx.tanggal || '').slice(0, 10);
@@ -198,7 +274,7 @@
         const totalText = root.hideNominal ? 'Rp ••••••' : formatRupiah(total).replace(',00', '');
         head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold ${colClass} tabular-nums" title="${escapeHtmlJS(t('histori.day_total_hint'))}">${escapeHtmlJS(t('histori.day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
       }
-      return head + buildDashTxItemHtml(tx, colClass, iconCol, iconBG);
+      return head + buildDashTxItemHtml(tx, colClass);
     }).join('');
   }
 
@@ -259,9 +335,7 @@
       .filter((tx) => !isDebtRow(tx))
       .slice(0, 5);
     renderHtml(recentEl, list.map((tx) => buildDashTxItemHtml(tx,
-      tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
-      tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
-      tx.tipe === 'Pemasukan' ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10')).join('') ||
+      tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')).join('') ||
       buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
     if (root.mkReceipt) root.mkReceipt.hydrateThumbs(recentEl);
     if (root.mkMotion) root.mkMotion.staggerIn(recentEl);
@@ -1059,6 +1133,8 @@
     buildEmptyTxPlaceholder,
     toggleTxActions,
     txMoreButtonHtml,
+    buildTxRowHtml: buildDashTxItemHtml,
+    txCategoryVisual,
     __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

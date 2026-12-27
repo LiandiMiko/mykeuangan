@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.26.1** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.27.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 9)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.26.1-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.27.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -188,7 +188,10 @@ mykeuangan/
 │       ├── 20261215090100_gemini_quota_persistent.sql
 │       ├── 20261215090200_drift_probe_readonly_role.sql
 │       ├── 20261215140000_profiles_insert_grant_hardening.sql
-│       └── 20261223120000_password_changed_at.sql
+│       ├── 20261223120000_password_changed_at.sql
+│       ├── 20261227090000_rls_active_user_initplan.sql
+│       ├── 20261227090100_delete_account_password_attempts.sql
+│       └── 20261227090200_transaction_write_rpc_v2.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -828,6 +831,30 @@ Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `p
 
 Menambah kolom `profiles.password_changed_at` yang diisi trigger `AFTER UPDATE OF encrypted_password ON auth.users` (SECURITY DEFINER, bukan klien). `admin-reauth`, `delete-account`, dan pendaftaran passkey admin di `webauthn` menolak bukti password selama 24 jam sesudah password berganti, karena pemegang sesi curian bisa memilih password baru lewat `PUT /auth/v1/user` lalu memakainya sebagai "bukti segar" (audit 23 Des 2026). **Sudah terpasang ke produksi** dan tercatat di buku besar dengan versi `20261224034921` (entri manifest berstatus applied, `ledgerVersion` mengikuti buku besar); ketiga fungsi sudah di-deploy sesudahnya. Fungsi gagal tertutup bila kolom belum ada. Jalankan sesudah Step 70.
 
+#### Step 72 — Policy RLS `is_active_user()` sebagai initplan (v3.27)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227090000_rls_active_user_initplan.sql
+```
+
+Membuat ulang 19 policy yang memakai `public.is_active_user()` (11 "own rows", `users_read_own_chats`, 3 policy `transaction_attachments`, `workspace_members_delete_owner_or_self`, 3 policy `storage.objects` lampiran struk) dengan bentuk `(select public.is_active_user())`, supaya fungsi dievaluasi sekali per query, bukan per baris. Perintah, role, dan ekspresi lain tidak berubah. Regresi sintetis: `tests/sql/rls-active-user-initplan-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115219`, entri manifest applied). Jalankan sesudah Step 71.
+
+#### Step 73 — Batas percobaan password hapus akun (v3.27)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227090100_delete_account_password_attempts.sql
+```
+
+Membuat `public.delete_account_password_failures` (RLS deny-all, hanya `service_role`) + RPC `delete_account_begin_password_attempt` / `delete_account_clear_password_attempts` (EXECUTE hanya `service_role`). Edge Function `delete-account` mengunci verifikasi password setelah 5 gagal dalam 15 menit (429), sama dengan `admin-reauth`. Pasang SEBELUM deploy `delete-account` baru: fungsi gagal tertutup (500) bila RPC belum ada. Regresi sintetis: `tests/sql/delete-account-password-attempts-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115755`); `delete-account` baru di-deploy sesudahnya. Jalankan sesudah Step 72.
+
+#### Step 74 — RPC tulis transaksi satu round-trip (v3.27)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227090200_transaction_write_rpc_v2.sql
+```
+
+Menambah `add_transaction_v2`, `update_transaction_v2`, dan `sync_current_period_for_date` (SECURITY INVOKER, EXECUTE `authenticated`): insert/update + cek versi + `currentPeriod` dihitung server dalam satu transaksi. Klien web memakai RPC ini bila ada dan jatuh ke jalur PostgREST lama bila belum terpasang (PGRST202/404), jadi urutan deploy web vs migrasi bebas. Regresi sintetis: `tests/sql/transaction-write-rpc-v2-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227115955`). Jalankan sesudah Step 73.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -953,9 +980,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.26.1-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.26.1-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.26.1-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.27.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.27.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.27.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

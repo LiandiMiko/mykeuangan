@@ -322,33 +322,46 @@
     return true;
   }
 
-  // Item dihapus: bergeser + memudar, lalu celahnya MENUTUP (tinggi ke
-  // 0) supaya baris di bawahnya naik halus, bukan melompat saat render
-  // ulang (audit tampilan 27 Des 2026). Satu animasi per elemen. Data
-  // sudah ditentukan pemanggil; animasi tidak menentukan state. Tanpa
-  // WAAPI/reduced-motion atau dibatalkan di tengah: done() tetap sekali.
+  // Item dihapus: bergeser + memudar (transform/opacity saja), lalu
+  // celahnya menutup dengan FLIP: elemen disembunyikan (satu kali
+  // tata letak), saudara di bawahnya langsung naik lalu digeser balik
+  // translateY(+celah) -> 0. Dulu height/margin/padding dianimasikan =
+  // hitung tata letak tiap frame (lag APK, Gelombang 1 v3.27). Data
+  // sudah ditentukan pemanggil; animasi tidak menentukan state.
+  // Tanpa WAAPI/reduced-motion atau dibatalkan di tengah: done() tetap
+  // tepat sekali.
+  var EXIT_FLIP_MAX = 8;
   function exitItem(el, done) {
     var finish = typeof done === 'function' ? done : function () {};
     var called = false;
     var once = function () { if (!called) { called = true; finish(); } };
+    // Ukur SEBELUM animasi (tata letak masih bersih dari klik).
     var h = el && typeof el.offsetHeight === 'number' ? el.offsetHeight : 0;
     var cs = h > 0 && typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
-    if (!cs) h = 0;
-    var keyframes = h > 0
-      ? [
-        { transform: 'translateX(0px) scale(1)', opacity: 1, height: h + 'px', marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom },
-        { transform: 'translateX(-16px) scale(0.97)', opacity: 0, height: h + 'px', marginBottom: cs.marginBottom, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, offset: 0.55 },
-        { transform: 'translateX(-16px) scale(0.97)', opacity: 0, height: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px' }
-      ]
-      : [
-        { transform: 'translateX(0px) scale(1)', opacity: 1 },
-        { transform: 'translateX(-12px) scale(0.96)', opacity: 0 }
-      ];
-    if (h > 0 && el.style) el.style.overflow = 'hidden';
-    var anim = waapi(el, keyframes, { duration: h > 0 ? 340 : 220, easing: EASE_IN_OUT, fill: 'forwards' });
+    var gap = cs ? h + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0) : 0;
+    var anim = waapi(el, [
+      { transform: 'translateX(0px) scale(1)', opacity: 1 },
+      { transform: 'translateX(-16px) scale(0.97)', opacity: 0 }
+    ], { duration: 200, easing: EASE_OUT, fill: 'forwards' });
     if (!anim) { once(); return false; }
-    anim.onfinish = once;
     anim.oncancel = once;
+    anim.onfinish = function () {
+      if (called) return;
+      var sibs = [];
+      for (var n = el.nextElementSibling; n && sibs.length < EXIT_FLIP_MAX; n = n.nextElementSibling) sibs.push(n);
+      if (!gap || !sibs.length || !el.style) { once(); return; }
+      el.style.display = 'none';
+      var pending = 0;
+      var settle = function () { pending -= 1; if (pending <= 0) once(); };
+      sibs.forEach(function (sib) {
+        var a = waapi(sib, [
+          { transform: 'translateY(' + gap + 'px)' },
+          { transform: 'translateY(0px)' }
+        ], { duration: 240, easing: EASE_OUT });
+        if (a) { pending += 1; a.onfinish = settle; a.oncancel = settle; }
+      });
+      if (!pending) once();
+    };
     return true;
   }
 

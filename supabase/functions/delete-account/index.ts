@@ -126,6 +126,28 @@ function isPasswordRecentlyChanged(passwordChangedAt: unknown, nowMs: number): b
   return nowMs - changedMs < PASSWORD_CHANGE_COOLDOWN_MS;
 }
 
+// v3.27: hasil RPC delete_account_begin_password_attempt (RETURNS TABLE
+// -> array satu baris). Bentuk tak dikenal / error = null (fail-closed).
+async function readPasswordAttemptGate(
+  client: any,
+  userId: string,
+): Promise<{ allowed: boolean; retryAfterSeconds: number } | null> {
+  try {
+    const { data, error } = await client.rpc('delete_account_begin_password_attempt', { p_user_id: userId });
+    if (error) {
+      console.error('delete-account: gerbang percobaan password gagal', error.message);
+      return null;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!isRecord(row) || typeof row.allowed !== 'boolean') return null;
+    const retry = Number(row.retry_after_seconds);
+    return { allowed: row.allowed, retryAfterSeconds: Number.isFinite(retry) && retry > 0 ? retry : 0 };
+  } catch (e) {
+    console.error('delete-account: gerbang percobaan password gagal', e);
+    return null;
+  }
+}
+
 // Gelombang 2: berkas foto struk di bucket privat TIDAK ikut cascade
 // saat akun dihapus (hanya baris metadata). Hapus berkasnya eksplisit
 // SEBELUM deleteUser. Best-effort: kegagalan tidak menggagalkan
@@ -252,11 +274,32 @@ Deno.serve(async (req) => {
         code: 'password_recently_changed',
       }, 403);
     }
+    // v3.27: batas tebakan password, kebijakan sama dengan admin-reauth
+    // (5 gagal / 15 menit per pengguna, migrasi 20261227090100). RPC
+    // mencatat satu kegagalan SEBELUM signInWithPassword (atomik, aman
+    // untuk request paralel) dan menghapus catatan bila password benar.
+    // RPC gagal/tak terbaca = tolak (fail-closed), password tidak dicoba.
+    const gate = await readPasswordAttemptGate(adminClient, userId);
+    if (!gate) {
+      return jsonResponse(req, { error: 'Verifikasi kata sandi sedang tidak tersedia. Coba lagi sebentar lagi.' }, 500);
+    }
+    if (!gate.allowed) {
+      const minutes = Math.max(1, Math.ceil(gate.retryAfterSeconds / 60));
+      return jsonResponse(req, {
+        error: `Terlalu banyak percobaan kata sandi yang salah. Coba lagi dalam ${minutes} menit.`,
+        code: 'delete_account_locked',
+        retry_after_seconds: gate.retryAfterSeconds,
+      }, 429);
+    }
     const { error: passwordError } = await userClient.auth.signInWithPassword({
       email: authData.user.email,
       password: body.password,
     });
     if (passwordError) return jsonResponse(req, { error: 'Kata sandi tidak valid.' }, 401);
+    const { error: clearError } = await adminClient.rpc('delete_account_clear_password_attempts', {
+      p_user_id: userId,
+    });
+    if (clearError) console.error('delete-account: gagal menghapus catatan percobaan', clearError.message);
   }
 
   const { data: profile, error: profileError } = await adminClient
@@ -312,8 +355,10 @@ Deno.serve(async (req) => {
 
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
   if (deleteError) {
+    // Review akatsuki v3.27: pesan error GoTrue mentah tidak diteruskan ke
+    // klien (pola C4 admin-user-ops); detailnya tetap di log server.
     console.error('delete-account: deleteUser failed', deleteError.message);
-    return jsonResponse(req, { error: deleteError.message || 'Gagal menghapus akun.' }, 500);
+    return jsonResponse(req, { error: 'Gagal menghapus akun. Coba lagi beberapa saat lagi.', code: 'user_delete_failed' }, 500);
   }
 
   return jsonResponse(req, { success: true });

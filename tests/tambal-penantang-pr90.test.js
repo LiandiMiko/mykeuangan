@@ -124,13 +124,19 @@ test('S3 analytics: filterHistoriView buang utang huruf kecil, total harian IDR 
     renderHtml: (el, html) => { el.innerHTML = html; },
     renderSelectOptions() {},
     buildEmptyTxPlaceholder: () => '<p>kosong</p>',
-    document: { getElementById: (id) => (els[id] = els[id] || mkEl()) },
+    document: { getElementById: (id) => (els[id] = els[id] || mkEl()), querySelectorAll: () => [] },
+    localStorage: { getItem: () => null, setItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {} },
     addEventListener() {}
   };
   sandbox.window = sandbox; sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync('web/finance-analysis-core.js', 'utf8'), sandbox);
   sandbox.isInPeriod = sandbox.FinanceAnalysisCore.isInPeriod;
+  // Baris Histori dibangun pembangun bersama di ui-dashboard.js
+  // (root.buildTxRowHtml, Gelombang 1 v3.27) — urutan muat sama
+  // dengan build.mjs.
+  vm.runInContext(fs.readFileSync('web/ui-dashboard.js', 'utf8'), sandbox);
   vm.runInContext(fs.readFileSync('web/ui-feat-analytics.js', 'utf8'), sandbox);
   sandbox.filterHistoriView();
   const out = els.listViewOut.innerHTML;
