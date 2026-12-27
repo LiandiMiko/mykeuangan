@@ -101,9 +101,9 @@ const UI_CORE_MODULES = [
   'ui-wallets.js',
   'ui-form.js',
   'ui-budget.js',
-  'ui-recurring.js',
-  // Langkah 5 Catat Cepat: panel Zakat di Budgeting + banner haul.
-  'ui-zakat.js',
+  'ui-recurring.js'
+  // Gelombang 2 v3.28: ui-zakat.js (panel Zakat di Budgeting + banner
+  // haul) pindah ke LAZY_MODULES — dimuat saat Budgeting dibuka.
 ];
 
 const UI_FEATURES_MODULES = [
@@ -123,7 +123,8 @@ const UI_FEATURES_MODULES = [
   // Gelombang 2: lampiran foto struk (setelah hooks: memakai alur submit).
   'ui-feat-receipt.js',
   'ui-feat-native-ux.js',
-  'ui-feat-onboarding.js',
+  // Gelombang 2 v3.28: ui-feat-onboarding.js pindah ke LAZY_MODULES —
+  // dimuat hanya bila wizard/kartu "Mulai di sini" memang perlu tampil.
   // Langkah 6 Catat Cepat: panel pengingat opt-in bot Telegram.
   // Langkah 8 Catat Cepat: instrumentasi aktivasi anonim +
   // sakelar opt-out Pengaturan (panel dirender modul ini).
@@ -158,10 +159,16 @@ const LAZY_MODULES = [
   'ui-admin.js',
   'ui-ai.js',
   'ui-export.js',
+  // Gelombang 2 v3.28: restore backup dipisah dari
+  // finance-analysis-backup.js (eager) — wajib SEBELUM ui-feat-backup.js.
+  'finance-analysis-restore.js',
   'ui-feat-backup.js',
   'ui-pro-palette.js',
   'ui-pro-reports.js',
-  'ui-pro-insights.js'
+  'ui-pro-insights.js',
+  // Gelombang 2 v3.28: zakat + onboarding tidak lagi dieksekusi saat boot.
+  'ui-zakat.js',
+  'ui-feat-onboarding.js'
 ];
 
 const SUPABASE_MODULES = [

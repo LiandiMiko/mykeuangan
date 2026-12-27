@@ -35,22 +35,27 @@
     'ui-admin.js',
     'ui-ai.js',
     'ui-export.js',
+    'finance-analysis-restore.js',
     'ui-feat-backup.js',
     'ui-pro-palette.js',
     'ui-pro-reports.js',
-    'ui-pro-insights.js'
+    'ui-pro-insights.js',
+    'ui-zakat.js',
+    'ui-feat-onboarding.js'
   ];
 
   // View -> modul yang harus ada sebelum view itu dipakai penuh.
-  // View lain (dashboard, form, histori, budgeting, utang, settings)
-  // hanya memakai modul eager.
+  // View lain (dashboard, form, histori) hanya memakai modul eager.
+  // Gelombang 2 v3.28: Budgeting memuat panel Zakat (ui-zakat.js) saat
+  // view itu dibuka, bukan saat boot.
   var VIEW_MODULES = {
+    budgeting: ['ui-zakat.js'],
     admin: ['ui-admin.js'],
     ai: ['ui-ai.js', 'ui-pro-insights.js'],
     aset: ['ui-assets.js', 'ui-asset-ops.js', 'ui-pro-insights.js'],
     utang: ['ui-debts.js'],
     settings: ['ui-feat-settings.js', 'ui-reminders.js'],
-    laporan: ['ui-reports.js', 'ui-export.js', 'ui-feat-backup.js', 'ui-pro-reports.js', 'transaction-import.js']
+    laporan: ['ui-reports.js', 'ui-export.js', 'finance-analysis-restore.js', 'ui-feat-backup.js', 'ui-pro-reports.js', 'transaction-import.js']
   };
 
   // Aksi data-action -> modul pemiliknya. Dispatcher
@@ -90,12 +95,22 @@
     runAiFinancialChat: ['ui-ai.js', 'ui-pro-insights.js'],
     openRebalanceTargetsModal: ['ui-ai.js', 'ui-pro-insights.js'],
     restoreAiAnalysisCache: ['ui-ai.js', 'ui-pro-insights.js'],
-    // ui-feat-backup.js
-    exportExcel: 'ui-feat-backup.js',
-    exportBackupJson: 'ui-feat-backup.js',
-    triggerRestoreJson: 'ui-feat-backup.js',
-    handleRestoreJsonFile: 'ui-feat-backup.js',
-    openFinancialStatementModal: 'ui-feat-backup.js',
+    // ui-feat-backup.js (+ restore backup yang dipisah, dimuat duluan)
+    exportExcel: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
+    exportBackupJson: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
+    triggerRestoreJson: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
+    handleRestoreJsonFile: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
+    openFinancialStatementModal: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
+    // ui-zakat.js (Gelombang 2 v3.28: lazy)
+    zakatDraftInput: 'ui-zakat.js',
+    setZakatIncomeMode: 'ui-zakat.js',
+    saveZakatSettings: 'ui-zakat.js',
+    recordZakat: 'ui-zakat.js',
+    openZakatPanel: 'ui-zakat.js',
+    retryZakatGoldPrice: 'ui-zakat.js',
+    useAutoZakatGoldPrice: 'ui-zakat.js',
+    // ui-feat-onboarding.js (Gelombang 2 v3.28: lazy)
+    openOnboardingWizard: 'ui-feat-onboarding.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -165,6 +180,106 @@
 
   function isLoaded(file) { return Boolean(loaded[file]); }
 
+  /* ------------------------------------------------------------
+     Gelombang 2 v3.28: PROXY fungsi global milik modul lazy yang
+     dipanggil LANGSUNG oleh kode eager (bukan lewat data-action):
+     render dashboard (kartu "Mulai di sini", banner haul zakat) dan
+     jadwal onboarding pengguna baru. Proxy memeriksa gerbang murah
+     dulu; modul baru diunduh+dieksekusi bila fiturnya memang perlu
+     tampil, lalu fungsi aslinya (yang menimpa proxy saat modul tiba)
+     dipanggil dengan argumen yang sama. Pengguna lama (onboarding
+     selesai, kartu ditutup, tanpa pengingat haul) tidak pernah
+     memuat modul itu.
+     ------------------------------------------------------------ */
+  function installLazyProxy(name, file, gate) {
+    if (typeof root[name] === 'function') return;
+    var proxy = function () {
+      var args = arguments;
+      if (gate && gate.apply(null, args) === false) return undefined;
+      return loadModule(file).then(function () {
+        var real = root[name];
+        if (typeof real === 'function' && real !== proxy) return real.apply(null, args);
+        return undefined;
+      }).catch(function (err) {
+        if (typeof console !== 'undefined' && console.error) console.error(name + ' (lazy) err:', err);
+        return undefined;
+      });
+    };
+    proxy.__mkLazyProxy = file;
+    root[name] = proxy;
+  }
+
+  function localDateIso(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function readStorage(key) {
+    try { return root.localStorage ? root.localStorage.getItem(key) : null; } catch (_) { return null; }
+  }
+  function hideEl(id) {
+    var doc = root.document;
+    var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
+    if (!el || !el.classList) return;
+    el.classList.add('hide');
+    if (id === 'zakatHaulBanner') el.textContent = '';
+  }
+
+  // Kartu "Mulai di sini" (ui-feat-onboarding.js shouldShowStartCard):
+  // tampil hanya bila belum ditutup, akun baru ATAU kartu pernah
+  // tampil (seen), dan < 2 langkah selesai. Gerbang ini menghitung
+  // syarat yang sama dari data yang sama; tes paritas
+  // tests/v328-lazy-boot.test.js menjaganya tetap sama.
+  function startCardMayShow() {
+    var DB = root.DB || {};
+    var state = {};
+    try { state = JSON.parse(readStorage('mk_start_card_v1') || '{}') || {}; } catch (_) { state = {}; }
+    if (state.dismissed === true) return false;
+    var tx = DB.transactions && DB.transactions.length;
+    var wallets = (DB.wallets || []).length;
+    var fresh = !tx && !(DB.budgets && DB.budgets.length) && !(DB.goals && DB.goals.length) && wallets <= 1;
+    if (!fresh && state.seen !== true) return false;
+    var done = state.done && typeof state.done === 'object' ? state.done : {};
+    var pd = Number(DB.payrollDay);
+    var count = 0;
+    if (done.tx === true || tx) count += 1;
+    if (done.wallets === true || wallets > 1 || DB.primaryBankWalletId) count += 1;
+    if (done.payroll === true || (Number.isFinite(pd) && pd !== 28)) count += 1;
+    return count < 2;
+  }
+
+  // Banner haul zakat dashboard (ui-zakat.js renderZakatHaulBanner):
+  // tampil hanya bila pengguna opt-in pengingat DAN haul dekat/lewat.
+  function zakatHaulMayShow() {
+    var fp = root.FinancePro;
+    if (!root.isDataReady || !fp || typeof fp.zakatHaulStatus !== 'function' || typeof fp.normalizeZakatSettings !== 'function') return false;
+    var DB = root.DB || {};
+    var settings = fp.normalizeZakatSettings(DB.zakatSettings).settings || {};
+    var today = typeof root.localToday === 'function' ? root.localToday() : localDateIso(new Date());
+    return Boolean(fp.zakatHaulStatus(settings.haulDate, today, settings.haulReminder).showReminder);
+  }
+
+  installLazyProxy('renderStartHereCard', 'ui-feat-onboarding.js', function () {
+    if (startCardMayShow()) return true;
+    hideEl('startHereCard');
+    return false;
+  });
+  // Wizard pengguna baru (ui-feat-onboarding.js maybeRunNewUserOnboarding):
+  // akun yang sudah punya data ditandai selesai di sini persis seperti
+  // fungsi aslinya, jadi akun lama tidak pernah mengunduh modulnya.
+  installLazyProxy('maybeRunNewUserOnboarding', 'ui-feat-onboarding.js', function () {
+    if (!root.isDataReady || readStorage('mk_onboarding_done_v1') === '1') return false;
+    var DB = root.DB || {};
+    var fresh = !(DB.transactions && DB.transactions.length) && !(DB.budgets && DB.budgets.length) && !(DB.goals && DB.goals.length);
+    if (fresh) return true;
+    try { if (root.localStorage) root.localStorage.setItem('mk_onboarding_done_v1', '1'); } catch (_) { /* abaikan */ }
+    return false;
+  });
+  installLazyProxy('openOnboardingWizard', 'ui-feat-onboarding.js');
+  installLazyProxy('renderZakatHaulBanner', 'ui-zakat.js', function () {
+    if (zakatHaulMayShow()) return true;
+    hideEl('zakatHaulBanner');
+    return false;
+  });
+
   root.mkLazy = {
     files: LAZY_MODULE_FILES.slice(),
     viewModules: VIEW_MODULES,
@@ -173,6 +288,7 @@
     ensureView: ensureView,
     ensureAction: ensureAction,
     modulesForAction: modulesForAction,
-    isLoaded: isLoaded
+    isLoaded: isLoaded,
+    __gates: { startCardMayShow: startCardMayShow, zakatHaulMayShow: zakatHaulMayShow }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

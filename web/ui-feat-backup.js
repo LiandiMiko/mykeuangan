@@ -1,4 +1,4 @@
-// @depends-on: error-messages.js, ui-state.js
+// @depends-on: error-messages.js, ui-state.js, finance-analysis-restore.js
 /* global DB, FinanceAnalysis, sessionUser, Swal, callServer, refreshFromServer, formatRupiah, _origFormatRupiah, escapeHtmlJS, renderHtml, getSwalClass, showActionError, getFilteredReportTransactions, walletName, localToday, t, toUserErrorMessage */
 /* ============================================================
    FEATURES — EXCEL EXPORT, JSON BACKUP/RESTORE & PRINT STATEMENT
