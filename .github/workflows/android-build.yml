@@ -57,6 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.cfg.outputs.version }}
+      auto_release: ${{ steps.cfg.outputs.auto_release }}
       has_release_apk: ${{ steps.release_pkg.outputs.has_release_apk }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -83,6 +84,24 @@ jobs:
         run: |
           set -euo pipefail
           BUILD_TYPE="${INPUT_BUILD_TYPE:-debug-apk}"
+          VERSION="$(node -p 'require("./package.json").version')"
+          # Rilis otomatis (keputusan pemilik 27 Des 2026): push ke main
+          # yang membawa versi package.json baru (tag v<versi> belum ada
+          # di origin) langsung membangun signed release APK, lalu job
+          # publish-android menerbitkannya. Push tanpa kenaikan versi
+          # tetap debug APK biasa. Jalur manual tetap seperti semula.
+          AUTO_RELEASE=false
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Versi package.json tidak valid untuk rilis otomatis: $VERSION"
+              exit 1
+            fi
+            if [[ -z "$(git ls-remote --tags origin "refs/tags/v${VERSION}")" ]]; then
+              AUTO_RELEASE=true
+              BUILD_TYPE=release-apk
+              echo "::notice::Versi v${VERSION} belum dirilis: signed release APK dibangun dan diterbitkan otomatis."
+            fi
+          fi
           if [[ "$PUBLISH_REQUESTED" == "true" ]] && {
             [[ "$GITHUB_REF" != "refs/heads/main" ]] ||
             [[ "$DEVICE_QA_CONFIRMED" != "true" ]] ||
@@ -91,7 +110,7 @@ jobs:
             echo "::error::Publikasi memerlukan main, build release-apk/all, dan konfirmasi QA di HP fisik."
             exit 1
           fi
-          printf 'build_type=%s\nversion=%s\n' "$BUILD_TYPE" "$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+          printf 'build_type=%s\nversion=%s\nauto_release=%s\n' "$BUILD_TYPE" "$VERSION" "$AUTO_RELEASE" >> "$GITHUB_OUTPUT"
 
       - name: Setup Android 16 (API 36) SDK & Build-Tools
         run: |
@@ -136,7 +155,7 @@ jobs:
       # DILARANG diterbitkan manual sebelum config publishable
       # (docs/ROTASI-KUNCI.md langkah 4).
       - name: Gerbang rilis APK publishable
-        if: inputs.publish_release || startsWith(github.ref, 'refs/tags/v')
+        if: inputs.publish_release || startsWith(github.ref, 'refs/tags/v') || steps.cfg.outputs.auto_release == 'true'
         env:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: node scripts/check-publishable-before-release.mjs
@@ -250,7 +269,7 @@ jobs:
         env:
           BUILD_TYPE: ${{ steps.cfg.outputs.build_type }}
           APP_VERSION: ${{ steps.cfg.outputs.version }}
-          PUBLISH_REQUESTED: ${{ inputs.publish_release }}
+          PUBLISH_REQUESTED: ${{ inputs.publish_release || steps.cfg.outputs.auto_release == 'true' }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -372,18 +391,25 @@ jobs:
             echo '```'
             echo ""
             echo "### Langkah Install & Uji di HP Android"
-            echo "1. Unduh artifact signed release atau debug yang sesuai untuk tes internal. Push main dan tag tidak memublikasikan APK."
+            echo "1. Push ke main yang menaikkan versi package.json menerbitkan signed release APK otomatis; push lain hanya membangun debug APK."
             echo "2. Jangan uninstall atau clear storage bila sertifikat berbeda; lakukan sinkronisasi dan review migrasi terlebih dulu."
-            echo "3. Publikasi signed bersifat manual setelah QA di perangkat fisik dan pemeriksaan sertifikat APK publik sebelumnya."
+            echo "3. Setiap publikasi tetap memeriksa sertifikat, identitas paket, dan versionCode terhadap APK publik sebelumnya."
             echo "4. Pastikan Redirect URL Supabase Auth menyertakan com.mykeuguech.app://auth-callback untuk login Google."
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish-android:
     needs: build-android
+    # Dua jalur terbit, keduanya hanya dari main dan hanya signed APK:
+    #   (a) otomatis: push ke main dengan versi package.json yang belum
+    #       punya tag (auto_release dari langkah Resolve build config);
+    #   (b) manual: workflow_dispatch dengan kedua centang.
     if: >-
-      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      inputs.publish_release && inputs.device_qa_confirmed &&
-      needs.build-android.outputs.has_release_apk == 'true'
+      github.ref == 'refs/heads/main' &&
+      needs.build-android.outputs.has_release_apk == 'true' && (
+        (github.event_name == 'push' && needs.build-android.outputs.auto_release == 'true') ||
+        (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+        inputs.publish_release && inputs.device_qa_confirmed)
+      )
     runs-on: ubuntu-latest
     environment: android-public
     permissions:

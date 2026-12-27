@@ -77,12 +77,21 @@ test('public APK gate fails closed for wrong package, wrong tag, downgrade or no
   assert.throws(() => verifyAndroidRelease(prior, synthetic({ version: '3.20.51', code: 3020051 }), previousTag, 'v3.20.51'), /harus maju/);
 });
 
-test('workflow publishes only via the manual gated signed-APK path, not debug or push', () => {
+test('workflow publishes only signed APKs from main: auto on a new version push, or the manual gated path', () => {
   const text = fs.readFileSync('.github/workflows/android-build.yml', 'utf8');
   const [build, publish] = text.split(/\n  publish-android:/);
   assert.doesNotMatch(build, /contents: write|gh release/);
+  // Jalur manual tetap wajib kedua centang.
   assert.match(publish, /github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'/);
   assert.match(publish, /inputs\.publish_release && inputs\.device_qa_confirmed/);
+  // Jalur otomatis: hanya push ke main yang versinya belum punya tag.
+  assert.match(publish, /github\.ref == 'refs\/heads\/main' &&\s*\n\s*needs\.build-android\.outputs\.has_release_apk == 'true'/);
+  assert.match(publish, /github\.event_name == 'push' && needs\.build-android\.outputs\.auto_release == 'true'/);
+  assert.match(build, /GITHUB_EVENT_NAME" == "push" && "\$GITHUB_REF" == "refs\/heads\/main"/);
+  assert.match(build, /git ls-remote --tags origin "refs\/tags\/v\$\{VERSION\}"/);
+  assert.match(build, /AUTO_RELEASE=true\s*\n\s*BUILD_TYPE=release-apk/);
+  // Rilis otomatis tetap melewati gerbang publishable key.
+  assert.match(build, /name: Gerbang rilis APK publishable\s*\n\s*if: inputs\.publish_release \|\| startsWith\(github\.ref, 'refs\/tags\/v'\) \|\| steps\.cfg\.outputs\.auto_release == 'true'/);
   assert.match(publish, /name: mykeuguech-android-release-apk/);
   assert.match(publish, /APKSIGNER.*verify --print-certs/);
   assert.match(publish, /check-android-release\.mjs/);
