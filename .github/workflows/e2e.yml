@@ -15,7 +15,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: e2e-${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+  # Nomor PR, bukan head_ref: nama branch fork bisa sama dan saling
+  # membatalkan run (review @akatsuki F5 v3.28).
+  group: e2e-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   e2e:
