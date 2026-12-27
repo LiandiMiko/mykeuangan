@@ -189,12 +189,12 @@ test('wave v3.14 hardens frontend exports, SW precache, backup restore, bot time
   assert.match(deployYml, /\bdeploy:/);
   assert.match(deployYml, /needs:\s*verify/);
   assert.match(deployYml, /node-version:\s*24/);
-  assert.match(deployYml, /actions\/configure-pages@[0-9a-f]{40} # v5/);
-  assert.match(deployYml, /actions\/upload-pages-artifact@[0-9a-f]{40} # v4/);
+  assert.match(deployYml, /actions\/configure-pages@[0-9a-f]{40} # v6/);
+  assert.match(deployYml, /actions\/upload-pages-artifact@[0-9a-f]{40} # v5/);
   assert.ok(
     deployYml.indexOf('actions/upload-pages-artifact@') > 0 &&
     deployYml.indexOf('actions/upload-pages-artifact@') < deployYml.indexOf('\n  deploy:'),
-    'upload-pages-artifact@v4 must run in verify before deploy job'
+    'upload-pages-artifact@v5 must run in verify before deploy job'
   );
   assert.match(deployYml, /artifact_name:\s*\$\{\{\s*needs\.verify\.outputs\.pages_artifact\s*\}\}/);
   assert.match(deployYml, /pages:\s*write/);
@@ -429,7 +429,7 @@ test('wave v3.18 configures cloud Android CI, Play Store release kit, gradle pat
   assert.doesNotMatch(androidBuildYml, /cache:\s*['"]?npm['"]?/);
   assert.doesNotMatch(androidBuildYml, /android-actions\/setup-android@v[1-3]/);
   assert.match(androidBuildYml, /assembleRelease/);
-  assert.match(androidBuildYml, /setup-gradle@[0-9a-f]{40} # v4/);
+  assert.match(androidBuildYml, /setup-gradle@[0-9a-f]{40} # v5/);
   assert.match(androidBuildYml, /GITHUB_STEP_SUMMARY/);
   assert.match(androidBuildYml, /MyKeuGuech-v/);
 
