@@ -21,6 +21,38 @@
   });
   const trxVersionColumns = 'id,tanggal,tipe,kategori,nominal,keterangan,wallet_id,version';
 
+  // v3.27: tulis transaksi satu round-trip lewat RPC v2 (migrasi
+  // 20261227090200): insert/update + versi + currentPeriod dihitung di
+  // server. Web bisa live sebelum migrasi terpasang: PGRST202/404 berarti
+  // fungsi belum ada dan TIDAK dijalankan, jadi aman jatuh ke jalur lama;
+  // status itu diingat per sesi supaya tulis berikutnya tidak membayar
+  // round-trip sia-sia. Error lain TIDAK jatuh ke jalur lama (RPC bisa
+  // saja sudah menulis) — dilempar apa adanya seperti jalur lama.
+  const writeRpcMissing = { add_transaction_v2: false, update_transaction_v2: false };
+  const isMissingRpcError = (error, status) => Boolean(error) && (
+    error.code === 'PGRST202' || status === 404 ||
+    /could not find the function/i.test(String(error.message || '')));
+  // `send` memanggil sb.rpc('<nama literal>', ...) supaya gerbang drift
+  // (scripts/check-migration-drift.mjs) melihat RPC ini sebagai panggilan klien.
+  async function callWriteRpc(fn, send) {
+    if (writeRpcMissing[fn]) return null;
+    const { data, error, status } = await send();
+    if (isMissingRpcError(error, status)) {
+      writeRpcMissing[fn] = true;
+      return null;
+    }
+    fail(error);
+    return { data: data && typeof data === 'object' && !Array.isArray(data) ? data : null };
+  }
+  const withPeriod = (transaction, currentPeriod) => ({
+    transaction, ...(currentPeriod ? { currentPeriod } : {})
+  });
+  const rpcPeriod = (res) => (typeof res.currentPeriod === 'string' ? res.currentPeriod : '');
+  const updateConflict = (id, d, mine, base, current) => createConflictError('transaction', {
+    operation: 'update', id, mine, current, base, deletedByOther: !current,
+    op: 'api_updateTransaction', args: [id, Object.assign({}, d)]
+  });
+
   const transactionFingerprint = (tx, defaultWalletId) => [
     tx.tanggal,
     tx.tipe,
@@ -104,6 +136,18 @@
       // di klien saat enqueue, dikirim di dalam payload. trxRow() hanya
       // mengambil field yang dikenal, jadi kunci ditempel eksplisit di sini.
       const idempotencyKey = typeof d.idempotencyKey === 'string' ? d.idempotencyKey.trim() : '';
+      // Jalur v2: replay kunci idempotensi ditangani server (baris lama
+      // dikembalikan, replayed=true), periode ikut dihitung di sana.
+      const viaRpc = await callWriteRpc('add_transaction_v2', () => sb.rpc('add_transaction_v2', {
+        p_row: row, p_idempotency_key: idempotencyKey || null
+      }));
+      if (viaRpc) {
+        const res = viaRpc.data;
+        if (!res || !res.transaction || !res.transaction.id) {
+          throw new Error('Respons simpan transaksi tidak valid. Muat ulang untuk memastikan transaksi tersimpan.');
+        }
+        return withPeriod(trxFromRow(res.transaction), rpcPeriod(res));
+      }
       const insertRow = {
         ...row, source: 'web',
         ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {})
@@ -165,6 +209,25 @@
       const base = (d && d.__base && typeof d.__base === 'object') ? d.__base : null;
       const mine = trxClientView(id, d);
       const row = trxRow(d);
+      // Jalur v2: cek versi di bawah kunci baris server. Angka = versi
+      // yang dilihat pemanggil; 'force'/undefined = versi terkini (sama
+      // dengan resolveExpectedVersion lama, tanpa round-trip baca).
+      const expected = typeof expectedVersion === 'number' && Number.isFinite(expectedVersion)
+        ? expectedVersion : null;
+      const viaRpc = await callWriteRpc('update_transaction_v2', () => sb.rpc('update_transaction_v2', {
+        p_id: id, p_row: row, p_expected_version: expected
+      }));
+      if (viaRpc) {
+        const res = viaRpc.data || {};
+        if (res.status === 'missing') throw updateConflict(id, d, mine, base, null);
+        if (res.status === 'conflict' && res.current) {
+          throw updateConflict(id, d, mine, base, trxFromRow(res.current));
+        }
+        if (res.status !== 'ok' || !res.transaction || !res.transaction.id) {
+          throw new Error('Respons ubah transaksi tidak valid. Muat ulang untuk memastikan perubahan tersimpan.');
+        }
+        return withPeriod(trxFromRow(res.transaction), rpcPeriod(res));
+      }
       const resolved = await resolveExpectedVersion('transactions', id, trxVersionColumns, expectedVersion);
       if (resolved.expected === null) {
         throw createConflictError('transaction', {

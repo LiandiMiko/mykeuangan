@@ -110,6 +110,11 @@ const EXPECTED_MIGRATIONS = [
     '20261215140000_profiles_insert_grant_hardening.sql',
     // Audit 23 Des 2026: waktu ganti password untuk guard re-auth.
     '20261223120000_password_changed_at.sql',
+    // Gelombang 1 v3.27: initplan is_active_user(), batas password
+    // hapus akun, RPC tulis transaksi satu round-trip.
+    '20261227090000_rls_active_user_initplan.sql',
+    '20261227090100_delete_account_password_attempts.sql',
+    '20261227090200_transaction_write_rpc_v2.sql',
 ];
 
 const TABLES_26 = [

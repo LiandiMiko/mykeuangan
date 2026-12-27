@@ -188,7 +188,10 @@ mykeuangan/
 │       ├── 20261215090100_gemini_quota_persistent.sql
 │       ├── 20261215090200_drift_probe_readonly_role.sql
 │       ├── 20261215140000_profiles_insert_grant_hardening.sql
-│       └── 20261223120000_password_changed_at.sql
+│       ├── 20261223120000_password_changed_at.sql
+│       ├── 20261227090000_rls_active_user_initplan.sql
+│       ├── 20261227090100_delete_account_password_attempts.sql
+│       └── 20261227090200_transaction_write_rpc_v2.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -827,6 +830,30 @@ Mencabut grant `INSERT` (level tabel + per-kolom) pada `public.profiles` dari `p
 ```
 
 Menambah kolom `profiles.password_changed_at` yang diisi trigger `AFTER UPDATE OF encrypted_password ON auth.users` (SECURITY DEFINER, bukan klien). `admin-reauth`, `delete-account`, dan pendaftaran passkey admin di `webauthn` menolak bukti password selama 24 jam sesudah password berganti, karena pemegang sesi curian bisa memilih password baru lewat `PUT /auth/v1/user` lalu memakainya sebagai "bukti segar" (audit 23 Des 2026). **Sudah terpasang ke produksi** dan tercatat di buku besar dengan versi `20261224034921` (entri manifest berstatus applied, `ledgerVersion` mengikuti buku besar); ketiga fungsi sudah di-deploy sesudahnya. Fungsi gagal tertutup bila kolom belum ada. Jalankan sesudah Step 70.
+
+#### Step 72 — Policy RLS `is_active_user()` sebagai initplan (v3.27)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227090000_rls_active_user_initplan.sql
+```
+
+Membuat ulang 19 policy yang memakai `public.is_active_user()` (11 "own rows", `users_read_own_chats`, 3 policy `transaction_attachments`, `workspace_members_delete_owner_or_self`, 3 policy `storage.objects` lampiran struk) dengan bentuk `(select public.is_active_user())`, supaya fungsi dievaluasi sekali per query, bukan per baris. Perintah, role, dan ekspresi lain tidak berubah. Regresi sintetis: `tests/sql/rls-active-user-initplan-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 71.
+
+#### Step 73 — Batas percobaan password hapus akun (v3.27)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227090100_delete_account_password_attempts.sql
+```
+
+Membuat `public.delete_account_password_failures` (RLS deny-all, hanya `service_role`) + RPC `delete_account_begin_password_attempt` / `delete_account_clear_password_attempts` (EXECUTE hanya `service_role`). Edge Function `delete-account` mengunci verifikasi password setelah 5 gagal dalam 15 menit (429), sama dengan `admin-reauth`. Pasang SEBELUM deploy `delete-account` baru: fungsi gagal tertutup (500) bila RPC belum ada. Regresi sintetis: `tests/sql/delete-account-password-attempts-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 72.
+
+#### Step 74 — RPC tulis transaksi satu round-trip (v3.27)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261227090200_transaction_write_rpc_v2.sql
+```
+
+Menambah `add_transaction_v2`, `update_transaction_v2`, dan `sync_current_period_for_date` (SECURITY INVOKER, EXECUTE `authenticated`): insert/update + cek versi + `currentPeriod` dihitung server dalam satu transaksi. Klien web memakai RPC ini bila ada dan jatuh ke jalur PostgREST lama bila belum terpasang (PGRST202/404), jadi urutan deploy web vs migrasi bebas. Regresi sintetis: `tests/sql/transaction-write-rpc-v2-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 73.
 
 ### Impor transaksi CSV
 

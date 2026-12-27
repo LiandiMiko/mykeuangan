@@ -107,7 +107,11 @@ function createFakeDb(seed = {}) {
   function makeClient() {
     return {
       from: (table) => new Builder(table),
-      rpc: async () => ({ data: null, error: null }),
+      // v3.27: gerbang percobaan password delete-account selalu mengizinkan
+      // di harness ini (batasnya diuji di tests/v327-delete-account-lockout.test.js).
+      rpc: async (fn) => (fn === 'delete_account_begin_password_attempt'
+        ? { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }
+        : { data: null, error: null }),
       auth: {
         getUser: (token) => state.authGetUser(token),
         signInWithPassword: (args) => state.signInWithPassword(args),
@@ -389,7 +393,11 @@ function loadSupabaseAdmin(invokeImpl) {
         },
       },
       auth: { getUser: async () => ({ data: { user: null }, error: null }) },
-      rpc: async () => ({ data: null, error: null }),
+      // v3.27: gerbang percobaan password delete-account selalu mengizinkan
+      // di harness ini (batasnya diuji di tests/v327-delete-account-lockout.test.js).
+      rpc: async (fn) => (fn === 'delete_account_begin_password_attempt'
+        ? { data: [{ allowed: true, retry_after_seconds: 0 }], error: null }
+        : { data: null, error: null }),
     },
     fail: (error) => { if (error) throw new Error(error.message || String(error)); },
     fetchAll: async () => [],
