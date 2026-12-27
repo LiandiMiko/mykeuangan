@@ -3934,10 +3934,17 @@
   }
 
   /* Motion profiles are shared by page transitions and interaction feedback. */
+  /* Gerak masuk tab (27 Des 2026, "animasi masih flat"): halaman masuk
+     dari hampir transparan, geser searah tab (--mk-enter-shift 24px)
+     + sedikit membesar, kurva melambat ala native (expo out). Tetap
+     satu lapisan GPU untuk seluruh view (lihat lag pindah tab APK). */
   :root {
     --mk-enter: mk-theme-enter;
-    --mk-enter-time: 250ms;
-    --mk-enter-from: 0 8px;
+    --mk-enter-time: 300ms;
+    --mk-enter-from: 0 6px;
+    --mk-enter-scale: 0.99;
+    --mk-enter-opacity: 0.2;
+    --mk-enter-ease: cubic-bezier(0.16, 1, 0.3, 1);
     --mk-interaction-ease: var(--ease-out);
     --mk-hover-lift: -2px;
   }
@@ -3947,13 +3954,14 @@
     --mk-enter-time: 320ms;
     --mk-enter-from: 0 6px;
     --mk-enter-scale: 0.985;
+    --mk-enter-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --mk-interaction-ease: cubic-bezier(0.22, 1, 0.36, 1);
     --mk-hover-lift: -3px;
   }
 
 
   .theme-blue {
-    --mk-enter-time: 180ms;
+    --mk-enter-time: 220ms;
     --mk-enter-from: 8px 0;
     --mk-interaction-ease: ease-out;
     --mk-hover-lift: -1px;
@@ -3963,6 +3971,8 @@
   .theme-pixel {
     --mk-enter-time: 160ms;
     --mk-enter-from: 0 4px;
+    --mk-enter-opacity: 0.55;
+    --mk-enter-ease: steps(4, end);
     --mk-interaction-ease: steps(4, end);
     --mk-hover-lift: -2px;
   }
@@ -3973,7 +3983,7 @@
      seluruh view, bukan animasi per kartu (lag pindah tab APK). */
   @keyframes mk-theme-enter {
     from {
-      opacity: 0.55;
+      opacity: var(--mk-enter-opacity, 0.55);
       translate: var(--mk-enter-from);
       scale: var(--mk-enter-scale, 1);
       transform: translateX(var(--mk-enter-shift, 0px));
@@ -3999,7 +4009,7 @@
 
     @media (prefers-reduced-motion: no-preference) {
       .view-section.fade-in:not(.hide) {
-        animation: var(--mk-enter) var(--mk-enter-time) var(--mk-interaction-ease);
+        animation: var(--mk-enter) var(--mk-enter-time) var(--mk-enter-ease, var(--mk-interaction-ease));
       }
 
       :is(#sidebar .active-nav > i, #mobileBottomNav .mobile-nav-active .mobile-nav-icon) {
