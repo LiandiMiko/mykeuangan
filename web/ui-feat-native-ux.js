@@ -1185,7 +1185,9 @@
     let s = null;
     let frame = 0;
 
-    const sheetOf = (t) => (t && t.closest ? t.closest('.swal2-container.swal2-center > .swal2-popup:not(.swal2-toast)') : null);
+    // Gelombang 2 v3.28: laci aksi transaksi bersama (#mkTxActions,
+    // web/ui-dashboard.js) dalam mode sheet ikut bisa diseret tutup.
+    const sheetOf = (t) => (t && t.closest ? t.closest('.swal2-container.swal2-center > .swal2-popup:not(.swal2-toast), #mkTxActions[data-mode="sheet"]') : null);
     const scrolledAbove = (t, popup) => {
       for (let el = t; el && el !== popup.parentElement; el = el.parentElement) {
         if (el.scrollTop > 0) return true;
@@ -1226,6 +1228,7 @@
     const dismiss = (popup, y, velocity, height) => {
       const container = popup.parentElement;
       if (!container) return false;
+      const ownDismiss = typeof popup.__mkDismiss === 'function' ? popup.__mkDismiss : null;
       const animate = !reduced();
       if (animate) {
         popup.style.setProperty('--mk-sheet-y', y.toFixed(1) + 'px');
@@ -1237,6 +1240,12 @@
       }
       popup.style.removeProperty('transition');
       popup.style.removeProperty('transform');
+      if (ownDismiss) {
+        // Sheet milik aplikasi (bukan Swal): tutup lewat fungsinya sendiri.
+        ownDismiss();
+        if (typeof root.triggerHaptic === 'function') root.triggerHaptic('light');
+        return true;
+      }
       const closed = () => popup.classList.contains('swal2-hide') || !popup.isConnected;
       container.click();
       if (!closed()) container.click();

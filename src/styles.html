@@ -1280,14 +1280,14 @@
      boleh menyusut ke 0px di HP — min-width memaksa blok nominal+aksi
      (shrink-0 ±258px) wrap ke baris kedua, kategori+tanggal terbaca. */
   .mk-tx-main { min-width: min(10rem, 100%); }
-  /* Audit tampilan 27 Des 2026: baris transaksi ringkas di HP. Aksi
-     salin/ubah/hapus tersimpan di laci yang dibuka tombol ⋯
-     (.mk-tx-more, toggleTxActions). Kolom teks cukup 7rem agar
-     nominal + ⋯ muat satu baris di 360-390px. Desktop (>=640px)
-     tetap memakai aksi saat hover/fokus. */
+  /* Audit tampilan 27 Des 2026: baris transaksi ringkas di HP (satu
+     baris: teks | lampiran | nominal | ⋯). Gelombang 2 v3.28: aksi
+     salin/ubah/hapus tidak lagi ada di tiap baris — tombol ⋯ (dan
+     hover di desktop) memakai SATU laci bersama #mkTxActions
+     (web/ui-dashboard.js): sheet bawah di HP, bilah ikon inline di
+     desktop. Kolom teks cukup 7rem agar nominal + ⋯ muat satu baris
+     di 360-390px. */
   @media (max-width: 639.98px) {
-    /* Grid: teks | lampiran | nominal | ⋯ di baris 1, laci aksi di
-       baris 2 rata kanan, jadi ⋯ tidak turun saat laci dibuka. */
     .mk-tx-row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto auto;
@@ -1299,14 +1299,72 @@
     .mk-tx-row > .mk-tx-side > * { grid-column: 2; grid-row: 1; }
     .mk-tx-row > .mk-tx-side > .mk-tx-amount { grid-column: 3; }
     .mk-tx-row > .mk-tx-more { grid-column: 4; grid-row: 1; }
-    .mk-tx-row .mk-tx-actions { display: none; }
-    .mk-tx-row.mk-tx-open .mk-tx-actions {
-      display: flex; grid-column: 1 / -1; grid-row: 2;
-      justify-self: end; margin-top: 0.25rem;
-    }
-    .mk-tx-row.mk-tx-open { border-color: rgb(var(--color-brand-rgb) / 0.35); }
-    .mk-tx-more[aria-expanded="true"] { background: rgb(var(--color-brand-rgb) / 0.12); color: rgb(var(--color-brand-rgb)); }
   }
+  /* Desktop: ⋯ menempel kanan, tak terlihat sampai fokus keyboard
+     (hover sudah memasang bilah aksi); tidak memakan lebar baris. */
+  @media (min-width: 640px) {
+    .mk-tx-row > .mk-tx-more {
+      position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
+      opacity: 0; background-color: var(--mk-surface-card);
+    }
+    .mk-tx-row > .mk-tx-more:focus-visible { opacity: 1; }
+  }
+  /* Tablet/layar lebar tanpa hover (sentuh): ⋯ selalu tampil di baris. */
+  @media (min-width: 640px) and (hover: none) {
+    .mk-tx-row > .mk-tx-more { position: static; transform: none; opacity: 1; background-color: transparent; }
+  }
+  .mk-tx-row.mk-tx-open { border-color: rgb(var(--color-brand-rgb) / 0.35); }
+  .mk-tx-more[aria-expanded="true"] { background: rgb(var(--color-brand-rgb) / 0.12); color: rgb(var(--color-brand-rgb)); }
+  .mk-tx-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+  #mkTxActions[hidden], .mk-txa-scrim[hidden] { display: none !important; }
+  #mkTxActions { background-color: var(--mk-surface-card); }
+  #mkTxActions .mk-txa-btn { min-width: 2.75rem; min-height: 2.75rem; }
+  /* Bilah inline (desktop): ikon saja, menutup sisi kanan baris. */
+  #mkTxActions[data-mode="inline"] {
+    position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%);
+    z-index: 3; display: flex; padding: 0.25rem; border-radius: 1rem;
+    box-shadow: 0 10px 15px -3px rgb(15 23 42 / 0.12), 0 4px 6px -4px rgb(15 23 42 / 0.12);
+  }
+  #mkTxActions[data-mode="inline"] :is(.mk-txa-handle, .mk-txa-head, .mk-txa-label) { display: none; }
+  #mkTxActions[data-mode="inline"] .mk-txa-btns { display: flex; gap: 0.5rem; }
+  #mkTxActions[data-mode="inline"] .mk-txa-btn { width: 2.75rem; height: 2.75rem; }
+  /* Sheet bawah (HP / sentuh): pola sama dengan sheet dialog Swal. */
+  .mk-txa-scrim {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgb(15 23 42 / 0.45);
+  }
+  #mkTxActions[data-mode="sheet"] {
+    position: fixed; z-index: 71;
+    left: max(0.75rem, var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+    right: max(0.75rem, var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+    bottom: max(1rem, calc(var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)) + 0.625rem));
+    max-width: 30rem; margin: 0 auto;
+    padding: 0.85rem 1.15rem 1.15rem;
+    border-radius: 28px; border: 1px solid var(--mk-outline-subtle);
+    box-shadow: 0 20px 48px -12px rgb(15 23 42 / 0.34), 0 0 0 1px rgb(15 23 42 / 0.04);
+    touch-action: none;
+  }
+  .dark #mkTxActions[data-mode="sheet"] {
+    border-color: rgb(148 163 184 / 0.18);
+    box-shadow: 0 24px 56px -12px rgb(0 0 0 / 0.74), 0 0 0 1px rgb(148 163 184 / 0.12);
+  }
+  #mkTxActions[data-mode="sheet"] .mk-txa-handle {
+    display: block; width: 40px; height: 4px; border-radius: 9999px;
+    background: rgb(148 163 184 / 0.45); margin: 0 auto 0.9rem;
+  }
+  #mkTxActions[data-mode="sheet"] .mk-txa-head { padding: 0 0.25rem 0.75rem; }
+  #mkTxActions[data-mode="sheet"] .mk-txa-btns { display: grid; gap: 0.5rem; }
+  #mkTxActions[data-mode="sheet"] .mk-txa-btn { width: 100%; min-height: 3.25rem; justify-content: flex-start; padding: 0 1rem; }
+  #mkTxActions[data-mode="sheet"].mk-sheet-dragging { will-change: transform; user-select: none; -webkit-user-select: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    #mkTxActions[data-mode="sheet"] { animation: mkSheetUp 220ms var(--ease-drawer); }
+    #mkTxActions[data-mode="sheet"].mk-txa-out { animation: mkSheetDown 160ms var(--ease-in-out) forwards; }
+    #mkTxActions[data-mode="sheet"].mk-txa-out.mk-sheet-out { animation: mkSheetDragOut var(--mk-sheet-ms, 220ms) var(--ease-drawer) forwards; }
+    .mk-txa-scrim { animation: mk-txa-fade 200ms ease-out; }
+    .mk-txa-scrim.mk-txa-out { animation: mk-txa-fade 160ms ease-in reverse forwards; }
+  }
+  @keyframes mk-txa-fade { from { opacity: 0; } to { opacity: 1; } }
   #dash-total-aset.mk-hero-value { font-size: 1.625rem; }
   @media (min-width: 400px) { #dash-total-aset.mk-hero-value { font-size: 1.875rem; } }
   @media (min-width: 640px) { #dash-total-aset.mk-hero-value { font-size: 3rem; } }
@@ -4940,7 +4998,6 @@
     background-color:#ffffff;
   }
   html.dark.mk-native-app .mk-histori-day{background-color:#0f172a}
-  @media (max-width:639px){.mk-tx-actions{flex-basis:100%;justify-content:flex-end}}
 
   /* ===== Restrukturisasi tema 16 Des 2026 (lanjutan) =====
      (1) Blur header + nav bawah mati di layar HP (<1024px) juga di

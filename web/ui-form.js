@@ -1121,11 +1121,17 @@
       // Animasi keluar baris yang dihapus (visual saja; data tetap
       // ditentukan server + refreshFromServer di bawah).
       try {
-        const btn = Array.prototype.find.call(
+        // Baris transaksi utuh (.mk-tx-row) yang sedang terlihat. Gelombang
+        // 2 v3.28: tombol aksi Dashboard/Histori ada di laci bersama
+        // (#mkTxActions), bukan di dalam baris — baris dicari lewat
+        // data-tx-id. Baris lain (tabel Laporan) tetap lewat tombolnya.
+        const txRow = Array.prototype.find.call(
+          document.querySelectorAll('.mk-tx-row[data-tx-id]'),
+          (r) => r.getAttribute('data-tx-id') === String(id) && r.offsetParent !== null);
+        const btn = txRow ? null : Array.prototype.find.call(
           document.querySelectorAll('button[data-args]'),
-          (b) => (b.getAttribute('data-args') || '').includes(String(id)));
-        // Baris transaksi utuh (.mk-tx-row), bukan grup tombol aksinya.
-        const row = btn && (btn.closest('.mk-tx-row') || btn.closest('article, li, .mk-tx-item, div'));
+          (b) => !b.closest('#mkTxActions') && (b.getAttribute('data-args') || '').includes(String(id)));
+        const row = txRow || (btn && btn.closest('article, li, .mk-tx-item, div'));
         if (row && root.mkMotion) root.mkMotion.exitItem(row);
       } catch (_) { /* abaikan */ }
       try {

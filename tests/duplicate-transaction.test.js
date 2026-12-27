@@ -127,7 +127,10 @@ test('form duplikat: form baru (openForm), tanggal hari ini, foto tidak ikut + d
 });
 
 test('tombol duplikat 44px di histori/terakhir, laporan, kalender, transfer', () => {
-  assert.match(dashJs, /duplicateTransaction', \[tx\.id\][\s\S]{0,220}w-11 h-11/);
+  // Gelombang 2 v3.28: Histori/Terakhir memakai laci aksi bersama;
+  // tombolnya minimal 44px (min-width/min-height 2.75rem).
+  assert.match(dashJs, /\{ action: 'duplicateTransaction', icon: 'ph-copy'/);
+  assert.match(fs.readFileSync('src/styles.html', 'utf8'), /#mkTxActions \.mk-txa-btn \{ min-width: 2\.75rem; min-height: 2\.75rem; \}/);
   // Gelombang 1 v3.27: Histori tersaring memakai pembangun baris bersama.
   assert.match(analyticsJs, /const buildRow = \(tx, colClass\) => root\.buildTxRowHtml\(tx, colClass\);/, 'histori (filterHistoriView) juga');
   assert.match(reportsJs, /duplicateTransaction', \[r\.id\][\s\S]{0,220}w-11 h-11/);
