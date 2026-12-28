@@ -181,6 +181,9 @@
       // Gelombang 2 v3.28: ikon/emoji kategori pilihan pengguna ikut
       // backup; restore hanya mengisi kategori yang belum punya pilihan.
       categoryIcons: DB.categoryIcons || { pengeluaran: {}, pemasukan: {} },
+      // v3.29: gram per target emas (kunci = id goal di daftar goals
+      // backup ini; restore memetakannya ke goal yang baru dibuat).
+      goalGoldGrams: DB.goalGoldGrams || {},
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -428,6 +431,27 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // v3.29: gram target emas — goal hasil restore dicari lewat nama +
+    // nominal target (id barunya baru ada sesudah getInitialData di
+    // atas); pemetaan akun yang sudah ada tidak ditimpa.
+    const newGold = Array.isArray(plan.newGoalGoldGrams) ? plan.newGoalGoldGrams : [];
+    if (newGold.length) {
+      const sig = (name, amount) => String(name || '').trim().toLowerCase() + '|' + (Number(amount) || 0).toFixed(2);
+      const merged = Object.assign({}, DB.goalGoldGrams || {});
+      newGold.forEach((item) => {
+        const goal = (DB.goals || []).find((g) => sig(g.name, g.targetAmount) === sig(item.name, item.targetAmount)
+          && !Object.prototype.hasOwnProperty.call(merged, String(g.id)));
+        if (goal) merged[String(goal.id)] = item.entry;
+      });
+      try {
+        const saved = await callServer('api_saveGoalGoldGrams', merged);
+        DB.goalGoldGrams = (saved && saved.goalGoldGrams) ? saved.goalGoldGrams : merged;
+        if (typeof root.renderFinancialGoals === 'function') root.renderFinancialGoals();
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi target emas (gram) gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
     // Langkah 6: pengingat opt-in pola sama — hanya mengisi
     // akun yang belum menyalakan pengingat (plan menyaringnya).
     if (plan.newReminderSettings) {
@@ -461,7 +485,8 @@
       ['Langganan terkonfirmasi baru', (plan.newSubscriptionConfirmed || []).length, plan.skippedSubscriptionConfirmed || 0],
       ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0],
       ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0],
-      ['Ikon kategori baru', plan.newCategoryIconCount || 0, plan.skippedCategoryIcons || 0]
+      ['Ikon kategori baru', plan.newCategoryIconCount || 0, plan.skippedCategoryIcons || 0],
+      ['Target emas (gram)', (plan.newGoalGoldGrams || []).length, plan.skippedGoalGoldGrams || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500 dark:text-slate-400">(${skip} dilewati)</span></li>`

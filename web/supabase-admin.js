@@ -480,6 +480,21 @@
       return { categoryIcons: icons };
     },
 
+    // v3.29: gram per target emas ke settings per pengguna (key
+    // 'goalGoldGrams', RLS own-rows, tanpa migrasi). Validasi ketat:
+    // gram > 0 dan <= 100.000, harga manual wajar, tanggal nyata,
+    // ukuran dibatasi; entri rusak DITOLAK dengan alasan.
+    async api_saveGoalGoldGrams(map) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeGoalGoldGrams !== 'function') {
+        throw new Error('Modul target emas belum siap. Muat ulang aplikasi.');
+      }
+      const { map: clean, errors } = fp.normalizeGoalGoldGrams(map, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      await setSetting('goalGoldGrams', JSON.stringify(clean));
+      return { goalGoldGrams: clean };
+    },
+
     // Langkah 4 Catat Cepat: simpan penanda langganan ke settings
     // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
     // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.

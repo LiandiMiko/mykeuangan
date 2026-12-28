@@ -381,6 +381,19 @@
     } catch (_) { return { pengeluaran: {}, pemasukan: {} }; }
   }
 
+  // v3.29: gram per target emas (key 'goalGoldGrams'), pola sama
+  // dengan categoryIcons (settings per pengguna, RLS own-rows, tanpa
+  // migrasi). Baca longgar; tanpa normalizer = peta kosong, bukan
+  // data mentah yang belum divalidasi.
+  function parseGoalGoldGramsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeGoalGoldGrams === 'function') return fp.normalizeGoalGoldGrams(parsed).map;
+      return {};
+    } catch (_) { return {}; }
+  }
+
   // Langkah 4 Catat Cepat: penanda langganan (pola terkonfirmasi
   // + usulan ditolak), pola sama persis dengan template/aturan
   // (settings per pengguna, RLS own-rows, tanpa migrasi).
@@ -676,6 +689,7 @@
       quickTemplates: parseQuickTemplatesSetting(settings.quickTemplates),
       categoryRules: parseCategoryRulesSetting(settings.categoryRules),
       categoryIcons: parseCategoryIconsSetting(settings.categoryIcons),
+      goalGoldGrams: parseGoalGoldGramsSetting(settings.goalGoldGrams),
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
       reminderSettings: parseReminderSettingsSetting(settings.reminderSettings),

@@ -217,6 +217,7 @@
       quickTemplates: s.quickTemplates || [],
       categoryRules: s.categoryRules || [],
       categoryIcons: s.categoryIcons || { pengeluaran: {}, pemasukan: {} },
+      goalGoldGrams: s.goalGoldGrams || {},
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
       reminderSettings: s.reminderSettings || null,
@@ -509,6 +510,18 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       s.categoryIcons = icons;
       return cloneVal({ categoryIcons: s.categoryIcons });
+    },
+    // v3.29 demo: gram per target emas hidup di state sesi.
+    api_saveGoalGoldGrams: (map) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeGoalGoldGrams !== 'function') {
+        throw new Error('Modul target emas belum siap. Muat ulang aplikasi.');
+      }
+      const { map: clean, errors } = fp.normalizeGoalGoldGrams(map, { strict: true });
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      s.goalGoldGrams = clean;
+      return cloneVal({ goalGoldGrams: s.goalGoldGrams });
     },
     // Langkah 4 Catat Cepat demo: penanda langganan hidup di
     // state sesi (konfirmasi/tolak usulan tidak membuat jadwal).
