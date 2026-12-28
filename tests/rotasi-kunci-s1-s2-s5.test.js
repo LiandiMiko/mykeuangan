@@ -438,7 +438,7 @@ test('APK: minSupportedVersion memaksa update hanya bila APK pengganti terbit', 
   assert.equal(
     sandbox.evaluatePublishedAndroidRelease('3.23.0', release, manifest).hasUpdate, false);
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '3.28.0');
+  assert.equal(pkg.version, '3.29.0');
   assert.equal(pkg.appUpdate.minSupportedVersion, '3.23.0');
 });
 

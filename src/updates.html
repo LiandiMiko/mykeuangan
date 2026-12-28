@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-27-v3.28.0"
-  data-latest-version="v3.28.0">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-28-v3.29.0"
+  data-latest-version="v3.29.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.28.0</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.29.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 104 rilis</p>
+        aria-live="polite">Menampilkan 105 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,21 +91,73 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-27-v3.28.0" data-topics="ui-ux performance security"
+    <article data-release-card data-release-id="2026-12-28-v3.29.0" data-topics="reports assets ui-ux security"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.28.0</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.29.0</span>
           </div>
-          <time datetime="2026-12-27" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">27</span>
+          <time datetime="2026-12-28" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">28</span>
             <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.28.0: Laci Aksi, Ikon Kategori Pilihan, dan Teks Lebih Jelas</h3>
+          <h3 class="text-base font-bold">Update v3.29.0: Kilas Balik 2026, Lampiran SPT, Amplop Ramadan, Streak Hemat, dan Target Emas</h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">🎞️ Kilas Balik 2026 <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["kilas-balik"]' aria-label="Lihat langsung: Kilas Balik di Laporan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Rekap setahunmu dalam beberapa kartu: pemasukan, pengeluaran, rasio menabung, kategori terbesar, bulan paling boros, dan jumlah hari tanpa belanja. Hasilnya bisa disimpan atau dibagikan sebagai gambar, dengan nominal rupiah disembunyikan secara bawaan. Kartunya juga muncul di Dashboard sampai 31 Januari.</dd>
+            <dt class="font-semibold">🧾 Lampiran SPT: daftar harta &amp; utang <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["lampiran-spt"]' aria-label="Lihat langsung: Lampiran SPT di Aset"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Susun daftar harta dan utang per 31 Desember untuk SPT 1770 S, lengkap dengan usulan kode harta. Kode, tahun perolehan, dan nilai bisa kamu periksa dan ubah dulu, lalu diunduh sebagai PDF atau CSV. Ini alat bantu menyusun, bukan nasihat pajak.</dd>
+            <dt class="font-semibold">🌙 Amplop Ramadan &amp; Lebaran <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["amplop-ramadan"]' aria-label="Lihat langsung: Amplop Ramadan di Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Siapkan anggaran zakat fitrah, mudik, baju Lebaran, angpao, takjil, dan hampers sekaligus. Perkiraan tanggal Ramadan dihitung otomatis dan bisa kamu ubah. Anggaran baru dibuat setelah kamu meninjau dan menekan Konfirmasi, tanpa ada transaksi yang tercatat otomatis.</dd>
+            <dt class="font-semibold">🔥 Streak hemat <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["streak-hemat"]' aria-label="Lihat langsung: Kalender dan streak hemat di Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Kalender di Dashboard menandai hari tanpa pengeluaran dan menghitung streak yang sedang berjalan, rekor terbaik tahun ini, serta jumlah hari hemat bulan ini.</dd>
+            <dt class="font-semibold">🪙 Target emas dalam gram <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["target-emas"]' aria-label="Lihat langsung: Target Keuangan di Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Buat target tabungan dalam gram emas. Progresnya tampil dalam gram, dengan perkiraan rupiah dari harga emas di aset kamu atau dari harga per gram yang kamu isi sendiri.</dd>
+            <dt class="font-semibold">🔒 Ekspor CSV dan layar kunci lebih aman</dt>
+            <dd>Ekspor CSV kini menetralkan rumus tersembunyi yang bisa berjalan saat berkas dibuka di Excel berbahasa Indonesia. Rekap Kilas Balik juga ikut tertutup saat aplikasi terkunci.</dd>
+          </dl>
+          <dl class="mt-3 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">🎞️ 2026 Year in Review <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["kilas-balik"]' aria-label="See it directly: Year in Review in Reports"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Your year in a few cards: income, spending, savings rate, top categories, the biggest spending month, and days with no spending. Save or share it as an image, with rupiah amounts hidden by default. The card also shows on the Dashboard until 31 January.</dd>
+            <dt class="font-semibold">🧾 Tax return attachment: assets &amp; debts <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["lampiran-spt"]' aria-label="See it directly: Tax return attachment in Assets"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Build the list of assets and debts as of 31 December for the SPT 1770 S form, with suggested asset codes. Check and edit codes, acquisition years, and values first, then download a PDF or CSV. It helps you prepare the list; it is not tax advice.</dd>
+            <dt class="font-semibold">🌙 Ramadan &amp; Eid envelopes <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["amplop-ramadan"]' aria-label="See it directly: Ramadan envelopes in Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Set up budgets for zakat al-fitr, the trip home, Eid clothes, gift money, iftar snacks, and hampers in one go. The estimated Ramadan dates are calculated for you and can be changed. Budgets are only created after you review them and tap Confirm, and no transaction is recorded automatically.</dd>
+            <dt class="font-semibold">🔥 No-spend streak <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["streak-hemat"]' aria-label="See it directly: Calendar and no-spend streak on the Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The Dashboard calendar marks days with no spending and counts your current streak, your best streak this year, and the no-spend days this month.</dd>
+            <dt class="font-semibold">🪙 Gold goals in grams <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["target-emas"]' aria-label="See it directly: Financial goals in Budgeting"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Set a savings goal in grams of gold. Progress shows in grams, with a rupiah estimate from the gold price in your assets or a price per gram you enter yourself.</dd>
+            <dt class="font-semibold">🔒 Safer CSV export and lock screen</dt>
+            <dd>CSV exports now neutralise hidden formulas that could run when the file is opened in Indonesian-language Excel. The Year in Review also closes when the app locks.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+    <details data-release-card data-release-details data-release-id="2026-12-27-v3.28.0" data-topics="ui-ux performance security"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-27" class="text-xs font-bold text-slate-500 dark:text-slate-400">27 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.28.0</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.28.0: Laci Aksi, Ikon Kategori Pilihan, dan Teks Lebih Jelas</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">6
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">⋯ Aksi transaksi dari satu laci <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Ketuk ⋯ di baris transaksi Dashboard atau Histori: Duplikat, Edit, dan Hapus muncul dari bawah layar dan bisa diseret turun untuk menutup. Di laptop, tombolnya muncul di baris yang sedang disorot.</dd>
@@ -134,9 +186,8 @@
             <dt class="font-semibold">🛠️ Automatic error reports</dt>
             <dd>When the app hits an error, a short technical note is sent to the server so it can be fixed quickly. The note is linked to your account but has no amounts, email, or transaction details, only admins can read it, and it is deleted automatically after 30 days.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
     <details data-release-card data-release-details data-release-id="2026-12-27-v3.27.0" data-topics="ui-ux security"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
       <summary
