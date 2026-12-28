@@ -1,4 +1,4 @@
-// Gelombang 4 v3.30 — perbaikan sisa review v3.29 (R2).
+// Gelombang 4 v3.31 — perbaikan sisa review v3.29 (R2).
 // Saat api_saveGoal dari antrean offline konflik dan diparkir, patch
 // api_saveGoalGoldGrams untuk goal yang sama (target 'goal:<id>') dulu
 // tetap terkirim di flush yang sama. Kini patch itu ditahan, ikut

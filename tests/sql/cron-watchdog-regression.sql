@@ -38,7 +38,7 @@ insert into public.cron_job_runs (job, started_at, finished_at, status, error) v
   ('account-cleanup', now() - interval '150 minutes', now() - interval '150 minutes', 'ok', null),
   ('webauthn-purge', now() - interval '3 hours', now() - interval '3 hours', 'ok', null),
   ('cron-log-retention', now() - interval '4 hours', now() - interval '4 hours', 'ok', null),
-  -- v3.30 (migrasi 20261228100000): job kurs harian ikut diawasi.
+  -- v3.31 (migrasi 20261228200000): job kurs harian ikut diawasi.
   ('fx_rates', now() - interval '6 hours', now() - interval '6 hours', 'ok', null);
 
 set local role service_role;

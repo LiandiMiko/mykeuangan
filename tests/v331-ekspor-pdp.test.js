@@ -1,4 +1,4 @@
-// Gelombang 4 v3.30: ekspor data lengkap (hak portabilitas UU PDP).
+// Gelombang 4 v3.31: ekspor data lengkap (hak portabilitas UU PDP).
 // - kelengkapan tabel: setiap tabel ber-user_id/owner_id/created_by di
 //   db/*.sql + supabase/migrations wajib diekspor atau dikecualikan
 //   dengan alasan (web/ui-ekspor-pdp.js);
@@ -194,7 +194,7 @@ function loadPdp({ sbOpts, swalResponses = [], demo = false, online = true } = {
    1. Kelengkapan tabel
    ============================================================ */
 
-test('v3.30 PDP: setiap tabel ber-user_id/owner_id/created_by diekspor ATAU dikecualikan beralasan', () => {
+test('v3.31 PDP: setiap tabel ber-user_id/owner_id/created_by diekspor ATAU dikecualikan beralasan', () => {
   const { api } = loadPdp();
   const { all, owned } = schemaTables();
   assert.ok(owned.size >= 30, `daftar tabel milik pengguna terbaca (${owned.size})`);
@@ -222,7 +222,7 @@ test('v3.30 PDP: setiap tabel ber-user_id/owner_id/created_by diekspor ATAU dike
    2. Isi berkas ekspor
    ============================================================ */
 
-test('v3.30 PDP: berkas berversi, semua data milik pengguna, paging 1000 baris, profil + workspace', async () => {
+test('v3.31 PDP: berkas berversi, semua data milik pengguna, paging 1000 baris, profil + workspace', async () => {
   const { api, sb } = loadPdp();
   const out = plain(await api.buildPdpExport({ nowMs: NOW }));
   assert.equal(out.schema, 'mykeuguech-export');
@@ -252,7 +252,7 @@ test('v3.30 PDP: berkas berversi, semua data milik pengguna, paging 1000 baris, 
   assert.equal(out.counts.workspaces, 2);
 });
 
-test('v3.30 PDP: tanpa token/secret/hash PIN/nilai terenkripsi/id pengguna lain di berkas', async () => {
+test('v3.31 PDP: tanpa token/secret/hash PIN/nilai terenkripsi/id pengguna lain di berkas', async () => {
   const { api } = loadPdp();
   const out = plain(await api.buildPdpExport({ nowMs: NOW }));
   const settings = out.data.settings;
@@ -284,7 +284,7 @@ test('v3.30 PDP: tanpa token/secret/hash PIN/nilai terenkripsi/id pengguna lain 
   assert.ok(out.data.receipt_photos.items.every((i) => /\/storage\/v1\/object\/sign\/receipt-attachments\//.test(i.url)));
 });
 
-test('v3.30 PDP: helper rahasia — nama kolom/kunci rahasia dikenali, kolom biasa tidak', () => {
+test('v3.31 PDP: helper rahasia — nama kolom/kunci rahasia dikenali, kolom biasa tidak', () => {
   const { api } = loadPdp();
   for (const k of ['token', 'token_encrypted', 'token_iv', 'webhook_secret', 'password', 'pin_hash', 'otp', 'otp_hash', 'api_key', 'apiKey', 'apikey', 'pinHash', 'private_key', 'encrypted', 'ciphertext', 'iv', 'salt', 'invite_code', 'accessToken', 'refreshToken', 'access_token', 'botToken', 'content_hash']) {
     assert.equal(api.isSecretKey(k), true, k);
@@ -294,7 +294,7 @@ test('v3.30 PDP: helper rahasia — nama kolom/kunci rahasia dikenali, kolom bia
   }
 });
 
-test('v3.30 PDP: foto struk = signed URL 7 hari + catatan masa berlaku; gagal tanda tangan tidak menggagalkan ekspor', async () => {
+test('v3.31 PDP: foto struk = signed URL 7 hari + catatan masa berlaku; gagal tanda tangan tidak menggagalkan ekspor', async () => {
   const { api, sb } = loadPdp();
   const out = plain(await api.buildPdpExport({ nowMs: NOW }));
   const photos = out.data.receipt_photos;
@@ -312,7 +312,7 @@ test('v3.30 PDP: foto struk = signed URL 7 hari + catatan masa berlaku; gagal ta
   assert.ok(out2.data.receipt_photos.items.every((i) => i.url === null));
 });
 
-test('v3.30 PDP: satu tabel gagal dibaca -> ekspor dibatalkan (bukan berkas setengah jadi); tanpa sesi ditolak', async () => {
+test('v3.31 PDP: satu tabel gagal dibaca -> ekspor dibatalkan (bukan berkas setengah jadi); tanpa sesi ditolak', async () => {
   const { api } = loadPdp({ sbOpts: { failTable: 'budgets' } });
   await assert.rejects(api.buildPdpExport({ nowMs: NOW }), /Gagal membaca budgets/);
   const ws = loadPdp({ sbOpts: { failTable: 'workspace_transactions' } });
@@ -325,7 +325,7 @@ test('v3.30 PDP: satu tabel gagal dibaca -> ekspor dibatalkan (bukan berkas sete
    3. Alur UI
    ============================================================ */
 
-test('v3.30 PDP UI: Pengaturan -> penjelasan (beda dari backup, tidak terenkripsi) -> saveOrShareFile JSON', async () => {
+test('v3.31 PDP UI: Pengaturan -> penjelasan (beda dari backup, tidak terenkripsi) -> saveOrShareFile JSON', async () => {
   const ctx = loadPdp({ swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
   const ok = await ctx.sandbox.exportAllDataPdp();
   assert.equal(ok, true);
@@ -344,7 +344,7 @@ test('v3.30 PDP UI: Pengaturan -> penjelasan (beda dari backup, tidak terenkrips
   assert.ok(!ctx.saved[0].name.includes('budi'), 'nama berkas tanpa email');
 });
 
-test('v3.30 PDP UI: batal di penjelasan / mode demo / offline -> tidak membaca server', async () => {
+test('v3.31 PDP UI: batal di penjelasan / mode demo / offline -> tidak membaca server', async () => {
   const cancel = loadPdp({ swalResponses: [{ isConfirmed: false }] });
   assert.equal(await cancel.sandbox.exportAllDataPdp(), false);
   assert.equal(cancel.sb.calls.length, 0);
@@ -363,7 +363,7 @@ test('v3.30 PDP UI: batal di penjelasan / mode demo / offline -> tidak membaca s
   assert.match(broken.errors[0], /Gagal membaca wallets/);
 });
 
-test('v3.30 PDP UI: tawaran sebelum hapus akun — lewati / batal / ekspor sukses / ekspor gagal', async () => {
+test('v3.31 PDP UI: tawaran sebelum hapus akun — lewati / batal / ekspor sukses / ekspor gagal', async () => {
   const skip = loadPdp({ swalResponses: [{ isDenied: true }] });
   assert.equal(await skip.sandbox.offerPdpExportBeforeDelete(), true);
   assert.equal(skip.saved.length, 0);
@@ -447,7 +447,7 @@ function loadAccountUi(setup) {
   return { sandbox, swalCalls, callServerCalls };
 }
 
-test('v3.30 PDP: alur hapus akun memuat tawaran (lazy) SEBELUM dialog konfirmasi akhir', async () => {
+test('v3.31 PDP: alur hapus akun memuat tawaran (lazy) SEBELUM dialog konfirmasi akhir', async () => {
   const order = [];
   // Pengguna memilih Batal di tawaran -> tidak ada dialog hapus, tidak ada panggilan server.
   const stop = loadAccountUi((sb) => {
@@ -485,7 +485,7 @@ function parseArray(src, name) {
   return [...m[1].replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((x) => x[1]);
 }
 
-test('v3.30 PDP wiring: tombol Privasi, lazy sebelum ui-category-icons, aksi terpetakan, tanpa innerHTML', () => {
+test('v3.31 PDP wiring: tombol Privasi, lazy sebelum ui-category-icons, aksi terpetakan, tanpa innerHTML', () => {
   const settings = read('src/settings.html');
   const privacy = settings.slice(settings.indexOf('<!-- PRIVASI -->'), settings.indexOf('<!-- ZONA BERBAHAYA -->'));
   assert.match(privacy, /<button type="button" data-action="exportAllDataPdp" class="w-full min-h-14 /);
@@ -515,7 +515,7 @@ test('v3.30 PDP wiring: tombol Privasi, lazy sebelum ui-category-icons, aksi ter
   assert.match(read('web/delete-account.html'), /Ekspor semua data \(UU PDP\)/);
 });
 
-test('v3.30 PDP i18n: kunci pdp.* + settings.export_pdp* berpasangan ID/EN dan tidak kosong', () => {
+test('v3.31 PDP i18n: kunci pdp.* + settings.export_pdp* berpasangan ID/EN dan tidak kosong', () => {
   const { id, en } = loadI18n();
   const keys = (d) => Object.keys(d).filter((k) => k.startsWith('pdp.') || k.startsWith('settings.export_pdp')).sort();
   assert.ok(keys(id).length >= 20);

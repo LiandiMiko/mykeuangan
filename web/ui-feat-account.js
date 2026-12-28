@@ -1322,7 +1322,7 @@
     }
   }
 
-  // v3.30: tawaran ekspor data lengkap (hak portabilitas UU PDP)
+  // v3.31: tawaran ekspor data lengkap (hak portabilitas UU PDP)
   // sebelum konfirmasi akhir hapus akun. Dialog + ekspornya ada di
   // ui-ekspor-pdp.js (lazy). Modul gagal dimuat = alur hapus tetap
   // lanjut; konfirmasi akhir (ketik HAPUS + bukti login) tetap wajib.
@@ -1468,7 +1468,7 @@
     try {
       if (typeof root.closeKilasBalik === 'function') root.closeKilasBalik();
     } catch (_) { /* kunci tetap jalan walau penutupan gagal */ }
-    // v3.30: modal Swal berangka (detail dompet, dompet kredit, arisan;
+    // v3.31: modal Swal berangka (detail dompet, dompet kredit, arisan;
     // ditandai kelas mk-sensitive-swal) ikut ditutup. Jalur PIN
     // menggantinya dengan Swal PIN, tetapi jalur biometrik tidak.
     try {

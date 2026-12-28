@@ -161,7 +161,7 @@
     syncWalletCreditHint();
   }
 
-  // v3.30: dompet kartu kredit/PayLater terpilih -> keterangan bahwa
+  // v3.31: dompet kartu kredit/PayLater terpilih -> keterangan bahwa
   // kas tidak berubah dan tagihan dompet itu yang bergerak.
   function syncWalletCreditHint() {
     const box = document.getElementById('tr_wallet_credit_hint');

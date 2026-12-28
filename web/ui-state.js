@@ -42,7 +42,7 @@
     categoryIcons: { pengeluaran: {}, pemasukan: {} },
     // v3.29: gram per target emas { [goalId]: { grams, ... } }.
     goalGoldGrams: {},
-    // v3.30: minimal bayar/bunga dompet kredit { [walletId]: {...} }
+    // v3.31: minimal bayar/bunga dompet kredit { [walletId]: {...} }
     // dan pelacak arisan { [groupId]: grup } (settings server).
     creditWalletMeta: {},
     arisanGroups: {},

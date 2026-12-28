@@ -40,7 +40,7 @@
     return debtBal;
   }
 
-  // v3.30: entitas PayLater lama (UtangApp) bisa dipindah ke dompet
+  // v3.31: entitas PayLater lama (UtangApp) bisa dipindah ke dompet
   // PayLater bernama sama (web/ui-kredit.js). Tombol disembunyikan
   // bila sudah pindah: dompet kredit bernama sama ada dan sisa 0.
   function hasCreditWalletNamed(name) {
@@ -122,7 +122,7 @@
       if (/^piutang/i.test(cat)) otherPiutang += tx.tipe === 'Pengeluaran' ? amt : -amt;
       else otherUtang += tx.tipe === 'Pemasukan' ? amt : -amt;
     });
-    // v3.30: tagihan dompet kartu kredit/PayLater (IDR) ikut total
+    // v3.31: tagihan dompet kartu kredit/PayLater (IDR) ikut total
     // utang — rumus sama dengan Dashboard (FinanceAnalysisCore
     // .creditBillsIdr di atas saldo dompet yang sama).
     const core = root.FinanceAnalysisCore;
@@ -169,7 +169,7 @@
         </div>`);
       bindDebtCardActions(el);
     });
-    // v3.30: bagian PayLater & Kartu Kredit dan Arisan di halaman yang
+    // v3.31: bagian PayLater & Kartu Kredit dan Arisan di halaman yang
     // sama. Keduanya proxy malas (lazy-modules.js): modulnya baru
     // diunduh bila ada dompet kredit / grup arisan.
     ['renderCreditDebtSection', 'renderArisanPanel'].forEach((name) => {

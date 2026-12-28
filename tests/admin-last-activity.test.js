@@ -252,7 +252,7 @@ test('klasifikasi: Aktif = days_inactive < 4, Dormant = >= 4 (batas 3/4)', () =>
   assert.equal(admin.classifyAdminActivity({ days_inactive: 7 }), 'dormant');
   assert.equal(admin.classifyAdminActivity({ days_inactive: 30 }), 'dormant');
   assert.equal(admin.ADMIN_DORMANT_AFTER_DAYS, 4);
-  assert.equal(admin.ADMIN_DELETION_AFTER_DAYS, 7);
+  assert.equal(admin.ADMIN_DELETION_AFTER_DAYS, 30);
 });
 
 test('klasifikasi: fallback dari last_change_at bila days_inactive tidak ada; tanpa data = aktif', () => {
@@ -274,9 +274,9 @@ test('hitung mundur: dormant pakai deletion_due_in_days; 0 = dihapus hari ini; a
   assert.equal(admin.deletionCountdownText({ days_inactive: 7, deletion_due_in_days: 0 }), 'dihapus hari ini');
   assert.equal(admin.deletionCountdownText({ days_inactive: 2, deletion_due_in_days: 5 }), '');
   assert.equal(admin.deletionCountdownText({ days_inactive: 0, deletion_due_in_days: 7 }), '');
-  // Fallback bila deletion_due_in_days tidak ada: 7 - days_inactive.
-  assert.equal(admin.deletionCountdownText({ days_inactive: 5 }), 'dihapus dalam 2 hari');
-  assert.equal(admin.deletionCountdownText({ days_inactive: 7 }), 'dihapus hari ini');
+  // Fallback bila deletion_due_in_days tidak ada: 30 - days_inactive.
+  assert.equal(admin.deletionCountdownText({ days_inactive: 5 }), 'dihapus dalam 25 hari');
+  assert.equal(admin.deletionCountdownText({ days_inactive: 30 }), 'dihapus hari ini');
   const { admin: adminEn } = loadAdminUi('en');
   assert.equal(adminEn.deletionCountdownText({ days_inactive: 5, deletion_due_in_days: 2 }), 'deleted in 2 days');
   assert.equal(adminEn.deletionCountdownText({ days_inactive: 7, deletion_due_in_days: 0 }), 'deleted today');
@@ -320,7 +320,10 @@ test('baris desktop: tanggal + relatif + badge Dormant + hitung mundur; tanpa HT
   };
   const html = admin.buildAdminUserRowHtml(dormant);
   assert.match(html, /Dormant/);
-  assert.match(html, /dihapus dalam 1 hari/);
+  assert.doesNotMatch(html, /dihapus dalam/); // admin dikecualikan
+  assert.match(admin.buildAdminUserRowHtml({...dormant,role:'user',days_inactive:29,
+    status:'suspended',suspend_reason:'dormant_auto'}), /dihapus dalam 1 hari/);
+  assert.equal(admin.deletionCountdownText({...dormant,role:'user',suspend_reason:'manual'}),'');
   assert.match(html, /\d{4}-\d{2}-\d{2}/); // tanggal YYYY-MM-DD
   assert.match(html, /6 hari lalu/);
   // Pengguna aktif: tanpa badge Dormant dan tanpa hitung mundur.

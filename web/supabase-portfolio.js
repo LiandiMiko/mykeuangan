@@ -697,8 +697,8 @@
       return { currencyRates: clean };
     },
 
-    // v3.30: usulan kurs harian dari job server (tabel global
-    // fx_rates_daily, migrasi 20261228100000). Hanya MEMBACA 7 hari
+    // v3.31: usulan kurs harian dari job server (tabel global
+    // fx_rates_daily, migrasi 20261228200000). Hanya MEMBACA 7 hari
     // terakhir; tidak pernah menulis kurs tersimpan. Dipanggil panel
     // usulan Pengaturan (dimuat malas), bukan getInitialData. Tabel
     // belum terpasang = available:false, bukan error.

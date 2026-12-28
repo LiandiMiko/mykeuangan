@@ -300,7 +300,7 @@
     if (!c.key) c.key = conflictKey(c);
     c.parkedAt = new Date().toISOString();
     const parked = readParked();
-    // v3.30 (R2): konflik baru untuk record yang sama menggantikan yang
+    // v3.31 (R2): konflik baru untuk record yang sama menggantikan yang
     // lama, tapi patch lanjutan yang lama tetap ikut (urutan waktu):
     // itu niat pengguna yang belum pernah terkirim.
     const prev = parked.find((x) => x.key === c.key);
@@ -554,7 +554,7 @@
     return null;
   }
 
-  // v3.30 (R2): patch lanjutan yang ditahan flush antrean bersama
+  // v3.31 (R2): patch lanjutan yang ditahan flush antrean bersama
   // konflik record induknya — saat ini hanya gram target emas
   // (api_saveGoalGoldGrams) untuk goal yang konflik. Dikirim sesudah
   // tulis induk bila pengguna mempertahankan perubahannya ('mine' /

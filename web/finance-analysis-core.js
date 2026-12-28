@@ -421,7 +421,7 @@
     return k === 'credit_card' || k === 'paylater';
   }
 
-  // v3.30: saldo negatif dompet kartu kredit/PayLater Rupiah adalah
+  // v3.31: saldo negatif dompet kartu kredit/PayLater Rupiah adalah
   // TAGIHAN (utang), bukan uang yang berkurang. Tagihan dipindah dari
   // total kas ke total utang; kelebihan bayar (saldo positif) tetap
   // terhitung uang. Kekayaan bersih tidak bergeser karena kas naik
@@ -619,7 +619,7 @@
     const { incomeTotal, expenseTotal, incomeByCat, expenseByCat, piutangTotal } = flows;
 
     const assetsTotal = assets.reduce((sum, a) => sum + (Number(a.value) || 0), 0);
-    // v3.30: walletsTotal = kas tanpa tagihan kredit, utangTotal
+    // v3.31: walletsTotal = kas tanpa tagihan kredit, utangTotal
     // termasuk tagihan kredit (headlineTotals). netWorth identik.
     const headline = headlineTotals(flows, assetsTotal);
     const walletsTotal = headline.saldoKas;

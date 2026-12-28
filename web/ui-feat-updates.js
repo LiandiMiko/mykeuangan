@@ -212,6 +212,10 @@
       offlineQueueCount: pendingItems.length
     }, DB.currentPeriod, DB.payrollDay, todayStr);
 
+    const accountNotice = root.__mkAccountNotice;
+    if (!root.__mkDemoMode && accountNotice && accountNotice.owner && accountNotice.owner === root.__mkAuthUserId) {
+      list.unshift({id:'account-status',severity:'info',title:accountNotice.title,message:accountNotice.message});
+    }
     if (failedItems.length > 0) {
       const sampleErr = failedItems[0].lastError ? ` (${String(failedItems[0].lastError).slice(0, 90)})` : '';
       list.unshift({

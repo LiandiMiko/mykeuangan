@@ -1,83 +1,8 @@
-// supabase/functions/account-cleanup/index.ts
-// ============================================================
-// Edge function: hapus otomatis akun dormant + NOTIFIKASI
-// IN-APP khusus admin (fitur admin "last change" — worker Edge
-// Function).
-//
-// Peringatan H-1 dan konfirmasi hapus semula dikirim via email;
-// sejak 2026-11-28 jalur email DIBATALKAN Liandi dan
-// diganti notifikasi in-app: edge function menulis baris ke
-// tabel public.admin_notifications, yang hanya bisa dibaca
-// admin lewat RPC get_admin_notifications() (migrasi
-// 20261128110000_admin_notifications.sql) dan ditampilkan di
-// panel admin. TIDAK ada lagi pengiriman email dari function
-// ini — secret email lama mungkin masih terpasang di
-// Supabase, tetapi TIDAK dipakai di sini.
-//
-// Dipanggil HANYA oleh pg_cron (supabase/schedule.sql,
-// mk-account-cleanup, harian 02:00 WIB = 19:00 UTC). Dijalankan
-// dengan verify_jwt=false saat deploy — autentikasi memakai
-// header x-cron-secret yang diverifikasi timing-safe terhadap
-// CRON_SECRET (pola Gelombang 2.3, telegram-bot/jobs.ts:425),
-// secret dibaca pg_cron dari Vault, bukan dari definisi job.
-//
-// Alur tiap jalan harian:
-//   1. POST + x-cron-secret benar, atau tolak (405 / 403 / 500).
-//   2. Ambil profiles (service_role) + auth.admin.listUsers
-//      (paginasi) untuk last_sign_in_at; gabungkan.
-//   3. Kandidat HANYA status='active' dan role != 'admin'
-//      (lihat logic.ts: admin dan suspended dikecualikan).
-//   4. Tidak aktif 6 hari & belum diperingatkan -> tulis
-//      peringatan ke user_notifications MILIK PENGGUNA (jalur
-//      utama, audit 10 Des 2026 Kritis 1) + kirim lewat bot
-//      Telegram bila terpasang + salinan ke admin_notifications;
-//      HANYA bila insert notifikasi pengguna sukses, set
-//      deletion_warning_sent_at = now() (gagal -> run besok
-//      mencoba lagi, jangan set flag).
-//   5. Tidak aktif >= 7 hari DAN sudah pernah diperingatkan ->
-//      REVALIDASI tepat sebelum menghapus (temuan S2 penantang
-//      10 Des 2026): baca ulang profil + last_sign_in_at; pengguna
-//      yang aktif/login lagi di tengah run, peringatan yang tidak
-//      lagi sah, data yang berubah sejak snapshot, atau gagal
-//      membaca ulang = penghapusan DIBATALKAN (fail-closed), lanjut
-//      kandidat lain. Token bot + path berkas struk ditangkap
-//      (baca saja) sebelum deleteUser karena barisnya ikut cascade;
-//      pencabutan webhook + penghapusan berkas dilakukan SESUDAH
-//      deleteUser sukses, supaya pembatalan revalidasi tidak
-//      meninggalkan bot/berkas pengguna yang masih hidup rusak.
-//      Lalu tulis notifikasi konfirmasi
-//      (target_email dicatat SEBELUM penghapusan). Notifikasi
-//      konfirmasi yang gagal ditulis dicatat sebagai error
-//      tetapi TIDAK membatalkan penghapusan. User yang sudah
-//      tidak ada dilewati (idempotent). Pengguna >= 7 hari yang
-//      BELUM pernah diperingatkan TIDAK dihapus — mereka mendapat
-//      peringatan TERLAMBAT dulu (tanggal hapus = run besok) dan
-//      baru dihapus pada run berikutnya.
-//   6. Catat run ke cron_job_runs (pola telegram-bot/jobs.ts):
-//      created_count = akun dihapus, notified_count = notifikasi
-//      in-app dibuat, skipped_count = pengguna dilewati.
-//
-// Karena penghapusan mensyaratkan peringatan SUDAH dibuat
-// (lihat logic.ts: classifyUser), insert notifikasi yang selalu
-// gagal berarti TIDAK ADA akun yang dihapus — fail-closed,
-// bukan hapus diam-diam tanpa peringatan. Jangan pernah log
-// isi notifikasi penuh atau nilai secret apa pun.
-// ============================================================
+// Authenticated daily cleanup. The database commits notices and lifecycle
+// changes together; a failed claim never authorizes deletion.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import {
-  APP_TIMEZONE,
-  classifyUser,
-  deletionDate,
-  deletionNotification,
-  lastChangeAt,
-  nextDayDate,
-  revalidateDeletion,
-  selectCandidates,
-  telegramWarningText,
-  userWarningNotification,
-  warningNotification,
-} from './logic.ts';
-import type { AdminNotification, CleanupUser, UserNotification } from './logic.ts';
+import { APP_TIMEZONE, classifyUser, lastChangeAt, deletionNotification } from './logic.ts';
+import type { AdminNotification, CleanupUser } from './logic.ts';
 
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
@@ -200,7 +125,7 @@ async function logJobRunFinish(
 // Insert gagal -> { ok: false } supaya pemanggil TIDAK menandai
 // peringatan sebagai dibuat (fail-closed).
 async function insertAdminNotification(
-  client: ReturnType<typeof createClient>,
+  client: ReturnType<typeof createCleanupClient>,
   user: CleanupUser,
   notif: AdminNotification,
 ): Promise<{ ok: boolean; error?: string }> {
@@ -219,35 +144,6 @@ async function insertAdminNotification(
     return { ok: true };
   } catch (e) {
     console.error('account-cleanup: gagal menulis notifikasi admin', user.id, e);
-    return { ok: false, error: String((e as Error).message || e) };
-  }
-}
-
-// --- Peringatan ke pengguna sendiri (audit 10 Des 2026, Kritis 1) --------
-// Jalur utama peringatan H-1: baris user_notifications milik
-// pengguna (RLS own-rows, dibaca di aplikasi). Flag peringatan
-// HANYA diset bila insert ini sukses — fail-closed dipertahankan,
-// sekarang terhadap peringatan yang benar-benar bisa dilihat
-// pengguna, bukan hanya admin.
-async function insertUserNotification(
-  client: ReturnType<typeof createClient>,
-  user: CleanupUser,
-  notif: UserNotification,
-): Promise<{ ok: boolean; error?: string }> {
-  try {
-    const { error } = await client.from('user_notifications').insert({
-      user_id: user.id,
-      type: notif.type,
-      title: notif.title,
-      body: notif.body,
-    });
-    if (error) {
-      console.error('account-cleanup: gagal menulis notifikasi pengguna', user.id, error.message);
-      return { ok: false, error: error.message };
-    }
-    return { ok: true };
-  } catch (e) {
-    console.error('account-cleanup: gagal menulis notifikasi pengguna', user.id, e);
     return { ok: false, error: String((e as Error).message || e) };
   }
 }
@@ -291,15 +187,15 @@ async function sendTelegramWarning(user: CleanupUser, text: string): Promise<boo
 }
 
 // --- Klien Supabase (dibuat sekali, sesudah env dicek di handler) ---------
-let sb: ReturnType<typeof createClient>;
+function createCleanupClient() {
+  return createClient(Deno.env.get('SUPABASE_URL')!,supabaseSecretKey()!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+}
+let sb: ReturnType<typeof createCleanupClient>;
 
 function getAdminClient() {
   if (!sb) {
-    sb = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      supabaseSecretKey()!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
+    sb = createCleanupClient();
   }
   return sb;
 }
@@ -314,8 +210,8 @@ async function fetchProfiles(): Promise<CleanupUser[]> {
   for (;;) {
     const { data, error } = await client
       .from('profiles')
-      .select('id,email,role,status,created_at,last_activity_at,deletion_warning_sent_at')
-      .range(from, from + PAGE_SIZE - 1);
+      .select('id,email,role,status,created_at,last_activity_at,deletion_warning_sent_at,suspended_at,suspend_reason,dormant_since,reminder_at,reminder_day,final_warning_at,deletion_claimed_at')
+      .order('id').range(from, from + PAGE_SIZE - 1);
     if (error) throw new Error(`gagal membaca profiles: ${error.message}`);
     const rows = (data ?? []) as CleanupUser[];
     out.push(...rows.map((r) => ({ ...r, last_sign_in_at: null as string | null })));
@@ -349,7 +245,7 @@ async function fetchFreshUser(userId: string): Promise<CleanupUser | null> {
   const client = getAdminClient();
   const { data: profile, error: profileErr } = await client
     .from('profiles')
-    .select('id,email,role,status,created_at,last_activity_at,deletion_warning_sent_at')
+    .select('id,email,role,status,created_at,last_activity_at,deletion_warning_sent_at,suspended_at,suspend_reason,dormant_since,reminder_at,reminder_day,final_warning_at,deletion_claimed_at')
     .eq('id', userId)
     .maybeSingle();
   if (profileErr) throw new Error(`gagal membaca ulang profil: ${profileErr.message}`);
@@ -403,17 +299,13 @@ async function revokeBotWebhook(userId: string, token: string | null): Promise<v
 // menghilangkan berkas pengguna yang masih hidup. Best-effort:
 // kegagalan tidak menggagalkan penghapusan akun, tapi dicatat.
 async function listReceiptPaths(client: any, userId: string): Promise<string[]> {
-  try {
-    const { data: rows, error } = await client
-      .from('transaction_attachments')
-      .select('storage_path')
-      .eq('user_id', userId)
-      .limit(1000);
-    if (error || !rows) return [];
-    return rows.map((r: any) => r.storage_path).filter(Boolean);
-  } catch (e) {
-    console.error('receipt list failed', e);
-    return [];
+  const paths: string[] = [];
+  for (let from=0; ; from+=PAGE_SIZE) {
+    const { data, error } = await client.from('transaction_attachments')
+      .select('storage_path').eq('user_id',userId).order('id').range(from,from+PAGE_SIZE-1);
+    if (error || !data) throw new Error('receipt list failed');
+    paths.push(...data.map((r: any) => r.storage_path).filter(Boolean));
+    if (data.length < PAGE_SIZE) return paths;
   }
 }
 
@@ -466,119 +358,77 @@ Deno.serve(async (req) => {
       ...p,
       last_sign_in_at: signIns.get(p.id) ?? null,
     }));
-    const { warn, delete: toDelete, skipped: skippedCount } = selectCandidates(users, now);
-    skipped = skippedCount;
-
-    // 1) Peringatan H-1 — jalur utama ke PENGGUNA sendiri
-    //    (user_notifications + bot Telegram bila terpasang),
-    //    salinan ke admin. Flag HANYA diset bila notifikasi
-    //    pengguna benar-benar tertulis (fail-closed).
-    //    Peringatan terlambat (sudah >= 7 hari tapi belum pernah
-    //    diperingatkan) memakai tanggal hapus = run besok, bukan
-    //    tanggal yang sudah lewat.
-    for (const user of warn) {
-      const lastChange = lastChangeAt(user);
-      if (!lastChange) { skipped++; continue; } // tidak mungkin (sudah diklasifikasi), jaga-jaga
-      const c = classifyUser(user, now);
-      const delDate = c.reason === 'tidak-aktif-7-hari-belum-diperingatkan'
-        ? nextDayDate(now)
-        : deletionDate(lastChange);
-      const madeUser = await insertUserNotification(
-        getAdminClient(), user,
-        userWarningNotification(user, lastChange, c.daysInactive, delDate),
-      );
-      if (!madeUser.ok) {
-        errors.push(`peringatan-pengguna ${user.id}: ${madeUser.error ?? 'gagal-tulis-notifikasi'}`);
-        continue; // jangan set flag — run besok mencoba lagi
-      }
-      notificationsSent++;
-      const { error: flagErr } = await getAdminClient().from('profiles')
-        .update({ deletion_warning_sent_at: now.toISOString() })
-        .eq('id', user.id);
-      if (flagErr) {
-        errors.push(`peringatan ${user.id}: gagal menandai flag (${flagErr.message})`);
-        continue;
-      }
-      warned++;
-      // Salinan admin + Telegram: best-effort sesudah peringatan
-      // pengguna tercatat. Kegagalannya dicatat, tidak membatalkan
-      // peringatan yang sudah sampai ke pengguna.
-      const madeAdmin = await insertAdminNotification(
-        getAdminClient(), user,
-        warningNotification(user, lastChange, c.daysInactive, delDate),
-      );
-      if (madeAdmin.ok) notificationsSent++;
-      else errors.push(`salinan-admin ${user.id}: ${madeAdmin.error ?? 'gagal-tulis-notifikasi'}`);
-      if (await sendTelegramWarning(user, telegramWarningText(user, lastChange, c.daysInactive, delDate))) {
-        telegramWarned++;
-        notificationsSent++;
-      }
-    }
-
-    // 2) Hapus akun dormant >= 7 hari YANG SUDAH diperingatkan.
-    //    (selectCandidates hanya memasukkan yang flag peringatannya
-    //    terisi — lihat logic.ts. Tanpa peringatan dibuat, tidak
-    //    ada penghapusan.)
-    for (const user of toDelete) {
-      const lastChange = lastChangeAt(user);
-      if (!lastChange) { skipped++; continue; } // tidak mungkin, jaga-jaga
-      // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
-      // dan dipakai deletionNotification — setelah deleteUser,
-      // alamat ini sudah tidak ada di database.
-      // Tangkap token bot + path struk dulu (baca saja, tanpa efek
-      // samping) karena barisnya ikut cascade; pembersihannya
-      // sesudah deleteUser sukses (lihat captureBotToken).
-      const botToken = await captureBotToken(user.id);
-      const receiptPaths = await listReceiptPaths(getAdminClient(), user.id);
-      // REVALIDASI (S2) tepat sebelum deleteUser: baca ulang profil
-      // + login terakhir. Pengguna yang aktif/login lagi di tengah
-      // run, peringatan basi/hilang, atau data berubah sejak
-      // snapshot membatalkan penghapusan ini; gagal membaca juga
-      // membatalkan (fail-closed). Lanjut kandidat berikutnya.
-      let fresh: CleanupUser | null;
+    const preview = req.headers.get('x-dry-run') === 'true' ||
+      Deno.env.get('DORMANCY_ENABLED') !== 'true';
+    const counts: Record<string,number> = {};
+    for (const user of users) {
+      const { action, days } = classifyUser(user, now);
+      if (action === 'skip') { skipped++; continue; }
       try {
-        fresh = await fetchFreshUser(user.id);
-      } catch (e) {
-        const msg = String((e as Error).message || e);
-        errors.push(`revalidasi ${user.id}: ${msg}`);
-        skipped++;
-        continue;
-      }
-      const revalidation = revalidateDeletion(user, fresh, new Date());
-      if (!revalidation.ok) {
-        console.warn('account-cleanup: penghapusan dibatalkan revalidasi', user.id, revalidation.reason);
-        revalidationCancelled++;
-        skipped++;
-        continue;
-      }
-      const { error: deleteErr } = await getAdminClient().auth.admin.deleteUser(user.id);
-      if (deleteErr) {
-        // Idempotent: user sudah tidak ada (mis. dihapus admin manual
-        // di antara pembacaan daftar dan penghapusan) -> lewati saja.
-        if (/not found|user not found|no user/i.test(deleteErr.message)) {
-          skipped++;
+        const advance = () => getAdminClient().rpc('advance_dormancy', {
+          p_user:user.id, p_day:days, p_action:action, p_preview:preview,
+        });
+        if (preview || action !== 'delete') {
+          const {data, error} = await advance();
+          if (error) throw error;
+          if (!data) { skipped++; continue; }
+          counts[action]=(counts[action] || 0)+1;
+          if (!preview) {
+            notificationsSent++;
+            if (action==='warn') warned++;
+            if (await sendTelegramWarning(user,String(data))) telegramWarned++;
+          }
           continue;
         }
-        errors.push(`hapus ${user.id}: ${deleteErr.message}`);
-        continue;
+          const lastChange = lastChangeAt(user);
+          if (!lastChange) { skipped++; continue; } // tidak mungkin, jaga-jaga
+          // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
+          // dan dipakai deletionNotification — setelah deleteUser,
+          // alamat ini sudah tidak ada di database.
+          // Tangkap token bot + path struk dulu (baca saja, tanpa efek
+          // samping) karena barisnya ikut cascade; pembersihannya
+          // sesudah deleteUser sukses (lihat captureBotToken).
+          const botToken = await captureBotToken(user.id);
+          const receiptPaths = await listReceiptPaths(getAdminClient(), user.id);
+          // REVALIDASI (S2) tepat sebelum deleteUser: baca ulang profil
+          const fresh = await fetchFreshUser(user.id);
+          if (!fresh || classifyUser(fresh,new Date()).action!=='delete' ||
+              fresh.suspended_at !== user.suspended_at || fresh.final_warning_at !== user.final_warning_at) {
+            revalidationCancelled++; skipped++; continue;
+          }
+          const {data: claim, error: claimError} = await advance();
+          if (claimError) throw claimError;
+          if (claim !== 'claimed') { revalidationCancelled++; skipped++; continue; }
+          const { error: deleteErr } = await getAdminClient().auth.admin.deleteUser(user.id);
+          if (deleteErr) {
+            // Idempotent: user sudah tidak ada (mis. dihapus admin manual
+            // di antara pembacaan daftar dan penghapusan) -> lewati saja.
+            if (/not found|user not found|no user/i.test(deleteErr.message)) {
+              skipped++;
+              continue;
+            }
+            errors.push(`hapus ${user.id}: ${deleteErr.message}`);
+            continue;
+          }
+          deleted++;
+          // Pembersihan sesudah hapus sukses (best-effort): cabut webhook
+          // bot personal + hapus berkas struk dari path yang ditangkap.
+          await revokeBotWebhook(user.id, botToken);
+          await removeReceiptFiles(getAdminClient(), receiptPaths);
+          // Notifikasi konfirmasi adalah pemberitahuan; kegagalannya
+          // dicatat tetapi TIDAK membatalkan penghapusan yang sudah
+          // terjadi. target_user_id tanpa FK — baris ini bertahan
+          // sebagai bukti meski akun sudah terhapus.
+          const made = await insertAdminNotification(
+            getAdminClient(), user,
+            deletionNotification(user, lastChange),
+          );
+          if (made.ok) notificationsSent++;
+          else errors.push(`konfirmasi-hapus ${user.id}: ${made.error ?? 'gagal-tulis-notifikasi'}`);
+      } catch (e) {
+        errors.push(user.id + ': ' + String((e as Error).message || e));
       }
-      deleted++;
-      // Pembersihan sesudah hapus sukses (best-effort): cabut webhook
-      // bot personal + hapus berkas struk dari path yang ditangkap.
-      await revokeBotWebhook(user.id, botToken);
-      await removeReceiptFiles(getAdminClient(), receiptPaths);
-      // Notifikasi konfirmasi adalah pemberitahuan; kegagalannya
-      // dicatat tetapi TIDAK membatalkan penghapusan yang sudah
-      // terjadi. target_user_id tanpa FK — baris ini bertahan
-      // sebagai bukti meski akun sudah terhapus.
-      const made = await insertAdminNotification(
-        getAdminClient(), user,
-        deletionNotification(user, lastChange),
-      );
-      if (made.ok) notificationsSent++;
-      else errors.push(`konfirmasi-hapus ${user.id}: ${made.error ?? 'gagal-tulis-notifikasi'}`);
     }
-
     const status = errors.length > 0 ? 'error' : 'ok';
     await logJobRunFinish(runId, status, { created: deleted, notified: notificationsSent, skipped },
       errors.length > 0 ? errors.join(' | ').slice(0, 500) : undefined);
@@ -586,7 +436,7 @@ Deno.serve(async (req) => {
       success: true,
       job: 'account-cleanup',
       timezone: APP_TIMEZONE,
-      warned,
+      preview, counts, warned,
       telegram_warned: telegramWarned,
       deleted,
       revalidation_cancelled: revalidationCancelled,

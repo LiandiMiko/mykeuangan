@@ -165,7 +165,7 @@
       .join('');
   };
 
-  // v3.30: bila ada dompet kartu kredit/PayLater, pilihan dikelompokkan
+  // v3.31: bila ada dompet kartu kredit/PayLater, pilihan dikelompokkan
   // (<optgroup>) supaya jelas mana uang sendiri dan mana yang menambah
   // tagihan. Tanpa dompet kredit, bentuk daftar sama seperti dulu.
   function fillWalletSelect(id, selectedId) {
@@ -359,7 +359,7 @@
     renderWallets();
   }
 
-  // presetKind (v3.30): tombol tambah di bagian PayLater halaman Utang
+  // presetKind (v3.31): tombol tambah di bagian PayLater halaman Utang
   // membuka form dengan jenis kredit sudah terpilih.
   async function addWallet(presetKind) {
     const preset = isCreditWalletKind(presetKind) ? presetKind : '';

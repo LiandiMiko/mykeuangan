@@ -43,12 +43,35 @@
   </div>
   <div id="historiTagBar" class="hide mb-4 sm:mb-5 flex flex-wrap items-center gap-1.5"></div>
 
+  <!-- v3.31 (Gelombang 4): filter tipe. "Mutasi & investasi" = transfer
+       antardompet, tarik tunai, bayar kartu, dan top-up investasi
+       (DB.transfers) di kartu #historiTfCard; status aria-pressed diisi
+       filterHistoriView (web/ui-feat-analytics.js). Label pendek di HP
+       (Masuk/Keluar/Mutasi) supaya empat chip muat satu baris di 390px;
+       di bawah itu baris bergulir mendatar. -->
+  <div id="historiTypeFilter" role="group" aria-label="Filter tipe histori" data-i18n-aria-label="histori.type_filter" class="mk-hfilter-row mb-4 sm:mb-5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+    <button type="button" data-histori-type="all" data-action="setHistoriTypeFilter" data-args='["all"]' aria-pressed="true" class="mk-hfilter min-h-11 px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors">
+      <span data-i18n="histori.type_all">Semua</span>
+    </button>
+    <button type="button" data-histori-type="in" data-action="setHistoriTypeFilter" data-args='["in"]' aria-pressed="false" class="mk-hfilter min-h-11 px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors">
+      <span class="sm:hidden" data-i18n="cal.filter_in">Masuk</span><span class="hidden sm:inline" data-i18n="dash.pemasukan">Pemasukan</span>
+    </button>
+    <button type="button" data-histori-type="out" data-action="setHistoriTypeFilter" data-args='["out"]' aria-pressed="false" class="mk-hfilter min-h-11 px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors">
+      <span class="sm:hidden" data-i18n="cal.filter_out">Keluar</span><span class="hidden sm:inline" data-i18n="dash.pengeluaran">Pengeluaran</span>
+    </button>
+    <button type="button" data-histori-type="mutasi" data-action="setHistoriTypeFilter" data-args='["mutasi"]' aria-pressed="false" class="mk-hfilter min-h-11 px-3 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors">
+      <i class="ph ph-arrows-left-right text-sm" aria-hidden="true"></i>
+      <span class="sm:hidden" data-i18n="histori.type_mutasi_short">Mutasi</span><span class="hidden sm:inline" data-i18n="histori.type_mutasi">Mutasi &amp; investasi</span>
+      <span id="historiTfCount" class="mk-hfilter-count hide tabular-nums"></span>
+    </button>
+  </div>
+
   <!-- Gelombang 2 v3.28: di bawah 1024px daftar TIDAK punya scroll
        sendiri (max-h + overflow hanya lg:) — satu scroll halaman, tanpa
        scroll bersarang. Kartu memakai overflow-clip (bukan hidden) supaya
        header tanggal sticky menempel ke viewport di HP. -->
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mb-6">
-    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-clip lg:overflow-hidden flex flex-col">
+    <div id="historiInCard" class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-clip lg:overflow-hidden flex flex-col">
       <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/70 dark:bg-slate-800/40">
         <h3 class="font-bold text-sm sm:text-base text-emerald-700 dark:text-emerald-400 flex items-center gap-2">
           <i class="ph ph-arrow-down-left text-xl" aria-hidden="true"></i> <span data-i18n="dash.pemasukan">Pemasukan</span>
@@ -56,13 +79,29 @@
       </div>
       <div class="mk-long-list p-3.5 sm:p-5 lg:max-h-[540px] lg:overflow-y-auto space-y-2" id="listViewIn"></div>
     </div>
-    <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-clip lg:overflow-hidden flex flex-col">
+    <div id="historiOutCard" class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-clip lg:overflow-hidden flex flex-col">
       <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center bg-slate-50/70 dark:bg-slate-800/40">
         <h3 class="font-bold text-sm sm:text-base text-rose-600 dark:text-rose-400 flex items-center gap-2">
           <i class="ph ph-arrow-up-right text-xl" aria-hidden="true"></i> <span data-i18n="dash.pengeluaran">Pengeluaran</span>
         </h3>
       </div>
       <div class="mk-long-list p-3.5 sm:p-5 lg:max-h-[540px] lg:overflow-y-auto space-y-2" id="listViewOut"></div>
+    </div>
+    <!-- v3.31: log transfer siklus ini. Mode "Semua" hanya menampilkan
+         kartu ini bila ada transfer; mode "Mutasi & investasi" selalu. -->
+    <div id="historiTfCard" class="hide lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-clip lg:overflow-hidden flex flex-col">
+      <div class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex justify-between items-center gap-3 bg-slate-50/70 dark:bg-slate-800/40">
+        <div class="min-w-0">
+          <h3 class="font-bold text-sm sm:text-base text-slate-700 dark:text-slate-200 flex items-center gap-2">
+            <i class="ph ph-arrows-left-right text-xl" aria-hidden="true"></i> <span><span class="mk-tt-lead" data-i18n="histori.tf_title_lead">Mutasi</span> <span class="mk-tt-rest" data-i18n="histori.tf_title_rest">&amp; Investasi</span></span>
+          </h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="histori.tf_sub">Pindah antardompet, tarik tunai, bayar kartu, dan top-up investasi. Bukan pemasukan atau pengeluaran.</p>
+        </div>
+        <button type="button" data-action="openTransferModal" data-args='["transfer"]' class="min-h-11 px-3.5 py-2 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 transition-colors">
+          <i class="ph ph-plus-circle text-base" aria-hidden="true"></i> <span data-i18n="histori.tf_add">Transfer</span>
+        </button>
+      </div>
+      <div class="mk-long-list p-3.5 sm:p-5 lg:max-h-[540px] lg:overflow-y-auto space-y-2" id="listViewTf"></div>
     </div>
   </div>
 </section>

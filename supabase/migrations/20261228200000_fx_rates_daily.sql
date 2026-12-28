@@ -1,4 +1,4 @@
--- Gelombang 4 v3.30: kurs valas harian otomatis sebagai USULAN.
+-- Gelombang 4 v3.31: kurs valas harian otomatis sebagai USULAN.
 --
 -- Latar: konversi valas ke Rupiah memakai kurs manual pengguna
 -- (settings 'currencyRatesManual', migrasi G5). Pengguna harus

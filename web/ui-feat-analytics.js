@@ -1,4 +1,4 @@
-// @depends-on: ui-state.js, ui-dashboard.js
+// @depends-on: riwayat-log.js, ui-state.js, ui-dashboard.js
 /* global DB, FinanceAnalysis, formatRupiah, formatTxMoney, escapeHtmlJS, renderHtml, renderSelectOptions, buildEmptyTxPlaceholder, isInPeriod, walletBalances, t, mkActionAttrs */
 /* ============================================================
    FEATURES — HISTORI FILTER, FINANCIAL RATIOS, ALLOCATION & ANOMALIES
@@ -22,10 +22,37 @@
   }
   root.filterHistoriViewDebounced = filterHistoriViewDebounced;
 
+  // v3.31 (Gelombang 4): filter tipe Histori. 'mutasi' = transfer
+  // (mutasi antardompet, tarik tunai, bayar kartu, top-up investasi)
+  // dari DB.transfers — tampil di kartu #historiTfCard sendiri, tidak
+  // dicampur ke kolom Pemasukan/Pengeluaran.
+  const HISTORI_TYPES = ['all', 'in', 'out', 'mutasi'];
+  let historiType = 'all';
+  function setHistoriTypeFilter(type) {
+    historiType = HISTORI_TYPES.includes(type) ? type : 'all';
+    if (root.mkMotion && typeof root.mkMotion.armUserMotion === 'function') root.mkMotion.armUserMotion();
+    filterHistoriView();
+  }
+
+  function syncHistoriTypeUi(type, tfCount) {
+    const chips = typeof document.querySelectorAll === 'function' ? document.querySelectorAll('[data-histori-type]') : [];
+    Array.prototype.forEach.call(chips, (chip) => {
+      if (chip && typeof chip.setAttribute === 'function') {
+        chip.setAttribute('aria-pressed', chip.getAttribute('data-histori-type') === type ? 'true' : 'false');
+      }
+    });
+    const badge = document.getElementById('historiTfCount');
+    if (badge) {
+      badge.textContent = tfCount > 0 ? String(tfCount) : '';
+      if (badge.classList) badge.classList.toggle('hide', !(tfCount > 0));
+    }
+  }
+
   function filterHistoriView() {
     const listIn = document.getElementById('listViewIn');
     const listOut = document.getElementById('listViewOut');
-    if (!listIn && !listOut) return;
+    const listTf = document.getElementById('listViewTf');
+    if (!listIn && !listOut && !listTf) return;
 
     const wSelect = document.getElementById('historiWalletFilter');
     if (wSelect) {
@@ -41,11 +68,13 @@
 
     const q = ((document.getElementById('historiSearch') || {}).value || '').trim().toLowerCase();
     const wFilter = (wSelect && wSelect.value) || '';
+    const type = historiType;
     const resetBtn = document.getElementById('historiResetFilterBtn');
-    if (resetBtn) resetBtn.classList.toggle('hide', !(q || wFilter));
+    if (resetBtn) resetBtn.classList.toggle('hide', !(q || wFilter || type !== 'all'));
     const defaultWid = (DB.wallets && DB.wallets[0] && DB.wallets[0].id) || '';
 
-    const cycleTxs = (DB.transactions || [])
+    // Mode mutasi tidak menggambar kolom transaksi: lewati pindai+sort.
+    const cycleTxs = type === 'mutasi' ? [] : (DB.transactions || [])
       .map((item, i) => Object.assign({}, item, { _idx: i }))
       .filter((tx) => isInPeriod(tx.tanggal, DB.currentPeriod))
       .filter((tx) => {
@@ -82,22 +111,81 @@
     const hLimit = root.historiLimitFor(DB.currentPeriod);
     const showAllBtn = (total) => root.historiShowAllButtonHtml(total);
 
-    if (listIn) {
+    // Transfer siklus ini dengan filter dompet + cari yang sama.
+    // Dihitung di semua mode supaya lencana jumlah di chip "Mutasi &
+    // investasi" jujur walau kartunya sedang tersembunyi.
+    const lib = root.mkRiwayatLog;
+    const tfRows = lib ? lib.filterHistoriTransfers(DB.transfers || [], {
+      inPeriod: (tanggal) => isInPeriod(tanggal, DB.currentPeriod),
+      walletId: wFilter,
+      query: q,
+      wallets: DB.wallets || [],
+      labelOf: (sub) => (typeof root.transferLabel === 'function' ? root.transferLabel(sub) : sub),
+      investLabel: t('tf.to_investasi')
+    }) : [];
+    syncHistoriTypeUi(type, tfRows.length);
+
+    // Kartu yang tampil per tipe. Satu kolom saja = kartu itu melebar
+    // penuh di desktop (lg:col-span-2) supaya tidak setengah kosong.
+    const showIn = type === 'all' || type === 'in';
+    const showOut = type === 'all' || type === 'out';
+    const showTf = type === 'mutasi' || (type === 'all' && tfRows.length > 0);
+    const toggleCard = (id, show, wide) => {
+      const card = document.getElementById(id);
+      if (!card || !card.classList) return;
+      card.classList.toggle('hide', !show);
+      if (wide !== undefined) card.classList.toggle('lg:col-span-2', wide);
+    };
+    toggleCard('historiInCard', showIn, type === 'in');
+    toggleCard('historiOutCard', showOut, type === 'out');
+    toggleCard('historiTfCard', showTf);
+
+    if (listIn && showIn) {
       const inRows = cycleTxs.filter((tx) => tx.tipe === 'Pemasukan');
       const shown = inRows.slice(0, hLimit);
       renderHtml(listIn, grouped(shown, 'text-emerald-700 dark:text-emerald-400', inRows) || emptyFor('Pemasukan'));
       if (inRows.length > shown.length) listIn.insertAdjacentHTML('beforeend', showAllBtn(inRows.length));
     }
-    if (listOut) {
+    if (listOut && showOut) {
       const outRows = cycleTxs.filter((tx) => tx.tipe === 'Pengeluaran');
       const shown = outRows.slice(0, hLimit);
       renderHtml(listOut, grouped(shown, 'text-rose-600 dark:text-rose-400', outRows) || emptyFor('Pengeluaran'));
       if (outRows.length > shown.length) listOut.insertAdjacentHTML('beforeend', showAllBtn(outRows.length));
     }
+    if (listTf && showTf) {
+      const shown = tfRows.slice(0, hLimit);
+      const html = typeof root.historiTransferGroupedHtml === 'function' ? root.historiTransferGroupedHtml(shown) : '';
+      renderHtml(listTf, html || emptyTransferHtml(q || wFilter));
+      if (tfRows.length > shown.length) listTf.insertAdjacentHTML('beforeend', showAllBtn(tfRows.length));
+    }
     // Stagger baris (digerbangi arm aksi pengguna di ui-motion, jadi
     // gambar idle/tersembunyi tidak beranimasi).
-    if (root.mkMotion) { root.mkMotion.staggerIn(listIn); root.mkMotion.staggerIn(listOut); }
+    if (root.mkMotion) {
+      if (showIn) root.mkMotion.staggerIn(listIn);
+      if (showOut) root.mkMotion.staggerIn(listOut);
+      if (showTf && listTf) root.mkMotion.staggerIn(listTf);
+    }
     if (root.mkReceipt) { root.mkReceipt.hydrateThumbs(listIn); root.mkReceipt.hydrateThumbs(listOut); }
+  }
+
+  // Kosong di kartu Mutasi & Investasi: dengan filter aktif = tawarkan
+  // reset (pola U25); tanpa filter = jelaskan + pintasan Transfer.
+  function emptyTransferHtml(filtered) {
+    if (filtered) {
+      return `<div class="py-6 px-4 text-center">
+        <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.no_results'))}</p>
+        <button type="button" data-action="resetHistoriFilters" class="mt-3 min-h-11 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
+          ${escapeHtmlJS(t('filter.reset'))}
+        </button>
+      </div>`;
+    }
+    return `<div class="mk-empty-state">
+      <i class="ph ph-arrows-left-right text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
+      <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('histori.tf_empty'))}</p>
+      <button type="button" ${mkActionAttrs('openTransferModal', ['transfer'])} class="mt-1 min-h-11 px-4 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
+        ${escapeHtmlJS(t('histori.tf_empty_cta'))}
+      </button>
+    </div>`;
   }
 
   function renderFinancialRatios() {
@@ -287,8 +375,9 @@
     const w = document.getElementById('historiWalletFilter');
     if (s) s.value = '';
     if (w) w.value = '';
+    historiType = 'all';
     filterHistoriView();
   }
 
-  Object.assign(root, { filterHistoriView, resetHistoriFilters, renderFinancialRatios, renderAssetAllocation, renderBudgetAnomalyBanner, toggleSplitBillFields });
+  Object.assign(root, { filterHistoriView, resetHistoriFilters, setHistoriTypeFilter, renderFinancialRatios, renderAssetAllocation, renderBudgetAnomalyBanner, toggleSplitBillFields });
 })(typeof window !== 'undefined' ? window : globalThis);

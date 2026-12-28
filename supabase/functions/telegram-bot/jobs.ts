@@ -406,7 +406,7 @@ async function cronWatchdog() {
   return { alerts: alerts.length, sent, skipped: chats.length - sent };
 }
 
-// --- Kurs valas harian (v3.30, migrasi 20261228100000) ----------------------
+// --- Kurs valas harian (v3.31, migrasi 20261228200000) ----------------------
 // Dipanggil pg_cron sekali sehari (job 'fx_rates', hanya jalur
 // x-cron-secret). Mengambil payload currency-api bertanggal (hari ini,
 // lalu kemarin), memvalidasi SEMUA mata uang lewat parseFxPayload, lalu

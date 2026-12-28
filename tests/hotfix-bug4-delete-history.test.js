@@ -228,7 +228,7 @@ test('§3 FK ke auth.users: semua definisi di repo adalah CASCADE atau SET NULL 
   // ulang oleh skrip probe (§5) melawan katalog produksi.
 });
 
-test('§3 FK pemblokir lain: tidak ada FK ke public.profiles tanpa CASCADE (profiles ikut terhapus via auth.users)', () => {
+test('§3 FK pemblokir lain: semua FK ke public.profiles melepas referensi saat penghapusan (profiles ikut terhapus via auth.users)', () => {
   const files = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
   let refs = 0;
   for (const f of files) {
@@ -240,7 +240,10 @@ test('§3 FK pemblokir lain: tidak ada FK ke public.profiles tanpa CASCADE (prof
         `${f}: FK ke profiles "${h}" akan memblokir cascade dari auth.users`);
     }
   }
-  assert.equal(refs, 0, 'tidak ada FK ke public.profiles di migrasi (bila kelak ada, harus CASCADE)');
+  assert.equal(refs, 2, 'dua FK permintaan aktivasi, tanpa FK pemblokir');
+  const requests = fs.readFileSync(path.join(MIG_DIR,'20261228160000_dormancy.sql'),'utf8');
+  assert.match(requests,/user_id uuid not null references public\.profiles\(id\) on delete cascade/i);
+  assert.match(requests,/decided_by uuid references public\.profiles\(id\) on delete set null/i);
 });
 
 /* ============================================================

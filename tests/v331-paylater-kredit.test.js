@@ -1,4 +1,4 @@
-// v3.30 — PayLater & kartu kredit sebagai satu model (dompet ber-kind
+// v3.31 — PayLater & kartu kredit sebagai satu model (dompet ber-kind
 // credit_card/paylater). Mengunci:
 //  1. belanja pakai dompet kredit masuk pengeluaran + budget, menaikkan
 //     tagihan, dan TIDAK menyentuh dompet kas;
@@ -38,7 +38,7 @@ const flowsOf = (txs, transfers, wallets) => core.aggregateWalletAndPeriodFlows(
 const payloadOf = (txs, transfers, assets, wallets) => core.buildAiCashflowPayload(
   { transactions: txs, wallets: wallets || WALLETS, transfers: transfers || [], assets: assets || [] }, '2026-12', 1);
 
-test('v3.30 belanja PayLater: masuk pengeluaran + budget, tagihan naik, dompet kas tidak berubah', () => {
+test('v3.31 belanja PayLater: masuk pengeluaran + budget, tagihan naik, dompet kas tidak berubah', () => {
   const food = { tanggal: '2026-12-10', tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 150000, walletId: 'w-spl' };
   const flows = flowsOf([food]);
   assert.equal(core.walletCashDelta(food), -150000);
@@ -57,7 +57,7 @@ test('v3.30 belanja PayLater: masuk pengeluaran + budget, tagihan naik, dompet k
   assert.equal(flows.utangTotalWithCredit, 150000, 'utang termasuk tagihan');
 });
 
-test('v3.30 tidak ada hitungan ganda: kas, utang, kekayaan bersih, bayar tagihan, lebih bayar', () => {
+test('v3.31 tidak ada hitungan ganda: kas, utang, kekayaan bersih, bayar tagihan, lebih bayar', () => {
   const txs = [
     { tanggal: '2026-12-01', tipe: 'Pemasukan', kategori: 'Gaji', nominal: 5000000, walletId: 'w-bca' },
     { tanggal: '2026-12-05', tipe: 'Pengeluaran', kategori: 'Makanan', nominal: 300000, walletId: 'w-spl' },
@@ -106,14 +106,14 @@ test('v3.30 tidak ada hitungan ganda: kas, utang, kekayaan bersih, bayar tagihan
   const server = { wallets_total: flows.walletsTotal, utang_total: flows.utangTotal, piutang_total: flows.piutangTotal, wallet_balances: flows.walletBalances };
   assert.deepEqual(core.compareServerAggregates(server, flows), { match: true, diffs: [] });
 
-  // Tanpa dompet kredit, angka tampil identik dengan sebelum v3.30.
+  // Tanpa dompet kredit, angka tampil identik dengan sebelum v3.31.
   const plainWallets = WALLETS.filter((w) => !core.isCreditWalletKind(w.kind));
   const plainFlows = flowsOf(txs.filter((x) => plainWallets.some((w) => w.id === x.walletId) || !x.walletId), [], plainWallets);
   assert.equal(plainFlows.cashWalletsTotal, plainFlows.walletsTotal);
   assert.equal(plainFlows.utangTotalWithCredit, plainFlows.utangTotal);
 });
 
-test('v3.30 dashboard, halaman Utang, dan widget memakai aturan yang sama', () => {
+test('v3.31 dashboard, halaman Utang, dan widget memakai aturan yang sama', () => {
   const dash = read('web/ui-dashboard.js');
   assert.match(dash, /FinanceAnalysisCore\.headlineTotals\(flows, 0\)/);
   assert.match(dash, /saldoKas = head \? head\.saldoKas : flows\.walletsTotal;/);
@@ -165,7 +165,7 @@ test('v3.30 dashboard, halaman Utang, dan widget memakai aturan yang sama', () =
   assert.equal(wsb.__mkWidgetSnapshot.collectWidgetSnapshotData().saldo, 1250000, 'kas + lebih bayar kartu, tanpa tagihan');
 });
 
-test('v3.30 pindah entitas UtangApp -> dompet PayLater: satu transaksi non-arus, total tidak bergeser', () => {
+test('v3.31 pindah entitas UtangApp -> dompet PayLater: satu transaksi non-arus, total tidak bergeser', () => {
   const wallets = WALLETS.slice(0, 2);
   const txs = [
     { tanggal: '2026-10-01', tipe: 'Pemasukan', kategori: 'UtangApp - SPayLater', nominal: 900000 },
@@ -226,7 +226,7 @@ test('v3.30 pindah entitas UtangApp -> dompet PayLater: satu transaksi non-arus,
   assert.equal(K.planEntityToPaylater({ name: 'Lebih', balance: -5000, wallets, today: '2026-12-28' }).transaction, null, 'lebih bayar tidak dipindah');
 });
 
-test('v3.30 siklus tagihan dari tanggal cetak + jatuh tempo (murni, lintas bulan pendek)', () => {
+test('v3.31 siklus tagihan dari tanggal cetak + jatuh tempo (murni, lintas bulan pendek)', () => {
   assert.deepEqual(plain(K.creditCycle(20, 5, '2026-12-28')), {
     periodStart: '2026-12-21', periodEnd: '2027-01-20', statementDate: '2027-01-20', dueDate: '2027-02-05',
     lastStatementDate: '2026-12-20', lastDueDate: '2027-01-05'
@@ -255,7 +255,7 @@ test('v3.30 siklus tagihan dari tanggal cetak + jatuh tempo (murni, lintas bulan
   assert.equal(K.spendInRange(txs, 'w-spl', '2026-12-21', '2027-01-20'), 100, 'hanya belanja periode ini di dompet ini');
 });
 
-test('v3.30 minimal bayar dan simulasi cicilan (perkiraan flat)', () => {
+test('v3.31 minimal bayar dan simulasi cicilan (perkiraan flat)', () => {
   assert.equal(K.minimumPayment(1000000, { minPayPct: 10 }).amount, 100000);
   assert.equal(K.minimumPayment(1000000, { minPayPct: 10, minPayAmount: 150000 }).amount, 150000, 'ambil yang terbesar');
   assert.equal(K.minimumPayment(40000, { minPayPct: 10, minPayAmount: 50000 }).amount, 40000, 'tidak melebihi tagihan');
@@ -277,7 +277,7 @@ test('v3.30 minimal bayar dan simulasi cicilan (perkiraan flat)', () => {
   assert.deepEqual([...K.SIM_TENORS], [3, 6, 12]);
 });
 
-test('v3.30 setting creditWalletMeta: validasi ketat, baca longgar, patch per dompet', () => {
+test('v3.31 setting creditWalletMeta: validasi ketat, baca longgar, patch per dompet', () => {
   const ok = FP.normalizeCreditWalletMeta({ 'w-spl': { minPayPct: 10, minPayAmount: 50000, interestPctMonthly: 2.95 } }, { strict: true });
   assert.deepEqual(ok.errors, []);
   assert.deepEqual(plain(ok.map), { 'w-spl': { minPayPct: 10, minPayAmount: 50000, interestPctMonthly: 2.95 } });
@@ -347,7 +347,7 @@ function loadAdminHandlers(server) {
   return { handlers: sandbox.__mkSb.handlers, writes };
 }
 
-test('v3.30 api_saveCreditWalletMeta: baca peta terkini, patch satu dompet, pangkas dompet terhapus, tulis strict', async () => {
+test('v3.31 api_saveCreditWalletMeta: baca peta terkini, patch satu dompet, pangkas dompet terhapus, tulis strict', async () => {
   const server = {
     settings: { creditWalletMeta: JSON.stringify({ 'w-a': { minPayPct: 10 }, 'w-hilang': { minPayPct: 5 } }) },
     wallets: ['w-a', 'w-b']
@@ -364,7 +364,7 @@ test('v3.30 api_saveCreditWalletMeta: baca peta terkini, patch satu dompet, pang
   assert.deepEqual(plain(fresh.creditWalletMeta), { 'w-a': { minPayPct: 3 } });
 });
 
-test('v3.30 jalur setting creditWalletMeta: parser muat awal, demo, cache, DB, hidrasi', () => {
+test('v3.31 jalur setting creditWalletMeta: parser muat awal, demo, cache, DB, hidrasi', () => {
   const coreSrc = read('web/supabase-core.js');
   assert.match(coreSrc, /function parseCreditWalletMetaSetting\(rawValue\) \{[\s\S]*?fp\.normalizeCreditWalletMeta\(parsed\)\.map/);
   assert.match(coreSrc, /creditWalletMeta: parseCreditWalletMetaSetting\(settings\.creditWalletMeta\),/);
@@ -398,7 +398,7 @@ function lazySandbox(db) {
   return { sandbox, appended, els };
 }
 
-test('v3.30 modul lazy: daftar, aksi, proxy berpagar tidak mengunduh tanpa data', async () => {
+test('v3.31 modul lazy: daftar, aksi, proxy berpagar tidak mengunduh tanpa data', async () => {
   const build = read('build.mjs');
   const lazy = read('web/lazy-modules.js');
   const list = (src, name) => [...src.match(new RegExp(`(?:const|var) ${name} = \\[([\\s\\S]*?)\\];`))[1].replace(/\/\/[^\n]*/g, '').matchAll(/'([^']+\.js)'/g)].map((m) => m[1]);
@@ -429,7 +429,7 @@ test('v3.30 modul lazy: daftar, aksi, proxy berpagar tidak mengunduh tanpa data'
   assert.match(read('web/ui-debts.js'), /\['renderCreditDebtSection', 'renderArisanPanel'\]\.forEach\(\(name\) => \{\n      if \(typeof root\[name\] !== 'function'\) return;\n      try \{ root\[name\]\(\); \}/);
 });
 
-test('v3.30 form Catat: "Bayar pakai" mengelompokkan dompet kredit + keterangan tagihan', () => {
+test('v3.31 form Catat: "Bayar pakai" mengelompokkan dompet kredit + keterangan tagihan', () => {
   const made = [];
   const mkNode = (tag) => {
     const n = { tag, children: [], appendChild(c) { this.children.push(c); } };
@@ -481,7 +481,7 @@ test('v3.30 form Catat: "Bayar pakai" mengelompokkan dompet kredit + keterangan 
   assert.equal(els.tr_wallet_credit_hint.classList.hidden, true, 'dompet kas: keterangan disembunyikan');
 });
 
-test('v3.30 halaman Utang + detail dompet + kunci PIN + i18n', () => {
+test('v3.31 halaman Utang + detail dompet + kunci PIN + i18n', () => {
   const utang = read('src/utang.html');
   assert.match(utang, /<section id="creditDebtSection"[\s\S]*?id="creditDebtEmpty"[\s\S]*?id="list-kredit"/);
   assert.match(utang, /data-action="addWallet" data-args='\["paylater"\]'/);

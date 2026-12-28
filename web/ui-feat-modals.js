@@ -232,7 +232,7 @@
           const payBtn = credit.usedAmount > 0
             ? `<button type="button" data-action="swalClose|openTransferModal" data-args='${escapeHtmlJS(JSON.stringify(['pay_credit', w.id, Math.round(credit.usedAmount)]))}' class="mt-2.5 w-full min-h-10 px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors">Bayar Tagihan Sekarang</button>`
             : '';
-          // v3.30: siklus tagihan, minimal bayar, simulasi cicilan
+          // v3.31: siklus tagihan, minimal bayar, simulasi cicilan
           // (web/ui-kredit.js, dimuat saat tombol diketuk).
           const cycleBtn = `<button type="button" data-action="swalClose|openCreditWalletSheet" data-args='${escapeHtmlJS(JSON.stringify([w.id]))}' class="mt-2 w-full min-h-11 px-3 py-2 rounded-xl border border-brand/30 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/10 transition-colors">${escapeHtmlJS(t('kredit.detail_long'))}</button>`;
           return `

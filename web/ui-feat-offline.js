@@ -150,7 +150,7 @@
     try {
       let res=await root._rawCallServer(built.callOp,...built.callArgs);
       requireQueueOwner(owner);
-      // v3.30 (R2): patch gram yang ditahan bersama konflik goal-nya
+      // v3.31 (R2): patch gram yang ditahan bersama konflik goal-nya
       // dikirim sesudah goal tersimpan, hanya untuk pilihan yang
       // mempertahankan perubahan pengguna. Gagal = konflik tetap
       // terparkir; ulang 'mine' aman (goal force + patch gram idempoten).
@@ -164,7 +164,7 @@
     } finally {root.__mkQueueDispatchOwner='';}
   }
 
-  // v3.30 (R2): saat api_saveGoal dari antrean konflik, patch gram
+  // v3.31 (R2): saat api_saveGoal dari antrean konflik, patch gram
   // target emas (api_saveGoalGoldGrams) untuk goal yang sama — target
   // 'goal:<id>' — yang mengantre SESUDAHNYA ditahan dari flush ini dan
   // dibawa konfliknya sebagai followUps, sampai api_saveGoal berikutnya
@@ -894,7 +894,7 @@
     // ini — update/delete tidak boleh menyalip add yang gagal untuk
     // transaksi yang sama. Target lain tetap jalan.
     const blockedTargets = new Set(prevFailed.map(offlineTargetKey));
-    // v3.30 (R2): item yang sudah ikut diparkir bersama konflik di
+    // v3.31 (R2): item yang sudah ikut diparkir bersama konflik di
     // flush ini (patch gram goal) — jangan dikirim lagi.
     const heldLocalIds = new Set();
     try {

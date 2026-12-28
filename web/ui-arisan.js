@@ -1,7 +1,7 @@
 // @depends-on: error-messages.js, finance-pro.js, ui-state.js, ui-wallets.js
 /* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, renderHtml, getSwalClass, showActionError, walletOptions, localToday, parseFormattedNominal, bindNominalInputs, formatNominalInputValue, t, mkActionAttrs */
 /* ============================================================
-   PELACAK ARISAN — v3.30, modul lazy halaman Utang
+   PELACAK ARISAN — v3.31, modul lazy halaman Utang
 
    Data: setting 'arisanGroups' { [groupId]: grup } (validasi ketat
    FinancePro.normalizeArisanGroups, simpan PATCH per grup lewat

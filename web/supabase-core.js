@@ -394,7 +394,7 @@
     } catch (_) { return {}; }
   }
 
-  // v3.30: minimal bayar/bunga dompet kredit (key 'creditWalletMeta')
+  // v3.31: minimal bayar/bunga dompet kredit (key 'creditWalletMeta')
   // dan pelacak arisan (key 'arisanGroups'), pola goalGoldGrams.
   // Baca longgar; tanpa normalizer = peta kosong.
   function parseCreditWalletMetaSetting(rawValue) {

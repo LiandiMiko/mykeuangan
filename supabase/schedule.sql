@@ -160,7 +160,7 @@ select cron.schedule('mk-cron-log-retention', '0 21 * * *', $$
   select public.purge_cron_logs(14);
 $$);
 
--- v3.30 kurs valas harian (migrasi 20261228100000): 07:00 WIB =
+-- v3.31 kurs valas harian (migrasi 20261228200000): 07:00 WIB =
 -- 00:00 UTC. Job mengambil kurs currency-api bertanggal, menolak nilai
 -- di luar rentang tanpa menulis apa pun, lalu upsert fx_rates_daily
 -- (usulan di Pengaturan; kurs pengguna tidak disentuh). Retensi 90

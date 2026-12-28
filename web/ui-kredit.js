@@ -1,7 +1,7 @@
 // @depends-on: error-messages.js, finance-analysis-core.js, finance-pro.js, ui-state.js, ui-wallets.js, ui-form.js
 /* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, escapeHtmlJS, renderHtml, getSwalClass, showActionError, walletBalances, walletKindLabel, openTransferModal, localToday, parseFormattedNominal, bindNominalInputs, formatNominalInputValue, t, mkActionAttrs */
 /* ============================================================
-   PAYLATER & KARTU KREDIT — v3.30, modul lazy halaman Utang
+   PAYLATER & KARTU KREDIT — v3.31, modul lazy halaman Utang
 
    Model satu-satunya: dompet ber-kind credit_card/paylater.
    - Belanja dicatat sebagai Pengeluaran biasa dengan walletId dompet
