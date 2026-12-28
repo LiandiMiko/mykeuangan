@@ -734,7 +734,9 @@ test('v3.30 wiring: modul lazy sebelum ui-category-icons.js, panel berpagar domp
   assert.match(lazySrc, /installLazyProxy\('renderFxSuggestPanel', 'ui-kurs-usulan\.js'/);
   assert.match(lazySrc, /register\('settings', 'renderFxSuggestPanel'/);
   const settings = read('src/settings.html');
-  assert.match(settings, /<div id="fxSuggestPanel" class="hide [^"]*" aria-live="polite"><\/div>/);
+  // Tanpa aria-live di wadah: render ulang panel tidak dibacakan ulang
+  // seluruhnya; pesan muat/gagal memakai role="status" sendiri.
+  assert.match(settings, /<div id="fxSuggestPanel" class="hide [^"]*"><\/div>/);
   // Gerbang proxy: tanpa dompet valas = tidak memuat modul.
   const sandbox = { document: undefined, console, isDataReady: true, DB: { wallets: [{ currency: 'IDR' }] } };
   sandbox.window = sandbox;

@@ -77,7 +77,7 @@ test('2.3 cron: schedule.sql tidak lagi menyimpan secret teks-biasa; header diba
   // harus subquery Vault. (Satu-satunya kemunculan 'x-cron-secret'
   // yang diizinkan adalah yang diikuti subquery decrypted_secret.)
   const headerUses = [...scheduleSql.matchAll(/'x-cron-secret', \(select decrypted_secret from vault\.decrypted_secrets where name = 'cron_secret'\)/g)];
-  assert.equal(headerUses.length, 5, 'kelima job HTTP (reminders/recurring/snapshot/cleanup/cron-watchdog v3.28) harus mengirim header x-cron-secret dari Vault');
+  assert.equal(headerUses.length, 6, 'keenam job HTTP (reminders/recurring/snapshot/cleanup/cron-watchdog v3.28/fx-rates v3.30) harus mengirim header x-cron-secret dari Vault');
   assert.match(scheduleSql, /vault\.decrypted_secrets/);
   assert.match(scheduleSql, /name = 'cron_secret'/);
 

@@ -262,6 +262,9 @@ test('v3.30 PDP: tanpa token/secret/hash PIN/nilai terenkripsi/id pengguna lain 
   assert.deepEqual(settings.reminderSettings, { daily: true, hour: 21 }, 'kunci token bersarang dibuang');
   for (const k of ['geminiApiKey', 'mk_app_pin_hash', 'backupVault']) assert.ok(!(k in settings), `${k} tidak diekspor`);
   assert.deepEqual(out.omitted.setting_keys, ['backupVault', 'geminiApiKey', 'mk_app_pin_hash']);
+  assert.equal(out.counts.settings, 4, 'hitungan = kunci yang benar-benar diekspor');
+  assert.match(out.about, /UU No\. 27\/2022/);
+  assert.match(out.omitted.columns, /kode undangan/);
   assert.ok(!('token_encrypted' in out.data.telegram_chats[0]));
   assert.deepEqual(Object.keys(out.data.passkeys[0]).sort(), ['created_at', 'id', 'last_used_at', 'transports']);
   assert.ok(Object.keys(out.omitted.tables).includes('telegram_bots'));

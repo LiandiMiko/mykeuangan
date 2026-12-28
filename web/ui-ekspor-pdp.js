@@ -137,6 +137,11 @@
     return (root.__mkSb && root.__mkSb.sb) || null;
   }
 
+  // Teks penjelasan di dalam berkas mengikuti bahasa aplikasi.
+  function fileText(key) {
+    return typeof t === 'function' ? t(key) : key;
+  }
+
   async function fetchAllRows(sb, spec, uid) {
     const out = [];
     for (let from = 0; ; from += PAGE_SIZE) {
@@ -202,7 +207,7 @@
     return {
       valid_days: 7,
       expires_at: new Date(nowMs + RECEIPT_URL_TTL_SECONDS * 1000).toISOString(),
-      note: 'Tautan foto struk berlaku 7 hari sejak ekspor. Siapa pun yang memegang tautan bisa membuka fotonya selama masa itu; simpan berkas ini baik-baik dan unduh fotonya sebelum kedaluwarsa. url null = tautan gagal dibuat.',
+      note: fileText('pdp.file_photos_note'),
       failed,
       items
     };
@@ -229,6 +234,7 @@
     }
     const settings = settingsForExport(data.settings);
     data.settings = settings.values;
+    counts.settings = Object.keys(settings.values).length;
     const profileRes = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
     if (profileRes.error) throw new Error('Gagal membaca profil: ' + (profileRes.error.message || String(profileRes.error)));
     data.profile = profileRes.data || null;
@@ -245,13 +251,13 @@
       version: PDP_EXPORT_VERSION,
       exportedAt: new Date(nowMs).toISOString(),
       user: { id: uid, email: String(user.email || '') },
-      about: 'Ekspor hak portabilitas data (UU No. 27/2022 tentang Pelindungan Data Pribadi). Bukan berkas backup: tidak bisa dipulihkan lewat Restore JSON. Berkas ini TIDAK terenkripsi.',
+      about: fileText('pdp.file_about'),
       data: cleanData,
       counts,
       omitted: {
         tables: Object.assign({}, PDP_EXCLUDED_TABLES),
         setting_keys: settings.omitted,
-        columns: 'Kolom token, hash, OTP, kode undangan, kunci publik passkey, dan id pengguna lain di workspace tidak disertakan.'
+        columns: fileText('pdp.file_columns')
       }
     };
   }
