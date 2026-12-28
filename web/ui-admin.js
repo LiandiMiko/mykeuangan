@@ -856,7 +856,7 @@
   }
 
   // Tanggal hapus terjadwal untuk peringatan: peringatan dibuat hari
-  // ke-6 tidak aktif, penghapusan jatuh hari ke-7 — jadi created_at +
+  // terakhir sebelum jadwal paling awal, yaitu created_at +
   // 1 hari kalender LOKAL. '' bila created_at tidak bisa diparse
   // (jangan mengarang tanggal: pemanggil hanya menampilkan baris ini
   // bila tanggalnya ada; info dormant lain sudah ada di title/body).

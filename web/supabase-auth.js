@@ -401,7 +401,13 @@
           .maybeSingle();
         if (error || !data) return;
         if (window.__mkAuthUserId !== user.id) return;
-        await showAuthNotice(data.title, data.type === 'unsuspend_approved' ? data.body : data.body + '\n\nKabar baiknya: karena kamu sudah masuk lagi, penghapusan ini dibatalkan dan akunmu aman.');
+        const approved = data.type === 'unsuspend_approved';
+        const title = isAuthEn() ? (approved ? 'Account reactivated' : 'Account active') :
+          (approved ? 'Akun aktif kembali' : 'Akun aktif');
+        const message = isAuthEn() ? 'Your account is active. The previous deletion schedule no longer applies.' :
+          'Akunmu aktif. Jadwal penghapusan ini dibatalkan.';
+        window.__mkAccountNotice = {owner:user.id, title, message};
+        await showAuthNotice(title,message);
         await sb.from('user_notifications')
           .update({ read_at: new Date().toISOString() })
           .eq('user_id',user.id).in('type',['deletion_warning','dormant_reminder','account_suspended','unsuspend_approved','unsuspend_rejected']).lte('created_at',data.created_at);
