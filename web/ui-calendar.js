@@ -118,6 +118,154 @@
     return formatShortIDR(n).replace(/\s+/g, '');
   }
 
+  /* ------------------------------------------------------------
+     v3.29 STREAK HEMAT (hari tanpa belanja). Fungsi murni berbasis
+     tanggal LOKAL: tanggal transaksi 'YYYY-MM-DD' dihitung sebagai
+     hari kalender lewat aritmetika UTC atas string tanggalnya (tidak
+     bergeser karena zona waktu); "hari ini" diambil dari komponen
+     lokal perangkat, bukan toISOString (UTC — di WIB pukul 00:00–
+     06:59 masih tanggal kemarin).
+     Hari belanja = ada transaksi Pengeluaran yang bukan utang/
+     piutang/penyesuaian saldo/transfer antardompet (sama dengan arus
+     "keluar" sel kalender; valas ikut dihitung karena tetap belanja).
+     Hari sebelum transaksi pertama tidak dihitung. Hari ini ikut
+     streak sebagai "berjalan" selama belum ada pengeluaran.
+     ------------------------------------------------------------ */
+  const NOSPEND_DAY_MS = 86400000;
+  const pad2 = (n) => String(n).padStart(2, '0');
+  function noSpendLocalIso(date) {
+    const d = date instanceof Date ? date : new Date(date);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function noSpendDayNum(iso) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m ? Math.round(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / NOSPEND_DAY_MS) : NaN;
+  }
+  function noSpendIso(dayNum) {
+    const d = new Date(dayNum * NOSPEND_DAY_MS);
+    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+  }
+  function isSpendingTx(tx) {
+    if (!tx || tx.tipe !== 'Pengeluaran' || tx.isTransfer || tx.transferId) return false;
+    const cat = String(tx.kategori || '').trim();
+    if (/^(transfer|mutasi)\b/i.test(cat)) return false;
+    const lib = typeof FinanceAnalysis !== 'undefined' ? FinanceAnalysis : null;
+    if (lib && typeof lib.isNonFlowCategory === 'function') return !lib.isNonFlowCategory(cat);
+    return !/^(utang|piutang|penyesuaian saldo)/i.test(cat);
+  }
+  function computeNoSpendStreak(transactions, todayIso) {
+    const todayN = noSpendDayNum(todayIso);
+    const result = {
+      hasData: false, today: String(todayIso || '').slice(0, 10), firstDate: '',
+      todaySpent: false, todayRunning: false, current: 0, best: 0, bestYear: Number(String(todayIso || '').slice(0, 4)) || 0,
+      monthCount: 0, noSpendDates: new Set()
+    };
+    if (!Number.isFinite(todayN)) return result;
+    let firstN = Infinity;
+    const spent = new Set();
+    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
+      const n = noSpendDayNum(tx && tx.tanggal);
+      // Transaksi terjadwal di masa depan belum terjadi: tidak memulai
+      // hitungan dan tidak memutus streak.
+      if (!Number.isFinite(n) || n > todayN) return;
+      if (n < firstN) firstN = n;
+      if (isSpendingTx(tx)) spent.add(n);
+    });
+    if (!Number.isFinite(firstN)) return result;
+    const yearStartN = noSpendDayNum(result.today.slice(0, 4) + '-01-01');
+    const monthStartN = noSpendDayNum(result.today.slice(0, 7) + '-01');
+    let run = 0;
+    for (let n = firstN; n <= todayN; n += 1) {
+      if (spent.has(n)) { run = 0; continue; }
+      run += 1;
+      result.noSpendDates.add(noSpendIso(n));
+      // Streak yang menyeberang tahun baru dihitung penuh, asal
+      // sebagian harinya jatuh di tahun ini — terbaik >= berjalan.
+      if (n >= yearStartN && run > result.best) result.best = run;
+      if (n >= monthStartN) result.monthCount += 1;
+    }
+    result.hasData = true;
+    result.firstDate = noSpendIso(firstN);
+    result.todaySpent = spent.has(todayN);
+    result.todayRunning = !result.todaySpent;
+    result.current = result.todaySpent ? 0 : run;
+    return result;
+  }
+  function noSpendToday() {
+    return typeof localToday === 'function' ? localToday() : noSpendLocalIso(new Date());
+  }
+  function currentNoSpendStats() {
+    const today = noSpendToday();
+    const compute = () => computeNoSpendStreak(DB.transactions || [], today);
+    return root.mkAgg && typeof root.mkAgg.get === 'function' ? root.mkAgg.get('noSpendStreak|' + today, compute) : compute();
+  }
+
+  // Animasi kecil hanya saat streak NAIK dibanding render terakhir
+  // yang benar-benar terlihat, dan hanya tanpa prefers-reduced-motion.
+  const NOSPEND_SEEN_KEY = 'mk_nospend_seen_v1';
+  function noSpendReducedMotion() {
+    return typeof root.matchMedia === 'function' && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  function celebrateNoSpendStreak(box, stats) {
+    const doc = typeof document !== 'undefined' ? document : null;
+    if (doc && doc.visibilityState && doc.visibilityState !== 'visible') return;
+    if (root.mkLazyRender && typeof root.mkLazyRender.activeView === 'function' && root.mkLazyRender.activeView() !== 'dashboard') return;
+    const store = root.localStorage;
+    if (!store) return;
+    let seen = null;
+    try { seen = JSON.parse(store.getItem(NOSPEND_SEEN_KEY) || 'null'); } catch (_) { seen = null; }
+    try { store.setItem(NOSPEND_SEEN_KEY, JSON.stringify({ current: stats.current, today: stats.today })); } catch (_) { /* kuota penuh: lewati */ }
+    const grew = Boolean(seen) && Number.isFinite(Number(seen.current)) && stats.current > Number(seen.current);
+    if (!grew || noSpendReducedMotion()) return;
+    const flame = box.querySelector ? box.querySelector('.mk-streak-flame') : null;
+    if (!flame || typeof flame.animate !== 'function') return;
+    try {
+      flame.animate([
+        { transform: 'scale(1) rotate(0deg)' },
+        { transform: 'scale(1.35) rotate(-10deg)', offset: 0.4 },
+        { transform: 'scale(1) rotate(0deg)' }
+      ], { duration: 560, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' });
+    } catch (_) { /* WAAPI tidak ada: cukup angka baru */ }
+  }
+
+  // Kartu ringkas di atas baris nama hari. Dibuat dari JS (bukan
+  // markup dashboard.html) supaya hanya tampil bila ada data.
+  function renderNoSpendStreak(grid, stats) {
+    const host = grid && grid.parentElement;
+    if (!host || typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    let box = typeof document.getElementById === 'function' ? document.getElementById('kalenderStreak') : null;
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'kalenderStreak';
+      host.insertBefore(box, grid.previousElementSibling || grid);
+    }
+    if (!stats.hasData) {
+      box.className = 'hide';
+      box.textContent = '';
+      return;
+    }
+    const tt = typeof t === 'function' ? t : (k) => k;
+    const active = stats.current > 0;
+    const chipCls = active
+      ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+      : 'bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200';
+    const note = stats.todaySpent
+      ? tt('streak.today_spent')
+      : (active ? tt('streak.today_running') : '');
+    box.className = 'px-3.5 py-2.5 sm:px-5 sm:py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-x-3 gap-y-1.5';
+    renderHtml(box,
+      '<p class="inline-flex items-center gap-1.5 min-h-8 px-3 py-1 rounded-full border text-xs font-bold tabular-nums ' + chipCls + '">' +
+        '<span class="mk-streak-flame inline-block text-sm leading-none" aria-hidden="true">🔥</span>' +
+        '<span>' + escapeHtmlJS(tt('streak.chip').replace('{count}', String(stats.current))) + '</span>' +
+      '</p>' +
+      '<p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">' +
+        escapeHtmlJS(tt('streak.best').replace('{year}', String(stats.bestYear)).replace('{count}', String(stats.best))) +
+        ' · ' + escapeHtmlJS(tt('streak.month').replace('{count}', String(stats.monthCount))) +
+      '</p>' +
+      (note ? '<p class="w-full text-xs text-slate-500 dark:text-slate-400">' + escapeHtmlJS(note) + '</p>' : ''));
+    celebrateNoSpendStreak(box, stats);
+  }
+
   function aggregateCalendarTransactions(period) {
     const txs = (DB.transactions || []).filter((tx) => String(tx.tanggal || '').startsWith(period));
     const byDay = {};
@@ -178,7 +326,9 @@
     return 'bg-amber-50/70 dark:bg-amber-500/10';
   }
 
-  function buildCalendarDayCell(d, period, data, mode, isToday) {
+  // noSpend: 'done' (hari tanpa belanja yang sudah lewat), 'today'
+  // (hari ini, belum ada belanja — belum selesai), atau null.
+  function buildCalendarDayCell(d, period, data, mode, isToday, noSpend) {
     const net = data.inAmt - data.outAmt;
     const showIn = mode === 'all' || mode === 'in';
     const showOut = mode === 'all' || mode === 'out';
@@ -209,10 +359,11 @@
     const dayLabel = new Intl.DateTimeFormat(dayLocale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dayDate);
     // Langkah 9: aria-label memuat nominal per hari (bukan hanya
     // jumlah transaksi), dalam bahasa aktif; title = teks yang sama.
+    const noSpendLabel = noSpend ? ', ' + tt(noSpend === 'today' ? 'cal.aria_nospend_today' : 'cal.aria_nospend') : '';
     const ariaLabel = hasData
       ? dayLabel + ', ' + tt('cal.aria_tx_count').replace('{count}', String(visibleCount)) +
-        (summaryLabel ? ', ' + summaryLabel : '')
-      : dayLabel + ', ' + tt('cal.aria_no_tx') + '. ' +
+        (summaryLabel ? ', ' + summaryLabel : '') + noSpendLabel
+      : dayLabel + ', ' + tt('cal.aria_no_tx') + noSpendLabel + '. ' +
         tt('cal.aria_open').replace('{date}', dayLabel);
     cell.title = ariaLabel;
     cell.setAttribute('aria-label', ariaLabel);
@@ -243,6 +394,14 @@
           (net >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400') + '">' +
           (net >= 0 ? '+' : '−') + formatShortIDRCell(Math.abs(net)) + '</p>';
       }
+    }
+    // Penanda hari tanpa belanja: titik kecil di pojok, latar net
+    // (resolveDayBgClass) tidak diubah. Hari ini = cincin kosong
+    // (belum selesai). Teksnya ada di aria-label/title sel.
+    if (noSpend) {
+      html += '<span class="mk-nospend-dot absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full ' +
+        (noSpend === 'today' ? 'ring-1 ring-emerald-700 dark:ring-emerald-400' : 'bg-emerald-700 dark:bg-emerald-400') +
+        '" aria-hidden="true"></span>';
     }
     renderHtml(cell, html);
     return cell;
@@ -302,12 +461,15 @@
     const mode = root.calendarFilter || 'all';
     let totalIn = 0;
     let totalOut = 0;
+    const streak = currentNoSpendStats();
 
     for (let d = 1; d <= daysInMonth; d++) {
       const data = byDay[d] || { inAmt: 0, outAmt: 0, flowIn: 0, flowOut: 0, inCount: 0, outCount: 0, count: 0 };
       totalIn += data.flowIn;
       totalOut += data.flowOut;
-      grid.appendChild(buildCalendarDayCell(d, period, data, mode, isCurrentMonthView && d === todayDate));
+      const dateStr = period + '-' + String(d).padStart(2, '0');
+      const noSpend = streak.noSpendDates.has(dateStr) ? (dateStr === streak.today ? 'today' : 'done') : null;
+      grid.appendChild(buildCalendarDayCell(d, period, data, mode, isCurrentMonthView && d === todayDate, noSpend));
     }
 
     const remaining = (7 - ((firstDayOfWeek + daysInMonth) % 7)) % 7;
@@ -318,6 +480,7 @@
     }
 
     updateCalendarFooterTotals(totalIn, totalOut);
+    try { renderNoSpendStreak(grid, streak); } catch (e) { console.error('renderNoSpendStreak err:', e); }
   }
 
   function openFormForDate(dateStr, tipe) {
@@ -381,4 +544,5 @@
     openFormForDate,
     openCalendarDayModal
   });
+  root.__mkNoSpendPure = { computeNoSpendStreak, noSpendLocalIso, isSpendingTx, resolveDayBgClass };
 })(typeof window !== 'undefined' ? window : globalThis);

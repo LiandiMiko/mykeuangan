@@ -505,6 +505,11 @@
     const period = DB.currentPeriod;
     if (monthLabel) monthLabel.innerText = '(' + getPeriodLabel(period, DB.payrollDay) + ')';
     renderBudgetAnalysis(period);
+    // v3.29: ringkasan Amplop Ramadan (modul malas; proxy di
+    // lazy-modules.js hanya memuatnya bila ada budget amplop).
+    if (typeof root.renderAmplopRamadanSummary === 'function') {
+      try { root.renderAmplopRamadanSummary(); } catch (e) { console.error('renderAmplopRamadanSummary err:', e); }
+    }
 
     if (formKategori) {
       const currentKey = normalizeBudgetCatKey(formKategori.value);

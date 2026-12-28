@@ -171,6 +171,10 @@ const LAZY_MODULES = [
   // Gelombang 2 v3.28: zakat + onboarding tidak lagi dieksekusi saat boot.
   'ui-zakat.js',
   'ui-feat-onboarding.js',
+  // v3.29: amplop Ramadan (sheet + ringkasan musim, lewat proxy
+  // berpagar) dan form/aksi target emas dalam gram.
+  'ui-amplop-ramadan.js',
+  'ui-goal-gold.js',
   // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
   'ui-category-icons.js'
 ];

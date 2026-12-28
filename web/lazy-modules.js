@@ -42,6 +42,10 @@
     'ui-pro-insights.js',
     'ui-zakat.js',
     'ui-feat-onboarding.js',
+    // v3.29: amplop Ramadan (tombol Budgeting + ringkasan musim) dan
+    // form/aksi target emas dalam gram.
+    'ui-amplop-ramadan.js',
+    'ui-goal-gold.js',
     'ui-category-icons.js'
   ];
 
@@ -114,6 +118,11 @@
     openOnboardingWizard: 'ui-feat-onboarding.js',
     // ui-category-icons.js (Gelombang 2 v3.28: pemilih ikon kategori)
     pickCategoryIconUI: 'ui-category-icons.js',
+    // v3.29: amplop Ramadan + target emas dalam gram
+    openAmplopRamadan: 'ui-amplop-ramadan.js',
+    amplopSheetSync: 'ui-amplop-ramadan.js',
+    goalGoldFormSync: 'ui-goal-gold.js',
+    refreshGoalGoldTarget: 'ui-goal-gold.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -223,7 +232,7 @@
     var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
     if (!el || !el.classList) return;
     el.classList.add('hide');
-    if (id === 'zakatHaulBanner') el.textContent = '';
+    if (id === 'zakatHaulBanner' || id === 'amplopRamadanSummary') el.textContent = '';
   }
 
   // Kartu "Mulai di sini" (ui-feat-onboarding.js shouldShowStartCard):
@@ -260,6 +269,26 @@
     return Boolean(fp.zakatHaulStatus(settings.haulDate, today, settings.haulReminder).showReminder);
   }
 
+  // Ringkasan Amplop Ramadan di Budgeting (ui-amplop-ramadan.js
+  // renderAmplopRamadanSummary): modul hanya dimuat bila ada budget
+  // kategori amplop dalam ±2 bulan dari hari ini. Musim aktif atau
+  // tidak diputuskan modul itu (butuh kalender Hijriah). Nama kunci
+  // = AMPLOP_DEFS (paritas dikunci tests/v329-amplop-ramadan.test.js).
+  var AMPLOP_CATEGORY_KEYS = ['zakat fitrah', 'mudik', 'baju lebaran', 'angpao/salam tempel', 'takjil & bukber', 'hampers/parcel'];
+  function amplopSummaryMayShow() {
+    var DB = root.DB || {};
+    if (!root.isDataReady || !Array.isArray(DB.budgets) || !DB.budgets.length) return false;
+    var today = typeof root.localToday === 'function' ? root.localToday() : localDateIso(new Date());
+    var nowIdx = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+    return DB.budgets.some(function (b) {
+      var key = String((b && b.kategori) || '').trim().toLocaleLowerCase();
+      if (AMPLOP_CATEGORY_KEYS.indexOf(key) === -1) return false;
+      var m = /^(\d{4})-(\d{2})/.exec(String(b.bulan || ''));
+      if (!m) return false;
+      return Math.abs(Number(m[1]) * 12 + Number(m[2]) - 1 - nowIdx) <= 2;
+    });
+  }
+
   installLazyProxy('renderStartHereCard', 'ui-feat-onboarding.js', function () {
     if (startCardMayShow()) return true;
     hideEl('startHereCard');
@@ -282,6 +311,11 @@
     hideEl('zakatHaulBanner');
     return false;
   });
+  installLazyProxy('renderAmplopRamadanSummary', 'ui-amplop-ramadan.js', function () {
+    if (amplopSummaryMayShow()) return true;
+    hideEl('amplopRamadanSummary');
+    return false;
+  });
 
   root.mkLazy = {
     files: LAZY_MODULE_FILES.slice(),
@@ -292,6 +326,7 @@
     ensureAction: ensureAction,
     modulesForAction: modulesForAction,
     isLoaded: isLoaded,
-    __gates: { startCardMayShow: startCardMayShow, zakatHaulMayShow: zakatHaulMayShow }
+    __gates: { startCardMayShow: startCardMayShow, zakatHaulMayShow: zakatHaulMayShow, amplopSummaryMayShow: amplopSummaryMayShow },
+    __amplopCategoryKeys: AMPLOP_CATEGORY_KEYS.slice()
   };
 })(typeof window !== 'undefined' ? window : globalThis);

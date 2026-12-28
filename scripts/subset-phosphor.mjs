@@ -60,7 +60,10 @@ export const DYNAMIC_ICONS = {
     'lightning', 'drop', 'wifi-high', 'phone', 'television', 't-shirt', 'scissors', 'heart',
     'first-aid-kit', 'pill', 'baby', 'graduation-cap', 'book-open', 'game-controller', 'film-strip', 'music-notes',
     'gift', 'hand-heart', 'mosque', 'paw-print', 'plant', 'barbell', 'wrench', 'briefcase',
-    'bank', 'piggy-bank', 'coins', 'credit-card', 'wallet', 'receipt', 'tag', 'star'
+    'bank', 'piggy-bank', 'coins', 'credit-card', 'wallet', 'receipt', 'tag', 'star',
+    // v3.29 amplop Ramadan (AMPLOP_DEFS di web/ui-amplop-ramadan.js,
+    // dipakai lewat `ph-${row.icon}`).
+    'hand-coins', 'bus', 't-shirt', 'money', 'bowl-food', 'gift'
   ],
   // ui-feat-account.js buildQuickMenuCard(): menu cepat akun.
   bold: ['minus-circle', 'plus-circle', 'camera', 'arrows-left-right'],

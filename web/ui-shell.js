@@ -1146,6 +1146,8 @@
     DB.categoryRules = Array.isArray(data.categoryRules) ? data.categoryRules : (DB.categoryRules || []);
     DB.categoryIcons = data.categoryIcons && typeof data.categoryIcons === 'object'
       ? data.categoryIcons : (DB.categoryIcons || { pengeluaran: {}, pemasukan: {} });
+    DB.goalGoldGrams = data.goalGoldGrams && typeof data.goalGoldGrams === 'object'
+      ? data.goalGoldGrams : (DB.goalGoldGrams || {});
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'

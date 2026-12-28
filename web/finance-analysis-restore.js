@@ -742,6 +742,37 @@
     return { added, count, skipped };
   }
 
+  // v3.29: gram per target emas. Id goal di backup tidak berlaku di
+  // akun tujuan (restore membuat goal baru), jadi entri dibawa lewat
+  // tanda tangan yang SAMA dengan filterNewBackupGoals (nama + nominal
+  // target) dan hanya untuk goal yang benar-benar baru dari restore
+  // ini — pemetaan goal yang sudah ada di akun tidak disentuh.
+  // Validasi lewat FinancePro.normalizeGoalGoldGrams (aturan simpan).
+  function filterNewBackupGoalGoldGrams(rawMap, rawGoals, addedGoals) {
+    const fp = (typeof module !== 'undefined' && module.exports) ? require('./finance-pro.js') : root.FinancePro;
+    const added = [];
+    let skipped = 0;
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return { added, skipped };
+    if (!fp || typeof fp.normalizeGoalGoldGrams !== 'function') return { added, skipped: Object.keys(rawMap).length };
+    const clean = fp.normalizeGoalGoldGrams(rawMap).map;
+    skipped += Math.max(0, Object.keys(rawMap).length - Object.keys(clean).length);
+    const sig = (name, amount) => `${String(name || '').trim().slice(0, 80).toLowerCase()}|${(Number(amount) || 0).toFixed(2)}`;
+    const addedSigs = new Set((Array.isArray(addedGoals) ? addedGoals : []).map((g) => sig(g.name, g.targetAmount)));
+    const goalById = new Map();
+    (Array.isArray(rawGoals) ? rawGoals : []).forEach((g) => {
+      if (g && typeof g === 'object' && g.id !== undefined && g.id !== null) goalById.set(String(g.id), g);
+    });
+    const used = new Set();
+    Object.keys(clean).forEach((id) => {
+      const g = goalById.get(id);
+      const key = g ? sig(g.name, g.targetAmount) : '';
+      if (!g || !addedSigs.has(key) || used.has(key)) { skipped += 1; return; }
+      used.add(key);
+      added.push({ name: String(g.name).trim().slice(0, 80), targetAmount: Number(g.targetAmount), entry: clean[id] });
+    });
+    return { added, skipped };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -763,6 +794,7 @@
       newSubscriptionDismissed: [],
       newZakatSettings: null, skippedZakatSettings: 0,
       newReminderSettings: null, skippedReminderSettings: 0,
+      newGoalGoldGrams: [], skippedGoalGoldGrams: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -836,6 +868,7 @@
     const zakatRes = filterNewBackupZakatSettings(rawZakatSettings, existing.zakatSettings);
     const reminderRes = filterNewBackupReminderSettings(rawReminderSettings, existing.reminderSettings);
     const iconRes = filterNewBackupCategoryIcons(src.categoryIcons, existing.categoryIcons);
+    const goldRes = filterNewBackupGoalGoldGrams(src.goalGoldGrams, rawGoals, goalRes.added);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -869,6 +902,7 @@
       newZakatSettings: zakatRes.added, skippedZakatSettings: zakatRes.skipped,
       newReminderSettings: reminderRes.added, skippedReminderSettings: reminderRes.skipped,
       newCategoryIcons: iconRes.count ? iconRes.added : null, newCategoryIconCount: iconRes.count, skippedCategoryIcons: iconRes.skipped,
+      newGoalGoldGrams: goldRes.added, skippedGoalGoldGrams: goldRes.skipped,
       unmappedTransactions
     };
   }
@@ -877,7 +911,7 @@
     prepareBackupRestorePayload,
     filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings, filterNewBackupReminderSettings,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
-    filterNewBackupWallets, filterNewBackupCategoryIcons, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
+    filterNewBackupWallets, filterNewBackupCategoryIcons, filterNewBackupGoalGoldGrams, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };
   root.FinanceAnalysisRestore = restoreApi;
   if (root.FinanceAnalysisBackup) Object.assign(root.FinanceAnalysisBackup, restoreApi);
