@@ -281,10 +281,8 @@ export const sendWithToken = (token: string, chat: number, text: string, kb?: un
 
 export const mainKb = () => ({
   keyboard: [
-    [{ text: '📊 Status Keuangan' }, { text: '💰 Saldo Bulan Ini' }],
-    [{ text: '📅 Transaksi Bulan Ini' }, { text: '📝 Tambah Transaksi' }],
-    [{ text: '📈 Budget' }, { text: '🔄 Recurring' }],
-    [{ text: '🏷️ Kelola Kategori' }, { text: '❓ Bantuan' }],
+    [{ text: '🏠 Menu' }, { text: '➕ Catat' }],
+    [{ text: '📊 Ringkasan' }, { text: '📜 Riwayat' }],
   ],
   resize_keyboard: true,
   is_persistent: true,
@@ -461,13 +459,20 @@ export async function saveTx(c: Ctx, p: Tx) {
     if (!w) throw new Error('Dompet tidak ditemukan.');
     if (!isIdrCurrency((w as Any).currency)) throw new Error(FOREIGN_WALLET_MSG);
   }
-  const { error } = await sb.from('transactions').insert({
+  const { data: inserted, error } = await sb.from('transactions').insert({
     user_id: c.uid, tanggal: p.tanggal, tipe: p.tipe, kategori: p.kategori,
     nominal: p.nominal, keterangan: p.keterangan || 'Via Telegram', source: 'telegram',
     wallet_id: p.wallet_id || null,
-  });
+  }).select('id');
   if (error) throw error;
   await syncPeriod(c.uid, p.tanggal);
+  return inserted?.[0]?.id;
+}
+
+export function receiptKb(id: unknown) {
+  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(String(id))) return mainKb();
+  const url = 'https://liandimiko.github.io/mykeuangan/#histori/' + id;
+  return { inline_keyboard: [[{ text: '✏️ Edit / Hapus', url }, { text: '➕ Lagi', callback_data: 'mk:again' }]] };
 }
 
 export const savedMsg = (title: string, p: Tx) =>

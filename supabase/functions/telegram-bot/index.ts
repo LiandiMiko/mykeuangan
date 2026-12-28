@@ -1,6 +1,6 @@
 import {
   Any, Ctx, Tx, TOKEN, SECRET, sb, esc, safeEqual, getCategories, isActiveUser,
-  setTemp, getTemp, delTemp, saveTx, savedMsg, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
+  setTemp, getTemp, delTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
   decryptBotToken, getBotRowByLink, readJsonLimited,
 } from './core.ts';
 import { getWallets, idrWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
@@ -13,10 +13,16 @@ import {
 import { buildCorsHeaders, handleJob } from './jobs.ts';
 import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
 
+import { navigate } from './navigation.ts';
+
 async function handleCallback(c: Ctx, cbq: Any) {
   // Callback harus dijawab lewat bot yang sama yang mengirim tombolnya.
   await tgWithToken(c.token ?? TOKEN, 'answerCallbackQuery', { callback_query_id: cbq.id });
   const data: string = cbq.data || '';
+  if (data.startsWith('mk:')) {
+    // A receipt is permanent. Start a separate panel for its navigation.
+    return navigate(c,data === 'mk:again' ? 'add' : data.slice(3),data === 'mk:again' ? undefined : cbq.message.message_id);
+  }
   const quickCmds: Record<string, () => Promise<unknown>> = {
     cmd_saldo: () => handleSaldo(c),
     cmd_bulan: () => handleBulan(c),
@@ -37,9 +43,9 @@ async function handleCallback(c: Ctx, cbq: Any) {
   if (!pending) return send(c.chat, '⌛ Sesi kadaluarsa. Silakan input ulang.');
   if (data === 'confirm_save') {
     const p: Tx = { tanggal: pending.tanggal, tipe: pending.tipe, kategori: pending.kategori, nominal: Number(pending.nominal), keterangan: pending.keterangan, wallet_id: pending.wallet_id ?? null, walletName: pending.walletName };
-    await saveTx(c, p);
+    const receiptId = await saveTx(c, p);
     await delTemp(c.chat, 'pending');
-    await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), mainKb());
+    await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), receiptKb(receiptId));
     if (p.tipe === 'Pengeluaran') await checkBudgetAlert(c, p.kategori);
     return;
   }
@@ -86,6 +92,11 @@ async function handleMessage(c: Ctx, msg: Any) {
   if (text.startsWith('/') && text.split(' ')[0].includes('@')) text = text.split(' ')[0].split('@')[0] + text.slice(text.split(' ')[0].length);
   const cmd = text.toLowerCase();
 
+  if (['/menu','menu','🏠 menu','🔙 menu utama','/start','start'].includes(cmd)) return navigate(c,'home');
+  if (['/help','help','bantuan','❓ bantuan'].includes(cmd)) return navigate(c,'help');
+  if (cmd === '➕ catat') return navigate(c,'add');
+  if (cmd === '📊 ringkasan') return navigate(c,'summary');
+  if (cmd === '📜 riwayat') return navigate(c,'history');
   const menu: Record<string, () => Promise<unknown>> = {
     '📊 status keuangan': () => handleStatus(c),
     '💰 saldo bulan ini': () => handleSaldo(c),
@@ -98,21 +109,17 @@ async function handleMessage(c: Ctx, msg: Any) {
     '💡 insight ai': () => handleInsight(c),
     '💡 insight': () => handleInsight(c),
     '📝 tambah transaksi': () => send(c.chat, '📝 Ketik bebas (mis. <i>kopi 25rb</i>) atau rekam voice note.', tambahKb()),
-    '❓ bantuan': () => send(c.chat, '<b>❓ Bantuan</b>\n• <i>kopi 25rb</i>\n• <code>/cari laundry</code>\n• <code>/tarik 500rb</code>\n• <code>/transfer bca cash 200rb</code>\n• <code>/utang pinjam Budi 500rb</code>\n• <code>/pengingat</code> — atur pengingat opt-in', mainKb()),
-    '🔙 menu utama': () => send(c.chat, '🏠 <b>Menu Utama</b>', mainKb()),
     '🟢 pemasukan': () => send(c.chat, '🟢 Contoh: <code>/tambah Pemasukan Gaji 5000000</code>', tambahKb()),
     '🔴 pengeluaran': () => send(c.chat, '🔴 Contoh: <code>/tambah Pengeluaran Makanan 25000</code>', tambahKb()),
     '➕ tambah kategori': () => send(c.chat, '➕ Contoh: <code>/kategori tambah Pemasukan Crypto</code>', kategoriKb()),
   };
   if (menu[cmd]) return void (await menu[cmd]());
   if (GREETINGS.includes(cmd.split(/\s+/)[0])) return handleStatus(c);
-  if (cmd === '/start' || cmd === 'start') return send(c.chat, `👋 Halo <b>${esc(c.name)}</b>! Saya <b>MyKeuGuech Bot</b> 💰`, mainKb());
   if (['/status', 'status', 'info', 'rekap'].includes(cmd)) return handleStatus(c);
   if (cmd === '/saldo' || cmd === 'saldo') return handleSaldo(c);
   if (cmd === '/bulan' || cmd === 'bulan') return handleBulan(c);
   if (cmd === '/hapus' || cmd === 'hapus') return handleHapus(c);
   if (cmd === '/undo' || cmd === 'undo') return handleUndo(c);
-  if (['/help', 'help', 'bantuan', '/menu', 'menu'].includes(cmd)) return send(c.chat, '🏠 <b>Menu Utama</b>', mainKb());
   if (cmd === '/insight' || cmd === 'insight' || cmd === '/analisis') return handleInsight(c);
   if (/^\/?(pengingat|reminders?)(\s|$)/i.test(text)) return handlePengingat(c, text.replace(/^\/?(pengingat|reminders?)\s*/i, ''));
   if (/^\/?(kategori)(\s|$)/i.test(text)) return handleKategori(c, text.replace(/^\/?kategori\s*/i, '').trim());
@@ -191,7 +198,7 @@ async function handlePairingCommand(chat: number, firstName: string, otp: string
 
   const { error: upsertErr } = await sb.from('telegram_chats').upsert({ chat_id: chat, user_id: pair.user_id, name: firstName || 'User' }, { onConflict: 'chat_id' });
   if (upsertErr) throw upsertErr;
-  return sendWithToken(token, chat, '🎉 <b>Selamat!</b> Akun Telegram Anda berhasil terhubung dengan MyKeuGuech.', mainKb());
+  return sendWithToken(token, chat, '🎉 <b>Selamat!</b> Akun Telegram Anda berhasil terhubung dengan MyKeuGuech. Ketuk /menu atau ketik <i>kopi 25rb</i> untuk memulai.', mainKb());
 }
 
 const bodyError = (status: 400 | 413) =>
@@ -279,7 +286,7 @@ Deno.serve(async (req) => {
 
     const { data: reg, error: regErr } = await sb.from('telegram_chats').select('user_id').eq('chat_id', chat).maybeSingle();
     if (regErr) throw regErr;
-    if (!reg) { await sendWithToken(requestToken, chat, `🔒 Chat belum terhubung. <code>chat_id: ${chat}</code>`); return new Response('ok'); }
+    if (!reg) { await sendWithToken(requestToken, chat, `🔒 Chat belum terhubung. Buka Pengaturan → Telegram di MyKeuGuech, lalu gunakan tautan pairing pribadi. Jangan bagikan kode.\n<code>chat_id: ${chat}</code>`); return new Response('ok'); }
     if (knownUid && reg.user_id !== knownUid) { await sendWithToken(requestToken, chat, '🔒 Bot pribadi ini terhubung ke akun lain.'); return new Response('ok'); }
     if (!await isActiveUser(reg.user_id)) { await sendWithToken(requestToken, chat, 'Akun ini sedang dinonaktifkan.'); return new Response('ok'); }
 

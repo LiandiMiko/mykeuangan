@@ -628,7 +628,37 @@
   // deep-link bisa dibagikan. Murni klien, tanpa router.
   const HASH_VIEWS = new Set(['dashboard', 'form-transaction', 'histori', 'laporan', 'aset', 'budgeting', 'utang', 'ai', 'settings', 'admin', 'updates']);
   let suppressHashPush = false;
+  // Telegram opens the existing app. A URL may select a view, never authorize a write.
+  function botReceiptId() {
+    const match = /^#histori\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i.exec(String(root.location && root.location.hash));
+    return match && match[1];
+  }
+  function botLaunchView() {
+    if (!root.location || !root.location.search) return null;
+    const view = new URLSearchParams(root.location.search).get('mkView');
+    return ['dashboard', 'histori', 'aset', 'budgeting', 'settings'].includes(view) ? view : null;
+  }
+  async function reviewBotReceipt(id) {
+    if (!id || root.__mkDemoMode || !root.isDataReady || typeof Swal === 'undefined') return;
+    const tx = DB.transactions.find(row => String(row.id) === id);
+    const en = document.documentElement.lang === 'en';
+    if (!tx) {
+      await Swal.fire({ icon: 'info', text: en ? 'Transaction unavailable for this account.' : 'Transaksi tidak tersedia untuk akun ini.' });
+      return;
+    }
+    const result = await Swal.fire({
+      title: en ? 'Review transaction' : 'Periksa transaksi',
+      text: [tx.tanggal, tx.tipe, tx.kategori, tx.keterangan].filter(Boolean).join(' · '),
+      showDenyButton: true, showCancelButton: true, confirmButtonText: 'Edit',
+      denyButtonText: en ? 'Delete' : 'Hapus', cancelButtonText: en ? 'Cancel' : 'Batal',
+      focusCancel: true, allowEnterKey: false
+    });
+    if (!root.isDataReady || !DB.transactions.includes(tx) || root.__mkDemoMode) return;
+    if (result.isConfirmed) root.editTransaction(id);
+    if (result.isDenied) root.deleteTransaction(id); // existing second confirmation + Undo
+  }
   function viewFromHash() {
+    if (botReceiptId()) return 'histori';
     const id = String((root.location && root.location.hash) || '').replace(/^#\/?/, '');
     return HASH_VIEWS.has(id) ? id : null;
   }
@@ -1232,10 +1262,12 @@
     // Render malas: preset view awal supaya renderAll menggambar
     // view itu sekali saja, lalu switchView (sudah bersih) hanya
     // mengurus nav/motion/hash — bukan render kedua.
-    const initialView = viewFromHash() || 'dashboard';
+    const receipt = botReceiptId();
+    const initialView = viewFromHash() || botLaunchView() || 'dashboard';
     lastViewId = initialView;
     root.renderAll();
     root.switchView(initialView);
+    if (receipt) void reviewBotReceipt(receipt);
     // Gelombang 1 muat bertahap: agregat server sebagai pembanding
     // bayangan di latar (tidak memblokir, tidak mengubah angka
     // tampil). Hasil + paritasnya disimpan untuk gelombang
