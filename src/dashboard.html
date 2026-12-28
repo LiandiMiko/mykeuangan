@@ -237,6 +237,31 @@
     </div>
   </div>
 
+  <!-- Gelombang 3 v3.29: KARTU MUSIMAN KILAS BALIK — 15 Des s.d. 31 Jan,
+    bisa ditutup (per tahun, localStorage). Tampil/sembunyi diatur
+    renderKilasBalikCard di web/lazy-modules.js TANPA memuat modulnya;
+    ui-kilas-balik.js baru diunduh saat tombol Lihat diketuk. -->
+  <div id="kilasBalikCard" class="hide relative overflow-hidden mb-4 sm:mb-5 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface p-4 sm:p-5" role="region" aria-labelledby="kilasBalikCardTitle">
+    <span class="pointer-events-none absolute -top-16 -right-12 w-48 h-48 rounded-full bg-brand/15 blur-3xl" aria-hidden="true"></span>
+    <div class="relative flex items-start gap-3">
+      <span class="w-11 h-11 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">
+        <i class="ph ph-sparkle text-xl" aria-hidden="true"></i>
+      </span>
+      <div class="min-w-0 flex-1">
+        <h3 id="kilasBalikCardTitle" class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight"><span class="mk-tt-lead" data-i18n="kb.card_title_lead">Kilas</span> <span class="mk-tt-rest" data-i18n="kb.card_title_rest">Balik</span> <span id="kilasBalikCardYear" class="tabular-nums"></span></h3>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1" data-i18n="kb.card_sub">Setahun keuanganmu dirangkum jadi beberapa kartu. Bisa dibagikan tanpa nominal.</p>
+      </div>
+      <button type="button" data-action="dismissKilasBalikCard" aria-label="Tutup kartu Kilas Balik" data-i18n-aria-label="kb.card_dismiss" title="Tutup" data-i18n-title="btn.tutup"
+              class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0">
+        <i class="ph ph-x text-base" aria-hidden="true"></i>
+      </button>
+    </div>
+    <button type="button" data-action="openKilasBalik" class="relative mt-3 w-full sm:w-auto min-h-11 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-colors">
+      <span data-i18n="kb.card_cta">Lihat Kilas Balik</span>
+      <i class="ph ph-arrow-right text-base" aria-hidden="true"></i>
+    </button>
+  </div>
+
   <!-- v3.20.29 URUTAN GLOBAL #3 — DOMPET: pindah keluar dari kolom
     kanan grid ke alur utama (selebar penuh) supaya urutan DOM =
     urutan visual di mobile MAUPUN desktop, sebelum due recurring

@@ -171,6 +171,10 @@ const LAZY_MODULES = [
   // Gelombang 2 v3.28: zakat + onboarding tidak lagi dieksekusi saat boot.
   'ui-zakat.js',
   'ui-feat-onboarding.js',
+  // Gelombang 3 v3.29: Kilas Balik tahunan + Lampiran SPT 1770 S
+  // (hanya membaca data; dimuat saat pintu masuknya diketuk).
+  'ui-kilas-balik.js',
+  'ui-lampiran-spt.js',
   // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
   'ui-category-icons.js'
 ];
