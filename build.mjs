@@ -179,6 +179,10 @@ const LAZY_MODULES = [
   // (hanya membaca data; dimuat saat pintu masuknya diketuk).
   'ui-kilas-balik.js',
   'ui-lampiran-spt.js',
+  // v3.30: PayLater & kartu kredit di halaman Utang + pelacak arisan
+  // (lewat proxy berpagar di lazy-modules.js).
+  'ui-kredit.js',
+  'ui-arisan.js',
   // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
   'ui-category-icons.js'
 ];

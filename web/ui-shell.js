@@ -664,7 +664,9 @@
     laporan: ['renderLaporan'],
     aset: ['renderAssets', 'renderWallets', 'renderAssetsTotalInvestasi', 'renderPortfolioChart'],
     budgeting: ['renderRecurring', 'renderBudgeting', 'renderFinancialGoals', 'renderZakatPanel'],
-    utang: ['renderDebtLists'],
+    // v3.30: bagian PayLater & Kartu Kredit + Arisan — proxy malas
+    // di lazy-modules.js (modulnya diunduh hanya bila ada datanya).
+    utang: ['renderDebtLists', 'renderCreditDebtSection', 'renderArisanPanel'],
     ai: ['updateAiKeyStatusUI'],
     settings: ['renderSettingsPrimaryWallet', 'renderReminderSettings', 'renderActivationSettings', 'renderScreenPrivacySettings'],
     admin: [],
@@ -1148,6 +1150,10 @@
       ? data.categoryIcons : (DB.categoryIcons || { pengeluaran: {}, pemasukan: {} });
     DB.goalGoldGrams = data.goalGoldGrams && typeof data.goalGoldGrams === 'object'
       ? data.goalGoldGrams : (DB.goalGoldGrams || {});
+    DB.creditWalletMeta = data.creditWalletMeta && typeof data.creditWalletMeta === 'object'
+      ? data.creditWalletMeta : (DB.creditWalletMeta || {});
+    DB.arisanGroups = data.arisanGroups && typeof data.arisanGroups === 'object'
+      ? data.arisanGroups : (DB.arisanGroups || {});
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'

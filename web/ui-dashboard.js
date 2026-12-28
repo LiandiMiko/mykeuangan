@@ -28,15 +28,21 @@
     let saldoKas = 0;
     let utangTotal = 0;
     let piutangTotal = 0;
+    let creditBillTotal = 0;
     if (root.FinanceAnalysisCore?.aggregateWalletAndPeriodFlows) {
       const period = /^\d{4}-\d{2}$/.test(DB.currentPeriod || '') ? DB.currentPeriod : '2000-01';
       // Tambal lag 2: flows ter-cache per versi data, dibagi
       // dengan runway/widget — bukan pindai ulang tiap panel.
       const flows = root.mkAgg ? root.mkAgg.flows(period)
         : root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(DB.transactions || [], DB.wallets || [], DB.transfers || [], period, DB.payrollDay || 1);
-      saldoKas = flows.walletsTotal;
-      utangTotal = flows.utangTotal;
+      // v3.30: tagihan kartu kredit/PayLater dihitung di Utang Saya,
+      // bukan memotong Uang Aktif (headlineTotals di core).
+      const head = typeof root.FinanceAnalysisCore.headlineTotals === 'function'
+        ? root.FinanceAnalysisCore.headlineTotals(flows, 0) : null;
+      saldoKas = head ? head.saldoKas : flows.walletsTotal;
+      utangTotal = head ? head.utangTotal : flows.utangTotal;
       piutangTotal = flows.piutangTotal;
+      creditBillTotal = head ? head.creditBillTotal : 0;
     } else {
 
     DB.transactions.forEach((tx) => {
@@ -72,7 +78,7 @@
     }
     const totalInvestasi = DB.assets.reduce((a, b) => a + Number(b.value || 0), 0);
     const netWorth = saldoKas + totalInvestasi + piutangTotal - utangTotal;
-    return { saldoKas, utangTotal, piutangTotal, totalInvestasi, netWorth };
+    return { saldoKas, utangTotal, piutangTotal, totalInvestasi, netWorth, creditBillTotal };
   }
 
   // Gelombang 1 v3.27: ikon + warna per kategori (dulu semua baris
