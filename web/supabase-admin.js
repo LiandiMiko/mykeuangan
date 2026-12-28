@@ -480,6 +480,39 @@
       return { categoryIcons: icons };
     },
 
+    // v3.29: gram per target emas ke settings per pengguna (key
+    // 'goalGoldGrams', RLS own-rows, tanpa migrasi). Menerima PATCH
+    // { goalId, entry | null } atau { patches: [...] } (restore), bukan
+    // peta utuh: peta TERKINI dibaca dari server, patch diterapkan,
+    // entri goal yang sudah tidak ada dipangkas dari daftar goal
+    // server, lalu seluruhnya divalidasi strict (gram > 0 dan
+    // <= 100.000, harga wajar, tanggal nyata, ukuran) sebelum ditulis.
+    // Perangkat basi / antrean offline tidak lagi mengembalikan gram
+    // goal lain ke nilai lama. Baca-ubah-tulis ini tidak atomik;
+    // jendela balapannya tinggal di antara dua permintaan.
+    async api_saveGoalGoldGrams(patch) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeGoalGoldPatch !== 'function') {
+        throw new Error('Modul target emas belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeGoalGoldPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const { data: row, error } = await sb.from('settings').select('value').eq('key', 'goalGoldGrams').maybeSingle();
+      fail(error);
+      let current = {};
+      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
+      let goalIds = null;
+      try {
+        const { data: goals, error: goalsError } = await sb.from('financial_goals').select('id');
+        if (!goalsError && Array.isArray(goals)) goalIds = goals.map((g) => String(g.id));
+      } catch (_) { goalIds = null; }
+      const next = fp.pruneGoalGoldMap(fp.applyGoalGoldPatches(current, patches), goalIds);
+      const { map: clean, errors: mapErrors } = fp.normalizeGoalGoldGrams(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      await setSetting('goalGoldGrams', JSON.stringify(clean));
+      return { goalGoldGrams: clean };
+    },
+
     // Langkah 4 Catat Cepat: simpan penanda langganan ke settings
     // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
     // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.

@@ -12,7 +12,8 @@
   const SNAPSHOT_FIELDS = [
     'transactions', 'categories', 'entities', 'assets', 'budgets',
     'currentPeriod', 'payrollDay', 'primaryBankWalletId', 'snapshots', 'wallets', 'transfers',
-    'goals', 'recurring', 'debtDueDates', 'currencyRates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'
+    'goals', 'recurring', 'debtDueDates', 'currencyRates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'subscriptionTracker', 'zakatSettings', 'reminderSettings',
+    'goalGoldGrams'
   ];
   let saveTimer = null;
 

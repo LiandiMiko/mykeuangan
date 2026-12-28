@@ -40,6 +40,8 @@
     // Gelombang 2 v3.28: ikon/emoji kategori pilihan pengguna
     // { pengeluaran: {nama: {icon}|{emoji}}, pemasukan: {...} }.
     categoryIcons: { pengeluaran: {}, pemasukan: {} },
+    // v3.29: gram per target emas { [goalId]: { grams, ... } }.
+    goalGoldGrams: {},
     // Langkah 4 Catat Cepat: penanda langganan per pengguna
     // {confirmed, dismissed} (settings server; demo = state sesi).
     subscriptionTracker: { confirmed: [], dismissed: [] },
@@ -847,6 +849,8 @@
       if (has('categoryRules')) root.DB.categoryRules = Array.isArray(payload.categoryRules) ? payload.categoryRules : [];
       if (has('categoryIcons')) root.DB.categoryIcons = payload.categoryIcons && typeof payload.categoryIcons === 'object'
         ? payload.categoryIcons : { pengeluaran: {}, pemasukan: {} };
+      if (has('goalGoldGrams')) root.DB.goalGoldGrams = payload.goalGoldGrams && typeof payload.goalGoldGrams === 'object'
+        ? payload.goalGoldGrams : {};
       if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'
         ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
       if (has('zakatSettings')) root.DB.zakatSettings = payload.zakatSettings && typeof payload.zakatSettings === 'object'

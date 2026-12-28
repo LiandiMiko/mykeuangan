@@ -1442,8 +1442,18 @@
   // bottom-nav (z-30/40) tetapi berada di bawah modal PIN SweetAlert2
   // (z-1060), jadi prompt PIN tetap tampil di atasnya.
   let pinLockOverlayEl = null;
+  // v3.29 (review keamanan): layar penuh modul lazy yang memuat angka
+  // (sheet Kilas Balik, web/ui-kilas-balik.js) DITUTUP saat terkunci,
+  // bukan sekadar ditimpa overlay — DOM-nya hilang dan listener
+  // keyboard-nya lepas sebelum prompt PIN/biometrik tampil.
+  function closeSensitiveSheets() {
+    try {
+      if (typeof root.closeKilasBalik === 'function') root.closeKilasBalik();
+    } catch (_) { /* kunci tetap jalan walau penutupan gagal */ }
+  }
   function showPinLockOverlay() {
     if (typeof document === 'undefined' || !document.body) return;
+    closeSensitiveSheets();
     if (!pinLockOverlayEl) {
       const ov = document.createElement('div');
       ov.id = 'mkPinLockOverlay';
@@ -1777,6 +1787,7 @@
   // sebagai lapisan kedua — angka tidak lagi terlihat samar.
   function lockForIdle() {
     try { sessionStorage.removeItem('mk_pin_unlocked'); } catch (_) { /* ignore */ }
+    closeSensitiveSheets();
     clearPinDataKey();
     // v3.20.30 (A1): begitu terkunci, dorong snapshot termask supaya
     // saldo lama tidak terus tampil di widget layar utama.

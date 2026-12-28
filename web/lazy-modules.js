@@ -42,6 +42,12 @@
     'ui-pro-insights.js',
     'ui-zakat.js',
     'ui-feat-onboarding.js',
+    // v3.29: amplop Ramadan (tombol Budgeting + ringkasan musim) dan
+    // form/aksi target emas dalam gram.
+    'ui-amplop-ramadan.js',
+    'ui-goal-gold.js',
+    'ui-kilas-balik.js',
+    'ui-lampiran-spt.js',
     'ui-category-icons.js'
   ];
 
@@ -114,6 +120,17 @@
     openOnboardingWizard: 'ui-feat-onboarding.js',
     // ui-category-icons.js (Gelombang 2 v3.28: pemilih ikon kategori)
     pickCategoryIconUI: 'ui-category-icons.js',
+    // v3.29: amplop Ramadan + target emas dalam gram
+    openAmplopRamadan: 'ui-amplop-ramadan.js',
+    amplopSheetSync: 'ui-amplop-ramadan.js',
+    goalGoldFormSync: 'ui-goal-gold.js',
+    refreshGoalGoldTarget: 'ui-goal-gold.js',
+    // Gelombang 3 v3.29: Kilas Balik (Laporan + kartu musiman
+    // Dashboard) dan Lampiran SPT (Aset + menu Ekspor Laporan).
+    // Aksi di dalam sheet/modal-nya hanya dirender sesudah modul
+    // tiba, jadi cukup pintu masuknya yang dipetakan.
+    openKilasBalik: 'ui-kilas-balik.js',
+    openLampiranSpt: 'ui-lampiran-spt.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -223,7 +240,7 @@
     var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
     if (!el || !el.classList) return;
     el.classList.add('hide');
-    if (id === 'zakatHaulBanner') el.textContent = '';
+    if (id === 'zakatHaulBanner' || id === 'amplopRamadanSummary') el.textContent = '';
   }
 
   // Kartu "Mulai di sini" (ui-feat-onboarding.js shouldShowStartCard):
@@ -260,6 +277,26 @@
     return Boolean(fp.zakatHaulStatus(settings.haulDate, today, settings.haulReminder).showReminder);
   }
 
+  // Ringkasan Amplop Ramadan di Budgeting (ui-amplop-ramadan.js
+  // renderAmplopRamadanSummary): modul hanya dimuat bila ada budget
+  // kategori amplop dalam ±2 bulan dari hari ini. Musim aktif atau
+  // tidak diputuskan modul itu (butuh kalender Hijriah). Nama kunci
+  // = AMPLOP_DEFS (paritas dikunci tests/v329-amplop-ramadan.test.js).
+  var AMPLOP_CATEGORY_KEYS = ['zakat fitrah', 'mudik', 'baju lebaran', 'angpao/salam tempel', 'takjil & bukber', 'hampers/parcel'];
+  function amplopSummaryMayShow() {
+    var DB = root.DB || {};
+    if (!root.isDataReady || !Array.isArray(DB.budgets) || !DB.budgets.length) return false;
+    var today = typeof root.localToday === 'function' ? root.localToday() : localDateIso(new Date());
+    var nowIdx = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1;
+    return DB.budgets.some(function (b) {
+      var key = String((b && b.kategori) || '').trim().toLocaleLowerCase();
+      if (AMPLOP_CATEGORY_KEYS.indexOf(key) === -1) return false;
+      var m = /^(\d{4})-(\d{2})/.exec(String(b.bulan || ''));
+      if (!m) return false;
+      return Math.abs(Number(m[1]) * 12 + Number(m[2]) - 1 - nowIdx) <= 2;
+    });
+  }
+
   installLazyProxy('renderStartHereCard', 'ui-feat-onboarding.js', function () {
     if (startCardMayShow()) return true;
     hideEl('startHereCard');
@@ -282,6 +319,86 @@
     hideEl('zakatHaulBanner');
     return false;
   });
+  installLazyProxy('renderAmplopRamadanSummary', 'ui-amplop-ramadan.js', function () {
+    if (amplopSummaryMayShow()) return true;
+    hideEl('amplopRamadanSummary');
+    return false;
+  });
+
+  /* ------------------------------------------------------------
+     Gelombang 3 v3.29: kartu musiman Kilas Balik di Dashboard
+     (#kilasBalikCard, markup statis di src/dashboard.html). Tampil
+     15 Des–31 Jan untuk tahun rekap bawaan (Desember = tahun ini,
+     Januari = tahun lalu), hanya bila tahun itu punya >= 10
+     transaksi, dan belum ditutup untuk tahun yang sama. Gerbang ini
+     cukup murah untuk tiap render Dashboard; ui-kilas-balik.js baru
+     diunduh saat tombol "Lihat Kilas Balik" diketuk (ACTION_MODULES).
+     ------------------------------------------------------------ */
+  var KILAS_BALIK_CARD_KEY = 'mk_kilas_balik_card_v1';
+  var KILAS_BALIK_CARD_MIN_TX = 10;
+
+  function kilasBalikSeasonYear(todayIso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayIso || '').slice(0, 10));
+    if (!m) return '';
+    var month = Number(m[2]);
+    if (month === 12 && Number(m[3]) >= 15) return m[1];
+    if (month === 1) return String(Number(m[1]) - 1);
+    return '';
+  }
+
+  function kilasBalikToday() {
+    return typeof root.localToday === 'function' ? root.localToday() : localDateIso(new Date());
+  }
+
+  function kilasBalikCardMayShow() {
+    var year = kilasBalikSeasonYear(kilasBalikToday());
+    if (!year) return '';
+    var state = {};
+    try { state = JSON.parse(readStorage(KILAS_BALIK_CARD_KEY) || '{}') || {}; } catch (_) { state = {}; }
+    if (String(state.dismissedYear || '') === year) return '';
+    var list = (root.DB && root.DB.transactions) || [];
+    var count = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i] && String(list[i].tanggal || '').slice(0, 4) === year) {
+        count += 1;
+        if (count >= KILAS_BALIK_CARD_MIN_TX) return year;
+      }
+    }
+    return '';
+  }
+
+  function renderKilasBalikCard() {
+    var doc = root.document;
+    var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('kilasBalikCard') : null;
+    if (!el || !el.classList) return;
+    var year = root.isDataReady ? kilasBalikCardMayShow() : '';
+    if (!year) { el.classList.add('hide'); return; }
+    var label = doc.getElementById('kilasBalikCardYear');
+    if (label) label.textContent = year;
+    el.classList.remove('hide');
+  }
+
+  function dismissKilasBalikCard() {
+    var year = kilasBalikSeasonYear(kilasBalikToday());
+    if (year) {
+      try { if (root.localStorage) root.localStorage.setItem(KILAS_BALIK_CARD_KEY, JSON.stringify({ dismissedYear: year })); } catch (_) { /* tetap disembunyikan sesi ini */ }
+    }
+    hideEl('kilasBalikCard');
+  }
+
+  root.renderKilasBalikCard = renderKilasBalikCard;
+  root.dismissKilasBalikCard = dismissKilasBalikCard;
+  // Panel view Dashboard didaftarkan sesudah semua modul defer jalan
+  // (ui-shell.js memasang mkLazyRender setelah file ini dimuat).
+  (function registerKilasBalikPanel() {
+    var doc = root.document;
+    if (!doc || typeof doc.addEventListener !== 'function') return;
+    doc.addEventListener('DOMContentLoaded', function () {
+      if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
+        root.mkLazyRender.register('dashboard', 'renderKilasBalikCard', renderKilasBalikCard);
+      }
+    });
+  })();
 
   root.mkLazy = {
     files: LAZY_MODULE_FILES.slice(),
@@ -292,6 +409,13 @@
     ensureAction: ensureAction,
     modulesForAction: modulesForAction,
     isLoaded: isLoaded,
-    __gates: { startCardMayShow: startCardMayShow, zakatHaulMayShow: zakatHaulMayShow }
+    __gates: {
+      startCardMayShow: startCardMayShow,
+      zakatHaulMayShow: zakatHaulMayShow,
+      amplopSummaryMayShow: amplopSummaryMayShow,
+      kilasBalikSeasonYear: kilasBalikSeasonYear,
+      kilasBalikCardMayShow: kilasBalikCardMayShow
+    },
+    __amplopCategoryKeys: AMPLOP_CATEGORY_KEYS.slice()
   };
 })(typeof window !== 'undefined' ? window : globalThis);

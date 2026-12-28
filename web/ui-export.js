@@ -8,10 +8,16 @@
   // Gelombang 4 (R18): awalan spasi sebelum pemicu (= + - @ | %) juga
   // disanitasi — Sheets/Excel dapat memangkas spasi lalu mengevaluasi
   // sisanya sebagai formula. | dan % masuk daftar OWASP.
+  // v3.29 (review keamanan): Excel locale id-ID memakai ';' sebagai
+  // pemisah daftar, jadi "x;=HYPERLINK(...)" terbelah dan sel keduanya
+  // dievaluasi. Awalan formula kini dinetralkan di awal sel DAN sesudah
+  // setiap ';', tab/CR di awal segmen ikut dinetralkan, dan sel ber-';'
+  // dikutip. Kembarannya: csvEscapeCell di web/ui-lampiran-spt.js
+  // (paritas dikunci tests/v329-lampiran-spt.test.js).
   function csvEscapeCell(val) {
     const s = String(val == null ? '' : val);
-    const safe = /^\s*[=+\-@|%]/.test(s) ? "'" + s : s;
-    return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+    const safe = s.replace(/(^|;)(?=[\t\r]|\s*[=+\-@|%])/g, "$1'");
+    return /[",;\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
   }
 
   function exportCSV() {

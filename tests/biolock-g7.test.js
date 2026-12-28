@@ -146,7 +146,14 @@ test('G7 migrasi: PIN lama sekali -> biometrik, PIN pensiun, antrean tetap terba
   const blob = JSON.parse(sandbox.localStorage.getItem('mk_biolock_v1'));
   assert.equal(blob.method, 'native');
   assert.ok(blob.passwordWrap && blob.biometricWrap);
-  assert.doesNotMatch(JSON.stringify(blob), /2580|password-benar/);
+  // Cek per nilai teks, bukan JSON utuh: timestamp createdAt (angka)
+  // atau ciphertext base64 bisa kebetulan memuat digit "2580".
+  const leaves = [];
+  (function walk(v) {
+    if (typeof v === 'string') leaves.push(v);
+    else if (v && typeof v === 'object') Object.values(v).forEach(walk);
+  })(blob);
+  assert.ok(leaves.every((v) => v !== '2580' && !v.includes('password-benar')), 'PIN/sandi polos tidak boleh tersimpan di blob biolock');
   // PIN lama tidak lagi memverifikasi hash bahan kunci.
   assert.equal(await feat.wave3Auth.verifyPinMatches('2580', sandbox.localStorage.getItem('mk_app_pin_hash')), false);
   // Antrean terenkripsi lama tetap bisa dibuka pemilik (DEK sama).

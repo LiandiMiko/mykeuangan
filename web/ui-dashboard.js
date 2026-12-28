@@ -1145,6 +1145,68 @@
     }
   }
 
+  // v3.29: target emas dalam gram. Render hanya MEMBACA pemetaan
+  // DB.goalGoldGrams + harga per gram (aset emas / manual) — tidak
+  // pernah menyimpan. Bila estimasi rupiah bergeser dari target
+  // tersimpan, yang tampil hanya tombol "Perbarui target rupiah"
+  // (aksi pengguna di web/ui-goal-gold.js, dimuat malas).
+  function goalGoldLocale() {
+    return (typeof currentLang !== 'undefined' && currentLang === 'en') ? 'en-US' : 'id-ID';
+  }
+  function formatGoalGrams(value, fixed2) {
+    const n = Number(value) || 0;
+    const opts = fixed2 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 3 };
+    return new Intl.NumberFormat(goalGoldLocale(), opts).format(n);
+  }
+  // 'YYYY-MM-DD' (harga manual) dibaca sebagai tanggal lokal;
+  // timestamp riwayat aset dikonversi ke tanggal lokal perangkat.
+  function formatGoalGoldDate(raw) {
+    const s = String(raw || '');
+    if (!s) return '';
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const d = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(s);
+    if (!Number.isFinite(d.getTime())) return '';
+    return new Intl.DateTimeFormat(goalGoldLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(d);
+  }
+  function goalGoldSourceText(priceInfo) {
+    if (!priceInfo || !priceInfo.price) return t('goal.gold_price_none');
+    let src = t('goal.gold_src_manual');
+    if (priceInfo.source === 'asset') {
+      src = priceInfo.assetName
+        ? t('goal.gold_src_asset_named').replace('{name}', priceInfo.assetName)
+        : t('goal.gold_src_asset').replace('{count}', String(priceInfo.assetCount || 0));
+    }
+    const date = formatGoalGoldDate(priceInfo.updatedAt);
+    return src + ' · ' + (date ? t('goal.gold_price_date').replace('{date}', date) : t('goal.gold_price_date_unknown'));
+  }
+  function goalGoldEntryFor(goal) {
+    const map = DB.goalGoldGrams && typeof DB.goalGoldGrams === 'object' ? DB.goalGoldGrams : null;
+    if (!map || !goal || !Object.prototype.hasOwnProperty.call(map, String(goal.id))) return null;
+    return map[String(goal.id)];
+  }
+  function goalGoldCardModel(goal) {
+    const fp = root.FinancePro;
+    const entry = goalGoldEntryFor(goal);
+    if (!entry || !fp || typeof fp.goalGoldProgress !== 'function') return null;
+    const priceInfo = fp.resolveGoalGoldPrice(entry, DB.assets, DB.assetHistory);
+    const prog = fp.goalGoldProgress(goal, entry, priceInfo);
+    return prog ? { prog, priceInfo } : null;
+  }
+  function goalGoldInfoHtml(goal, model) {
+    const { prog, priceInfo } = model;
+    const fmt = (v) => formatRupiah(v).replace(',00', '');
+    const lines = [];
+    if (prog.price) {
+      lines.push(`<p class="font-semibold text-amber-900 dark:text-amber-200 tabular-nums">${escapeHtmlJS(t('goal.gold_estimate')
+        .replace('{saved}', fmt(goal.currentAmount)).replace('{amount}', fmt(prog.estimate)).replace('{price}', fmt(prog.price)))}</p>`);
+    }
+    lines.push(`<p class="mt-0.5 text-amber-800 dark:text-amber-300">${escapeHtmlJS(goalGoldSourceText(priceInfo))}</p>`);
+    const button = prog.needsUpdate
+      ? `<button type="button" ${mkActionAttrs('refreshGoalGoldTarget', [String(goal.id)])} class="mt-2.5 min-h-11 w-full sm:w-auto px-3.5 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors inline-flex items-center justify-center gap-1.5"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i>${escapeHtmlJS(t('goal.gold_refresh'))}</button>`
+      : '';
+    return `<div class="mk-goal-gold mt-3 rounded-xl border border-amber-200/80 dark:border-amber-500/25 bg-amber-50 dark:bg-amber-500/10 p-3 text-xs">${lines.join('')}${button}</div>`;
+  }
+
   function renderFinancialGoals() {
     const container = document.getElementById('financialGoals');
     if (!container) return;
@@ -1153,15 +1215,23 @@
       renderHtml(container, `<p class="md:col-span-2 p-6 text-center rounded-2xl sm:rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 text-sm text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('goal.empty'))}</p>`);
     } else {
       renderHtml(container, goals.map((goal) => {
-        const progress = FinanceAnalysis.goalProgress(goal.currentAmount, goal.targetAmount);
+        const gold = goalGoldCardModel(goal);
+        const goldReady = Boolean(gold && gold.prog.percent !== null);
+        const progress = goldReady ? gold.prog.percent : FinanceAnalysis.goalProgress(goal.currentAmount, goal.targetAmount);
         const name = escapeHtmlJS(goal.name);
         const id = escapeHtmlJS(goal.id);
+        const targetLine = gold
+          ? t('goal.gold_target_line').replace('{grams}', formatGoalGrams(gold.prog.grams)).replace('{amount}', formatRupiah(goal.targetAmount).replace(',00', ''))
+          : t('goal.target') + ': ' + formatRupiah(goal.targetAmount).replace(',00', '');
+        const savedText = goldReady
+          ? t('goal.gold_progress').replace('{saved}', formatGoalGrams(gold.prog.gramsSaved, true)).replace('{target}', formatGoalGrams(gold.prog.grams))
+          : formatRupiah(goal.currentAmount).replace(',00', '');
         return `
         <article class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5">
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <h4 class="font-bold text-slate-800 dark:text-white break-words">${name}</h4>
-              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">${escapeHtmlJS(t('goal.target'))}: ${formatRupiah(goal.targetAmount).replace(',00', '')}</p>
+              <h4 class="font-bold text-slate-800 dark:text-white break-words">${gold ? '<i class="ph ph-coins text-amber-600 dark:text-amber-400 mr-1" aria-hidden="true"></i>' : ''}${name}</h4>
+              <p class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">${escapeHtmlJS(targetLine)}</p>
             </div>
             <div class="flex shrink-0 gap-1">
               <button type="button" data-goal-action="edit" data-goal-id="${id}" aria-label="${escapeHtmlJS(t('goal.edit'))}: ${name}" class="w-11 h-11 rounded-lg text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-500/10">
@@ -1173,12 +1243,13 @@
             </div>
           </div>
           <div class="mt-4 flex items-center justify-between gap-2 text-xs">
-            <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">${formatRupiah(goal.currentAmount).replace(',00', '')}</span>
+            <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">${escapeHtmlJS(savedText)}</span>
             <span class="font-bold text-brand dark:text-brand-ink tabular-nums">${progress.toFixed(0)}%</span>
           </div>
-          <div class="mt-2 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(t('goal.progress'))}: ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.toFixed(0)}">
+          <div class="mt-2 h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-label="${escapeHtmlJS(t('goal.progress'))}: ${name}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progress.toFixed(0)}"${goldReady ? ` aria-valuetext="${escapeHtmlJS(savedText)}"` : ''}>
             <div class="mk-fill-bar h-full w-full rounded-full bg-brand" data-fraction="${(Math.min(progress, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(progress, 100) / 100).toFixed(3)}"></div>
           </div>
+          ${gold ? goalGoldInfoHtml(goal, gold) : ''}
           <div class="mt-3 flex items-center justify-between gap-3">
             <p class="text-xs text-slate-500 dark:text-slate-400">${goal.targetDate ? `${escapeHtmlJS(t('goal.date'))}: ${escapeHtmlJS(goal.targetDate)}` : ''}</p>
             <button type="button" data-goal-action="progress" data-goal-id="${id}" class="min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700">${escapeHtmlJS(t('goal.update_progress'))}</button>
@@ -1200,7 +1271,7 @@
     }
   }
 
-  function buildGoalFormHtml(current, progressOnly, hasWallets) {
+  function buildGoalFormHtml(current, progressOnly, hasWallets, goldSectionHtml) {
     const fmtVal = (v) => (Number(v) > 0 ? formatNominalInputValue(Math.round(Number(v))) : (Number(v) === 0 ? '0' : ''));
     if (progressOnly) {
       return `<div class="text-left space-y-2 text-sm">
@@ -1232,6 +1303,7 @@
           <input id="goalCurrent" type="text" inputmode="numeric" value="${escapeHtmlJS(fmtVal(current.currentAmount))}" class="swal2-input tabular-nums" style="margin-top:0.35rem" placeholder="0" aria-label="${escapeHtmlJS(t('goal.current'))}">
         </div>
       </div>
+      ${goldSectionHtml || ''}
       <div>
         <label for="goalDate" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('goal.date'))}</label>
         <input id="goalDate" type="date" value="${escapeHtmlJS(current.targetDate)}" class="swal2-input" style="margin-top:0.35rem" aria-label="${escapeHtmlJS(t('goal.date'))}">
@@ -1239,20 +1311,39 @@
     </div>`;
   }
 
+  // v3.29: bagian form "Target dalam gram emas" + simpan pemetaan
+  // gram ada di web/ui-goal-gold.js (dimuat malas saat form dibuka).
+  // Gagal muat = form rupiah biasa tetap jalan.
+  async function loadGoalGoldUi() {
+    if (root.mkGoalGold) return root.mkGoalGold;
+    if (!root.mkLazy || typeof root.mkLazy.ensureModules !== 'function') return null;
+    try {
+      await root.mkLazy.ensureModules(['ui-goal-gold.js']);
+    } catch (e) {
+      console.error('ui-goal-gold (lazy) err:', e);
+      return null;
+    }
+    return root.mkGoalGold || null;
+  }
+
   async function openGoalForm(id, progressOnly) {
     const goal = (DB.goals || []).find((item) => item.id === id);
     if (id && !goal) return;
     const current = goal || { name: '', targetAmount: '', currentAmount: 0, targetDate: '' };
     const hasWallets = (DB.wallets || []).length > 0;
+    const goldUi = progressOnly ? null : await loadGoalGoldUi();
     const result = await Swal.fire({
       title: progressOnly ? t('goal.update_progress') : goal ? t('goal.edit') : t('goal.add'),
-      html: buildGoalFormHtml(current, progressOnly, hasWallets),
+      html: buildGoalFormHtml(current, progressOnly, hasWallets, goldUi ? goldUi.formSectionHtml(current) : ''),
       focusConfirm: false,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() },
-      didOpen: () => bindNominalInputs(['goalAddAmount', 'goalCurrent', 'goalTarget']),
+      didOpen: () => {
+        bindNominalInputs(['goalAddAmount', 'goalCurrent', 'goalTarget']);
+        if (goldUi) goldUi.bindForm(current.id);
+      },
       preConfirm: () => {
         if (progressOnly) {
           const addAmount = parseFormattedNominal((document.getElementById('goalAddAmount') || {}).value);
@@ -1261,8 +1352,14 @@
             return { mode: 'contribute', goalId: current.id, amount: addAmount, walletId, tanggal: localToday() };
           }
         }
+        const gold = goldUi ? goldUi.readForm() : null;
+        if (gold && gold.error) {
+          Swal.showValidationMessage(gold.error);
+          return false;
+        }
         const name = progressOnly ? current.name : document.getElementById('goalName').value.trim();
-        const targetAmount = progressOnly ? Number(current.targetAmount) : parseFormattedNominal(document.getElementById('goalTarget').value);
+        const targetAmount = progressOnly ? Number(current.targetAmount)
+          : (gold && gold.enabled ? gold.targetAmount : parseFormattedNominal(document.getElementById('goalTarget').value));
         const rawCur = document.getElementById('goalCurrent').value;
         const currentAmount = String(rawCur || '').trim() === '' ? 0 : parseFormattedNominal(rawCur);
         const targetDate = progressOnly ? current.targetDate : document.getElementById('goalDate').value;
@@ -1271,23 +1368,24 @@
           Swal.showValidationMessage(t('goal.form_invalid'));
           return false;
         }
-        return { mode: 'save', id: current.id, name, targetAmount, currentAmount, targetDate };
+        return { mode: 'save', id: current.id, name, targetAmount, currentAmount, targetDate, gold };
       }
     });
     if (!result.isConfirmed) return;
     try {
       let response;
-      if (result.value.mode === 'contribute') {
-        response = await callServer('api_contributeGoal', result.value);
+      const { gold, ...goalValue } = result.value;
+      if (goalValue.mode === 'contribute') {
+        response = await callServer('api_contributeGoal', goalValue);
       } else {
         // Optimistic locking (Gelombang 7c): kirim versi + snapshot
         // goal yang sedang diedit; konflik ditangani lewat dialog.
-        const goalBase = (DB.goals || []).find((g) => String(g.id) === String(result.value.id));
+        const goalBase = (DB.goals || []).find((g) => String(g.id) === String(goalValue.id));
         const base = goalBase ? Object.assign({}, goalBase) : null;
         const sc = (typeof window !== 'undefined' && window.__mkFeat && window.__mkFeat.syncConflict) || null;
         try {
           response = await callServer('api_saveGoal',
-            base ? Object.assign({}, result.value, { __base: base }) : result.value,
+            base ? Object.assign({}, goalValue, { __base: base }) : goalValue,
             base ? base.version : undefined);
         } catch (e) {
           if (!sc) throw e;
@@ -1298,9 +1396,34 @@
         if (!response) return;
       }
       await refreshFromServer(response);
-      await Swal.fire({ icon: 'success', title: t('goal.saved'), customClass: { popup: getSwalClass() } });
+      // Gram disimpan SESUDAH goal tersimpan (goal baru baru punya id
+      // dari respons server). Gagal di sini dilaporkan jujur; goal
+      // rupiahnya sudah tersimpan.
+      const goldNote = (goldUi && gold && goalValue.mode === 'save')
+        ? await goldUi.persistAfterSave((response && response.goal && response.goal.id) || goalValue.id, gold)
+        : '';
+      await Swal.fire({ icon: 'success', title: t('goal.saved'), text: goldNote || undefined, customClass: { popup: getSwalClass() } });
     } catch (error) {
       showActionError(error);
+    }
+  }
+
+  // Hapus goal = entri gram-nya ikut dibersihkan (aksi pengguna yang
+  // sama). Gagal bersih tidak membatalkan hapus: entri yatim tidak
+  // tampil di mana pun dan dipangkas saat simpan gram berikutnya.
+  // Patch hapus satu entri (bukan peta utuh): entri goal lain yang
+  // diubah perangkat lain tidak ikut tertimpa.
+  async function dropGoalGoldEntry(id) {
+    const map = DB.goalGoldGrams && typeof DB.goalGoldGrams === 'object' ? DB.goalGoldGrams : null;
+    if (!map || !Object.prototype.hasOwnProperty.call(map, String(id))) return;
+    const patch = { goalId: String(id), entry: null };
+    const saved = await callServer('api_saveGoalGoldGrams', patch);
+    if (saved && saved.goalGoldGrams && typeof saved.goalGoldGrams === 'object') {
+      DB.goalGoldGrams = saved.goalGoldGrams;
+    } else {
+      const next = Object.assign({}, map);
+      delete next[String(id)];
+      DB.goalGoldGrams = next;
     }
   }
 
@@ -1328,6 +1451,7 @@
         res = r.result;
       }
       await refreshFromServer(res);
+      try { await dropGoalGoldEntry(id); } catch (e) { console.error('goalGoldGrams cleanup err:', e); }
     } catch (error) {
       showActionError(error);
     }
@@ -1354,6 +1478,7 @@
     historiLimitFor,
     historiShowAllButtonHtml,
     txCategoryVisual,
+    __mkGoalGoldView: { formatGoalGrams, formatGoalGoldDate, goalGoldSourceText, goalGoldCardModel },
     __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

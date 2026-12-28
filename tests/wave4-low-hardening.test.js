@@ -682,6 +682,23 @@ test('4.6 formula injection: spasi di depan pemicu dan | % disanitasi di CSV dan
   }
 });
 
+test('v3.29 formula injection: segmen sesudah ; (pemisah daftar Excel id-ID) dan tab/CR di CSV ekspor', () => {
+  // keterangan bisa datang dari impor mutasi bank: "x;=HYPERLINK(...)"
+  // terbelah jadi dua sel di Excel locale id-ID.
+  const csv = loadExporters().csvEscapeCell;
+  for (const [input, expected] of [
+    ['x;=1+1', '"x;\'=1+1"'],
+    ['Tabungan;=HYPERLINK("http://evil.example","klik")', '"Tabungan;\'=HYPERLINK(""http://evil.example"",""klik"")"'],
+    ['TRF;@cmd', '"TRF;\'@cmd"'],
+    ['a; -5+5', '"a;\' -5+5"'],
+    ['\tdata', "'\tdata"],
+    ['kopi; susu', '"kopi; susu"'],
+    ['kopi 25rb', 'kopi 25rb']
+  ]) {
+    assert.equal(csv(input), expected, `CSV: ${JSON.stringify(input)}`);
+  }
+});
+
 test('4.6 backup JSON: peringatan tidak terenkripsi tampil di dialog dan tombolnya bernama jelas; selektor mati diganti data-action', () => {
   const backup = fs.readFileSync('web/ui-feat-backup.js', 'utf8');
   assert.match(backup, /JSON biasa TIDAK terenkripsi/);
