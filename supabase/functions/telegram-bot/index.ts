@@ -1,5 +1,5 @@
 import {
-  Any, Ctx, Tx, TOKEN, SECRET, sb, esc, safeEqual, getCategories, isActiveUser,
+  Any, Ctx, Tx, TOKEN, SECRET, sb, safeEqual, getCategories, isActiveUser,
   setTemp, getTemp, delTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
   decryptBotToken, getBotRowByLink, readJsonLimited,
 } from './core.ts';

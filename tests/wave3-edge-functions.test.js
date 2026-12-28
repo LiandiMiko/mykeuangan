@@ -193,7 +193,7 @@ function createBotEnv(db, fetchStub, env, registry) {
     atob: (s) => Buffer.from(s, 'base64').toString('binary'),
     btoa: (s) => Buffer.from(s, 'binary').toString('base64'),
     TextEncoder, TextDecoder,
-    AbortSignal, Request, Response, Headers,
+    AbortSignal, Request, Response, Headers, URL,
     setTimeout, clearTimeout,
     __deps: { supabase: { createClient: (_url, key) => db.makeClient(key === 'service-key' ? 'service' : 'anon') } },
     __mods: registry,
@@ -250,6 +250,9 @@ function loadBotModules(db, fetchStub, env = {}) {
   load('supabase/functions/telegram-bot/reminders.ts');
   load('supabase/functions/telegram-bot/reminders-bot.ts');
   const jobs = load('supabase/functions/telegram-bot/jobs.ts').mod;
+  load('supabase/functions/telegram-bot/menu.ts');
+  load('supabase/functions/telegram-bot/chart.ts');
+  load('supabase/functions/telegram-bot/navigation.ts');
   return { core, wallets, planning, ai, commands, jobs, registry };
 }
 
@@ -970,4 +973,34 @@ test('4.5 telegram-bot: GET (dan metode non-POST lain) dijawab 405, bukan 200 ok
     assert.equal(await res.text(), 'Method Not Allowed');
   }
   assert.equal(fetchStub.calls.length, 0, 'tidak ada panggilan keluar untuk metode non-POST');
+});
+
+test('Telegram /menu + callback edit the same private panel without writing transactions', async () => {
+  const db = createFakeDb({
+    telegram_chats: [{chat_id: 44, user_id: TARGET_ID}],
+    profiles: [{id: TARGET_ID, status: 'active'}],
+    settings: [{user_id: TARGET_ID, key: 'telegramMenuLang', value: 'en'}]
+  });
+  const fetchStub = createFetchStub(() => okJson({ok:true}));
+  const {registry} = loadBotModules(db, fetchStub);
+  const {sandbox} = createBotEnv(db, fetchStub, {...BOT_ENV}, registry);
+  loadTsModule(sandbox, 'supabase/functions/telegram-bot/index.ts');
+  const post = body => sandbox.__handler(new Request('https://example.supabase.co/functions/v1/telegram-bot', {
+    method:'POST', headers:{'x-telegram-bot-api-secret-token':BOT_ENV.TELEGRAM_WEBHOOK_SECRET},
+    body: JSON.stringify(body)
+  }));
+  const message = {chat:{id:44,type:'private'},from:{id:44},message_id:12,text:'/menu'};
+  await post({message:{...message,chat:{id:44,type:'group'}}});
+  assert.equal(fetchStub.calls.length,0);
+  await post({message});
+  const home = JSON.parse(fetchStub.calls[0].body);
+  assert.match(home.text,/Amounts are hidden/);
+  const data = home.reply_markup.inline_keyboard[0][1].callback_data;
+  await post({callback_query:{from:message.from,message,id:'q',data}});
+  assert.match(fetchStub.calls[1].url,/answerCallbackQuery$/);
+  assert.match(fetchStub.calls[2].url,/editMessageText$/);
+  const panel = JSON.parse(fetchStub.calls[2].body);
+  assert.equal(panel.message_id,12);
+  assert.match(panel.text,/Wallets/);
+  assert.equal(db.state.calls.inserts.length,0);
 });
