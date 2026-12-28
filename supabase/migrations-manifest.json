@@ -555,6 +555,13 @@
       "name": "cron_log_retention",
       "ledgerVersion": "20261227164740",
       "status": "applied"
+    },
+    {
+      "file": "20261228160000_dormancy.sql",
+      "version": "20261228160000",
+      "name": "dormancy",
+      "ledgerVersion": "20261228100212",
+      "status": "applied"
     }
   ]
 }

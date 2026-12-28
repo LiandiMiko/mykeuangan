@@ -71,12 +71,12 @@ test('landing: janji terbukti langkah 1-6 + fitur lama, tanpa karangan', () => {
     'Tanpa tracking pihak ketiga',
     'API key Gemini milikmu (BYOK)',
     'Bukan enkripsi end-to-end',
-    '7 hari kalender',
-    'hari ke-6',
+    '30 hari kalender',
+    'hari ke-29',
     'Forest', 'Pink', 'Blue', 'Pixel', 'Ramp',
     'In English, briefly',
     'not end-to-end encryption',
-    '7 calendar days'
+    '30 calendar days'
   ]) {
     assert.ok(landing.includes(phrase), `landing harus memuat: ${phrase}`);
   }
@@ -196,7 +196,7 @@ test('privasi ID: foto struk, subprosesor, lokasi, retensi, kontak lengkap', () 
     'belum memiliki alamat email khusus privasi',
     'github.com/LiandiMiko/mykeuangan',
     'jangan menuliskan data keuangan',
-    'Diperbarui: 10 Desember 2026'
+    'Diperbarui: 28 Desember 2026'
   ]) {
     assert.ok(privacy.includes(phrase), `privasi ID harus memuat: ${phrase}`);
   }
@@ -206,8 +206,8 @@ test('privasi: tidak regresi copy jujur v3.21.4 + pengingat langkah 6', () => {
   for (const phrase of [
     'bukan enkripsi end-to-end',
     'Row Level Security (RLS)',
-    '7 hari kalender',
-    'hari ke-6 tidak aktif, kami mengirim peringatan',
+    '30 hari kalender',
+    'hari ke-29 tidak aktif, kami mengirim peringatan',
     'penghapusan hanya terjadi sesudah peringatan itu dibuat',
     'Pengingat opt-in bot Telegram',
     'bawaan mati semua',
@@ -235,8 +235,8 @@ test('privasi EN: ringkasan mencakup poin wajib yang sama', () => {
     'your own API key',
     'your own bot',
     'Retention and your rights',
-    '7 calendar days',
-    'day 6 of inactivity',
+    '30 calendar days',
+    'day 29 of inactivity',
     'no dedicated privacy email',
     'never post financial data'
   ]) {
@@ -266,10 +266,10 @@ test('syarat selaras: BYOK, zakat bukan fatwa, foto struk, auto-delete', () => {
     'bukan fatwa',
     'Foto struk yang Anda lampirkan adalah tanggung jawab Anda',
     'CoinGecko',
-    '7 hari kalender',
-    'hari ke-6',
+    '30 hari kalender',
+    'hari ke-29',
     'not a fatwa',
-    'Diperbarui: 10 Desember 2026'
+    'Diperbarui: 28 Desember 2026'
   ]) {
     assert.ok(terms.includes(phrase), `syarat harus memuat: ${phrase}`);
   }

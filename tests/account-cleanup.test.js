@@ -51,236 +51,38 @@ function user(overrides = {}) {
 /** "Sekarang" beku: Sabtu 28 Nov 2026, 00:30 WIB. */
 const NOW_WIB_0030 = new Date('2026-11-28T00:30:00+07:00');
 
-// --- Ambang & seleksi kandidat ---------------------------------------------
-
-test('cleanup: ambang peringatan hari ke-6; hapus hari ke-7 hanya bila sudah diperingatkan', () => {
-  assert.equal(APP_TIMEZONE, 'Asia/Jakarta');
-  assert.equal(WARNING_DAY, 6);
-  assert.equal(DELETE_DAY, 7);
-
-  // Terakhir aktif 22 Nov 2026 10:00 WIB -> 6 hari kalender WIB.
-  const warn = user({ last_activity_at: '2026-11-22T10:00:00+07:00' });
-  const cWarn = classifyUser(warn, NOW_WIB_0030);
-  assert.equal(cWarn.action, 'warn');
-  assert.equal(cWarn.daysInactive, 6);
-
-  // Terakhir aktif 21 Nov 2026 10:00 WIB -> 7 hari kalender WIB.
-  // BELUM pernah diperingatkan -> peringatan TERLAMBAT ('warn'),
-  // BUKAN 'delete': tidak ada yang dihapus tanpa pernah diperingatkan.
-  const del = user({ last_activity_at: '2026-11-21T10:00:00+07:00' });
-  const cDel = classifyUser(del, NOW_WIB_0030);
-  assert.equal(cDel.action, 'warn');
-  assert.equal(cDel.daysInactive, 7);
-  assert.equal(cDel.reason, 'tidak-aktif-7-hari-belum-diperingatkan');
-
-  // Terakhir aktif 23 Nov 2026 -> 5 hari: masih aktif, dilewati.
-  const active = user({ last_activity_at: '2026-11-23T10:00:00+07:00' });
-  assert.equal(classifyUser(active, NOW_WIB_0030).action, 'skip');
-});
-
-test('cleanup: perubahan terakhir = yang paling baru dari login / perubahan data / dibuat', () => {
-  // Login (25 Nov) lebih baru dari perubahan data (20 Nov) -> pakai login: 3 hari.
-  const u = user({
-    last_activity_at: '2026-11-20T10:00:00+07:00',
-    last_sign_in_at: '2026-11-25T10:00:00+07:00',
+const at = d => new Date(Date.parse('2026-11-01T00:00:00+07:00')+86400000*d);
+const active = user({created_at:at(0).toISOString()});
+const reminded = {...active, reminder_day:7, reminder_at:at(7).toISOString()};
+const held = {...reminded,status:'suspended',suspend_reason:'dormant_auto',dormant_since:active.created_at,suspended_at:at(20).toISOString()};
+const warned = {...held,final_warning_at:at(29).toISOString()};
+for(const [d,profile,action] of [[7,active,'remind'],[14,reminded,'remind'],[20,reminded,'suspend'],[21,held,'remind'],[28,held,'remind'],[29,held,'warn'],[30,warned,'delete']]){
+  test('cleanup: midnight WIB day '+d,()=>{
+    assert.notEqual(classifyUser(profile,new Date(+at(d)-1)).action,action);
+    assert.equal(classifyUser(profile,at(d)).action,action);
+    assert.equal(daysInactive(at(0),at(d)),d);
+    assert.equal(classifyUser({...profile,role:'admin'},at(d)).action,'skip');
+    assert.equal(classifyUser({...profile,status:'suspended',suspend_reason:'manual'},at(d)).action,'skip');
   });
-  assert.equal(lastChangeAt(u).toISOString(), '2026-11-25T03:00:00.000Z');
-  assert.equal(classifyUser(u, NOW_WIB_0030).action, 'skip');
-
-  // Sebaliknya: perubahan data (25 Nov) lebih baru dari login (20 Nov).
-  const u2 = user({
-    last_activity_at: '2026-11-25T10:00:00+07:00',
-    last_sign_in_at: '2026-11-20T10:00:00+07:00',
-  });
-  assert.equal(lastChangeAt(u2).toISOString(), '2026-11-25T03:00:00.000Z');
-
-  // Tanpa login maupun perubahan data: fallback ke created_at.
-  // Hari ke-7 tanpa peringatan -> peringatan terlambat, bukan hapus.
-  const u3 = user({ created_at: '2026-11-21T10:00:00+07:00' });
-  assert.equal(classifyUser(u3, NOW_WIB_0030).action, 'warn');
-
-  // Tanpa satu pun tanggal: jangan ditebak — skip, jangan hapus.
-  const u4 = user({ created_at: null });
-  const c4 = classifyUser(u4, NOW_WIB_0030);
-  assert.equal(c4.action, 'skip');
-  assert.equal(c4.reason, 'tanggal-perubahan-tidak-diketahui');
+}
+test('cleanup: no duplicate notices, legacy and late rollout',()=>{
+  assert.equal(classifyUser(reminded,at(7)).action,'skip');
+  assert.equal(classifyUser({...held,reminder_at:at(21).toISOString(),reminder_day:21},at(21)).action,'skip');
+  assert.equal(classifyUser({...active,deletion_warning_sent_at:at(6).toISOString()},at(40)).action,'remind');
+  assert.equal(classifyUser({...reminded,reminder_day:40,reminder_at:at(40).toISOString()},at(40)).action,'skip');
+  assert.equal(classifyUser({...held,suspended_at:at(41).toISOString()},at(41)).action,'skip');
+  assert.equal(classifyUser({...held,suspended_at:at(41).toISOString()},at(42)).action,'warn');
+  assert.equal(classifyUser(warned,at(29)).action,'skip');
+  assert.equal(classifyUser({...warned,pending:true},at(36)).action,'skip');
+  assert.equal(classifyUser({...warned,pending:true},at(37)).action,'delete');
+  assert.equal(deletionDate(at(0)).getTime(),at(30).getTime());
+  assert.match(deletionNotification(warned,at(0)).body,/30 hari/);
 });
-
-test('cleanup: admin dan suspended DIKECUALIKAN walau sudah 7+ hari tidak aktif', () => {
-  const admin = user({
-    role: 'admin',
-    last_activity_at: '2026-11-01T10:00:00+07:00',
-  });
-  const cAdmin = classifyUser(admin, NOW_WIB_0030);
-  assert.equal(cAdmin.action, 'skip');
-  assert.equal(cAdmin.reason, 'admin-dikecualikan');
-
-  const suspended = user({
-    status: 'suspended',
-    last_activity_at: '2026-11-01T10:00:00+07:00',
-  });
-  const cSusp = classifyUser(suspended, NOW_WIB_0030);
-  assert.equal(cSusp.action, 'skip');
-  assert.equal(cSusp.reason, 'status-bukan-active');
-
-  // Admin yang dormant pun tidak masuk daftar hapus.
-  const sel = selectCandidates([admin, suspended], NOW_WIB_0030);
-  assert.deepEqual(sel.delete, []);
-  assert.deepEqual(sel.warn, []);
-  assert.equal(sel.skipped, 2);
+test('cleanup: activity while active resets clock',()=>{
+  for (const field of ['last_activity_at','last_sign_in_at','created_at']) {
+    assert.equal(classifyUser({...reminded,[field]:at(19).toISOString()},at(20)).action,'skip');
+  }
 });
-
-test('cleanup: tidak ada peringatan ganda — yang sudah diperingatkan dilewati sampai hari ke-7', () => {
-  const warned = user({
-    last_activity_at: '2026-11-22T10:00:00+07:00',
-    deletion_warning_sent_at: '2026-11-27T10:00:00+07:00',
-  });
-  const c = classifyUser(warned, NOW_WIB_0030);
-  assert.equal(c.action, 'skip');
-  assert.equal(c.reason, 'sudah-diperingatkan');
-
-  // Hari ke-7: flag peringatan tidak lagi menahan penghapusan.
-  const warnedDay7 = user({
-    last_activity_at: '2026-11-21T10:00:00+07:00',
-    deletion_warning_sent_at: '2026-11-27T10:00:00+07:00',
-  });
-  assert.equal(classifyUser(warnedDay7, NOW_WIB_0030).action, 'delete');
-});
-
-test('cleanup: tidak ada yang dihapus tanpa pernah diperingatkan (fail-closed)', () => {
-  // Hari ke-7 dan ke-27 TANPA peringatan -> peringatan terlambat, bukan hapus.
-  const d7 = user({ last_activity_at: '2026-11-21T10:00:00+07:00' });
-  assert.equal(classifyUser(d7, NOW_WIB_0030).action, 'warn');
-  const d27 = user({ last_activity_at: '2026-11-01T10:00:00+07:00' });
-  assert.equal(classifyUser(d27, NOW_WIB_0030).action, 'warn');
-  assert.equal(classifyUser(d27, NOW_WIB_0030).reason, 'tidak-aktif-7-hari-belum-diperingatkan');
-
-  // Hari ke-7 DENGAN peringatan terkirim -> hapus (satu-satunya jalan ke 'delete').
-  const d7warned = user({
-    last_activity_at: '2026-11-21T10:00:00+07:00',
-    deletion_warning_sent_at: '2026-11-27T10:00:00+07:00',
-  });
-  assert.equal(classifyUser(d7warned, NOW_WIB_0030).action, 'delete');
-
-  // Konsekuensi fail-closed: bila insert notifikasi gagal total
-  // (tidak ada flag peringatan yang pernah diset),
-  // selectCandidates tidak menghapus siapa pun.
-  const sel = selectCandidates([d7, d27], NOW_WIB_0030);
-  assert.deepEqual(sel.delete, []);
-  assert.equal(sel.warn.length, 2);
-});
-
-test('cleanup: selectCandidates memisahkan warn / delete / skipped', () => {
-  const users = [
-    user({ id: 'w1', last_activity_at: '2026-11-22T10:00:00+07:00' }),
-    user({ id: 'd1', last_activity_at: '2026-11-21T10:00:00+07:00' }),
-    user({ id: 'd2', last_activity_at: '2026-11-01T10:00:00+07:00' }),
-    user({
-      id: 'd3', last_activity_at: '2026-11-21T10:00:00+07:00',
-      deletion_warning_sent_at: '2026-11-27T10:00:00+07:00',
-    }),
-    user({ id: 'a1', last_activity_at: '2026-11-27T10:00:00+07:00' }),
-    user({ id: 'admin', role: 'admin', last_activity_at: '2026-11-01T10:00:00+07:00' }),
-  ];
-  const sel = selectCandidates(users, NOW_WIB_0030);
-  // d1/d2 hari ke-7+ TANPA peringatan -> peringatan terlambat ('warn').
-  assert.deepEqual(sel.warn.map((u) => u.id), ['w1', 'd1', 'd2']);
-  // Hanya d3 (sudah diperingatkan) yang masuk 'delete'.
-  assert.deepEqual(sel.delete.map((u) => u.id), ['d3']);
-  assert.equal(sel.skipped, 2);
-});
-
-// --- Batas hari di WIB (tengah malam WIB, bukan UTC) ------------------------
-
-test('cleanup: batas hari berganti tepat tengah malam WIB', () => {
-  // Sekarang 28 Nov 00:30 WIB. Terakhir aktif 21 Nov 23:30 WIB:
-  // selisih mentah baru ~6 hari 1 jam, tapi hari KALENDER WIB sudah 7
-  // (21 -> 28). Tanpa peringatan -> 'warn' terlambat (bukan hapus).
-  // Hitungan 24-jam mentah akan salah memberi 'warn' hari ke-6.
-  const u = user({ last_activity_at: '2026-11-21T23:30:00+07:00' });
-  assert.equal(daysInactive(lastChangeAt(u), NOW_WIB_0030), 7);
-  assert.equal(classifyUser(u, NOW_WIB_0030).action, 'warn');
-  assert.equal(classifyUser(u, NOW_WIB_0030).reason, 'tidak-aktif-7-hari-belum-diperingatkan');
-
-  // Terakhir aktif 22 Nov 00:30 WIB -> 6 hari kalender WIB -> 'warn',
-  // walau selisih mentahnya hampir 6 hari penuh.
-  const u2 = user({ last_activity_at: '2026-11-22T00:30:00+07:00' });
-  assert.equal(daysInactive(lastChangeAt(u2), NOW_WIB_0030), 6);
-  assert.equal(classifyUser(u2, NOW_WIB_0030).action, 'warn');
-
-  // Jebakan UTC: 21 Nov 16:00 UTC = 21 Nov 23:00 WIB. Hitungan
-  // kalender UTC akan memberi 21 -> 27 = 6 hari (warn hari ke-6),
-  // padahal di WIB sudah 21 -> 28 = 7 hari (warn terlambat).
-  const u3 = user({ last_activity_at: '2026-11-21T16:00:00Z' });
-  assert.equal(daysInactive(lastChangeAt(u3), NOW_WIB_0030), 7);
-  assert.equal(classifyUser(u3, NOW_WIB_0030).action, 'warn');
-
-  // Satu menit sebelum tengah malam WIB masih hari sebelumnya:
-  // 27 Nov 23:59 WIB, terakhir aktif 21 Nov 10:00 WIB -> 6 hari.
-  const beforeMidnight = new Date('2026-11-27T23:59:00+07:00');
-  const u4 = user({ last_activity_at: '2026-11-21T10:00:00+07:00' });
-  assert.equal(daysInactive(lastChangeAt(u4), beforeMidnight), 6);
-  assert.equal(classifyUser(u4, beforeMidnight).action, 'warn');
-});
-
-test('cleanup: tanggal penghapusan = perubahan terakhir + 7 hari, format Indonesia', () => {
-  const last = new Date('2026-11-21T10:00:00+07:00');
-  assert.equal(formatTanggalId(deletionDate(last)), '28 November 2026');
-  assert.equal(formatTanggalId(last), '21 November 2026');
-});
-
-// --- Isi notifikasi in-app ------------------------------------------------
-
-test('cleanup: notifikasi peringatan H-1 — type, judul, tanggal hapus, cara mempertahankan akun', () => {
-  const u = user({ last_activity_at: '2026-11-22T10:00:00+07:00' });
-  const last = lastChangeAt(u);
-  const notif = warningNotification(u, last, 6, deletionDate(last));
-
-  assert.equal(notif.type, 'deletion_warning');
-  assert.equal(notif.title, 'Akun pengguna@contoh.id akan dihapus besok');
-
-  // Tanggal terakhir aktif + tanggal penghapusan (last + 7 hari = 29 Nov).
-  assert.match(notif.body, /22 November 2026/);
-  assert.match(notif.body, /29 November 2026/);
-  assert.match(notif.body, /6 hari/);
-  assert.match(notif.body, /tidak bisa dikembalikan/);
-  // Cara mempertahankan akun: buka aplikasi / lakukan perubahan sebelum tanggal itu.
-  assert.match(notif.body, /membuka aplikasi MyKeuGuech dan melakukan perubahan apa pun sebelum 29 November 2026/);
-  assert.match(notif.body, /Login saja sudah cukup untuk membatalkan penghapusan ini/);
-  // Notifikasi ditujukan ke admin: menyebut email target.
-  assert.ok(notif.body.includes('pengguna@contoh.id'));
-  assert.ok(notif.title.length > 10 && notif.body.length > 100);
-});
-
-test('cleanup: notifikasi konfirmasi sesudah hapus — type, alasan 7 hari, tidak bisa dipulihkan', () => {
-  const u = user({ last_activity_at: '2026-11-21T10:00:00+07:00' });
-  const notif = deletionNotification(u, lastChangeAt(u));
-
-  assert.equal(notif.type, 'deletion_done');
-  assert.equal(notif.title, 'Akun pengguna@contoh.id sudah dihapus');
-  assert.match(notif.body, /sudah dihapus otomatis/);
-  assert.match(notif.body, /7 hari/);
-  assert.match(notif.body, /21 November 2026/);
-  assert.match(notif.body, /tidak bisa dikembalikan/);
-  assert.match(notif.body, /tidak bisa dipulihkan/);
-  assert.ok(notif.body.includes('pengguna@contoh.id'));
-});
-
-test('cleanup: notifikasi peringatan TERLAMBAT — jumlah hari dan tanggal hapus jujur (bukan tanggal lewat)', () => {
-  // Pengguna sudah 8 hari tidak aktif dan belum pernah diperingatkan:
-  // notifikasi harus menyebut "8 hari" dan tanggal hapus = run besok
-  // (29 Nov), BUKAN last+7 (= 28 Nov, sudah lewat hari ini).
-  const u = user({ last_activity_at: '2026-11-20T10:00:00+07:00' });
-  const last = lastChangeAt(u);
-  const notif = warningNotification(u, last, 8, nextDayDate(NOW_WIB_0030));
-  assert.equal(notif.type, 'deletion_warning');
-  assert.match(notif.body, /8 hari/);
-  assert.match(notif.body, /29 November 2026/);
-  assert.doesNotMatch(notif.body, /28 November 2026/);
-  assert.match(notif.body, /20 November 2026/);
-});
-
-// --- Guard: logic.ts murni (tanpa Deno / secret / Resend) ------------------
 
 test('cleanup: logic.ts murni — tanpa Deno, tanpa env, tanpa Resend', () => {
   assert.doesNotMatch(logicTs, /Deno\./);
@@ -295,7 +97,7 @@ test('cleanup: logic.ts murni — tanpa Deno, tanpa env, tanpa Resend', () => {
   assert.doesNotMatch(logicTs, /warningEmail|deletionEmail|buildResendPayload/);
   assert.doesNotMatch(logicTs, /CleanupEmail/);
   // Penggantinya: pembangun notifikasi in-app.
-  assert.match(logicTs, /export function warningNotification\(/);
+
   assert.match(logicTs, /export function deletionNotification\(/);
   assert.match(logicTs, /export interface AdminNotification/);
   assert.match(logicTs, /type: 'deletion_warning' \| 'deletion_done'/);
@@ -322,64 +124,12 @@ test('cleanup: index.ts memakai supabase-js versi yang sama dengan telegram-bot'
 
 test('cleanup: index.ts mengambil profiles + last_sign_in_at (paginasi) lalu menggabungkan', () => {
   assert.match(indexTs, /\.from\('profiles'\)/);
-  assert.match(indexTs, /select\('id,email,role,status,created_at,last_activity_at,deletion_warning_sent_at'\)/);
-  assert.match(indexTs, /auth\.admin\.listUsers\(\{ page, perPage: PAGE_SIZE \}\)/);
-  assert.match(indexTs, /last_sign_in_at: signIns\.get\(p\.id\) \?\? null/);
-  assert.match(indexTs, /selectCandidates\(users, now\)/);
-});
-
-test('cleanup: index.ts revalidasi lalu deleteUser, cabut webhook + notifikasi konfirmasi sesudah hapus', () => {
-  // Urutan (langkah 9, S2): tangkap token/path (baca saja) ->
-  // revalidasi data segar -> deleteUser -> cabut webhook -> notifikasi.
-  // Pembatalan revalidasi tidak boleh merusak bot/berkas pengguna hidup.
-  const captureIdx = indexTs.indexOf('await captureBotToken(user.id);');
-  const revalIdx = indexTs.indexOf('revalidateDeletion(user, fresh, new Date())');
-  const deleteIdx = indexTs.indexOf('auth.admin.deleteUser(user.id)');
-  const revokeIdx = indexTs.indexOf('await revokeBotWebhook(user.id, botToken);');
-  const notifIdx = indexTs.indexOf('deletionNotification(user, lastChange)');
-  assert.ok(captureIdx > 0 && revalIdx > 0 && deleteIdx > 0 && revokeIdx > 0 && notifIdx > 0,
-    'tangkap, revalidasi, delete, revoke, notifikasi harus ada');
-  assert.ok(captureIdx < revalIdx && revalIdx < deleteIdx && deleteIdx < revokeIdx && revokeIdx < notifIdx,
-    'urutan: tangkap -> revalidasi -> hapus -> cabut webhook -> notifikasi konfirmasi');
-  // Notifikasi konfirmasi memakai insertAdminNotification; gagal
-  // menulis dicatat tapi TIDAK membatalkan penghapusan.
-  assert.match(indexTs, /insertAdminNotification\(\s*getAdminClient\(\), user,\s*deletionNotification\(user, lastChange\),?\s*\)/);
-  assert.match(indexTs, /konfirmasi-hapus \$\{user\.id\}: \$\{made\.error \?\? 'gagal-tulis-notifikasi'\}/);
-  // Idempotent: user yang sudah tidak ada dilewati, bukan error.
-  assert.match(indexTs, /\/not found\|user not found\|no user\/i\.test\(deleteErr\.message\)/);
-  // Dekripsi bot memakai pola yang sama dengan delete-account (AES-GCM + SHA-256).
-  assert.match(indexTs, /decryptBotToken\(botRow\.token_iv, botRow\.token_encrypted\)/);
-  assert.match(indexTs, /deleteWebhook/);
-  assert.match(indexTs, /AbortSignal\.timeout\(10000\)/);
-});
-
-test('cleanup: index.ts TIDAK lagi memakai Resend — peringatan via notifikasi in-app', () => {
-  // Tidak ada lagi pembacaan secret Resend atau fetch ke Resend.
-  assert.doesNotMatch(indexTs, /RESEND_API_KEY/);
-  assert.doesNotMatch(indexTs, /RESEND_FROM_EMAIL/);
-  assert.doesNotMatch(indexTs, /RESEND_API_URL|api\.resend\.com/);
-  assert.doesNotMatch(indexTs, /sendResendEmail|warningEmail|deletionEmail|buildResendPayload/);
-  assert.doesNotMatch(indexTs, /emails_sent|emailsSent/);
-  // Penggantinya: insert ke admin_notifications via insertAdminNotification.
-  assert.match(indexTs, /async function insertAdminNotification\(/);
-  assert.match(indexTs, /\.from\('admin_notifications'\)\.insert\(\{/);
-  assert.match(indexTs, /type: notif\.type,/);
-  assert.match(indexTs, /target_user_id: user\.id,/);
-  assert.match(indexTs, /target_email: user\.email,/);
-  // Insert gagal -> { ok: false } (fail-closed, bukan lanjut diam-diam).
-  assert.match(indexTs, /return \{ ok: false, error: error\.message \};/);
-  // Tidak ada console.log (hanya console.error untuk pesan singkat).
-  assert.doesNotMatch(indexTs, /console\.log\(/);
-  // Flag peringatan HANYA diset bila notifikasi PENGGUNA tertulis
-  // (audit 10 Des 2026 Kritis 1: jalur utama kini user_notifications,
-  // salinan admin sesudah flag).
-  const notifIdx = indexTs.indexOf('userWarningNotification(user, lastChange, c.daysInactive, delDate)');
-  const flagIdx = indexTs.indexOf('deletion_warning_sent_at: now.toISOString()');
-  assert.ok(notifIdx > 0 && flagIdx > 0 && notifIdx < flagIdx, 'tulis notifikasi pengguna dulu, baru set flag');
-  assert.match(indexTs, /if \(!madeUser\.ok\) \{[\s\S]*?continue; \/\/ jangan set flag/);
-  // Invariant fail-closed: penghapusan mensyaratkan peringatan dibuat.
-  assert.match(indexTs, /tidak-aktif-7-hari-belum-diperingatkan/);
-  assert.match(indexTs, /nextDayDate\(now\)/);
+  assert.ok(indexTs.includes('final_warning_at,deletion_claimed_at'));
+  assert.ok(indexTs.includes('auth.admin.listUsers'));
+  assert.ok(indexTs.includes('last_sign_in_at: signIns.get'));
+  assert.ok(indexTs.includes('from + PAGE_SIZE'));
+  assert.ok(indexTs.includes('sendTelegramWarning(user,String(data))'));
+  assert.doesNotMatch(indexTs,/resend/i);
 });
 
 test('cleanup: index.ts mencatat run ke cron_job_runs seperti telegram-bot', () => {

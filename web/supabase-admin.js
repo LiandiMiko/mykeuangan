@@ -79,6 +79,9 @@
       last_change_at: r.last_change_at,
       days_inactive: (r.days_inactive === null || r.days_inactive === undefined) ? null : Number(r.days_inactive),
       deletion_due_in_days: (r.deletion_due_in_days === null || r.deletion_due_in_days === undefined) ? null : Number(r.deletion_due_in_days),
+      suspended_at: r.suspended_at, suspend_reason: r.suspend_reason,
+      suspend_due_in_days: r.suspend_due_in_days, deletion_claimed_at: r.deletion_claimed_at,
+      request_id: r.request_id, request_reason: r.request_reason, requested_at: r.requested_at,
       warning_sent_at: r.warning_sent_at
     }));
   }
@@ -242,6 +245,13 @@
       }, 'Verifikasi ulang gagal. Periksa kembali, lalu coba lagi.');
       if (!res.reauthToken) throw new Error('Verifikasi ulang gagal. Periksa kembali, lalu coba lagi.');
       return res.reauthToken;
+    },
+
+    async api_decideUnsuspend(userId, status, reauthToken, requestId, note) {
+      if (window.sessionRole !== 'admin' || !requestId) throw new Error('Permintaan tidak valid.');
+      return invokeEdgeFunction('admin-user-ops', {
+        action: 'set_user_status', userId, status, reauthToken, requestId, note
+      }, 'Gagal memproses permintaan.');
     },
 
     async api_setUserStatus(userId, status, reauthToken) {
