@@ -125,7 +125,7 @@ async function logJobRunFinish(
 // Insert gagal -> { ok: false } supaya pemanggil TIDAK menandai
 // peringatan sebagai dibuat (fail-closed).
 async function insertAdminNotification(
-  client: ReturnType<typeof createClient>,
+  client: ReturnType<typeof createCleanupClient>,
   user: CleanupUser,
   notif: AdminNotification,
 ): Promise<{ ok: boolean; error?: string }> {
@@ -187,15 +187,15 @@ async function sendTelegramWarning(user: CleanupUser, text: string): Promise<boo
 }
 
 // --- Klien Supabase (dibuat sekali, sesudah env dicek di handler) ---------
-let sb: ReturnType<typeof createClient>;
+function createCleanupClient() {
+  return createClient(Deno.env.get('SUPABASE_URL')!,supabaseSecretKey()!,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+}
+let sb: ReturnType<typeof createCleanupClient>;
 
 function getAdminClient() {
   if (!sb) {
-    sb = createClient(
-      Deno.env.get('SUPABASE_URL')!,
-      supabaseSecretKey()!,
-      { auth: { persistSession: false, autoRefreshToken: false } },
-    );
+    sb = createCleanupClient();
   }
   return sb;
 }
@@ -380,51 +380,51 @@ Deno.serve(async (req) => {
           }
           continue;
         }
-      const lastChange = lastChangeAt(user);
-      if (!lastChange) { skipped++; continue; } // tidak mungkin, jaga-jaga
-      // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
-      // dan dipakai deletionNotification — setelah deleteUser,
-      // alamat ini sudah tidak ada di database.
-      // Tangkap token bot + path struk dulu (baca saja, tanpa efek
-      // samping) karena barisnya ikut cascade; pembersihannya
-      // sesudah deleteUser sukses (lihat captureBotToken).
-      const botToken = await captureBotToken(user.id);
-      const receiptPaths = await listReceiptPaths(getAdminClient(), user.id);
-      // REVALIDASI (S2) tepat sebelum deleteUser: baca ulang profil
-      const fresh = await fetchFreshUser(user.id);
-      if (!fresh || classifyUser(fresh,new Date()).action!=='delete' ||
-          fresh.suspended_at !== user.suspended_at || fresh.final_warning_at !== user.final_warning_at) {
-        revalidationCancelled++; skipped++; continue;
-      }
-      const {data: claim, error: claimError} = await advance();
-      if (claimError) throw claimError;
-      if (claim !== 'claimed') { revalidationCancelled++; skipped++; continue; }
-      const { error: deleteErr } = await getAdminClient().auth.admin.deleteUser(user.id);
-      if (deleteErr) {
-        // Idempotent: user sudah tidak ada (mis. dihapus admin manual
-        // di antara pembacaan daftar dan penghapusan) -> lewati saja.
-        if (/not found|user not found|no user/i.test(deleteErr.message)) {
-          skipped++;
-          continue;
-        }
-        errors.push(`hapus ${user.id}: ${deleteErr.message}`);
-        continue;
-      }
-      deleted++;
-      // Pembersihan sesudah hapus sukses (best-effort): cabut webhook
-      // bot personal + hapus berkas struk dari path yang ditangkap.
-      await revokeBotWebhook(user.id, botToken);
-      await removeReceiptFiles(getAdminClient(), receiptPaths);
-      // Notifikasi konfirmasi adalah pemberitahuan; kegagalannya
-      // dicatat tetapi TIDAK membatalkan penghapusan yang sudah
-      // terjadi. target_user_id tanpa FK — baris ini bertahan
-      // sebagai bukti meski akun sudah terhapus.
-      const made = await insertAdminNotification(
-        getAdminClient(), user,
-        deletionNotification(user, lastChange),
-      );
-      if (made.ok) notificationsSent++;
-      else errors.push(`konfirmasi-hapus ${user.id}: ${made.error ?? 'gagal-tulis-notifikasi'}`);
+          const lastChange = lastChangeAt(user);
+          if (!lastChange) { skipped++; continue; } // tidak mungkin, jaga-jaga
+          // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
+          // dan dipakai deletionNotification — setelah deleteUser,
+          // alamat ini sudah tidak ada di database.
+          // Tangkap token bot + path struk dulu (baca saja, tanpa efek
+          // samping) karena barisnya ikut cascade; pembersihannya
+          // sesudah deleteUser sukses (lihat captureBotToken).
+          const botToken = await captureBotToken(user.id);
+          const receiptPaths = await listReceiptPaths(getAdminClient(), user.id);
+          // REVALIDASI (S2) tepat sebelum deleteUser: baca ulang profil
+          const fresh = await fetchFreshUser(user.id);
+          if (!fresh || classifyUser(fresh,new Date()).action!=='delete' ||
+              fresh.suspended_at !== user.suspended_at || fresh.final_warning_at !== user.final_warning_at) {
+            revalidationCancelled++; skipped++; continue;
+          }
+          const {data: claim, error: claimError} = await advance();
+          if (claimError) throw claimError;
+          if (claim !== 'claimed') { revalidationCancelled++; skipped++; continue; }
+          const { error: deleteErr } = await getAdminClient().auth.admin.deleteUser(user.id);
+          if (deleteErr) {
+            // Idempotent: user sudah tidak ada (mis. dihapus admin manual
+            // di antara pembacaan daftar dan penghapusan) -> lewati saja.
+            if (/not found|user not found|no user/i.test(deleteErr.message)) {
+              skipped++;
+              continue;
+            }
+            errors.push(`hapus ${user.id}: ${deleteErr.message}`);
+            continue;
+          }
+          deleted++;
+          // Pembersihan sesudah hapus sukses (best-effort): cabut webhook
+          // bot personal + hapus berkas struk dari path yang ditangkap.
+          await revokeBotWebhook(user.id, botToken);
+          await removeReceiptFiles(getAdminClient(), receiptPaths);
+          // Notifikasi konfirmasi adalah pemberitahuan; kegagalannya
+          // dicatat tetapi TIDAK membatalkan penghapusan yang sudah
+          // terjadi. target_user_id tanpa FK — baris ini bertahan
+          // sebagai bukti meski akun sudah terhapus.
+          const made = await insertAdminNotification(
+            getAdminClient(), user,
+            deletionNotification(user, lastChange),
+          );
+          if (made.ok) notificationsSent++;
+          else errors.push(`konfirmasi-hapus ${user.id}: ${made.error ?? 'gagal-tulis-notifikasi'}`);
       } catch (e) {
         errors.push(user.id + ': ' + String((e as Error).message || e));
       }

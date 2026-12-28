@@ -49,3 +49,4 @@ apply tests/sql/client-errors-regression.sql
 apply tests/sql/cron-watchdog-regression.sql
 # Review H2: log_client_error kalah advisory lock -> false tanpa antre.
 bash tests/sql/client-errors-trylock.sh
+apply tests/sql/dormancy-regression.sql

@@ -32,8 +32,8 @@ revoke all on public.unsuspend_requests from public,anon,authenticated;
 grant select on public.unsuspend_requests to authenticated;
 grant all on public.unsuspend_requests to service_role;
 create policy read_request on public.unsuspend_requests for select to authenticated using
- (public.is_admin() or (user_id=auth.uid() and exists(select 1 from public.profiles p
- where p.id=auth.uid() and p.status='suspended' and p.suspend_reason='dormant_auto')));
+ ((select public.is_admin()) or (user_id=(select auth.uid()) and exists(select 1 from public.profiles p
+ where p.id=(select auth.uid()) and p.status='suspended' and p.suspend_reason='dormant_auto')));
 
 -- Profiles are changed by trusted functions only. Preserve the pre-login clock.
 create function public.dormancy_transition() returns trigger language plpgsql security definer set search_path='' as $$

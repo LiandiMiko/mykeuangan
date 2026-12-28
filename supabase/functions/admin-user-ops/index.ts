@@ -168,8 +168,12 @@ async function logAdminAction(
 // Best-effort, mekanisme sama seperti admin-password/index.ts: bot
 // personal pemilik akun dulu, fallback token env bersama. Bila tidak ada
 // chat tertaut / token, kembalikan alasan — dicatat di audit.
+function createOpsClient(supabaseUrl: string, serviceRoleKey: string) {
+  return createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
 async function notifyUserByTelegram(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: ReturnType<typeof createOpsClient>,
   userId: string,
   message: string,
 ): Promise<{ notified: boolean; reason: string }> {
@@ -279,7 +283,7 @@ Deno.serve(async (req) => {
   }
 
   const userClient = createClient(supabaseUrl, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const adminClient = createOpsClient(supabaseUrl, serviceRoleKey);
 
   const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return jsonResponse(req, { error: 'Sesi login tidak valid.' }, 401);
