@@ -175,6 +175,10 @@ const LAZY_MODULES = [
   // berpagar) dan form/aksi target emas dalam gram.
   'ui-amplop-ramadan.js',
   'ui-goal-gold.js',
+  // Gelombang 3 v3.29: Kilas Balik tahunan + Lampiran SPT 1770 S
+  // (hanya membaca data; dimuat saat pintu masuknya diketuk).
+  'ui-kilas-balik.js',
+  'ui-lampiran-spt.js',
   // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
   'ui-category-icons.js'
 ];

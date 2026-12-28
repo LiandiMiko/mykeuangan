@@ -46,6 +46,8 @@
     // form/aksi target emas dalam gram.
     'ui-amplop-ramadan.js',
     'ui-goal-gold.js',
+    'ui-kilas-balik.js',
+    'ui-lampiran-spt.js',
     'ui-category-icons.js'
   ];
 
@@ -123,6 +125,12 @@
     amplopSheetSync: 'ui-amplop-ramadan.js',
     goalGoldFormSync: 'ui-goal-gold.js',
     refreshGoalGoldTarget: 'ui-goal-gold.js',
+    // Gelombang 3 v3.29: Kilas Balik (Laporan + kartu musiman
+    // Dashboard) dan Lampiran SPT (Aset + menu Ekspor Laporan).
+    // Aksi di dalam sheet/modal-nya hanya dirender sesudah modul
+    // tiba, jadi cukup pintu masuknya yang dipetakan.
+    openKilasBalik: 'ui-kilas-balik.js',
+    openLampiranSpt: 'ui-lampiran-spt.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -317,6 +325,81 @@
     return false;
   });
 
+  /* ------------------------------------------------------------
+     Gelombang 3 v3.29: kartu musiman Kilas Balik di Dashboard
+     (#kilasBalikCard, markup statis di src/dashboard.html). Tampil
+     15 Des–31 Jan untuk tahun rekap bawaan (Desember = tahun ini,
+     Januari = tahun lalu), hanya bila tahun itu punya >= 10
+     transaksi, dan belum ditutup untuk tahun yang sama. Gerbang ini
+     cukup murah untuk tiap render Dashboard; ui-kilas-balik.js baru
+     diunduh saat tombol "Lihat Kilas Balik" diketuk (ACTION_MODULES).
+     ------------------------------------------------------------ */
+  var KILAS_BALIK_CARD_KEY = 'mk_kilas_balik_card_v1';
+  var KILAS_BALIK_CARD_MIN_TX = 10;
+
+  function kilasBalikSeasonYear(todayIso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(todayIso || '').slice(0, 10));
+    if (!m) return '';
+    var month = Number(m[2]);
+    if (month === 12 && Number(m[3]) >= 15) return m[1];
+    if (month === 1) return String(Number(m[1]) - 1);
+    return '';
+  }
+
+  function kilasBalikToday() {
+    return typeof root.localToday === 'function' ? root.localToday() : localDateIso(new Date());
+  }
+
+  function kilasBalikCardMayShow() {
+    var year = kilasBalikSeasonYear(kilasBalikToday());
+    if (!year) return '';
+    var state = {};
+    try { state = JSON.parse(readStorage(KILAS_BALIK_CARD_KEY) || '{}') || {}; } catch (_) { state = {}; }
+    if (String(state.dismissedYear || '') === year) return '';
+    var list = (root.DB && root.DB.transactions) || [];
+    var count = 0;
+    for (var i = 0; i < list.length; i += 1) {
+      if (list[i] && String(list[i].tanggal || '').slice(0, 4) === year) {
+        count += 1;
+        if (count >= KILAS_BALIK_CARD_MIN_TX) return year;
+      }
+    }
+    return '';
+  }
+
+  function renderKilasBalikCard() {
+    var doc = root.document;
+    var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById('kilasBalikCard') : null;
+    if (!el || !el.classList) return;
+    var year = root.isDataReady ? kilasBalikCardMayShow() : '';
+    if (!year) { el.classList.add('hide'); return; }
+    var label = doc.getElementById('kilasBalikCardYear');
+    if (label) label.textContent = year;
+    el.classList.remove('hide');
+  }
+
+  function dismissKilasBalikCard() {
+    var year = kilasBalikSeasonYear(kilasBalikToday());
+    if (year) {
+      try { if (root.localStorage) root.localStorage.setItem(KILAS_BALIK_CARD_KEY, JSON.stringify({ dismissedYear: year })); } catch (_) { /* tetap disembunyikan sesi ini */ }
+    }
+    hideEl('kilasBalikCard');
+  }
+
+  root.renderKilasBalikCard = renderKilasBalikCard;
+  root.dismissKilasBalikCard = dismissKilasBalikCard;
+  // Panel view Dashboard didaftarkan sesudah semua modul defer jalan
+  // (ui-shell.js memasang mkLazyRender setelah file ini dimuat).
+  (function registerKilasBalikPanel() {
+    var doc = root.document;
+    if (!doc || typeof doc.addEventListener !== 'function') return;
+    doc.addEventListener('DOMContentLoaded', function () {
+      if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
+        root.mkLazyRender.register('dashboard', 'renderKilasBalikCard', renderKilasBalikCard);
+      }
+    });
+  })();
+
   root.mkLazy = {
     files: LAZY_MODULE_FILES.slice(),
     viewModules: VIEW_MODULES,
@@ -326,7 +409,13 @@
     ensureAction: ensureAction,
     modulesForAction: modulesForAction,
     isLoaded: isLoaded,
-    __gates: { startCardMayShow: startCardMayShow, zakatHaulMayShow: zakatHaulMayShow, amplopSummaryMayShow: amplopSummaryMayShow },
+    __gates: {
+      startCardMayShow: startCardMayShow,
+      zakatHaulMayShow: zakatHaulMayShow,
+      amplopSummaryMayShow: amplopSummaryMayShow,
+      kilasBalikSeasonYear: kilasBalikSeasonYear,
+      kilasBalikCardMayShow: kilasBalikCardMayShow
+    },
     __amplopCategoryKeys: AMPLOP_CATEGORY_KEYS.slice()
   };
 })(typeof window !== 'undefined' ? window : globalThis);

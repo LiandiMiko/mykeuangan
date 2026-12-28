@@ -494,6 +494,11 @@
       closeCommandPalette();
       return;
     }
+    // Gelombang 3 v3.29: sheet Kilas Balik layar penuh (bukan Swal).
+    if (document.getElementById('mkKilasBalikSheet') && typeof root.closeKilasBalik === 'function') {
+      root.closeKilasBalik();
+      return;
+    }
     if (typeof Swal !== 'undefined' && Swal.isVisible()) {
       const mainEl = document.getElementById('mainContent');
       if (root.__mkForceUpdateActive || (mainEl && mainEl.classList.contains('blur-md'))) {
