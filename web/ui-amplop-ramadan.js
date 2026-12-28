@@ -433,9 +433,9 @@
         <div class="flex items-center justify-between gap-2">
           <label for="amplopChk-${id}" class="flex items-center gap-2.5 min-h-11 min-w-0 flex-1 cursor-pointer">
             <input id="amplopChk-${id}" type="checkbox" data-amplop-key="${id}" class="w-5 h-5 rounded accent-brand shrink-0"${row.checked ? ' checked' : ''} ${sync('change')}>
-            <span class="w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-${escapeHtmlJS(row.icon)} text-lg" aria-hidden="true"></i></span>
+            <span class="hidden sm:flex w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink items-center justify-center shrink-0"><i class="ph ph-${escapeHtmlJS(row.icon)} text-lg" aria-hidden="true"></i></span>
             <span class="min-w-0">
-              <span class="block text-sm font-bold text-slate-800 dark:text-white break-words leading-tight">${escapeHtmlJS(row.category)}</span>
+              <span class="block text-sm font-bold text-slate-800 dark:text-white leading-tight">${escapeHtmlJS(row.category).replace(/\//g, '/<wbr>')}</span>
               <span class="block text-xs text-slate-500 dark:text-slate-400 leading-snug">${escapeHtmlJS(rowHintText(row))}</span>
             </span>
           </label>
