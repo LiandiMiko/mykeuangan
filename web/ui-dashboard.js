@@ -34,7 +34,7 @@
       // dengan runway/widget — bukan pindai ulang tiap panel.
       const flows = root.mkAgg ? root.mkAgg.flows(period)
         : root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(DB.transactions || [], DB.wallets || [], DB.transfers || [], period, DB.payrollDay || 1);
-      // v3.30: tagihan kartu kredit/PayLater dihitung di Utang Saya,
+      // v3.31: tagihan kartu kredit/PayLater dihitung di Utang Saya,
       // bukan memotong Uang Aktif (headlineTotals di core).
       const head = typeof root.FinanceAnalysisCore.headlineTotals === 'function'
         ? root.FinanceAnalysisCore.headlineTotals(flows, 0) : null;
@@ -218,7 +218,7 @@
   }
 
   // ============================================================
-  // v3.30 (Gelombang 4): baris LOG TRANSFER — mutasi antardompet,
+  // v3.31 (Gelombang 4): baris LOG TRANSFER — mutasi antardompet,
   // tarik tunai, bayar tagihan kartu, top-up investasi dari Aset.
   // Dipakai Transaksi Terakhir dan kartu "Mutasi & Investasi"
   // Histori. Sengaja netral: tanpa tanda +/−, bingkai putus-putus
@@ -354,7 +354,7 @@
     { action: 'editTransaction', icon: 'ph-pencil', key: 'btn.edit', cls: 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-500/30' },
     { action: 'deleteTransaction', icon: 'ph-trash', key: 'btn.hapus', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-500/30' }
   ];
-  // v3.30: baris transfer (data-tf-id) memakai laci yang SAMA dengan
+  // v3.31: baris transfer (data-tf-id) memakai laci yang SAMA dengan
   // aksi transfer yang sudah ada (ui-wallets.js duplicateTransfer /
   // deleteTransfer) + detail. Aksi transaksi tidak pernah menerima
   // id transfer — API-nya berbeda.
@@ -665,7 +665,7 @@
   // U29: grup tanggal + total harian untuk Histori (per kolom tipe).
   // Dipakai filterHistoriView (ui-feat-analytics.js) lewat root.
   function historiGroupedHtml(rows, colClass, allRows) {
-    // v3.30: total harian dihitung SATU lintasan ke Map (dulu filter
+    // v3.31: total harian dihitung SATU lintasan ke Map (dulu filter
     // seluruh baris per grup tanggal = hari x baris tiap render).
     const dayTotals = new Map();
     (allRows || rows).forEach((x) => {
@@ -738,7 +738,7 @@
       <ul class="mt-2 text-sm text-slate-700 dark:text-slate-200">${topHtml}</ul>${leakHtml}</div>`);
   }
 
-  // v3.30: transfer siklus ini (terbaru dulu) untuk log Transaksi
+  // v3.31: transfer siklus ini (terbaru dulu) untuk log Transaksi
   // Terakhir — ter-cache per versi data + periode lewat mkAgg.
   function periodTransfersDesc(period) {
     const compute = () => {
@@ -1223,7 +1223,7 @@
     </div>`);
   }
 
-  // v3.30: "Ditabung & diinvestasikan" siklus ini — sel strip hero
+  // v3.31: "Ditabung & diinvestasikan" siklus ini — sel strip hero
   // TERPISAH dari Total Pengeluaran (angka pengeluaran tidak diubah).
   // Aturan + anti-hitung-ganda di web/riwayat-log.js
   // (computeSavingsSummary); sel disembunyikan bila nol.

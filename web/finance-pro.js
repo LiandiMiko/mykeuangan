@@ -1892,7 +1892,7 @@
   }
 
   // ============================================================
-  // v3.30: dua setting baru, pola goalGoldGrams (settings per
+  // v3.31: dua setting baru, pola goalGoldGrams (settings per
   // pengguna, RLS own-rows, tanpa migrasi, simpan lewat PATCH per
   // entri, baca longgar / simpan strict):
   //   creditWalletMeta: { [walletId]: { minPayPct?, minPayAmount?,

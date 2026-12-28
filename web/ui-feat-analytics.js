@@ -22,7 +22,7 @@
   }
   root.filterHistoriViewDebounced = filterHistoriViewDebounced;
 
-  // v3.30 (Gelombang 4): filter tipe Histori. 'mutasi' = transfer
+  // v3.31 (Gelombang 4): filter tipe Histori. 'mutasi' = transfer
   // (mutasi antardompet, tarik tunai, bayar kartu, top-up investasi)
   // dari DB.transfers — tampil di kartu #historiTfCard sendiri, tidak
   // dicampur ke kolom Pemasukan/Pengeluaran.

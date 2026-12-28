@@ -11,7 +11,7 @@ const styles = fs.readFileSync('src/styles.html', 'utf8');
 const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
 
 test('v3.28 histori: scroll daftar hanya di lg, HP satu scroll halaman', () => {
-  // v3.30: kartu ketiga "Mutasi & Investasi" (#listViewTf) ikut aturan sama.
+  // v3.31: kartu ketiga "Mutasi & Investasi" (#listViewTf) ikut aturan sama.
   for (const id of ['listViewIn', 'listViewOut', 'listViewTf']) {
     const m = new RegExp(`<div class="([^"]*)" id="${id}">`).exec(histori);
     assert.ok(m, id);

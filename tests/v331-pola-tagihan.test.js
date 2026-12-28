@@ -1,4 +1,4 @@
-// v3.30 Gelombang 4 — pola tagihan → jadwal → pengingat H-3.
+// v3.31 Gelombang 4 — pola tagihan → jadwal → pengingat H-3.
 // Mengunci: deteksi tagihan bulanan dari riwayat pengeluaran (>= 3
 // bulan berturut-turut, tanggal ±3 hari, nominal ±10%), batas bulan,
 // akhir bulan 28–31, hasil identik di beberapa zona waktu, pola yang

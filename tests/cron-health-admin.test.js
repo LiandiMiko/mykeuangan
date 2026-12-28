@@ -193,7 +193,7 @@ test('cron-health schedule: ekspresi cron sesuai langkah 6; badan purge memanggi
   assert.doesNotMatch(scheduleSql, /select public\.purge_expired_webauthn_challenges\(\);/,
     'schedule.sql tidak boleh lagi memanggil purge tanpa log');
   // Header Vault: 6 job HTTP (reminders/recurring/snapshot/
-  // cleanup + cron-watchdog v3.28 + fx-rates v3.30; purge dan
+  // cleanup + cron-watchdog v3.28 + fx-rates v3.31; purge dan
   // retensi log TIDAK memakai HTTP).
   const headerUses = [...scheduleSql.matchAll(/'x-cron-secret', \(select decrypted_secret from vault\.decrypted_secrets where name = 'cron_secret'\)/g)];
   assert.equal(headerUses.length, 6, 'keenam job HTTP harus mengirim header x-cron-secret dari Vault');

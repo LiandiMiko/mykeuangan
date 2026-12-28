@@ -48,14 +48,14 @@
     'ui-goal-gold.js',
     'ui-kilas-balik.js',
     'ui-lampiran-spt.js',
-    // v3.30: usulan kurs harian + ekspor data lengkap UU PDP.
+    // v3.31: usulan kurs harian + ekspor data lengkap UU PDP.
     'ui-kurs-usulan.js',
     'ui-ekspor-pdp.js',
-    // v3.30: PayLater & kartu kredit di halaman Utang (siklus, minimal
+    // v3.31: PayLater & kartu kredit di halaman Utang (siklus, minimal
     // bayar, simulasi cicilan, pindah entitas) dan pelacak arisan.
     'ui-kredit.js',
     'ui-arisan.js',
-    // v3.30 Gelombang 4: detail transfer (laci aksi baris log),
+    // v3.31 Gelombang 4: detail transfer (laci aksi baris log),
     // pola tagihan Budgeting, kartu + notifikasi H-3 jatuh tempo.
     'ui-riwayat-mutasi.js',
     'ui-pola-tagihan.js',
@@ -143,12 +143,12 @@
     // tiba, jadi cukup pintu masuknya yang dipetakan.
     openKilasBalik: 'ui-kilas-balik.js',
     openLampiranSpt: 'ui-lampiran-spt.js',
-    // v3.30: ekspor data lengkap (Pengaturan > Privasi) dan tawarannya
+    // v3.31: ekspor data lengkap (Pengaturan > Privasi) dan tawarannya
     // di alur hapus akun. Tombol "Pakai" usulan kurs hanya dirender
     // sesudah ui-kurs-usulan.js tiba (panel lewat proxy di bawah).
     exportAllDataPdp: 'ui-ekspor-pdp.js',
     offerPdpExportBeforeDelete: 'ui-ekspor-pdp.js',
-    // v3.30: tombol di kartu dompet kredit / entitas UtangApp / detail
+    // v3.31: tombol di kartu dompet kredit / entitas UtangApp / detail
     // dompet (eager) dan bagian Arisan halaman Utang.
     openCreditWalletSheet: 'ui-kredit.js',
     payCreditWalletBill: 'ui-kredit.js',
@@ -157,7 +157,7 @@
     openArisanEditor: 'ui-arisan.js',
     openArisanRound: 'ui-arisan.js',
     deleteArisanGroup: 'ui-arisan.js',
-    // v3.30 Gelombang 4: aksi baris transfer, pola tagihan, H-3.
+    // v3.31 Gelombang 4: aksi baris transfer, pola tagihan, H-3.
     openTransferDetail: 'ui-riwayat-mutasi.js',
     acceptBillPattern: 'ui-pola-tagihan.js',
     dismissBillPattern: 'ui-pola-tagihan.js',
@@ -357,7 +357,7 @@
     return false;
   });
 
-  // v3.30: panel usulan kurs harian di Pengaturan (#fxSuggestPanel,
+  // v3.31: panel usulan kurs harian di Pengaturan (#fxSuggestPanel,
   // ui-kurs-usulan.js). Modul + query kursnya hanya dimuat bila ada
   // dompet mata uang asing; pengguna Rupiah saja tidak mengunduh apa pun.
   function fxSuggestMayShow() {
@@ -380,7 +380,7 @@
   });
 
   /* ------------------------------------------------------------
-     v3.30 halaman Utang: bagian "PayLater & Kartu Kredit" dan
+     v3.31 halaman Utang: bagian "PayLater & Kartu Kredit" dan
      "Arisan". Modul baru diunduh hanya bila ada dompet kredit /
      grup arisan; tanpa data, keadaan kosong statis di
      src/utang.html yang tampil (tombolnya lewat ACTION_MODULES).
@@ -417,7 +417,7 @@
   });
 
   /* ------------------------------------------------------------
-     v3.30 Gelombang 4: kartu "Jatuh tempo 3 hari lagi" Dashboard
+     v3.31 Gelombang 4: kartu "Jatuh tempo 3 hari lagi" Dashboard
      (ui-jatuh-tempo.js) hanya dimuat bila ada sumber jatuh tempo:
      jadwal rutin pengeluaran aktif, dompet kartu kredit/PayLater
      bertanggal jatuh tempo, atau tanggal tempo utang. Usulan pola
@@ -529,7 +529,7 @@
         root.mkLazyRender.register('settings', 'renderFxSuggestPanel', function () {
           return typeof root.renderFxSuggestPanel === 'function' ? root.renderFxSuggestPanel() : undefined;
         });
-        // v3.30: nama global dibaca saat dipanggil — proxy diganti
+        // v3.31: nama global dibaca saat dipanggil — proxy diganti
         // fungsi asli begitu modulnya tiba.
         root.mkLazyRender.register('dashboard', 'renderDueSoonCard', function () { return root.renderDueSoonCard(); });
         root.mkLazyRender.register('settings', 'renderDueSoonSettings', function () { return root.renderDueSoonSettings(); });

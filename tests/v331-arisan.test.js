@@ -1,4 +1,4 @@
-// v3.30 — pelacak arisan di halaman Utang. Mengunci:
+// v3.31 — pelacak arisan di halaman Utang. Mengunci:
 //  1. setting arisanGroups: validasi ketat (nama <= 60, iuran > 0,
 //     2–50 anggota, jadwal bulanan/tanggal, putaran, <= 20 grup,
 //     <= 32 KB), baca longgar, patch per grup;
@@ -25,7 +25,7 @@ const monthly = (extra) => Object.assign({
   name: 'Arisan RT 05', contribution: 200000, schedule: 'monthly', dayOfMonth: 31, startMonth: '2027-01', members: MEMBERS.slice()
 }, extra || {});
 
-test('v3.30 arisan: validasi ketat grup bulanan & per tanggal, putaran dinormalkan', () => {
+test('v3.31 arisan: validasi ketat grup bulanan & per tanggal, putaran dinormalkan', () => {
   const ok = FP.normalizeArisanGroups({
     'ag-1': monthly({ meId: 'm3', rounds: { 2: { paidIds: ['m3', 'm1'] }, 1: { recipientId: 'm4', paidIds: [] } } })
   }, { strict: true });
@@ -44,7 +44,7 @@ test('v3.30 arisan: validasi ketat grup bulanan & per tanggal, putaran dinormalk
   assert.deepEqual(plain(dates.map.g2.dates), ['2027-01-05', '2027-02-09']);
 });
 
-test('v3.30 arisan: entri rusak DITOLAK dengan alasan (strict), dibuang saat baca longgar', () => {
+test('v3.31 arisan: entri rusak DITOLAK dengan alasan (strict), dibuang saat baca longgar', () => {
   const cases = [
     [monthly({ name: '' }), /Nama grup/],
     [monthly({ name: 'x'.repeat(61) }), /Nama grup/],
@@ -99,7 +99,7 @@ test('v3.30 arisan: entri rusak DITOLAK dengan alasan (strict), dibuang saat bac
   assert.deepEqual(plain(FP.normalizeArisanGroups([]).map), {});
 });
 
-test('v3.30 arisan: patch per grup (tambah/ganti/hapus/gabung) dan bentuk tidak valid', () => {
+test('v3.31 arisan: patch per grup (tambah/ganti/hapus/gabung) dan bentuk tidak valid', () => {
   const base = { a: FP.normalizeArisanGroups({ a: monthly() }).map.a };
   const add = FP.normalizeArisanPatch({ groupId: 'b', group: monthly({ name: 'Kantor' }) });
   assert.deepEqual(add.errors, []);
@@ -139,7 +139,7 @@ function loadAdmin(server) {
   return { handlers: sandbox.__mkSb.handlers, writes };
 }
 
-test('v3.30 arisan: api_saveArisanGroups membaca peta terkini lalu menulis patch satu grup', async () => {
+test('v3.31 arisan: api_saveArisanGroups membaca peta terkini lalu menulis patch satu grup', async () => {
   const server = { arisanGroups: JSON.stringify({ lama: monthly({ name: 'Lama' }) }) };
   const { handlers, writes } = loadAdmin(server);
   const res = await handlers.api_saveArisanGroups({ groupId: 'baru', group: monthly({ name: 'Baru', meId: 'm2' }) });
@@ -164,7 +164,7 @@ test('v3.30 arisan: api_saveArisanGroups membaca peta terkini lalu menulis patch
   assert.match(read('web/ui-shell.js'), /DB\.arisanGroups = data\.arisanGroups && typeof data\.arisanGroups === 'object'/);
 });
 
-test('v3.30 arisan: tanggal putaran, penerima, putaran berjalan, ringkasan', () => {
+test('v3.31 arisan: tanggal putaran, penerima, putaran berjalan, ringkasan', () => {
   const g = FP.normalizeArisanGroups({ g: monthly({ meId: 'm3' }) }).map.g;
   assert.equal(A.roundCount(g), 4);
   assert.deepEqual([1, 2, 3, 4].map((i) => A.roundDate(g, i)), ['2027-01-31', '2027-02-28', '2027-03-31', '2027-04-30'],
@@ -197,7 +197,7 @@ test('v3.30 arisan: tanggal putaran, penerima, putaran berjalan, ringkasan', () 
   assert.equal(A.roundDate(dated, 2), '2027-03-09');
 });
 
-test('v3.30 arisan: form -> grup, id anggota stabil, putaran dipangkas saat anggota keluar', () => {
+test('v3.31 arisan: form -> grup, id anggota stabil, putaran dipangkas saat anggota keluar', () => {
   const prev = FP.normalizeArisanGroups({ g: monthly({ meId: 'm3', rounds: { 1: { paidIds: ['m1', 'm2'] }, 4: { paidIds: ['m4'] } } }) }).map.g;
   const next = A.buildGroupFromForm({
     name: 'Arisan RT 05', contribution: 250000, schedule: 'monthly', dayOfMonth: '15', startMonth: '2027-01',
@@ -215,7 +215,7 @@ test('v3.30 arisan: form -> grup, id anggota stabil, putaran dipangkas saat angg
   assert.ok(A.newGroupId(1767225600000, 0.5).length <= 64);
 });
 
-test('v3.30 arisan: TIDAK ada transaksi otomatis — hanya lewat konfirmasi dengan pilihan dompet', () => {
+test('v3.31 arisan: TIDAK ada transaksi otomatis — hanya lewat konfirmasi dengan pilihan dompet', () => {
   const src = read('web/ui-arisan.js');
   const addTx = [...src.matchAll(/api_addTransaction/g)];
   assert.equal(addTx.length, 1, 'satu-satunya jalur tulis transaksi');
@@ -232,7 +232,7 @@ test('v3.30 arisan: TIDAK ada transaksi otomatis — hanya lewat konfirmasi deng
   assert.equal(A.payoutTransaction(g, 3, 'w-bca', '2027-03-10', 400000).tipe, 'Pemasukan');
 });
 
-test('v3.30 arisan: kartu dirender aman (escape), tombol catat hanya bila "saya" ditandai', () => {
+test('v3.31 arisan: kartu dirender aman (escape), tombol catat hanya bila "saya" ditandai', () => {
   const nodes = {};
   const el = (id) => (nodes[id] = nodes[id] || { id, html: '', textContent: '', classList: { hidden: false, add() { this.hidden = true; }, remove() { this.hidden = false; } } });
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -272,7 +272,7 @@ test('v3.30 arisan: kartu dirender aman (escape), tombol catat hanya bila "saya"
   assert.equal(nodes.arisanList.textContent, '');
 });
 
-test('v3.30 arisan: wiring halaman Utang, modul lazy, i18n ID/EN', () => {
+test('v3.31 arisan: wiring halaman Utang, modul lazy, i18n ID/EN', () => {
   const utang = read('src/utang.html');
   assert.match(utang, /<section id="arisanSection"[\s\S]*?data-action="openArisanEditor"[\s\S]*?id="arisanEmpty"[\s\S]*?id="arisanList"/);
   const lazy = read('web/lazy-modules.js');

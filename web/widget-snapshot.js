@@ -235,7 +235,7 @@
             var kind = String((w && w.kind) || '').toLowerCase();
             if (kind === 'credit_card' || kind === 'paylater') creditIds[w.id] = true;
           });
-          // v3.30: sama dengan Uang Aktif Dashboard — tagihan kartu
+          // v3.31: sama dengan Uang Aktif Dashboard — tagihan kartu
           // kredit/PayLater (saldo negatif) adalah utang, bukan uang.
           saldo = Object.keys(wb).reduce(function (acc, key) {
             if (hasWallets && !idrIds[key]) return acc;

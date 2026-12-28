@@ -74,13 +74,13 @@ deno install --entrypoint */index.ts
 
 Commit `deno.lock` bersama perubahan versi.
 
-## Job kurs valas harian (`telegram-bot`, v3.30)
+## Job kurs valas harian (`telegram-bot`, v3.31)
 
 Job `fx_rates` (hanya jalur `x-cron-secret`, jadwal `mk-fx-rates`
 07.00 WIB) mengisi tabel global `fx_rates_daily` (migrasi
-`20261228100000_fx_rates_daily.sql`). Fungsi murninya ada di
+`20261228200000_fx_rates_daily.sql`). Fungsi murninya ada di
 `telegram-bot/fx-rates.ts` dan dites di
-`tests/v330-kurs-otomatis.test.js`.
+`tests/v331-kurs-otomatis.test.js`.
 
 - Sumber: currency-api dengan URL bertanggal (hari ini WIB, lalu
   kemarin), mirror jsDelivr `@YYYY-MM-DD` lalu

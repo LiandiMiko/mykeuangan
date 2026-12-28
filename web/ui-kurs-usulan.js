@@ -1,12 +1,12 @@
 // @depends-on: ui-state.js, finance-analysis-core.js, supabase-portfolio.js
 /* global DB, Swal, callServer, refreshFromServer, escapeHtmlJS, renderHtml, getSwalClass, showActionError, t, currentLang */
 /* ============================================================
-   USULAN KURS HARIAN (v3.30) — panel "Kurs Valas" di Pengaturan,
+   USULAN KURS HARIAN (v3.31) — panel "Kurs Valas" di Pengaturan,
    dimuat malas (web/lazy-modules.js) hanya bila pengguna punya
    dompet mata uang asing.
 
    - Sumber: tabel global fx_rates_daily yang diisi job server
-     'fx_rates' sekali sehari (migrasi 20261228100000). Dibaca lewat
+     'fx_rates' sekali sehari (migrasi 20261228200000). Dibaca lewat
      api_getFxRateSuggestions, satu query ringan, di-cache 30 menit
      di memori modul. Tidak ikut getInitialData.
    - USULAN saja. Konversi saldo tetap memakai kurs tersimpan

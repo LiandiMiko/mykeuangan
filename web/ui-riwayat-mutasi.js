@@ -1,7 +1,7 @@
 // @depends-on: riwayat-log.js, ui-state.js, ui-dashboard.js, ui-wallets.js
 /* global DB, Swal, escapeHtmlJS, getSwalClass, t */
 /* ============================================================
-   DETAIL TRANSFER — Gelombang 4 v3.30 (dimuat malas)
+   DETAIL TRANSFER — Gelombang 4 v3.31 (dimuat malas)
 
    Dibuka dari laci aksi baris transfer (Histori "Mutasi &
    Investasi" dan Transaksi Terakhir). Hanya MEMBACA DB.transfers;

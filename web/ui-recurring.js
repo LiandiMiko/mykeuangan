@@ -170,7 +170,7 @@
         DB.transactions || [], DB.recurring || [],
         { today: recToday(), dismissedKeys: dismissed, limit: 3, wallets: DB.wallets || [] });
     }
-    // v3.30: tagihan yang sudah diusulkan "Pola tagihan" (ui-pola-tagihan.js,
+    // v3.31: tagihan yang sudah diusulkan "Pola tagihan" (ui-pola-tagihan.js,
     // malas) tidak diulang di kartu umum ini.
     const covers = typeof root.mkBillPatternCovers === 'function' ? root.mkBillPatternCovers : null;
     recoCandidates = covers ? cache.reco.filter((c) => !covers(c)) : cache.reco;

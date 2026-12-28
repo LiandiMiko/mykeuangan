@@ -3,14 +3,14 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.29.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.30.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
 
 Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)** dan **Aplikasi Android (`.apk` / `.aab` via Capacitor 9)** dari satu codebase yang sama — dibangun dengan **Vanilla JS modular + Static Tailwind CSS + Supabase (PostgreSQL RLS & Deno Edge Functions) + Gemini 4 Hydrogen**.
 
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.29.0-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.30.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -197,7 +197,8 @@ mykeuangan/
 │       ├── 20261227130000_client_errors.sql
 │       ├── 20261227130100_cron_watchdog_alerts.sql
 │       ├── 20261227130200_cron_log_retention.sql
-│       └── 20261228100000_fx_rates_daily.sql
+│       ├── 20261228160000_dormancy.sql
+│       └── 20261228200000_fx_rates_daily.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -891,10 +892,30 @@ Membuat `public.cron_alert_deliveries` (anti-dobel, RLS deny-all, hanya `service
 
 Membuat `public.purge_cron_logs(p_keep_days)` (SECURITY INVOKER, EXECUTE dicabut dari klien): hapus `cron.job_run_details` lebih tua dari N hari (dilewati bila pg_cron tidak ada), `cron_job_runs` lebih tua dari max(N, 30) hari, `cron_alert_deliveries` dan `client_errors` lebih tua dari 30 hari. Run tercatat di `cron_job_runs` sebagai `cron-log-retention` sehingga watchdog Step 76 ikut memantaunya. Jadwal harian `mk-cron-log-retention` (04.00 WIB) ada di `supabase/schedule.sql`. Diuji juga di image `supabase/postgres` 17 dengan pg_cron sebagai role `postgres` non-superuser. Regresi sintetis: `tests/sql/cron-watchdog-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227164740`); jadwal `mk-cron-log-retention` aktif dan run pertama manual `ok`.
 
-#### Step 78 — Kurs valas harian sebagai usulan (v3.30)
+#### Step 78 — Penangguhan otomatis dan peninjauan admin (v3.30.0)
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261228160000_dormancy.sql
+~~~
+
+Migrasi [20261228160000_dormancy.sql](./supabase/migrations/20261228160000_dormancy.sql) menggantikan aturan tujuh hari. Aktivitas memakai kalender WIB. Login sebelum penangguhan, perubahan transaksi dan transfer, termasuk Telegram dan transaksi rutin, mengulang hitungan. Admin dan akun yang ditangguhkan manual dikecualikan.
+
+| Hari | Peristiwa |
+|---|---|
+| 7, 14 | Pengingat di aplikasi dan melalui Telegram bila terhubung |
+| 20 | Penangguhan otomatis setelah pengingat terdahulu, pencabutan sesi dan pemberitahuan admin |
+| 21, 28 | Pengingat cara meminta aktivasi |
+| 29 | Peringatan terakhir yang wajib tercatat |
+| 30 | Penghapusan paling awal bila seluruh syarat terpenuhi |
+
+Saat ditangguhkan, masuk untuk meminta persetujuan admin. Persetujuan mengulang hitungan. Penolakan mengakhiri penundaan dan membuka kesempatan meminta lagi setelah 24 jam selama akun masih tersedia dan batas belum lewat. Selama keputusan tertunda, batasnya tujuh hari setelah jadwal awal. Untuk akun lama yang baru mendapat pengingat, jadwal paling awal adalah dua hari kalender setelah penangguhan dan setelah peringatan akhir pada hari sebelumnya.
+
+**Operasional.** Jeda hanya `mk-account-cleanup` saat pemasangan. Terapkan migrasi, cocokkan ledger dengan manifest, lalu pasang `admin-user-ops` dan `account-cleanup`. Tanpa `DORMANCY_ENABLED=true`, worker hanya menyimulasikan kelayakan dan mencatat run. Header `x-dry-run: true` tetap memaksa simulasi. Pastikan klien baru tersedia sebelum mengaktifkan tindakan nyata. Lihat [Audit 085](./anti-slop/audit-085-dormancy-review-2026-12-28.md).
+
+#### Step 79 — Kurs valas harian sebagai usulan (v3.31)
 
 ```sql
--- Jalankan isi file: supabase/migrations/20261228100000_fx_rates_daily.sql
+-- Jalankan isi file: supabase/migrations/20261228200000_fx_rates_daily.sql
 ```
 
 Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode ISO tiga huruf selain IDR, `rate_idr` > 0 dan < 1.000.000, `source` 1–40 karakter). RLS aktif: SELECT hanya `authenticated` (policy `using (true)`, pola `theme_catalog`), anon tanpa grant, tanpa grant/policy tulis untuk klien; hanya `service_role` yang menulis. `purge_fx_rates_daily(p_keep_days)` (SECURITY INVOKER, EXECUTE hanya `service_role`) membuang baris lebih tua dari 90 hari. `cron_watchdog_claim_alerts()` dibuat ulang dengan job `fx_rates` (ambang 26 jam). Job `fx_rates` di Edge Function `telegram-bot` (`fx-rates.ts` + `jobs.ts`, `verify_jwt = false`) mengambil kurs currency-api bertanggal untuk USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP; satu nilai hilang atau di luar rentang wajar membuat run error tanpa menulis apa pun. Jadwal harian `mk-fx-rates` (07.00 WIB) ada di `supabase/schedule.sql`. Klien hanya membaca tabel ini untuk panel usulan di Pengaturan; kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Urutan: migrasi ini, lalu deploy `telegram-bot`, lalu jadwalkan `mk-fx-rates` dan jalankan sekali manual (sebelum run pertama watchdog menandai `fx_rates` belum pernah sukses). Regresi sintetis: `tests/sql/fx-rates-daily-regression.sql` + `tests/sql/cron-watchdog-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 77.
@@ -1024,9 +1045,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.29.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.29.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.29.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.30.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.30.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.30.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

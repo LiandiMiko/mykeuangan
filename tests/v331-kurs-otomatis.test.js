@@ -1,4 +1,4 @@
-// Gelombang 4 v3.30: kurs valas harian otomatis sebagai USULAN.
+// Gelombang 4 v3.31: kurs valas harian otomatis sebagai USULAN.
 // - fungsi murni Edge Function (supabase/functions/telegram-bot/fx-rates.ts)
 // - job 'fx_rates' lewat handler telegram-bot (fake DB + fetch)
 // - migrasi/manifest/README/jadwal/runner regresi SQL
@@ -141,7 +141,7 @@ function isoShift(iso, delta) {
    1. Fungsi murni fx-rates.ts
    ============================================================ */
 
-test('v3.30 fx: daftar mata uang = ISO tiga huruf, bukan IDR, semua punya rentang wajar', () => {
+test('v3.31 fx: daftar mata uang = ISO tiga huruf, bukan IDR, semua punya rentang wajar', () => {
   const fx = loadFxPure();
   const list = plain(fx.FX_CURRENCIES);
   assert.deepEqual([...list].sort(), ['AUD', 'CNY', 'EUR', 'GBP', 'JPY', 'MYR', 'SAR', 'SGD', 'USD']);
@@ -160,7 +160,7 @@ test('v3.30 fx: daftar mata uang = ISO tiga huruf, bukan IDR, semua punya rentan
   assert.equal(fx.FX_KEEP_DAYS, 90);
 });
 
-test('v3.30 fx: payload sah -> 9 baris, kurs = 1/nilai dibulatkan 4 desimal, sumber + tanggal + fetched_at', () => {
+test('v3.31 fx: payload sah -> 9 baris, kurs = 1/nilai dibulatkan 4 desimal, sumber + tanggal + fetched_at', () => {
   const fx = loadFxPure();
   const res = plain(fx.parseFxPayload(payloadFor('2026-12-27'), {
     todayIso: '2026-12-28', fetchedAt: '2026-12-28T00:00:05Z', expectedDate: '2026-12-27',
@@ -173,7 +173,7 @@ test('v3.30 fx: payload sah -> 9 baris, kurs = 1/nilai dibulatkan 4 desimal, sum
   assert.ok(res.rows.every((r) => !('usdt' in r) && r.currency !== 'USDT'), 'kripto tidak ikut');
 });
 
-test('v3.30 fx: satu nilai aneh/hilang menolak SELURUH payload (tanpa tulis sebagian)', () => {
+test('v3.31 fx: satu nilai aneh/hilang menolak SELURUH payload (tanpa tulis sebagian)', () => {
   const fx = loadFxPure();
   const opts = { todayIso: '2026-12-28', fetchedAt: '2026-12-28T00:00:05Z' };
   const cases = [
@@ -195,7 +195,7 @@ test('v3.30 fx: satu nilai aneh/hilang menolak SELURUH payload (tanpa tulis seba
   assert.match(two.error, /USD,CNY|CNY,USD/);
 });
 
-test('v3.30 fx: tanggal payload — tidak valid, masa depan, terlalu lama, beda dari URL -> ditolak', () => {
+test('v3.31 fx: tanggal payload — tidak valid, masa depan, terlalu lama, beda dari URL -> ditolak', () => {
   const fx = loadFxPure();
   const base = { todayIso: '2026-12-28', fetchedAt: '2026-12-28T00:00:05Z' };
   const bad = [
@@ -218,7 +218,7 @@ test('v3.30 fx: tanggal payload — tidak valid, masa depan, terlalu lama, beda 
   assert.equal(fx.parseFxPayload(payloadFor('2026-12-25'), base).ok, true, 'tepat 3 hari masih diterima');
 });
 
-test('v3.30 fx: URL bertanggal (bukan @latest, bukan versi beku), tanggal tidak valid = tanpa URL', () => {
+test('v3.31 fx: URL bertanggal (bukan @latest, bukan versi beku), tanggal tidak valid = tanpa URL', () => {
   const fx = loadFxPure();
   assert.deepEqual(plain(fx.fxCandidateDates('2026-01-01')), ['2026-01-01', '2025-12-31']);
   assert.deepEqual(plain(fx.fxCandidateDates('2026-03-01')), ['2026-03-01', '2026-02-28']);
@@ -271,7 +271,7 @@ function fxFetch(respond) {
 
 const runUpdate = (db) => db.calls.find((c) => c.table === 'cron_job_runs' && c.op === 'update');
 
-test('v3.30 job fx_rates: sukses -> satu upsert 9 baris onConflict currency,rate_date, purge 90 hari, run ok', async () => {
+test('v3.31 job fx_rates: sukses -> satu upsert 9 baris onConflict currency,rate_date, purge 90 hari, run ok', async () => {
   const today = wibDay(0);
   const db = fxDb();
   const f = fxFetch((url) => (url.includes(today) ? { status: 200, body: payloadFor(today) } : { status: 404 }));
@@ -303,7 +303,7 @@ test('v3.30 job fx_rates: sukses -> satu upsert 9 baris onConflict currency,rate
   assert.deepEqual([...tables].sort(), ['cron_job_runs', 'fx_rates_daily']);
 });
 
-test('v3.30 job fx_rates: data hari ini belum terbit -> mirror lain lalu kemarin; rate_date = kemarin', async () => {
+test('v3.31 job fx_rates: data hari ini belum terbit -> mirror lain lalu kemarin; rate_date = kemarin', async () => {
   const today = wibDay(0);
   const yesterday = isoShift(today, -1);
   const db = fxDb();
@@ -318,7 +318,7 @@ test('v3.30 job fx_rates: data hari ini belum terbit -> mirror lain lalu kemarin
   assert.ok(up.payload.every((r) => r.rate_date === yesterday));
 });
 
-test('v3.30 job fx_rates: nilai aneh -> run error, TIDAK menulis apa pun, tidak mencari mirror lain', async () => {
+test('v3.31 job fx_rates: nilai aneh -> run error, TIDAK menulis apa pun, tidak mencari mirror lain', async () => {
   const today = wibDay(0);
   const db = fxDb();
   const f = fxFetch(() => ({ status: 200, body: payloadFor(today, { usd: 1 }) }));
@@ -335,7 +335,7 @@ test('v3.30 job fx_rates: nilai aneh -> run error, TIDAK menulis apa pun, tidak 
   assert.match(run.payload.error, /fx_rates: kurs hilang\/di luar rentang: USD/);
 });
 
-test('v3.30 job fx_rates: semua sumber gagal -> error tanpa tulis; upsert gagal -> tanpa purge', async () => {
+test('v3.31 job fx_rates: semua sumber gagal -> error tanpa tulis; upsert gagal -> tanpa purge', async () => {
   const db = fxDb();
   const f = fxFetch(() => new Error('network down'));
   const { handler } = loadBot(db, f);
@@ -361,7 +361,7 @@ test('v3.30 job fx_rates: semua sumber gagal -> error tanpa tulis; upsert gagal 
   assert.match(runUpdate(db3).payload.error, /fx_rates purge: function missing/);
 });
 
-test('v3.30 job fx_rates: JWT pengguna tidak bisa memicu job (hanya cron)', async () => {
+test('v3.31 job fx_rates: JWT pengguna tidak bisa memicu job (hanya cron)', async () => {
   const db = createFakeDb({
     getUser: () => ({ data: { user: { id: 'user-1' } } }),
     profiles: () => ({ data: { status: 'active' }, error: null }),
@@ -382,9 +382,9 @@ test('v3.30 job fx_rates: JWT pengguna tidak bisa memicu job (hanya cron)', asyn
    3. Migrasi, manifest, README, jadwal, runner, config
    ============================================================ */
 
-const MIGRATION = 'supabase/migrations/20261228100000_fx_rates_daily.sql';
+const MIGRATION = 'supabase/migrations/20261228200000_fx_rates_daily.sql';
 
-test('v3.30 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVOKER, watchdog', () => {
+test('v3.31 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVOKER, watchdog', () => {
   const sql = read(MIGRATION);
   assert.match(sql, /^begin;$/m);
   assert.match(sql, /^commit;$/m);
@@ -420,17 +420,17 @@ test('v3.30 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVO
   assert.equal(after, before);
 });
 
-test('v3.30 manifest pending + README Step 78 belum terpasang + runner + jadwal + config', () => {
+test('v3.31 manifest pending + README Step 78 belum terpasang + runner + jadwal + config', () => {
   const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
-  const e = manifest.migrations.find((m) => m.file === '20261228100000_fx_rates_daily.sql');
-  assert.deepEqual(plain(e), { file: '20261228100000_fx_rates_daily.sql', version: '20261228100000', name: 'fx_rates_daily', ledgerVersion: null, status: 'pending' });
-  assert.ok(manifest._comment.some((l) => /v3\.30.*20261228100000_fx_rates_daily.*pending/.test(l)));
+  const e = manifest.migrations.find((m) => m.file === '20261228200000_fx_rates_daily.sql');
+  assert.deepEqual(plain(e), { file: '20261228200000_fx_rates_daily.sql', version: '20261228200000', name: 'fx_rates_daily', ledgerVersion: null, status: 'pending' });
+  assert.ok(manifest._comment.some((l) => /v3\.31.*20261228200000_fx_rates_daily.*pending/.test(l)));
   const readme = read('README.md');
   const block = readme.split('#### Step 78')[1].split('####')[0];
-  assert.match(block, /20261228100000_fx_rates_daily\.sql/);
+  assert.match(block, /20261228200000_fx_rates_daily\.sql/);
   assert.match(block, /\*\*Belum terpasang ke produksi\.\*\*/);
   assert.match(block, /Jalankan sesudah Step 77\./);
-  assert.match(readme, /└── 20261228100000_fx_rates_daily\.sql/);
+  assert.match(readme, /└── 20261228200000_fx_rates_daily\.sql/);
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /apply tests\/sql\/fx-rates-daily-regression\.sql/);
   const reg = read('tests/sql/fx-rates-daily-regression.sql');
@@ -456,7 +456,7 @@ test('v3.30 manifest pending + README Step 78 belum terpasang + runner + jadwal 
    4. Klien: handler baca + panel usulan (lazy)
    ============================================================ */
 
-test('v3.30 klien: api_getFxRateSuggestions hanya membaca 7 hari terakhir; tabel belum ada = available:false', async () => {
+test('v3.31 klien: api_getFxRateSuggestions hanya membaca 7 hari terakhir; tabel belum ada = available:false', async () => {
   const calls = [];
   let mode = 'ok';
   const sb = {
@@ -569,7 +569,7 @@ const SERVER_ROWS = [
 ];
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
-test('v3.30 usulan kurs: baris terbaru per mata uang, baris rusak dibuang, hanya mata uang dompet', () => {
+test('v3.31 usulan kurs: baris terbaru per mata uang, baris rusak dibuang, hanya mata uang dompet', () => {
   const { api } = loadKursUi({ wallets: [] });
   const latest = plain(api.latestRatesByCurrency(SERVER_ROWS));
   assert.deepEqual(Object.keys(latest).sort(), ['JPY', 'SGD', 'USD']);
@@ -587,7 +587,7 @@ test('v3.30 usulan kurs: baris terbaru per mata uang, baris rusak dibuang, hanya
   assert.equal(rows[1].suggestion, null, 'USDT tanpa usulan otomatis (bukan ISO tiga huruf)');
 });
 
-test('v3.30 usulan kurs: applyFxSuggestions hanya mengganti kode yang dipilih, kurs lain utuh', () => {
+test('v3.31 usulan kurs: applyFxSuggestions hanya mengganti kode yang dipilih, kurs lain utuh', () => {
   const { api } = loadKursUi({ wallets: [] });
   const saved = { USD: { rate: 16000, updatedAt: '2026-12-01', source: 'manual' }, SGD: { rate: 12000, updatedAt: '2026-11-01', source: 'manual' } };
   const rows = api.buildFxSuggestionRows({ wallets: [W('u', 'USD'), W('s', 'SGD'), W('j', 'JPY')], savedRates: saved, rows: SERVER_ROWS });
@@ -602,7 +602,7 @@ test('v3.30 usulan kurs: applyFxSuggestions hanya mengganti kode yang dipilih, k
   assert.deepEqual(plain(core.normalizeManualRates(all)), all);
 });
 
-test('v3.30 panel: pengguna Rupiah saja -> panel tersembunyi tanpa query apa pun', async () => {
+test('v3.31 panel: pengguna Rupiah saja -> panel tersembunyi tanpa query apa pun', async () => {
   const ctx = loadKursUi({ wallets: [W('a', 'IDR')], serverRes: { available: true, rows: SERVER_ROWS } });
   ctx.panel.classList.remove('hide');
   ctx.sandbox.renderFxSuggestPanel();
@@ -611,7 +611,7 @@ test('v3.30 panel: pengguna Rupiah saja -> panel tersembunyi tanpa query apa pun
   assert.deepEqual(ctx.calls, []);
 });
 
-test('v3.30 panel: tampil "1 USD = Rp X (sumber, tanggal)" + Pakai/Pakai semua; render TIDAK menyimpan kurs', async () => {
+test('v3.31 panel: tampil "1 USD = Rp X (sumber, tanggal)" + Pakai/Pakai semua; render TIDAK menyimpan kurs', async () => {
   const ctx = loadKursUi({
     wallets: [W('a', 'IDR'), W('b', 'USD'), W('c', 'SGD')],
     currencyRates: { USD: { rate: 16000, updatedAt: '2026-12-01', source: 'manual' } },
@@ -642,7 +642,7 @@ test('v3.30 panel: tampil "1 USD = Rp X (sumber, tanggal)" + Pakai/Pakai semua; 
   assert.equal(ctx.calls.length, 1);
 });
 
-test('v3.30 panel: sumber dari server di-escape (tidak ada HTML mentah)', async () => {
+test('v3.31 panel: sumber dari server di-escape (tidak ada HTML mentah)', async () => {
   const ctx = loadKursUi({
     wallets: [W('b', 'USD')],
     serverRes: { available: true, rows: [{ currency: 'USD', rate_idr: 18000, source: '<img src=x onerror=alert(1)>', rate_date: '2026-12-27', fetched_at: 'a' }] },
@@ -653,7 +653,7 @@ test('v3.30 panel: sumber dari server di-escape (tidak ada HTML mentah)', async 
   assert.match(ctx.panel.html, /&lt;img src=x onerror=alert\(1\)&gt;/);
 });
 
-test('v3.30 panel: "Pakai" menyimpan lewat api_saveCurrencyRates atas aksi pengguna, lalu "Sudah dipakai"', async () => {
+test('v3.31 panel: "Pakai" menyimpan lewat api_saveCurrencyRates atas aksi pengguna, lalu "Sudah dipakai"', async () => {
   const ctx = loadKursUi({
     wallets: [W('b', 'USD'), W('c', 'SGD')],
     currencyRates: { SGD: { rate: 12000, updatedAt: '2026-11-01', source: 'manual' } },
@@ -677,7 +677,7 @@ test('v3.30 panel: "Pakai" menyimpan lewat api_saveCurrencyRates atas aksi pengg
   assert.equal(ctx.calls.filter((c) => c.fn === 'api_saveCurrencyRates').length, 1);
 });
 
-test('v3.30 panel: "Pakai semua" minta konfirmasi; batal = tidak menyimpan; setuju = semua usulan', async () => {
+test('v3.31 panel: "Pakai semua" minta konfirmasi; batal = tidak menyimpan; setuju = semua usulan', async () => {
   const ctx = loadKursUi({
     wallets: [W('b', 'USD'), W('c', 'SGD'), W('d', 'USDC')],
     currencyRates: { USD: { rate: 16000, updatedAt: '2026-12-01', source: 'manual' } },
@@ -696,7 +696,7 @@ test('v3.30 panel: "Pakai semua" minta konfirmasi; batal = tidak menyimpan; setu
   assert.equal(save.args[0].USDC, undefined, 'USDC tanpa usulan tidak diubah');
 });
 
-test('v3.30 panel: tabel belum terpasang / gagal muat -> pesan jujur, kurs manual tetap bisa diatur', async () => {
+test('v3.31 panel: tabel belum terpasang / gagal muat -> pesan jujur, kurs manual tetap bisa diatur', async () => {
   const off = loadKursUi({ wallets: [W('b', 'USD')], serverRes: { available: false, rows: [] } });
   off.sandbox.renderFxSuggestPanel();
   await tick(); await tick();
@@ -723,7 +723,7 @@ function parseArray(src, name) {
   return [...m[1].replace(/\/\/.*$/gm, '').matchAll(/'([^']+)'/g)].map((x) => x[1]);
 }
 
-test('v3.30 wiring: modul lazy sebelum ui-category-icons.js, panel berpagar dompet valas, markup tersembunyi', () => {
+test('v3.31 wiring: modul lazy sebelum ui-category-icons.js, panel berpagar dompet valas, markup tersembunyi', () => {
   const build = parseArray(read('build.mjs'), 'LAZY_MODULES');
   const lazySrc = read('web/lazy-modules.js');
   const loader = parseArray(lazySrc, 'LAZY_MODULE_FILES');
@@ -748,7 +748,7 @@ test('v3.30 wiring: modul lazy sebelum ui-category-icons.js, panel berpagar domp
   assert.equal(sandbox.mkLazy.__gates.fxSuggestMayShow(), false);
 });
 
-test('v3.30 i18n: kunci fx.* berpasangan ID/EN dan tidak kosong', () => {
+test('v3.31 i18n: kunci fx.* berpasangan ID/EN dan tidak kosong', () => {
   const { id, en } = loadI18n();
   const ids = Object.keys(id).filter((k) => k.startsWith('fx.')).sort();
   const ens = Object.keys(en).filter((k) => k.startsWith('fx.')).sort();

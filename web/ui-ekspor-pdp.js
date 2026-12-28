@@ -1,7 +1,7 @@
 // @depends-on: ui-state.js, native-bridge.js, supabase-core.js
 /* global Swal, escapeHtmlJS, getSwalClass, showActionError, localToday, t */
 /* ============================================================
-   EKSPOR DATA LENGKAP — hak portabilitas UU PDP (v3.30), dimuat
+   EKSPOR DATA LENGKAP — hak portabilitas UU PDP (v3.31), dimuat
    malas dari Pengaturan > Privasi dan dari alur hapus akun.
 
    Berbeda dari Backup JSON (ui-feat-backup.js):
@@ -20,7 +20,7 @@
    URL berlaku 7 hari (JSZip tidak tersedia di web/vendor, jadi foto
    tidak dibundel).
 
-   Daftar tabel dikunci tes tests/v330-ekspor-pdp.test.js terhadap
+   Daftar tabel dikunci tes tests/v331-ekspor-pdp.test.js terhadap
    semua tabel ber-user_id di db/*.sql + supabase/migrations: tabel
    baru wajib masuk salah satu daftar di bawah.
    ============================================================ */

@@ -14,7 +14,7 @@
   // deletion_due_in_days (int). Aktif = days_inactive < 4; Dormant =
   // days_inactive >= 4; penghapusan dalam 7 - days_inactive hari.
   const ADMIN_DORMANT_AFTER_DAYS = 4;
-  const ADMIN_DELETION_AFTER_DAYS = 7;
+  const ADMIN_DELETION_AFTER_DAYS = 30;
   const ADMIN_JUST_NOW_MINUTES = 60;
 
   // t() tinggal di src/i18n.html; bila modul dimuat sendiri (tes vm
@@ -88,6 +88,11 @@
   // Hanya untuk baris dormant; '' untuk yang aktif / tanpa data.
   function deletionCountdownText(u) {
     if (classifyAdminActivity(u) !== 'dormant') return '';
+    if (u.role === 'admin' || u.suspend_reason === 'manual') return '';
+    if (u.deletion_claimed_at) return accountText('Periksa hasil penghapusan','Check deletion outcome');
+    if (u.request_id) return accountText('Batas penundaan · ','Hold limit · ') + u.deletion_due_in_days + ' ' + admT('adm.days');
+    if (typeof u.suspend_due_in_days === 'number') return accountText('Penangguhan dalam ','Suspension in ') + u.suspend_due_in_days + ' ' + admT('adm.days');
+    if (u.suspend_reason === 'dormant_auto' && !u.deletion_due_in_days) return accountText('Menunggu pemeriksaan akhir','Awaiting final checks');
     const due = (u && typeof u.deletion_due_in_days === 'number' && Number.isFinite(u.deletion_due_in_days))
       ? Math.max(0, Math.floor(u.deletion_due_in_days))
       : Math.max(0, ADMIN_DELETION_AFTER_DAYS - (adminDaysInactive(u) || 0));
@@ -374,6 +379,7 @@
       const data = await callServer('api_getAdminData');
       if (!data) throw new Error('Supabase tidak mengembalikan data panel admin.');
       adminUsersCache = data.users || [];
+      renderAccountRequests(adminUsersCache);
       adminCurrentUserId = data.currentUserId || '';
 
       const s = data.stats || {};
@@ -392,6 +398,7 @@
     } catch (err) {
       console.error('loadAdminData error:', err);
       const errMsg = escapeHtmlJS(toUserErrorMessage(err));
+      renderAccountRequests([]);
       renderAdminNotifications([], true);
       await loadCronHealth();
       await loadActivationFunnel();
@@ -415,10 +422,74 @@
     }
   }
 
+  function accountText(id, en) {
+    return typeof document !== 'undefined' && document.documentElement?.lang === 'en' ? en : id;
+  }
+
+  function renderAccountRequests(users) {
+    const box = document.getElementById('adm-account-requests');
+    if (!box) return;
+    const rows = users.filter(u => u.request_id && !u.deletion_claimed_at);
+    const pending = rows.length;
+    box.hidden = !pending;
+    box.replaceChildren();
+    if (!pending) return;
+    const heading = document.createElement('h3');
+    heading.className = 'text-base font-bold flex items-center gap-3';
+    heading.textContent = accountText('Permintaan buka akun','Reactivation requests');
+    const badge = document.createElement('span');
+    badge.className = 'rounded-full px-2 py-1 text-xs bg-amber-100 text-amber-900';
+    badge.textContent = String(pending);
+    heading.appendChild(badge);
+    box.appendChild(heading);
+    for (const u of rows.sort((a,b) => String(a.requested_at).localeCompare(String(b.requested_at)))) {
+      const item = document.createElement('article');
+      item.className = 'mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 break-words';
+      const who = document.createElement('strong');
+      who.textContent = maskEmailsInText(u.email || u.display_name || '') + ' · ' +
+        new Date(u.requested_at).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'});
+      const reason = document.createElement('p');
+      reason.className = 'text-sm my-3 whitespace-pre-wrap';
+      reason.textContent = u.request_reason || accountText('Tanpa alasan','No reason provided');
+      item.append(who,reason);
+      for (const approve of [true,false]) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mr-2 px-4 min-h-[44px] rounded-xl text-sm font-bold '+
+          (approve ? 'bg-emerald-700 text-white' : 'bg-rose-50 text-rose-700');
+        btn.textContent = approve ? accountText('Setujui','Approve') : accountText('Tolak','Decline');
+        btn.onclick = async () => {
+          const value = approve ? 'active' : 'suspended';
+          const note = await Swal.fire({
+            titleText: btn.textContent + ' · ' + (u.email || u.display_name),
+            text: approve ? accountText('Akun akan aktif kembali.','Access will be restored.') :
+              accountText('Penundaan penghapusan akan berakhir.','The deletion hold will end.'),
+            input:'textarea', inputLabel:accountText('Catatan opsional','Optional note'),
+            inputAttributes:{ maxlength:'400' }, showCancelButton:true,
+            confirmButtonText:btn.textContent, cancelButtonText:t('btn.batal'), customClass:{popup:getSwalClass()}
+          });
+          if (!note.isConfirmed) return;
+          btn.disabled = true;
+          try {
+            const token = await promptAdminReauth({adminAction:'set_user_status',uid:u.id,email:u.email,
+              detail:value,detailLabel:btn.textContent});
+            if (!token) return;
+            await callServer('api_decideUnsuspend',u.id,value,token,u.request_id,String(note.value || ''));
+            await loadAdminData();
+          } catch (e) {
+            await Swal.fire({icon:'error',text:toUserErrorMessage(e)});
+          } finally { btn.disabled=false; }
+        };
+        item.appendChild(btn);
+      }
+      box.appendChild(item);
+    }
+  }
+
   function buildAdminUserMeta(u, mobileBtnCls) {
     const isSuspended = u.status === 'suspended';
     const statusBadge = isSuspended
-      ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">Suspended</span>'
+      ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">' + (u.suspend_reason === 'dormant_auto' ? accountText('Suspend otomatis','Automatic suspension') : accountText('Suspend manual','Manual suspension')) + '</span>'
       : '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Active</span>';
     const roleBadge = u.role === 'admin'
       ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400">Admin</span>'
@@ -785,7 +856,7 @@
   }
 
   // Tanggal hapus terjadwal untuk peringatan: peringatan dibuat hari
-  // ke-6 tidak aktif, penghapusan jatuh hari ke-7 — jadi created_at +
+  // terakhir sebelum jadwal paling awal, yaitu created_at +
   // 1 hari kalender LOKAL. '' bila created_at tidak bisa diparse
   // (jangan mengarang tanggal: pemanggil hanya menampilkan baris ini
   // bila tanggalnya ada; info dormant lain sudah ada di title/body).
@@ -815,7 +886,10 @@
   function buildAdminNotificationHtml(n) {
     const unread = !n.read_at;
     const isWarning = n.type === 'deletion_warning';
-    const typeLabel = isWarning ? admT('adm.notif_warning') : admT('adm.notif_deleted');
+    const typeLabel = isWarning ? admT('adm.notif_warning') : n.type === 'deletion_done' ? admT('adm.notif_deleted') :
+      n.type === 'unsuspend_request' ? accountText('Permintaan','Request') :
+      n.type === 'account_suspended_auto' ? accountText('Ditangguhkan','Suspended') :
+      n.type === 'unsuspend_approved' ? accountText('Disetujui','Approved') : accountText('Ditolak','Declined');
     const typeBadgeCls = isWarning
       ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'
       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';

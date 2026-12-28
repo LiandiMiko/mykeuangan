@@ -1,7 +1,7 @@
 // @depends-on: error-messages.js, finance-analysis-core.js, ui-state.js, ui-recurring.js
 /* global DB, escapeHtmlJS, renderHtml, mkActionAttrs, formatRupiah, t, localToday */
 /* ============================================================
-   POLA TAGIHAN → JADWAL — Gelombang 4 v3.30 (dimuat malas)
+   POLA TAGIHAN → JADWAL — Gelombang 4 v3.31 (dimuat malas)
 
    Mendeteksi tagihan bulanan dari riwayat PENGELUARAN: catatan
    (atau kategori) yang sama muncul >= 3 bulan BERTURUT-TURUT di
@@ -13,7 +13,7 @@
    pengguna menekan Simpan. "Abaikan" disimpan di localStorage per
    akun. Tidak ada transaksi atau jadwal yang ditulis otomatis.
 
-   Aturan tanggal (dikunci tests/v330-pola-tagihan.test.js):
+   Aturan tanggal (dikunci tests/v331-pola-tagihan.test.js):
    - semua hitungan memakai komponen ISO + Date.UTC, jadi hasil
      sama di WIB maupun UTC;
    - tiap kemunculan ditambatkan ke bulan target TERDEKAT (bulan

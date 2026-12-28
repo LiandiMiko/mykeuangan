@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Gelombang 4 v3.30: kurs valas harian (usulan). authenticated hanya
+-- Gelombang 4 v3.31: kurs valas harian (usulan). authenticated hanya
 -- membaca, anon tidak bisa membaca, penulisan hanya service_role,
 -- CHECK menolak nilai aneh, retensi lewat purge_fx_rates_daily.
 -- Disposable full-chain fixture; semua baris di-rollback.

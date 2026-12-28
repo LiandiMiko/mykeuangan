@@ -529,7 +529,7 @@
       s.goalGoldGrams = clean;
       return cloneVal({ goalGoldGrams: s.goalGoldGrams });
     },
-    // v3.30 demo: cermin api_saveCreditWalletMeta / api_saveArisanGroups
+    // v3.31 demo: cermin api_saveCreditWalletMeta / api_saveArisanGroups
     // asli — patch di atas peta sesi, validasi strict yang sama.
     api_saveCreditWalletMeta: (patch) => {
       const s = ensureDemoState();
