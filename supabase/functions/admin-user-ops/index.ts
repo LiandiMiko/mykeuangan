@@ -340,7 +340,26 @@ Deno.serve(async (req) => {
       adminClient, body.reauthToken, authData.user.id, action, userId, newValue, serviceRoleKey);
     if (!reauthMethod) return jsonResponse(req, REAUTH_REQUIRED_BODY, 401);
 
-    const patch = isRoleChange ? { role: newValue } : { status: newValue };
+    // A decision uses the same single-use proof as the corresponding
+    // status operation. The RPC locks the exact pending request.
+    if (!isRoleChange && body.requestId !== undefined) {
+      if (typeof body.requestId !== 'string' || typeof body.note !== 'string' ||
+          body.note.length > 400 || target.status !== 'suspended') {
+        return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
+      }
+      const approve = newValue === 'active';
+      const { error } = await adminClient.rpc('decide_unsuspend_request', {
+        p_actor: authData.user.id, p_user: userId, p_request: body.requestId,
+        p_approve: approve, p_note: body.note.trim(),
+      });
+      if (error) return jsonResponse(req, { error: 'Muat ulang permintaan dan coba lagi.' }, 409);
+      await notifyUserByTelegram(adminClient, userId, approve
+        ? 'Permintaan disetujui. Akun aktif kembali.'
+        : 'Permintaan ditolak. Masuk untuk melihat catatan admin dan batas waktu.');
+      return jsonResponse(req, { success: true });
+    }
+    const patch = isRoleChange ? { role: newValue } :
+      { status: newValue, suspend_reason: newValue === 'suspended' ? 'manual' : null };
     const { error: updateError } = await adminClient.from('profiles').update(patch).eq('id', userId);
     if (updateError) {
       // C4: jangan bocorkan pesan DB mentah ke klien.
