@@ -1100,7 +1100,13 @@
     if (op === 'api_saveQuickTemplates') return 'quickTemplates';
     if (op === 'api_saveCategoryRules') return 'categoryRules';
     if (op === 'api_saveCategoryIcons') return 'categoryIcons';
-    if (op === 'api_saveGoalGoldGrams') return 'goalGoldGrams';
+    // v3.29: patch gram satu goal berbagi target dengan api_saveGoal
+    // goal itu — tertahan bersama bila simpan goal-nya gagal/konflik.
+    // Patch gabungan (restore) memakai target sendiri.
+    if (op === 'api_saveGoalGoldGrams') {
+      const p = a[0];
+      return p && typeof p === 'object' && typeof p.goalId === 'string' && p.goalId ? 'goal:' + p.goalId : 'goalGoldGrams';
+    }
     if (op === 'api_saveSubscriptionTracker') return 'subscriptionTracker';
     if (op === 'api_saveZakatSettings') return 'zakatSettings';
     if (op === 'api_saveReminderSettings') return 'reminderSettings';
@@ -1360,8 +1366,12 @@
           payload.args[0] && typeof payload.args[0] === 'object') {
         res.categoryIcons = payload.args[0];
       } else if (op === 'api_saveGoalGoldGrams' && payload && Array.isArray(payload.args) &&
-          payload.args[0] && typeof payload.args[0] === 'object') {
-        res.goalGoldGrams = payload.args[0];
+          payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
+          typeof root.FinancePro.normalizeGoalGoldPatch === 'function') {
+        // Antrean menyimpan PATCH (bukan snapshot): diterapkan berurutan
+        // di atas peta terbaru dari server.
+        const { patches } = root.FinancePro.normalizeGoalGoldPatch(payload.args[0]);
+        res.goalGoldGrams = root.FinancePro.applyGoalGoldPatches(res.goalGoldGrams || {}, patches);
       } else if (op === 'api_saveSubscriptionTracker' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object') {
         res.subscriptionTracker = payload.args[0];

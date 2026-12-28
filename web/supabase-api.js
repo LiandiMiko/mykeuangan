@@ -511,15 +511,19 @@
       s.categoryIcons = icons;
       return cloneVal({ categoryIcons: s.categoryIcons });
     },
-    // v3.29 demo: gram per target emas hidup di state sesi.
-    api_saveGoalGoldGrams: (map) => {
+    // v3.29 demo: gram per target emas hidup di state sesi — patch
+    // diterapkan di atas peta sesi, cermin api_saveGoalGoldGrams asli.
+    api_saveGoalGoldGrams: (patch) => {
       const s = ensureDemoState();
       const fp = root.FinancePro;
-      if (!fp || typeof fp.normalizeGoalGoldGrams !== 'function') {
+      if (!fp || typeof fp.normalizeGoalGoldPatch !== 'function') {
         throw new Error('Modul target emas belum siap. Muat ulang aplikasi.');
       }
-      const { map: clean, errors } = fp.normalizeGoalGoldGrams(map, { strict: true });
+      const { patches, errors } = fp.normalizeGoalGoldPatch(patch);
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const next = fp.pruneGoalGoldMap(fp.applyGoalGoldPatches(s.goalGoldGrams || {}, patches), (s.goals || []).map((g) => String(g.id)));
+      const { map: clean, errors: mapErrors } = fp.normalizeGoalGoldGrams(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.goalGoldGrams = clean;
       return cloneVal({ goalGoldGrams: s.goalGoldGrams });
     },

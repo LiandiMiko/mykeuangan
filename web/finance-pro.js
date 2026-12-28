@@ -1776,6 +1776,55 @@
     }
     return { map, errors: strict ? errors : [] };
   }
+  // Simpan lewat PATCH per goal, bukan snapshot peta utuh: perangkat
+  // basi / antrean offline tidak boleh mengembalikan gram goal LAIN ke
+  // nilai lama. Bentuk: { goalId, entry } (entry null = hapus entri
+  // goal itu) atau { patches: [ ... ] } untuk gabung banyak entri
+  // (restore). Entry divalidasi strict sama dengan simpan biasa.
+  function normalizeGoalGoldPatch(raw) {
+    const fail = (msg) => ({ patches: [], errors: [msg] });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('Perubahan target emas tidak valid.');
+    const many = Object.prototype.hasOwnProperty.call(raw, 'patches');
+    if (many && Object.keys(raw).length !== 1) return fail('Perubahan target emas tidak valid.');
+    const list = many ? raw.patches : [raw];
+    if (!Array.isArray(list) || !list.length || list.length > GOAL_GOLD_MAX_ENTRIES) return fail('Perubahan target emas tidak valid.');
+    const errors = [];
+    const patches = [];
+    list.forEach((p) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p) || !Object.prototype.hasOwnProperty.call(p, 'entry')
+        || Object.keys(p).some((k) => k !== 'goalId' && k !== 'entry')) {
+        errors.push('Perubahan target emas tidak valid.');
+        return;
+      }
+      const id = typeof p.goalId === 'string' ? p.goalId : '';
+      if (!GOAL_GOLD_ID_RE.test(id)) { errors.push('ID target emas tidak valid.'); return; }
+      if (p.entry === null) { patches.push({ goalId: id, entry: null }); return; }
+      const res = normalizeGoalGoldGrams({ [id]: p.entry }, { strict: true });
+      if (res.errors.length || !res.map[id]) { errors.push(...(res.errors.length ? res.errors : ['Data gram untuk target tidak valid.'])); return; }
+      patches.push({ goalId: id, entry: res.map[id] });
+    });
+    return { patches: errors.length ? [] : patches, errors };
+  }
+  // Terapkan patch di atas peta (dibaca longgar) — goal lain tidak
+  // tersentuh; entry null menghapus satu entri.
+  function applyGoalGoldPatches(map, patches) {
+    const next = Object.assign({}, normalizeGoalGoldGrams(map).map);
+    (Array.isArray(patches) ? patches : []).forEach((p) => {
+      if (!p || !p.goalId) return;
+      if (p.entry === null) delete next[p.goalId];
+      else next[p.goalId] = p.entry;
+    });
+    return next;
+  }
+  // Pangkas entri goal yang sudah tidak ada. Daftar id harus segar
+  // (dari server); null = tidak diketahui, peta tidak diubah.
+  function pruneGoalGoldMap(map, goalIds) {
+    if (!Array.isArray(goalIds)) return Object.assign({}, map);
+    const keep = new Set(goalIds.map(String));
+    const next = {};
+    Object.keys(map || {}).forEach((id) => { if (keep.has(id)) next[id] = map[id]; });
+    return next;
+  }
   // Harga per gram dari aset emas pengguna: rata-rata tertimbang
   // seluruh aset emas (Σ value ÷ Σ gram). Tanggal = riwayat nilai
   // aset emas terbaru (asset_value_history, termasuk price_refresh
@@ -1863,7 +1912,8 @@
     ZAKAT_CATEGORY, ZAKAT_NISAB_GOLD_GRAMS, ZAKAT_RATE, ZAKAT_GRAMS_PER_TROY_OUNCE,
     normalizeReminderSettings, reminderDefaultSettings, anyReminderOn,
     REMINDER_HOURS_WIB, REMINDER_DEFAULT_HOUR_WIB,
-    normalizeGoalGoldGrams, goalGoldAssetPrice, resolveGoalGoldPrice,
+    normalizeGoalGoldGrams, normalizeGoalGoldPatch, applyGoalGoldPatches, pruneGoalGoldMap,
+    goalGoldAssetPrice, resolveGoalGoldPrice,
     goalGoldTargetAmount, goalGoldProgress, cleanGoalGoldGrams, cleanGoalGoldPrice,
     GOAL_GOLD_MAX_GRAMS, GOAL_GOLD_MAX_ENTRIES,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance

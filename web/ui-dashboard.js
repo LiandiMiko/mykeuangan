@@ -1411,13 +1411,20 @@
   // Hapus goal = entri gram-nya ikut dibersihkan (aksi pengguna yang
   // sama). Gagal bersih tidak membatalkan hapus: entri yatim tidak
   // tampil di mana pun dan dipangkas saat simpan gram berikutnya.
+  // Patch hapus satu entri (bukan peta utuh): entri goal lain yang
+  // diubah perangkat lain tidak ikut tertimpa.
   async function dropGoalGoldEntry(id) {
     const map = DB.goalGoldGrams && typeof DB.goalGoldGrams === 'object' ? DB.goalGoldGrams : null;
     if (!map || !Object.prototype.hasOwnProperty.call(map, String(id))) return;
-    const next = Object.assign({}, map);
-    delete next[String(id)];
-    const saved = await callServer('api_saveGoalGoldGrams', next);
-    DB.goalGoldGrams = (saved && saved.goalGoldGrams && typeof saved.goalGoldGrams === 'object') ? saved.goalGoldGrams : next;
+    const patch = { goalId: String(id), entry: null };
+    const saved = await callServer('api_saveGoalGoldGrams', patch);
+    if (saved && saved.goalGoldGrams && typeof saved.goalGoldGrams === 'object') {
+      DB.goalGoldGrams = saved.goalGoldGrams;
+    } else {
+      const next = Object.assign({}, map);
+      delete next[String(id)];
+      DB.goalGoldGrams = next;
+    }
   }
 
   async function deleteGoal(id) {

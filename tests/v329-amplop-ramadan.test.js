@@ -145,20 +145,180 @@ test('v3.29 amplop: usulan = budget periode > belanja Ramadan lalu > bawaan; THR
   assert.equal(A.lastThrIncome([{ tanggal: '2026-03-18', tipe: 'Pemasukan', kategori: 'Gaji', keterangan: 'THR 2026', nominal: 7000000 }, { tanggal: '2026-03-18', tipe: 'Pemasukan', kategori: 'Gaji', nominal: 9000000 }], [], prev), 7000000);
 });
 
-test('v3.29 amplop: rencana tulis hanya dari amplop tercentang bernominal; kategori baru ditandai', () => {
+test('v3.29 amplop: rencana tulis hanya dari amplop tercentang bernominal; nilai lama dari periode yang DITULIS', () => {
+  const ctx = {
+    budgets: [
+      { id: 'b1', kategori: 'Mudik', bulan: '2027-03', jumlah: 500000, version: 4 },
+      { id: 'b2', kategori: 'Mudik', bulan: '2027-02', jumlah: 300000, version: 1 }
+    ],
+    categories: { pengeluaran: ['mudik'] },
+    periods: ['2027-02', '2027-03']
+  };
   const plan = A.buildAmplopPlan([
-    { key: 'zakat_fitrah', category: 'Zakat Fitrah', checked: true, amount: 200000, categoryExists: false, budgetAmount: null },
-    { key: 'mudik', category: 'mudik', checked: true, amount: 1500000, categoryExists: true, budgetAmount: 500000 },
+    // budgetAmount basi di baris (999) tidak dipercaya.
+    { key: 'zakat_fitrah', category: 'Zakat Fitrah', checked: true, amount: 200000, categoryExists: false, budgetAmount: 999 },
+    { key: 'mudik', category: 'mudik', checked: true, amount: 1500000, categoryExists: true, budgetAmount: null },
     { key: 'baju', category: 'Baju Lebaran', checked: false, amount: 750000, categoryExists: false },
     { key: 'angpao', category: 'Angpao/Salam Tempel', checked: true, amount: 0, categoryExists: false },
     { key: 'takjil', category: 'Takjil & Bukber', checked: true, amount: -5, categoryExists: false }
-  ], '2027-03');
+  ], '2027-03', ctx);
   assert.equal(plan.period, '2027-03');
-  assert.deepEqual(plan.items.map((it) => [it.category, it.amount, it.createCategory, it.previousAmount]), [
-    ['Zakat Fitrah', 200000, true, null],
-    ['mudik', 1500000, false, 500000]
+  assert.deepEqual(plan.items.map((it) => [it.category, it.amount, it.createCategory, it.previousAmount, it.previousVersion]), [
+    ['Zakat Fitrah', 200000, true, null, null],
+    ['mudik', 1500000, false, 500000, 4]
   ]);
+  assert.deepEqual(plan.items[1].otherPeriods, [{ period: '2027-02', amount: 300000 }], 'amplop kategori sama di periode musim lain dilaporkan');
+  assert.equal(plan.items[1].base.id, 'b1');
   assert.equal(plan.total, 1700000);
+  // Penjaga sesaat sebelum tulis.
+  assert.equal(A.planItemStillMatches(plan.items[1], ctx.budgets, '2027-03'), true);
+  assert.equal(A.planItemStillMatches(plan.items[1], [{ kategori: 'Mudik', bulan: '2027-03', jumlah: 700000 }], '2027-03'), false, 'nominal berubah sesudah tinjau');
+  assert.equal(A.planItemStillMatches(plan.items[0], [{ kategori: 'Zakat Fitrah', bulan: '2027-03', jumlah: 1 }], '2027-03'), false, 'tadinya baru, kini sudah ada');
+});
+
+test('v3.29 amplop: ganti periode menghitung ulang usulan (budget lama, sumber, nominal) ke dua arah', () => {
+  const budgets = [{ kategori: 'Mudik', bulan: '2027-02', jumlah: 3000000, version: 4 }];
+  const base = { categories: { pengeluaran: ['Mudik'] }, budgets, transactions: [], wallets: [] };
+  const march = A.buildAmplopSuggestions(Object.assign({ period: '2027-03' }, base)).map((r) => Object.assign(r, { checked: true }));
+  const mudikMarch = march.find((r) => r.key === 'mudik');
+  assert.deepEqual([mudikMarch.budgetAmount, mudikMarch.source, mudikMarch.amount], [null, 'default', 1500000]);
+  // Maret -> Februari: budget Rp 3 jt terdeteksi, nominal usulan ikut.
+  const feb = A.rebaseAmplopRows(march, A.buildAmplopSuggestions(Object.assign({ period: '2027-02' }, base)));
+  const mudikFeb = feb.find((r) => r.key === 'mudik');
+  assert.deepEqual([mudikFeb.budgetAmount, mudikFeb.source, mudikFeb.amount, mudikFeb.period], [3000000, 'budget', 3000000, '2027-02']);
+  // Februari -> Maret: kembali "baru" dengan usulan bawaan.
+  const back = A.rebaseAmplopRows(feb, A.buildAmplopSuggestions(Object.assign({ period: '2027-03' }, base)));
+  const mudikBack = back.find((r) => r.key === 'mudik');
+  assert.deepEqual([mudikBack.budgetAmount, mudikBack.source, mudikBack.amount], [null, 'default', 1500000]);
+  // Nominal yang diketik pengguna + centang dipertahankan.
+  const typed = march.map((r) => (r.key === 'mudik' ? Object.assign({}, r, { amount: 2000000, checked: false }) : r));
+  const kept = A.rebaseAmplopRows(typed, A.buildAmplopSuggestions(Object.assign({ period: '2027-02' }, base))).find((r) => r.key === 'mudik');
+  assert.deepEqual([kept.amount, kept.edited, kept.checked, kept.budgetAmount], [2000000, true, false, 3000000]);
+});
+
+function i18nDict() {
+  const html = read('src/i18n.html');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  return vm.runInNewContext(`${script}\n({ id: I18N.id });`, {
+    localStorage: { getItem: () => 'id', setItem: () => {} },
+    document: { addEventListener: () => {}, querySelectorAll: () => [] },
+    window: {}
+  }).id;
+}
+const DICT_ID = i18nDict();
+
+// Jalankan sheet sungguhan (vm + DOM palsu): Swal.fire pertama =
+// sheet (langkah pengguna dijalankan), kedua = layar tinjau (dikonfirmasi).
+async function runSheetFlow({ budgets, payrollDay, steps }) {
+  const calls = [];
+  const els = new Map();
+  const el = (id) => {
+    if (!els.has(id)) els.set(id, { id, value: '', checked: false, textContent: '', classList: { add() {}, remove() {}, toggle() {} } });
+    return els.get(id);
+  };
+  const fires = [];
+  const DB = { payrollDay, budgets: budgets.map((b) => Object.assign({}, b)), categories: { pengeluaran: ['Makan', 'Mudik'] }, transactions: [], wallets: [] };
+  const sandbox = {
+    console, DB,
+    t: (k) => DICT_ID[k] || k,
+    formatRupiah: (n) => 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID') + ',00',
+    escapeHtmlJS: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+    mkActionAttrs: () => '',
+    formatNominalInputValue: (v) => (v === '' || v == null ? '' : Math.round(Number(v)).toLocaleString('id-ID')),
+    parseFormattedNominal: (v) => Number(String(v).replace(/\./g, '')),
+    bindNominalInputs() {},
+    renderSelectOptions: (sel, items, _label, selected) => { sel.options = items.map((i) => i.value); sel.value = selected; },
+    getPeriodLabel: (p) => p,
+    localToday: () => '2026-12-28',
+    getSwalClass: () => '',
+    localStorage: { getItem: () => null, setItem() {} },
+    callServer: async (op, ...args) => {
+      calls.push([op, args.map((a) => (a && typeof a === 'object' ? JSON.parse(JSON.stringify(a)) : a))]);
+      if (op === 'api_saveBudget') return { budgets: DB.budgets };
+      if (op === 'api_addCategory') return { categories: DB.categories };
+      return {};
+    },
+    refreshFromServer: async () => {},
+    showActionError: (e) => { throw e; },
+    document: { getElementById: el },
+    Swal: {
+      fire: async (opts) => {
+        fires.push(opts);
+        if (fires.length === 1) {
+          for (const m of opts.html.matchAll(/id="(amplop[^"]+)"([^>]*)>/g)) {
+            const e = el(m[1]);
+            const v = /value="([^"]*)"/.exec(m[2]);
+            if (v) e.value = v[1];
+            e.checked = /\schecked(\s|$)/.test(m[2]);
+          }
+          opts.didOpen();
+          steps(el, () => sandbox.amplopSheetSync());
+          return { isConfirmed: true, value: opts.preConfirm() };
+        }
+        if (fires.length === 2) return { isConfirmed: true, isDenied: false };
+        return {};
+      },
+      showLoading() {},
+      showValidationMessage(m) { throw new Error('validasi: ' + m); }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(moduleSrc, sandbox, { filename: 'ui-amplop-ramadan.js' });
+  await sandbox.openAmplopRamadan();
+  const saves = calls.filter((c) => c[0] === 'api_saveBudget').map((c) => c[1]);
+  return { review: fires[1].html, saves, el };
+}
+const reviewRow = (html, name) => {
+  const li = html.split('<li').find((part) => part.includes('>' + name + '<'));
+  return li ? li.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim() : '';
+};
+
+test('v3.29 amplop: layar tinjau + simpan mengikuti periode yang dipilih (Maret -> Februari, budget Rp 3 jt tidak tertimpa diam-diam)', async () => {
+  const budgets = [{ id: 'b-mudik', kategori: 'Mudik', bulan: '2027-02', jumlah: 3000000, version: 4 }];
+  // Tanpa mengetik: usulan ikut budget periode baru.
+  const plain = await runSheetFlow({ budgets, payrollDay: 25, steps: (el, sync) => { el('amplopPeriod').value = '2027-02'; sync(); } });
+  assert.match(reviewRow(plain.review, 'Mudik'), /ubah Rp 3\.000\.000 → Rp 3\.000\.000/);
+  assert.equal(plain.el('amplopAmt-mudik').value, '3.000.000', 'kolom nominal ikut diperbarui');
+  assert.match(plain.el('amplopHint-mudik').textContent, /Budget periode ini: Rp 3\.000\.000/);
+  const mudikSave = plain.saves.find((a) => a[0] === 'Mudik');
+  assert.deepEqual(mudikSave.slice(0, 4), ['Mudik', '2027-02', 3000000, 4], 'versi dari layar tinjau dikirim');
+  assert.equal(mudikSave[4].id, 'b-mudik');
+  assert.ok(plain.saves.every((a) => a[1] === '2027-02'));
+  // Nominal diketik pengguna sebelum ganti periode: dipertahankan, tinjau jujur menyebut nilai lama.
+  const typed = await runSheetFlow({ budgets, payrollDay: 25, steps: (el, sync) => {
+    el('amplopAmt-mudik').value = '2.000.000'; sync();
+    el('amplopPeriod').value = '2027-02'; sync();
+  } });
+  assert.match(reviewRow(typed.review, 'Mudik'), /ubah Rp 3\.000\.000 → Rp 2\.000\.000/);
+  assert.deepEqual(typed.saves.find((a) => a[0] === 'Mudik').slice(0, 4), ['Mudik', '2027-02', 2000000, 4]);
+});
+
+test('v3.29 amplop: arah sebaliknya — budget di periode bawaan, pindah ke periode kosong = "baru" + peringatan amplop ganda', async () => {
+  const budgets = [{ id: 'b-mar', kategori: 'Mudik', bulan: '2027-03', jumlah: 2000000, version: 7 }];
+  const flow = await runSheetFlow({ budgets, payrollDay: 25, steps: (el, sync) => { el('amplopPeriod').value = '2027-02'; sync(); } });
+  const row = reviewRow(flow.review, 'Mudik');
+  assert.match(row, /baru Rp 1\.500\.000/, 'bukan "ubah": tidak ada budget Mudik di Februari');
+  assert.match(row, /Sudah ada amplop di 2027-03 \(Rp 2\.000\.000\); ringkasan musim menjumlahkan keduanya/);
+  const save = flow.saves.find((a) => a[0] === 'Mudik');
+  assert.deepEqual(save.slice(0, 3), ['Mudik', '2027-02', 1500000]);
+  assert.equal(save[3], undefined, 'budget baru: tanpa versi/base periode lain');
+  assert.equal(save[4], undefined);
+});
+
+test('v3.29 amplop: reset periode karena tanggal diubah ikut menghitung ulang usulan', async () => {
+  const budgets = [{ id: 'b-apr', kategori: 'Mudik', bulan: '2027-04', jumlah: 1200000, version: 2 }];
+  const flow = await runSheetFlow({ budgets, payrollDay: 25, steps: (el, sync) => {
+    el('amplopPeriod').value = '2027-02'; sync();
+    // Tanggal digeser: Februari tidak lagi masuk rentang musim ->
+    // periode kembali ke bawaan (H-1 Lebaran = 26 Mar -> siklus April).
+    el('amplopRamadanStart').value = '2027-02-26';
+    el('amplopSyawalStart').value = '2027-03-27';
+    sync();
+  } });
+  assert.match(reviewRow(flow.review, 'Mudik'), /ubah Rp 1\.200\.000 → Rp 1\.200\.000/);
+  assert.deepEqual(flow.saves.find((a) => a[0] === 'Mudik').slice(0, 4), ['Mudik', '2027-04', 1200000, 2]);
+  assert.ok(flow.saves.every((a) => a[1] === '2027-04'));
 });
 
 test('v3.29 amplop: progres musim — aktif 1 Ramadan s.d. Lebaran +7, terpakai vs amplop per kategori', () => {

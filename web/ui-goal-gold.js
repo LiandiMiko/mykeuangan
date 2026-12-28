@@ -159,23 +159,23 @@
     return { enabled: true, grams, targetAmount, entry };
   }
 
-  // Entri goal yang sudah tidak ada dipangkas setiap kali peta
-  // disimpan (sisa hapus dari perangkat lain / bersih yang gagal).
-  function pruneToGoals(map, keepId) {
-    const ids = new Set((DB.goals || []).map((g) => String(g.id)));
-    if (keepId) ids.add(String(keepId));
-    Object.keys(map).forEach((k) => { if (!ids.has(k)) delete map[k]; });
-    return map;
-  }
-  async function saveMap(next) {
+  // Simpan PATCH satu goal (bukan peta utuh): server membaca peta
+  // terkini, menerapkan patch, dan memangkas entri goal yang sudah
+  // tidak ada — gram goal lain dari perangkat lain tidak tertimpa.
+  // Offline: antrean menyimpan patch dengan target 'goal:<id>' sehingga
+  // ikut tertahan bila simpan goal-nya konflik.
+  async function savePatch(patch) {
+    let saved;
     try {
-      const saved = await callServer('api_saveGoalGoldGrams', next);
-      DB.goalGoldGrams = (saved && saved.goalGoldGrams && typeof saved.goalGoldGrams === 'object') ? saved.goalGoldGrams : next;
+      saved = await callServer('api_saveGoalGoldGrams', patch);
     } catch (e) {
       const err = new Error(t('goal.gold_save_failed'));
       err.userMessage = t('goal.gold_save_failed') + ' ' + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(e) : '');
       throw err;
     }
+    DB.goalGoldGrams = (saved && saved.goalGoldGrams && typeof saved.goalGoldGrams === 'object')
+      ? saved.goalGoldGrams
+      : fp().applyGoalGoldPatches(goldMap(), [patch]);
     if (typeof root.renderFinancialGoals === 'function') root.renderFinancialGoals();
   }
 
@@ -184,19 +184,13 @@
   // offline sehingga id-nya belum ada untuk dipetakan).
   async function persistAfterSave(goalId, gold) {
     const id = goalId ? String(goalId) : '';
-    const map = goldMap();
-    const had = Boolean(id) && Object.prototype.hasOwnProperty.call(map, id);
+    const had = Boolean(id) && Object.prototype.hasOwnProperty.call(goldMap(), id);
     if (!gold || !gold.enabled) {
-      if (!had) return '';
-      const next = pruneToGoals(Object.assign({}, map));
-      delete next[id];
-      await saveMap(next);
+      if (had) await savePatch({ goalId: id, entry: null });
       return '';
     }
     if (!id) return t('goal.gold_offline_pending');
-    const next = pruneToGoals(Object.assign({}, map), id);
-    next[id] = gold.entry;
-    await saveMap(next);
+    await savePatch({ goalId: id, entry: gold.entry });
     return '';
   }
 
@@ -251,6 +245,6 @@
     }
   }
 
-  root.mkGoalGold = { formSectionHtml, bindForm, readForm, persistAfterSave, parseGramInput, formatGramInput, pruneToGoals };
+  root.mkGoalGold = { formSectionHtml, bindForm, readForm, persistAfterSave, parseGramInput, formatGramInput };
   Object.assign(root, { goalGoldFormSync, refreshGoalGoldTarget });
 })(typeof window !== 'undefined' ? window : globalThis);

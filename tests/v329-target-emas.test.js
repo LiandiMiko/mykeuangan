@@ -188,7 +188,11 @@ test('v3.29 emas: kartu goal menampilkan "x,xx g dari y g" + estimasi harga kini
   assert.deepEqual(calls, []);
 });
 
-test('v3.29 emas: hapus goal membersihkan entri goalGoldGrams-nya', async () => {
+test('v3.29 emas: hapus goal membersihkan entri goalGoldGrams-nya lewat patch satu entri', async () => {
+  // Peta server sudah berisi gram g-2 terbaru dari perangkat lain (7 g);
+  // DB perangkat ini masih basi (1 g). Patch null tidak boleh
+  // mengembalikan g-2 ke nilai basi.
+  const server = { 'g-1': { grams: 5 }, 'g-2': { grams: 7 } };
   const DB = {
     wallets: [], transactions: [], assets: [],
     goals: [{ id: 'g-1', name: 'A', targetAmount: 1, currentAmount: 0, version: 2 }, { id: 'g-2', name: 'B', targetAmount: 1, currentAmount: 0 }],
@@ -197,16 +201,107 @@ test('v3.29 emas: hapus goal membersihkan entri goalGoldGrams-nya', async () => 
   const { sandbox, calls } = loadDashboard(DB, {
     responses: {
       api_deleteGoal: (id) => ({ deletedGoalId: id }),
-      api_saveGoalGoldGrams: (map) => ({ goalGoldGrams: map })
+      api_saveGoalGoldGrams: (patch) => ({ goalGoldGrams: FP.applyGoalGoldPatches(server, FP.normalizeGoalGoldPatch(patch).patches) })
     }
   });
   await sandbox.deleteGoal('g-1');
   assert.deepEqual(calls.map((c) => c[0]), ['api_deleteGoal', 'api_saveGoalGoldGrams']);
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[1][1][0])), { 'g-2': { grams: 1 } });
-  assert.deepEqual(JSON.parse(JSON.stringify(DB.goalGoldGrams)), { 'g-2': { grams: 1 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1][1][0])), { goalId: 'g-1', entry: null }, 'patch, bukan peta utuh');
+  assert.deepEqual(JSON.parse(JSON.stringify(DB.goalGoldGrams)), { 'g-2': { grams: 7 } }, 'peta dari server: g-2 tidak kembali basi');
   calls.length = 0;
   await sandbox.deleteGoal('g-2-tanpa-emas');
   assert.deepEqual(calls.map((c) => c[0]), ['api_deleteGoal'], 'goal tanpa entri emas: tidak ada tulis tambahan');
+  // Antrean offline (respons tanpa peta): patch diterapkan lokal.
+  const offline = loadDashboard({ wallets: [], transactions: [], assets: [], goals: [{ id: 'g-1' }], goalGoldGrams: { 'g-1': { grams: 5 }, 'g-9': { grams: 2 } } },
+    { responses: { api_deleteGoal: (id) => ({ deletedGoalId: id }), api_saveGoalGoldGrams: () => ({ _offlineQueued: true }) } });
+  await offline.sandbox.deleteGoal('g-1');
+  assert.deepEqual(JSON.parse(JSON.stringify(offline.sandbox.DB.goalGoldGrams)), { 'g-9': { grams: 2 } });
+});
+
+test('v3.29 emas: patch { goalId, entry | null } — tidak menghapus entri goal lain, null menghapus satu, validasi strict', () => {
+  const base = { a: { grams: 1 }, b: { grams: 2, manualPricePerGram: 2400000, priceUpdatedAt: '2026-12-01' } };
+  const set = FP.normalizeGoalGoldPatch({ goalId: 'c', entry: { grams: 3 } });
+  assert.deepEqual(set.errors, []);
+  assert.deepEqual(JSON.parse(JSON.stringify(FP.applyGoalGoldPatches(base, set.patches))), Object.assign({}, base, { c: { grams: 3 } }));
+  const del = FP.normalizeGoalGoldPatch({ goalId: 'a', entry: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(FP.applyGoalGoldPatches(base, del.patches))), { b: base.b }, 'null menghapus satu entri saja');
+  const many = FP.normalizeGoalGoldPatch({ patches: [{ goalId: 'a', entry: { grams: 9 } }, { goalId: 'b', entry: null }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(FP.applyGoalGoldPatches(base, many.patches))), { a: { grams: 9 } });
+  for (const bad of [
+    null, [], 'x', { goalId: 'a' }, { entry: null }, { goalId: 'a b', entry: null }, { goalId: 5, entry: null },
+    { goalId: 'a', entry: { grams: 0 } }, { goalId: 'a', entry: { grams: '3' } }, { goalId: 'a', entry: null, extra: 1 },
+    { patches: [] }, { patches: [{ goalId: 'a', entry: null }], goalId: 'b' }, { patches: new Array(101).fill({ goalId: 'a', entry: null }) }
+  ]) {
+    const res = FP.normalizeGoalGoldPatch(bad);
+    assert.ok(res.errors.length > 0, JSON.stringify(bad).slice(0, 60));
+    assert.deepEqual(res.patches, []);
+  }
+  assert.deepEqual(JSON.parse(JSON.stringify(FP.pruneGoalGoldMap(base, ['b']))), { b: base.b });
+  assert.deepEqual(FP.pruneGoalGoldMap(base, null), base, 'daftar goal tidak diketahui: tidak dipangkas');
+});
+
+function loadAdminHandlers(server) {
+  const writes = [];
+  const fakeSb = {
+    from(table) {
+      if (table === 'settings') {
+        return { select: () => ({ eq: (_k, key) => ({ maybeSingle: async () => ({ data: server.settings[key] !== undefined ? { value: server.settings[key] } : null, error: null }) }) }) };
+      }
+      if (table === 'financial_goals') return { select: async () => ({ data: server.goals.map((id) => ({ id })), error: null }) };
+      throw new Error('tabel tak terduga ' + table);
+    }
+  };
+  const sandbox = {
+    console, FinancePro: FP,
+    __mkSb: {
+      sb: fakeSb, handlers: {},
+      fail: (e) => { if (e) throw e; },
+      fetchAll: async () => [],
+      setSetting: async (key, value) => { writes.push([key, value]); server.settings[key] = value; }
+    }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/supabase-admin.js'), sandbox, { filename: 'supabase-admin.js' });
+  return { handlers: sandbox.__mkSb.handlers, writes };
+}
+
+test('v3.29 emas: api_saveGoalGoldGrams membaca peta TERKINI dari server, menerapkan patch, memangkas goal yang hilang', async () => {
+  const server = {
+    settings: { goalGoldGrams: JSON.stringify({ 'g-a': { grams: 4 }, 'g-b': { grams: 7 }, 'g-hilang': { grams: 1 } }) },
+    goals: ['g-a', 'g-b', 'g-c']
+  };
+  const { handlers, writes } = loadAdminHandlers(server);
+  const res = await handlers.api_saveGoalGoldGrams({ goalId: 'g-c', entry: { grams: 2.5 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(res.goalGoldGrams)), { 'g-a': { grams: 4 }, 'g-b': { grams: 7 }, 'g-c': { grams: 2.5 } },
+    'entri goal lain dari server tetap; goal yang sudah dihapus dipangkas');
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][0], 'goalGoldGrams');
+  const del = await handlers.api_saveGoalGoldGrams({ goalId: 'g-a', entry: null });
+  assert.deepEqual(JSON.parse(JSON.stringify(del.goalGoldGrams)), { 'g-b': { grams: 7 }, 'g-c': { grams: 2.5 } });
+  await assert.rejects(handlers.api_saveGoalGoldGrams({ goalId: 'g-b', entry: { grams: 0 } }), /lebih dari 0/);
+  await assert.rejects(handlers.api_saveGoalGoldGrams({ 'g-b': { grams: 1 } }), /tidak valid/, 'peta utuh gaya lama ditolak');
+  assert.equal(writes.length, 2, 'patch tidak valid tidak menulis');
+  const merged = await handlers.api_saveGoalGoldGrams({ patches: [{ goalId: 'g-a', entry: { grams: 1 } }, { goalId: 'g-b', entry: null }] });
+  assert.deepEqual(JSON.parse(JSON.stringify(merged.goalGoldGrams)), { 'g-a': { grams: 1 }, 'g-c': { grams: 2.5 } });
+  // Data server rusak dibaca longgar, tidak memblokir simpan.
+  server.settings.goalGoldGrams = '{rusak';
+  const fresh = await handlers.api_saveGoalGoldGrams({ goalId: 'g-b', entry: { grams: 3 } });
+  assert.deepEqual(JSON.parse(JSON.stringify(fresh.goalGoldGrams)), { 'g-b': { grams: 3 } });
+});
+
+test('v3.29 emas: antrean offline menyimpan patch dengan target goal:<id> dan memutarnya ulang di atas peta server', () => {
+  const offline = read('web/ui-feat-offline.js');
+  const src = offline.match(/function deriveGenericTargetId\(op, args\) \{[\s\S]*?\n  \}/)[0];
+  const sb = {};
+  vm.createContext(sb);
+  vm.runInContext(src, sb);
+  assert.equal(sb.deriveGenericTargetId('api_saveGoalGoldGrams', [{ goalId: 'g-7', entry: null }]), 'goal:g-7');
+  assert.equal(sb.deriveGenericTargetId('api_saveGoal', [{ id: 'g-7', name: 'X' }]), 'goal:g-7', 'sama dengan target simpan goal-nya');
+  assert.equal(sb.deriveGenericTargetId('api_saveGoalGoldGrams', [{ patches: [{ goalId: 'g-1', entry: null }] }]), 'goalGoldGrams');
+  assert.match(offline, /'api_saveGoalGoldGrams',/);
+  assert.match(offline, /const \{ patches \} = root\.FinancePro\.normalizeGoalGoldPatch\(payload\.args\[0\]\);\s*res\.goalGoldGrams = root\.FinancePro\.applyGoalGoldPatches\(res\.goalGoldGrams \|\| \{\}, patches\);/);
+  assert.doesNotMatch(offline, /res\.goalGoldGrams = payload\.args\[0\]/, 'bukan snapshot');
 });
 
 function loadGoldModule(DB, responses = {}) {
@@ -229,9 +324,10 @@ function loadGoldModule(DB, responses = {}) {
   return { sandbox, calls };
 }
 
-test('v3.29 emas: form — gram koma/titik, simpan pemetaan sesudah goal tersimpan, pangkas entri yatim', async () => {
-  const { sandbox, calls } = loadGoldModule({ goals: [{ id: 'g-1' }, { id: 'g-new' }], goalGoldGrams: { 'g-1': { grams: 1 }, yatim: { grams: 2 } } },
-    { api_saveGoalGoldGrams: (map) => ({ goalGoldGrams: map }) });
+test('v3.29 emas: form — gram koma/titik, simpan patch sesudah goal tersimpan', async () => {
+  const DB = { goals: [{ id: 'g-1' }, { id: 'g-new' }], goalGoldGrams: { 'g-1': { grams: 1 }, lain: { grams: 2 } } };
+  const { sandbox, calls } = loadGoldModule(DB,
+    { api_saveGoalGoldGrams: (patch) => ({ goalGoldGrams: FP.applyGoalGoldPatches(DB.goalGoldGrams, FP.normalizeGoalGoldPatch(patch).patches) }) });
   const G = sandbox.mkGoalGold;
   assert.equal(G.parseGramInput('2,5'), 2.5);
   assert.equal(G.parseGramInput('2.5'), 2.5);
@@ -245,13 +341,13 @@ test('v3.29 emas: form — gram koma/titik, simpan pemetaan sesudah goal tersimp
   assert.equal(note, '');
   assert.deepEqual(calls.map((c) => c[0]), ['api_saveGoalGoldGrams']);
   assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1][0])), {
-    'g-1': { grams: 1 },
-    'g-new': { grams: 10, manualPricePerGram: 2500000, priceUpdatedAt: '2026-12-28' }
-  }, 'entri goal yang sudah tidak ada ikut dipangkas');
-  // Mode gram dimatikan = entri dihapus; goal tanpa entri = tidak ada tulis.
+    goalId: 'g-new', entry: { grams: 10, manualPricePerGram: 2500000, priceUpdatedAt: '2026-12-28' }
+  }, 'patch satu goal, bukan peta utuh');
+  assert.deepEqual(Object.keys(sandbox.DB.goalGoldGrams).sort(), ['g-1', 'g-new', 'lain'], 'entri lain tidak tersentuh di klien');
+  // Mode gram dimatikan = patch null; goal tanpa entri = tidak ada tulis.
   calls.length = 0;
   await G.persistAfterSave('g-1', { enabled: false });
-  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1][0])), { 'g-new': { grams: 10, manualPricePerGram: 2500000, priceUpdatedAt: '2026-12-28' } });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0][1][0])), { goalId: 'g-1', entry: null });
   calls.length = 0;
   await G.persistAfterSave('g-1', { enabled: false });
   assert.deepEqual(calls, []);
@@ -264,14 +360,12 @@ test('v3.29 emas: jalur simpan pola categoryIcons — server, demo, offline, cac
   assert.match(core, /function parseGoalGoldGramsSetting\(rawValue\) \{[\s\S]*?fp\.normalizeGoalGoldGrams\(parsed\)\.map/);
   assert.match(core, /goalGoldGrams: parseGoalGoldGramsSetting\(settings\.goalGoldGrams\),/);
   const admin = read('web/supabase-admin.js');
-  assert.match(admin, /async api_saveGoalGoldGrams\(map\) \{[\s\S]*?normalizeGoalGoldGrams\(map, \{ strict: true \}\)[\s\S]*?if \(errors\.length\) throw[\s\S]*?await setSetting\('goalGoldGrams', JSON\.stringify\(clean\)\);/);
+  assert.match(admin, /async api_saveGoalGoldGrams\(patch\) \{[\s\S]*?normalizeGoalGoldPatch\(patch\)[\s\S]*?from\('settings'\)\.select\('value'\)\.eq\('key', 'goalGoldGrams'\)[\s\S]*?normalizeGoalGoldGrams\(next, \{ strict: true \}\)[\s\S]*?await setSetting\('goalGoldGrams', JSON\.stringify\(clean\)\);/);
   const api = read('web/supabase-api.js');
-  assert.match(api, /api_saveGoalGoldGrams: \(map\) => \{[\s\S]*?normalizeGoalGoldGrams\(map, \{ strict: true \}\)[\s\S]*?s\.goalGoldGrams = clean;/, 'demo hidup di state sesi');
+  assert.match(api, /api_saveGoalGoldGrams: \(patch\) => \{[\s\S]*?normalizeGoalGoldPatch\(patch\)[\s\S]*?applyGoalGoldPatches\(s\.goalGoldGrams \|\| \{\}, patches\)[\s\S]*?s\.goalGoldGrams = clean;/, 'demo: patch di atas state sesi');
   assert.match(api, /goalGoldGrams: s\.goalGoldGrams \|\| \{\},/);
   const offline = read('web/ui-feat-offline.js');
   assert.match(offline, /'api_saveGoalGoldGrams',/);
-  assert.match(offline, /if \(op === 'api_saveGoalGoldGrams'\) return 'goalGoldGrams';/);
-  assert.match(offline, /res\.goalGoldGrams = payload\.args\[0\];/);
   assert.match(offline, /'categoryIcons', 'goalGoldGrams',/);
   assert.match(read('web/ui-feat-cache.js'), /'goalGoldGrams'\n  \];/);
   assert.match(read('web/ui-state.js'), /if \(has\('goalGoldGrams'\)\) root\.DB\.goalGoldGrams =/);
@@ -285,7 +379,7 @@ test('v3.29 emas: jalur simpan pola categoryIcons — server, demo, offline, cac
 
 test('v3.29 emas: backup ikut ekspor; restore memetakan gram ke goal BARU lewat nama + nominal', () => {
   assert.match(read('web/ui-feat-backup.js'), /goalGoldGrams: DB\.goalGoldGrams \|\| \{\},/);
-  assert.match(read('web/ui-feat-backup.js'), /callServer\('api_saveGoalGoldGrams', merged\)/);
+  assert.match(read('web/ui-feat-backup.js'), /callServer\('api_saveGoalGoldGrams', \{ patches \}\)/, 'restore = patch gabungan, server membaca peta terkini');
   const Backup = require('../web/finance-analysis-backup.js');
   const backup = {
     schemaVersion: 2,

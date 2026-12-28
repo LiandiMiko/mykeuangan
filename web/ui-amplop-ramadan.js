@@ -65,7 +65,7 @@
   }
   function dayNumToIso(n) {
     const d = new Date(n * DAY_MS);
-    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+    return String(d.getUTCFullYear()).padStart(4, '0') + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
   }
   function addDaysIso(iso, days) { return dayNumToIso(isoToDayNum(iso) + days); }
   function amplopTodayIso() {
@@ -281,16 +281,22 @@
     });
     return Math.round(total);
   }
+  // Satu cara mencari budget (kategori, periode) — dipakai usulan,
+  // rencana tulis, dan simpan, supaya label tinjau = baris yang ditulis.
+  function findPeriodBudget(budgets, kategori, period) {
+    const key = normKey(kategori);
+    return (Array.isArray(budgets) ? budgets : [])
+      .find((b) => b && normKey(b.kategori) === key && String(b.bulan).slice(0, 7) === period) || null;
+  }
   // Usulan per amplop untuk periode target. Prioritas nominal:
   // budget periode itu (sudah ada) > belanja musim lalu > bawaan.
   function buildAmplopSuggestions(input) {
     const opts = input || {};
     const categories = (opts.categories && Array.isArray(opts.categories.pengeluaran)) ? opts.categories.pengeluaran : [];
-    const budgets = Array.isArray(opts.budgets) ? opts.budgets : [];
     return AMPLOP_DEFS.map((def) => {
       const key = normKey(def.category);
       const existingCategory = categories.find((c) => normKey(c) === key) || '';
-      const budget = budgets.find((b) => normKey(b.kategori) === key && String(b.bulan).slice(0, 7) === opts.period) || null;
+      const budget = findPeriodBudget(opts.budgets, def.category, opts.period);
       const lastYear = opts.previousSeason
         ? sumCategorySpend(opts.transactions, opts.wallets, key, opts.previousSeason.ramadanStart, opts.previousSeason.windowEnd)
         : 0;
@@ -303,25 +309,61 @@
         category: existingCategory || def.category,
         categoryExists: Boolean(existingCategory),
         budgetAmount: budget ? Math.round(Number(budget.jumlah) || 0) : null,
-        lastYear, amount, source
+        period: opts.period,
+        lastYear, amount, suggested: amount, source
       };
     });
   }
+  // Periode target berganti (pemilih periode / tanggal diubah):
+  // budget lama, sumber, dan nominal usulan dihitung ulang untuk
+  // periode BARU. Nominal yang sudah diketik pengguna (berbeda dari
+  // usulan sebelumnya) dipertahankan; centang ikut dipertahankan.
+  function rebaseAmplopRows(rows, fresh) {
+    const byKey = new Map((Array.isArray(rows) ? rows : []).map((r) => [r.key, r]));
+    return (Array.isArray(fresh) ? fresh : []).map((f) => {
+      const old = byKey.get(f.key);
+      const edited = Boolean(old) && Math.round(Number(old.amount)) !== Math.round(Number(old.suggested));
+      return Object.assign({}, f, {
+        checked: old ? old.checked !== false : true,
+        amount: edited ? old.amount : f.amount,
+        edited
+      });
+    });
+  }
   // Rencana tulis dari pilihan pengguna: kategori yang perlu dibuat
-  // + budget baru/diperbarui. Tidak ada efek samping.
-  function buildAmplopPlan(rows, period) {
+  // + budget baru/diperbarui. Nilai lama, versi, dan amplop kategori
+  // yang sama di periode musim lain dibaca dari ctx.budgets untuk
+  // periode yang BENAR-BENAR ditulis — bukan dari baris usulan.
+  // Tidak ada efek samping.
+  function buildAmplopPlan(rows, period, ctx) {
+    const c = ctx || {};
+    const categories = c.categories && Array.isArray(c.categories.pengeluaran) ? c.categories.pengeluaran : null;
+    const others = (Array.isArray(c.periods) ? c.periods : []).filter((p) => p !== period);
     const items = [];
     (Array.isArray(rows) ? rows : []).forEach((row) => {
       if (!row || !row.checked) return;
       const amount = Math.round(Number(row.amount));
       if (!Number.isFinite(amount) || amount <= 0 || amount > AMPLOP_MAX_AMOUNT) return;
+      const current = findPeriodBudget(c.budgets, row.category, period);
       items.push({
         key: row.key, category: row.category, amount,
-        createCategory: !row.categoryExists,
-        previousAmount: row.budgetAmount
+        createCategory: categories ? !categories.some((x) => normKey(x) === normKey(row.category)) : !row.categoryExists,
+        previousAmount: current ? Math.round(Number(current.jumlah) || 0) : null,
+        previousVersion: current && current.version !== undefined ? current.version : null,
+        base: current ? Object.assign({}, current) : null,
+        otherPeriods: others
+          .map((p) => ({ period: p, budget: findPeriodBudget(c.budgets, row.category, p) }))
+          .filter((x) => x.budget && Number(x.budget.jumlah) > 0)
+          .map((x) => ({ period: x.period, amount: Math.round(Number(x.budget.jumlah)) }))
       });
     });
     return { period, items, total: items.reduce((s, it) => s + it.amount, 0) };
+  }
+  // Sesaat sebelum tulis: budget periode itu harus masih sama dengan
+  // yang ditampilkan di layar tinjau (ada/tidak + nominal).
+  function planItemStillMatches(item, budgets, period) {
+    const live = findPeriodBudget(budgets, item.category, period);
+    return (live ? Math.round(Number(live.jumlah) || 0) : null) === item.previousAmount;
   }
   // Ringkasan progres musim: amplop = budget kategori amplop di
   // periode yang menyentuh rentang musim; terpakai = belanja kategori
@@ -393,10 +435,30 @@
       wallets: DB.wallets, period, previousSeason: prevSeason
     }).map((r) => Object.assign(r, { checked: true }));
     return {
-      today, season, period, rows, prevSeason,
+      today, season, period, rowsPeriod: period, rows, prevSeason,
       jiwa: 1, tarif: FITRAH_DEFAULT_PER_JIWA,
       thr: lastThrIncome(DB.transactions, DB.wallets, prevSeason)
     };
+  }
+  function planContext() {
+    return { budgets: DB.budgets, categories: DB.categories, periods: seasonPeriods(sheet.season, DB.payrollDay) };
+  }
+  // Baris usulan dihitung ulang untuk sheet.period; kolom yang belum
+  // diubah pengguna + teks petunjuk ikut diperbarui di DOM.
+  function rebaseSheetRows() {
+    const fresh = buildAmplopSuggestions({
+      categories: DB.categories, budgets: DB.budgets, transactions: DB.transactions,
+      wallets: DB.wallets, period: sheet.period, previousSeason: sheet.prevSeason
+    });
+    sheet.rows = rebaseAmplopRows(sheet.rows, fresh);
+    sheet.rowsPeriod = sheet.period;
+    sheet.rows.forEach((row) => {
+      const hint = byId('amplopHint-' + row.key);
+      if (hint) hint.textContent = rowHintText(row);
+      if (row.key === 'zakat_fitrah' || row.edited) return;
+      const el = byId('amplopAmt-' + row.key);
+      if (el) el.value = formatNominalInputValue(row.amount);
+    });
   }
 
   function rowHintText(row) {
@@ -436,7 +498,7 @@
             <span class="hidden sm:flex w-9 h-9 rounded-xl bg-brand/10 text-brand dark:text-brand-ink items-center justify-center shrink-0"><i class="ph ph-${escapeHtmlJS(row.icon)} text-lg" aria-hidden="true"></i></span>
             <span class="min-w-0">
               <span class="block text-sm font-bold text-slate-800 dark:text-white leading-tight">${escapeHtmlJS(row.category).replace(/\//g, '/<wbr>')}</span>
-              <span class="block text-xs text-slate-500 dark:text-slate-400 leading-snug">${escapeHtmlJS(rowHintText(row))}</span>
+              <span id="amplopHint-${id}" class="block text-xs text-slate-500 dark:text-slate-400 leading-snug">${escapeHtmlJS(rowHintText(row))}</span>
             </span>
           </label>
           ${amountCell}
@@ -520,34 +582,39 @@
       });
       fillPeriodOptions();
     }
+    // Isian pengguna dibaca dulu (nominal yang sudah diketik tetap
+    // milik pengguna), baru periode dicek: ganti periode — lewat
+    // pemilih maupun reset karena tanggal — menghitung ulang usulan.
+    sheet.rows.forEach((row) => {
+      const chk = byId('amplopChk-' + row.key);
+      if (chk) row.checked = Boolean(chk.checked);
+      if (row.key === 'zakat_fitrah') return;
+      const el = byId('amplopAmt-' + row.key);
+      if (el) {
+        const v = Math.round(parseFormattedNominal(el.value));
+        row.amount = Number.isFinite(v) ? v : 0;
+      }
+    });
     const periodEl = byId('amplopPeriod');
     if (periodEl && periodEl.value) sheet.period = periodEl.value;
+    if (sheet.period !== sheet.rowsPeriod) rebaseSheetRows();
     const jiwaEl = byId('amplopFitrahJiwa');
     const tarifEl = byId('amplopFitrahTarif');
     if (jiwaEl) sheet.jiwa = Number(jiwaEl.value);
     if (tarifEl) sheet.tarif = Math.round(parseFormattedNominal(tarifEl.value));
     const fitrah = computeZakatFitrah(sheet.jiwa, sheet.tarif);
-    sheet.rows.forEach((row) => {
-      const chk = byId('amplopChk-' + row.key);
-      if (chk) row.checked = Boolean(chk.checked);
-      if (row.key === 'zakat_fitrah') {
-        row.amount = fitrah.ok ? fitrah.total : 0;
-        const out = byId('amplopAmt-' + row.key);
-        if (out) out.textContent = fitrah.ok ? fmtRp(fitrah.total) : '—';
-      } else {
-        const el = byId('amplopAmt-' + row.key);
-        if (el) {
-          const v = Math.round(parseFormattedNominal(el.value));
-          row.amount = Number.isFinite(v) ? v : 0;
-        }
-      }
-    });
+    const zakatRow = sheet.rows.find((row) => row.key === 'zakat_fitrah');
+    if (zakatRow) {
+      zakatRow.amount = fitrah.ok ? fitrah.total : 0;
+      const out = byId('amplopAmt-' + zakatRow.key);
+      if (out) out.textContent = fitrah.ok ? fmtRp(fitrah.total) : '—';
+    }
     const thrEl = byId('amplopThr');
     if (thrEl) {
       const v = Math.round(parseFormattedNominal(thrEl.value));
       sheet.thr = Number.isFinite(v) && v > 0 ? v : 0;
     }
-    const total = buildAmplopPlan(sheet.rows, sheet.period).total;
+    const total = buildAmplopPlan(sheet.rows, sheet.period, planContext()).total;
     const totalEl = byId('amplopTotal');
     if (totalEl) totalEl.textContent = fmtRp(total);
     const cmpEl = byId('amplopThrCompare');
@@ -572,7 +639,7 @@
       Swal.showValidationMessage(t('amplop.invalid_fitrah'));
       return false;
     }
-    const plan = buildAmplopPlan(sheet.rows, sheet.period);
+    const plan = buildAmplopPlan(sheet.rows, sheet.period, planContext());
     if (!plan.items.length) {
       Swal.showValidationMessage(t('amplop.nothing_selected'));
       return false;
@@ -583,10 +650,14 @@
   function reviewHtml(plan) {
     const newCats = plan.items.filter((it) => it.createCategory);
     const list = plan.items.map((it) => {
-      const change = it.previousAmount
+      const change = it.previousAmount !== null
         ? t('amplop.review_update').replace('{old}', fmtRp(it.previousAmount)).replace('{new}', fmtRp(it.amount))
         : t('amplop.review_new').replace('{amount}', fmtRp(it.amount));
-      return `<li class="flex items-start justify-between gap-3 py-2"><span class="font-semibold text-slate-800 dark:text-white break-words">${escapeHtmlJS(it.category)}</span><span class="shrink-0 text-right tabular-nums text-slate-700 dark:text-slate-200">${escapeHtmlJS(change)}</span></li>`;
+      const other = it.otherPeriods.length
+        ? `<span class="block mt-0.5 text-xs font-normal text-amber-800 dark:text-amber-300">${escapeHtmlJS(t('amplop.review_other_period')
+          .replace('{list}', it.otherPeriods.map((o) => periodLabel(o.period) + ' (' + fmtRp(o.amount) + ')').join(', ')))}</span>`
+        : '';
+      return `<li class="flex items-start justify-between gap-3 py-2"><span class="min-w-0 font-semibold text-slate-800 dark:text-white break-words">${escapeHtmlJS(it.category)}${other}</span><span class="shrink-0 text-right tabular-nums text-slate-700 dark:text-slate-200">${escapeHtmlJS(change)}</span></li>`;
     }).join('');
     return `
       <div class="text-left text-sm space-y-3">
@@ -598,10 +669,13 @@
       </div>`;
   }
 
-  async function saveBudgetChecked(kategori, period, amount) {
-    const base = (DB.budgets || []).find((b) => normKey(b.kategori) === normKey(kategori) && String(b.bulan).slice(0, 7) === period) || null;
+  // Versi + snapshot dari layar tinjau (bukan baris terkini): bila
+  // budget itu berubah di server sesudah ditinjau, simpan berakhir di
+  // dialog konflik, bukan menimpa diam-diam.
+  async function saveBudgetChecked(item, period) {
     try {
-      return await callServer('api_saveBudget', kategori, period, amount, base ? base.version : undefined, base ? Object.assign({}, base) : undefined);
+      return await callServer('api_saveBudget', item.category, period, item.amount,
+        item.base ? item.previousVersion : undefined, item.base ? Object.assign({}, item.base) : undefined);
     } catch (e) {
       const sc = root.__mkFeat && root.__mkFeat.syncConflict;
       if (!sc) throw e;
@@ -621,6 +695,12 @@
     let queued = false;
     let failure = null;
     for (const item of plan.items) {
+      if (!planItemStillMatches(item, DB.budgets, plan.period)) {
+        const changed = new Error(t('amplop.changed_since_review'));
+        changed.userMessage = t('amplop.changed_since_review').replace('{name}', item.category);
+        failure = changed;
+        break;
+      }
       try {
         if (item.createCategory) {
           const res = await callServer('api_addCategory', 'pengeluaran', item.category);
@@ -631,7 +711,7 @@
             if (list && !list.some((c) => normKey(c) === normKey(item.category))) list.push(item.category);
           }
         }
-        const res = await saveBudgetChecked(item.category, plan.period, item.amount);
+        const res = await saveBudgetChecked(item, plan.period);
         if (res && res.budgets) { payload.budgets = res.budgets; DB.budgets = res.budgets; }
         else if (res && res._offlineQueued) queued = true;
       } catch (e) {
@@ -762,7 +842,8 @@
     tabularHijriToDayNum, tabularHijriFromDayNum, createUmmAlQuraReader, findHijriMonthStart,
     seasonForHijriYear, computeRamadanSeason, applySeasonOverride, validSeasonDates,
     periodForDate, seasonPeriods, defaultSeasonPeriod,
-    computeZakatFitrah, roundUpSuggestion, buildAmplopSuggestions, buildAmplopPlan,
+    computeZakatFitrah, roundUpSuggestion, buildAmplopSuggestions, rebaseAmplopRows, buildAmplopPlan,
+    findPeriodBudget, planItemStillMatches,
     computeAmplopProgress, lastThrIncome
   };
   root.mkAmplopRamadan = pureApi;
