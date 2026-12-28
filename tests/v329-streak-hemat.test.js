@@ -78,10 +78,11 @@ test('v3.29 streak: hari tanpa belanja, streak berjalan, terbaik tahun ini, bula
   assert.equal(s.best, 4);
   assert.equal(s.bestYear, 2027);
   assert.equal(s.monthCount, 10, '1-2 Jan tidak dihitung (sebelum transaksi pertama)');
-  assert.ok(!s.noSpendDates.has('2027-01-02'), 'hari sebelum transaksi pertama bukan hari tanpa belanja');
-  assert.ok(!s.noSpendDates.has('2027-01-03'));
-  assert.ok(s.noSpendDates.has('2027-01-05'), 'hari pemasukan saja tetap tanpa belanja');
-  assert.ok(s.noSpendDates.has('2027-01-15'));
+  assert.ok(!pure.isNoSpendDate(s, '2027-01-02'), 'hari sebelum transaksi pertama bukan hari tanpa belanja');
+  assert.ok(!pure.isNoSpendDate(s, '2027-01-03'));
+  assert.ok(pure.isNoSpendDate(s, '2027-01-05'), 'hari pemasukan saja tetap tanpa belanja');
+  assert.ok(pure.isNoSpendDate(s, '2027-01-15'));
+  assert.ok(!pure.isNoSpendDate(s, '2027-01-16'), 'besok belum terjadi');
 });
 
 test('v3.29 streak: transfer antardompet, utang/piutang, penyesuaian saldo bukan belanja; valas tetap belanja', () => {
@@ -154,7 +155,34 @@ test('v3.29 streak: batas tengah malam memakai tanggal lokal (TZ=' + (process.en
   // Tanggal transaksi 'YYYY-MM-DD' tidak bergeser oleh zona waktu.
   const s = pure.computeNoSpendStreak([tx('2027-03-01', 'Pengeluaran', 'Makan'), tx('2027-03-31', 'Pengeluaran', 'Makan')], '2027-04-01');
   assert.equal(s.monthCount, 1, 'hanya 1 April');
-  assert.equal(s.noSpendDates.size, 30, '2-30 Maret + 1 April');
+  const days = [];
+  for (let d = 1; d <= 31; d += 1) days.push('2027-03-' + String(d).padStart(2, '0'));
+  days.push('2027-04-01', '2027-04-02');
+  assert.equal(days.filter((iso) => pure.isNoSpendDate(s, iso)).length, 30, '2-30 Maret + 1 April');
+});
+
+test('v3.29 streak: transaksi bertahun 0202 (salah ketik/restore) tidak membekukan render — perulangan dibatasi', () => {
+  const txs = [
+    tx('0202-03-15', 'Pengeluaran', 'Makan'),
+    tx('2026-12-20', 'Pengeluaran', 'Makan'),
+    tx('2027-01-06', 'Pengeluaran', 'Makan')
+  ];
+  for (let i = 0; i < 2000; i += 1) txs.push(tx('2026-0' + (1 + (i % 9)) + '-1' + (i % 9), 'Pemasukan', 'Gaji'));
+  pure.computeNoSpendStreak(txs, '2027-01-09');
+  const t0 = process.hrtime.bigint();
+  const s = pure.computeNoSpendStreak(txs, '2027-01-09');
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(ms < 50, `harus < 50 ms, ketemu ${ms.toFixed(1)} ms`);
+  assert.equal(s.firstDate, '0202-03-15', 'transaksi pertama tetap dilaporkan apa adanya');
+  assert.equal(s.current, 3, '7-9 Jan');
+  assert.equal(s.best, 16, 'terbaik 2027: 21 Des 2026 – 5 Jan 2027, dihitung penuh');
+  assert.equal(s.monthCount, 8, '1-5 + 7-9 Jan, tanpa 6 Jan');
+  assert.ok(pure.isNoSpendDate(s, '2027-01-08'));
+  assert.ok(!pure.isNoSpendDate(s, '2027-01-06'));
+  assert.ok(pure.NOSPEND_MAX_LOOKBACK_DAYS >= 3650 && pure.NOSPEND_MAX_LOOKBACK_DAYS <= 3700);
+  // Tidak ada daftar hari tanpa belanja yang tumbuh sejak tahun 0202.
+  assert.equal(s.noSpendDates, undefined);
+  assert.ok(s.spentDayNums.size <= 3);
 });
 
 test('v3.29 streak: sel kalender diberi penanda tanpa mengubah warna net (resolveDayBgClass)', () => {

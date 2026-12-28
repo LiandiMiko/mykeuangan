@@ -143,7 +143,7 @@
   }
   function noSpendIso(dayNum) {
     const d = new Date(dayNum * NOSPEND_DAY_MS);
-    return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+    return String(d.getUTCFullYear()).padStart(4, '0') + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
   }
   function isSpendingTx(tx) {
     if (!tx || tx.tipe !== 'Pengeluaran' || tx.isTransfer || tx.transferId) return false;
@@ -153,16 +153,20 @@
     if (lib && typeof lib.isNonFlowCategory === 'function') return !lib.isNonFlowCategory(cat);
     return !/^(utang|piutang|penyesuaian saldo)/i.test(cat);
   }
+  // Batas mundur perulangan per hari (~10 tahun). Tanpa batas, satu
+  // transaksi salah ketik / hasil restore bertahun 0202 membuat
+  // perulangan ~666 ribu hari di setiap render dashboard.
+  const NOSPEND_MAX_LOOKBACK_DAYS = 3660;
   function computeNoSpendStreak(transactions, todayIso) {
     const todayN = noSpendDayNum(todayIso);
     const result = {
       hasData: false, today: String(todayIso || '').slice(0, 10), firstDate: '',
       todaySpent: false, todayRunning: false, current: 0, best: 0, bestYear: Number(String(todayIso || '').slice(0, 4)) || 0,
-      monthCount: 0, noSpendDates: new Set()
+      monthCount: 0, firstDayNum: NaN, todayDayNum: todayN, spentDayNums: new Set()
     };
     if (!Number.isFinite(todayN)) return result;
     let firstN = Infinity;
-    const spent = new Set();
+    const spent = result.spentDayNums;
     (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
       const n = noSpendDayNum(tx && tx.tanggal);
       // Transaksi terjadwal di masa depan belum terjadi: tidak memulai
@@ -174,11 +178,13 @@
     if (!Number.isFinite(firstN)) return result;
     const yearStartN = noSpendDayNum(result.today.slice(0, 4) + '-01-01');
     const monthStartN = noSpendDayNum(result.today.slice(0, 7) + '-01');
+    // Streak berjalan/terbaik dibatasi ~10 tahun ke belakang; tahun
+    // berjalan dan bulan ini selalu tercakup penuh.
+    const startN = Math.max(firstN, todayN - NOSPEND_MAX_LOOKBACK_DAYS);
     let run = 0;
-    for (let n = firstN; n <= todayN; n += 1) {
+    for (let n = startN; n <= todayN; n += 1) {
       if (spent.has(n)) { run = 0; continue; }
       run += 1;
-      result.noSpendDates.add(noSpendIso(n));
       // Streak yang menyeberang tahun baru dihitung penuh, asal
       // sebagian harinya jatuh di tahun ini — terbaik >= berjalan.
       if (n >= yearStartN && run > result.best) result.best = run;
@@ -186,10 +192,18 @@
     }
     result.hasData = true;
     result.firstDate = noSpendIso(firstN);
+    result.firstDayNum = firstN;
     result.todaySpent = spent.has(todayN);
     result.todayRunning = !result.todaySpent;
     result.current = result.todaySpent ? 0 : run;
     return result;
+  }
+  // Penanda sel: O(1) per tanggal dari himpunan hari belanja, tanpa
+  // menyimpan daftar semua hari tanpa belanja sejak transaksi pertama.
+  function isNoSpendDate(stats, iso) {
+    if (!stats || !stats.hasData) return false;
+    const n = noSpendDayNum(iso);
+    return Number.isFinite(n) && n >= stats.firstDayNum && n <= stats.todayDayNum && !stats.spentDayNums.has(n);
   }
   function noSpendToday() {
     return typeof localToday === 'function' ? localToday() : noSpendLocalIso(new Date());
@@ -468,7 +482,7 @@
       totalIn += data.flowIn;
       totalOut += data.flowOut;
       const dateStr = period + '-' + String(d).padStart(2, '0');
-      const noSpend = streak.noSpendDates.has(dateStr) ? (dateStr === streak.today ? 'today' : 'done') : null;
+      const noSpend = isNoSpendDate(streak, dateStr) ? (dateStr === streak.today ? 'today' : 'done') : null;
       grid.appendChild(buildCalendarDayCell(d, period, data, mode, isCurrentMonthView && d === todayDate, noSpend));
     }
 
@@ -544,5 +558,5 @@
     openFormForDate,
     openCalendarDayModal
   });
-  root.__mkNoSpendPure = { computeNoSpendStreak, noSpendLocalIso, isSpendingTx, resolveDayBgClass };
+  root.__mkNoSpendPure = { computeNoSpendStreak, isNoSpendDate, noSpendLocalIso, isSpendingTx, resolveDayBgClass, NOSPEND_MAX_LOOKBACK_DAYS };
 })(typeof window !== 'undefined' ? window : globalThis);

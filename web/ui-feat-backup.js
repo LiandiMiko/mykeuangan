@@ -433,20 +433,29 @@
     }
     // v3.29: gram target emas — goal hasil restore dicari lewat nama +
     // nominal target (id barunya baru ada sesudah getInitialData di
-    // atas); pemetaan akun yang sudah ada tidak ditimpa.
+    // atas); pemetaan akun yang sudah ada tidak ditimpa. Dikirim
+    // sebagai patch gabungan: server membaca peta terkini dulu, jadi
+    // entri goal lain tidak ikut tertimpa snapshot perangkat ini.
     const newGold = Array.isArray(plan.newGoalGoldGrams) ? plan.newGoalGoldGrams : [];
     if (newGold.length) {
       const sig = (name, amount) => String(name || '').trim().toLowerCase() + '|' + (Number(amount) || 0).toFixed(2);
-      const merged = Object.assign({}, DB.goalGoldGrams || {});
+      const current = DB.goalGoldGrams || {};
+      const used = new Set();
+      const patches = [];
       newGold.forEach((item) => {
         const goal = (DB.goals || []).find((g) => sig(g.name, g.targetAmount) === sig(item.name, item.targetAmount)
-          && !Object.prototype.hasOwnProperty.call(merged, String(g.id)));
-        if (goal) merged[String(goal.id)] = item.entry;
+          && !Object.prototype.hasOwnProperty.call(current, String(g.id)) && !used.has(String(g.id)));
+        if (!goal) return;
+        used.add(String(goal.id));
+        patches.push({ goalId: String(goal.id), entry: item.entry });
       });
       try {
-        const saved = await callServer('api_saveGoalGoldGrams', merged);
-        DB.goalGoldGrams = (saved && saved.goalGoldGrams) ? saved.goalGoldGrams : merged;
-        if (typeof root.renderFinancialGoals === 'function') root.renderFinancialGoals();
+        if (patches.length) {
+          const saved = await callServer('api_saveGoalGoldGrams', { patches });
+          DB.goalGoldGrams = (saved && saved.goalGoldGrams) ? saved.goalGoldGrams
+            : root.FinancePro.applyGoalGoldPatches(current, patches);
+          if (typeof root.renderFinancialGoals === 'function') root.renderFinancialGoals();
+        }
       } catch (err) {
         throw new Error('Data utama berhasil dipulihkan, tetapi target emas (gram) gagal disimpan: '
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
