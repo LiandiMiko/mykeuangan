@@ -110,13 +110,16 @@
     const haul = zakatHaul();
     const demo = isDemo();
     const connected = demo || Boolean(botStatus && botStatus.connected);
+    const disabledHint = typeof currentLang !== 'undefined' && currentLang === 'en'
+      ? 'The switches below stay disabled until connected.'
+      : 'Sakelar di bawah nonaktif sampai terhubung.';
     const statusHtml = demo
       ? `<p class="text-xs font-semibold text-amber-700 dark:text-amber-300">${escapeHtmlJS(t('reminder.bot_demo'))}</p>`
       : !botStatus
         ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('reminder.bot_checking'))}</p>`
         : connected
           ? `<p class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">${escapeHtmlJS(fillTpl(t('reminder.bot_connected'), { bot: botStatus.bot_username ? '@' + botStatus.bot_username : '' }))}</p>`
-          : `<p role="status" class="text-xs font-extrabold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-2">${escapeHtmlJS(t(botStatus.unavailable ? 'reminder.bot_unavailable' : 'reminder.bot_not_connected'))}</p>`;
+          : `<p role="status" class="text-xs font-extrabold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-2">${escapeHtmlJS(t(botStatus.unavailable ? 'reminder.bot_unavailable' : 'reminder.bot_not_connected'))} ${disabledHint}</p>`;
     const haulExtra = haul.optIn
       ? (haul.date
         ? `<span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtmlJS(fillTpl(t('reminder.haul_date'), { date: haul.date }))}</span>`
