@@ -198,7 +198,7 @@ async function handlePairingCommand(chat: number, firstName: string, otp: string
 
   const { error: upsertErr } = await sb.from('telegram_chats').upsert({ chat_id: chat, user_id: pair.user_id, name: firstName || 'User' }, { onConflict: 'chat_id' });
   if (upsertErr) throw upsertErr;
-  return sendWithToken(token, chat, '🎉 <b>Selamat!</b> Akun Telegram Anda berhasil terhubung dengan MyKeuGuech. Ketuk /menu atau ketik <i>kopi 25rb</i> untuk memulai.', mainKb());
+  return sendWithToken(token, chat, '🎉 <b>Selamat!</b> Akun Telegram Anda berhasil terhubung dengan MyKeuGuech Bot. Ketuk /menu atau ketik <i>kopi 25rb</i> untuk memulai.', mainKb());
 }
 
 const bodyError = (status: 400 | 413) =>

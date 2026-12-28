@@ -324,6 +324,9 @@ function loadBot(db, fetchStub, envOverrides = {}) {
   load('supabase/functions/telegram-bot/reminders.ts');
   load('supabase/functions/telegram-bot/reminders-bot.ts');
   const jobs = load('supabase/functions/telegram-bot/jobs.ts').mod;
+  load('supabase/functions/telegram-bot/menu.ts');
+  load('supabase/functions/telegram-bot/chart.ts');
+  load('supabase/functions/telegram-bot/navigation.ts');
   const index = load('supabase/functions/telegram-bot/index.ts');
   return { core, wallets, jobs, handler: index.sandbox.__handler };
 }
