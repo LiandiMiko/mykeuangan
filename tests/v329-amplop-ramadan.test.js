@@ -302,7 +302,7 @@ test('v3.29 amplop: arah sebaliknya — budget di periode bawaan, pindah ke peri
   assert.match(row, /Sudah ada amplop di 2027-03 \(Rp 2\.000\.000\); ringkasan musim menjumlahkan keduanya/);
   const save = flow.saves.find((a) => a[0] === 'Mudik');
   assert.deepEqual(save.slice(0, 3), ['Mudik', '2027-02', 1500000]);
-  assert.equal(save[3], undefined, 'budget baru: tanpa versi/base periode lain');
+  assert.equal(save[3], 0, 'budget baru: versi 0 (insert bila kosong, konflik bila perangkat lain sudah membuat), bukan versi periode lain');
   assert.equal(save[4], undefined);
 });
 

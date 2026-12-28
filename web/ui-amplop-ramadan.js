@@ -671,11 +671,14 @@
 
   // Versi + snapshot dari layar tinjau (bukan baris terkini): bila
   // budget itu berubah di server sesudah ditinjau, simpan berakhir di
-  // dialog konflik, bukan menimpa diam-diam.
+  // dialog konflik, bukan menimpa diam-diam. Item "baru" dikirim
+  // versi 0: save_budget_checked meng-insert bila baris belum ada,
+  // dan mengembalikan konflik bila perangkat lain sudah membuatnya
+  // (version selalu >= 1) — bukan fetch-first lalu menimpa.
   async function saveBudgetChecked(item, period) {
     try {
       return await callServer('api_saveBudget', item.category, period, item.amount,
-        item.base ? item.previousVersion : undefined, item.base ? Object.assign({}, item.base) : undefined);
+        item.base ? item.previousVersion : 0, item.base ? Object.assign({}, item.base) : undefined);
     } catch (e) {
       const sc = root.__mkFeat && root.__mkFeat.syncConflict;
       if (!sc) throw e;
