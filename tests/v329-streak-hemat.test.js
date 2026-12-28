@@ -173,7 +173,7 @@ test('v3.29 streak: sel kalender diberi penanda tanpa mengubah warna net (resolv
   assert.doesNotMatch(firstCell._html, /mk-nospend-dot/, 'hari belanja tanpa penanda');
   const todayCell = cells[Number(today.slice(8, 10)) - 1];
   if (today !== first) {
-    assert.match(todayCell._html, /mk-nospend-dot[^"]*ring-1 ring-emerald-600/, 'hari ini: cincin (belum selesai)');
+    assert.match(todayCell._html, /mk-nospend-dot[^"]*ring-1 ring-emerald-700/, 'hari ini: cincin (belum selesai)');
     assert.match(todayCell._attrs['aria-label'], /belum ada belanja hari ini/);
     // Latar tetap dari resolveDayBgClass (net pemasukan = emerald).
     assert.ok(todayCell.className.includes(pure.resolveDayBgClass(true, 'all', 250000)), 'latar net tidak berubah');

@@ -400,7 +400,7 @@
     // (belum selesai). Teksnya ada di aria-label/title sel.
     if (noSpend) {
       html += '<span class="mk-nospend-dot absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full ' +
-        (noSpend === 'today' ? 'ring-1 ring-emerald-600 dark:ring-emerald-400' : 'bg-emerald-600 dark:bg-emerald-400') +
+        (noSpend === 'today' ? 'ring-1 ring-emerald-700 dark:ring-emerald-400' : 'bg-emerald-700 dark:bg-emerald-400') +
         '" aria-hidden="true"></span>';
     }
     renderHtml(cell, html);

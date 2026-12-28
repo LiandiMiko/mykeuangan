@@ -378,6 +378,10 @@
   function byId(id) { return document.getElementById(id); }
 
   let sheet = null; // draft sheet yang sedang terbuka
+  // Kolom nominal sebaris dengan label: BUKAN .swal2-input — gaya
+  // global itu memaksa width:100% !important sehingga label terjepit
+  // satu huruf per baris di 390px. 16px supaya iOS tidak auto-zoom.
+  const ROW_INPUT_CLS = 'w-[7.5rem] shrink-0 min-h-12 px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-base font-semibold text-right text-slate-900 dark:text-white tabular-nums placeholder:text-slate-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:border-brand';
 
   function buildDraft(season) {
     const today = amplopTodayIso();
@@ -411,7 +415,7 @@
     const isZakat = row.key === 'zakat_fitrah';
     const amountCell = isZakat
       ? `<p id="amplopAmt-${id}" class="shrink-0 text-sm font-black tabular-nums text-slate-800 dark:text-white text-right min-w-[6.5rem]" aria-live="polite"></p>`
-      : `<input id="amplopAmt-${id}" type="text" inputmode="numeric" autocomplete="off" value="${escapeHtmlJS(formatNominalInputValue(row.amount))}" aria-label="${escapeHtmlJS(t('amplop.amount_aria').replace('{name}', row.category))}" class="swal2-input tabular-nums text-right shrink-0" style="margin:0;width:7.5rem;min-height:2.75rem;font-size:1rem" ${sync('input')}>`;
+      : `<input id="amplopAmt-${id}" type="text" inputmode="numeric" autocomplete="off" value="${escapeHtmlJS(formatNominalInputValue(row.amount))}" aria-label="${escapeHtmlJS(t('amplop.amount_aria').replace('{name}', row.category))}" class="${ROW_INPUT_CLS}" ${sync('input')}>`;
     const fitrah = isZakat ? `
         <div class="mt-2 grid grid-cols-2 gap-2">
           <label class="block">
@@ -459,7 +463,7 @@
           <p id="amplopSeasonTitle" class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
             <i class="ph ph-moon text-base text-brand dark:text-brand-ink" aria-hidden="true"></i>${escapeHtmlJS(t('amplop.season_title').replace('{year}', String(s.season.hijriYear)))}
           </p>
-          <div class="mt-2 grid grid-cols-2 gap-2">
+          <div class="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
             ${dateInput('amplopRamadanStart', t('amplop.date_ramadan'), s.season.ramadanStart)}
             ${dateInput('amplopSyawalStart', t('amplop.date_syawal'), s.season.syawalStart)}
           </div>
@@ -481,7 +485,7 @@
                 <span class="block text-xs text-emerald-800 dark:text-emerald-300 leading-snug">${escapeHtmlJS(t('amplop.thr_note'))}</span>
               </span>
             </label>
-            <input id="amplopThr" type="text" inputmode="numeric" autocomplete="off" value="${escapeHtmlJS(s.thr > 0 ? formatNominalInputValue(s.thr) : '')}" placeholder="0" class="swal2-input tabular-nums text-right shrink-0" style="margin:0;width:7.5rem;min-height:2.75rem;font-size:1rem" ${sync('input')}>
+            <input id="amplopThr" type="text" inputmode="numeric" autocomplete="off" value="${escapeHtmlJS(s.thr > 0 ? formatNominalInputValue(s.thr) : '')}" placeholder="0" class="${ROW_INPUT_CLS}" ${sync('input')}>
           </div>
         </div>
         <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3">
