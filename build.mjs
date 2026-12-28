@@ -179,6 +179,10 @@ const LAZY_MODULES = [
   // (hanya membaca data; dimuat saat pintu masuknya diketuk).
   'ui-kilas-balik.js',
   'ui-lampiran-spt.js',
+  // Gelombang 4 v3.30: usulan kurs harian (panel Pengaturan, hanya
+  // bila ada dompet valas) + ekspor data lengkap UU PDP.
+  'ui-kurs-usulan.js',
+  'ui-ekspor-pdp.js',
   // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
   'ui-category-icons.js'
 ];

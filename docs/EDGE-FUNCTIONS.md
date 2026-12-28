@@ -74,6 +74,32 @@ deno install --entrypoint */index.ts
 
 Commit `deno.lock` bersama perubahan versi.
 
+## Job kurs valas harian (`telegram-bot`, v3.30)
+
+Job `fx_rates` (hanya jalur `x-cron-secret`, jadwal `mk-fx-rates`
+07.00 WIB) mengisi tabel global `fx_rates_daily` (migrasi
+`20261228100000_fx_rates_daily.sql`). Fungsi murninya ada di
+`telegram-bot/fx-rates.ts` dan dites di
+`tests/v330-kurs-otomatis.test.js`.
+
+- Sumber: currency-api dengan URL bertanggal (hari ini WIB, lalu
+  kemarin), mirror jsDelivr `@YYYY-MM-DD` lalu
+  `YYYY-MM-DD.currency-api.pages.dev`. Versi terpin
+  `CURRENCY_API_VERSION` (refresh harga aset) tidak dipakai karena
+  isinya beku di 2026-11-27.
+- Mata uang: USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP. Tiap nilai
+  wajib ada dan berada di rentang wajar `FX_RATE_BOUNDS`; tanggal
+  payload wajib sama dengan tanggal URL dan tidak lebih tua dari 3
+  hari. Satu saja gagal = run error, tidak ada baris yang ditulis.
+- Respons HTTP gagal dari satu mirror dilewati; payload yang terbaca
+  tapi tidak lolos validasi menghentikan run (tidak mencari mirror
+  lain yang "cocok").
+- Sesudah upsert, `purge_fx_rates_daily(90)` membuang baris lebih tua
+  dari 90 hari. Run tercatat di `cron_job_runs` sebagai `fx_rates`
+  dan diawasi watchdog (ambang 26 jam).
+- Klien hanya membaca tabel ini untuk usulan di Pengaturan; kurs
+  tersimpan pengguna tidak pernah ditulis job.
+
 ## Deploy
 
 CI tidak men-deploy fungsi. Deploy tetap manual oleh pemilik (CLI

@@ -14,7 +14,8 @@
     "dengan keterangan jujur di kolom statements (waktu pasang asli tidak dikarang).",
     "C3 20261215140000_profiles_insert_grant_hardening: SUDAH terpasang ke produksi + tercatat buku besar (catatan D2 Gelombang U diperbarui; bukan pra-registrasi lagi).",
     "Audit 23 Des 2026 20261223120000_password_changed_at: SUDAH terpasang ke produksi + tercatat buku besar dengan versi 20261224034921 (beda dari versi nama file); admin-reauth/delete-account/webauthn sudah di-deploy sesudahnya.",
-    "Gelombang 2 v3.28 (20261227130000/130100/130200): status 'pending' + ledgerVersion null = BELUM terpasang produksi. Gerbang drift sengaja merah sampai pemasang mengganti status 'applied' + ledgerVersion buku besar."
+    "Gelombang 2 v3.28 (20261227130000/130100/130200): status 'pending' + ledgerVersion null = BELUM terpasang produksi. Gerbang drift sengaja merah sampai pemasang mengganti status 'applied' + ledgerVersion buku besar.",
+    "Gelombang 4 v3.30 (20261228100000_fx_rates_daily): status 'pending' + ledgerVersion null = BELUM terpasang produksi. Gerbang drift sengaja merah sampai pemasang mengganti status 'applied' + ledgerVersion buku besar."
   ],
   "migrations": [
     {
@@ -555,6 +556,13 @@
       "name": "cron_log_retention",
       "ledgerVersion": "20261227164740",
       "status": "applied"
+    },
+    {
+      "file": "20261228100000_fx_rates_daily.sql",
+      "version": "20261228100000",
+      "name": "fx_rates_daily",
+      "ledgerVersion": null,
+      "status": "pending"
     }
   ]
 }

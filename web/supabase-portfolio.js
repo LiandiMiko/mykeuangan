@@ -697,6 +697,27 @@
       return { currencyRates: clean };
     },
 
+    // v3.30: usulan kurs harian dari job server (tabel global
+    // fx_rates_daily, migrasi 20261228100000). Hanya MEMBACA 7 hari
+    // terakhir; tidak pernah menulis kurs tersimpan. Dipanggil panel
+    // usulan Pengaturan (dimuat malas), bukan getInitialData. Tabel
+    // belum terpasang = available:false, bukan error.
+    async api_getFxRateSuggestions() {
+      const since = ymd(new Date(Date.now() - 7 * 86400000));
+      const { data, error } = await sb.from('fx_rates_daily')
+        .select('currency,rate_idr,source,rate_date,fetched_at')
+        .gte('rate_date', since)
+        .order('rate_date', { ascending: false })
+        .limit(200);
+      if (error) {
+        if (error.code === '42P01' || error.code === 'PGRST205' || /fx_rates_daily|schema cache|does not exist/i.test(String(error.message || ''))) {
+          return { available: false, rows: [] };
+        }
+        fail(error);
+      }
+      return { available: true, rows: Array.isArray(data) ? data : [] };
+    },
+
     async api_deleteTransfer(id) {
       const { error } = await sb.from('transfers').delete().eq('id', id);
       fail(error);

@@ -196,7 +196,8 @@ mykeuangan/
 │       ├── 20261227090200_transaction_write_rpc_v2.sql
 │       ├── 20261227130000_client_errors.sql
 │       ├── 20261227130100_cron_watchdog_alerts.sql
-│       └── 20261227130200_cron_log_retention.sql
+│       ├── 20261227130200_cron_log_retention.sql
+│       └── 20261228100000_fx_rates_daily.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -889,6 +890,14 @@ Membuat `public.cron_alert_deliveries` (anti-dobel, RLS deny-all, hanya `service
 ```
 
 Membuat `public.purge_cron_logs(p_keep_days)` (SECURITY INVOKER, EXECUTE dicabut dari klien): hapus `cron.job_run_details` lebih tua dari N hari (dilewati bila pg_cron tidak ada), `cron_job_runs` lebih tua dari max(N, 30) hari, `cron_alert_deliveries` dan `client_errors` lebih tua dari 30 hari. Run tercatat di `cron_job_runs` sebagai `cron-log-retention` sehingga watchdog Step 76 ikut memantaunya. Jadwal harian `mk-cron-log-retention` (04.00 WIB) ada di `supabase/schedule.sql`. Diuji juga di image `supabase/postgres` 17 dengan pg_cron sebagai role `postgres` non-superuser. Regresi sintetis: `tests/sql/cron-watchdog-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227164740`); jadwal `mk-cron-log-retention` aktif dan run pertama manual `ok`.
+
+#### Step 78 — Kurs valas harian sebagai usulan (v3.30)
+
+```sql
+-- Jalankan isi file: supabase/migrations/20261228100000_fx_rates_daily.sql
+```
+
+Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode ISO tiga huruf selain IDR, `rate_idr` > 0 dan < 1.000.000, `source` 1–40 karakter). RLS aktif: SELECT hanya `authenticated` (policy `using (true)`, pola `theme_catalog`), anon tanpa grant, tanpa grant/policy tulis untuk klien; hanya `service_role` yang menulis. `purge_fx_rates_daily(p_keep_days)` (SECURITY INVOKER, EXECUTE hanya `service_role`) membuang baris lebih tua dari 90 hari. `cron_watchdog_claim_alerts()` dibuat ulang dengan job `fx_rates` (ambang 26 jam). Job `fx_rates` di Edge Function `telegram-bot` (`fx-rates.ts` + `jobs.ts`, `verify_jwt = false`) mengambil kurs currency-api bertanggal untuk USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP; satu nilai hilang atau di luar rentang wajar membuat run error tanpa menulis apa pun. Jadwal harian `mk-fx-rates` (07.00 WIB) ada di `supabase/schedule.sql`. Klien hanya membaca tabel ini untuk panel usulan di Pengaturan; kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Urutan: migrasi ini, lalu deploy `telegram-bot`, lalu jadwalkan `mk-fx-rates` dan jalankan sekali manual (sebelum run pertama watchdog menandai `fx_rates` belum pernah sukses). Regresi sintetis: `tests/sql/fx-rates-daily-regression.sql` + `tests/sql/cron-watchdog-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 77.
 
 ### Impor transaksi CSV
 

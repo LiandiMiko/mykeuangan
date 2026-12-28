@@ -48,6 +48,9 @@
     'ui-goal-gold.js',
     'ui-kilas-balik.js',
     'ui-lampiran-spt.js',
+    // v3.30: usulan kurs harian + ekspor data lengkap UU PDP.
+    'ui-kurs-usulan.js',
+    'ui-ekspor-pdp.js',
     'ui-category-icons.js'
   ];
 
@@ -131,6 +134,11 @@
     // tiba, jadi cukup pintu masuknya yang dipetakan.
     openKilasBalik: 'ui-kilas-balik.js',
     openLampiranSpt: 'ui-lampiran-spt.js',
+    // v3.30: ekspor data lengkap (Pengaturan > Privasi) dan tawarannya
+    // di alur hapus akun. Tombol "Pakai" usulan kurs hanya dirender
+    // sesudah ui-kurs-usulan.js tiba (panel lewat proxy di bawah).
+    exportAllDataPdp: 'ui-ekspor-pdp.js',
+    offerPdpExportBeforeDelete: 'ui-ekspor-pdp.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -240,7 +248,7 @@
     var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
     if (!el || !el.classList) return;
     el.classList.add('hide');
-    if (id === 'zakatHaulBanner' || id === 'amplopRamadanSummary') el.textContent = '';
+    if (id === 'zakatHaulBanner' || id === 'amplopRamadanSummary' || id === 'fxSuggestPanel') el.textContent = '';
   }
 
   // Kartu "Mulai di sini" (ui-feat-onboarding.js shouldShowStartCard):
@@ -325,6 +333,28 @@
     return false;
   });
 
+  // v3.30: panel usulan kurs harian di Pengaturan (#fxSuggestPanel,
+  // ui-kurs-usulan.js). Modul + query kursnya hanya dimuat bila ada
+  // dompet mata uang asing; pengguna Rupiah saja tidak mengunduh apa pun.
+  function fxSuggestMayShow() {
+    if (!root.isDataReady) return false;
+    var wallets = (root.DB && root.DB.wallets) || [];
+    var c = root.FinanceAnalysisCore;
+    for (var i = 0; i < wallets.length; i += 1) {
+      var w = wallets[i];
+      if (!w) continue;
+      var code = c && typeof c.walletCurrency === 'function'
+        ? c.walletCurrency(w) : String(w.currency || 'IDR').trim().toUpperCase();
+      if (code !== 'IDR') return true;
+    }
+    return false;
+  }
+  installLazyProxy('renderFxSuggestPanel', 'ui-kurs-usulan.js', function () {
+    if (fxSuggestMayShow()) return true;
+    hideEl('fxSuggestPanel');
+    return false;
+  });
+
   /* ------------------------------------------------------------
      Gelombang 3 v3.29: kartu musiman Kilas Balik di Dashboard
      (#kilasBalikCard, markup statis di src/dashboard.html). Tampil
@@ -396,6 +426,11 @@
     doc.addEventListener('DOMContentLoaded', function () {
       if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
         root.mkLazyRender.register('dashboard', 'renderKilasBalikCard', renderKilasBalikCard);
+        // Dibaca dari root tiap kali: proxy berpagar di atas, lalu
+        // fungsi asli ui-kurs-usulan.js sesudah modulnya tiba.
+        root.mkLazyRender.register('settings', 'renderFxSuggestPanel', function () {
+          return typeof root.renderFxSuggestPanel === 'function' ? root.renderFxSuggestPanel() : undefined;
+        });
       }
     });
   })();
@@ -413,6 +448,7 @@
       startCardMayShow: startCardMayShow,
       zakatHaulMayShow: zakatHaulMayShow,
       amplopSummaryMayShow: amplopSummaryMayShow,
+      fxSuggestMayShow: fxSuggestMayShow,
       kilasBalikSeasonYear: kilasBalikSeasonYear,
       kilasBalikCardMayShow: kilasBalikCardMayShow
     },

@@ -1322,7 +1322,25 @@
     }
   }
 
+  // v3.30: tawaran ekspor data lengkap (hak portabilitas UU PDP)
+  // sebelum konfirmasi akhir hapus akun. Dialog + ekspornya ada di
+  // ui-ekspor-pdp.js (lazy). Modul gagal dimuat = alur hapus tetap
+  // lanjut; konfirmasi akhir (ketik HAPUS + bukti login) tetap wajib.
+  async function offerPdpExportFirst() {
+    try {
+      if (typeof root.offerPdpExportBeforeDelete !== 'function' && root.mkLazy &&
+          typeof root.mkLazy.ensureAction === 'function') {
+        await root.mkLazy.ensureAction('offerPdpExportBeforeDelete');
+      }
+    } catch (err) {
+      console.warn('Tawaran ekspor data tidak bisa dimuat:', err);
+    }
+    if (typeof root.offerPdpExportBeforeDelete !== 'function') return true;
+    return Boolean(await root.offerPdpExportBeforeDelete());
+  }
+
   async function deleteOwnAccountFlow() {
+    if (!(await offerPdpExportFirst())) return;
     // Tentukan dulu jenis akun dari provider (app_metadata, ditulis
     // server). Google-only → bukti OAuth segar; ber-password → dialog
     // lama (password). Bila jenis akun tidak bisa ditentukan
