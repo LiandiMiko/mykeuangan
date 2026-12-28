@@ -214,7 +214,11 @@
   }
   function walletsNow() { return (typeof DB !== 'undefined' && Array.isArray(DB.wallets)) ? DB.wallets : []; }
   function balancesNow() { return typeof walletBalances === 'function' ? walletBalances() : {}; }
-  function todayNow() { return typeof localToday === 'function' ? localToday() : new Date().toISOString().slice(0, 10); }
+  function todayNow() {
+    if (typeof localToday === 'function') return localToday();
+    const d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
   function metaNow() { return (typeof DB !== 'undefined' && DB.creditWalletMeta && typeof DB.creditWalletMeta === 'object') ? DB.creditWalletMeta : {}; }
   function moneyIn(amount, currency) {
     if (currency === 'IDR' || typeof formatMoney !== 'function') return rp(amount);
@@ -240,7 +244,9 @@
     const pct = Math.min(100, Math.max(0, s.utilizationPct));
     const barCls = s.status === 'over' ? 'bg-rose-600' : s.status === 'warning' ? 'bg-amber-500' : 'bg-indigo-600 dark:bg-indigo-400';
     const kind = typeof walletKindLabel === 'function' ? walletKindLabel(w.kind) : w.kind;
-    const icon = String(w.kind) === 'paylater' ? 'hand-coins' : 'credit-card';
+    // Ikon sama dengan daftar dompet (ui-wallets.js): PayLater
+    // hand-coins, kartu kredit ph-wallet (U22: satu ikon dompet).
+    const iconCls = String(w.kind) === 'paylater' ? 'ph ph-hand-coins' : 'ph ph-wallet';
     const limitLine = s.creditLimit > 0
       ? `<div class="mt-3">
           <div class="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -267,7 +273,7 @@
       <article class="p-4 sm:p-5 rounded-2xl border border-indigo-100 dark:border-indigo-500/20 bg-gradient-to-br from-indigo-50/80 via-white to-white dark:from-indigo-500/10 dark:via-slate-900 dark:to-slate-900">
         <div class="flex items-start justify-between gap-3">
           <div class="flex items-center gap-2.5 min-w-0">
-            <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm"><i class="ph ph-${icon} text-xl" aria-hidden="true"></i></span>
+            <span class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm"><i class="${iconCls} text-xl" aria-hidden="true"></i></span>
             <div class="min-w-0">
               <p class="font-bold text-slate-800 dark:text-white truncate" title="${esc(w.name)}">${esc(w.name)}</p>
               <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${esc(kind)} · ${esc(row.currency)}</p>

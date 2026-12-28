@@ -198,7 +198,11 @@
   /* ---------------------------- UI ---------------------------- */
 
   function groupsNow() { return (typeof DB !== 'undefined' && DB.arisanGroups && typeof DB.arisanGroups === 'object') ? DB.arisanGroups : {}; }
-  function todayNow() { return typeof localToday === 'function' ? localToday() : new Date().toISOString().slice(0, 10); }
+  function todayNow() {
+    if (typeof localToday === 'function') return localToday();
+    const d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
   function swalCls(sensitive) {
     const base = typeof getSwalClass === 'function' ? getSwalClass() : '';
     return (base + (sensitive ? ' mk-sensitive-swal' : '')).trim();

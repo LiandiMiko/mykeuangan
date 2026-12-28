@@ -28,7 +28,6 @@
     let saldoKas = 0;
     let utangTotal = 0;
     let piutangTotal = 0;
-    let creditBillTotal = 0;
     if (root.FinanceAnalysisCore?.aggregateWalletAndPeriodFlows) {
       const period = /^\d{4}-\d{2}$/.test(DB.currentPeriod || '') ? DB.currentPeriod : '2000-01';
       // Tambal lag 2: flows ter-cache per versi data, dibagi
@@ -42,7 +41,6 @@
       saldoKas = head ? head.saldoKas : flows.walletsTotal;
       utangTotal = head ? head.utangTotal : flows.utangTotal;
       piutangTotal = flows.piutangTotal;
-      creditBillTotal = head ? head.creditBillTotal : 0;
     } else {
 
     DB.transactions.forEach((tx) => {
@@ -78,7 +76,7 @@
     }
     const totalInvestasi = DB.assets.reduce((a, b) => a + Number(b.value || 0), 0);
     const netWorth = saldoKas + totalInvestasi + piutangTotal - utangTotal;
-    return { saldoKas, utangTotal, piutangTotal, totalInvestasi, netWorth, creditBillTotal };
+    return { saldoKas, utangTotal, piutangTotal, totalInvestasi, netWorth };
   }
 
   // Gelombang 1 v3.27: ikon + warna per kategori (dulu semua baris

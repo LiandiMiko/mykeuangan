@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, renderHtml, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, walletOptions, walletBalances, localToday, t, mkActionAttrs */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, renderHtml, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, walletOptions, walletBalances, localToday, t */
 /* ============================================================
    DEBT & RECEIVABLES (UTANG / PIUTANG)
    ============================================================ */
@@ -58,7 +58,7 @@
     const safeName = escapeHtmlJS(name);
     const safeGroup = escapeHtmlJS(group);
     const shopBtn = group === 'UtangApp' && (bal > 0 || !hasCreditWalletNamed(name))
-      ? `<button type="button" ${mkActionAttrs('useDebtEntityForShopping', [name])} class="mt-2 w-full min-h-11 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-800 dark:text-indigo-200 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors inline-flex items-center justify-center gap-1.5"><i class="ph ph-credit-card text-sm" aria-hidden="true"></i>${escapeHtmlJS(t('kredit.use_for_shop'))}</button>`
+      ? `<button type="button" data-action="useDebtEntityForShopping" data-args="${escapeHtmlJS(JSON.stringify([name]))}" class="mt-2 w-full min-h-11 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-800 dark:text-indigo-200 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors inline-flex items-center justify-center gap-1.5"><i class="ph ph-hand-coins text-sm" aria-hidden="true"></i>${escapeHtmlJS(t('kredit.use_for_shop'))}</button>`
       : '';
 
     return `
@@ -168,6 +168,13 @@
           </button>
         </div>`);
       bindDebtCardActions(el);
+    });
+    // v3.30: bagian PayLater & Kartu Kredit dan Arisan di halaman yang
+    // sama. Keduanya proxy malas (lazy-modules.js): modulnya baru
+    // diunduh bila ada dompet kredit / grup arisan.
+    ['renderCreditDebtSection', 'renderArisanPanel'].forEach((name) => {
+      if (typeof root[name] !== 'function') return;
+      try { root[name](); } catch (e) { console.error(name + ' err:', e); }
     });
   }
 

@@ -146,7 +146,7 @@ test('v3.30 dashboard, halaman Utang, dan widget memakai aturan yang sama', () =
   assert.equal(head.utangTotal, 1050000);
   assert.match(nodes.debtSummary.html, /Total utang \(sama dengan Dashboard\)<\/p><p class="text-lg font-black tabular-nums">Rp 1\.050\.000</);
   assert.match(nodes.debtSummary.html, /Termasuk tagihan Rp 250\.000\./);
-  assert.match(nodes['list-utang-app'].html, /data-action="useDebtEntityForShopping" data-args='\["Kredivo"\]'/, 'kartu UtangApp punya tombol Pakai untuk belanja');
+  assert.match(nodes['list-utang-app'].html, /data-action="useDebtEntityForShopping" data-args="\[&#34;Kredivo&#34;\]"/, 'kartu UtangApp punya tombol Pakai untuk belanja');
 
   // Widget: saldo = uang aktif (tagihan kredit negatif tidak memotong).
   const wsrc = read('web/widget-snapshot.js');
@@ -424,8 +424,9 @@ test('v3.30 modul lazy: daftar, aksi, proxy berpagar tidak mengunduh tanpa data'
   await withCredit.sandbox.renderCreditDebtSection();
   assert.deepEqual(withCredit.appended, ['./app/ui-kredit.js']);
 
-  const shell = read('web/ui-shell.js');
-  assert.match(shell, /utang: \['renderDebtLists', 'renderCreditDebtSection', 'renderArisanPanel'\],/);
+  // Kedua bagian digambar bersama daftar utang (pemilik view Utang),
+  // lewat proxy: kegagalan satu bagian tidak menggagalkan daftar utang.
+  assert.match(read('web/ui-debts.js'), /\['renderCreditDebtSection', 'renderArisanPanel'\]\.forEach\(\(name\) => \{\n      if \(typeof root\[name\] !== 'function'\) return;\n      try \{ root\[name\]\(\); \}/);
 });
 
 test('v3.30 form Catat: "Bayar pakai" mengelompokkan dompet kredit + keterangan tagihan', () => {
@@ -457,7 +458,7 @@ test('v3.30 form Catat: "Bayar pakai" mengelompokkan dompet kredit + keterangan 
   assert.match(form, /function syncWalletCreditHint\(\) \{[\s\S]*?kind !== 'credit_card' && kind !== 'paylater'[\s\S]*?'form\.credit_hint_in' : 'form\.credit_hint_out'/);
   assert.match(form, /walletSel\.dataset\.currency = cur;\n    syncWalletCreditHint\(\);/);
   const html = read('src/form.html');
-  assert.match(html, /<p id="tr_wallet_credit_hint" role="status" class="hide [^"]*"><i class="ph ph-credit-card[^"]*" aria-hidden="true"><\/i><span id="tr_wallet_credit_hint_text"><\/span><\/p>/);
+  assert.match(html, /<p id="tr_wallet_credit_hint" role="status" class="hide [^"]*"><i class="ph ph-hand-coins[^"]*" aria-hidden="true"><\/i><span id="tr_wallet_credit_hint_text"><\/span><\/p>/);
 
   // Keterangan nyata dijalankan di vm dengan elemen tiruan.
   const els = {

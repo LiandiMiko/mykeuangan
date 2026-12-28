@@ -664,9 +664,7 @@
     laporan: ['renderLaporan'],
     aset: ['renderAssets', 'renderWallets', 'renderAssetsTotalInvestasi', 'renderPortfolioChart'],
     budgeting: ['renderRecurring', 'renderBudgeting', 'renderFinancialGoals', 'renderZakatPanel'],
-    // v3.30: bagian PayLater & Kartu Kredit + Arisan — proxy malas
-    // di lazy-modules.js (modulnya diunduh hanya bila ada datanya).
-    utang: ['renderDebtLists', 'renderCreditDebtSection', 'renderArisanPanel'],
+    utang: ['renderDebtLists'],
     ai: ['updateAiKeyStatusUI'],
     settings: ['renderSettingsPrimaryWallet', 'renderReminderSettings', 'renderActivationSettings', 'renderScreenPrivacySettings'],
     admin: [],
