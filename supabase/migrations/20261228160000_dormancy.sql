@@ -2,21 +2,21 @@
 -- and client before resuming. No deletion or backdated warning at install.
 begin;
 alter table public.profiles
- add column suspended_at timestamptz,
- add column suspend_reason text check(suspend_reason in ('manual','dormant_auto')),
- add column dormant_since timestamptz,
- add column reminder_at timestamptz,
- add column reminder_day int,
- add column final_warning_at timestamptz,
- add column deletion_claimed_at timestamptz;
-update public.profiles set suspended_at=now(),suspend_reason='manual' where status='suspended';
+ add column if not exists suspended_at timestamptz,
+ add column if not exists suspend_reason text check(suspend_reason in ('manual','dormant_auto')),
+ add column if not exists dormant_since timestamptz,
+ add column if not exists reminder_at timestamptz,
+ add column if not exists reminder_day int,
+ add column if not exists final_warning_at timestamptz,
+ add column if not exists deletion_claimed_at timestamptz;
+update public.profiles set suspended_at=now(),suspend_reason='manual' where status='suspended' and suspend_reason is null;
 alter table public.admin_notifications drop constraint admin_notifications_type_check,
  add constraint admin_notifications_type_check check(type in
  ('deletion_warning','deletion_done','account_suspended_auto','unsuspend_request','unsuspend_approved','unsuspend_rejected'));
 revoke update on public.user_notifications from authenticated;
 grant update(read_at) on public.user_notifications to authenticated;
 
-create table public.unsuspend_requests(
+create table if not exists public.unsuspend_requests(
  id uuid primary key default gen_random_uuid(),
  user_id uuid not null references public.profiles(id) on delete cascade,
  reason text not null default '' check(length(reason)<=400),
@@ -25,20 +25,25 @@ create table public.unsuspend_requests(
  decided_by uuid references public.profiles(id) on delete set null,
  decision_note text check(length(decision_note)<=400)
 );
-create unique index one_pending_per_user on public.unsuspend_requests(user_id) where status='pending';
-create index request_history on public.unsuspend_requests(user_id,created_at desc);
+create unique index if not exists one_pending_per_user on public.unsuspend_requests(user_id) where status='pending';
+create index if not exists request_history on public.unsuspend_requests(user_id,created_at desc);
 alter table public.unsuspend_requests enable row level security;
 revoke all on public.unsuspend_requests from public,anon,authenticated;
 grant select on public.unsuspend_requests to authenticated;
 grant all on public.unsuspend_requests to service_role;
+drop policy if exists read_request on public.unsuspend_requests;
 create policy read_request on public.unsuspend_requests for select to authenticated using
  ((select public.is_admin()) or (user_id=(select auth.uid()) and exists(select 1 from public.profiles p
  where p.id=(select auth.uid()) and p.status='suspended' and p.suspend_reason='dormant_auto')));
 
 -- Profiles are changed by trusted functions only. Preserve the pre-login clock.
-create function public.dormancy_transition() returns trigger language plpgsql security definer set search_path='' as $$
+create or replace function public.dormancy_transition() returns trigger language plpgsql security definer set search_path='' as $$
 begin
- if old.deletion_claimed_at is not null and new is distinct from old then
+ -- A database operator can clear a stranded claim only after stopping
+ -- the worker and verifying the Auth result. No client may clear it.
+ if old.deletion_claimed_at is not null and new is distinct from old
+   and not (new.deletion_claimed_at is null and session_user='postgres'
+     and current_setting('app.reconcile_dormancy',true) is not distinct from 'confirmed') then
    raise exception 'Deletion in progress';
  end if;
  if new.status='active' and old.status='suspended' then
@@ -66,6 +71,7 @@ begin
  return new;
 end $$;
 revoke all on function public.dormancy_transition() from public,anon,authenticated;
+drop trigger if exists dormancy_state on public.profiles;
 create trigger dormancy_state before update on public.profiles for each row execute function public.dormancy_transition();
 
 CREATE OR REPLACE FUNCTION public.touch_profile_activity()
@@ -162,7 +168,7 @@ end;
 $function$
 ;
 
-create function public.request_unsuspend(p_reason text default '') returns uuid
+create or replace function public.request_unsuspend(p_reason text default '') returns uuid
 language plpgsql security definer set search_path='' as $$
 declare p public.profiles; rid uuid;
 begin
@@ -181,7 +187,7 @@ revoke all on function public.request_unsuspend(text) from public,anon;
 grant execute on function public.request_unsuspend(text) to authenticated;
 
 -- Only admin-user-ops can decide, after consuming a fresh proof.
-create function public.decide_unsuspend_request(p_user uuid,p_request uuid,p_actor uuid,p_approve boolean,p_note text)
+create or replace function public.decide_unsuspend_request(p_user uuid,p_request uuid,p_actor uuid,p_approve boolean,p_note text)
 returns void language plpgsql security definer set search_path='' as $$
 declare p public.profiles; kind text; msg text;
 begin
@@ -207,7 +213,7 @@ grant execute on function public.decide_unsuspend_request(uuid,uuid,uuid,boolean
 
 -- One locked transaction for each transition. If the Auth call fails after
 -- a claim, leave it quarantined for operator reconciliation, never auto-retry.
-create function public.advance_dormancy(p_user uuid,p_action text,p_day int,p_preview boolean default true)
+create or replace function public.advance_dormancy(p_user uuid,p_action text,p_day int,p_preview boolean default true)
 returns text language plpgsql security definer set search_path='' as $$
 declare
  p public.profiles; signin timestamptz; base timestamptz; d int; prior int:=0;
@@ -277,7 +283,7 @@ revoke all on function public.advance_dormancy(uuid,text,int,boolean) from publi
 grant execute on function public.advance_dormancy(uuid,text,int,boolean) to service_role;
 
 drop function public.get_admin_user_activity();
-create function public.get_admin_user_activity()
+create or replace function public.get_admin_user_activity()
 returns table(user_id uuid,email text,display_name text,role text,status text,created_at timestamptz,
  last_sign_in_at timestamptz,last_activity_at timestamptz,last_change_at timestamptz,days_inactive int,
  deletion_due_in_days int,warning_sent_at timestamptz,suspended_at timestamptz,suspend_reason text,
@@ -301,7 +307,7 @@ begin
 end $$;
 revoke all on function public.get_admin_user_activity() from public,anon;
 grant execute on function public.get_admin_user_activity() to authenticated;
-create function public.own_dormancy() returns jsonb language sql stable security definer set search_path='' as $$
+create or replace function public.own_dormancy() returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('user_id',p.id,'suspended_at',p.suspended_at,'due',dates.due,'cap',dates.due+7,
    'status',r.status,'note',r.decision_note,'warning',p.final_warning_at is not null,
    'can_request',p.deletion_claimed_at is null and (now() at time zone 'Asia/Jakarta')::date<dates.due+7

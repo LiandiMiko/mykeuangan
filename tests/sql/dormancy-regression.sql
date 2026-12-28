@@ -67,4 +67,19 @@ begin
  assert exists(select 1 from public.profiles where id=u and suspend_reason='manual');
  assert public.advance_dormancy(u,'delete',30,false) is null;
 end $$;
+-- Absolute cap is independent of the latest request time.
+do $$
+declare u uuid:='84000000-0000-0000-0000-000000000002';
+begin
+ update public.profiles set status='suspended',suspend_reason='dormant_auto',dormant_since=now()-interval '37 days' where id=u;
+ update public.profiles set suspended_at=now()-interval '17 days',final_warning_at=now()-interval '8 days' where id=u;
+ insert into public.user_notifications(user_id,type,title,body,created_at) values(u,'deletion_warning','test','test',now()-interval '8 days');
+ insert into public.unsuspend_requests(user_id) values(u);
+ assert public.advance_dormancy(u,'delete',37,false)='claimed';
+ assert public.advance_dormancy(u,'delete',37,false) is null;
+ begin
+   update public.profiles set status='active' where id=u;
+   raise exception 'claim was not locked';
+ exception when raise_exception then if sqlerrm<>'Deletion in progress' then raise; end if; end;
+end $$;
 rollback;
