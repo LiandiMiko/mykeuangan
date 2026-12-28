@@ -612,7 +612,11 @@
   }
 
   async function applyAmplopPlan(plan, season) {
-    Swal.fire({ title: t('amplop.saving'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
+    // showLoading langsung, bukan lewat didOpen: simpan yang cepat
+    // (demo/antrean offline) bisa selesai sebelum didOpen jalan, lalu
+    // spinner menempel di dialog sukses dan tombol OK-nya hilang.
+    Swal.fire({ title: t('amplop.saving'), allowOutsideClick: false, showConfirmButton: false, customClass: { popup: getSwalClass() } });
+    Swal.showLoading();
     const payload = {};
     let queued = false;
     let failure = null;
