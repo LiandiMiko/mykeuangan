@@ -211,6 +211,7 @@ function loadSheet(DB, opts = {}) {
     document: {
       body: fakeEl(), head: fakeEl(), documentElement: fakeEl(),
       activeElement: null,
+      addEventListener() {}, removeEventListener() {},
       createElement: () => fakeEl(),
       getElementById: () => null,
       contains: () => false
@@ -367,6 +368,13 @@ test('v3.29 kilas balik: hanya membaca, tanpa innerHTML/inline handler, reduced-
   assert.match(src, /IMG_W = 1080/);
   assert.match(src, /IMG_H = 1350/);
   assert.match(src, /plus-jakarta|Plus Jakarta Sans/i);
+  // Keyboard: Escape/panah ditangkap di document (fokus yang jatuh ke
+  // <body> tetap tertangani) dan tombol tidak memakai disabled yang
+  // membuang fokus.
+  assert.match(src, /doc\.addEventListener\('keydown', onSheetKeydown\)/);
+  assert.match(src, /doc\.removeEventListener\('keydown', onSheetKeydown\)/);
+  assert.doesNotMatch(src, /\.disabled = /);
+  assert.match(src, /prev\.setAttribute\('aria-disabled'/);
 });
 
 test('v3.29 kilas balik i18n: semua kunci kb.* yang dipakai ada di ID dan EN', () => {

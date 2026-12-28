@@ -455,13 +455,14 @@
 .mk-spt-popup.swal2-popup { padding: 1rem 0.75rem 1.25rem; }
 @media (min-width: 640px) { .mk-spt-popup.swal2-popup { padding: 1.5rem; } }
 .mk-spt-popup .swal2-html-container { margin: 0.75rem 0 0; padding: 0; overflow: visible; }
-.mk-spt-row, .mk-spt-head { display: grid; gap: 8px; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.4fr); grid-template-areas: "inc code code" "name name name" "year val val" "note note note"; }
-.mk-spt-row[data-section="utang"] { grid-template-areas: "inc code code" "name name name" "addr addr addr" "year val val" "note note note"; }
+.mk-spt-row, .mk-spt-head { display: grid; gap: 8px; grid-template-columns: 44px 56px minmax(0, 1fr); grid-template-areas: "inc code code" "name name name" "year year val" "note note note"; }
+.mk-spt-row[data-section="utang"] { grid-template-areas: "inc code code" "name name name" "addr addr addr" "year year val" "note note note"; }
 .mk-spt-row { padding: 10px; border-radius: 16px; border: 1px solid rgb(226 232 240); background: #ffffff; }
 html.dark .mk-spt-row { background: rgb(15 23 42); border-color: rgb(51 65 85); }
 .mk-spt-row.mk-spt-off { border-style: dashed; background: rgb(248 250 252); }
 html.dark .mk-spt-row.mk-spt-off { background: rgb(2 6 23); }
-.mk-spt-head { display: none; }
+.mk-spt-head { display: none; align-items: end; }
+.mk-spt-yearsel { width: auto; min-width: 7.5rem; }
 .mk-spt-a-inc { grid-area: inc; display: flex; align-items: center; justify-content: center; min-height: 44px; }
 .mk-spt-a-code { grid-area: code; } .mk-spt-a-name { grid-area: name; } .mk-spt-a-addr { grid-area: addr; }
 .mk-spt-a-year { grid-area: year; } .mk-spt-a-val { grid-area: val; } .mk-spt-a-note { grid-area: note; }
@@ -580,7 +581,7 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
       ${sectionMarkup('harta', spt.harta)}
       ${sectionMarkup('utang', spt.utang)}
       <div class="flex flex-col sm:flex-row sm:items-center gap-2 pt-1">
-        <button type="button" id="mkSptPdfBtn" ${mkActionAttrs('sptDownloadPdf')} class="min-h-11 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60"><i class="ph ph-file-pdf text-lg" aria-hidden="true"></i><span>${esc(tr('spt.pdf'))}</span></button>
+        <button type="button" id="mkSptPdfBtn" ${mkActionAttrs('sptDownloadPdf')} class="min-h-11 px-4 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors aria-disabled:opacity-60"><i class="ph ph-file-pdf text-lg" aria-hidden="true"></i><span>${esc(tr('spt.pdf'))}</span></button>
         <button type="button" ${mkActionAttrs('sptDownloadCsv')} class="min-h-11 px-4 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm font-bold flex items-center justify-center gap-2 hover:border-brand transition-colors"><i class="ph ph-file-csv text-lg" aria-hidden="true"></i><span>${esc(tr('spt.csv'))}</span></button>
         <button type="button" ${mkActionAttrs('sptReset')} class="min-h-11 px-3 rounded-xl text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors sm:ml-auto"><i class="ph ph-clock-counter-clockwise text-lg" aria-hidden="true"></i><span>${esc(tr('spt.reset'))}</span></button>
       </div>
@@ -659,11 +660,15 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
   // jsPDF + autotable dimuat malas (web/lazy-vendors.js). Status
   // ditulis di dalam modal — Swal.fire di sini akan menimpa
   // pratinjau yang sedang terbuka.
+  // aria-disabled (bukan disabled) supaya fokus tetap di tombol;
+  // pdfBusy yang menahan klik ganda.
+  let pdfBusy = false;
   async function sptDownloadPdf() {
-    if (!spt) return;
+    if (!spt || pdfBusy) return;
     if (!hasIncluded()) { setStatus(tr('spt.nothing')); return; }
     const btn = root.document.getElementById('mkSptPdfBtn');
-    if (btn) btn.disabled = true;
+    pdfBusy = true;
+    if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); }
     try {
       if (!root.jspdf || !root.jspdf.jsPDF) {
         setStatus(tr('spt.pdf_loading'));
@@ -679,7 +684,8 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
       if (root.console && root.console.error) root.console.error('[lampiran-spt] PDF gagal:', err);
       setStatus(tr('spt.export_fail'));
     } finally {
-      if (btn) btn.disabled = false;
+      pdfBusy = false;
+      if (btn) { btn.removeAttribute('aria-disabled'); btn.removeAttribute('aria-busy'); }
     }
   }
 
@@ -704,8 +710,8 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
       width: 'min(1200px, 96vw)',
       html: `<div class="text-left space-y-4">
           <label class="flex items-center gap-2 text-sm font-bold text-slate-700 dark:text-slate-200">
-            <span>${esc(tr('spt.year_label'))}</span>
-            <select id="mkSptYear" class="mk-spt-input w-auto" ${mkActionAttrs('sptSetYear', ['$value'], 'change')}>${options}</select>
+            <span class="whitespace-nowrap">${esc(tr('spt.year_label'))}</span>
+            <select id="mkSptYear" class="mk-spt-input mk-spt-yearsel" ${mkActionAttrs('sptSetYear', ['$value'], 'change')}>${options}</select>
           </label>
           <div id="mkSptBody" class="space-y-4"></div>
         </div>`,

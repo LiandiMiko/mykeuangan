@@ -303,7 +303,7 @@
       tiles.push({
         label: tr('kb.peak_month'),
         value: monthName(recap.peakMonth.month, en),
-        note: withMoney(tr('kb.peak_share', { pct: formatPct(recap.peakMonth.sharePct, en) }), recap.peakMonth.amount)
+        note: withMoney(tr('kb.img_peak_share', { pct: formatPct(recap.peakMonth.sharePct, en) }), recap.peakMonth.amount)
       });
     }
     if (recap.biggestExpense) {
@@ -527,9 +527,12 @@
     const tileH = 140;
     const tilesTop = Math.max(y + 16, 930);
     model.tiles.forEach((tile, i) => {
+      // Jumlah petak ganjil: petak terakhir selebar dua kolom.
+      const wide = i === model.tiles.length - 1 && model.tiles.length % 2 === 1;
+      const w = wide ? W - PAD * 2 : tileW;
       const tx = PAD + (i % 2) * (tileW + gap);
       const ty = tilesTop + Math.floor(i / 2) * (tileH + gap);
-      roundRectPath(ctx, tx, ty, tileW, tileH, 28);
+      roundRectPath(ctx, tx, ty, w, tileH, 28);
       ctx.fillStyle = 'rgba(255,255,255,0.06)';
       ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.10)';
@@ -537,14 +540,14 @@
       ctx.stroke();
       ctx.fillStyle = soft;
       ctx.font = font(600, 22);
-      ctx.fillText(fitText(ctx, tile.label, tileW - 56), tx + 28, ty + 42);
+      ctx.fillText(fitText(ctx, tile.label, w - 56), tx + 28, ty + 42);
       ctx.fillStyle = ink;
       ctx.font = font(800, 40);
-      ctx.fillText(fitText(ctx, tile.value, tileW - 56), tx + 28, ty + 90);
+      ctx.fillText(fitText(ctx, tile.value, w - 56), tx + 28, ty + 90);
       if (tile.note) {
         ctx.fillStyle = muted;
         ctx.font = font(600, 22);
-        ctx.fillText(fitText(ctx, tile.note, tileW - 56), tx + 28, ty + 122);
+        ctx.fillText(fitText(ctx, tile.note, w - 56), tx + 28, ty + 122);
       }
     });
 
@@ -593,6 +596,8 @@ html.mk-kb-open, html.mk-kb-open body { overflow: hidden; }
 .mk-kb-slide { flex: 0 0 100%; min-width: 0; scroll-snap-align: center; scroll-snap-stop: always; display: flex; justify-content: center; align-items: stretch; padding: 8px 16px 12px; }
 .mk-kb-card { position: relative; isolation: isolate; width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; border-radius: 28px; padding: 28px 24px; background: #ffffff; border: 1px solid rgb(226 232 240); box-shadow: 0 1px 2px rgb(15 23 42 / 0.05), 0 18px 40px -20px rgb(15 23 42 / 0.28); }
 .mk-kb-card::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; background: radial-gradient(120% 70% at 100% 0%, rgb(var(--color-brand-rgb) / 0.16), transparent 62%), radial-gradient(90% 55% at 0% 100%, rgb(var(--color-brand-rgb) / 0.09), transparent 66%); }
+.mk-kb-card > :nth-child(2) { margin-top: auto; }
+.mk-kb-card > :last-child { margin-bottom: auto; }
 html.dark .mk-kb-card { background: rgb(15 23 42); border-color: rgb(30 41 59); box-shadow: 0 18px 44px -22px rgb(0 0 0 / 0.7); }
 html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%, rgb(var(--color-brand-rgb) / 0.24), transparent 62%), radial-gradient(90% 55% at 0% 100%, rgb(var(--color-brand-rgb) / 0.12), transparent 66%); }
 .mk-kb-display { font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif; font-weight: 800; letter-spacing: -0.035em; line-height: 0.95; font-variant-numeric: tabular-nums; font-size: clamp(3rem, 15vw, 4.5rem); }
@@ -671,7 +676,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
       <h3 class="mk-kb-rise mk-kb-heading text-2xl font-extrabold text-slate-900 dark:text-white" style="--i:2">${esc(tr('kb.intro_title'))}</h3>
       <p class="mk-kb-rise text-base font-semibold text-slate-700 dark:text-slate-200" style="--i:3">${esc(tr('kb.intro_tx', { n: formatCount(r.txCount, en) }))}</p>
       ${r.foreignCount ? `<p class="mk-kb-rise text-xs font-semibold text-slate-600 dark:text-slate-400" style="--i:4">${esc(tr('kb.intro_foreign', { n: formatCount(r.foreignCount, en) }))}</p>` : ''}
-      <p class="mk-kb-rise mt-auto pt-4 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400" style="--i:5"><i class="ph ph-arrow-right text-base" aria-hidden="true"></i><span>${esc(tr('kb.intro_hint'))}</span></p>`;
+      <p class="mk-kb-rise pt-2 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400" style="--i:5"><i class="ph ph-arrow-right text-base" aria-hidden="true"></i><span>${esc(tr('kb.intro_hint'))}</span></p>`;
   }
 
   function flowSlide(r, en) {
@@ -778,7 +783,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
           <span id="mkKbHideHint" class="block mt-0.5 text-xs font-semibold text-slate-600 dark:text-slate-400">${esc(tr(kb.hideAmounts ? 'kb.hide_amounts_on' : 'kb.hide_amounts_off'))}</span>
         </span>
       </label>
-      <button type="button" id="mkKbShareBtn" ${mkActionAttrs('kbShareImage')} class="mk-kb-rise w-full min-h-12 px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors disabled:opacity-60" style="--i:4">
+      <button type="button" id="mkKbShareBtn" ${mkActionAttrs('kbShareImage')} class="mk-kb-rise w-full min-h-12 px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors aria-disabled:opacity-60" style="--i:4">
         <i class="ph ph-download-simple text-lg" aria-hidden="true"></i><span>${esc(tr('kb.share_btn'))}</span>
       </button>
       <p id="mkKbShareStatus" class="min-h-4 text-xs font-semibold text-center text-slate-600 dark:text-slate-400" role="status" aria-live="polite"></p>`;
@@ -791,7 +796,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
       <h3 class="mk-kb-rise mk-kb-heading text-2xl font-extrabold text-slate-900 dark:text-white" style="--i:2">${esc(tr('kb.empty_title', { year: r.year }))}</h3>
       <p class="mk-kb-rise text-base font-semibold text-slate-700 dark:text-slate-200" style="--i:3">${esc(tr('kb.empty_body', { min: MIN_TX, n: formatCount(r.txCount, en) }))}</p>
       <p class="mk-kb-rise text-sm font-semibold text-slate-600 dark:text-slate-400" style="--i:4">${esc(tr('kb.empty_hint'))}</p>
-      <button type="button" ${mkActionAttrs('closeKilasBalik|switchView', ['form-transaction'])} class="mk-kb-rise mt-auto w-full min-h-12 px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors" style="--i:5">
+      <button type="button" ${mkActionAttrs('closeKilasBalik|switchView', ['form-transaction'])} class="mk-kb-rise mt-2 w-full min-h-12 px-4 rounded-2xl bg-brand hover:bg-brand-hover text-white text-sm font-bold flex items-center justify-center gap-2 transition-colors" style="--i:5">
         <i class="ph ph-plus-circle text-lg" aria-hidden="true"></i><span>${esc(tr('kb.empty_cta'))}</span>
       </button>`;
   }
@@ -832,11 +837,11 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
         ${slides.map((s, i) => `<section class="mk-kb-slide" role="group" aria-roledescription="slide" aria-label="${esc(tr('kb.slide_of', { n: i + 1, total: slides.length }) + ': ' + s.label)}" data-kb-slide="${i}"><div class="mk-kb-card">${s.html}</div></section>`).join('')}
       </div>
       <footer class="shrink-0 px-4 pt-1 pb-4 w-full max-w-md mx-auto flex items-center justify-between gap-3">
-        <button type="button" id="mkKbPrev" ${mkActionAttrs('kbPrev')} aria-label="${esc(tr('kb.prev'))}" class="w-12 h-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center hover:border-brand transition-colors disabled:opacity-40">
+        <button type="button" id="mkKbPrev" ${mkActionAttrs('kbPrev')} aria-label="${esc(tr('kb.prev'))}" class="w-12 h-12 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 flex items-center justify-center hover:border-brand transition-colors aria-disabled:opacity-40">
           <i class="ph ph-caret-left text-xl" aria-hidden="true"></i>
         </button>
         <p id="mkKbCounter" class="text-sm font-bold tabular-nums text-slate-700 dark:text-slate-200" aria-hidden="true"></p>
-        <button type="button" id="mkKbNext" ${mkActionAttrs('kbNext')} aria-label="${esc(tr('kb.next'))}" class="w-12 h-12 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center transition-colors disabled:opacity-40">
+        <button type="button" id="mkKbNext" ${mkActionAttrs('kbNext')} aria-label="${esc(tr('kb.next'))}" class="w-12 h-12 rounded-full bg-brand hover:bg-brand-hover text-white flex items-center justify-center transition-colors aria-disabled:opacity-40">
           <i class="ph ph-caret-right text-xl" aria-hidden="true"></i>
         </button>
       </footer>
@@ -868,8 +873,10 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
     });
     const prev = kb.sheet.querySelector('#mkKbPrev');
     const next = kb.sheet.querySelector('#mkKbNext');
-    if (prev) prev.disabled = index <= 0;
-    if (next) next.disabled = index >= kb.count - 1;
+    // aria-disabled, bukan disabled: tombol yang sedang terfokus tidak
+    // boleh kehilangan fokus saat mencapai kartu pertama/terakhir.
+    if (prev) prev.setAttribute('aria-disabled', String(index <= 0));
+    if (next) next.setAttribute('aria-disabled', String(index >= kb.count - 1));
     const counter = kb.sheet.querySelector('#mkKbCounter');
     if (counter) counter.textContent = (index + 1) + ' / ' + kb.count;
     const slide = kb.sheet.querySelector('[data-kb-slide="' + index + '"]');
@@ -906,10 +913,13 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
   function kbPrev() { kbGo(kb.index - 1); }
 
   function focusables() {
-    return Array.from(kb.sheet.querySelectorAll('button:not([disabled]), select, input, [tabindex="0"]'))
+    return Array.from(kb.sheet.querySelectorAll('button, select, input, [tabindex="0"]'))
       .filter((el) => el.offsetParent !== null || el === root.document.activeElement);
   }
 
+  // Dipasang di document selama sheet terbuka: fokus yang jatuh ke
+  // <body> (mis. elemen terfokus dihapus) tetap tidak lolos dari
+  // Escape/panah/jebakan Tab.
   function onSheetKeydown(ev) {
     if (!kb.sheet) return;
     if (ev.key === 'Escape') { ev.preventDefault(); closeKilasBalik(); return; }
@@ -919,7 +929,9 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
       const first = list[0];
       const last = list[list.length - 1];
       const active = root.document.activeElement;
-      if (ev.shiftKey && (active === first || active === kb.sheet)) { ev.preventDefault(); last.focus(); }
+      const inside = kb.sheet.contains(active) && active !== kb.sheet;
+      if (!inside) { ev.preventDefault(); (ev.shiftKey ? last : first).focus(); }
+      else if (ev.shiftKey && active === first) { ev.preventDefault(); last.focus(); }
       else if (!ev.shiftKey && active === last) { ev.preventDefault(); first.focus(); }
       return;
     }
@@ -945,7 +957,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
     sheet.setAttribute('role', 'dialog');
     sheet.setAttribute('aria-modal', 'true');
     sheet.setAttribute('tabindex', '-1');
-    sheet.addEventListener('keydown', onSheetKeydown);
+    doc.addEventListener('keydown', onSheetKeydown);
     doc.body.appendChild(sheet);
     doc.documentElement.classList.add('mk-kb-open');
     root.addEventListener('resize', onResize);
@@ -1004,7 +1016,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
   function closeKilasBalik() {
     const doc = root.document;
     if (!kb.sheet) return;
-    kb.sheet.removeEventListener('keydown', onSheetKeydown);
+    doc.removeEventListener('keydown', onSheetKeydown);
     root.removeEventListener('resize', onResize);
     kb.sheet.remove();
     doc.documentElement.classList.remove('mk-kb-open');
@@ -1049,7 +1061,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
     const btn = kb.sheet.querySelector('#mkKbShareBtn');
     const status = kb.sheet.querySelector('#mkKbShareStatus');
     kb.sharing = true;
-    if (btn) btn.disabled = true;
+    if (btn) { btn.setAttribute('aria-disabled', 'true'); btn.setAttribute('aria-busy', 'true'); }
     if (status) status.textContent = tr('kb.share_busy');
     try {
       const canvas = await renderShareCanvas(currentShareModel());
@@ -1063,7 +1075,7 @@ html.dark .mk-kb-card::before { background: radial-gradient(120% 70% at 100% 0%,
       if (status) status.textContent = tr('kb.share_fail');
     } finally {
       kb.sharing = false;
-      if (btn) btn.disabled = false;
+      if (btn) { btn.removeAttribute('aria-disabled'); btn.removeAttribute('aria-busy'); }
     }
   }
 
