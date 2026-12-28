@@ -31,3 +31,7 @@ Setelah pengecekan profil dan peringatan terbaru, SQL memeriksa ulang status dan
 - [PostgreSQL sintetis](https://github.com/LiandiMiko/mykeuangan/actions/runs/52271343042) lulus pada instalasi baru dan upgrade, termasuk pemasangan ulang, hak akses, persetujuan, penolakan dan batas penundaan.
 - [Edge lint dan pemeriksaan tipe](https://github.com/LiandiMiko/mykeuangan/actions/runs/52271342985) serta [Playwright](https://github.com/LiandiMiko/mykeuangan/actions/runs/52271342979) lulus. Uji antarmuka 390 dan 1280 px menggunakan fungsi UI dengan RPC simulasi. Autentikasi perangkat nyata dan pengiriman Telegram tidak dijalankan.
 - Catatan ini menyebut bukti pada commit yang telah diuji. Status akhir mengikuti checks untuk commit terakhir PR.
+
+## Rekonsiliasi kandidat rilis
+
+Verifikasi awal kandidat af5420d memunculkan delapan kegagalan. Contoh hitung mundur lama masih memakai tujuh hari dan mengharapkan tanggal hapus untuk admin. Pengujian sekarang mewajibkan pengecualian admin dan manual serta hitung mundur 30 hari. Pemeriksaan FK memverifikasi kedua relasi baru secara eksplisit. Inventaris migrasi, pohon README, jumlah 106 kartu pembaruan dan label aksesibilitas bahasa Inggris diselaraskan. Tes terarah termasuk panel admin lulus 79/79 pada UTC dan Asia/Jakarta. Hasil suite lengkap mengikuti GitHub Actions PR.

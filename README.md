@@ -196,7 +196,8 @@ mykeuangan/
 │       ├── 20261227090200_transaction_write_rpc_v2.sql
 │       ├── 20261227130000_client_errors.sql
 │       ├── 20261227130100_cron_watchdog_alerts.sql
-│       └── 20261227130200_cron_log_retention.sql
+│       ├── 20261227130200_cron_log_retention.sql
+│       └── 20261228160000_dormancy.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -891,6 +892,10 @@ Membuat `public.cron_alert_deliveries` (anti-dobel, RLS deny-all, hanya `service
 Membuat `public.purge_cron_logs(p_keep_days)` (SECURITY INVOKER, EXECUTE dicabut dari klien): hapus `cron.job_run_details` lebih tua dari N hari (dilewati bila pg_cron tidak ada), `cron_job_runs` lebih tua dari max(N, 30) hari, `cron_alert_deliveries` dan `client_errors` lebih tua dari 30 hari. Run tercatat di `cron_job_runs` sebagai `cron-log-retention` sehingga watchdog Step 76 ikut memantaunya. Jadwal harian `mk-cron-log-retention` (04.00 WIB) ada di `supabase/schedule.sql`. Diuji juga di image `supabase/postgres` 17 dengan pg_cron sebagai role `postgres` non-superuser. Regresi sintetis: `tests/sql/cron-watchdog-regression.sql`. **Sudah terpasang ke produksi** (buku besar `20261227164740`); jadwal `mk-cron-log-retention` aktif dan run pertama manual `ok`.
 
 #### Step 78 — Penangguhan otomatis dan peninjauan admin (v3.30.0)
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261228160000_dormancy.sql
+~~~
 
 Migrasi [20261228160000_dormancy.sql](./supabase/migrations/20261228160000_dormancy.sql) menggantikan aturan tujuh hari. Aktivitas memakai kalender WIB. Login sebelum penangguhan, perubahan transaksi dan transfer, termasuk Telegram dan transaksi rutin, mengulang hitungan. Admin dan akun yang ditangguhkan manual dikecualikan.
 
