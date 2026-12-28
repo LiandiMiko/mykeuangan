@@ -329,12 +329,15 @@
     return { harta: sum(state && state.harta), utang: sum(state && state.utang) };
   }
 
-  // Pola sama dengan web/ui-export.js csvEscapeCell (sanitasi
-  // formula = + - @ | % termasuk yang diawali spasi).
+  // Kembaran persis web/ui-export.js csvEscapeCell (keduanya modul
+  // lazy; helper bersama di modul eager akan menambah first-load).
+  // Awalan formula = + - @ | % (boleh diawali spasi) dan tab/CR
+  // dinetralkan di awal sel dan sesudah setiap ';' — pemisah daftar
+  // Excel locale id-ID — lalu sel ber-';' dikutip.
   function csvEscapeCell(val) {
     const s = String(val == null ? '' : val);
-    const safe = /^\s*[=+\-@|%]/.test(s) ? "'" + s : s;
-    return /[",\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
+    const safe = s.replace(/(^|;)(?=[\t\r]|\s*[=+\-@|%])/g, "$1'");
+    return /[",;\r\n]/.test(safe) ? '"' + safe.replace(/"/g, '""') + '"' : safe;
   }
 
   function buildSptCsv(state) {

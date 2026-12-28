@@ -258,6 +258,44 @@ test('v3.29 kilas balik: tahun kosong menampilkan pesan ramah, bukan kartu angka
   assert.doesNotMatch(html, /kbShareImage/, 'tanpa tombol bagikan saat data kurang');
 });
 
+test('v3.29 kilas balik keamanan: sheet di bawah overlay kunci PIN dan ditutup saat aplikasi terkunci', () => {
+  const src = read('web/ui-kilas-balik.js');
+  const acct = read('web/ui-feat-account.js');
+  const sheetZ = Number(/\.mk-kb-sheet \{[^}]*z-index: (\d+);/.exec(src)[1]);
+  const overlayZ = Number(/ov\.id = 'mkPinLockOverlay';\s*ov\.className = '[^']*\bz-\[(\d+)\]/.exec(acct)[1]);
+  assert.equal(overlayZ, 90);
+  assert.ok(sheetZ < overlayZ, `sheet (${sheetZ}) harus di bawah overlay kunci PIN (${overlayZ})`);
+  assert.match(read('src/styles.html'), /position: fixed; z-index: 71;/);
+  assert.ok(sheetZ > 71, `sheet (${sheetZ}) tetap di atas sheet aksi 70/71`);
+
+  const body = (name) => new RegExp(`function ${name}\\(\\) \\{([\\s\\S]*?)\\n  \\}`).exec(acct)[1];
+  assert.match(body('closeSensitiveSheets'), /typeof root\.closeKilasBalik === 'function'\) root\.closeKilasBalik\(\)/);
+  const lock = body('lockForIdle');
+  assert.ok(lock.indexOf('closeSensitiveSheets()') !== -1, 'lockForIdle menutup sheet');
+  assert.ok(lock.indexOf('closeSensitiveSheets()') < lock.indexOf('verifyAppPinIfEnabled()'), 'ditutup sebelum verifikasi PIN/biometrik');
+  assert.match(body('showPinLockOverlay'), /closeSensitiveSheets\(\);/, 'jalur kunci biometrik juga menutup sheet');
+});
+
+test('v3.29 kilas balik: closeKilasBalik membuang DOM sheet dan melepas listener keyboard di document', () => {
+  const { sandbox } = loadSheet({ transactions: TXS, wallets: WALLETS });
+  const added = [];
+  const removed = [];
+  let sheetEl = null;
+  let sheetRemoved = false;
+  sandbox.document.addEventListener = (type, fn) => added.push([type, fn]);
+  sandbox.document.removeEventListener = (type, fn) => removed.push([type, fn]);
+  sandbox.document.body.appendChild = (el) => { sheetEl = el; el.remove = () => { sheetRemoved = true; }; };
+  sandbox.openKilasBalik('2026');
+  assert.ok(sheetEl, 'sheet ditempel ke body');
+  assert.equal(added.length, 1);
+  assert.equal(added[0][0], 'keydown');
+  sandbox.closeKilasBalik();
+  assert.equal(sheetRemoved, true, 'DOM sheet dibuang');
+  assert.deepEqual(removed, [added[0]], 'listener keydown yang sama dilepas');
+  sandbox.closeKilasBalik();
+  assert.equal(removed.length, 1, 'penutupan kedua (mis. dari kunci PIN) aman tanpa efek');
+});
+
 /* ---------------- Kartu musiman (lazy-modules.js) ---------------- */
 
 function loadLazy({ today = '2026-12-28', DB = {}, storage = {} } = {}) {

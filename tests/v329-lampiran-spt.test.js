@@ -223,6 +223,48 @@ test('v3.29 SPT: CSV aman formula + hanya baris disertakan + total; input nomina
   assert.equal(SPT.parseRupiahInput('abc'), 0);
 });
 
+// Excel locale id-ID memakai ';' sebagai pemisah daftar: segmen
+// sesudah ';' bisa jadi sel sendiri dan dievaluasi sebagai formula.
+const SEMICOLON_CASES = [
+  ['x;=1+1', '"x;\'=1+1"'],
+  ['Tabungan;=HYPERLINK("http://evil.example","klik")', '"Tabungan;\'=HYPERLINK(""http://evil.example"",""klik"")"'],
+  ['a; @SUM(A1)', '"a;\' @SUM(A1)"'],
+  ['a;;+1', '"a;;\'+1"'],
+  [';-2', '";\'-2"'],
+  ['\tdata', "'\tdata"],
+  ['\r=1', '"\'\r=1"'],
+  ['kopi; susu', '"kopi; susu"'],
+  ['=1', "'=1"],
+  [' =2+2', "' =2+2"],
+  ['a =2+2', 'a =2+2'],
+  ['Gaji, bonus', '"Gaji, bonus"'],
+  ['biasa', 'biasa']
+];
+
+function loadUiExport() {
+  const sandbox = { console, localStorage: { getItem: () => null } };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/ui-export.js'), sandbox);
+  return sandbox;
+}
+
+test('v3.29 SPT CSV: formula sesudah ; (Excel id-ID) dan tab/CR dinetralkan, paritas dengan ui-export.js', () => {
+  const exportCell = loadUiExport().csvEscapeCell;
+  for (const [input, expected] of SEMICOLON_CASES) {
+    assert.equal(SPT.csvEscapeCell(input), expected, `SPT: ${JSON.stringify(input)}`);
+    assert.equal(exportCell(input), SPT.csvEscapeCell(input), `paritas ui-export: ${JSON.stringify(input)}`);
+  }
+  const csv = SPT.buildSptCsv({
+    year: '2026',
+    harta: [{ code: '012', name: 'Tabungan;=HYPERLINK("http://evil.example","klik")', year: '2024', value: 1, note: 'x;=1+1', included: true }],
+    utang: []
+  });
+  const row = csv.slice(1).split('\r\n')[1];
+  assert.equal(row, 'HARTA,1,012,"Tabungan;\'=HYPERLINK(""http://evil.example"",""klik"")",2024,1,"x;\'=1+1",');
+  assert.doesNotMatch(csv, /;=|;\s*[+\-@|%]\d/, 'tidak ada segmen sesudah ; yang diawali pemicu formula');
+});
+
 test('v3.29 SPT: PDF memuat dua tabel (harta, utang) dengan total dan disclaimer', () => {
   class FakeDoc {
     constructor() {

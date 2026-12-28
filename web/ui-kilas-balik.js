@@ -582,7 +582,7 @@
 
   const STYLE_CSS = `
 html.mk-kb-open, html.mk-kb-open body { overflow: hidden; }
-.mk-kb-sheet { position: fixed; inset: 0; z-index: 95; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.mk-kb-sheet { position: fixed; inset: 0; z-index: 85; display: flex; flex-direction: column; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .mk-kb-sheet:focus { outline: none; }
 .mk-kb-sheet.mk-kb-enter { animation: mkKbSheetIn 260ms cubic-bezier(0.22, 1, 0.36, 1); }
 @keyframes mkKbSheetIn { from { opacity: 0; transform: translateY(18px); } }

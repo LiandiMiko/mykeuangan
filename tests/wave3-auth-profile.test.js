@@ -495,6 +495,32 @@ test('S4: tab terlihat + tanpa input 121 detik -> terkunci; aktivitas di 119 det
   assert.ok(mod.swalCalls.length >= 1, 'prompt PIN harus ditampilkan setelah lock');
 });
 
+test('v3.29: kunci idle menutup sheet Kilas Balik SEBELUM prompt PIN, dan tetap mengunci bila penutupan gagal', async () => {
+  const mod = loadAccountModule();
+  const feat = mod.sandbox.__mkFeat.wave3Auth;
+  const closedAt = [];
+  mod.sandbox.closeKilasBalik = () => { closedAt.push(mod.swalCalls.length); };
+  mod.storage.setItem('mk_app_pin_hash', 'pbkdf2$' + 'aa'.repeat(32));
+  mod.session.setItem('mk_pin_unlocked', '1');
+  const T0 = Date.now();
+  feat.autoLock.setLastActivityAt(T0);
+  assert.equal(feat.autoLock.checkIdleLock(T0 + 121000), true);
+  assert.deepEqual(closedAt, [0], 'sheet ditutup sekali, sebelum Swal PIN muncul');
+  await sleep(30);
+  assert.ok(mod.swalCalls.length >= 1, 'prompt PIN tetap tampil');
+
+  const broken = loadAccountModule();
+  const bfeat = broken.sandbox.__mkFeat.wave3Auth;
+  broken.sandbox.closeKilasBalik = () => { throw new Error('rusak'); };
+  broken.storage.setItem('mk_app_pin_hash', 'pbkdf2$' + 'aa'.repeat(32));
+  broken.session.setItem('mk_pin_unlocked', '1');
+  bfeat.autoLock.setLastActivityAt(T0);
+  assert.equal(bfeat.autoLock.checkIdleLock(T0 + 121000), true);
+  assert.equal(broken.session.getItem('mk_pin_unlocked'), null, 'kunci tetap jalan walau penutupan sheet gagal');
+  await sleep(30);
+  assert.ok(broken.swalCalls.length >= 1);
+});
+
 test('S4: checkIdleLock tidak mengunci saat PIN belum diset', () => {
   const mod = loadAccountModule();
   const feat = mod.sandbox.__mkFeat.wave3Auth;
