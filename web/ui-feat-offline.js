@@ -962,7 +962,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'goalGoldGrams', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'goalGoldGrams', 'creditWalletMeta', 'arisanGroups', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -1128,6 +1128,9 @@
     'api_saveCategoryIcons',
     // v3.29: gram per target emas ikut antrean (pola ikon kategori).
     'api_saveGoalGoldGrams',
+    // v3.30: minimal bayar/bunga dompet kredit + pelacak arisan,
+    // PATCH per entri seperti gram emas.
+    'api_saveCreditWalletMeta', 'api_saveArisanGroups',
     // Langkah 4-5: penanda langganan + pengaturan zakat ikut
     // antrean (derive/apply-nya sudah ada; set ini yang membuat
     // simpan offline benar-benar mengantre, bukan gagal).
@@ -1157,6 +1160,16 @@
     if (op === 'api_saveGoalGoldGrams') {
       const p = a[0];
       return p && typeof p === 'object' && typeof p.goalId === 'string' && p.goalId ? 'goal:' + p.goalId : 'goalGoldGrams';
+    }
+    // v3.30: target per entri; patch gabungan (restore) memakai target
+    // peta utuh supaya tertahan bersama bila salah satu gagal.
+    if (op === 'api_saveCreditWalletMeta') {
+      const p = a[0];
+      return p && typeof p === 'object' && typeof p.walletId === 'string' && p.walletId ? 'creditMeta:' + p.walletId : 'creditWalletMeta';
+    }
+    if (op === 'api_saveArisanGroups') {
+      const p = a[0];
+      return p && typeof p === 'object' && typeof p.groupId === 'string' && p.groupId ? 'arisan:' + p.groupId : 'arisanGroups';
     }
     if (op === 'api_saveSubscriptionTracker') return 'subscriptionTracker';
     if (op === 'api_saveZakatSettings') return 'zakatSettings';
@@ -1348,6 +1361,13 @@
       bumpOfflineBadgeRefresh();
       return { _offlineQueued: true, transfers: [...((typeof DB !== 'undefined' && Array.isArray(DB.transfers)) ? DB.transfers : []), optimistic] };
     }
+    // v3.30: patch dompet kredit / arisan divalidasi strict SEBELUM
+    // masuk antrean (aturan yang sama dengan handler server): patch
+    // rusak ditolak sekarang, bukan gagal permanen saat flush. Respons
+    // antrean membawa peta lokal yang sudah dipatch supaya layar
+    // langsung menampilkan perubahannya.
+    const settingPatch = queuedSettingPatch(op, args);
+    if (settingPatch && settingPatch.errors.length) throw new Error(settingPatch.errors.slice(0, 3).join(' '));
     // Op generik (§7d): antrekan argumen lengkap; flush memanggil
     // _rawCallServer(op, ...args). Kunci idempotensi ditempel bila
     // op memakai insert (addWallet/addCategory/addAssetV2).
@@ -1372,7 +1392,25 @@
     );
     await saveOfflineQueueItem(genericIdempotent ? attachIdempotencyKey(genericItem) : genericItem,owner);
     bumpOfflineBadgeRefresh();
+    if (settingPatch) return { _offlineQueued: true, queuedOp: op, [settingPatch.key]: settingPatch.apply() };
     return { _offlineQueued: true, queuedOp: op };
+  }
+
+  // Patch setting per entri v3.30 (null = bukan op ini). apply()
+  // menerapkan patch di atas peta lokal DB saat ini.
+  function queuedSettingPatch(op, args) {
+    const fp = root.FinancePro;
+    const raw = Array.isArray(args) ? args[0] : undefined;
+    const db = typeof DB !== 'undefined' && DB ? DB : (root.DB || {});
+    if (op === 'api_saveCreditWalletMeta' && fp && typeof fp.normalizeCreditMetaPatch === 'function') {
+      const { patches, errors } = fp.normalizeCreditMetaPatch(raw);
+      return { key: 'creditWalletMeta', errors, apply: () => fp.applyCreditMetaPatches(db.creditWalletMeta || {}, patches) };
+    }
+    if (op === 'api_saveArisanGroups' && fp && typeof fp.normalizeArisanPatch === 'function') {
+      const { patches, errors } = fp.normalizeArisanPatch(raw);
+      return { key: 'arisanGroups', errors, apply: () => fp.applyArisanPatches(db.arisanGroups || {}, patches) };
+    }
+    return null;
   }
 
   async function hydrateInitialOfflineData(res) {
@@ -1423,6 +1461,17 @@
         // di atas peta terbaru dari server.
         const { patches } = root.FinancePro.normalizeGoalGoldPatch(payload.args[0]);
         res.goalGoldGrams = root.FinancePro.applyGoalGoldPatches(res.goalGoldGrams || {}, patches);
+      } else if (op === 'api_saveCreditWalletMeta' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
+          typeof root.FinancePro.normalizeCreditMetaPatch === 'function') {
+        // v3.30: PATCH di atas peta server, entri dompet lain utuh.
+        const { patches } = root.FinancePro.normalizeCreditMetaPatch(payload.args[0]);
+        res.creditWalletMeta = root.FinancePro.applyCreditMetaPatches(res.creditWalletMeta || {}, patches);
+      } else if (op === 'api_saveArisanGroups' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
+          typeof root.FinancePro.normalizeArisanPatch === 'function') {
+        const { patches } = root.FinancePro.normalizeArisanPatch(payload.args[0]);
+        res.arisanGroups = root.FinancePro.applyArisanPatches(res.arisanGroups || {}, patches);
       } else if (op === 'api_saveSubscriptionTracker' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object') {
         res.subscriptionTracker = payload.args[0];

@@ -773,6 +773,119 @@
     return { added, skipped };
   }
 
+  function financePro() {
+    return (typeof module !== 'undefined' && module.exports) ? require('./finance-pro.js') : root.FinancePro;
+  }
+  const lowerName = (v) => String(v || '').trim().toLowerCase();
+  const ownKey = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
+  // v3.30: minimal bayar/bunga dompet kredit (creditWalletMeta). Id
+  // dompet di backup tidak berlaku di akun tujuan, jadi entri dibawa
+  // lewat NAMA dompet hasil pemetaan restore (resolveBackupWalletName,
+  // aturan yang sama dengan transaksi) dan baru dipetakan ke id dompet
+  // akun ini sesudah restore utama (planCreditWalletMetaPatches).
+  // Dompet yang sudah punya pengaturan tidak ditimpa. Entri yang
+  // dompetnya tidak ada di backup maupun akun ini dilewati dan dihitung
+  // terpisah (unmapped) supaya ringkasan restore jujur. Tiap entri
+  // divalidasi strict (aturan api_saveCreditWalletMeta).
+  function filterNewBackupCreditWalletMeta(rawMap, walletNameByOldId, existingWallets, existingMeta) {
+    const fp = financePro();
+    const added = [];
+    let skipped = 0;
+    let unmapped = 0;
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return { added, skipped, unmapped };
+    if (!fp || typeof fp.normalizeCreditWalletMeta !== 'function') return { added, skipped: Object.keys(rawMap).length, unmapped };
+    const wallets = Array.isArray(existingWallets) ? existingWallets : [];
+    const current = fp.normalizeCreditWalletMeta(existingMeta).map;
+    const usedNames = new Set();
+    Object.keys(rawMap).forEach((oldId) => {
+      const res = fp.normalizeCreditWalletMeta({ [oldId]: rawMap[oldId] }, { strict: true });
+      if (res.errors.length || !res.map[oldId]) { skipped += 1; return; }
+      const name = resolveBackupWalletName(oldId, walletNameByOldId, wallets);
+      if (!name) { skipped += 1; unmapped += 1; return; }
+      const key = lowerName(name);
+      const existingWallet = wallets.find((w) => lowerName(w && w.name) === key);
+      if ((existingWallet && ownKey(current, String(existingWallet.id))) || usedNames.has(key)) { skipped += 1; return; }
+      usedNames.add(key);
+      added.push({ walletName: name.slice(0, 80), entry: res.map[oldId] });
+    });
+    return { added, skipped, unmapped };
+  }
+
+  // Sesudah restore utama: nama dompet -> id dompet akun ini, lalu
+  // patch dibangun satu per satu di atas peta terkini selama peta
+  // gabungannya lolos validasi strict (batas 50 entri / 8 KB). Yang
+  // tidak menemukan dompet, sudah punya pengaturan, atau melewati
+  // batas dihitung skipped.
+  function planCreditWalletMetaPatches(items, wallets, currentMeta) {
+    const fp = financePro();
+    const list = Array.isArray(items) ? items : [];
+    if (!fp || typeof fp.applyCreditMetaPatches !== 'function') return { patches: [], skipped: list.length, map: {} };
+    const idByName = new Map((Array.isArray(wallets) ? wallets : [])
+      .filter((w) => w && w.id)
+      .map((w) => [lowerName(w.name), String(w.id)]));
+    let map = fp.normalizeCreditWalletMeta(currentMeta).map;
+    const patches = [];
+    let skipped = 0;
+    list.forEach((item) => {
+      const id = item ? idByName.get(lowerName(item.walletName)) : '';
+      if (!id || ownKey(map, id)) { skipped += 1; return; }
+      const patch = { walletId: id, entry: item.entry };
+      const next = fp.applyCreditMetaPatches(map, [patch]);
+      if (fp.normalizeCreditWalletMeta(next, { strict: true }).errors.length) { skipped += 1; return; }
+      map = next;
+      patches.push(patch);
+    });
+    return { patches, skipped, map };
+  }
+
+  // v3.30: pelacak arisan (arisanGroups). Hanya grup yang BELUM ada di
+  // akun ini (dicocokkan lewat id atau nama, tanpa beda huruf besar)
+  // yang ditambahkan; grup yang ada tidak pernah ditimpa. Tiap grup
+  // divalidasi strict (aturan api_saveArisanGroups).
+  function filterNewBackupArisanGroups(rawMap, existingGroups) {
+    const fp = financePro();
+    const added = [];
+    let skipped = 0;
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return { added, skipped };
+    if (!fp || typeof fp.normalizeArisanGroups !== 'function') return { added, skipped: Object.keys(rawMap).length };
+    const current = fp.normalizeArisanGroups(existingGroups).map;
+    const names = new Set(Object.keys(current).map((id) => lowerName(current[id].name)));
+    Object.keys(rawMap).forEach((id) => {
+      const res = fp.normalizeArisanGroups({ [id]: rawMap[id] }, { strict: true });
+      if (res.errors.length || !res.map[id]) { skipped += 1; return; }
+      const key = lowerName(res.map[id].name);
+      if (ownKey(current, id) || names.has(key)) { skipped += 1; return; }
+      names.add(key);
+      added.push({ groupId: id, group: res.map[id] });
+    });
+    return { added, skipped };
+  }
+
+  // Sesudah restore utama: cek ulang terhadap peta arisan terkini
+  // (id/nama yang sudah ada dilewati) dan batas 20 grup / 32 KB.
+  function planArisanGroupPatches(items, currentGroups) {
+    const fp = financePro();
+    const list = Array.isArray(items) ? items : [];
+    if (!fp || typeof fp.applyArisanPatches !== 'function') return { patches: [], skipped: list.length, map: {} };
+    let map = fp.normalizeArisanGroups(currentGroups).map;
+    const names = new Set(Object.keys(map).map((id) => lowerName(map[id].name)));
+    const patches = [];
+    let skipped = 0;
+    list.forEach((item) => {
+      if (!item || !item.groupId || !item.group) { skipped += 1; return; }
+      const key = lowerName(item.group.name);
+      if (ownKey(map, item.groupId) || names.has(key)) { skipped += 1; return; }
+      const patch = { groupId: item.groupId, group: item.group };
+      const next = fp.applyArisanPatches(map, [patch]);
+      if (fp.normalizeArisanGroups(next, { strict: true }).errors.length) { skipped += 1; return; }
+      map = next;
+      names.add(key);
+      patches.push(patch);
+    });
+    return { patches, skipped, map };
+  }
+
   function prepareBackupRestorePayload(backupObj, existingData) {
     const empty = {
       valid: false,
@@ -795,6 +908,8 @@
       newZakatSettings: null, skippedZakatSettings: 0,
       newReminderSettings: null, skippedReminderSettings: 0,
       newGoalGoldGrams: [], skippedGoalGoldGrams: 0,
+      newCreditWalletMeta: [], skippedCreditWalletMeta: 0, unmappedCreditWalletMeta: 0,
+      newArisanGroups: [], skippedArisanGroups: 0,
       unmappedTransactions: []
     };
     if (!backupObj || typeof backupObj !== 'object') return empty;
@@ -822,7 +937,9 @@
       ? src.zakatSettings : null;
     const rawReminderSettings = (src.reminderSettings && typeof src.reminderSettings === 'object' && !Array.isArray(src.reminderSettings))
       ? src.reminderSettings : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings && !rawReminderSettings) return empty;
+    const rawArisanGroups = (src.arisanGroups && typeof src.arisanGroups === 'object' && !Array.isArray(src.arisanGroups))
+      ? src.arisanGroups : null;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings && !rawReminderSettings && !rawArisanGroups) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -869,6 +986,8 @@
     const reminderRes = filterNewBackupReminderSettings(rawReminderSettings, existing.reminderSettings);
     const iconRes = filterNewBackupCategoryIcons(src.categoryIcons, existing.categoryIcons);
     const goldRes = filterNewBackupGoalGoldGrams(src.goalGoldGrams, rawGoals, goalRes.added);
+    const creditRes = filterNewBackupCreditWalletMeta(src.creditWalletMeta, walletRes.walletNameByOldId, existingWallets, existing.creditWalletMeta);
+    const arisanRes = filterNewBackupArisanGroups(rawArisanGroups, existing.arisanGroups);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
     // Nama dompet lama yang hilang dicatat untuk ditampilkan ke user.
@@ -903,6 +1022,8 @@
       newReminderSettings: reminderRes.added, skippedReminderSettings: reminderRes.skipped,
       newCategoryIcons: iconRes.count ? iconRes.added : null, newCategoryIconCount: iconRes.count, skippedCategoryIcons: iconRes.skipped,
       newGoalGoldGrams: goldRes.added, skippedGoalGoldGrams: goldRes.skipped,
+      newCreditWalletMeta: creditRes.added, skippedCreditWalletMeta: creditRes.skipped, unmappedCreditWalletMeta: creditRes.unmapped,
+      newArisanGroups: arisanRes.added, skippedArisanGroups: arisanRes.skipped,
       unmappedTransactions
     };
   }
@@ -911,7 +1032,10 @@
     prepareBackupRestorePayload,
     filterNewBackupSubscriptionTracker, filterNewBackupZakatSettings, filterNewBackupReminderSettings,
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
-    filterNewBackupWallets, filterNewBackupCategoryIcons, filterNewBackupGoalGoldGrams, resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
+    filterNewBackupWallets, filterNewBackupCategoryIcons, filterNewBackupGoalGoldGrams,
+    filterNewBackupCreditWalletMeta, planCreditWalletMetaPatches,
+    filterNewBackupArisanGroups, planArisanGroupPatches,
+    resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };
   root.FinanceAnalysisRestore = restoreApi;
   if (root.FinanceAnalysisBackup) Object.assign(root.FinanceAnalysisBackup, restoreApi);
