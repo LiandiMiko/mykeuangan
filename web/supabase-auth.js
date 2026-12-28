@@ -220,6 +220,73 @@
     localStorage.setItem('mk_last_user_id',uid);
   }
 
+  async function showDormantAccount(userId) {
+    const en = isAuthEn();
+    const tr = (id, english) => en ? english : id;
+    const { data: info, error } = await sb.rpc('own_dormancy');
+    if (error || !info || info.user_id !== userId) {
+      await showAuthNotice(tr('Akun Nonaktif','Inactive account'), tr('Hubungi administrator untuk bantuan.','Contact the administrator for help.'));
+      return;
+    }
+    const date = value => new Date(value).toLocaleDateString(en ? 'en-GB' : 'id-ID',
+      { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    const pending = info.status === 'pending';
+    const rejected = info.status === 'rejected';
+    const dialog = document.createElement('dialog');
+    dialog.lang = en ? 'en' : 'id';
+    dialog.setAttribute('aria-labelledby','mk-hold-heading');
+    dialog.style.cssText = 'width:min(92vw,440px);margin:auto;border:0;border-radius:24px;padding:24px;background:var(--mk-surface-canvas,#fff);color:inherit;box-shadow:0 18px 65px #0f172a33;max-height:90dvh;overflow:auto;text-align:left';
+    const el = (tag, text, style) => {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      node.style.cssText = style || 'font-size:14px;line-height:1.6;margin:12px 0;overflow-wrap:anywhere';
+      dialog.appendChild(node);
+      return node;
+    };
+    el('p','MyKeuGuech','font-size:13px;font-weight:800;color:var(--color-brand-ink,#047857)');
+    el('h2',pending ? tr('Menunggu keputusan admin','Awaiting review') : tr('Akun ditangguhkan','Account suspended'),
+      'font-size:23px;font-weight:800;line-height:1.25;margin-top:10px').id='mk-hold-heading';
+    el('p',tr('Ditangguhkan sejak ','Suspended since ')+date(info.suspended_at)+'. '+
+      tr('Masuk saja tidak mengaktifkan akun.','Signing in does not restore access.'));
+    el('p',tr('Jadwal awal penghapusan permanen','Earliest scheduled deletion')+' · '+date(info.due)+' / 02.00 WIB',
+      'border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700;font-size:14px;padding:14px;line-height:1.55');
+    if (pending) el('p',tr('Selama menunggu, penghapusan ditahan paling lama sampai ','While pending, deletion is held no later than ')+date(info.cap)+'.');
+    if (rejected) el('p',tr('Permintaan ditolak. ','Request declined. ')+(info.note || '')+
+      tr(' Jeda pengajuan ulang 24 jam.',' Wait 24 hours before reapplying.'));
+    if (info.warning) el('p',tr('Peringatan terakhir sudah terbit. Data yang dihapus tidak dapat dipulihkan.','Final warning issued. Deletion is irreversible.'));
+    const status = el('p','');
+    status.setAttribute('role','status');
+    const base = 'width:100%;padding:12px 14px;min-height:46px;border-radius:12px;cursor:pointer;font-weight:700;font-size:14px;margin-top:10px;';
+    if (!pending && info.can_request) {
+      const label = el('label',tr('Alasan (opsional, maksimal 400 karakter)','Reason (optional, up to 400 characters)'));
+      const input = el('textarea','','width:100%;padding:12px;border-radius:12px;background:transparent;color:inherit;border:1px solid #94a3b8;margin-top:6px');
+      label.htmlFor = input.id = 'mk-review-reason';
+      input.maxLength = 400;
+      input.rows = 3;
+      const submit = el('button',tr('Minta Admin Membuka Akun','Request reactivation'),base+'background:#047857;color:white');
+      submit.onclick = async () => {
+        submit.disabled = true;
+        try {
+          const {error: failed} = await sb.rpc('request_unsuspend',{p_reason:input.value.trim()});
+          if (failed) throw failed;
+          input.remove(); label.remove(); submit.remove();
+          status.textContent = tr('Permintaan terkirim. Batas penundaan selama menunggu ','Request submitted. Pending hold ends ')+date(info.cap)+'.';
+        } catch (_) {
+          status.textContent = tr('Gagal mengirim. Masuk kembali untuk memeriksa status.','Could not submit. Sign in again to check the status.');
+          submit.disabled = false;
+        }
+      };
+    } else if (!pending && !rejected) status.textContent = tr('Hubungi administrator.','Contact the administrator.');
+    const exit = el('button',tr('Keluar','Sign out'),base+'background:transparent;color:inherit');
+    document.body.appendChild(dialog);
+    await new Promise(resolve => {
+      dialog.onclose = resolve;
+      exit.onclick = () => dialog.close();
+      dialog.showModal();
+    });
+    dialog.remove();
+  }
+
   async function finishLogin(session) {
     const wasDataReady = window.isDataReady === true;
     window.__mkAuthUserId = '';
@@ -250,9 +317,11 @@
         }
         if (prof.status !== 'active') {
           if (window.mkMotion) window.mkMotion.hideBrandLoading();
-          await showAuthNotice('Akun Nonaktif', 'Akun Anda belum aktif. Hubungi administrator untuk bantuan.');
-          await sb.auth.signOut();
-          location.reload();
+          saveCachedProfile(user.id, '', 'user', 'suspended');
+          try { await showDormantAccount(user.id); }
+          finally {
+            try { await sb.auth.signOut({scope:'local'}); } finally { location.reload(); }
+          }
           return;
         }
         applySessionIdentity(prof.display_name || fallbackName, prof.role || 'user');
@@ -323,19 +392,19 @@
     (async () => {
       try {
         const { data, error } = await sb.from('user_notifications')
-          .select('id,title,body,created_at')
+          .select('id,type,title,body,created_at')
           .eq('user_id', user.id)
-          .eq('type', 'deletion_warning')
+          .in('type', ['deletion_warning','dormant_reminder','account_suspended','unsuspend_approved','unsuspend_rejected'])
           .is('read_at', null)
           .order('created_at', { ascending: false })
           .limit(1)
           .maybeSingle();
         if (error || !data) return;
         if (window.__mkAuthUserId !== user.id) return;
-        await showAuthNotice(data.title, data.body + '\n\nKabar baiknya: karena kamu sudah masuk lagi, penghapusan ini dibatalkan dan akunmu aman.');
+        await showAuthNotice(data.title, data.type === 'unsuspend_approved' ? data.body : data.body + '\n\nKabar baiknya: karena kamu sudah masuk lagi, penghapusan ini dibatalkan dan akunmu aman.');
         await sb.from('user_notifications')
           .update({ read_at: new Date().toISOString() })
-          .eq('id', data.id);
+          .eq('user_id',user.id).in('type',['deletion_warning','dormant_reminder','account_suspended','unsuspend_approved','unsuspend_rejected']).lte('created_at',data.created_at);
       } catch (_) { /* abaikan — peringatan bukan jalur kritis login */ }
     })();
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Mengambil dompet, transaksi, dan tema');
@@ -357,6 +426,7 @@
       const { data: profile, error } = await sb.from('profiles').select('status').eq('id', authData.user.id).maybeSingle();
       fail(error);
       if (!profile || profile.status !== 'active') {
+        saveCachedProfile(authData.user.id, '', 'user', 'suspended');
         await showAuthNotice('Sesi Berakhir', 'Akun Anda tidak lagi aktif. Sesi akan ditutup.');
         await sb.auth.signOut();
         location.reload();
