@@ -479,7 +479,7 @@
         <div class="rounded-2xl border border-dashed border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 p-3">
           <div class="flex items-center justify-between gap-2">
             <label for="amplopThr" class="flex items-center gap-2.5 min-w-0 flex-1">
-              <span class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0"><i class="ph ph-coins text-lg" aria-hidden="true"></i></span>
+              <span class="hidden sm:flex w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 items-center justify-center shrink-0"><i class="ph ph-coins text-lg" aria-hidden="true"></i></span>
               <span class="min-w-0">
                 <span class="block text-sm font-bold text-slate-800 dark:text-white leading-tight">${escapeHtmlJS(t('amplop.thr_title'))}</span>
                 <span class="block text-xs text-emerald-800 dark:text-emerald-300 leading-snug">${escapeHtmlJS(t('amplop.thr_note'))}</span>
