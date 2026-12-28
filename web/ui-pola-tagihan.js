@@ -188,6 +188,10 @@
     if (targetMs(nextIdx, dayOfMonth) < todayP.ms) nextIdx += 1;
     const keterangan = entries.map((it) => it.keterangan).filter(Boolean).pop() || '';
     const kategori = mostCommon(entries.map((it) => it.kategori)) || last.kategori;
+    const med = best.run.median;
+    // Simpangan nominal terbesar (0..0,1): tagihan tetap (BPJS, kos)
+    // diurutkan di atas belanja bulanan yang kebetulan stabil.
+    const deviation = med > 0 ? Math.max(...entries.map((it) => Math.abs(it.nominal - med) / med)) : 0;
     return {
       key: group.key,
       noteKey: group.noteKey,
@@ -199,6 +203,8 @@
       dayOfMonth,
       endOfMonth,
       months: best.run.months.length,
+      deviation: Math.round(deviation * 1000) / 1000,
+      spread: best.spread,
       firstMonth: monthKeyOf(best.run.months[0]),
       lastMonth: monthKeyOf(lastIdx),
       lastDate: last.tanggal,
@@ -287,8 +293,10 @@
       c.keterangan = '';
       out.push(c);
     });
-    out.sort((a, b) => Math.min(b.months, 6) - Math.min(a.months, 6) || b.nominal - a.nominal ||
-      String(a.name).localeCompare(String(b.name)));
+    // Urutan: lebih banyak bulan (jenuh di 6), nominal paling tetap,
+    // tanggal paling rapat, nominal terbesar, lalu nama (stabil).
+    out.sort((a, b) => Math.min(b.months, 6) - Math.min(a.months, 6) || a.deviation - b.deviation ||
+      a.spread - b.spread || b.nominal - a.nominal || String(a.name).localeCompare(String(b.name)));
     return out.slice(0, limit);
   }
 

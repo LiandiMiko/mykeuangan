@@ -275,6 +275,9 @@ test('Histori: kartu Mutasi & Investasi, baris netral data-tf-id, escape nama/ca
   assert.match(html, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(html, /tf\.fee_short/, 'biaya admin tampil di meta');
   assert.match(html, /tf\.to_investasi/, 'tujuan top-up = Investasi');
+  // HP: "Ke <tujuan>" di judul, "dari <asal>" di baris kedua; desktop: rute utuh.
+  assert.match(html, /<span class="hidden sm:inline">BCA <span aria-hidden="true">→<\/span><span class="sr-only">tf\.to_word<\/span> <\/span><span class="sm:hidden">tf\.to_prefix <\/span>tf\.to_investasi/);
+  assert.match(html, /<span class="sm:hidden">tf\.from_prefix BCA · <\/span>/);
   assert.match(html, /mk-histori-day[\s\S]*?histori\.tf_day_total: Rp 1\.000\.000/, 'grup tanggal sticky + total dipindah');
   assert.equal(els.historiTfCard._classes.has('hide'), false, 'mode Semua: kartu tampil bila ada transfer');
   assert.equal(els.historiTfCount.textContent, '2');

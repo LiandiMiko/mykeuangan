@@ -1360,6 +1360,15 @@
     background-color: rgb(255 255 255 / 0.24);
     color: #ffffff;
   }
+  /* Ramp: brand lime — teks putih 1,23:1, jadi tinta gelap (pola
+     .theme-ramp [class~="bg-brand"] di atas). */
+  .theme-ramp .mk-hfilter.mk-hfilter[aria-pressed="true"],
+  .theme-ramp .mk-hfilter.mk-hfilter[aria-pressed="true"] .mk-hfilter-count {
+    color: #0c0a08;
+  }
+  .theme-ramp .mk-hfilter.mk-hfilter[aria-pressed="true"] .mk-hfilter-count {
+    background-color: rgb(12 10 8 / 0.12);
+  }
   /* Bingkai putus-putus baris transfer tetap terlihat saat laci aksi
      terbuka (warna brand sama dengan baris transaksi). */
   .mk-tf-row.mk-tx-open { border-style: dashed; }

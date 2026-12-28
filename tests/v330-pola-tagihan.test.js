@@ -56,6 +56,20 @@ test('pola dasar: 4 bulan berturut-turut, tanggal ±3, nominal ±10% → satu us
   assert.equal(c.walletId, 'w-bca');
 });
 
+test('urutan usulan: tagihan bernominal tetap di atas belanja bulanan yang kebetulan stabil (±9,9%)', () => {
+  const res = detect([
+    out('2026-09-10', 1990000, 'Makan & Belanja Harian', 'Makanan'),
+    out('2026-10-10', 1810000, 'Makan & Belanja Harian', 'Makanan'),
+    out('2026-11-10', 1630000, 'Makan & Belanja Harian', 'Makanan'),
+    out('2026-09-05', 150000, 'Iuran BPJS Kesehatan'),
+    out('2026-10-06', 150000, 'Iuran BPJS Kesehatan'),
+    out('2026-11-05', 150000, 'Iuran BPJS Kesehatan')
+  ], [], { today: '2026-11-20' });
+  assert.deepEqual(res.map((c) => c.name), ['Iuran BPJS Kesehatan', 'Makan & Belanja Harian']);
+  assert.equal(res[0].deviation, 0);
+  assert.ok(res[1].deviation > 0.09 && res[1].deviation <= 0.1);
+});
+
 test('bukan pola: bulan bolong, tanggal lewat ±3, nominal di luar ±10%, sudah lama berhenti', () => {
   assert.deepEqual(detect([out('2026-09-05', 100000, 'Air PDAM'), out('2026-11-05', 100000, 'Air PDAM'), out('2026-12-05', 100000, 'Air PDAM')], [], { today: '2026-12-20' }), [], 'Oktober bolong');
   assert.deepEqual(detect([out('2026-09-05', 100000, 'Air PDAM'), out('2026-10-10', 100000, 'Air PDAM'), out('2026-11-05', 100000, 'Air PDAM')], [], { today: '2026-11-20' }), [], 'Oktober geser 5 hari');

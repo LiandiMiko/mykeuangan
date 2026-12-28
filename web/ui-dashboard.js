@@ -282,13 +282,19 @@
     if (x.keterangan) metaParts.push(String(x.keterangan));
     const meta = escapeHtmlJS(metaParts.join(' · '));
     const rowId = escapeAttrJS(String(x.id == null ? '' : x.id));
+    // HP (< 640px): judul ~120px tidak muat "asal → tujuan" — judul
+    // jadi "Ke <tujuan>" dan asal pindah ke awal baris kedua. Desktop:
+    // rute utuh "asal → tujuan" di judul.
+    const fromName = escapeHtmlJS(route.from);
+    const titleHtml = `<span class="hidden sm:inline">${fromName} <span aria-hidden="true">→</span><span class="sr-only">${escapeHtmlJS(t('tf.to_word'))}</span> </span><span class="sm:hidden">${escapeHtmlJS(t('tf.to_prefix'))} </span>${escapeHtmlJS(route.to)}`;
+    const metaHtml = `<span class="sm:hidden">${escapeHtmlJS(t('tf.from_prefix'))} ${fromName} · </span>${meta}`;
     return `
       <div class="mk-tx-row mk-tf-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-white dark:bg-slate-900/60 border border-dashed border-slate-300 dark:border-slate-700 mb-1.5 sm:mb-2 hover:border-slate-400 dark:hover:border-slate-500 transition-colors" data-tf-id="${rowId}" data-tf-kind="${sub}">
         <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
           <div class="mk-tx-icon w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${visual.tint}"><i class="ph ph-${visual.icon} text-lg" aria-hidden="true"></i></div>
           <div class="min-w-0 flex-1">
-            <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${escapeHtmlJS(routeText)}">${escapeHtmlJS(route.from)} <span aria-hidden="true">→</span><span class="sr-only">${escapeHtmlJS(t('tf.to_word'))}</span> ${escapeHtmlJS(route.to)}</p>
-            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${meta}">${meta}</p>
+            <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${escapeHtmlJS(routeText)}">${titleHtml}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${meta}">${metaHtml}</p>
           </div>
         </div>
         <div class="mk-tx-side flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
