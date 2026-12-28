@@ -148,10 +148,48 @@
     requireQueueOwner(owner);
     root.__mkQueueDispatchOwner=owner;
     try {
-      const res=await root._rawCallServer(built.callOp,...built.callArgs);
+      let res=await root._rawCallServer(built.callOp,...built.callArgs);
       requireQueueOwner(owner);
+      // v3.30 (R2): patch gram yang ditahan bersama konflik goal-nya
+      // dikirim sesudah goal tersimpan, hanya untuk pilihan yang
+      // mempertahankan perubahan pengguna. Gagal = konflik tetap
+      // terparkir; ulang 'mine' aman (goal force + patch gram idempoten).
+      const followUps = typeof sc.buildFollowUpCalls === 'function' ? sc.buildFollowUpCalls(conflict, choice) : [];
+      for (const f of followUps) {
+        const extra=await root._rawCallServer(f.callOp,...f.callArgs);
+        requireQueueOwner(owner);
+        if (extra && typeof extra === 'object') res = Object.assign({}, res || {}, extra);
+      }
       return res||null;
     } finally {root.__mkQueueDispatchOwner='';}
+  }
+
+  // v3.30 (R2): saat api_saveGoal dari antrean konflik, patch gram
+  // target emas (api_saveGoalGoldGrams) untuk goal yang sama — target
+  // 'goal:<id>' — yang mengantre SESUDAHNYA ditahan dari flush ini dan
+  // dibawa konfliknya sebagai followUps, sampai api_saveGoal berikutnya
+  // untuk goal itu (patch sesudahnya milik simpanan goal itu). Payload
+  // yang gagal didekripsi tidak bisa dibawa: itemnya tetap di antrean,
+  // targetnya diblokir di flush ini.
+  async function holdGoalGoldPatchesForConflict(pendingItems, goalItem, heldLocalIds, blockedTargets) {
+    const target = offlineTargetKey(goalItem);
+    const held = [];
+    if (!target) return held;
+    const start = pendingItems.indexOf(goalItem);
+    for (const queued of pendingItems.slice(start + 1)) {
+      const queuedOp = queued.op || 'api_addTransaction';
+      if (offlineTargetKey(queued) !== target) continue;
+      if (queuedOp === 'api_saveGoal') break;
+      if (queuedOp !== 'api_saveGoalGoldGrams' || heldLocalIds.has(queued.localId)) continue;
+      const queuedPayload = await decryptQueuePayload(queued);
+      if (!queuedPayload) { blockedTargets.add(target); continue; }
+      heldLocalIds.add(queued.localId);
+      held.push({
+        item: queued,
+        followUp: { op: queuedOp, args: queueCallArgs(queuedOp, queued, queuedPayload) }
+      });
+    }
+    return held;
   }
 
   let isFlushingOffline = false;
@@ -856,10 +894,14 @@
     // ini — update/delete tidak boleh menyalip add yang gagal untuk
     // transaksi yang sama. Target lain tetap jalan.
     const blockedTargets = new Set(prevFailed.map(offlineTargetKey));
+    // v3.30 (R2): item yang sudah ikut diparkir bersama konflik di
+    // flush ini (patch gram goal) — jangan dikirim lagi.
+    const heldLocalIds = new Set();
     try {
       for (const item of pendingItems) {
         if (queueOwner()!==owner) break;
         const op = item.op || 'api_addTransaction';
+        if (heldLocalIds.has(item.localId)) continue;
         if (blockedTargets.has(offlineTargetKey(item))) continue;
         // Dekripsi payload sebelum dikirim (K2). Bila dekripsi gagal,
         // JANGAN langsung failed: catat lewat penghitung retry yang
@@ -975,9 +1017,18 @@
             const conflict = Object.assign({}, err.conflict);
             if (!conflict.op) conflict.op = op;
             if (!conflict.args) conflict.args = queueCallArgs(op, item, payload);
+            const held = op === 'api_saveGoal'
+              ? await holdGoalGoldPatchesForConflict(pendingItems, item, heldLocalIds, blockedTargets)
+              : [];
+            if (held.length) conflict.followUps = held.map((h) => h.followUp);
             sc.parkSyncConflict({...conflict,ownerId:owner});
             newlyConflicted += 1;
             await removeOfflineQueueItem(item.localId,owner);
+            // Patch yang ikut diparkir keluar dari antrean SESUDAH
+            // konfliknya tersimpan. Aplikasi mati di antaranya = patch
+            // masih di antrean (bisa terkirim di flush berikutnya seperti
+            // perilaku lama), tidak pernah hilang.
+            for (const h of held) await removeOfflineQueueItem(h.item.localId,owner);
             continue;
           }
           if (delivery && delivery.localId === item.localId) delivery.retainedAfterRejection = true;

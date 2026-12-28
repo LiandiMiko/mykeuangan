@@ -37,7 +37,9 @@ insert into public.cron_job_runs (job, started_at, finished_at, status, error) v
   ('reminders', now() - interval '10 minutes', now() - interval '9 minutes', 'error', repeat('e', 400)),
   ('account-cleanup', now() - interval '150 minutes', now() - interval '150 minutes', 'ok', null),
   ('webauthn-purge', now() - interval '3 hours', now() - interval '3 hours', 'ok', null),
-  ('cron-log-retention', now() - interval '4 hours', now() - interval '4 hours', 'ok', null);
+  ('cron-log-retention', now() - interval '4 hours', now() - interval '4 hours', 'ok', null),
+  -- v3.30 (migrasi 20261228100000): job kurs harian ikut diawasi.
+  ('fx_rates', now() - interval '6 hours', now() - interval '6 hours', 'ok', null);
 
 set local role service_role;
 do $$
@@ -66,12 +68,12 @@ begin
   select string_agg(job || '=' || reason, ',' order by job) into v
   from public.cron_watchdog_claim_alerts(now() + interval '1 day');
   -- +1 hari: semua job harian kini stale, reminders juga stale (>3 jam).
-  if v is distinct from 'account-cleanup=stale,cron-log-retention=stale,recurring=stale,reminders=stale,snapshot=stale,webauthn-purge=stale' then
+  if v is distinct from 'account-cleanup=stale,cron-log-retention=stale,fx_rates=stale,recurring=stale,reminders=stale,snapshot=stale,webauthn-purge=stale' then
     raise exception 'klaim hari berikutnya salah: %', v;
   end if;
   select count(*) into n from public.cron_alert_deliveries;
-  if n <> 8 then
-    raise exception 'harap 8 klaim tercatat, dapat %', n;
+  if n <> 9 then
+    raise exception 'harap 9 klaim tercatat, dapat %', n;
   end if;
 end $$;
 

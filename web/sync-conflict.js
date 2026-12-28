@@ -74,7 +74,8 @@
     'sync.field_saldo_awal': 'Saldo awal',
     'sync.field_jenis': 'Jenis',
     'sync.field_bulan': 'Bulan',
-    'sync.per_month': ' / bulan'
+    'sync.per_month': ' / bulan',
+    'sync.followup_gold': 'Perubahan gram emas untuk target ini ikut versi yang kamu pilih: dikirim bila memakai versi saya atau gabungan, dibuang bila memakai versi terbaru.'
   };
 
   function tr(key) {
@@ -298,7 +299,15 @@
     const c = Object.assign({}, conflict || {},{ownerId:owner});
     if (!c.key) c.key = conflictKey(c);
     c.parkedAt = new Date().toISOString();
-    const items = readParked().filter((x) => x.key !== c.key);
+    const parked = readParked();
+    // v3.30 (R2): konflik baru untuk record yang sama menggantikan yang
+    // lama, tapi patch lanjutan yang lama tetap ikut (urutan waktu):
+    // itu niat pengguna yang belum pernah terkirim.
+    const prev = parked.find((x) => x.key === c.key);
+    const prevFollowUps = prev && Array.isArray(prev.followUps) ? prev.followUps : [];
+    const nextFollowUps = Array.isArray(c.followUps) ? c.followUps : [];
+    if (prevFollowUps.length || nextFollowUps.length) c.followUps = prevFollowUps.concat(nextFollowUps);
+    const items = parked.filter((x) => x.key !== c.key);
     items.push(c);
     writeParked(items);
     return c.key;
@@ -381,6 +390,9 @@
       (c.operation === 'delete' || c.deletedByOther ? '' : diffTableHtml(c, { walletNames })) +
       (copy.mergeUnavailable
         ? '<p style="text-align:left;font-size:12px;line-height:1.5;color:#b45309;margin:10px 0 0">' + esc(tr('sync.merge_unavailable')) + '</p>'
+        : '') +
+      (followUpsOf(c).length && !c.deletedByOther
+        ? '<p style="text-align:left;font-size:12px;line-height:1.5;margin:10px 0 0">' + esc(tr('sync.followup_gold')) + '</p>'
         : '');
 
     if (typeof root.Swal === 'undefined') {
@@ -542,6 +554,23 @@
     return null;
   }
 
+  // v3.30 (R2): patch lanjutan yang ditahan flush antrean bersama
+  // konflik record induknya — saat ini hanya gram target emas
+  // (api_saveGoalGoldGrams) untuk goal yang konflik. Dikirim sesudah
+  // tulis induk bila pengguna mempertahankan perubahannya ('mine' /
+  // 'merge'); 'theirs' (versi terbaru) membuangnya.
+  const FOLLOW_UP_OPS = new Set(['api_saveGoalGoldGrams']);
+
+  function followUpsOf(conflict) {
+    const list = conflict && Array.isArray(conflict.followUps) ? conflict.followUps : [];
+    return list.filter((f) => f && FOLLOW_UP_OPS.has(f.op) && Array.isArray(f.args));
+  }
+
+  function buildFollowUpCalls(conflict, choice) {
+    if (choice !== 'mine' && choice !== 'merge') return [];
+    return followUpsOf(conflict).map((f) => ({ callOp: f.op, callArgs: f.args.slice() }));
+  }
+
   // Menangani SATU error konflik dari call-site online: tampilkan
   // dialog, terapkan pilihan, kembalikan { handled, result }.
   // `call` = (op, ...args) => Promise (biasanya root.callServer),
@@ -590,6 +619,7 @@
     promptParkedSyncConflicts,
     handleOnlineConflict,
     buildForceArgs,
+    buildFollowUpCalls,
     registerSyncConflictResolver,
     getResolver: () => registeredResolver
   };

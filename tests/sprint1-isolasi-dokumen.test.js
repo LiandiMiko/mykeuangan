@@ -120,6 +120,8 @@ const EXPECTED_MIGRATIONS = [
     '20261227130000_client_errors.sql',
     '20261227130100_cron_watchdog_alerts.sql',
     '20261227130200_cron_log_retention.sql',
+    // Gelombang 4 v3.30: kurs valas harian (usulan) + watchdog fx_rates.
+    '20261228100000_fx_rates_daily.sql',
 ];
 
 const TABLES_26 = [

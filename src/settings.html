@@ -114,6 +114,11 @@
       </div>
     </div>
 
+    <!-- KURS VALAS (v3.30): usulan kurs harian dari server, dirender
+      web/ui-kurs-usulan.js (dimuat malas) hanya bila ada dompet mata
+      uang asing. Tetap tersembunyi untuk pengguna Rupiah saja. -->
+    <div id="fxSuggestPanel" class="hide bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden"></div>
+
     <!-- INTEGRASI -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
       <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.integrations">Integrasi</p>
@@ -162,6 +167,17 @@
       <!-- Langkah 8 Catat Cepat: sakelar opt-out hitungan
         aktivasi anonim (panel dirender web/ui-activation.js). -->
       <div id="activationSettingsPanel" class="border-t border-slate-100 dark:border-slate-800"></div>
+      <!-- v3.30: hak portabilitas UU PDP — salinan lengkap semua data
+        akun (web/ui-ekspor-pdp.js, dimuat malas). Berbeda dari Backup
+        JSON di Laporan yang dipakai untuk restore. -->
+      <button type="button" data-action="exportAllDataPdp" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-download-simple text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="settings.export_pdp">Ekspor semua data (UU PDP)</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="settings.export_pdp_sub">Satu berkas JSON berisi semua data akunmu untuk disimpan atau dibawa ke layanan lain</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
     </div>
 
     <!-- ZONA BERBAHAYA -->
