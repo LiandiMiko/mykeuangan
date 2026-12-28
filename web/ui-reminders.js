@@ -17,6 +17,7 @@
 
   let botStatus = null;      // {connected, bot_username} | null=belum dicek
   let botStatusAt = 0;
+  let botOwner = null;
   let botStatusPromise = null;
   let saving = false;
 
@@ -38,27 +39,43 @@
     return Boolean(root.__mkDemoMode);
   }
 
-  function refreshBotStatus() {
-    if (isDemo()) {
-      botStatus = { connected: true, simulated: true };
-      return Promise.resolve(botStatus);
+  function statusOwner() {
+    return isDemo() ? 'demo' : root.__mkAuthUserId || '';
+  }
+
+  // A response paints the panel once. Painting never schedules a new lookup.
+  function checkBotStatus(force) {
+    const owner = statusOwner();
+    if (owner !== botOwner) {
+      botOwner = owner;
+      botStatus = null;
+      botStatusPromise = null;
     }
-    if (botStatusPromise) return botStatusPromise;
+    if (isDemo() || botStatusPromise) return;
     const ttl = botStatus && botStatus.connected ? 60000 : 10000;
-    if (botStatus && Date.now() - botStatusAt < ttl) return Promise.resolve(botStatus);
-    botStatusPromise = callServer('api_getTelegramBotStatus')
+    const age = Date.now() - botStatusAt;
+    if (!force && botStatus && age >= 0 && age < ttl) return;
+
+    botStatus = null;
+    const request = Promise.resolve()
+      .then(() => callServer('api_getTelegramBotStatus'))
+      .catch(() => null)
       .then((res) => {
-        botStatus = res && typeof res === 'object' ? res : { connected: false };
+        if (botStatusPromise !== request) return;
+        botStatusPromise = null;
+        if (owner !== statusOwner()) return;
+        botStatus = res && typeof res.connected === 'boolean'
+          ? res : { connected: false, unavailable: true };
         botStatusAt = Date.now();
-        return botStatus;
-      })
-      .catch(() => {
-        botStatus = { connected: false };
-        botStatusAt = Date.now();
-        return botStatus;
-      })
-      .finally(() => { botStatusPromise = null; });
-    return botStatusPromise;
+        paintReminderSettings();
+      });
+    botStatusPromise = request;
+  }
+
+  function refreshReminderBotStatus() {
+    if (isDemo() || (botStatusPromise && botOwner === statusOwner())) return;
+    checkBotStatus(true);
+    paintReminderSettings();
   }
 
   function toggleRow(kind, field, icon, titleKey, subKey, on, disabled, extraHtml) {
@@ -81,6 +98,12 @@
   }
 
   function renderReminderSettings() {
+    if (!document.getElementById('reminderSettingsPanel')) return;
+    checkBotStatus(false);
+    paintReminderSettings();
+  }
+
+  function paintReminderSettings() {
     const el = document.getElementById('reminderSettingsPanel');
     if (!el) return;
     const s = settings();
@@ -93,7 +116,7 @@
         ? `<p class="text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('reminder.bot_checking'))}</p>`
         : connected
           ? `<p class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">${escapeHtmlJS(fillTpl(t('reminder.bot_connected'), { bot: botStatus.bot_username ? '@' + botStatus.bot_username : '' }))}</p>`
-          : `<p role="status" class="text-xs font-extrabold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-2">⛔ ${escapeHtmlJS(t('reminder.bot_not_connected'))} Sakelar di bawah nonaktif sampai terhubung.</p>`;
+          : `<p role="status" class="text-xs font-extrabold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-500/15 border border-amber-300 dark:border-amber-700 rounded-xl px-3 py-2">${escapeHtmlJS(t(botStatus.unavailable ? 'reminder.bot_unavailable' : 'reminder.bot_not_connected'))}</p>`;
     const haulExtra = haul.optIn
       ? (haul.date
         ? `<span class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtmlJS(fillTpl(t('reminder.haul_date'), { date: haul.date }))}</span>`
@@ -107,7 +130,10 @@
       <div class="px-4 sm:px-5 pt-3 pb-2">
         <p class="text-sm font-extrabold text-slate-800 dark:text-white">${escapeHtmlJS(t('reminder.title'))}</p>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('reminder.how'))}</p>
-        <div class="mt-2">${statusHtml}</div>
+        <div class="mt-2" aria-live="polite">${statusHtml}</div>
+        ${demo ? '' : `<button type="button" ${mkActionAttrs('refreshReminderBotStatus', [])}
+          class="mt-1 min-h-11 py-2 text-sm font-bold text-brand dark:text-brand-ink disabled:opacity-60"
+          ${botStatusPromise ? 'disabled' : ''}>${escapeHtmlJS(t('reminder.bot_refresh'))}</button>`}
       </div>
       ${toggleRow('weekly', 'weeklySummary', 'ph-chart-bar', 'reminder.weekly', 'reminder.weekly_sub', Boolean(s.weeklySummary), !connected)}
       ${toggleRow('bill', 'billReminder', 'ph-receipt', 'reminder.bill', 'reminder.bill_sub', Boolean(s.billReminder), !connected)}
@@ -134,9 +160,6 @@
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-2">${escapeHtmlJS(t('reminder.test_hint'))}</p>
       </div>`);
 
-    if (!demo && (!botStatus || !botStatus.connected)) {
-      refreshBotStatus().then(() => renderReminderSettings());
-    }
   }
 
   async function saveSettings(next) {
@@ -192,6 +215,7 @@
 
   Object.assign(root, {
     renderReminderSettings,
+    refreshReminderBotStatus,
     toggleReminder,
     setReminderHour,
     testTelegramReminder
