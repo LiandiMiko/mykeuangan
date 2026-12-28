@@ -114,6 +114,7 @@
     updateTypeSegmented(next);
     refreshSplitCategorySelectOptions();
     renderCategoryChips();
+    syncWalletCreditHint();
   }
 
   // G5: nominal form mengikuti mata uang dompet terpilih.
@@ -157,6 +158,27 @@
     if (reimburseLabel) reimburseLabel.textContent = t('form.reimburse_amount_cur').replace('{cur}', cur);
     const walletSel = document.getElementById('tr_wallet');
     if (walletSel) walletSel.dataset.currency = cur;
+    syncWalletCreditHint();
+  }
+
+  // v3.30: dompet kartu kredit/PayLater terpilih -> keterangan bahwa
+  // kas tidak berubah dan tagihan dompet itu yang bergerak.
+  function syncWalletCreditHint() {
+    const box = document.getElementById('tr_wallet_credit_hint');
+    const text = document.getElementById('tr_wallet_credit_hint_text');
+    if (!box || !text) return;
+    const id = (document.getElementById('tr_wallet') || {}).value || '';
+    const w = (DB.wallets || []).find((x) => String(x.id) === String(id));
+    const kind = String((w && w.kind) || '').toLowerCase();
+    if (!w || (kind !== 'credit_card' && kind !== 'paylater')) {
+      box.classList.add('hide');
+      text.textContent = '';
+      return;
+    }
+    const tipe = (document.getElementById('tr_tipe') || {}).value || 'Pengeluaran';
+    text.textContent = t(tipe === 'Pemasukan' ? 'form.credit_hint_in' : 'form.credit_hint_out')
+      .replace('{name}', () => String(w.name || ''));
+    box.classList.remove('hide');
   }
   // Ganti dompet oleh pengguna saat angka terisi dan mata uang beda:
   // kosongkan nominal/porsi agar angka lama tidak diam-diam berubah
@@ -185,6 +207,11 @@
     if (walletSel && walletSel.dataset.currencyBound !== '1') {
       walletSel.dataset.currencyBound = '1';
       walletSel.addEventListener('change', handleFormWalletChange);
+      // Jalur yang mengisi dompet tanpa event change (aturan kategori
+      // OCR/suara) tetap dapat keterangan yang benar begitu form disentuh.
+      if (walletSel.form && typeof walletSel.form.addEventListener === 'function') {
+        walletSel.form.addEventListener('focusin', syncWalletCreditHint);
+      }
     }
     updateNominalCurrencyLabel();
     bindNominalInputs(['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount', 'budgetJumlah']);
@@ -1182,6 +1209,6 @@
     openForm, setFormType, pickFormCategory, renderCategoryChips, setFormFieldError, clearFormErrors, addQuickNominalAmount, resetQuickNominalAmount,
     promptAddCategory, syncFormCategorySelect, openManageCategoriesModal, renameCategoryUI,
     deleteCategoryUI, toggleSplitCategoryFields, addSplitCategoryRow, updateSplitCategoryRemaining, readSplitCategoryRows, applySplitCategoryItems, submitTransaction, editTransaction, deleteTransaction,
-    planDuplicateTransaction, duplicateTransaction
+    planDuplicateTransaction, duplicateTransaction, syncWalletCreditHint
   });
 })(typeof window !== 'undefined' ? window : globalThis);

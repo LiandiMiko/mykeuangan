@@ -51,6 +51,10 @@
     // v3.30: usulan kurs harian + ekspor data lengkap UU PDP.
     'ui-kurs-usulan.js',
     'ui-ekspor-pdp.js',
+    // v3.30: PayLater & kartu kredit di halaman Utang (siklus, minimal
+    // bayar, simulasi cicilan, pindah entitas) dan pelacak arisan.
+    'ui-kredit.js',
+    'ui-arisan.js',
     'ui-category-icons.js'
   ];
 
@@ -139,6 +143,15 @@
     // sesudah ui-kurs-usulan.js tiba (panel lewat proxy di bawah).
     exportAllDataPdp: 'ui-ekspor-pdp.js',
     offerPdpExportBeforeDelete: 'ui-ekspor-pdp.js',
+    // v3.30: tombol di kartu dompet kredit / entitas UtangApp / detail
+    // dompet (eager) dan bagian Arisan halaman Utang.
+    openCreditWalletSheet: 'ui-kredit.js',
+    payCreditWalletBill: 'ui-kredit.js',
+    openFormPayWith: 'ui-kredit.js',
+    useDebtEntityForShopping: 'ui-kredit.js',
+    openArisanEditor: 'ui-arisan.js',
+    openArisanRound: 'ui-arisan.js',
+    deleteArisanGroup: 'ui-arisan.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -356,6 +369,43 @@
   });
 
   /* ------------------------------------------------------------
+     v3.30 halaman Utang: bagian "PayLater & Kartu Kredit" dan
+     "Arisan". Modul baru diunduh hanya bila ada dompet kredit /
+     grup arisan; tanpa data, keadaan kosong statis di
+     src/utang.html yang tampil (tombolnya lewat ACTION_MODULES).
+     ------------------------------------------------------------ */
+  function creditSectionMayShow() {
+    var DB = root.DB || {};
+    return Boolean(root.isDataReady) && (DB.wallets || []).some(function (w) {
+      var k = String((w && w.kind) || '').toLowerCase();
+      return k === 'credit_card' || k === 'paylater';
+    });
+  }
+  function arisanPanelMayShow() {
+    var DB = root.DB || {};
+    var groups = DB.arisanGroups;
+    return Boolean(root.isDataReady) && Boolean(groups) && typeof groups === 'object' && Object.keys(groups).length > 0;
+  }
+  function showEmptyState(emptyId, listId) {
+    var doc = root.document;
+    if (!doc || typeof doc.getElementById !== 'function') return;
+    var empty = doc.getElementById(emptyId);
+    var list = doc.getElementById(listId);
+    if (empty && empty.classList) empty.classList.remove('hide');
+    if (list) list.textContent = '';
+  }
+  installLazyProxy('renderCreditDebtSection', 'ui-kredit.js', function () {
+    if (creditSectionMayShow()) return true;
+    showEmptyState('creditDebtEmpty', 'list-kredit');
+    return false;
+  });
+  installLazyProxy('renderArisanPanel', 'ui-arisan.js', function () {
+    if (arisanPanelMayShow()) return true;
+    showEmptyState('arisanEmpty', 'arisanList');
+    return false;
+  });
+
+  /* ------------------------------------------------------------
      Gelombang 3 v3.29: kartu musiman Kilas Balik di Dashboard
      (#kilasBalikCard, markup statis di src/dashboard.html). Tampil
      15 Des–31 Jan untuk tahun rekap bawaan (Desember = tahun ini,
@@ -450,7 +500,9 @@
       amplopSummaryMayShow: amplopSummaryMayShow,
       fxSuggestMayShow: fxSuggestMayShow,
       kilasBalikSeasonYear: kilasBalikSeasonYear,
-      kilasBalikCardMayShow: kilasBalikCardMayShow
+      kilasBalikCardMayShow: kilasBalikCardMayShow,
+      creditSectionMayShow: creditSectionMayShow,
+      arisanPanelMayShow: arisanPanelMayShow
     },
     __amplopCategoryKeys: AMPLOP_CATEGORY_KEYS.slice()
   };

@@ -1891,6 +1891,271 @@
     return { grams, price, gramsSaved, percent, estimate, savedTarget, diff, needsUpdate };
   }
 
+  // ============================================================
+  // v3.30: dua setting baru, pola goalGoldGrams (settings per
+  // pengguna, RLS own-rows, tanpa migrasi, simpan lewat PATCH per
+  // entri, baca longgar / simpan strict):
+  //   creditWalletMeta: { [walletId]: { minPayPct?, minPayAmount?,
+  //     interestPctMonthly? } } — parameter minimal bayar dan bunga
+  //     dompet kartu kredit/PayLater. Tagihan tetap dari transaksi.
+  //   arisanGroups: { [groupId]: grup arisan } — pelacak saja; tidak
+  //     ada transaksi yang dibuat dari data ini tanpa konfirmasi.
+  // ============================================================
+  const SETTING_ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const CREDIT_META_MAX_ENTRIES = 50;
+  const CREDIT_META_MAX_BYTES = 8192;
+  const CREDIT_META_MAX_AMOUNT = 999999999999;
+  const CREDIT_META_MAX_INTEREST_PCT = 20;
+  const CREDIT_META_FIELDS = ['minPayPct', 'minPayAmount', 'interestPctMonthly'];
+  const ARISAN_MAX_GROUPS = 20;
+  const ARISAN_MIN_MEMBERS = 2;
+  const ARISAN_MAX_MEMBERS = 50;
+  const ARISAN_MAX_NAME = 60;
+  const ARISAN_MAX_BYTES = 32768;
+  const ARISAN_MAX_CONTRIBUTION = 10000000000;
+  const ARISAN_MEMBER_ID_RE = /^[A-Za-z0-9_-]{1,16}$/;
+  const ARISAN_GROUP_FIELDS = ['name', 'contribution', 'schedule', 'dayOfMonth', 'startMonth', 'dates', 'members', 'meId', 'rounds'];
+
+  function settingJsonBytes(value) {
+    const s = JSON.stringify(value);
+    return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : s.length * 3;
+  }
+  function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+  // Angka dari setting: strict menolak string ("5") supaya bentuk yang
+  // tersimpan selalu number; baca longgar menerima string angka lama.
+  function settingNumber(value, strict) {
+    if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+    if (strict && typeof value !== 'number') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function cleanCreditMetaEntry(entry, strict, errors) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push('Pengaturan dompet kredit tidak valid.');
+      return null;
+    }
+    const unknown = Object.keys(entry).filter((k) => CREDIT_META_FIELDS.indexOf(k) === -1);
+    if (unknown.length) errors.push('Kolom pengaturan dompet kredit tidak dikenal: ' + unknown.slice(0, 3).join(', ') + '.');
+    const out = {};
+    if (entry.minPayPct !== undefined && entry.minPayPct !== null) {
+      const n = settingNumber(entry.minPayPct, strict);
+      if (n === null || n <= 0 || n > 100) errors.push('Persen minimal bayar harus lebih dari 0 dan paling besar 100.');
+      else out.minPayPct = Math.round(n * 100) / 100;
+    }
+    if (entry.minPayAmount !== undefined && entry.minPayAmount !== null) {
+      const n = settingNumber(entry.minPayAmount, strict);
+      if (n === null || n <= 0 || n > CREDIT_META_MAX_AMOUNT) errors.push('Nominal minimal bayar harus lebih dari 0.');
+      else out.minPayAmount = Math.round(n);
+    }
+    if (entry.interestPctMonthly !== undefined && entry.interestPctMonthly !== null) {
+      const n = settingNumber(entry.interestPctMonthly, strict);
+      if (n === null || n < 0 || n > CREDIT_META_MAX_INTEREST_PCT) {
+        errors.push('Bunga/biaya per bulan harus antara 0 dan ' + CREDIT_META_MAX_INTEREST_PCT + '%.');
+      } else out.interestPctMonthly = Math.round(n * 100) / 100;
+    }
+    if (!Object.keys(out).length) {
+      if (!unknown.length) errors.push('Isi minimal satu pengaturan dompet kredit.');
+      return null;
+    }
+    return out;
+  }
+
+  function normalizeCreditWalletMeta(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const map = {};
+    if (raw === undefined || raw === null) return { map, errors: [] };
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      return { map, errors: strict ? ['Pengaturan dompet kredit tidak valid.'] : [] };
+    }
+    const errors = [];
+    const ids = Object.keys(raw);
+    if (ids.length > CREDIT_META_MAX_ENTRIES) errors.push('Terlalu banyak pengaturan dompet kredit (maks ' + CREDIT_META_MAX_ENTRIES + ').');
+    ids.slice(0, CREDIT_META_MAX_ENTRIES).forEach((id) => {
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID dompet kredit tidak valid.'); return; }
+      const entryErrors = [];
+      const clean = cleanCreditMetaEntry(raw[id], strict, entryErrors);
+      errors.push(...entryErrors);
+      if (clean && (!strict || !entryErrors.length)) map[id] = clean;
+    });
+    if (settingJsonBytes(map) > CREDIT_META_MAX_BYTES) errors.push('Pengaturan dompet kredit terlalu besar.');
+    return { map, errors: strict ? errors : [] };
+  }
+
+  function cleanArisanName(value) {
+    if (typeof value !== 'string') return null;
+    if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+    const s = value.replace(/\s+/g, ' ').trim();
+    return s.length >= 1 && s.length <= ARISAN_MAX_NAME ? s : null;
+  }
+
+  // Satu grup arisan. Urutan array members = urutan giliran: putaran
+  // ke-i jatuh ke members[i-1] kecuali rounds[i].recipientId diisi
+  // (arisan kocok). Jumlah putaran = jumlah anggota.
+  function cleanArisanGroup(raw, strict, errors) {
+    const bad = (msg) => { errors.push(msg); return null; };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bad('Data grup arisan tidak valid.');
+    const unknown = Object.keys(raw).filter((k) => ARISAN_GROUP_FIELDS.indexOf(k) === -1);
+    if (unknown.length) return bad('Kolom grup arisan tidak dikenal: ' + unknown.slice(0, 3).join(', ') + '.');
+    const name = cleanArisanName(raw.name);
+    if (!name) return bad('Nama grup arisan wajib 1–' + ARISAN_MAX_NAME + ' karakter.');
+    const contribution = settingNumber(raw.contribution, strict);
+    if (contribution === null || contribution < 1 || contribution > ARISAN_MAX_CONTRIBUTION) {
+      return bad('Iuran per putaran harus lebih dari 0.');
+    }
+    if (!Array.isArray(raw.members) || raw.members.length < ARISAN_MIN_MEMBERS || raw.members.length > ARISAN_MAX_MEMBERS) {
+      return bad('Anggota arisan harus ' + ARISAN_MIN_MEMBERS + '–' + ARISAN_MAX_MEMBERS + ' orang.');
+    }
+    const members = [];
+    const memberIds = new Set();
+    for (const m of raw.members) {
+      if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => k !== 'id' && k !== 'name')) {
+        return bad('Data anggota arisan tidak valid.');
+      }
+      const id = typeof m.id === 'string' ? m.id : '';
+      if (!ARISAN_MEMBER_ID_RE.test(id) || memberIds.has(id)) return bad('ID anggota arisan tidak valid atau ganda.');
+      const memberName = cleanArisanName(m.name);
+      if (!memberName) return bad('Nama anggota arisan wajib 1–' + ARISAN_MAX_NAME + ' karakter.');
+      memberIds.add(id);
+      members.push({ id, name: memberName });
+    }
+    const out = { name, contribution: Math.round(contribution), schedule: '', members };
+    if (raw.schedule === 'monthly') {
+      const day = settingNumber(raw.dayOfMonth, strict);
+      if (day === null || !Number.isInteger(day) || day < 1 || day > 31) return bad('Tanggal arisan bulanan harus 1–31.');
+      const start = String(raw.startMonth || '');
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)) return bad('Bulan mulai arisan tidak valid.');
+      out.schedule = 'monthly';
+      out.dayOfMonth = day;
+      out.startMonth = start;
+    } else if (raw.schedule === 'dates') {
+      const dates = Array.isArray(raw.dates) ? raw.dates.map((d) => String(d || '')) : null;
+      if (!dates || dates.length !== members.length) return bad('Jumlah tanggal arisan harus sama dengan jumlah anggota.');
+      for (let i = 0; i < dates.length; i += 1) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dates[i]) || !subIsValidIsoDay(dates[i])) return bad('Tanggal putaran arisan tidak valid.');
+        if (i > 0 && dates[i] <= dates[i - 1]) return bad('Tanggal putaran arisan harus berurutan dan tidak sama.');
+      }
+      out.schedule = 'dates';
+      out.dates = dates;
+    } else {
+      return bad('Jadwal arisan harus bulanan atau per tanggal.');
+    }
+    if (raw.meId !== undefined && raw.meId !== null && raw.meId !== '') {
+      if (typeof raw.meId !== 'string' || !memberIds.has(raw.meId)) return bad('Penanda "saya" harus salah satu anggota.');
+      out.meId = raw.meId;
+    }
+    if (raw.rounds !== undefined && raw.rounds !== null) {
+      if (typeof raw.rounds !== 'object' || Array.isArray(raw.rounds)) return bad('Data putaran arisan tidak valid.');
+      const rounds = {};
+      const keys = Object.keys(raw.rounds);
+      for (const key of keys) {
+        const idx = /^[1-9]\d{0,1}$/.test(key) ? Number(key) : 0;
+        if (!idx || idx > members.length) return bad('Nomor putaran arisan tidak valid.');
+        const r = raw.rounds[key];
+        if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).some((k) => k !== 'recipientId' && k !== 'paidIds')) {
+          return bad('Data putaran arisan tidak valid.');
+        }
+        const round = {};
+        if (r.recipientId !== undefined && r.recipientId !== null && r.recipientId !== '') {
+          if (typeof r.recipientId !== 'string' || !memberIds.has(r.recipientId)) return bad('Penerima putaran harus anggota grup.');
+          round.recipientId = r.recipientId;
+        }
+        if (r.paidIds !== undefined && r.paidIds !== null) {
+          if (!Array.isArray(r.paidIds)) return bad('Daftar yang sudah bayar tidak valid.');
+          const seen = new Set();
+          for (const pid of r.paidIds) {
+            if (typeof pid !== 'string' || !memberIds.has(pid) || seen.has(pid)) return bad('Daftar yang sudah bayar harus anggota grup tanpa ganda.');
+            seen.add(pid);
+          }
+          if (seen.size) round.paidIds = members.map((m) => m.id).filter((id) => seen.has(id));
+        }
+        if (Object.keys(round).length) rounds[String(idx)] = round;
+      }
+      const sortedKeys = Object.keys(rounds).sort((a, b) => Number(a) - Number(b));
+      if (sortedKeys.length) {
+        out.rounds = {};
+        sortedKeys.forEach((k) => { out.rounds[k] = rounds[k]; });
+      }
+    }
+    return out;
+  }
+
+  function normalizeArisanGroups(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const map = {};
+    if (raw === undefined || raw === null) return { map, errors: [] };
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      return { map, errors: strict ? ['Data arisan tidak valid.'] : [] };
+    }
+    const errors = [];
+    const ids = Object.keys(raw);
+    if (ids.length > ARISAN_MAX_GROUPS) errors.push('Terlalu banyak grup arisan (maks ' + ARISAN_MAX_GROUPS + ').');
+    ids.slice(0, ARISAN_MAX_GROUPS).forEach((id) => {
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID grup arisan tidak valid.'); return; }
+      const clean = cleanArisanGroup(raw[id], strict, errors);
+      if (clean) map[id] = clean;
+    });
+    if (settingJsonBytes(map) > ARISAN_MAX_BYTES) errors.push('Data arisan terlalu besar (maks 32 KB).');
+    return { map, errors: strict ? errors : [] };
+  }
+
+  // PATCH per entri (bukan peta utuh): { <idKey>, <valueKey> | null }
+  // atau { patches: [...] }. Nilai divalidasi strict lewat normalizer
+  // petanya; null = hapus satu entri.
+  function normalizeSettingMapPatch(raw, spec) {
+    const fail = (msg) => ({ patches: [], errors: [msg] });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail(spec.invalidMsg);
+    const many = hasOwn(raw, 'patches');
+    if (many && Object.keys(raw).length !== 1) return fail(spec.invalidMsg);
+    const list = many ? raw.patches : [raw];
+    if (!Array.isArray(list) || !list.length || list.length > spec.maxEntries) return fail(spec.invalidMsg);
+    const errors = [];
+    const patches = [];
+    list.forEach((p) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p) || !hasOwn(p, spec.valueKey)
+        || Object.keys(p).some((k) => k !== spec.idKey && k !== spec.valueKey)) {
+        errors.push(spec.invalidMsg);
+        return;
+      }
+      const id = typeof p[spec.idKey] === 'string' ? p[spec.idKey] : '';
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push(spec.idMsg); return; }
+      if (p[spec.valueKey] === null) { patches.push({ [spec.idKey]: id, [spec.valueKey]: null }); return; }
+      const res = spec.normalize({ [id]: p[spec.valueKey] }, { strict: true });
+      if (res.errors.length || !res.map[id]) { errors.push(...(res.errors.length ? res.errors : [spec.invalidMsg])); return; }
+      patches.push({ [spec.idKey]: id, [spec.valueKey]: res.map[id] });
+    });
+    return { patches: errors.length ? [] : patches, errors };
+  }
+  function applySettingMapPatches(map, patches, idKey, valueKey, normalize) {
+    const next = Object.assign({}, normalize(map).map);
+    (Array.isArray(patches) ? patches : []).forEach((p) => {
+      if (!p || !p[idKey]) return;
+      if (p[valueKey] === null) delete next[p[idKey]];
+      else next[p[idKey]] = p[valueKey];
+    });
+    return next;
+  }
+
+  const CREDIT_META_PATCH_SPEC = {
+    idKey: 'walletId', valueKey: 'entry', maxEntries: CREDIT_META_MAX_ENTRIES,
+    invalidMsg: 'Perubahan pengaturan dompet kredit tidak valid.', idMsg: 'ID dompet kredit tidak valid.',
+    normalize: normalizeCreditWalletMeta
+  };
+  const ARISAN_PATCH_SPEC = {
+    idKey: 'groupId', valueKey: 'group', maxEntries: ARISAN_MAX_GROUPS,
+    invalidMsg: 'Perubahan grup arisan tidak valid.', idMsg: 'ID grup arisan tidak valid.',
+    normalize: normalizeArisanGroups
+  };
+  function normalizeCreditMetaPatch(raw) { return normalizeSettingMapPatch(raw, CREDIT_META_PATCH_SPEC); }
+  function applyCreditMetaPatches(map, patches) {
+    return applySettingMapPatches(map, patches, 'walletId', 'entry', normalizeCreditWalletMeta);
+  }
+  function normalizeArisanPatch(raw) { return normalizeSettingMapPatch(raw, ARISAN_PATCH_SPEC); }
+  function applyArisanPatches(map, patches) {
+    return applySettingMapPatches(map, patches, 'groupId', 'group', normalizeArisanGroups);
+  }
+
 
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
@@ -1916,6 +2181,10 @@
     goalGoldAssetPrice, resolveGoalGoldPrice,
     goalGoldTargetAmount, goalGoldProgress, cleanGoalGoldGrams, cleanGoalGoldPrice,
     GOAL_GOLD_MAX_GRAMS, GOAL_GOLD_MAX_ENTRIES,
+    normalizeCreditWalletMeta, normalizeCreditMetaPatch, applyCreditMetaPatches,
+    normalizeArisanGroups, normalizeArisanPatch, applyArisanPatches,
+    CREDIT_META_MAX_ENTRIES, CREDIT_META_MAX_INTEREST_PCT,
+    ARISAN_MAX_GROUPS, ARISAN_MAX_MEMBERS, ARISAN_MAX_NAME, ARISAN_MAX_BYTES,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance
   };
   root.FinancePro = api;

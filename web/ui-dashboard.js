@@ -34,8 +34,12 @@
       // dengan runway/widget — bukan pindai ulang tiap panel.
       const flows = root.mkAgg ? root.mkAgg.flows(period)
         : root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows(DB.transactions || [], DB.wallets || [], DB.transfers || [], period, DB.payrollDay || 1);
-      saldoKas = flows.walletsTotal;
-      utangTotal = flows.utangTotal;
+      // v3.30: tagihan kartu kredit/PayLater dihitung di Utang Saya,
+      // bukan memotong Uang Aktif (headlineTotals di core).
+      const head = typeof root.FinanceAnalysisCore.headlineTotals === 'function'
+        ? root.FinanceAnalysisCore.headlineTotals(flows, 0) : null;
+      saldoKas = head ? head.saldoKas : flows.walletsTotal;
+      utangTotal = head ? head.utangTotal : flows.utangTotal;
       piutangTotal = flows.piutangTotal;
     } else {
 

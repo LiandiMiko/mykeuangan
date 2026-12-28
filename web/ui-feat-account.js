@@ -1468,6 +1468,16 @@
     try {
       if (typeof root.closeKilasBalik === 'function') root.closeKilasBalik();
     } catch (_) { /* kunci tetap jalan walau penutupan gagal */ }
+    // v3.30: modal Swal berangka (detail dompet, dompet kredit, arisan;
+    // ditandai kelas mk-sensitive-swal) ikut ditutup. Jalur PIN
+    // menggantinya dengan Swal PIN, tetapi jalur biometrik tidak.
+    try {
+      const S = root.Swal;
+      if (S && typeof S.isVisible === 'function' && S.isVisible() && typeof S.getPopup === 'function') {
+        const popup = S.getPopup();
+        if (popup && popup.classList && popup.classList.contains('mk-sensitive-swal')) S.close();
+      }
+    } catch (_) { /* kunci tetap jalan walau penutupan gagal */ }
   }
   function showPinLockOverlay() {
     if (typeof document === 'undefined' || !document.body) return;

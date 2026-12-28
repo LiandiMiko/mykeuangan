@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, ui-state.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, renderHtml, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, walletOptions, localToday, t */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, escapeHtmlJS, renderHtml, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, walletOptions, walletBalances, localToday, t */
 /* ============================================================
    DEBT & RECEIVABLES (UTANG / PIUTANG)
    ============================================================ */
@@ -40,12 +40,26 @@
     return debtBal;
   }
 
+  // v3.30: entitas PayLater lama (UtangApp) bisa dipindah ke dompet
+  // PayLater bernama sama (web/ui-kredit.js). Tombol disembunyikan
+  // bila sudah pindah: dompet kredit bernama sama ada dan sisa 0.
+  function hasCreditWalletNamed(name) {
+    const key = String(name || '').trim().toLocaleLowerCase();
+    return (DB.wallets || []).some((w) => {
+      const k = String((w && w.kind) || '').toLowerCase();
+      return (k === 'credit_card' || k === 'paylater') && String(w.name || '').trim().toLocaleLowerCase() === key;
+    });
+  }
+
   function buildDebtCard(group, name, bal, iconCol, btnAddTxt, btnPayTxt, hasTx) {
     let iconName = 'user-circle';
     if (group === 'UtangApp') iconName = 'device-mobile';
     if (group === 'Piutang') iconName = 'hand-coins';
     const safeName = escapeHtmlJS(name);
     const safeGroup = escapeHtmlJS(group);
+    const shopBtn = group === 'UtangApp' && (bal > 0 || !hasCreditWalletNamed(name))
+      ? `<button type="button" data-action="useDebtEntityForShopping" data-args="${escapeHtmlJS(JSON.stringify([name]))}" class="mt-2 w-full min-h-11 px-3 py-2 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50 dark:bg-indigo-500/10 text-indigo-800 dark:text-indigo-200 text-xs font-bold hover:bg-indigo-100 dark:hover:bg-indigo-500/20 transition-colors inline-flex items-center justify-center gap-1.5"><i class="ph ph-hand-coins text-sm" aria-hidden="true"></i>${escapeHtmlJS(t('kredit.use_for_shop'))}</button>`
+      : '';
 
     return `
       <div class="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 relative group transition-colors">
@@ -75,6 +89,7 @@
             ${btnPayTxt}
           </button>
         </div>
+        ${shopBtn}
       </div>`;
   }
 
@@ -107,13 +122,19 @@
       if (/^piutang/i.test(cat)) otherPiutang += tx.tipe === 'Pengeluaran' ? amt : -amt;
       else otherUtang += tx.tipe === 'Pemasukan' ? amt : -amt;
     });
-    const totalUtang = sumGroup('UtangApp') + sumGroup('UtangPerson') + otherUtang;
+    // v3.30: tagihan dompet kartu kredit/PayLater (IDR) ikut total
+    // utang — rumus sama dengan Dashboard (FinanceAnalysisCore
+    // .creditBillsIdr di atas saldo dompet yang sama).
+    const core = root.FinanceAnalysisCore;
+    const creditBills = core && typeof core.creditBillsIdr === 'function' && typeof walletBalances === 'function'
+      ? core.creditBillsIdr(DB.wallets || [], walletBalances()).total : 0;
+    const totalUtang = sumGroup('UtangApp') + sumGroup('UtangPerson') + otherUtang + creditBills;
     const totalPiutang = sumGroup('Piutang') + otherPiutang;
     const sumEl = document.getElementById('debtSummary');
     if (sumEl) {
       const fmt = (v) => formatRupiah(v).replace(',00', '');
       renderHtml(sumEl, `<div class="grid grid-cols-2 gap-3">
-        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20"><p class="text-xs font-bold uppercase text-rose-700 dark:text-rose-300">Total utang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalUtang)}</p></div>
+        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20"><p class="text-xs font-bold uppercase text-rose-700 dark:text-rose-300">Total utang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalUtang)}</p>${creditBills > 0 ? `<p class="text-xs font-semibold text-rose-800 dark:text-rose-200 mt-0.5">${escapeHtmlJS(t('kredit.summary_note').replace('{amount}', fmt(creditBills)))}</p>` : ''}</div>
         <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20"><p class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300">Total piutang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalPiutang)}</p></div>
       </div>${otherNames.size ? `<p class="text-xs mt-2 text-amber-800 dark:text-amber-200">Termasuk kategori tanpa kartu entitas: ${escapeHtmlJS([...otherNames].join(', '))} (utang ${fmt(otherUtang)}, piutang ${fmt(otherPiutang)}). Ubah kategorinya ke format UtangApp/UtangPerson/Piutang - Nama agar punya kartu.</p>` : ''}`);
     }
@@ -147,6 +168,13 @@
           </button>
         </div>`);
       bindDebtCardActions(el);
+    });
+    // v3.30: bagian PayLater & Kartu Kredit dan Arisan di halaman yang
+    // sama. Keduanya proxy malas (lazy-modules.js): modulnya baru
+    // diunduh bila ada dompet kredit / grup arisan.
+    ['renderCreditDebtSection', 'renderArisanPanel'].forEach((name) => {
+      if (typeof root[name] !== 'function') return;
+      try { root[name](); } catch (e) { console.error(name + ' err:', e); }
     });
   }
 

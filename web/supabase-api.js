@@ -218,6 +218,8 @@
       categoryRules: s.categoryRules || [],
       categoryIcons: s.categoryIcons || { pengeluaran: {}, pemasukan: {} },
       goalGoldGrams: s.goalGoldGrams || {},
+      creditWalletMeta: s.creditWalletMeta || {},
+      arisanGroups: s.arisanGroups || {},
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
       reminderSettings: s.reminderSettings || null,
@@ -526,6 +528,35 @@
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.goalGoldGrams = clean;
       return cloneVal({ goalGoldGrams: s.goalGoldGrams });
+    },
+    // v3.30 demo: cermin api_saveCreditWalletMeta / api_saveArisanGroups
+    // asli — patch di atas peta sesi, validasi strict yang sama.
+    api_saveCreditWalletMeta: (patch) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function') {
+        throw new Error('Modul dompet kredit belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(s.creditWalletMeta || {}, patches), (s.wallets || []).map((w) => String(w.id)));
+      const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      s.creditWalletMeta = clean;
+      return cloneVal({ creditWalletMeta: s.creditWalletMeta });
+    },
+    api_saveArisanGroups: (patch) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeArisanPatch !== 'function') {
+        throw new Error('Modul arisan belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeArisanPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(fp.applyArisanPatches(s.arisanGroups || {}, patches), { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      s.arisanGroups = clean;
+      return cloneVal({ arisanGroups: s.arisanGroups });
     },
     // Langkah 4 Catat Cepat demo: penanda langganan hidup di
     // state sesi (konfirmasi/tolak usulan tidak membuat jadwal).

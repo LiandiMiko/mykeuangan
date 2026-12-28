@@ -513,6 +513,56 @@
       return { goalGoldGrams: clean };
     },
 
+    // v3.30: minimal bayar + bunga per dompet kartu kredit/PayLater
+    // (key 'creditWalletMeta'), pola api_saveGoalGoldGrams: PATCH
+    // { walletId, entry | null } atau { patches }, peta TERKINI dibaca
+    // dari server, entri dompet yang sudah tidak ada dipangkas, lalu
+    // seluruhnya divalidasi strict sebelum ditulis.
+    async api_saveCreditWalletMeta(patch) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function') {
+        throw new Error('Modul dompet kredit belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const { data: row, error } = await sb.from('settings').select('value').eq('key', 'creditWalletMeta').maybeSingle();
+      fail(error);
+      let current = {};
+      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
+      let walletIds = null;
+      try {
+        const { data: wallets, error: walletsError } = await sb.from('wallets').select('id');
+        if (!walletsError && Array.isArray(wallets)) walletIds = wallets.map((w) => String(w.id));
+      } catch (_) { walletIds = null; }
+      const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(current, patches), walletIds);
+      const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      await setSetting('creditWalletMeta', JSON.stringify(clean));
+      return { creditWalletMeta: clean };
+    },
+
+    // v3.30: pelacak arisan (key 'arisanGroups'), PATCH per grup
+    // { groupId, group | null } atau { patches }. Baca-ubah-tulis tidak
+    // atomik — sama dengan api_saveGoalGoldGrams; grup lain tidak
+    // tersentuh oleh perangkat basi.
+    async api_saveArisanGroups(patch) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeArisanPatch !== 'function') {
+        throw new Error('Modul arisan belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeArisanPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const { data: row, error } = await sb.from('settings').select('value').eq('key', 'arisanGroups').maybeSingle();
+      fail(error);
+      let current = {};
+      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
+      const next = fp.applyArisanPatches(current, patches);
+      const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      await setSetting('arisanGroups', JSON.stringify(clean));
+      return { arisanGroups: clean };
+    },
+
     // Langkah 4 Catat Cepat: simpan penanda langganan ke settings
     // per pengguna (RLS own-rows, tanpa migrasi). Validasi ketat:
     // entri rusak DITOLAK dengan alasan, bukan dibuang diam-diam.
