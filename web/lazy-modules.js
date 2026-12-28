@@ -55,6 +55,11 @@
     // bayar, simulasi cicilan, pindah entitas) dan pelacak arisan.
     'ui-kredit.js',
     'ui-arisan.js',
+    // v3.30 Gelombang 4: detail transfer (laci aksi baris log),
+    // pola tagihan Budgeting, kartu + notifikasi H-3 jatuh tempo.
+    'ui-riwayat-mutasi.js',
+    'ui-pola-tagihan.js',
+    'ui-jatuh-tempo.js',
     'ui-category-icons.js'
   ];
 
@@ -152,6 +157,12 @@
     openArisanEditor: 'ui-arisan.js',
     openArisanRound: 'ui-arisan.js',
     deleteArisanGroup: 'ui-arisan.js',
+    // v3.30 Gelombang 4: aksi baris transfer, pola tagihan, H-3.
+    openTransferDetail: 'ui-riwayat-mutasi.js',
+    acceptBillPattern: 'ui-pola-tagihan.js',
+    dismissBillPattern: 'ui-pola-tagihan.js',
+    dismissDueSoonItem: 'ui-jatuh-tempo.js',
+    toggleDueSoonReminder: 'ui-jatuh-tempo.js',
     // ui-export.js
     exportCSV: 'ui-export.js',
     exportPDF: 'ui-export.js',
@@ -261,7 +272,7 @@
     var el = doc && typeof doc.getElementById === 'function' ? doc.getElementById(id) : null;
     if (!el || !el.classList) return;
     el.classList.add('hide');
-    if (id === 'zakatHaulBanner' || id === 'amplopRamadanSummary' || id === 'fxSuggestPanel') el.textContent = '';
+    if (id === 'zakatHaulBanner' || id === 'amplopRamadanSummary' || id === 'fxSuggestPanel' || id === 'dueSoonCard' || id === 'billPatternSuggestions') el.textContent = '';
   }
 
   // Kartu "Mulai di sini" (ui-feat-onboarding.js shouldShowStartCard):
@@ -406,6 +417,43 @@
   });
 
   /* ------------------------------------------------------------
+     v3.30 Gelombang 4: kartu "Jatuh tempo 3 hari lagi" Dashboard
+     (ui-jatuh-tempo.js) hanya dimuat bila ada sumber jatuh tempo:
+     jadwal rutin pengeluaran aktif, dompet kartu kredit/PayLater
+     bertanggal jatuh tempo, atau tanggal tempo utang. Usulan pola
+     tagihan Budgeting (ui-pola-tagihan.js) butuh >= 3 transaksi.
+     ------------------------------------------------------------ */
+  function dueSoonMayShow() {
+    if (!root.isDataReady) return false;
+    var DB = root.DB || {};
+    var rec = (DB.recurring || []).some(function (r) {
+      return r && r.tipe === 'Pengeluaran' && String(r.active) !== 'false' && r.active !== false;
+    });
+    if (rec) return true;
+    var credit = (DB.wallets || []).some(function (w) {
+      return w && (w.kind === 'credit_card' || w.kind === 'paylater') && Number(w.dueDay) >= 1;
+    });
+    if (credit) return true;
+    var debts = DB.debtDueDates && typeof DB.debtDueDates === 'object' ? DB.debtDueDates : {};
+    return Object.keys(debts).length > 0;
+  }
+  function billPatternMayShow() {
+    var DB = root.DB || {};
+    return Boolean(root.isDataReady && DB.transactions && DB.transactions.length >= 3);
+  }
+  installLazyProxy('renderDueSoonCard', 'ui-jatuh-tempo.js', function () {
+    if (dueSoonMayShow()) return true;
+    hideEl('dueSoonCard');
+    return false;
+  });
+  installLazyProxy('renderDueSoonSettings', 'ui-jatuh-tempo.js');
+  installLazyProxy('renderBillPatternSuggestions', 'ui-pola-tagihan.js', function () {
+    if (billPatternMayShow()) return true;
+    hideEl('billPatternSuggestions');
+    return false;
+  });
+
+  /* ------------------------------------------------------------
      Gelombang 3 v3.29: kartu musiman Kilas Balik di Dashboard
      (#kilasBalikCard, markup statis di src/dashboard.html). Tampil
      15 Des–31 Jan untuk tahun rekap bawaan (Desember = tahun ini,
@@ -481,6 +529,11 @@
         root.mkLazyRender.register('settings', 'renderFxSuggestPanel', function () {
           return typeof root.renderFxSuggestPanel === 'function' ? root.renderFxSuggestPanel() : undefined;
         });
+        // v3.30: nama global dibaca saat dipanggil — proxy diganti
+        // fungsi asli begitu modulnya tiba.
+        root.mkLazyRender.register('dashboard', 'renderDueSoonCard', function () { return root.renderDueSoonCard(); });
+        root.mkLazyRender.register('settings', 'renderDueSoonSettings', function () { return root.renderDueSoonSettings(); });
+        root.mkLazyRender.register('budgeting', 'renderBillPatternSuggestions', function () { return root.renderBillPatternSuggestions(); });
       }
     });
   })();
@@ -502,7 +555,9 @@
       kilasBalikSeasonYear: kilasBalikSeasonYear,
       kilasBalikCardMayShow: kilasBalikCardMayShow,
       creditSectionMayShow: creditSectionMayShow,
-      arisanPanelMayShow: arisanPanelMayShow
+      arisanPanelMayShow: arisanPanelMayShow,
+      dueSoonMayShow: dueSoonMayShow,
+      billPatternMayShow: billPatternMayShow
     },
     __amplopCategoryKeys: AMPLOP_CATEGORY_KEYS.slice()
   };

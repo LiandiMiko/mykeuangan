@@ -11,14 +11,15 @@ const styles = fs.readFileSync('src/styles.html', 'utf8');
 const shell = fs.readFileSync('web/ui-shell.js', 'utf8');
 
 test('v3.28 histori: scroll daftar hanya di lg, HP satu scroll halaman', () => {
-  for (const id of ['listViewIn', 'listViewOut']) {
+  // v3.30: kartu ketiga "Mutasi & Investasi" (#listViewTf) ikut aturan sama.
+  for (const id of ['listViewIn', 'listViewOut', 'listViewTf']) {
     const m = new RegExp(`<div class="([^"]*)" id="${id}">`).exec(histori);
     assert.ok(m, id);
     const cls = m[1].split(/\s+/);
     assert.ok(cls.includes('lg:max-h-[540px]') && cls.includes('lg:overflow-y-auto'), id + ' scroll sendiri hanya desktop');
     assert.ok(!cls.includes('max-h-[540px]') && !cls.includes('overflow-y-auto'), id + ' tanpa scroll bersarang di HP');
   }
-  assert.equal((histori.match(/mk-card-surface overflow-clip lg:overflow-hidden/g) || []).length, 2,
+  assert.equal((histori.match(/mk-card-surface overflow-clip lg:overflow-hidden/g) || []).length, 3,
     'kartu tidak membuat scroll container (sticky menempel ke viewport)');
 });
 

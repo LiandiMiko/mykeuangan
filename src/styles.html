@@ -1126,6 +1126,7 @@
   #sidebar nav,
   #listViewIn,
   #listViewOut,
+  #listViewTf,
   #mkCmdList,
   .swal2-popup {
     overscroll-behavior: contain;
@@ -1335,6 +1336,42 @@
   .mk-tx-row.mk-tx-open { border-color: rgb(var(--color-brand-rgb) / 0.35); }
   .mk-tx-more[aria-expanded="true"] { background: rgb(var(--color-brand-rgb) / 0.12); color: rgb(var(--color-brand-rgb)); }
   .mk-tx-emoji { font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+
+  /* v3.30 (Gelombang 4): chip filter tipe Histori. Warna aktif lewat
+     aria-pressed (diisi filterHistoriView), bukan tukar kelas Tailwind;
+     teks putih di atas --color-brand lolos AA di semua tema (pasangan
+     yang sama dengan hero, tests/ux-dashboard-forest.test.js). */
+  html .mk-hfilter.mk-hfilter[aria-pressed="true"] {
+    background-color: var(--color-brand);
+    border-color: var(--color-brand);
+    color: #ffffff;
+  }
+  .mk-hfilter:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+  .mk-hfilter-count {
+    min-width: 1.25rem;
+    padding: 0 0.375rem;
+    border-radius: 9999px;
+    background-color: rgb(var(--color-brand-rgb) / 0.12);
+    color: var(--color-brand-ink);
+    line-height: 1.25rem;
+    text-align: center;
+  }
+  html .mk-hfilter.mk-hfilter[aria-pressed="true"] .mk-hfilter-count {
+    background-color: rgb(255 255 255 / 0.24);
+    color: #ffffff;
+  }
+  /* Ramp: brand lime — teks putih 1,23:1, jadi tinta gelap (pola
+     .theme-ramp [class~="bg-brand"] di atas). */
+  .theme-ramp .mk-hfilter.mk-hfilter[aria-pressed="true"],
+  .theme-ramp .mk-hfilter.mk-hfilter[aria-pressed="true"] .mk-hfilter-count {
+    color: #0c0a08;
+  }
+  .theme-ramp .mk-hfilter.mk-hfilter[aria-pressed="true"] .mk-hfilter-count {
+    background-color: rgb(12 10 8 / 0.12);
+  }
+  /* Bingkai putus-putus baris transfer tetap terlihat saat laci aksi
+     terbuka (warna brand sama dengan baris transaksi). */
+  .mk-tf-row.mk-tx-open { border-style: dashed; }
 
   #mkTxActions[hidden], .mk-txa-scrim[hidden] { display: none !important; }
   #mkTxActions { background-color: var(--mk-surface-card); }
@@ -2360,7 +2397,8 @@
     aturan "NO DATA" sendiri di bawah). */
   .theme-pixel #dashRecentList > div:not(.py-8),
   .theme-pixel #listViewIn > div:not(.py-8),
-  .theme-pixel #listViewOut > div:not(.py-8) {
+  .theme-pixel #listViewOut > div:not(.py-8),
+  .theme-pixel #listViewTf > div:not(.py-8) {
     border: 3px solid var(--px-ink);
     background-color: var(--px-paper);
     box-shadow: var(--px-shadow-sm);
@@ -2369,7 +2407,8 @@
 
   .theme-pixel #dashRecentList > div:not(.py-8)::before,
   .theme-pixel #listViewIn > div:not(.py-8)::before,
-  .theme-pixel #listViewOut > div:not(.py-8)::before {
+  .theme-pixel #listViewOut > div:not(.py-8)::before,
+  .theme-pixel #listViewTf > div:not(.py-8)::before {
     content: "▶";
     font-size: 10px;
     color: var(--px-ink);
@@ -2379,13 +2418,15 @@
 
   .theme-pixel #dashRecentList .w-10.h-10,
   .theme-pixel #listViewIn .w-10.h-10,
-  .theme-pixel #listViewOut .w-10.h-10 {
+  .theme-pixel #listViewOut .w-10.h-10,
+  .theme-pixel #listViewTf .w-10.h-10 {
     border: 2px solid var(--px-ink);
   }
 
   .theme-pixel #dashRecentList .rounded-xl,
   .theme-pixel #listViewIn .rounded-xl,
-  .theme-pixel #listViewOut .rounded-xl {
+  .theme-pixel #listViewOut .rounded-xl,
+  .theme-pixel #listViewTf .rounded-xl {
     border-radius: 0;
   }
 

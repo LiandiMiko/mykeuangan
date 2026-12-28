@@ -217,6 +217,8 @@ test('7d-b dist: SEMUA tag app defer, jumlah = file dist/app minus modul lazy, u
     'ui-kurs-usulan.js', 'ui-ekspor-pdp.js',
     // v3.30: PayLater & kartu kredit + arisan (halaman Utang, proxy berpagar).
     'ui-kredit.js', 'ui-arisan.js',
+    // v3.30 Gelombang 4: detail transfer, pola tagihan, kartu/notifikasi H-3.
+    'ui-riwayat-mutasi.js', 'ui-pola-tagihan.js', 'ui-jatuh-tempo.js',
     // Tambal lag 2 langkah 3: kamus EN malas, dimuat ensureLangDict.
     'i18n-en.js'];
   assert.equal(deferTags.length, appFiles.length - lazyFiles.length,
