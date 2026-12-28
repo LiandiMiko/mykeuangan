@@ -459,8 +459,8 @@
 .mk-spt-row[data-section="utang"] { grid-template-areas: "inc code code" "name name name" "addr addr addr" "year val val" "note note note"; }
 .mk-spt-row { padding: 10px; border-radius: 16px; border: 1px solid rgb(226 232 240); background: #ffffff; }
 html.dark .mk-spt-row { background: rgb(15 23 42); border-color: rgb(51 65 85); }
-.mk-spt-row.is-off { border-style: dashed; background: rgb(248 250 252); }
-html.dark .mk-spt-row.is-off { background: rgb(2 6 23); }
+.mk-spt-row.mk-spt-off { border-style: dashed; background: rgb(248 250 252); }
+html.dark .mk-spt-row.mk-spt-off { background: rgb(2 6 23); }
 .mk-spt-head { display: none; }
 .mk-spt-a-inc { grid-area: inc; display: flex; align-items: center; justify-content: center; min-height: 44px; }
 .mk-spt-a-code { grid-area: code; } .mk-spt-a-name { grid-area: name; } .mk-spt-a-addr { grid-area: addr; }
@@ -545,7 +545,7 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
     const codeKnown = codes.some(([c]) => c === r.code);
     const options = (codeKnown ? codes : [[r.code, '']].concat(codes))
       .map(([c, l]) => `<option value="${esc(c)}" ${c === r.code ? 'selected' : ''}>${esc(l ? c + ' · ' + l : c)}</option>`).join('');
-    return `<div class="mk-spt-row ${r.included ? '' : 'is-off'}" data-section="${section}" data-spt-index="${i}">
+    return `<div class="mk-spt-row ${r.included ? '' : 'mk-spt-off'}" data-section="${section}" data-spt-index="${i}">
       <label class="mk-spt-a-inc cursor-pointer"><input type="checkbox" ${r.included ? 'checked' : ''} ${attrs('included', 'change')} aria-label="${label('spt.col_include')}"></label>
       <select class="mk-spt-a-code mk-spt-input" ${attrs('code', 'change')} aria-label="${label('spt.col_code')}">${options}</select>
       <input type="text" class="mk-spt-a-name mk-spt-input" value="${esc(r.name)}" maxlength="120" placeholder="${esc(tr(section === 'harta' ? 'spt.col_name' : 'spt.col_lender'))}" ${attrs('name', 'input')} aria-label="${label(section === 'harta' ? 'spt.col_name' : 'spt.col_lender')}">
@@ -612,7 +612,7 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
     if (field === 'included') {
       row.included = Boolean(value);
       const el = root.document.querySelector('.mk-spt-row[data-section="' + (section === 'utang' ? 'utang' : 'harta') + '"][data-spt-index="' + Number(index) + '"]');
-      if (el) el.classList.toggle('is-off', !row.included);
+      if (el) el.classList.toggle('mk-spt-off', !row.included);
     } else if (field === 'value') {
       row.value = parseRupiahInput(value);
     } else if (field === 'year') {
