@@ -1,4 +1,4 @@
-// @depends-on: error-messages.js, ui-state.js, ui-motion.js
+// @depends-on: error-messages.js, riwayat-log.js, ui-state.js, ui-motion.js
 /* global DB, FinanceAnalysis, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, formatTxMoney, txCurrencyOf, formatShortIDR, escapeHtmlJS, escapeAttrJS, renderHtml, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, getSwalClass, showActionError, isInPeriod, getPeriodLabel, getPeriodRange, walletBalances, walletOptions, localToday, openForm, renderAssets, renderDashTrendSparkline, renderStartHereCard, computeBudgetStripInfo, t, mkActionAttrs */
 /* ============================================================
    DASHBOARD & FINANCIAL GOALS
@@ -214,6 +214,115 @@
   }
 
   // ============================================================
+  // v3.30 (Gelombang 4): baris LOG TRANSFER — mutasi antardompet,
+  // tarik tunai, bayar tagihan kartu, top-up investasi dari Aset.
+  // Dipakai Transaksi Terakhir dan kartu "Mutasi & Investasi"
+  // Histori. Sengaja netral: tanpa tanda +/−, bingkai putus-putus
+  // di atas kartu putih (baris transaksi berlatar abu), nominal
+  // warna teks biasa. Laci aksi bersama mengenali baris ini dari
+  // data-tf-id dan memasang aksi transfer (detail/salin/hapus),
+  // bukan aksi transaksi.
+  // ============================================================
+  const TF_NEUTRAL_TINT = 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-500/15';
+  const TF_VISUAL = {
+    transfer: { icon: 'arrows-left-right', tint: TF_NEUTRAL_TINT },
+    tarik_tunai: { icon: 'money', tint: TF_NEUTRAL_TINT },
+    bayar_kartu: { icon: 'credit-card', tint: TF_NEUTRAL_TINT },
+    investasi: { icon: 'chart-line-up', tint: 'text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-500/10' }
+  };
+  const TF_LABEL_KEYS = {
+    transfer: 'tf.kind_transfer',
+    tarik_tunai: 'tf.kind_tarik_tunai',
+    bayar_kartu: 'tf.kind_bayar_kartu',
+    investasi: 'tf.kind_investasi'
+  };
+  function riwayatLib() { return root.mkRiwayatLog || null; }
+  function transferLabel(subtype) { return t(TF_LABEL_KEYS[subtype] || TF_LABEL_KEYS.transfer); }
+  // Peta id -> dompet, dibangun ulang hanya bila array dompet atau
+  // versi data (mkAgg) berganti; render Histori tidak .find per baris.
+  let tfWalletCache = { src: null, version: -1, map: new Map() };
+  function transferWalletMap() {
+    const ws = (typeof DB !== 'undefined' && DB && DB.wallets) || [];
+    const version = root.mkAgg && typeof root.mkAgg.version === 'function' ? root.mkAgg.version() : 0;
+    if (tfWalletCache.src !== ws || tfWalletCache.version !== version) {
+      const lib = riwayatLib();
+      tfWalletCache = { src: ws, version, map: lib ? lib.walletMapOf(ws) : new Map(ws.map((w) => [String(w.id), w])) };
+    }
+    return tfWalletCache.map;
+  }
+  function transferSubtypeOf(x, map) {
+    const lib = riwayatLib();
+    if (lib) return lib.transferSubtype(x, map);
+    return x && (x.kind === 'investasi' || !x.toWallet) ? 'investasi' : 'transfer';
+  }
+  function transferRoute(x, map) {
+    const nameOf = (id) => { const w = map.get(String(id)); return w ? String(w.name || '') : '-'; };
+    return { from: nameOf(x.fromWallet), to: x.toWallet ? nameOf(x.toWallet) : t('tf.to_investasi') };
+  }
+  function transferMoney(amount, x, map) {
+    const lib = riwayatLib();
+    const cur = lib ? lib.transferFromCurrency(x, map) : 'IDR';
+    return typeof formatMoney === 'function' ? formatMoney(amount, cur) : formatRupiah(amount).replace(',00', '');
+  }
+  function transferById(id) {
+    const list = (typeof DB !== 'undefined' && DB && DB.transfers) || [];
+    return list.find((x) => x && String(x.id) === String(id)) || null;
+  }
+
+  function buildTransferRowHtml(x) {
+    const map = transferWalletMap();
+    const sub = transferSubtypeOf(x, map);
+    const visual = TF_VISUAL[sub] || TF_VISUAL.transfer;
+    const route = transferRoute(x, map);
+    const routeText = route.from + ' → ' + route.to;
+    const dateText = typeof formatTanggalLokal === 'function' ? formatTanggalLokal(x.tanggal) : String(x.tanggal || '').substring(5);
+    const fee = Number(x.fee) || 0;
+    const metaParts = [dateText, transferLabel(sub)];
+    if (fee > 0) metaParts.push(t('tf.fee_short').replace('{fee}', transferMoney(fee, x, map)));
+    if (x.keterangan) metaParts.push(String(x.keterangan));
+    const meta = escapeHtmlJS(metaParts.join(' · '));
+    const rowId = escapeAttrJS(String(x.id == null ? '' : x.id));
+    return `
+      <div class="mk-tx-row mk-tf-row relative flex flex-wrap items-center justify-between gap-2 sm:gap-2.5 px-2.5 py-2.5 sm:p-3 rounded-2xl bg-white dark:bg-slate-900/60 border border-dashed border-slate-300 dark:border-slate-700 mb-1.5 sm:mb-2 hover:border-slate-400 dark:hover:border-slate-500 transition-colors" data-tf-id="${rowId}" data-tf-kind="${sub}">
+        <div class="mk-tx-main flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+          <div class="mk-tx-icon w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 ${visual.tint}"><i class="ph ph-${visual.icon} text-lg" aria-hidden="true"></i></div>
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-bold text-slate-800 dark:text-white truncate" title="${escapeHtmlJS(routeText)}">${escapeHtmlJS(route.from)} <span aria-hidden="true">→</span><span class="sr-only">${escapeHtmlJS(t('tf.to_word'))}</span> ${escapeHtmlJS(route.to)}</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 truncate" title="${meta}">${meta}</p>
+          </div>
+        </div>
+        <div class="mk-tx-side flex flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-2 shrink-0 ml-auto">
+          <p class="mk-tx-amount text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm tabular-nums whitespace-nowrap">${escapeHtmlJS(transferMoney(x.nominal, x, map))}</p>
+        </div>
+        ${txMoreButtonHtml(routeText)}
+      </div>`;
+  }
+
+  // Grup tanggal sticky kartu "Mutasi & Investasi" Histori. Total
+  // per hari = rupiah yang dipindah (dompet asal IDR), dihitung satu
+  // lintasan lewat transferDayTotals.
+  function historiTransferGroupedHtml(rows) {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) return '';
+    const map = transferWalletMap();
+    const lib = riwayatLib();
+    const totals = lib ? lib.transferDayTotals(list, map) : new Map();
+    let lastDay = '';
+    return list.map((x) => {
+      const day = String(x.tanggal || '').slice(0, 10);
+      let head = '';
+      if (day !== lastDay) {
+        lastDay = day;
+        const label = typeof formatTanggalLokal === 'function' ? formatTanggalLokal(day) : day;
+        const total = totals.get(day) || 0;
+        const totalText = root.hideNominal ? 'Rp ••••••' : formatRupiah(total).replace(',00', '');
+        head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold text-slate-600 dark:text-slate-300 tabular-nums" title="${escapeHtmlJS(t('histori.tf_day_total_hint'))}">${escapeHtmlJS(t('histori.tf_day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
+      }
+      return head + buildTransferRowHtml(x);
+    }).join('');
+  }
+
+  // ============================================================
   // Gelombang 2 v3.28: LACI AKSI BERSAMA baris transaksi.
   // Satu elemen #mkTxActions (dibuat sekali saat pertama dipakai)
   // dipakai ulang untuk semua baris Dashboard + Histori; tombolnya
@@ -235,6 +344,16 @@
     { action: 'editTransaction', icon: 'ph-pencil', key: 'btn.edit', cls: 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-500/30' },
     { action: 'deleteTransaction', icon: 'ph-trash', key: 'btn.hapus', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-500/30' }
   ];
+  // v3.30: baris transfer (data-tf-id) memakai laci yang SAMA dengan
+  // aksi transfer yang sudah ada (ui-wallets.js duplicateTransfer /
+  // deleteTransfer) + detail. Aksi transaksi tidak pernah menerima
+  // id transfer — API-nya berbeda.
+  const TF_ACTIONS = [
+    { action: 'openTransferDetail', icon: 'ph-info', key: 'tf.detail', cls: 'bg-slate-200/80 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 hover:bg-slate-300/80 dark:hover:bg-slate-600/60' },
+    { action: 'duplicateTransfer', icon: 'ph-copy', key: 'tx.dup_short', cls: 'bg-blue-100 dark:bg-blue-500/20 text-blue-700 dark:text-blue-400 hover:bg-blue-200 dark:hover:bg-blue-500/30' },
+    { action: 'deleteTransfer', icon: 'ph-trash', key: 'btn.hapus', cls: 'bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-500/30' }
+  ];
+  const TXA_BTN_BASE = 'mk-txa-btn rounded-xl flex items-center justify-center gap-2 font-bold text-sm ';
   let txSheet = null; // { el, scrim, title, meta, buttons }
   let txSheetState = null; // { id, row, trigger, mode }
   let lastTxPointerType = 'mouse';
@@ -254,7 +373,7 @@
     renderHtml(el, '<span class="mk-txa-handle" aria-hidden="true"></span>'
       + '<div class="mk-txa-head min-w-0"><p id="mkTxActionsTitle" class="text-sm font-bold text-slate-800 dark:text-white truncate"></p>'
       + '<p id="mkTxActionsMeta" class="text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums"></p></div>'
-      + '<div class="mk-txa-btns">' + TX_ACTIONS.map((a) => `<button type="button" data-action="closeTxActions|${a.action}" data-args="[]" class="mk-txa-btn rounded-xl flex items-center justify-center gap-2 font-bold text-sm ${a.cls}"><i class="ph ${a.icon} text-base" aria-hidden="true"></i><span class="mk-txa-label"></span></button>`).join('')
+      + '<div class="mk-txa-btns">' + TX_ACTIONS.map((a) => `<button type="button" data-action="closeTxActions|${a.action}" data-args="[]" class="${TXA_BTN_BASE}${a.cls}"><i class="ph ${a.icon} text-base" aria-hidden="true"></i><span class="mk-txa-label"></span></button>`).join('')
       + '</div>');
     el.addEventListener('keydown', onTxSheetKeydown);
     // Fokus keluar dari bilah inline (Tab melewati baris): tutup.
@@ -273,9 +392,25 @@
       scrim,
       title: el.querySelector('#mkTxActionsTitle'),
       meta: el.querySelector('#mkTxActionsMeta'),
-      buttons: Array.prototype.slice.call(el.querySelectorAll('.mk-txa-btn'))
+      buttons: Array.prototype.slice.call(el.querySelectorAll('.mk-txa-btn')),
+      actions: TX_ACTIONS
     };
     return txSheet;
+  }
+
+  // Tukar set aksi laci (transaksi <-> transfer): aksi, warna, ikon.
+  // Tiga tombol yang sama dipakai ulang, jadi fokus/animasi tetap.
+  function applyActionSet(sheet, set) {
+    if (sheet.actions === set) return;
+    sheet.actions = set;
+    sheet.buttons.forEach((btn, i) => {
+      const a = set[i];
+      if (!a) return;
+      btn.setAttribute('data-action', 'closeTxActions|' + a.action);
+      btn.className = TXA_BTN_BASE + a.cls;
+      const icon = btn.querySelector('i');
+      if (icon) icon.className = 'ph ' + a.icon + ' text-base';
+    });
   }
 
   // HP (<640px) atau ketukan sentuh = sheet; mouse/keyboard desktop = inline.
@@ -289,21 +424,46 @@
     return list.find((x) => String(x.id) === String(id)) || null;
   }
 
+  function fillSheetButtons(sheet, id, subject) {
+    const args = JSON.stringify([String(id)]);
+    sheet.buttons.forEach((btn, i) => {
+      const a = sheet.actions[i];
+      if (!a) return;
+      const label = t(a.key);
+      btn.setAttribute('data-args', args);
+      btn.setAttribute('aria-label', label + (subject ? ' ' + subject : ''));
+      btn.title = label;
+      const span = btn.querySelector('.mk-txa-label');
+      if (span) span.textContent = label;
+    });
+  }
+
   function fillTxSheet(sheet, tx, id) {
+    applyActionSet(sheet, TX_ACTIONS);
     const cat = tx ? String(tx.kategori || '') : '';
     sheet.title.textContent = cat || t('tx.actions_title');
     const date = tx ? (typeof formatTanggalLokal === 'function' ? formatTanggalLokal(tx.tanggal) : String(tx.tanggal || '')) : '';
     const amount = tx ? (typeof formatTxMoney === 'function' ? formatTxMoney(tx) : formatRupiah(tx.nominal).replace(',00', '')) : '';
     sheet.meta.textContent = [date, amount].filter(Boolean).join(' · ');
-    const args = JSON.stringify([String(id)]);
-    sheet.buttons.forEach((btn, i) => {
-      const label = t(TX_ACTIONS[i].key);
-      btn.setAttribute('data-args', args);
-      btn.setAttribute('aria-label', label + (cat ? ' ' + cat : ''));
-      btn.title = label;
-      const span = btn.querySelector('.mk-txa-label');
-      if (span) span.textContent = label;
-    });
+    fillSheetButtons(sheet, id, cat);
+  }
+
+  // Kepala laci transfer = ringkasan detailnya: rute, tanggal,
+  // nominal, biaya. Detail penuh (kurs, catatan) lewat tombol Detail.
+  function fillTfSheet(sheet, x, id) {
+    applyActionSet(sheet, TF_ACTIONS);
+    const map = transferWalletMap();
+    const route = x ? transferRoute(x, map) : null;
+    const routeText = route ? route.from + ' → ' + route.to : '';
+    sheet.title.textContent = routeText || t('tx.actions_title');
+    const parts = [];
+    if (x) {
+      parts.push(typeof formatTanggalLokal === 'function' ? formatTanggalLokal(x.tanggal) : String(x.tanggal || ''));
+      parts.push(transferMoney(x.nominal, x, map));
+      if (Number(x.fee) > 0) parts.push(t('tf.fee_short').replace('{fee}', transferMoney(Number(x.fee), x, map)));
+    }
+    sheet.meta.textContent = parts.filter(Boolean).join(' · ');
+    fillSheetButtons(sheet, id, routeText);
   }
 
   // Pasang laci untuk satu baris. 'inline' memindah elemen ke dalam
@@ -311,13 +471,15 @@
   function openTxActionsFor(row, trigger, mode, focusFirst) {
     const sheet = ensureTxSheet();
     if (!sheet || !row) return false;
-    const id = row.getAttribute('data-tx-id') || '';
+    const tfId = row.getAttribute('data-tf-id');
+    const id = tfId || row.getAttribute('data-tx-id') || '';
     const sameTarget = Boolean(txSheetState && txSheetState.row === row && txSheetState.mode === mode);
     closeToken += 1; // batalkan animasi tutup yang masih berjalan
     sheet.el.classList.remove('mk-txa-out', 'mk-sheet-out');
     sheet.scrim.classList.remove('mk-txa-out');
     if (txSheetState && !sameTarget) closeTxActions({ restoreFocus: false });
-    fillTxSheet(sheet, txById(id), id);
+    if (tfId) fillTfSheet(sheet, transferById(tfId), tfId);
+    else fillTxSheet(sheet, txById(id), id);
     const el = sheet.el;
     el.setAttribute('data-mode', mode);
     if (mode === 'sheet') {
@@ -493,14 +655,21 @@
   // U29: grup tanggal + total harian untuk Histori (per kolom tipe).
   // Dipakai filterHistoriView (ui-feat-analytics.js) lewat root.
   function historiGroupedHtml(rows, colClass, allRows) {
+    // v3.30: total harian dihitung SATU lintasan ke Map (dulu filter
+    // seluruh baris per grup tanggal = hari x baris tiap render).
+    const dayTotals = new Map();
+    (allRows || rows).forEach((x) => {
+      const d = String(x.tanggal || '').slice(0, 10);
+      if (!dayTotals.has(d)) dayTotals.set(d, 0);
+      if (isCountableFlow(x)) dayTotals.set(d, dayTotals.get(d) + (Number(x.nominal) || 0));
+    });
     let lastDay = '';
     return rows.map((tx) => {
       const day = String(tx.tanggal || '').slice(0, 10);
       let head = '';
       if (day !== lastDay) {
         lastDay = day;
-        const dayRows = (allRows || rows).filter((x) => String(x.tanggal || '').slice(0, 10) === day);
-        const total = dayRows.filter(isCountableFlow).reduce((a, x) => a + (Number(x.nominal) || 0), 0);
+        const total = dayTotals.get(day) || 0;
         const label = typeof formatTanggalLokal === 'function' ? formatTanggalLokal(day) : day;
         const totalText = root.hideNominal ? 'Rp ••••••' : formatRupiah(total).replace(',00', '');
         head = `<div class="mk-histori-day flex items-center justify-between gap-2 px-1 pt-2 pb-1 bg-white/90 dark:bg-slate-900/90 backdrop-blur-sm"><span class="text-xs font-extrabold text-slate-600 dark:text-slate-300">${escapeHtmlJS(label)}</span><span class="text-xs font-bold ${colClass} tabular-nums" title="${escapeHtmlJS(t('histori.day_total_hint'))}">${escapeHtmlJS(t('histori.day_total'))}: ${escapeHtmlJS(totalText)}</span></div>`;
@@ -559,14 +728,31 @@
       <ul class="mt-2 text-sm text-slate-700 dark:text-slate-200">${topHtml}</ul>${leakHtml}</div>`);
   }
 
+  // v3.30: transfer siklus ini (terbaru dulu) untuk log Transaksi
+  // Terakhir — ter-cache per versi data + periode lewat mkAgg.
+  function periodTransfersDesc(period) {
+    const compute = () => {
+      const lib = riwayatLib();
+      const rows = ((typeof DB !== 'undefined' && DB && DB.transfers) || [])
+        .filter((x) => x && isInPeriod(x.tanggal, period));
+      return lib ? lib.sortTransfersDesc(rows) : rows;
+    };
+    return root.mkAgg
+      ? root.mkAgg.get('tfPeriod|' + period + '|' + (Number(DB.payrollDay) || 1), compute)
+      : compute();
+  }
+
   function renderRecentTransactions(txs) {
     const recentEl = document.getElementById('dashRecentList');
     if (!recentEl) return;
-    const list = (txs || [])
-      .filter((tx) => !isDebtRow(tx))
-      .slice(0, 5);
-    renderHtml(recentEl, list.map((tx) => buildDashTxItemHtml(tx,
-      tx.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')).join('') ||
+    const lib = riwayatLib();
+    const txRows = (txs || []).filter((tx) => !isDebtRow(tx));
+    const tfRows = lib ? periodTransfersDesc(DB.currentPeriod) : [];
+    const entries = lib
+      ? lib.mergeLogEntries(txRows, tfRows, 5)
+      : txRows.slice(0, 5).map((item) => ({ type: 'tx', item }));
+    renderHtml(recentEl, entries.map((e) => (e.type === 'tf' ? buildTransferRowHtml(e.item) : buildDashTxItemHtml(e.item,
+      e.item.tipe === 'Pemasukan' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'))).join('') ||
       buildEmptyTxPlaceholder('Pengeluaran', t('dash.recent_empty')));
     if (root.mkReceipt) root.mkReceipt.hydrateThumbs(recentEl);
     if (root.mkMotion) root.mkMotion.staggerIn(recentEl);
@@ -1027,6 +1213,38 @@
     </div>`);
   }
 
+  // v3.30: "Ditabung & diinvestasikan" siklus ini — sel strip hero
+  // TERPISAH dari Total Pengeluaran (angka pengeluaran tidak diubah).
+  // Aturan + anti-hitung-ganda di web/riwayat-log.js
+  // (computeSavingsSummary); sel disembunyikan bila nol.
+  function computeSavedSummary(period) {
+    const lib = riwayatLib();
+    if (!lib) return null;
+    const compute = () => lib.computeSavingsSummary({
+      transactions: DB.transactions || [],
+      transfers: DB.transfers || [],
+      wallets: DB.wallets || [],
+      inPeriod: (tanggal) => isInPeriod(tanggal, period)
+    });
+    return root.mkAgg
+      ? root.mkAgg.get('saved|' + period + '|' + (Number(DB.payrollDay) || 1), compute)
+      : compute();
+  }
+  function renderSavedSummary(period, setMoney) {
+    const cell = document.getElementById('dashSavedCell');
+    if (!cell) return;
+    const s = computeSavedSummary(period);
+    const show = Boolean(s && s.total > 0);
+    cell.classList.toggle('hide', !show);
+    if (!show) return;
+    setMoney('dash-saved-total', s.total);
+    const note = document.getElementById('dash-saved-note');
+    if (note) {
+      const fmt = (n) => formatRupiah(n).replace(',00', '');
+      note.textContent = t('saved.note').replace('{tf}', fmt(s.transferTotal)).replace('{cat}', fmt(s.categoryTotal));
+    }
+  }
+
   // Tambal lag 2: daftar transaksi periode + total masuk/keluar
   // siklus ini & lalu = satu agregat ter-cache per versi data +
   // periode (dulu: map+filter+sort seluruh riwayat + pindai
@@ -1106,6 +1324,7 @@
     setMoney('assets-total-investasi', totals.totalInvestasi);
     setMoney('dash-cash-in', monthIn, '+');
     setMoney('dash-cash-out', monthOut, '−');
+    try { renderSavedSummary(period, setMoney); } catch (e) { console.error('renderSavedSummary err:', e); }
     setMoney('dash-hutang', totals.utangTotal);
     setMoney('dash-piutang', totals.piutangTotal);
     setText('dash-in-delta', prevCycleDelta(monthIn, prevIn, 'in') || '');
@@ -1474,11 +1693,14 @@
     toggleTxActions,
     closeTxActions,
     buildTxRowHtml: buildDashTxItemHtml,
+    buildTransferLogRowHtml: buildTransferRowHtml,
     historiGroupedHtml,
+    historiTransferGroupedHtml,
     historiLimitFor,
     historiShowAllButtonHtml,
+    transferLabel,
     txCategoryVisual,
     __mkGoalGoldView: { formatGoalGrams, formatGoalGoldDate, goalGoldSourceText, goalGoldCardModel },
-    __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml }
+    __mkDashPure: { isCountableFlow, isDebtRow, historiGroupedHtml, computeWeeklySummary, buildDashTxItemHtml, buildTransferRowHtml, computeSavedSummary }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

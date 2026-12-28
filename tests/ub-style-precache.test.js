@@ -114,7 +114,10 @@ test('ub-5a precache metode (a): jumlah per-entri = jumlah file unik + tepat sat
   // Lampiran SPT (ui-lampiran-spt.js), amplop Ramadan
   // (ui-amplop-ramadan.js), target emas dalam gram (ui-goal-gold.js) —
   // tetap ter-precache supaya jalan offline → 110 entri.
-  assert.equal(inv.entries.length, 110, `precache harus 110 entri (106 v3.28 + 4 v3.29: Kilas Balik, Lampiran SPT, amplop Ramadan, target emas), ketemu ${inv.entries.length}`);
+  // v3.30 Gelombang 4: +1 modul app eager (riwayat-log.js, logika log
+  // transfer + ringkasan tabungan) +3 modul app lazy (ui-riwayat-mutasi.js,
+  // ui-pola-tagihan.js, ui-jatuh-tempo.js) → 114 entri.
+  assert.equal(inv.entries.length, 114, `precache harus 114 entri (110 v3.29 + 4 v3.30: riwayat-log, detail transfer, pola tagihan, jatuh tempo H-3), ketemu ${inv.entries.length}`);
   assert.deepEqual(inv.missing, [], `file precache hilang: ${inv.missing.join(', ')}`);
   // Mekanisme selisih 7d vs sweep: './' dan './index.html' adalah dua
   // kunci cache berbeda untuk file yang sama — browser menyimpan
