@@ -241,9 +241,9 @@ test('v3.29 SPT: PDF memuat dua tabel (harta, utang) dengan total dan disclaimer
   const doc = SPT.buildSptPdf(FakeDoc, r, '28 Desember 2026');
   assert.equal(doc.tables.length, 2);
   assert.equal(doc.tables[0].body.length, r.harta.filter((x) => x.included).length);
-  assert.deepEqual(doc.tables[0].foot, [['', '', 'Jumlah', '', '702.347.500', '']]);
+  assert.deepEqual(doc.tables[0].foot, [['', '', 'Jumlah', '', { content: '702.347.500', styles: { halign: 'right' } }, '']]);
   assert.ok(doc.tables[1].head[0].includes('Alamat'));
-  assert.deepEqual(doc.tables[1].foot, [['', '', 'Jumlah', '', '', '3.500.000', '']]);
+  assert.deepEqual(doc.tables[1].foot, [['', '', 'Jumlah', '', '', { content: '3.500.000', styles: { halign: 'right' } }, '']]);
   const text = doc.texts.join('\n');
   assert.match(text, /Daftar Harta dan Utang/);
   assert.match(text, /Per 31 Desember 2026/);

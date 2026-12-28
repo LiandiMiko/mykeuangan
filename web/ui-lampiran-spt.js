@@ -385,7 +385,7 @@
     doc.text('Per 31 Desember ' + state.year + ' - draf Lampiran SPT 1770 S Bagian B dan C', 14, 26.5);
     if (printedOn) doc.text('Dibuat ' + printedOn, W - 14, 20, { align: 'right' });
     const lines = doc.splitTextToSize(PDF_DISCLAIMER, W - 36);
-    const boxH = lines.length * 4.2 + 7;
+    const boxH = lines.length * 3.6 + 6.5;
     doc.setFillColor(255, 251, 235);
     doc.setDrawColor(253, 230, 138);
     doc.roundedRect(14, 31, W - 28, boxH, 2, 2, 'FD');
@@ -414,7 +414,7 @@
       body: harta.length
         ? harta.map((r, i) => [i + 1, r.code, r.name, r.year || '-', formatThousands(r.value), r.note || ''])
         : [['', '', '(tidak ada)', '', '', '']],
-      foot: [['', '', 'Jumlah', '', formatThousands(totals.harta), '']],
+      foot: [['', '', 'Jumlah', '', { content: formatThousands(totals.harta), styles: { halign: 'right' } }, '']],
       columnStyles: {
         0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 13, halign: 'center' },
         3: { cellWidth: 20, halign: 'center' }, 4: { cellWidth: 34, halign: 'right' }
@@ -432,7 +432,7 @@
       body: utang.length
         ? utang.map((r, i) => [i + 1, r.code, r.name, r.address || '-', r.year || '-', formatThousands(r.value), r.note || ''])
         : [['', '', '(tidak ada)', '', '', '', '']],
-      foot: [['', '', 'Jumlah', '', '', formatThousands(totals.utang), '']],
+      foot: [['', '', 'Jumlah', '', '', { content: formatThousands(totals.utang), styles: { halign: 'right' } }, '']],
       columnStyles: {
         0: { cellWidth: 9, halign: 'center' }, 1: { cellWidth: 13, halign: 'center' },
         4: { cellWidth: 17, halign: 'center' }, 5: { cellWidth: 30, halign: 'right' }
@@ -659,9 +659,9 @@ html.dark .mk-spt-input::placeholder { color: rgb(148 163 184); }
 
   // jsPDF + autotable dimuat malas (web/lazy-vendors.js). Status
   // ditulis di dalam modal — Swal.fire di sini akan menimpa
-  // pratinjau yang sedang terbuka.
-  // aria-disabled (bukan disabled) supaya fokus tetap di tombol;
-  // pdfBusy yang menahan klik ganda.
+  // pratinjau yang sedang terbuka. Tombol memakai aria-disabled
+  // (bukan disabled) supaya fokus tetap di tombol; pdfBusy yang
+  // menahan klik ganda.
   let pdfBusy = false;
   async function sptDownloadPdf() {
     if (!spt || pdfBusy) return;
