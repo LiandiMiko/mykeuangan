@@ -497,9 +497,14 @@ test('v3.30 halaman Utang + detail dompet + kunci PIN + i18n', () => {
   assert.match(kredit, /' mk-sensitive-swal'/);
   const account = read('web/ui-feat-account.js');
   assert.match(account, /function closeSensitiveSheets\(\) \{[\s\S]*?classList\.contains\('mk-sensitive-swal'\)\) S\.close\(\);/);
-  // Tidak ada inline handler / innerHTML di modul baru.
+  // Tidak ada inline handler / innerHTML di modul baru. Placeholder kamus
+  // diisi split/join (semua kemunculan, nama "$&" tidak jadi pola replace):
+  // teks pindah entitas memuat {amount} dua kali.
+  assert.equal((read('src/i18n.html').match(/'kredit\.migrate_effect_move': '[^']*'/)[0].match(/\{amount\}/g) || []).length, 2);
   for (const f of ['web/ui-kredit.js', 'web/ui-arisan.js']) {
     const src = read(f);
+    assert.doesNotMatch(src, /\.replace\('\{/, f + ' mengisi placeholder lewat fill()');
+    assert.match(src, /s\.split\('\{' \+ k \+ '\}'\)\.join\(String\(vars\[k\]\)\)/);
     assert.doesNotMatch(src, /\son[a-z]+\s*=\s*["']/i, f + ' tanpa inline handler');
     assert.doesNotMatch(src, /\.innerHTML\s*=/, f + ' tanpa innerHTML');
     assert.doesNotMatch(src, /\b(?:bg|text|border|ring|from|to)-\$\{/, f + ' tanpa kelas Tailwind dinamis');

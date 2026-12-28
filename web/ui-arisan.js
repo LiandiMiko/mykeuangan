@@ -25,6 +25,10 @@
   const rp = (n) => (typeof formatRupiah === 'function'
     ? formatRupiah(Math.round(Number(n) || 0)).replace(',00', '')
     : 'Rp ' + Math.round(Number(n) || 0));
+  // Isi {kunci} di semua kemunculan; split/join supaya nama grup/anggota
+  // berisi "$&" tidak ditafsir sebagai pola String.replace.
+  const fill = (key, vars) => Object.keys(vars || {}).reduce(
+    (s, k) => s.split('{' + k + '}').join(String(vars[k])), tr(key));
 
   function pad2(n) { return String(n).padStart(2, '0'); }
   function daysIn(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); }
@@ -215,7 +219,7 @@
   }
   function scheduleLabel(group) {
     if (group.schedule === 'dates') return tr('arisan.schedule_dates');
-    return tr('arisan.schedule_monthly_day').replace('{day}', String(group.dayOfMonth));
+    return fill('arisan.schedule_monthly_day', { day: group.dayOfMonth });
   }
 
   function buildGroupCard(id, group) {
@@ -224,11 +228,11 @@
     const status = s.done
       ? `<p class="mt-3 text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5"><i class="ph ph-check-circle text-base" aria-hidden="true"></i>${esc(tr('arisan.done'))}</p>`
       : `<div class="mt-3 space-y-1.5">
-          <p class="text-xs font-bold text-slate-700 dark:text-slate-200">${esc(tr('arisan.round_of').replace('{i}', String(s.index)).replace('{n}', String(s.rounds)))}${s.date ? ' · <span class="tabular-nums ' + (s.late ? 'text-rose-700 dark:text-rose-300' : '') + '">' + esc(fmtDate(s.date)) + '</span>' : ''}</p>
-          <p class="text-sm font-semibold text-slate-800 dark:text-white truncate">${esc(tr('arisan.recipient').replace('{name}', s.recipient ? s.recipient.name : '-'))}</p>
+          <p class="text-xs font-bold text-slate-700 dark:text-slate-200">${esc(fill('arisan.round_of', { i: s.index, n: s.rounds }))}${s.date ? ' · <span class="tabular-nums ' + (s.late ? 'text-rose-700 dark:text-rose-300' : '') + '">' + esc(fmtDate(s.date)) + '</span>' : ''}</p>
+          <p class="text-sm font-semibold text-slate-800 dark:text-white truncate">${esc(fill('arisan.recipient', { name: s.recipient ? s.recipient.name : '-' }))}</p>
           <div class="flex items-center gap-2">
             <div class="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="${s.rounds}" aria-valuenow="${s.paidCount}" aria-label="${esc(tr('arisan.paid_progress'))}"><div class="h-full rounded-full bg-teal-600 dark:bg-teal-400" style="width:${pct}%"></div></div>
-            <span class="text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300 shrink-0">${esc(tr('arisan.paid_count').replace('{paid}', String(s.paidCount)).replace('{total}', String(s.rounds)))}</span>
+            <span class="text-xs font-bold tabular-nums text-slate-600 dark:text-slate-300 shrink-0">${esc(fill('arisan.paid_count', { paid: s.paidCount, total: s.rounds }))}</span>
           </div>
           ${group.meId ? `<p class="text-xs font-semibold ${s.mePaid ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-200'}">${esc(tr(s.mePaid ? 'arisan.me_paid' : 'arisan.me_unpaid'))}</p>` : `<p class="text-xs text-slate-500 dark:text-slate-400">${esc(tr('arisan.me_hint'))}</p>`}
         </div>`;
@@ -243,7 +247,7 @@
         <div class="flex items-start justify-between gap-2">
           <div class="min-w-0">
             <p class="font-bold text-slate-800 dark:text-white truncate" title="${esc(group.name)}">${esc(group.name)}</p>
-            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums"><span class="mk-privacy-target">${esc(tr('arisan.per_round').replace('{amount}', rp(group.contribution)))}</span> · ${esc(scheduleLabel(group))} · ${esc(tr('arisan.members_count').replace('{n}', String(s.rounds)))}</p>
+            <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums"><span class="mk-privacy-target">${esc(fill('arisan.per_round', { amount: rp(group.contribution) }))}</span> · ${esc(scheduleLabel(group))} · ${esc(fill('arisan.members_count', { n: s.rounds }))}</p>
           </div>
           <div class="flex gap-1 shrink-0">
             <button type="button" ${mkActionAttrs('openArisanEditor', [id])} aria-label="${esc(tr('arisan.edit') + ': ' + group.name)}" title="${esc(tr('arisan.edit'))}" class="w-11 h-11 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition-colors"><i class="ph ph-pencil-simple text-lg" aria-hidden="true"></i></button>
@@ -383,7 +387,7 @@
     if (!g) return;
     const res = await Swal.fire({
       icon: 'warning',
-      title: esc(tr('arisan.delete_title').replace('{name}', g.name)),
+      title: esc(fill('arisan.delete_title', { name: g.name })),
       text: tr('arisan.delete_text'),
       showCancelButton: true,
       confirmButtonColor: '#e11d48',
@@ -414,7 +418,7 @@
           <span class="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">${esc(m.name)}${m.id === draft.meId ? ' <span class="text-xs font-bold text-teal-700 dark:text-teal-300">(' + esc(tr('arisan.me_short')) + ')</span>' : ''}</span>
         </label>`).join('');
       renderHtml(box, `
-        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${esc(fmtDate(roundDate(draft, idx)))} · <span class="mk-privacy-target">${esc(tr('arisan.pot').replace('{amount}', rp(draft.contribution * n)))}</span></p>
+        <p class="text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">${esc(fmtDate(roundDate(draft, idx)))} · <span class="mk-privacy-target">${esc(fill('arisan.pot', { amount: rp(draft.contribution * n) }))}</span></p>
         <div><label for="ar-recipient" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('arisan.round_recipient'))}</label><select id="ar-recipient" class="swal2-input" style="margin:0.35rem 0 0;width:100%">${recOpts}</select></div>
         <div role="group" aria-labelledby="ar-paid-legend" class="space-y-2"><p id="ar-paid-legend" class="text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('arisan.round_paid'))}</p>${checks}</div>`);
       const recSel = document.getElementById('ar-recipient');
@@ -433,7 +437,7 @@
     const roundOpts = Array.from({ length: n }, (_, k) => {
       const i = k + 1;
       const rec = roundRecipient(g, i);
-      return `<option value="${i}" ${i === idx ? 'selected' : ''}>${esc(tr('arisan.round_of').replace('{i}', String(i)).replace('{n}', String(n)))} · ${esc(rec ? rec.name : '-')}</option>`;
+      return `<option value="${i}" ${i === idx ? 'selected' : ''}>${esc(fill('arisan.round_of', { i, n }))} · ${esc(rec ? rec.name : '-')}</option>`;
     }).join('');
     const res = await Swal.fire({
       title: esc(g.name),
@@ -484,11 +488,11 @@
       await Swal.fire({ icon: 'info', title: esc(tr('arisan.need_wallet')), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalCls(false) } });
       return;
     }
-    const markLabel = isPayout ? '' : `<label class="flex items-center gap-3 min-h-11 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"><input id="ar-tx-mark" type="checkbox" class="w-5 h-5 accent-teal-600" ${s.mePaid ? '' : 'checked'}>${esc(tr('arisan.mark_paid').replace('{i}', String(s.index)))}</label>`;
+    const markLabel = isPayout ? '' : `<label class="flex items-center gap-3 min-h-11 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"><input id="ar-tx-mark" type="checkbox" class="w-5 h-5 accent-teal-600" ${s.mePaid ? '' : 'checked'}>${esc(fill('arisan.mark_paid', { i: s.index }))}</label>`;
     const res = await Swal.fire({
       title: esc(tr(isPayout ? 'arisan.record_payout' : 'arisan.record_mine')),
       html: `<div class="text-left space-y-3">
-        <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">${esc(tr(isPayout ? 'arisan.record_payout_text' : 'arisan.record_mine_text').replace('{name}', g.name).replace('{i}', String(s.index)))}</p>
+        <p class="text-xs leading-relaxed text-slate-600 dark:text-slate-300 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70">${esc(fill(isPayout ? 'arisan.record_payout_text' : 'arisan.record_mine_text', { name: g.name, i: s.index }))}</p>
         <div><label for="ar-tx-wallet" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr(isPayout ? 'form.wallet_in' : 'form.wallet_out'))}</label><select id="ar-tx-wallet" class="swal2-input" style="margin:0.35rem 0 0;width:100%">${typeof walletOptions === 'function' ? walletOptions(DB.primaryBankWalletId || '', true, { idrOnly: true }) : ''}</select></div>
         <div class="grid grid-cols-2 gap-2">
           <div><label for="ar-tx-nom" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('arisan.amount'))}</label><input id="ar-tx-nom" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" value="${esc(typeof formatNominalInputValue === 'function' ? formatNominalInputValue(defAmount) : String(defAmount))}"></div>

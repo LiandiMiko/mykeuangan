@@ -32,6 +32,10 @@
   const rp = (n) => (typeof formatRupiah === 'function'
     ? formatRupiah(Math.round(Number(n) || 0)).replace(',00', '')
     : 'Rp ' + Math.round(Number(n) || 0));
+  // Isi {kunci} di SEMUA kemunculan; split/join supaya nama pengguna
+  // berisi "$&" tidak ditafsir sebagai pola String.replace.
+  const fill = (key, vars) => Object.keys(vars || {}).reduce(
+    (s, k) => s.split('{' + k + '}').join(String(vars[k])), tr(key));
 
   function isCreditKind(kind) {
     const k = String(kind || '').trim().toLowerCase();
@@ -234,8 +238,8 @@
   function dueText(summary) {
     if (!summary.nextDueDate) return tr('kredit.due_unset');
     const when = summary.daysUntilDue === 0 ? tr('kredit.due_today')
-      : tr('kredit.due_in').replace('{n}', String(summary.daysUntilDue));
-    return tr('kredit.due_next').replace('{date}', fmtDate(summary.nextDueDate)) + ' · ' + when;
+      : fill('kredit.due_in', { n: summary.daysUntilDue });
+    return fill('kredit.due_next', { date: fmtDate(summary.nextDueDate) }) + ' · ' + when;
   }
 
   function buildCreditCard(row) {
@@ -259,13 +263,13 @@
         </div>`
       : `<p class="mt-3 text-xs font-semibold text-slate-500 dark:text-slate-400">${esc(tr('kredit.limit_unset'))}</p>`;
     const minLine = row.minPay.configured && row.bill > 0
-      ? `<p class="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.min_pay_result').replace('{amount}', moneyIn(row.minPay.amount, row.currency)))}</p>`
+      ? `<p class="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(fill('kredit.min_pay_result', { amount: moneyIn(row.minPay.amount, row.currency) }))}</p>`
       : '';
     const overdue = s.daysUntilDue !== null && s.daysUntilDue <= 3 && row.bill > 0;
     const billLabel = row.bill > 0 ? moneyIn(row.bill, row.currency)
-      : (row.overpaid > 0 ? tr('kredit.overpaid').replace('{amount}', moneyIn(row.overpaid, row.currency)) : tr('kredit.no_bill'));
+      : (row.overpaid > 0 ? fill('kredit.overpaid', { amount: moneyIn(row.overpaid, row.currency) }) : tr('kredit.no_bill'));
     const foreignNote = row.currency !== 'IDR'
-      ? `<p class="mt-2 text-xs font-semibold text-amber-800 dark:text-amber-200">${esc(tr('kredit.foreign_note').replace('{cur}', row.currency))}</p>` : '';
+      ? `<p class="mt-2 text-xs font-semibold text-amber-800 dark:text-amber-200">${esc(fill('kredit.foreign_note', { cur: row.currency }))}</p>` : '';
     const payBtn = row.bill > 0
       ? `<button type="button" ${mkActionAttrs('payCreditWalletBill', [w.id])} class="flex-1 min-h-11 px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors">${esc(tr('kredit.pay'))}</button>`
       : '';
@@ -346,7 +350,7 @@
         </dl>`
       : `<p class="text-xs font-semibold text-slate-600 dark:text-slate-300 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">${esc(tr('kredit.cycle_unset'))}</p>`;
     const numVal = (v) => (v === undefined || v === null ? '' : String(v).replace('.', ','));
-    const tenorBtns = SIM_TENORS.map((n) => `<label class="flex-1 cursor-pointer"><input type="radio" name="kr-sim-tenor" value="${n}" class="sr-only peer" ${n === 6 ? 'checked' : ''}><span class="min-h-11 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-1">${esc(tr('kredit.sim_months').replace('{n}', String(n)))}</span></label>`).join('');
+    const tenorBtns = SIM_TENORS.map((n) => `<label class="flex-1 cursor-pointer"><input type="radio" name="kr-sim-tenor" value="${n}" class="sr-only peer" ${n === 6 ? 'checked' : ''}><span class="min-h-11 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-1">${esc(fill('kredit.sim_months', { n }))}</span></label>`).join('');
     const res = await Swal.fire({
       title: esc(w.name),
       html: `<div class="text-left space-y-4">
@@ -372,7 +376,7 @@
           <div><label for="kr-sim-principal" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.sim_principal'))}</label><input id="kr-sim-principal" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" value="${esc(row.bill > 0 && typeof formatNominalInputValue === 'function' ? formatNominalInputValue(row.bill) : '')}" placeholder="1.000.000"></div>
           <fieldset><legend class="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">${esc(tr('kredit.sim_tenor'))}</legend><div class="flex gap-2">${tenorBtns}</div></fieldset>
           <div><label for="kr-sim-rate" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.sim_rate'))}</label><input id="kr-sim-rate" type="text" inputmode="decimal" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" value="${esc(numVal(meta.interestPctMonthly !== undefined ? meta.interestPctMonthly : ''))}" placeholder="0"></div>
-          <dl id="kr-sim-out" aria-live="polite" class="grid grid-cols-3 gap-2 text-xs"></dl>
+          <dl id="kr-sim-out" aria-live="polite" class="grid grid-cols-2 gap-2 text-xs"></dl>
           <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${esc(tr('kredit.sim_note'))}</p>
         </section>
       </div>`,
@@ -394,7 +398,7 @@
           if (!out) return;
           const mp = minimumPayment(row.bill, { minPayPct: dec(val('kr-min-pct')), minPayAmount: num(val('kr-min-amt')) });
           out.textContent = mp.configured && Number.isFinite(mp.amount)
-            ? tr('kredit.min_pay_result').replace('{amount}', moneyIn(mp.amount, cur))
+            ? fill('kredit.min_pay_result', { amount: moneyIn(mp.amount, cur) })
             : tr('kredit.min_pay_unset');
         };
         const syncSim = () => {
@@ -403,10 +407,12 @@
           const tenorEl = document.querySelector('input[name="kr-sim-tenor"]:checked');
           const sim = simulateInstallment(num(val('kr-sim-principal')), tenorEl ? Number(tenorEl.value) : 6, dec(val('kr-sim-rate')) || 0);
           if (!sim.ok) {
-            renderHtml(out, `<div class="col-span-3 text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr(sim.reason === 'rate' ? 'kredit.sim_rate_invalid' : 'kredit.sim_fill'))}</div>`);
+            renderHtml(out, `<div class="col-span-2 text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr(sim.reason === 'rate' ? 'kredit.sim_rate_invalid' : 'kredit.sim_fill'))}</div>`);
             return;
           }
-          const cell = (label, value, strong) => `<div class="p-2 rounded-xl bg-white dark:bg-slate-900"><dt class="font-semibold text-slate-600 dark:text-slate-300">${esc(label)}</dt><dd class="${strong ? 'text-sm font-black text-indigo-800 dark:text-indigo-200' : 'font-bold text-slate-800 dark:text-white'} tabular-nums mk-privacy-target">${esc(rp(value))}</dd></div>`;
+          // Cicilan/bulan selebar penuh (angka utama), dua total di bawahnya;
+          // nominal tidak dipatah di tengah angka pada layar 390 px.
+          const cell = (label, value, strong) => `<div class="${strong ? 'col-span-2 p-3' : 'p-2.5'} rounded-xl bg-white dark:bg-slate-900 min-w-0"><dt class="font-semibold text-slate-600 dark:text-slate-300">${esc(label)}</dt><dd class="${strong ? 'text-lg font-black text-indigo-800 dark:text-indigo-200' : 'text-sm font-bold text-slate-800 dark:text-white'} tabular-nums whitespace-nowrap mk-privacy-target">${esc(rp(value))}</dd></div>`;
           renderHtml(out, cell(tr('kredit.sim_monthly'), sim.monthly, true) + cell(tr('kredit.sim_interest'), sim.totalInterest) + cell(tr('kredit.sim_total'), sim.totalPay));
         };
         ['kr-min-pct', 'kr-min-amt'].forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('input', syncMin); });
@@ -460,15 +466,15 @@
     }
     const effects = [];
     effects.push(draft.createWallet
-      ? tr('kredit.migrate_effect_create').replace('{name}', draft.name)
-      : tr('kredit.migrate_effect_reuse').replace('{name}', draft.name));
+      ? fill('kredit.migrate_effect_create', { name: draft.name })
+      : fill('kredit.migrate_effect_reuse', { name: draft.name }));
     if (draft.remaining > 0) {
-      effects.push(tr('kredit.migrate_effect_move').replace('{amount}', rp(draft.remaining)).replace('{name}', draft.name));
+      effects.push(fill('kredit.migrate_effect_move', { amount: rp(draft.remaining), name: draft.name }));
       effects.push(tr('kredit.migrate_effect_cash'));
     } else {
       effects.push(tr('kredit.migrate_effect_zero'));
     }
-    effects.push(tr('kredit.migrate_effect_after').replace('{name}', draft.name));
+    effects.push(fill('kredit.migrate_effect_after', { name: draft.name }));
     if (balance < 0) effects.push(tr('kredit.migrate_effect_overpaid'));
     const limitFields = draft.createWallet ? `
       <details class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
@@ -482,7 +488,7 @@
         </div>
       </details>` : '';
     const conf = await Swal.fire({
-      title: esc(tr('kredit.migrate_title').replace('{name}', draft.name)),
+      title: esc(fill('kredit.migrate_title', { name: draft.name })),
       html: `<div class="text-left space-y-3">
         <ul class="space-y-2 text-sm text-slate-700 dark:text-slate-200">${effects.map((e) => `<li class="flex items-start gap-2"><i class="ph ph-check-circle text-base text-indigo-600 dark:text-indigo-300 shrink-0 mt-0.5" aria-hidden="true"></i><span>${esc(e)}</span></li>`).join('')}</ul>
         ${limitFields}
@@ -521,7 +527,7 @@
         const payload = Object.assign({}, draft.transaction, { walletId: String(walletId), tanggal: todayNow() });
         await refreshFromServer(await callServer('api_addTransaction', payload));
       }
-      Swal.fire({ icon: 'success', title: esc(tr('kredit.migrate_done')), text: tr('kredit.migrate_done_text').replace('{name}', draft.name), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalClass } });
+      Swal.fire({ icon: 'success', title: esc(tr('kredit.migrate_done')), text: fill('kredit.migrate_done_text', { name: draft.name }), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalClass } });
     } catch (e) {
       if (typeof showActionError === 'function') showActionError(e);
     } finally {
