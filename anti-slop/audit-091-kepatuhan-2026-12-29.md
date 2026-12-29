@@ -36,3 +36,7 @@ Review independen baca saja oleh agen review_keamanan. Perbaikan ditinjau ulang,
 ## Pemulihan
 
 Sebelum merge batalkan kandidat. Sesudah merge, revert lewat PR dan terbitkan patch lebih tinggi untuk APK. Jangan turunkan versi Android. Bila Edge sudah dipasang, jeda job terkait dengan izin pemilik, pertahankan simulasi dan pulihkan fungsi terdahulu bersama dependensi serta konfigurasi JWT. Jangan aktifkan cleanup atau mengembalikan aturan lama yang dapat memperpendek jeda. Tombol lama dapat kedaluwarsa. Periksa riwayat sebelum membuat ulang draf. Penghapusan salinan setelah akun dihapus tidak bisa dibatalkan.
+
+## Penyesuaian uji bahasa
+
+Run 52572835401 pada 5126ef8 gagal karena U27 mencari teks literal di modul pengingat. Sesuai pedoman, teks berpindah ke kamus ID dan EN. Pengujian sekarang mewajibkan kedua kalimat yang tepat, pemanggilan kamus, escape HTML dan penyisipan petunjuk. Pemeriksaan sakelar ketika belum terhubung tetap berlaku.
