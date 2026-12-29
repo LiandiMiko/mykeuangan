@@ -121,6 +121,7 @@ const EXPECTED_MIGRATIONS = [
     '20261227130100_cron_watchdog_alerts.sql',
     '20261227130200_cron_log_retention.sql',
     '20261228160000_dormancy.sql',
+    '20261229110000_telegram_pending_kinds.sql',
 ];
 
 const TABLES_26 = [

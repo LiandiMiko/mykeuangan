@@ -314,11 +314,13 @@ export async function fetchAll(
   uid: string,
   order: string[],
   gteFilter?: [string, string],
+  lteFilter?: [string, string],
 ): Promise<Any[]> {
   const out: Any[] = [];
   for (let from = 0; ; from += 1000) {
     let q = sb.from(table).select(cols).eq('user_id', uid).range(from, from + 999);
     if (gteFilter) q = q.gte(gteFilter[0], gteFilter[1]);
+    if (lteFilter) q = q.lte(lteFilter[0], lteFilter[1]);
     for (const o of order) q = q.order(o);
     const { data, error } = await q;
     if (error) throw error;
@@ -393,7 +395,8 @@ export async function resolveUserCategory(uid: string, tipe: Tx['tipe'], raw: st
 
 export const isPiutang = (k: unknown) => /^piutang/i.test(String(k ?? ''));
 export const isUtang = (k: unknown) => /^utang/i.test(String(k ?? ''));
-export const isFlow = (k: unknown) => !isUtang(k) && !isPiutang(k);
+export const isFlow = (k: unknown) => !isUtang(normalizeCatKey(k)) && !isPiutang(normalizeCatKey(k)) &&
+  normalizeCatKey(k) !== 'penyesuaian saldo';
 
 export function balances(trx: Any[], assets: Any[]) {
   let kas = 0, utang = 0, piutang = 0;
@@ -426,7 +429,7 @@ export function streak(trx: Any[]): number {
 
 export const streakEmoji = (s: number) => (s >= 30 ? '🏆' : s >= 14 ? '🔥🔥' : s >= 7 ? '🔥' : s >= 3 ? '⭐' : s >= 1 ? '✨' : '💤');
 
-export async function setTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm', payload: unknown, seconds = 300) {
+export async function setTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm' | 'wizard', payload: unknown, seconds = 300) {
   const { error } = await sb.from('telegram_pending').upsert(
     { chat_id: chat, kind, payload, expires_at: new Date(Date.now() + seconds * 1000).toISOString() },
     { onConflict: 'chat_id,kind' },
@@ -434,16 +437,16 @@ export async function setTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 
   if (error) throw error;
 }
 
-export async function getTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm'): Promise<Any | null> {
+export async function getTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm' | 'wizard'): Promise<Any | null> {
   const { data } = await sb.from('telegram_pending').select('payload')
     .eq('chat_id', chat).eq('kind', kind).gt('expires_at', new Date().toISOString()).maybeSingle();
   return data?.payload ?? null;
 }
 
-export const delTemp = (chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm') =>
+export const delTemp = (chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm' | 'wizard') =>
   sb.from('telegram_pending').delete().eq('chat_id', chat).eq('kind', kind);
 
-export async function saveTx(c: Ctx, p: Tx) {
+export async function saveTx(c: Ctx, p: Tx, idempotencyKey?: string) {
   // Pertahanan terakhir (S14): tolak nominal di luar batas sebelum insert,
   // supaya jalur yang lupa memvalidasi (mis. undo, confirm_save) tidak
   // bisa menulis angka raksasa ke DB.
@@ -462,7 +465,7 @@ export async function saveTx(c: Ctx, p: Tx) {
   const { data: inserted, error } = await sb.from('transactions').insert({
     user_id: c.uid, tanggal: p.tanggal, tipe: p.tipe, kategori: p.kategori,
     nominal: p.nominal, keterangan: p.keterangan || 'Via Telegram', source: 'telegram',
-    wallet_id: p.wallet_id || null,
+    wallet_id: p.wallet_id || null, ...(idempotencyKey ? {idempotency_key:idempotencyKey} : {}),
   }).select('id');
   if (error) throw error;
   await syncPeriod(c.uid, p.tanggal);
@@ -472,7 +475,7 @@ export async function saveTx(c: Ctx, p: Tx) {
 export function receiptKb(id: unknown) {
   if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(String(id))) return mainKb();
   const url = 'https://liandimiko.github.io/mykeuangan/#histori/' + id;
-  return { inline_keyboard: [[{ text: '✏️ Edit / Hapus', url }, { text: '➕ Lagi', callback_data: 'mk:again' }]] };
+  return { inline_keyboard: [[{ text: '🏷 Kategori', callback_data: 'mk:edit:' + id }], [{ text: '✏️ Edit / Hapus', url }, { text: '➕ Lagi', callback_data: 'mk:again' }]] };
 }
 
 export const savedMsg = (title: string, p: Tx) =>

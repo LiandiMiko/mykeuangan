@@ -113,6 +113,7 @@ function loadBot(db, fetchStub) {
   const jobs = load('supabase/functions/telegram-bot/jobs.ts');
   load('supabase/functions/telegram-bot/menu.ts');
   load('supabase/functions/telegram-bot/chart.ts');
+  load('supabase/functions/telegram-bot/wizard.ts');
   load('supabase/functions/telegram-bot/navigation.ts');
   load('supabase/functions/telegram-bot/index.ts');
   return { core, jobs, handler };

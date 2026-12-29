@@ -294,6 +294,8 @@ const BOT_FILES = {
   'commands.ts': commandsTs,
   'wallets.ts': walletsTs,
   'ai.ts': aiTs,
+  'navigation.ts': fs.readFileSync('supabase/functions/telegram-bot/navigation.ts', 'utf8'),
+  'wizard.ts': fs.readFileSync('supabase/functions/telegram-bot/wizard.ts', 'utf8'),
   'planning.ts': planningTs
 };
 

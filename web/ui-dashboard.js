@@ -1062,7 +1062,85 @@
     return { txs, monthIn, monthOut, prevIn, prevOut };
   }
 
+  // The Telegram WebView uses the regular signed-in dashboard and its PIN gate.
+  // Launch parameters only select a layout. No Telegram identity or credentials are read.
+  function renderMiniPanel() {
+    if (!root.location || !root.location.search || new URLSearchParams(root.location.search).get('mkView') !== 'dashboard') return;
+    const panel = document.getElementById('mkMini');
+    if (!panel || !root.isDataReady) return;
+    const en = document.documentElement.lang === 'en';
+    const l = (id, english) => en ? english : id;
+    const hidden = root.hideNominal;
+    const rows = DB.transactions || [];
+    const format = n => hidden ? '••••••' : formatRupiah(n).replace(',00', '');
+    const end = Date.parse(localToday() + 'T00:00:00Z');
+    const days = Array.from({length:7}, (_,i) => {
+      const date = new Date(end - (6-i)*86400000);
+      return { key:date.toISOString().slice(0,10), label:date.toLocaleDateString(en?'en-GB':'id-ID',{weekday:'short',timeZone:'UTC'}), income:0, expense:0 };
+    });
+    const byDay = new Map(days.map(d=>[d.key,d]));
+    if (!hidden) rows.forEach(tx=>{
+      const day = byDay.get(String(tx.tanggal).slice(0,10));
+      if (day && isCountableFlow(tx)) day[tx.tipe==='Pemasukan'?'income':'expense'] += Number(tx.nominal)||0;
+    });
+    const max = Math.max(1,...days.flatMap(d=>[d.income,d.expense]));
+    const net = days.reduce((sum,d)=>sum+d.income-d.expense,0);
+    panel.hidden = false;
+    panel.classList.add('mk-privacy-target');
+    const dashboard = document.getElementById('view-dashboard');
+    dashboard.classList.toggle('mk-compact',panel.dataset.full!=='1');
+    const action = (text,fn) => {
+      const b = document.createElement('button');
+      b.type='button'; b.textContent=text; b.addEventListener('click',fn);
+      return b;
+    };
+    const el = (tag, cls, text) => {
+      const node = document.createElement(tag);
+      node.className=cls; node.textContent=text || '';
+      return node;
+    };
+    const header = el('div','mini-top');
+    header.append(el('strong','',l('Arus kas · 7 hari','Cash flow · 7 days')),
+      action(hidden?l('Tampilkan','Reveal'):l('Samarkan','Hide'),()=>root.toggleHideNominal()));
+    const value = el('h2','mini-total',format(net));
+    const plot = el('div','mini-plot');
+    const selected = el('div','mini-readout');
+    selected.setAttribute('aria-live','polite');
+    const choose = (idx) => {
+      panel.dataset.day=String(idx);
+      Array.from(plot.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===idx)));
+      const d=days[idx];
+      selected.textContent=d.key.slice(5).split('-').reverse().join('/')+' · '+l('Masuk ','In ')+format(d.income)+' · '+l('Keluar ','Out ')+format(d.expense);
+    };
+    days.forEach((d,i)=>{
+      const b=action('',()=>choose(i));
+      b.setAttribute('aria-label',d.label+' '+d.key);
+      const bars=el('span','mini-bars');
+      for(const k of ['income','expense']){
+        const bar=el('span','mini-'+k);
+        bar.style.height=(d[k] ? Math.max(3,Math.round(d[k]*100/max)) : 0)+'%';
+        bars.append(bar);
+      }
+      b.append(bars,el('span','',d.label)); plot.append(b);
+    });
+    choose(Number(panel.dataset.day || 6));
+    const actions=el('div','mini-actions');
+    actions.append(action(l('＋ Pemasukan','＋ Income'),()=>root.openForm('Pemasukan')),
+      action(l('− Pengeluaran','− Expense'),()=>root.openForm('Pengeluaran')),
+      action(l('Riwayat','History'),()=>root.switchView('histori')),
+      action(l('Kalender','Calendar'),()=>{
+        panel.dataset.full='1';
+        renderMiniPanel();
+        document.getElementById('dashKalenderCard')?.scrollIntoView({block:'start'});
+      }));
+    const full = dashboard.classList.contains('mk-compact') ? l('Lihat dashboard lengkap','Open full dashboard') : l('Tampilan ringkas','Compact view');
+    panel.replaceChildren(header,value,plot,selected,actions,action(full,()=>{
+      panel.dataset.full=panel.dataset.full==='1'?'0':'1'; renderMiniPanel();
+    }));
+  }
+
   function renderDashboard() {
+    renderMiniPanel();
     const period = DB.currentPeriod;
     const totals = computeDashboardTotals();
     const periodAgg = root.mkAgg

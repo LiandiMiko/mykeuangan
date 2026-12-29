@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="app-version" content="3.31.0">
+  <meta name="app-version" content="3.34.0">
   <!-- Gelombang 7b / T12 — CSP diperketat: SEMUA modul web/*.js kini
     dimuat sebagai <script src="./app/..."> (build.mjs), kamus I18N
     sebagai ./app/i18n-dict.js, dan registrasi SW sebagai
@@ -66,6 +66,27 @@
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <?!= include('styles'); ?>
   <?!= include('i18n'); ?>
+  <style>
+    #view-dashboard.mk-compact > :not(#mkMini) { display:none!important }
+    #mkMini { margin:0 auto 1.25rem; max-width:34rem; padding:1rem; border-radius:1.4rem; border:1px solid rgb(var(--color-brand-rgb)/.2); background:linear-gradient(145deg,rgb(var(--color-brand-rgb)/.12),transparent 65%),var(--mk-surface-card,#fff); }
+    #mkMini button {min-height:44px;font-size:.84rem;font-weight:700;border-radius:.85rem;padding:.5rem;background:rgb(var(--color-brand-rgb)/.1);overflow-wrap:anywhere}
+    #mkMini button:focus-visible {outline:3px solid var(--color-brand)}
+    #mkMini .mini-top {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
+    #mkMini .mini-total {font-size:clamp(1.45rem,6vw,2.4rem);font-weight:900;letter-spacing:-.035em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    #mkMini .mini-plot {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:1rem;gap:2px}
+    #mkMini .mini-plot button {background:transparent;min-width:0;padding:.55rem 0;font-size:.72rem}
+    #mkMini .mini-plot button[aria-pressed=true] {background:rgb(var(--color-brand-rgb)/.14);box-shadow:inset 0 0 0 1px var(--color-brand)}
+    #mkMini .mini-bars {display:flex;align-items:end;justify-content:center;height:6.5rem;gap:2px;border-bottom:1px solid #94a3b8;margin-bottom:.5rem}
+    #mkMini .mini-bars span {width:24%;border-radius:4px 4px 0 0}
+    #mkMini .mini-income {background:var(--color-brand)}
+    #mkMini .mini-expense {background:#d97706}
+    #mkMini .mini-readout {font-variant-numeric:tabular-nums;font-size:.8rem;line-height:1.6;margin:.8rem 0;overflow-wrap:anywhere}
+    #mkMini .mini-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+    #mkMini .mini-actions button:nth-child(-n+2) {background:var(--color-brand);color:white}
+    #mkMini > button {margin-top:.75rem;width:100%;background:transparent}
+    .theme-pixel #mkMini,.theme-pixel #mkMini button {border-radius:0}
+    .dark #mkMini {background-color:#0f172a;color:#f8fafc}
+  </style>
 </head>
 
 <body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-dvh flex transition-colors duration-200 overflow-x-hidden">
@@ -210,7 +231,7 @@
             <span class="whitespace-nowrap" data-i18n="nav.updates">Pembaruan</span>
           </span>
           <span class="flex items-center gap-1.5 pl-8 shrink-0">
-            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.31.0</span>
+            <span id="navUpdatesVersion" class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold leading-none">v3.34.0</span>
             <span id="navUpdatesDot" role="img" class="hide w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" aria-label="Pembaruan baru"></span>
           </span>
         </button>

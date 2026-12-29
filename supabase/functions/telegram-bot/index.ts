@@ -13,15 +13,18 @@ import {
 import { buildCorsHeaders, handleJob } from './jobs.ts';
 import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
 
-import { navigate } from './navigation.ts';
+import { navigate, privatePanel } from './navigation.ts';
 
 async function handleCallback(c: Ctx, cbq: Any) {
   // Callback harus dijawab lewat bot yang sama yang mengirim tombolnya.
-  await tgWithToken(c.token ?? TOKEN, 'answerCallbackQuery', { callback_query_id: cbq.id });
   const data: string = cbq.data || '';
+  const slow = /^mk:(balance|summary|chart|today|tips|month|budget|repeat|day:)/.test(data);
+  await tgWithToken(c.token ?? TOKEN, 'answerCallbackQuery', {
+    callback_query_id: cbq.id, ...(slow ? {text:'⏳ …'} : {})
+  }).catch(() => false);
   if (data.startsWith('mk:')) {
     // A receipt is permanent. Start a separate panel for its navigation.
-    return navigate(c,data === 'mk:again' ? 'add' : data.slice(3),data === 'mk:again' ? undefined : cbq.message.message_id);
+    return navigate(c,data === 'mk:again' ? 'add' : data.slice(3),data === 'mk:again' || data.startsWith('mk:edit:') ? undefined : cbq.message.message_id);
   }
   const quickCmds: Record<string, () => Promise<unknown>> = {
     cmd_saldo: () => handleSaldo(c),
@@ -259,11 +262,17 @@ Deno.serve(async (req) => {
   // diserahkan ke handleJob (yang memverifikasi x-cron-secret/JWT sendiri).
   if (typeof update?.job === 'string') return handleJob(req, update.job, update);
 
+  const started = Date.now();
+  const route = String(update.callback_query?.data ?? '').split(':')[1];
+  const family = ['balance','summary','today','tips','chart','day','home','wallet','month','budget','cal','add','more'].includes(route)
+    ? route : update.callback_query ? 'callback' : /^\/(menu|start)(?:@\w+)?$/i.test(update.message?.text ?? '') ? 'menu' : 'message';
+  let failed = false;
   try {
-    if (update.update_id) {
+    if (update.update_id != null) {
       // Dedup PER BOT: update_id hanya unik di dalam satu bot.
       const { error } = await sb.from('telegram_updates').insert({ update_id: update.update_id, bot_user_id: requestBotId });
       if (error?.code === '23505') return new Response('dup');
+      if (error) return new Response('retry', { status: 503 });
       if (Math.random() < 0.02) {
         await sb.from('telegram_updates').delete().lt('received_at', new Date(Date.now() - 86_400_000).toISOString());
         await sb.from('telegram_pending').delete().lt('expires_at', new Date().toISOString());
@@ -292,16 +301,28 @@ Deno.serve(async (req) => {
 
     const c: Ctx = { chat, uid: reg.user_id, name: from.first_name || 'User', token: requestToken };
     try {
-      if (update.callback_query) await handleCallback(c, update.callback_query);
+      const cb = update.callback_query;
+      const action = String(cb?.data || '');
+      const key = action.startsWith('mk:') ? action.slice(3) : '';
+      // A private panel must not prevent the user from stopping reminders.
+      const optOut = /^rem_off_(weekly|bill|nudge|haul|all)$/.test(action) || /^\/?pengingat\s+mati(?:\s|$)/i.test(String(update.message?.text || ''));
+      if (!optOut && await privatePanel(c,key)) {
+        if (cb) await tgWithToken(c.token ?? TOKEN,'answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>false);
+        await navigate(c,key === 'unlock' ? 'unlock':'locked',key === 'unlock' || key === 'privacy-on' ? cb?.message?.message_id : undefined);
+      } else if (update.callback_query) await handleCallback(c, update.callback_query);
       else await handleMessage(c, update.message);
     } catch (e) {
       // C4/R2: detail error hanya di log server, bukan ke chat —
       // pesan DB/internal bisa membocorkan struktur server.
+      failed = true;
       console.error('handler error', e);
       await sendWithToken(requestToken, chat, '❌ Gagal memproses permintaan. Coba lagi sebentar lagi ya.');
     }
   } catch (e) {
+    failed = true;
     console.error('webhook error', e);
+  } finally {
+    console.info('telegram.duration', {family, ms:Date.now()-started, failed});
   }
   return new Response('ok');
 });

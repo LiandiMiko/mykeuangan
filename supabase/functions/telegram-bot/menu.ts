@@ -38,8 +38,6 @@ export function panel(key: string, en: boolean, date: string): Panel {
     text, rows: [...rows, parent === 'home' ? [home] : [b(parent,'‹ Kembali','‹ Back'),home]]
   });
   const tips: Record<string,[string,string,string]> = {
-    income:['add',l('Kirim pemasukan seperti ini','Send income like this'),'/tambah Pemasukan Gaji 5000000'],
-    expense:['add',l('Kirim pengeluaran seperti ini','Send an expense like this'),'/tambah Pengeluaran Makanan 25000'],
     transfer:['add',l('Ketik dompet asal, tujuan, dan jumlah','Enter source, destination and amount'),'/transfer bca cash 200rb'],
     cash:['add',l('Ketik jumlah penarikan','Enter the withdrawal amount'),'/tarik 500rb'],
     debt:['add',l('Catat pinjaman','Record a loan'),'/utang pinjam Budi 500rb'],
@@ -69,12 +67,16 @@ export function panel(key: string, en: boolean, date: string): Panel {
       [web(l('🎯 Target','🎯 Goals'),'budgeting')]]);
     case 'analysis': return sub(l('Ketik /insight untuk menganalisis ringkasan keuangan dengan Gemini. Perintah ini memakai kuota AI.','Type /insight to analyze your financial summary with Gemini. This uses AI quota.'),[],'ai');
     case 'ai': return sub(l('🤖 <b>Asisten AI</b>\nAnalisis memakai kuota AI. Tips dihitung lokal.','🤖 <b>AI assistant</b>\nAnalysis uses AI quota. Tips are calculated locally.'),[
-      [b('analysis','Analisis','Analysis'),b('tips','Tips hemat','Saving tips')],[photo,voice],
+      [b('analysis','Analisis','Analysis'),b('tips','Tips hemat','Saving tips')],
+      [b('outlook','Pola & estimasi','Trends & outlook'),b('monthly','Grafik bulan ini','Monthly chart')],[photo,voice],
       [web(l('Tinjau target','Review goals'),'budgeting')]]);
     case 'more': return sub(l('⚙️ <b>Lainnya</b>','⚙️ <b>More</b>'),[
       [b('cats','🏷 Kategori','🏷 Categories'),web(l('📈 Investasi','📈 Investments'),'aset')],
       [web(l('⚙️ Pengaturan','⚙️ Settings'),'settings'),b('lang','🌐 Bahasa','🌐 Language')],
-      [mini,help],[{text:l('Buka di browser','Open in browser'),url:app}]]);
+      [b('privacy','🔒 Privasi','🔒 Privacy'),help],[mini],[{text:l('Buka di browser','Open in browser'),url:app}]]);
+    case 'privacy': return sub(l('🔒 Mode privat membatasi balasan interaktif. Pesan lama dan notifikasi terjadwal tetap terlihat.','🔒 Private mode limits interactive replies. Existing messages and scheduled notifications remain visible.'),[[b('privacy-on','Aktifkan','Enable')]],'more');
+    case 'locked': return {text:l('🔒 Mode privat aktif. Buka aplikasi untuk melihat data. Pesan lama dan notifikasi tetap terlihat.','🔒 Private mode is on. Open the app to see your data. Existing messages and notifications remain visible.'),rows:[[mini],[b('unlock','Matikan mode privat','Disable private mode')]]};
+    case 'unlock': return {text:l('Tampilkan data keuangan lagi saat diminta di chat ini?','Allow financial replies in this chat again?'),rows:[[b('privacy-off','Ya, matikan','Yes, disable'),b('home','Batal','Cancel')]]};
     case 'lang': return sub(l('Bahasa menu bot','Bot menu language'),[[button('🇮🇩 Indonesia','id'),button('🇬🇧 English','en')]],'more');
     case 'help': return sub(l('💚 <b>Mulai di sini</b>\n1. Ketik <i>kopi 25rb</i>.\n2. Periksa kategori dan dompet.\n3. Konfirmasi untuk menyimpan.\n\n/menu membuka beranda. /status dan /saldo menampilkan nominal di chat.','💚 <b>Get started</b>\n1. Type <i>kopi 25rb</i>.\n2. Check category and wallet.\n3. Confirm to save.\n\n/menu opens home. /status and /saldo show amounts in chat.'),[[b('add','➕ Catat','➕ Record'),mini]],'more');
     default: return {text:l('💚 <b>MyKeuGuech</b>\nKetik <i>kopi 25rb</i> atau pilih menu.\n🔒 Nominal disembunyikan di beranda.','💚 <b>MyKeuGuech</b>\nType <i>kopi 25rb</i> or choose a menu.\n🔒 Amounts are hidden on home.'),rows:[

@@ -3,7 +3,9 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.31.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.34.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+
+**v3.34.0 · Telegram dan Mini App** — Buka `/menu` → Catat untuk memilih dompet IDR, kategori dan nominal sebelum menyimpan. Lainnya → Privasi membatasi balasan interaktif sampai dimatikan. Pesan lama dan pengingat terjadwal tetap terlihat. Dari Asisten AI, grafik dan estimasi dihitung lokal tanpa panggilan AI. Buka aplikasi menampilkan dashboard tujuh hari dengan autentikasi biasa. [Audit 088](./anti-slop/audit-088-telegram-roadmap-2026-12-29.md).
 
 **v3.31.0 · Telegram** — Buka `/menu` untuk mencatat, melihat ringkasan dan grafik tujuh hari, atau mencari transaksi lewat kalender. Nominal tersembunyi di beranda. Pesan transaksi, perintah lama dan grafik yang dikirim tetap terlihat di chat. Bahasa menu tersedia di Lainnya. Tautan struk membuka aplikasi dan tetap memerlukan sesi pemilik. [Audit 087](./anti-slop/audit-087-telegram-menu-2026-12-29.md).
 
@@ -14,7 +16,7 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.31.0-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.34.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -201,7 +203,8 @@ mykeuangan/
 │       ├── 20261227130000_client_errors.sql
 │       ├── 20261227130100_cron_watchdog_alerts.sql
 │       ├── 20261227130200_cron_log_retention.sql
-│       └── 20261228160000_dormancy.sql
+│       ├── 20261228160000_dormancy.sql
+│       └── 20261229110000_telegram_pending_kinds.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -915,6 +918,14 @@ Saat ditangguhkan, masuk untuk meminta persetujuan admin. Persetujuan mengulang 
 
 **Operasional.** Jeda hanya `mk-account-cleanup` saat pemasangan. Terapkan migrasi, cocokkan ledger dengan manifest, lalu pasang `admin-user-ops` dan `account-cleanup`. Tanpa `DORMANCY_ENABLED=true`, worker hanya menyimulasikan kelayakan dan mencatat run. Header `x-dry-run: true` tetap memaksa simulasi. Pastikan klien baru tersedia sebelum mengaktifkan tindakan nyata. Lihat [Audit 085](./anti-slop/audit-085-dormancy-review-2026-12-28.md).
 
+#### Step 79 — Sesi Telegram
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261229110000_telegram_pending_kinds.sql
+~~~
+
+Memperluas aturan jenis sesi untuk batch, konfirmasi dan input bertahap tanpa menghapus sesi lama. Sudah diterapkan pada proyek produksi dengan ledger `20261229032722`. Pasang sebelum deploy bot pada instalasi baru.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -1040,9 +1051,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.31.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.31.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.31.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.34.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.34.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.34.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).
