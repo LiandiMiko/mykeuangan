@@ -138,10 +138,9 @@ export async function handleHapus(c: Ctx) {
   if (error) throw error;
   const last = data?.[0];
   if (!last) return send(c.chat, '📭 Belum ada transaksi untuk dihapus.', mainKb());
-  await setTemp(c.chat, 'undo', last);
-  const { error: e2 } = await sb.from('transactions').delete().eq('id', last.id).eq('user_id', c.uid);
-  if (e2) throw e2;
-  await send(c.chat, savedMsg('🗑️ <b>Transaksi dihapus!</b>', { ...last, nominal: Number(last.nominal) }) + '\n\n💡 Ketik <code>/undo</code> dalam 5 menit.', mainKb());
+  // Use the existing reviewed deletion flow, including version and attachment checks.
+  return send(c.chat, 'Periksa transaksi terakhir di aplikasi. Hapus hanya setelah konfirmasi. / Review in the app before confirming deletion.',
+    { inline_keyboard: [[{text:'Periksa / Review',url:'https://liandimiko.github.io/mykeuangan/#histori/'+last.id}]] });
 }
 
 export async function handleUndo(c: Ctx) {

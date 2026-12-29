@@ -252,6 +252,7 @@ function loadBotModules(db, fetchStub, env = {}) {
   const jobs = load('supabase/functions/telegram-bot/jobs.ts').mod;
   load('supabase/functions/telegram-bot/menu.ts');
   load('supabase/functions/telegram-bot/chart.ts');
+  load('supabase/functions/telegram-bot/wizard.ts');
   load('supabase/functions/telegram-bot/navigation.ts');
   return { core, wallets, planning, ai, commands, jobs, registry };
 }

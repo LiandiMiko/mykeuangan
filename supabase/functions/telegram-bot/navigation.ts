@@ -1,5 +1,6 @@
 import { Ctx, TOKEN, sb, setSetting, today, isValidCalendarDate, tgWithToken, sendWithToken,
   isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, periodRange, fetchAll } from './core.ts';
+import { wizard } from './wizard.ts';
 import { loadMoney } from './wallets.ts';
 import { button, panel, Panel } from './menu.ts';
 import { cashChart } from './chart.ts';
@@ -104,6 +105,19 @@ async function historyDay(c: Ctx,date: string,en: boolean): Promise<Panel> {
   return {text:['📆 ' + date,...lines].join('\n'),rows:[[button(en ? '‹ Calendar' : '‹ Kalender','cal:' + date.slice(0,7)),button(en ? 'Hide' : 'Sembunyikan','home')]]};
 }
 
+// Privacy applies to interactive requests, including commands and old keyboards.
+// Scheduled opt-in notices have separate permissions in reminder settings.
+export async function privatePanel(c:Ctx, key:string):Promise<boolean> {
+  const {data,error} = await sb.from('settings').select('value').eq('user_id',c.uid)
+    .eq('key','telegramPrivatePanel').maybeSingle();
+  if (error) throw error;
+  if (key === 'privacy-on' || key === 'privacy-off') {
+    await setSetting(c.uid,'telegramPrivatePanel',key === 'privacy-on' ? '1' : '0');
+    return key === 'privacy-on';
+  }
+  return data?.value === '1';
+}
+
 export async function navigate(c: Ctx,key: string,messageId?: number) {
   if (key === 'noop') return;
   switch (key) {
@@ -115,9 +129,12 @@ export async function navigate(c: Ctx,key: string,messageId?: number) {
   }
   const en = await language(c.uid,key);
   if (key === 'chart') return chart(c,en);
-  const view = ['balance','summary','today','tips'].includes(key) ? await summary(c,key,en)
+  const view = key === 'income' || key === 'expense' || key.startsWith('w:') || key.startsWith('edit:')
+    ? await wizard(c,key,en)
+    : ['balance','summary','today','tips'].includes(key) ? await summary(c,key,en)
     : /^day:20\d\d-\d\d-\d\d$/.test(key) && isValidCalendarDate(key.slice(4)) ? await historyDay(c,key.slice(4),en)
     : panel(key,en,today());
+  if (!view) return;
   const markup = {inline_keyboard:view.rows};
   const token = c.token ?? TOKEN;
   if (messageId && await tgWithToken(token,'editMessageText',{chat_id:c.chat,message_id:messageId,

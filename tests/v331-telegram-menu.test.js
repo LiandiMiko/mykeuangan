@@ -102,3 +102,43 @@ test('v334 language cache separates owners and writes through on change',async()
   assert.equal(await nav.language('a','wallet'),false);
   assert.deepEqual(reads,['a','b']);
 });
+
+test('v334 wizard only saves after review, rejects stale, foreign and double taps',async()=>{
+  let draft, n=0;
+  const saved=[];
+  const deps={button:menu.button,crypto:{randomUUID:()=>String(++n).padStart(32,'0')},
+    today:()=>date,getWallets:async()=>[{id:'w',name:'Cash'}],idrWallets:x=>x,
+    getCategories:async()=>['Makan'],isFlow:()=>true,rp:String,esc:String,validateNominal:v=>({ok:v>0}),
+    setTemp:async(_chat,kind,d)=>{assert.equal(kind,'wizard');draft=structuredClone(d)},
+    sb:{from(){const f={};return {delete(){return this},eq(k,v){f[k]=v;return this},gt(){return this},select(){return this},
+      maybeSingle(){if(!draft || draft.uid!==f['payload->>uid'] || draft.nonce!==f['payload->>nonce'])return {data:null};
+        const payload=draft;draft=null;return {data:{payload}}}}}},
+    saveTx:async(_c,p,id)=>{saved.push([p,id]);return 'tx'},sendWithToken:async()=>true,receiptKb:()=>({}),checkBudgetAlert:async()=>{}};
+  const {wizard}=load('wizard',deps);
+  const c={uid:'a',chat:8,token:'test'};
+  const key = action=>'w:'+draft.nonce+':'+action;
+  await wizard(c,'expense',true);
+  const start=key('c0');
+  assert.match((await wizard({...c,uid:'b'},start,true)).text,/expired/);
+  await wizard(c,start,true);
+  assert.match((await wizard(c,start,true)).text,/expired/);
+  for (const step of ['c0','d2','d5','d0','ok']) await wizard(c,key(step),true);
+  assert.equal(saved.length,0);
+  const save=key('save');
+  await Promise.all([wizard(c,save,true),wizard(c,save,true)]);
+  assert.equal(saved.length,1);
+  assert.equal(saved[0][0].nominal,250);
+  assert.equal(saved[0][0].wallet_id,'w');
+  assert.match(saved[0][1],/^wizard:/);
+});
+test('v334 persistent panel privacy is scoped to the owner and fails closed',async()=>{
+  let value='0',fail=false;
+  const q={select(){return this},eq(k,v){if(k==='user_id')assert.equal(v,'me');return this},maybeSingle(){return {data:{value},error:fail?Error('offline'):null}}};
+  const nav=load('navigation',{sb:{from:()=>q},setSetting:async(uid,k,v)=>{assert.equal(uid,'me');value=v}});
+  const c={uid:'me'};
+  assert.equal(await nav.privatePanel(c,'privacy-on'),true);
+  assert.equal(await nav.privatePanel(c,'balance'),true);
+  assert.equal(await nav.privatePanel(c,'privacy-off'),false);
+  fail=true;
+  await assert.rejects(nav.privatePanel(c,'summary'),/offline/);
+});
