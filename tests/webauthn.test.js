@@ -422,13 +422,7 @@ test('7c §1: verifyAssertionSignature — tanda tangan DER P-256 asli lolos, ya
   // DER P-256 biasanya 70-72 byte, tetapi r atau s yang kebetulan diawali
   // byte nol membuatnya 69 byte atau kurang (sekitar 1 dari 128 tanda
   // tangan acak), yang dulu membuat tes ini gagal acak di CI.
-  const sig = assertion.signature;
-  assert.ok(sig.length >= 8 && sig.length <= 72, `panjang DER P-256 tidak wajar: ${sig.length}`);
-  assert.equal(sig[0], 0x30, 'DER dimulai SEQUENCE (0x30), bukan P1363 mentah');
-  assert.equal(sig[1], sig.length - 2, 'panjang SEQUENCE cocok dengan isi');
-  assert.equal(sig[2], 0x02, 'elemen pertama INTEGER r');
-  assert.equal(sig[4 + sig[3]], 0x02, 'elemen kedua INTEGER s');
-  assert.equal(4 + sig[3] + 2 + sig[5 + sig[3]], sig.length, 'r dan s mengisi SEQUENCE persis');
+  assertDerStructure(assertion.signature);
   assert.equal(
     await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, assertion.signature),
     true, 'tanda tangan DER asli harus lolos',
@@ -522,6 +516,15 @@ test('Hotfix Bug #3 §1: derSignatureToP1363 — vektor DER buatan tangan (leadi
   assert.throws(() => mod.derSignatureToP1363(withTrailing), /byte sisa/);
 });
 
+function assertDerStructure(sig) {
+  assert.ok(sig.length >= 8 && sig.length <= 72, `panjang DER P-256 tidak wajar: ${sig.length}`);
+  assert.equal(sig[0], 0x30, 'DER dimulai SEQUENCE (0x30), bukan P1363 mentah');
+  assert.equal(sig[1], sig.length - 2, 'panjang SEQUENCE cocok dengan isi');
+  assert.equal(sig[2], 0x02, 'elemen pertama INTEGER r');
+  assert.equal(sig[4 + sig[3]], 0x02, 'elemen kedua INTEGER s');
+  assert.equal(4 + sig[3] + 2 + sig[5 + sig[3]], sig.length, 'r dan s mengisi SEQUENCE persis');
+}
+
 test('Hotfix Bug #3 §1: DER dari Node crypto.sign (dsaEncoding der) — sumber independen — lolos', async () => {
   const { mod } = loadWebAuthnModule(createFakeDb());
   const { pair, jwk } = await makeKeyPair();
@@ -535,7 +538,7 @@ test('Hotfix Bug #3 §1: DER dari Node crypto.sign (dsaEncoding der) — sumber 
   const jwkPriv = await webcrypto.subtle.exportKey('jwk', pair.privateKey);
   const keyObj = createPrivateKey({ key: jwkPriv, format: 'jwk' });
   const derSig = nodeCryptoSign(null, signed, { key: keyObj, dsaEncoding: 'der' });
-  assert.ok(derSig.length >= 70 && derSig.length <= 72, `DER Node harus 70-72 byte, dapat ${derSig.length}`);
+  assertDerStructure(derSig);
   assert.equal(
     await mod.verifyAssertionSignature(jwk, assertion.authData, assertion.clientData, new Uint8Array(derSig)),
     true, 'DER dari Node crypto.sign harus lolos',

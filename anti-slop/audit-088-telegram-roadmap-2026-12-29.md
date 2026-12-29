@@ -47,3 +47,7 @@ Tidak ada perubahan hak akses, kebijakan autentikasi, indeks, atau publikasi And
 ## Urutan penerbitan
 
 Periksa hasil terbaru di PR, uji bot privat dan perangkat, lalu minta persetujuan merge. Pastikan Pages tersedia dan periksa status APK sebelum memperbarui Edge secara terpisah. Sertakan wizard.ts, seluruh dependensi relatif dan autentikasi webhook yang sama. Setelah deploy, cek navigasi, waktu respons dan error. Bila bermasalah, kembalikan paket fungsi versi 41 dan rilis perbaikan web. CHECK yang diperluas kompatibel dengan versi lama. Jangan menyempitkannya selama sesi baru masih ada.
+
+### Koreksi pengujian WebAuthn
+
+CI 52442803641 pada 9f9822e gagal pada satu pemeriksaan panjang DER lama. Node menghasilkan 69 byte. Kedua tes kini memakai pemeriksaan struktur yang sama, dan keduanya tetap memverifikasi tanda tangan. Tidak ada perubahan autentikasi produksi. Seluruh 21 tes lokal WebAuthn lulus setelah koreksi.
