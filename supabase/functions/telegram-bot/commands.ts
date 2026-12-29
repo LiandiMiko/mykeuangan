@@ -1,7 +1,7 @@
 import {
   Ctx, Tx, TZ, sb, esc, rp, today, parseNominal, validateNominal, isValidCalendarDate, fetchAll,
   getSettings, getCategories, normalizeCatKey, resolveUserCategory, cycleFor, inPeriod, periodLabel, syncPeriod,
-  isFlow, streak, streakEmoji, setTemp, getTemp, delTemp, saveTx, savedMsg,
+  isFlow, streak, streakEmoji, setTemp, getTemp, delTemp, saveTx, savedMsg, receiptKb,
   isIdrTxBot, moneyBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG,
   send, mainKb, kategoriKb, statusKb,
 } from './core.ts';
@@ -81,8 +81,8 @@ export async function handleTambah(c: Ctx, arg: string) {
   if (!w) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
   const kategori = await resolveUserCategory(c.uid, tipe, parts.slice(1, -1).join(' '));
   const p: Tx = { tanggal: today(), tipe, kategori, nominal, keterangan: 'Via Telegram', wallet_id: w?.id ?? null, walletName: w?.name };
-  await saveTx(c, p);
-  await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), mainKb());
+  const receiptId = await saveTx(c, p);
+  await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), receiptKb(receiptId));
   if (p.tipe === 'Pengeluaran') await checkBudgetAlert(c, p.kategori);
 }
 
