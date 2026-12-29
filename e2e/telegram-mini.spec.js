@@ -1,0 +1,20 @@
+const {test,expect} = require('@playwright/test');
+test('Telegram compact dashboard uses demo data, masks bars and opens transaction form',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  await page.goto('/?mkView=dashboard',{waitUntil:'networkidle'});
+  await page.locator('#mkDemoBtn').click();
+  await expect(page.locator('#appLoader')).toBeHidden();
+  const mini=page.locator('#mkMini');
+  await expect(mini).toBeVisible();
+  await expect(mini.locator('.mini-plot button')).toHaveCount(7);
+  const first=mini.locator('.mini-plot button').first();
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed','true');
+  const toggle=mini.locator('.mini-top button');
+  if(!(await mini.locator('.mini-total').innerText()).includes('••')) await toggle.click();
+  await expect(mini.locator('.mini-total')).toContainText('••');
+  await expect(mini.locator('.mini-expense').first()).toHaveCSS('height','0px');
+  expect(await mini.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await mini.locator('.mini-actions button').nth(1).click();
+  await expect(page.locator('#view-form-transaction')).toBeVisible();
+});

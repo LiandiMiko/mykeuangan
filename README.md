@@ -201,7 +201,8 @@ mykeuangan/
 │       ├── 20261227130000_client_errors.sql
 │       ├── 20261227130100_cron_watchdog_alerts.sql
 │       ├── 20261227130200_cron_log_retention.sql
-│       └── 20261228160000_dormancy.sql
+│       ├── 20261228160000_dormancy.sql
+│       └── 20261229110000_telegram_pending_kinds.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -914,6 +915,14 @@ Migrasi [20261228160000_dormancy.sql](./supabase/migrations/20261228160000_dorma
 Saat ditangguhkan, masuk untuk meminta persetujuan admin. Persetujuan mengulang hitungan. Penolakan mengakhiri penundaan dan membuka kesempatan meminta lagi setelah 24 jam selama akun masih tersedia dan batas belum lewat. Selama keputusan tertunda, batasnya tujuh hari setelah jadwal awal. Untuk akun lama yang baru mendapat pengingat, jadwal paling awal adalah dua hari kalender setelah penangguhan dan setelah peringatan akhir pada hari sebelumnya.
 
 **Operasional.** Jeda hanya `mk-account-cleanup` saat pemasangan. Terapkan migrasi, cocokkan ledger dengan manifest, lalu pasang `admin-user-ops` dan `account-cleanup`. Tanpa `DORMANCY_ENABLED=true`, worker hanya menyimulasikan kelayakan dan mencatat run. Header `x-dry-run: true` tetap memaksa simulasi. Pastikan klien baru tersedia sebelum mengaktifkan tindakan nyata. Lihat [Audit 085](./anti-slop/audit-085-dormancy-review-2026-12-28.md).
+
+#### Step 79 — Sesi Telegram
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261229110000_telegram_pending_kinds.sql
+~~~
+
+Memperluas aturan jenis sesi untuk batch, konfirmasi dan input bertahap tanpa menghapus sesi lama. Sudah diterapkan pada proyek produksi dengan ledger `20261229032722`. Pasang sebelum deploy bot pada instalasi baru.
 
 ### Impor transaksi CSV
 
