@@ -9,6 +9,7 @@ function load(name, deps = {}) {
   const code = stripTypeScriptTypes(read(name)).replace(/^import [^;]+;/gm,'').replace(/^export /gm,'');
   const sandbox = { ...deps, Blob, Response, CompressionStream, TextEncoder, Uint8Array };
   vm.runInNewContext(code,sandbox);
+  if (name === 'menu') sandbox.button = vm.runInNewContext('button',sandbox);
   return sandbox;
 }
 const menu = load('menu');
@@ -78,4 +79,26 @@ test('receipt links require matching transaction and explicit choice, delete use
   root.__mkDemoMode=true;
   await ctx.reviewBotReceipt(id);
   assert.equal(calls.length,1);
+});
+
+test('v334 daily summary bounds both dates and never loads assets, transfers or wallets',async()=>{
+  const args = [];
+  const nav = load('navigation',{...menu,today:()=>date,cycleFor:()=>date.slice(0,7),
+    fetchAll:async(...a)=>{args.push(a);return [{tipe:'Pengeluaran',nominal:45,tanggal:date}]},
+    isIdrTxBot:()=>true,isFlow:()=>true,rp:String,esc:String});
+  const view = await nav.summary({uid:'a'},'today',true);
+  assert.match(view.text,/Net flow  -45/);
+  assert.equal(args.length,1);
+  assert.deepEqual(JSON.parse(JSON.stringify(args[0].slice(-2))),[['tanggal',date],['tanggal',date]]);
+});
+test('v334 language cache separates owners and writes through on change',async()=>{
+  const reads=[];
+  const q={select(){return this},eq(k,v){if(k==='user_id')reads.push(v);return this},maybeSingle(){return {data:{value:'en'}}}};
+  const nav=load('navigation',{sb:{from:()=>q},setSetting:async()=>{}});
+  await nav.language('a','home');
+  await nav.language('a','add');
+  await nav.language('b','home');
+  await nav.language('a','id');
+  assert.equal(await nav.language('a','wallet'),false);
+  assert.deepEqual(reads,['a','b']);
 });

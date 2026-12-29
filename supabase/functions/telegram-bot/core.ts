@@ -314,11 +314,13 @@ export async function fetchAll(
   uid: string,
   order: string[],
   gteFilter?: [string, string],
+  lteFilter?: [string, string],
 ): Promise<Any[]> {
   const out: Any[] = [];
   for (let from = 0; ; from += 1000) {
     let q = sb.from(table).select(cols).eq('user_id', uid).range(from, from + 999);
     if (gteFilter) q = q.gte(gteFilter[0], gteFilter[1]);
+    if (lteFilter) q = q.lte(lteFilter[0], lteFilter[1]);
     for (const o of order) q = q.order(o);
     const { data, error } = await q;
     if (error) throw error;

@@ -1,5 +1,5 @@
 import { Ctx, TOKEN, sb, setSetting, today, isValidCalendarDate, tgWithToken, sendWithToken,
-  isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, fetchAll } from './core.ts';
+  isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, periodRange, fetchAll } from './core.ts';
 import { loadMoney } from './wallets.ts';
 import { button, panel, Panel } from './menu.ts';
 import { cashChart } from './chart.ts';
@@ -7,28 +7,44 @@ import { handleBudget, handleRecurring } from './planning.ts';
 import { handlePengingat } from './reminders-bot.ts';
 import { handleBulan, handleKategori } from './commands.ts';
 
+// Only the display language is cached. Never cache the ledger or access rights.
+const languages = new Map<string,{en:boolean;until:number}>();
 async function language(uid: string, key: string) {
+  const cached = languages.get(uid);
+  const remember = (en:boolean) => {
+    if (languages.size >= 256) languages.delete(languages.keys().next().value!);
+    languages.set(uid,{en,until: Date.now()+30000});
+    return en;
+  };
   if (key === 'en' || key === 'id') {
     await setSetting(uid,'telegramMenuLang',key);
-    return key === 'en';
+    return remember(key === 'en');
   }
+  if (cached && cached.until > Date.now()) return cached.en;
   const {data,error} = await sb.from('settings').select('value').eq('user_id',uid).eq('key','telegramMenuLang').maybeSingle();
-  return !error && data?.value === 'en';
+  return !error && remember(data?.value === 'en');
 }
 
 async function summary(c: Ctx, key: string, en: boolean): Promise<Panel> {
-  const {trx,st,b,ws,bal} = await loadMoney(c.uid);
   const hide = button(en ? '🙈 Hide' : '🙈 Sembunyikan',key === 'balance' ? 'wallet' : 'home');
-  const cash = '💰 <b>' + (en ? 'Cash' : 'Saldo kas') + ' · IDR</b>\n' + rp(b.kas);
   if (key === 'balance') {
+    const {b,ws,bal} = await loadMoney(c.uid);
+    const cash = '💰 <b>' + (en ? 'Cash' : 'Saldo kas') + ' · IDR</b>\n' + rp(b.kas);
     const lines = ws.slice(0,12).map(w => esc(w.name.slice(0,32)) + ' · ' + moneyBot(bal.get(w.id) ?? 0,w.currency));
     if (ws.length > 12) lines.push(en ? 'See all wallets in the app.' : 'Lihat semua dompet di aplikasi.');
     return {text: [cash,...lines].join('\n'),rows:[[hide,button(en ? 'Home' : 'Beranda','home')]]};
   }
-  const pd = Number(st.payrollDay) || 1;
   const date = today();
-  const period = st.currentPeriod || cycleFor(date,pd);
   const daily = key === 'today';
+  const settings = daily ? {data:[],error:null} : await sb.from('settings').select('key,value')
+    .eq('user_id',c.uid).in('key',['payrollDay','currentPeriod']);
+  if (settings.error) throw settings.error;
+  const st = Object.fromEntries((settings.data ?? []).map(row => [row.key,row.value]));
+  const pd = Math.min(28, Math.max(1, Number(st.payrollDay) || 1));
+  const period = /^\d{4}-(0[1-9]|1[0-2])$/.test(st.currentPeriod) ? st.currentPeriod : cycleFor(date,pd);
+  const range = daily ? {start:date,end:date} : periodRange(period,pd);
+  const trx = await fetchAll('transactions','tanggal,tipe,kategori,nominal,currency',c.uid,
+    ['tanggal','id'],['tanggal',range.start],['tanggal',range.end]);
   let income = 0, expense = 0;
   const amounts = new Map<string, number>();
   for (const tx of trx) {
@@ -49,17 +65,17 @@ async function summary(c: Ctx, key: string, en: boolean): Promise<Panel> {
       : (en ? 'No expenses this period.' : 'Belum ada pengeluaran di periode ini.');
     return {text,rows:[[button(en ? '‹ Back' : '‹ Kembali','ai'),hide]]};
   }
-  return {text:[cash,'','📊 ' + esc(daily ? date : period),
+  return {text:['📊 IDR · ' + esc(daily ? date : period),
     (en ? 'Income  ' : 'Masuk  ') + rp(income),(en ? 'Expenses  ' : 'Keluar  ') + rp(expense),
     '<b>' + (en ? 'Net flow  ' : 'Arus kas  ') + rp(income-expense) + '</b>'].join('\n'),
-    rows:[[button(daily ? (en ? 'Period' : 'Periode') : (en ? 'Today' : 'Hari ini'),daily ? 'summary' : 'today'),
+    rows:[[button(en ? '💰 Show balances' : '💰 Lihat saldo','balance')], [button(daily ? (en ? 'Period' : 'Periode') : (en ? 'Today' : 'Hari ini'),daily ? 'summary' : 'today'),
       button(en ? '📊 Send chart' : '📊 Kirim grafik','chart')],[hide]]};
 }
 
 async function chart(c: Ctx, en: boolean) {
   const end = Date.parse(today() + 'T00:00:00Z');
   const dates = Array.from({length:7},(_,i) => new Date(end - (6-i)*86400000).toISOString().slice(0,10));
-  const rows = await fetchAll('transactions','tanggal,tipe,kategori,nominal,currency',c.uid,['tanggal','id'],['tanggal',dates[0]]);
+  const rows = await fetchAll('transactions','tanggal,tipe,kategori,nominal,currency',c.uid,['tanggal','id'],['tanggal',dates[0]],['tanggal',dates[6]]);
   const days = dates.map(() => [0,0]);
   for (const row of rows) {
     const day = dates.indexOf(String(row.tanggal).slice(0,10));
