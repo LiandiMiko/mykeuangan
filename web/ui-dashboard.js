@@ -1139,7 +1139,57 @@
     }));
   }
 
+  function renderCashReview() {
+    const card = document.getElementById('cashReview');
+    if (!card || !card.querySelector) return;
+    const label = (id, en) => document.documentElement.lang === 'en' ? en : id;
+    const title = card.querySelector('summary');
+    const result = card.querySelector('[role="status"]');
+    const select = card.querySelector('select');
+    const controls = card.querySelector('label');
+    title.textContent = label('Evaluasi bulanan', 'Monthly review') + ' · ' + DB.currentPeriod;
+    controls.querySelector('span').textContent = label('Kurangi kategori terbesar', 'Cut the largest category by');
+    const draw = () => {
+      controls.hidden = true;
+      result.replaceChildren();
+      if (!card.open) return;
+      const line = (text, bold) => {
+        const p = document.createElement('p');
+        if (bold) p.className = 'text-base font-bold text-brand dark:text-brand-ink';
+        p.textContent = text;
+        result.appendChild(p);
+      };
+      if (root.hideNominal) return line(label('Nominal disembunyikan.', 'Amounts hidden.'));
+      if (!root.isDataReady) return line(label('Memuat data…', 'Loading…'));
+      try {
+        const r = root.FinanceAnalysisCore.reviewCashFlow(DB, select.value);
+        if (!r.count) return line(label('Belum ada arus kas IDR periode ini.', 'No IDR cash flow this period.'));
+        const money = n => formatRupiah(n).replace(',00', '');
+        line(label('Sisa arus kas ', 'Net cash flow ') + money(r.surplus), true);
+        line(r.score === null ? label('Skor perlu data pemasukan.', 'Income is required for a score.') :
+          label('Skor tabungan ', 'Savings score ') + r.score + '/100 · ' +
+          label('100 saat sisa ≥20% pemasukan.', '100 when at least 20% of income remains.'));
+        line(label('Pengeluaran ', 'Spending ') + money(r.expense) + (r.previous === null ? '' :
+          label(' · periode lalu ', ' · last period ') + money(r.previous)));
+        if (r.rise) line(label('Kenaikan terbesar · ', 'Largest increase · ') + r.rise.name + ' +' + money(r.rise.delta));
+        if (r.largest) {
+          controls.hidden = false;
+          line(r.largest.name + ' · ' + money(r.largest.value) + label(' → hemat ', ' → save ') + money(r.saving), true);
+        }
+        if (r.months) line(r.goal + ' · ≈ ' + r.months + label(' bulan jika seluruh sisa simulasi ditabung tiap bulan.', ' months if you save the entire simulated surplus every month.'));
+        else if (r.goal) line(label('Perlu surplus untuk memperkirakan waktu target.', 'A surplus is needed to estimate the goal date.'));
+      } catch (_) {
+        result.textContent = label('Data belum siap. Tutup lalu buka lagi.', 'Data unavailable. Close and reopen to retry.');
+      }
+    };
+    card.ontoggle = draw;
+    select.onchange = draw;
+    draw();
+  }
+
   function renderDashboard() {
+    renderCashReview();
+    root.scheduleLocalRevision?.();
     renderMiniPanel();
     const period = DB.currentPeriod;
     const totals = computeDashboardTotals();

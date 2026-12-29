@@ -298,6 +298,55 @@
     return Boolean(tx) && !isNonFlowCategory(tx.kategori) && isIdrTx(tx, wallets);
   }
 
+  // Satu lintasan untuk dua periode gajian. Tidak menyimpan salinan transaksi.
+  function reviewCashFlow(db, cut = 10) {
+    const range = getPeriodRange(db.currentPeriod, db.payrollDay);
+    const prior = getPeriodRange(shiftPeriod(db.currentPeriod, -1), db.payrollDay);
+    const buckets = new Map();
+    let income = 0, expense = 0, previous = 0, count = 0, previousCount = 0;
+    for (const row of db.transactions || []) {
+      const date = String(row?.tanggal || '').slice(0, 10);
+      const value = Number(row?.nominal);
+      if (date < prior.start || date > range.end || !Number.isFinite(value) || value <= 0 ||
+          !isCountableFlowTx(row, db.wallets || [])) continue;
+      const current = date >= range.start;
+      if (row.tipe === 'Pemasukan') {
+        if (current) { income += value; count++; } else previousCount++;
+        continue;
+      }
+      if (row.tipe !== 'Pengeluaran') continue;
+      const name = String(row.kategori || '').trim();
+      const key = name.toLowerCase();
+      const bucket = buckets.get(key) || { name, value: 0, before: 0 };
+      if (current) {
+        expense += value;
+        bucket.value += value;
+        bucket.name = name;
+        count++;
+      } else {
+        previous += value;
+        bucket.before += value;
+        previousCount++;
+      }
+      buckets.set(key, bucket);
+    }
+    let largest = null, rise = null;
+    for (const item of buckets.values()) {
+      const delta = item.value - item.before;
+      if (item.value > (largest?.value || 0)) largest = item;
+      if (previousCount && delta > (rise?.delta || 0)) rise = { name: item.name, delta };
+    }
+    const saving = Math.round((largest?.value || 0) * Math.max(0, Math.min(100, Number(cut) || 0)) / 100);
+    const surplus = income - expense;
+    const score = income ? Math.max(0, Math.min(100, Math.round(500 * surplus / income))) : null;
+    const goal = (db.goals || []).find(g => !db.goalGoldGrams?.[g.id] &&
+      (!g.currency || g.currency === 'IDR') && Number(g.targetAmount) > Number(g.currentAmount));
+    const monthly = surplus + saving;
+    const months = goal && monthly > 0 ? Math.ceil((goal.targetAmount - goal.currentAmount) / monthly) : null;
+    return { count, income, expense, previous: previousCount ? previous : null, largest, rise,
+      saving, surplus, score, months, goal: goal?.name };
+  }
+
   function summarizePeriod(budgets, transactions, period, payrollDay) {
     const monthlyBudgets = (budgets || []).filter((budget) =>
       String(budget.bulan || '').slice(0, 7) === period
@@ -1087,7 +1136,7 @@
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,
-    parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
+    reviewCashFlow, parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
     isValidIsoDay, addDaysIsoDay, addMonthsClamped, normalizeRecurringRule, nextRecurringOccurrence,

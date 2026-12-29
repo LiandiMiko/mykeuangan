@@ -458,8 +458,9 @@ async function handleRequest(req: Request): Promise<Response> {
   } catch {
     return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
   }
-  const body = parsed;
-  if (!isRecord(body)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
+
+  if (!isRecord(parsed)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
+  const body: Record<string, unknown> = parsed;
 
   const { createClient } = await import('npm:@supabase/supabase-js@2.119.2');
   const userClient = createClient(supabaseUrl, anonKey, {
