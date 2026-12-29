@@ -143,6 +143,7 @@ function loadBot(db, envOverrides = {}) {
   load('supabase/functions/telegram-bot/core.ts');
   load('supabase/functions/telegram-bot/wallets.ts');
   load('supabase/functions/telegram-bot/planning.ts');
+  load('supabase/functions/telegram-bot/confirm.ts');
   const ai = load('supabase/functions/telegram-bot/ai.ts');
   load('supabase/functions/telegram-bot/commands.ts');
   load('supabase/functions/telegram-bot/reminders.ts');

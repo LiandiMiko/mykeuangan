@@ -107,7 +107,7 @@ function loadBot(db, fetchStub) {
     return loadTsModule(sandbox, rel);
   };
   const core = load('supabase/functions/telegram-bot/core.ts');
-  for (const m of ['wallets', 'planning', 'ai', 'commands', 'reminders', 'reminders-bot']) {
+  for (const m of ['wallets', 'planning', 'confirm', 'ai', 'commands', 'reminders', 'reminders-bot']) {
     load(`supabase/functions/telegram-bot/${m}.ts`);
   }
   const jobs = load('supabase/functions/telegram-bot/jobs.ts');

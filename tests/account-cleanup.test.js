@@ -37,10 +37,12 @@ const readSql = (f) => fs.readFileSync('supabase/migrations/' + f, 'utf8').repla
 const dormancySql = readSql('20261228160000_dormancy.sql');
 const backlogSql = readSql('20261229200000_dormancy_backlog_schedule.sql');
 // Badan advance_dormancy dari satu migrasi (sampai penutup $$;).
+// Penutup "end $$;" dan "end;\n$$;" disamakan supaya bisa dibandingkan.
 function advanceBody(sql) {
   const start = sql.indexOf('create or replace function public.advance_dormancy(');
   assert.ok(start >= 0, 'advance_dormancy tidak ditemukan');
-  return sql.slice(start, sql.indexOf('end $$;', start) + 7);
+  const close = sql.indexOf('$$;', sql.indexOf('as $$', start) + 5);
+  return sql.slice(start, close + 3).replace(/end;?\s*\$\$;$/, 'end $$;');
 }
 
 // --- Helper ----------------------------------------------------------------

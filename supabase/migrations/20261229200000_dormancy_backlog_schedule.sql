@@ -83,7 +83,8 @@ begin
     values(case when auto then 'deletion_warning' else 'account_suspended_auto' end,p.id,p.email,heading,msg);
  end if;
  return msg;
-end $$;
+end;
+$$;
 revoke all on function public.advance_dormancy(uuid,text,int,boolean) from public,anon,authenticated;
 grant execute on function public.advance_dormancy(uuid,text,int,boolean) to service_role;
 commit;

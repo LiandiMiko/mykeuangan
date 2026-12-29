@@ -256,7 +256,9 @@ test('bot Telegram: aturan settings yang sama, nonaktif dilewati, penanda pratin
     'kategori tujuan sudah dihapus = aturan dilewati, bukan mengarang');
   const aiTs = fs.readFileSync('supabase/functions/telegram-bot/ai.ts', 'utf8');
   assert.match(aiTs, /applyUserCategoryRule/);
-  assert.match(aiTs, /p\.ruleNote/, 'penanda tampil di pratinjau konfirmasi bot');
+  // Audit 091 (T1): pratinjau konfirmasi pindah ke confirm.ts.
+  const confirmTs = fs.readFileSync('supabase/functions/telegram-bot/confirm.ts', 'utf8');
+  assert.match(confirmTs, /p\.ruleNote/, 'penanda tampil di pratinjau konfirmasi bot');
   const commandsTs = fs.readFileSync('supabase/functions/telegram-bot/commands.ts', 'utf8');
   assert.match(commandsTs, /applyUserCategoryRule\(c,/);
 });
