@@ -4,7 +4,9 @@ import {
   clearBotTokenCache,
 } from './core.ts';
 import { runReminders, sendReminderTest } from './reminders-bot.ts';
-import { FX_KEEP_DAYS, fxCandidateDates, fxSourceUrls, parseFxPayload } from './fx-rates.ts';
+import {
+  FX_KEEP_DAYS, compareFxWithPrevious, fxCandidateDates, fxPreviousSince, fxSourceUrls, parseFxPayload,
+} from './fx-rates.ts';
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing
@@ -434,6 +436,20 @@ async function fxRatesDaily() {
       }
       const parsed = parseFxPayload(payload, { todayIso, fetchedAt, expectedDate: date });
       if (!parsed.ok) throw new Error(`fx_rates: ${parsed.error}`);
+      // Review L1: pembanding hari-ke-hari. Baca kurs tersimpan terakhir
+      // (sebelum tanggal ini, maks 30 hari); gagal baca atau lompatan
+      // > 10% = run error tanpa tulis. Alasannya ada di cron_job_runs.
+      const since = fxPreviousSince(date) || date;
+      const prev = await sb.from('fx_rates_daily')
+        .select('currency,rate_idr,rate_date')
+        .in('currency', parsed.rows.map((r) => r.currency))
+        .lt('rate_date', date)
+        .gte('rate_date', since)
+        .order('rate_date', { ascending: false })
+        .limit(400);
+      if (prev.error) throw new Error(`fx_rates baca kurs lama: ${prev.error.message}`);
+      const jump = compareFxWithPrevious(parsed.rows, prev.data ?? []);
+      if (!jump.ok) throw new Error(`fx_rates: ${jump.error}`);
       const { error } = await sb.from('fx_rates_daily').upsert(parsed.rows, { onConflict: 'currency,rate_date' });
       if (error) throw new Error(`fx_rates upsert: ${error.message}`);
       // Retensi sesudah kurs baru tersimpan: gagal purge tetap membuat

@@ -148,13 +148,25 @@
     requireQueueOwner(owner);
     root.__mkQueueDispatchOwner=owner;
     try {
+      // Review L2: peta gram server terkini dibaca SEBELUM tulis apa pun
+      // (gagal baca = konflik tetap terparkir, tidak ada yang berubah).
+      // Patch gram yang base-nya sudah tidak sama dengan server dilewati.
+      const hasFollowUps = Array.isArray(conflict && conflict.followUps) && conflict.followUps.length > 0
+        && (choice === 'mine' || choice === 'merge');
+      let currentGrams = null;
+      if (hasFollowUps) {
+        const g = await root._rawCallServer('api_getGoalGoldGrams');
+        requireQueueOwner(owner);
+        currentGrams = (g && g.goalGoldGrams && typeof g.goalGoldGrams === 'object') ? g.goalGoldGrams : {};
+      }
       let res=await root._rawCallServer(built.callOp,...built.callArgs);
       requireQueueOwner(owner);
       // v3.31 (R2): patch gram yang ditahan bersama konflik goal-nya
       // dikirim sesudah goal tersimpan, hanya untuk pilihan yang
       // mempertahankan perubahan pengguna. Gagal = konflik tetap
       // terparkir; ulang 'mine' aman (goal force + patch gram idempoten).
-      const followUps = typeof sc.buildFollowUpCalls === 'function' ? sc.buildFollowUpCalls(conflict, choice) : [];
+      const followUps = hasFollowUps && typeof sc.buildFollowUpCalls === 'function'
+        ? sc.buildFollowUpCalls(conflict, choice, currentGrams) : [];
       for (const f of followUps) {
         const extra=await root._rawCallServer(f.callOp,...f.callArgs);
         requireQueueOwner(owner);
@@ -188,6 +200,19 @@
         item: queued,
         followUp: { op: queuedOp, args: queueCallArgs(queuedOp, queued, queuedPayload) }
       });
+    }
+    // Review L2: catat entri gram server goal ini sebagai `base` di
+    // follow-up pertama. Gagal baca = base tidak tercatat, dan saat
+    // konflik diputuskan patch ini dilewati (tidak menimpa buta).
+    if (held.length) {
+      try {
+        const g = await root._rawCallServer('api_getGoalGoldGrams');
+        const map = g && g.goalGoldGrams && typeof g.goalGoldGrams === 'object' ? g.goalGoldGrams : {};
+        const goalId = target.slice('goal:'.length);
+        held[0].followUp.base = Object.prototype.hasOwnProperty.call(map, goalId) ? map[goalId] : null;
+      } catch (err) {
+        console.warn('Gram server untuk konflik goal tidak terbaca:', err);
+      }
     }
     return held;
   }
@@ -1128,7 +1153,7 @@
     'api_saveCategoryIcons',
     // v3.29: gram per target emas ikut antrean (pola ikon kategori).
     'api_saveGoalGoldGrams',
-    // v3.30: minimal bayar/bunga dompet kredit + pelacak arisan,
+    // v3.31: minimal bayar/bunga dompet kredit + pelacak arisan,
     // PATCH per entri seperti gram emas.
     'api_saveCreditWalletMeta', 'api_saveArisanGroups',
     // Langkah 4-5: penanda langganan + pengaturan zakat ikut
@@ -1161,7 +1186,7 @@
       const p = a[0];
       return p && typeof p === 'object' && typeof p.goalId === 'string' && p.goalId ? 'goal:' + p.goalId : 'goalGoldGrams';
     }
-    // v3.30: target per entri; patch gabungan (restore) memakai target
+    // v3.31: target per entri; patch gabungan (restore) memakai target
     // peta utuh supaya tertahan bersama bila salah satu gagal.
     if (op === 'api_saveCreditWalletMeta') {
       const p = a[0];
@@ -1361,7 +1386,7 @@
       bumpOfflineBadgeRefresh();
       return { _offlineQueued: true, transfers: [...((typeof DB !== 'undefined' && Array.isArray(DB.transfers)) ? DB.transfers : []), optimistic] };
     }
-    // v3.30: patch dompet kredit / arisan divalidasi strict SEBELUM
+    // v3.31: patch dompet kredit / arisan divalidasi strict SEBELUM
     // masuk antrean (aturan yang sama dengan handler server): patch
     // rusak ditolak sekarang, bukan gagal permanen saat flush. Respons
     // antrean membawa peta lokal yang sudah dipatch supaya layar
@@ -1396,7 +1421,7 @@
     return { _offlineQueued: true, queuedOp: op };
   }
 
-  // Patch setting per entri v3.30 (null = bukan op ini). apply()
+  // Patch setting per entri v3.31 (null = bukan op ini). apply()
   // menerapkan patch di atas peta lokal DB saat ini.
   function queuedSettingPatch(op, args) {
     const fp = root.FinancePro;
@@ -1464,7 +1489,7 @@
       } else if (op === 'api_saveCreditWalletMeta' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
           typeof root.FinancePro.normalizeCreditMetaPatch === 'function') {
-        // v3.30: PATCH di atas peta server, entri dompet lain utuh.
+        // v3.31: PATCH di atas peta server, entri dompet lain utuh.
         const { patches } = root.FinancePro.normalizeCreditMetaPatch(payload.args[0]);
         res.creditWalletMeta = root.FinancePro.applyCreditMetaPatches(res.creditWalletMeta || {}, patches);
       } else if (op === 'api_saveArisanGroups' && payload && Array.isArray(payload.args) &&

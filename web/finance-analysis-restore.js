@@ -779,7 +779,7 @@
   const lowerName = (v) => String(v || '').trim().toLowerCase();
   const ownKey = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
-  // v3.30: minimal bayar/bunga dompet kredit (creditWalletMeta). Id
+  // v3.31: minimal bayar/bunga dompet kredit (creditWalletMeta). Id
   // dompet di backup tidak berlaku di akun tujuan, jadi entri dibawa
   // lewat NAMA dompet hasil pemetaan restore (resolveBackupWalletName,
   // aturan yang sama dengan transaksi) dan baru dipetakan ke id dompet
@@ -839,7 +839,7 @@
     return { patches, skipped, map };
   }
 
-  // v3.30: pelacak arisan (arisanGroups). Hanya grup yang BELUM ada di
+  // v3.31: pelacak arisan (arisanGroups). Hanya grup yang BELUM ada di
   // akun ini (dicocokkan lewat id atau nama, tanpa beda huruf besar)
   // yang ditambahkan; grup yang ada tidak pernah ditimpa. Tiap grup
   // divalidasi strict (aturan api_saveArisanGroups).

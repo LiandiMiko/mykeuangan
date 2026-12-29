@@ -58,8 +58,9 @@
 
   // Baris terbaru per mata uang. Baris yang tidak masuk akal dibuang
   // (bukan ditebak), batasnya sama dengan CHECK tabel.
-  function latestRatesByCurrency(rows) {
-    const out = {};
+  // Riwayat per mata uang, satu baris per tanggal (terbaru dulu).
+  function ratesHistoryByCurrency(rows) {
+    const byCode = {};
     (Array.isArray(rows) ? rows : []).forEach((r) => {
       if (!r || typeof r !== 'object') return;
       const code = String(r.currency || '').trim().toUpperCase();
@@ -68,10 +69,22 @@
       if (!/^[A-Z]{3}$/.test(code) || code === 'IDR') return;
       if (!Number.isFinite(rate) || rate <= 0 || rate >= 1e6 || !ISO_DAY.test(rateDate)) return;
       const fetchedAt = String(r.fetched_at || '');
-      const prev = out[code];
-      if (prev && (prev.rateDate > rateDate || (prev.rateDate === rateDate && prev.fetchedAt >= fetchedAt))) return;
-      out[code] = { rate, rateDate, source: String(r.source || '').trim().slice(0, 40) || 'otomatis', fetchedAt };
+      const byDate = byCode[code] || (byCode[code] = {});
+      const prev = byDate[rateDate];
+      if (prev && prev.fetchedAt >= fetchedAt) return;
+      byDate[rateDate] = { rate, rateDate, source: String(r.source || '').trim().slice(0, 40) || 'otomatis', fetchedAt };
     });
+    const out = {};
+    Object.keys(byCode).forEach((code) => {
+      out[code] = Object.keys(byCode[code]).sort().reverse().map((d) => byCode[code][d]);
+    });
+    return out;
+  }
+
+  function latestRatesByCurrency(rows) {
+    const history = ratesHistoryByCurrency(rows);
+    const out = {};
+    Object.keys(history).forEach((code) => { out[code] = history[code][0]; });
     return out;
   }
 
@@ -79,21 +92,47 @@
     return Math.abs(Number(a) - Number(b)) < 1e-6;
   }
 
+  // Review L1: lompatan > 10% dari kurs tersimpan (atau dari usulan
+  // sebelumnya bila belum ada kurs tersimpan) diberi peringatan dan
+  // butuh konfirmasi sebelum dipakai.
+  const BIG_CHANGE_PCT = 10;
+
   // Satu baris per mata uang dompet: usulan terbaru (atau null) +
-  // kurs tersimpan (atau null) + apakah usulan itu sudah dipakai.
+  // kurs tersimpan (atau null) + apakah usulan itu sudah dipakai +
+  // perubahan % terhadap pembandingnya.
   function buildFxSuggestionRows(input) {
     const src = input || {};
     const c = core();
     const saved = c && typeof c.normalizeManualRates === 'function'
       ? c.normalizeManualRates(src.savedRates || {}) : {};
-    const latest = latestRatesByCurrency(src.rows);
+    const history = ratesHistoryByCurrency(src.rows);
     return foreignWalletCurrencies(src.wallets).map((code) => {
-      const suggestion = latest[code] || null;
+      const list = history[code] || [];
+      const suggestion = list[0] || null;
+      const previous = list[1] || null;
       const stored = saved[code] || null;
       const applied = Boolean(suggestion && stored && sameRate(stored.rate, suggestion.rate)
         && stored.updatedAt === suggestion.rateDate);
-      return { code, suggestion, saved: stored, applied };
+      let changeBasis = null;
+      let changePct = null;
+      if (suggestion && stored) { changeBasis = 'saved'; changePct = (suggestion.rate / stored.rate - 1) * 100; }
+      else if (suggestion && previous) { changeBasis = 'previous'; changePct = (suggestion.rate / previous.rate - 1) * 100; }
+      const bigChange = changePct !== null && Math.abs(changePct) > BIG_CHANGE_PCT;
+      return { code, suggestion, previous, saved: stored, applied, changeBasis, changePct, bigChange };
     });
+  }
+
+  function formatPct(pct) {
+    const n = Number(pct) || 0;
+    const nf = new Intl.NumberFormat(isEn() ? 'en-US' : 'id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const rounded = Math.round(n * 10) / 10;
+    return (rounded > 0 ? '+' : rounded < 0 ? '−' : '') + nf.format(Math.abs(rounded)) + '%';
+  }
+
+  // Butuh konfirmasi untuk "Pakai" satu mata uang: lompatan besar atau
+  // belum ada kurs tersimpan sama sekali.
+  function needsConfirm(row) {
+    return Boolean(row && row.suggestion && (row.bigChange || !row.saved));
   }
 
   // Kurs baru untuk disimpan: hanya kode yang dipilih pengguna dan
@@ -178,6 +217,14 @@
     });
   }
 
+  // "Berubah +2,4% dari kurs tersimpan" (+ peringatan bila > 10%).
+  function changeText(row) {
+    if (row.changePct === null || row.changePct === undefined) return '';
+    const key = row.changeBasis === 'saved' ? 'fx.change_saved' : 'fx.change_previous';
+    const base = tr(key, { pct: formatPct(row.changePct) });
+    return row.bigChange && !row.applied ? base + ' ' + tr('fx.change_warn') : base;
+  }
+
   function rowHtml(row) {
     const code = esc(row.code);
     if (!row.suggestion) {
@@ -194,10 +241,16 @@
     const button = row.applied
       ? '<span class="min-h-11 inline-flex items-center px-3 text-xs font-bold text-emerald-700 dark:text-emerald-400">' + esc(tr('fx.applied')) + '</span>'
       : '<button type="button" data-action="useFxSuggestion" data-arg="' + code + '" aria-label="' + esc(tr('fx.use_aria', { cur: row.code })) + '" class="' + BTN_SECONDARY + '"' + (saving ? ' disabled' : '') + '>' + esc(tr('fx.use')) + '</button>';
+    const changeLine = changeText(row);
     return '<li class="py-3 flex items-center justify-between gap-3">'
       + '<div class="min-w-0">'
       + '<p class="text-sm font-bold text-slate-800 dark:text-white tabular-nums break-words">' + esc(line) + '</p>'
       + '<p class="text-xs text-slate-500 dark:text-slate-400 tabular-nums break-words">' + esc(savedLine(row)) + '</p>'
+      + (changeLine
+        ? '<p class="text-xs tabular-nums break-words ' + (row.bigChange && !row.applied
+          ? 'font-bold text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400') + '">'
+          + (row.bigChange && !row.applied ? '<i class="ph ph-warning" aria-hidden="true"></i> ' : '') + esc(changeLine) + '</p>'
+        : '')
       + '</div>'
       + '<div class="shrink-0">' + button + '</div>'
       + '</li>';
@@ -287,19 +340,45 @@
     }
   }
 
-  function useFxSuggestion(code) {
-    return saveCodes([String(code || '').toUpperCase()]);
-  }
-
-  // Beberapa kurs sekaligus: tampilkan dulu daftar lama -> baru.
-  async function useAllFxSuggestions() {
-    const rows = currentRows().filter((r) => r.suggestion && !r.applied);
-    if (!rows.length) return false;
-    const items = rows.map((r) => '<li class="py-1 tabular-nums">' + esc(tr('fx.confirm_item', {
+  function confirmItemHtml(r) {
+    const text = tr('fx.confirm_item', {
       cur: r.code,
       from: r.saved ? formatRate(r.saved.rate) : tr('fx.confirm_none'),
       to: formatRate(r.suggestion.rate)
-    })) + '</li>').join('');
+    }) + (r.changePct !== null && r.changePct !== undefined ? ' (' + formatPct(r.changePct) + ')' : '');
+    return '<li class="py-1 tabular-nums' + (r.bigChange ? ' font-bold text-amber-700 dark:text-amber-400' : '') + '">'
+      + esc(text) + (r.bigChange ? ' ' + esc(tr('fx.change_warn')) : '') + '</li>';
+  }
+
+  // Satu mata uang: langsung simpan bila perubahan kecil dan sudah ada
+  // kurs tersimpan; selain itu (lompatan > 10% atau belum ada kurs)
+  // tampilkan lama -> baru + persen dan minta konfirmasi dulu.
+  async function useFxSuggestion(code) {
+    const want = String(code || '').toUpperCase();
+    const row = currentRows().find((r) => r.code === want && r.suggestion && !r.applied);
+    if (!row) return false;
+    if (needsConfirm(row)) {
+      const res = await Swal.fire({
+        icon: row.bigChange ? 'warning' : 'question',
+        title: tr('fx.confirm_one_title', { cur: row.code }),
+        html: '<div class="text-left text-sm"><ul>' + confirmItemHtml(row) + '</ul>'
+          + (row.bigChange ? '<p class="mt-2 text-xs">' + esc(tr('fx.confirm_big_text')) + '</p>' : '')
+          + '</div>',
+        showCancelButton: true,
+        confirmButtonText: tr('fx.use'),
+        cancelButtonText: tr('btn.batal'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (!res || !res.isConfirmed) return false;
+    }
+    return saveCodes([want]);
+  }
+
+  // Beberapa kurs sekaligus: tampilkan dulu daftar lama -> baru + persen.
+  async function useAllFxSuggestions() {
+    const rows = currentRows().filter((r) => r.suggestion && !r.applied);
+    if (!rows.length) return false;
+    const items = rows.map(confirmItemHtml).join('');
     const res = await Swal.fire({
       title: tr('fx.confirm_title'),
       html: '<div class="text-left text-sm"><p class="text-xs text-slate-500 dark:text-slate-400">' + esc(tr('fx.confirm_text')) + '</p><ul class="mt-2">' + items + '</ul></div>',
@@ -315,7 +394,11 @@
   root.mkKursUsulan = {
     foreignWalletCurrencies,
     latestRatesByCurrency,
+    ratesHistoryByCurrency,
     buildFxSuggestionRows,
+    formatPct,
+    needsConfirm,
+    BIG_CHANGE_PCT,
     applyFxSuggestions,
     formatRate,
     formatRateDate,

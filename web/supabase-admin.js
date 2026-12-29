@@ -490,6 +490,19 @@
       return { categoryIcons: icons };
     },
 
+    // v3.31 (review L2): baca peta gram target emas TERKINI saja.
+    // Dipakai antrean offline untuk mencatat nilai server saat patch
+    // gram ditahan bersama konflik goal, lalu membandingkannya lagi
+    // saat konflik diputuskan (patch basi tidak menimpa gram baru).
+    async api_getGoalGoldGrams() {
+      const fp = window.FinancePro;
+      const { data: row, error } = await sb.from('settings').select('value').eq('key', 'goalGoldGrams').maybeSingle();
+      fail(error);
+      let current = {};
+      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
+      return { goalGoldGrams: fp && typeof fp.normalizeGoalGoldGrams === 'function' ? fp.normalizeGoalGoldGrams(current).map : current };
+    },
+
     // v3.29: gram per target emas ke settings per pengguna (key
     // 'goalGoldGrams', RLS own-rows, tanpa migrasi). Menerima PATCH
     // { goalId, entry | null } atau { patches: [...] } (restore), bukan

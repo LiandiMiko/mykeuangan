@@ -34,6 +34,12 @@ export const FX_SOURCE = 'currency-api';
 // Payload lebih tua dari ini (relatif tanggal WIB hari ini) ditolak.
 export const FX_MAX_AGE_DAYS = 3;
 export const FX_KEEP_DAYS = 90;
+// Review L1 (v3.31): rentang FX_RATE_BOUNDS longgar (sekitar 0,5–2x),
+// jadi sumber yang dibajak masih bisa lolos. Kurs baru juga dibanding
+// kurs tersimpan terakhir per mata uang (paling lama 30 hari ke
+// belakang): selisih lebih dari 10% menggagalkan run tanpa menulis.
+export const FX_MAX_DAILY_CHANGE = 0.10;
+export const FX_PREVIOUS_LOOKBACK_DAYS = 30;
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -122,4 +128,45 @@ export function parseFxPayload(
   }
   if (bad.length) return { ok: false, error: `kurs hilang/di luar rentang: ${bad.join(',')}` };
   return { ok: true, rows };
+}
+
+// Batas bawah tanggal baris pembanding (rate_date >= nilai ini).
+export function fxPreviousSince(rateDate: string): string | null {
+  return shiftIsoDay(rateDate, -FX_PREVIOUS_LOOKBACK_DAYS);
+}
+
+export type FxPreviousRow = { currency: string; rate_idr: number | string; rate_date: string };
+
+// Bandingkan kurs baru dengan baris tersimpan terakhir per mata uang
+// yang tanggalnya SEBELUM rate_date baru (jalan ulang di hari yang
+// sama tidak membandingkan diri sendiri). Mata uang tanpa baris lama
+// lolos. Satu saja berubah > maxChange = seluruh run ditolak; pesan
+// error (masuk cron_job_runs) menyebut mata uang, persen, dan tanggal
+// pembandingnya.
+export function compareFxWithPrevious(
+  rows: FxRow[],
+  previous: FxPreviousRow[],
+  maxChange: number = FX_MAX_DAILY_CHANGE,
+): { ok: true } | { ok: false; error: string } {
+  const latest = new Map<string, { rate: number; date: string }>();
+  for (const p of Array.isArray(previous) ? previous : []) {
+    const rate = Number(p && p.rate_idr);
+    const date = String((p && p.rate_date) || '').slice(0, 10);
+    if (!p || !Number.isFinite(rate) || rate <= 0 || isoDayToUtcMs(date) === null) continue;
+    const cur = latest.get(p.currency);
+    if (!cur || date > cur.date) latest.set(p.currency, { rate, date });
+  }
+  const jumps: string[] = [];
+  for (const r of rows) {
+    const prev = latest.get(r.currency);
+    if (!prev || prev.date >= r.rate_date) continue;
+    const change = r.rate_idr / prev.rate - 1;
+    if (Math.abs(change) > maxChange + 1e-9) {
+      jumps.push(`${r.currency} ${change > 0 ? '+' : ''}${(change * 100).toFixed(1)}% dari ${prev.date}`);
+    }
+  }
+  if (jumps.length) {
+    return { ok: false, error: `perubahan kurs > ${Math.round(maxChange * 100)}% dibanding kurs tersimpan: ${jumps.join(', ')}` };
+  }
+  return { ok: true };
 }

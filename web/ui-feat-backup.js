@@ -184,7 +184,7 @@
       // v3.29: gram per target emas (kunci = id goal di daftar goals
       // backup ini; restore memetakannya ke goal yang baru dibuat).
       goalGoldGrams: DB.goalGoldGrams || {},
-      // v3.30: minimal bayar/bunga dompet kredit (kunci = id dompet di
+      // v3.31: minimal bayar/bunga dompet kredit (kunci = id dompet di
       // daftar wallets backup ini; restore memetakannya lewat nama
       // dompet) dan pelacak arisan (restore hanya menambah grup baru).
       creditWalletMeta: DB.creditWalletMeta || {},
@@ -466,7 +466,7 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
-    // v3.30: minimal bayar/bunga dompet kredit — nama dompet dari plan
+    // v3.31: minimal bayar/bunga dompet kredit — nama dompet dari plan
     // dipetakan ke id dompet akun ini (termasuk yang baru dipulihkan),
     // dompet yang sudah punya pengaturan tidak ditimpa. Dikirim sebagai
     // patch gabungan: server membaca peta terkini lebih dulu.
@@ -486,7 +486,7 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
-    // v3.30: pelacak arisan — hanya grup yang belum ada (id atau nama)
+    // v3.31: pelacak arisan — hanya grup yang belum ada (id atau nama)
     // di peta terkini; grup yang ada tidak ditimpa.
     const newArisan = Array.isArray(plan.newArisanGroups) ? plan.newArisanGroups : [];
     if (newArisan.length && typeof restoreApi.planArisanGroupPatches === 'function') {
@@ -559,7 +559,7 @@
         reminderNote = `<p><strong>Pengingat Telegram yang akan menyala dari backup:</strong> ${kinds.join(', ')} (jam ${String(rs.hourWib).padStart(2, '0')}:00 WIB). Bisa dimatikan kapan saja di Pengaturan atau lewat /pengingat.</p>`;
       }
     }
-    // v3.30: pengaturan dompet kredit yang dompetnya tidak ada di backup
+    // v3.31: pengaturan dompet kredit yang dompetnya tidak ada di backup
     // maupun akun ini disebut terang, bukan hanya angka "dilewati".
     const creditNote = plan.unmappedCreditWalletMeta
       ? `<p><strong>${plan.unmappedCreditWalletMeta} pengaturan minimal bayar dompet kredit</strong> tidak dipulihkan karena dompetnya tidak ada di backup maupun akun ini.</p>`
@@ -623,7 +623,7 @@
       // keduanya keliru dijawab "semua sudah tersimpan".
       + (plan.newSubscriptionDismissed || []).length
       + Object.keys(plan.newCurrencyRates || {}).length
-      // v3.30: minimal bayar dompet kredit + grup arisan.
+      // v3.31: minimal bayar dompet kredit + grup arisan.
       + (plan.newCreditWalletMeta || []).length
       + (plan.newArisanGroups || []).length;
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya

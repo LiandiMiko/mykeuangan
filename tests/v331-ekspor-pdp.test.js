@@ -160,12 +160,15 @@ function seedData() {
       { id: 'wt2', workspace_id: 'ws2', created_by: OTHER, tanggal: '2026-12-02', tipe: 'Pemasukan', kategori: 'Iuran', nominal: 9000 },
     ],
     workspace_invites: [{ id: 'inv1', workspace_id: 'ws1', invite_code: 'MK-UNDANGAN-RAHASIA', role: 'editor', created_by: UID, used_by: OTHER, expires_at: '2026-12-08T00:00:00Z', used_at: null, created_at: '2026-12-01T00:00:00Z' }],
+    unsuspend_requests: [{ id: 'ur1', user_id: UID, reason: 'Saya masih pakai', status: 'rejected', created_at: '2026-12-20T00:00:00Z', decided_at: '2026-12-21T00:00:00Z', decided_by: OTHER, decision_note: 'CATATAN-ADMIN' }],
   };
 }
 
-function loadPdp({ sbOpts, swalResponses = [], demo = false, online = true } = {}) {
+function loadPdp({ sbOpts, swalResponses = [], demo = false, online = true, noPhotos = false } = {}) {
   const i18n = loadI18n();
-  const sb = fakeSb(Object.assign({ data: seedData() }, sbOpts || {}));
+  const data = seedData();
+  if (noPhotos) data.transaction_attachments = [];
+  const sb = fakeSb(Object.assign({ data }, sbOpts || {}));
   const swalCalls = [];
   const saved = [];
   const errors = [];
@@ -267,6 +270,9 @@ test('v3.31 PDP: tanpa token/secret/hash PIN/nilai terenkripsi/id pengguna lain 
   assert.match(out.omitted.columns, /kode undangan/);
   assert.ok(!('token_encrypted' in out.data.telegram_chats[0]));
   assert.deepEqual(Object.keys(out.data.passkeys[0]).sort(), ['created_at', 'id', 'last_used_at', 'transports']);
+  // Permintaan buka penangguhan (dormancy): milik pengguna, tanpa id/catatan admin.
+  assert.deepEqual(Object.keys(out.data.unsuspend_requests[0]).sort(), ['created_at', 'decided_at', 'id', 'reason', 'status']);
+  assert.ok(!JSON.stringify(out).includes('CATATAN-ADMIN'));
   assert.ok(Object.keys(out.omitted.tables).includes('telegram_bots'));
 
   const withoutPhotoUrls = JSON.stringify(Object.assign({}, out, { data: Object.assign({}, out.data, { receipt_photos: Object.assign({}, out.data.receipt_photos, { items: [] }) }) }));
@@ -327,8 +333,8 @@ test('v3.31 PDP: satu tabel gagal dibaca -> ekspor dibatalkan (bukan berkas sete
 
 test('v3.31 PDP UI: Pengaturan -> penjelasan (beda dari backup, tidak terenkripsi) -> saveOrShareFile JSON', async () => {
   const ctx = loadPdp({ swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
-  const ok = await ctx.sandbox.exportAllDataPdp();
-  assert.equal(ok, true);
+  const ok = plain(await ctx.sandbox.exportAllDataPdp());
+  assert.deepEqual(ok, { exported: true, photos: 2 });
   const intro = ctx.swalCalls[0];
   assert.match(intro.html, /UU No\. 27\/2022/);
   assert.match(intro.html, /berbeda dari Backup JSON/);
@@ -373,13 +379,39 @@ test('v3.31 PDP UI: tawaran sebelum hapus akun — lewati / batal / ekspor sukse
   const cancel = loadPdp({ swalResponses: [{ isDismissed: true }] });
   assert.equal(await cancel.sandbox.offerPdpExportBeforeDelete(), false);
 
-  const exp = loadPdp({ swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
+  // Tanpa foto struk: ekspor sukses -> lanjut ke konfirmasi hapus.
+  const exp = loadPdp({ noPhotos: true, swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
   assert.equal(await exp.sandbox.offerPdpExportBeforeDelete(), true);
   assert.equal(exp.saved.length, 1);
   assert.ok(!exp.swalCalls.some((c) => c.confirmButtonText === 'Ekspor sekarang'), 'penjelasan tidak diulang');
+  assert.ok(exp.swalCalls.some((c) => c.title === 'Ekspor siap'));
+  assert.ok(!exp.swalCalls.some((c) => c.title === 'Unduh foto struk dulu'));
 
   const fail = loadPdp({ sbOpts: { failTable: 'transactions' }, swalResponses: [{ isConfirmed: true }] });
   assert.equal(await fail.sandbox.offerPdpExportBeforeDelete(), false, 'ekspor gagal = hapus akun tidak dilanjutkan');
+});
+
+test('v3.31 PDP M1: berkas memuat foto struk -> hapus akun BERHENTI dengan pesan unduh foto dulu', async () => {
+  const ctx = loadPdp({ swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
+  assert.equal(await ctx.sandbox.offerPdpExportBeforeDelete(), false, 'hapus akun dibatalkan supaya tautan foto tetap hidup');
+  assert.equal(ctx.saved.length, 1, 'berkas ekspor tetap tersimpan');
+  const warn = ctx.swalCalls[ctx.swalCalls.length - 1];
+  assert.equal(warn.icon, 'warning');
+  assert.equal(warn.title, 'Unduh foto struk dulu');
+  assert.match(warn.text, /^Unduh foto struk dulu; tautan berhenti berfungsi begitu akun dihapus\./);
+  assert.match(warn.text, /2 tautan foto/);
+  assert.ok(!ctx.swalCalls.some((c) => c.title === 'Ekspor siap'), 'tanpa dialog sukses ganda');
+  // Berkasnya sendiri juga memuat peringatan yang sama.
+  const parsed = JSON.parse(ctx.saved[0].content);
+  assert.match(parsed.data.receipt_photos.note, /Unduh foto struk dulu; tautan berhenti berfungsi begitu akun dihapus/);
+  // exportAllDataPdp mengembalikan jumlah foto (dipakai keputusan di atas).
+  const direct = loadPdp({ swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
+  assert.deepEqual(plain(await direct.sandbox.exportAllDataPdp()), { exported: true, photos: 2 });
+  const none = loadPdp({ noPhotos: true, swalResponses: [{ isConfirmed: true }, undefined, { isConfirmed: true }] });
+  assert.deepEqual(plain(await none.sandbox.exportAllDataPdp()), { exported: true, photos: 0 });
+  const { en } = loadI18n();
+  assert.match(en['pdp.file_photos_note'], /Download the receipt photos first; the links stop working as soon as the account is deleted/);
+  assert.match(en['pdp.photos_first_text'], /^Download the receipt photos first; the links stop working as soon as the account is deleted\./);
 });
 
 /* ---------- Integrasi dengan alur hapus akun ui-feat-account.js ---------- */

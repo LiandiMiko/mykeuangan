@@ -247,10 +247,12 @@ const cronReq = (job = 'fx_rates') => new Request(URL_BOT, {
   body: JSON.stringify({ job }),
 });
 
-function fxDb({ upsertError = null, purgeError = null } = {}) {
+function fxDb({ upsertError = null, purgeError = null, previous = [], selectError = null } = {}) {
   return createFakeDb({
     cron_job_runs: (q) => (q.op === 'insert' ? { data: [{ id: 'run-fx' }], error: null } : { error: null }),
-    fx_rates_daily: () => ({ error: upsertError }),
+    fx_rates_daily: (q) => (q.op === 'select'
+      ? { data: selectError ? null : previous, error: selectError }
+      : { error: upsertError }),
     rpc: (fn) => (fn === 'purge_fx_rates_daily'
       ? (purgeError ? { data: null, error: purgeError } : { data: 4, error: null })
       : { data: null, error: null }),
@@ -282,8 +284,9 @@ test('v3.31 job fx_rates: sukses -> satu upsert 9 baris onConflict currency,rate
   assert.equal(body.written, 9);
   assert.equal(body.rate_date, today);
   assert.equal(body.created, 9);
-  const upserts = db.calls.filter((c) => c.table === 'fx_rates_daily');
-  assert.equal(upserts.length, 1, 'tepat satu pernyataan tulis');
+  const fxCalls = db.calls.filter((c) => c.table === 'fx_rates_daily');
+  assert.deepEqual(fxCalls.map((c) => c.op), ['select', 'upsert'], 'baca pembanding dulu, lalu tepat satu pernyataan tulis');
+  const upserts = fxCalls.filter((c) => c.op !== 'select');
   assert.equal(upserts[0].op, 'upsert');
   assert.deepEqual(plain(upserts[0].opts), { onConflict: 'currency,rate_date' });
   assert.equal(upserts[0].payload.length, 9);
@@ -314,7 +317,7 @@ test('v3.31 job fx_rates: data hari ini belum terbit -> mirror lain lalu kemarin
   assert.equal((await res.json()).rate_date, yesterday);
   assert.equal(f.calls.length, 3);
   assert.ok(f.calls[0].includes(`@${today}/`) && f.calls[1].startsWith(`https://${today}.`) && f.calls[2].includes(`@${yesterday}/`));
-  const up = db.calls.find((c) => c.table === 'fx_rates_daily');
+  const up = db.calls.find((c) => c.table === 'fx_rates_daily' && c.op === 'upsert');
   assert.ok(up.payload.every((r) => r.rate_date === yesterday));
 });
 
@@ -357,8 +360,66 @@ test('v3.31 job fx_rates: semua sumber gagal -> error tanpa tulis; upsert gagal 
   const { handler: h3 } = loadBot(db3, fxFetch(() => ({ status: 200, body: payloadFor(today) })));
   const res3 = await h3(cronReq());
   assert.equal(res3.status, 500, 'purge gagal = run error (watchdog mengabarkan)');
-  assert.equal(db3.calls.filter((c) => c.table === 'fx_rates_daily').length, 1, 'kurs hari ini tetap tersimpan');
+  assert.equal(db3.calls.filter((c) => c.table === 'fx_rates_daily' && c.op === 'upsert').length, 1, 'kurs hari ini tetap tersimpan');
   assert.match(runUpdate(db3).payload.error, /fx_rates purge: function missing/);
+});
+
+test('v3.31 fx L1 murni: compareFxWithPrevious — lompatan > 10% dari baris terakhir ditolak, tanpa baris lama lolos', () => {
+  const fx = loadFxPure();
+  const rows = plain(fx.parseFxPayload(payloadFor('2026-12-28'), { todayIso: '2026-12-28', fetchedAt: '2026-12-28T00:00:00Z' })).rows;
+  assert.deepEqual(plain(fx.compareFxWithPrevious(rows, [])), { ok: true }, 'belum ada baris lama = lolos');
+  const prev = [
+    { currency: 'USD', rate_idr: '18000', rate_date: '2026-12-27' },
+    { currency: 'USD', rate_idr: 9000, rate_date: '2026-12-01' }, // lebih lama, diabaikan
+    { currency: 'JPY', rate_idr: 112, rate_date: '2026-12-27' },
+  ];
+  assert.deepEqual(plain(fx.compareFxWithPrevious(rows, prev)), { ok: true }, 'USD +2,5% dan JPY +1,4% wajar');
+  const hijack = rows.map((r) => (r.currency === 'USD' ? { ...r, rate_idr: r.rate_idr * 2 } : r));
+  const bad = plain(fx.compareFxWithPrevious(hijack, prev));
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /perubahan kurs > 10% dibanding kurs tersimpan: USD \+104\.9% dari 2026-12-27/);
+  // Tepat di batas lolos; sedikit di atas batas ditolak (turun juga).
+  const edge = [{ ...rows[0], currency: 'USD', rate_idr: 19800 }];
+  assert.equal(fx.compareFxWithPrevious(edge, [{ currency: 'USD', rate_idr: 18000, rate_date: '2026-12-27' }]).ok, true);
+  const down = [{ ...rows[0], currency: 'USD', rate_idr: 16000 }];
+  assert.match(plain(fx.compareFxWithPrevious(down, [{ currency: 'USD', rate_idr: 18000, rate_date: '2026-12-27' }])).error, /USD -11\.1%/);
+  // Baris bertanggal sama/lebih baru (jalan ulang) bukan pembanding.
+  assert.equal(fx.compareFxWithPrevious(hijack, [{ currency: 'USD', rate_idr: 18000, rate_date: '2026-12-28' }]).ok, true);
+  assert.equal(fx.FX_MAX_DAILY_CHANGE, 0.1);
+  assert.equal(fx.fxPreviousSince('2026-12-28'), '2026-11-28');
+});
+
+test('v3.31 job fx_rates L1: kurs 2x lipat dari kemarin -> run error TANPA tulis, alasan di cron_job_runs', async () => {
+  const today = wibDay(0);
+  const yesterday = isoShift(today, -1);
+  const previous = Object.entries(RATES).map(([currency, rate]) => ({ currency, rate_idr: rate, rate_date: yesterday }));
+  const db = fxDb({ previous });
+  const f = fxFetch(() => ({ status: 200, body: payloadFor(today, { usd: 1 / (RATES.USD * 2) }) }));
+  const { handler } = loadBot(db, f);
+  const res = await handler(cronReq());
+  assert.equal(res.status, 500);
+  const fx = db.calls.filter((c) => c.table === 'fx_rates_daily');
+  assert.deepEqual(fx.map((c) => c.op), ['select'], 'hanya membaca pembanding, tidak ada upsert');
+  const sel = fx[0];
+  assert.deepEqual(plain(sel.filters.find((x) => x[0] === 'lt')), ['lt', 'rate_date', today]);
+  assert.deepEqual(plain(sel.filters.find((x) => x[0] === 'gte')), ['gte', 'rate_date', isoShift(today, -30)]);
+  assert.equal(db.calls.filter((c) => c.rpc === 'purge_fx_rates_daily').length, 0);
+  const run = runUpdate(db);
+  assert.equal(run.payload.status, 'error');
+  assert.match(run.payload.error, /^fx_rates: perubahan kurs > 10% dibanding kurs tersimpan: USD \+100\.0% dari \d{4}-\d{2}-\d{2}/);
+
+  // Perubahan wajar -> lolos dan menulis.
+  const ok = fxDb({ previous });
+  const { handler: h2 } = loadBot(ok, fxFetch(() => ({ status: 200, body: payloadFor(today) })));
+  assert.equal((await h2(cronReq())).status, 200);
+  assert.equal(ok.calls.filter((c) => c.table === 'fx_rates_daily' && c.op === 'upsert').length, 1);
+
+  // Gagal membaca pembanding -> tidak menulis (gagal tertutup).
+  const broken = fxDb({ selectError: { message: 'timeout' } });
+  const { handler: h3 } = loadBot(broken, fxFetch(() => ({ status: 200, body: payloadFor(today) })));
+  assert.equal((await h3(cronReq())).status, 500);
+  assert.equal(broken.calls.filter((c) => c.table === 'fx_rates_daily' && c.op === 'upsert').length, 0);
+  assert.match(runUpdate(broken).payload.error, /fx_rates baca kurs lama: timeout/);
 });
 
 test('v3.31 job fx_rates: JWT pengguna tidak bisa memicu job (hanya cron)', async () => {
@@ -420,16 +481,16 @@ test('v3.31 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVO
   assert.equal(after, before);
 });
 
-test('v3.31 manifest pending + README Step 78 belum terpasang + runner + jadwal + config', () => {
+test('v3.31 manifest pending + README Step 79 belum terpasang + runner + jadwal + config', () => {
   const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
   const e = manifest.migrations.find((m) => m.file === '20261228200000_fx_rates_daily.sql');
   assert.deepEqual(plain(e), { file: '20261228200000_fx_rates_daily.sql', version: '20261228200000', name: 'fx_rates_daily', ledgerVersion: null, status: 'pending' });
   assert.ok(manifest._comment.some((l) => /v3\.31.*20261228200000_fx_rates_daily.*pending/.test(l)));
   const readme = read('README.md');
-  const block = readme.split('#### Step 78')[1].split('####')[0];
+  const block = readme.split('#### Step 79')[1].split('####')[0];
   assert.match(block, /20261228200000_fx_rates_daily\.sql/);
   assert.match(block, /\*\*Belum terpasang ke produksi\.\*\*/);
-  assert.match(block, /Jalankan sesudah Step 77\./);
+  assert.match(block, /Jalankan sesudah Step 78\./);
   assert.match(readme, /└── 20261228200000_fx_rates_daily\.sql/);
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /apply tests\/sql\/fx-rates-daily-regression\.sql/);
@@ -447,7 +508,10 @@ test('v3.31 manifest pending + README Step 78 belum terpasang + runner + jadwal 
   const toml = read('supabase/config.toml');
   assert.match(toml, /\[functions\.telegram-bot\]\nverify_jwt = false/);
   const jobs = read('supabase/functions/telegram-bot/jobs.ts');
-  assert.match(jobs, /import \{ FX_KEEP_DAYS, fxCandidateDates, fxSourceUrls, parseFxPayload \} from '\.\/fx-rates\.ts';/);
+  assert.match(jobs, /import \{\n  FX_KEEP_DAYS, compareFxWithPrevious, fxCandidateDates, fxPreviousSince, fxSourceUrls, parseFxPayload,\n\} from '\.\/fx-rates\.ts';/);
+  // L1: pembanding dibaca SEBELUM upsert.
+  const fxFn = jobs.slice(jobs.indexOf('async function fxRatesDaily()'));
+  assert.ok(fxFn.indexOf('compareFxWithPrevious(parsed.rows') < fxFn.indexOf(".upsert(parsed.rows"));
   assert.match(jobs, /fx_rates: fxRatesDaily/);
   assert.match(jobs, /!\['refresh_prices', 'reminder_test'\]\.includes\(job\)/, 'jalur JWT tetap hanya dua job');
 });
@@ -627,6 +691,10 @@ test('v3.31 panel: tampil "1 USD = Rp X (sumber, tanggal)" + Pakai/Pakai semua; 
   assert.match(html, /1 USD = Rp 18\.444,9 \(currency-api, 27 Des 2026\)/);
   assert.match(html, /1 SGD = Rp 14\.180,04 \(currency-api, 27 Des 2026\)/);
   assert.match(html, /Tersimpan: Rp 16\.000 · diubah 1 Des 2026/);
+  // L1: perubahan % terhadap kurs tersimpan, peringatan bila > 10%.
+  assert.match(html, /<p class="text-xs tabular-nums break-words font-bold text-amber-700 dark:text-amber-400"><i class="ph ph-warning" aria-hidden="true"><\/i> Berubah \+15,3% dari kurs tersimpan\. Lebih dari 10% — periksa dulu sebelum dipakai\.<\/p>/);
+  const sgdItem = html.split('<li').find((li) => li.includes('1 SGD ='));
+  assert.doesNotMatch(sgdItem, /Berubah/, 'SGD tanpa kurs tersimpan dan tanpa usulan sebelumnya: tanpa persen');
   assert.match(html, /data-action="useFxSuggestion" data-arg="USD"/);
   assert.match(html, /data-action="useFxSuggestion" data-arg="SGD"/);
   assert.match(html, /aria-label="Pakai kurs usulan USD"/);
@@ -658,11 +726,15 @@ test('v3.31 panel: "Pakai" menyimpan lewat api_saveCurrencyRates atas aksi pengg
     wallets: [W('b', 'USD'), W('c', 'SGD')],
     currencyRates: { SGD: { rate: 12000, updatedAt: '2026-11-01', source: 'manual' } },
     serverRes: { available: true, rows: SERVER_ROWS },
+    swalResponses: [{ isConfirmed: true }],
   });
   ctx.sandbox.renderFxSuggestPanel();
   await tick(); await tick();
   const ok = await ctx.sandbox.useFxSuggestion('USD');
   assert.equal(ok, true);
+  // USD belum punya kurs tersimpan -> konfirmasi dulu (L1).
+  assert.equal(ctx.swalCalls[0].title, 'Pakai kurs usulan USD?');
+  assert.match(ctx.swalCalls[0].html, /USD: belum ada → Rp 18\.444,9 \(\+0,2%\)/, 'persen dari usulan sebelumnya');
   const save = ctx.calls.find((c) => c.fn === 'api_saveCurrencyRates');
   assert.deepEqual(save.args[0], {
     SGD: { rate: 12000, updatedAt: '2026-11-01', source: 'manual' },
@@ -688,12 +760,50 @@ test('v3.31 panel: "Pakai semua" minta konfirmasi; batal = tidak menyimpan; setu
   await tick(); await tick();
   assert.equal(await ctx.sandbox.useAllFxSuggestions(), false);
   assert.equal(ctx.calls.filter((c) => c.fn === 'api_saveCurrencyRates').length, 0);
-  assert.match(ctx.swalCalls[0].html, /USD: Rp 16\.000 → Rp 18\.444,9/);
-  assert.match(ctx.swalCalls[0].html, /SGD: belum ada → Rp 14\.180,04/);
+  assert.match(ctx.swalCalls[0].html, /USD: Rp 16\.000 → Rp 18\.444,9 \(\+15,3%\) Lebih dari 10%/);
+  assert.match(ctx.swalCalls[0].html, /class="py-1 tabular-nums font-bold text-amber-700 dark:text-amber-400">USD/);
+  assert.match(ctx.swalCalls[0].html, /SGD: belum ada → Rp 14\.180,04<\/li>/);
   assert.equal(await ctx.sandbox.useAllFxSuggestions(), true);
   const save = ctx.calls.find((c) => c.fn === 'api_saveCurrencyRates');
   assert.deepEqual(Object.keys(save.args[0]).sort(), ['SGD', 'USD']);
   assert.equal(save.args[0].USDC, undefined, 'USDC tanpa usulan tidak diubah');
+});
+
+test('v3.31 panel L1: "Pakai" satu mata uang — perubahan kecil langsung; > 10% minta konfirmasi, batal = tidak menyimpan', async () => {
+  const small = loadKursUi({
+    wallets: [W('b', 'USD')],
+    currencyRates: { USD: { rate: 18300, updatedAt: '2026-12-20', source: 'manual' } },
+    serverRes: { available: true, rows: SERVER_ROWS },
+  });
+  small.sandbox.renderFxSuggestPanel();
+  await tick(); await tick();
+  assert.match(small.panel.html, /<p class="text-xs tabular-nums break-words text-slate-500 dark:text-slate-400">Berubah \+0,8% dari kurs tersimpan\.<\/p>/);
+  assert.equal(await small.sandbox.useFxSuggestion('USD'), true);
+  assert.equal(small.swalCalls.filter((c) => c.showCancelButton).length, 0, 'tanpa dialog konfirmasi');
+  assert.equal(small.calls.filter((c) => c.fn === 'api_saveCurrencyRates').length, 1);
+
+  const big = loadKursUi({
+    wallets: [W('b', 'USD')],
+    currencyRates: { USD: { rate: 16000, updatedAt: '2026-12-01', source: 'manual' } },
+    serverRes: { available: true, rows: SERVER_ROWS },
+    swalResponses: [{ isConfirmed: false }, { isConfirmed: true }],
+  });
+  big.sandbox.renderFxSuggestPanel();
+  await tick(); await tick();
+  assert.equal(await big.sandbox.useFxSuggestion('USD'), false);
+  assert.equal(big.swalCalls[0].icon, 'warning');
+  assert.match(big.swalCalls[0].html, /USD: Rp 16\.000 → Rp 18\.444,9 \(\+15,3%\)/);
+  assert.match(big.swalCalls[0].html, /Perubahannya lebih dari 10%/);
+  assert.equal(big.calls.filter((c) => c.fn === 'api_saveCurrencyRates').length, 0, 'batal = tidak ada simpan');
+  assert.equal(await big.sandbox.useFxSuggestion('USD'), true);
+  assert.equal(big.calls.filter((c) => c.fn === 'api_saveCurrencyRates').length, 1);
+
+  const api = big.api;
+  const rows = api.buildFxSuggestionRows({ wallets: [W('b', 'USD')], savedRates: {}, rows: SERVER_ROWS });
+  assert.equal(rows[0].changeBasis, 'previous');
+  assert.equal(api.needsConfirm(rows[0]), true, 'belum ada kurs tersimpan -> konfirmasi');
+  assert.equal(api.formatPct(-12.34), '−12,3%');
+  assert.equal(api.BIG_CHANGE_PCT, 10);
 });
 
 test('v3.31 panel: tabel belum terpasang / gagal muat -> pesan jujur, kurs manual tetap bisa diatur', async () => {
