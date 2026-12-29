@@ -307,7 +307,7 @@
       }
     };
     if (typeof root.requestAnimationFrame === 'function') {
-      root.requestAnimationFrame(() => root.requestAnimationFrame(release));
+      root.requestAnimationFrame(() => root.requestAnimationFrame(() => root.requestAnimationFrame(release)));
     } else if (typeof root.setTimeout === 'function') {
       root.setTimeout(release, 0);
     } else {

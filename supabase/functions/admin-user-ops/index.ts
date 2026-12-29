@@ -117,7 +117,7 @@ async function invalidateBotTokenCache(supabaseUrl: string, uid: string): Promis
 // tetapi objek storage tidak; tanpa ini berkas yatim tertinggal.
 // Best-effort + log, sama seperti delete-account.
 async function removeReceiptFiles(
-  client: ReturnType<typeof createClient>, userId: string,
+  client: ReturnType<typeof createOpsClient>, userId: string,
 ): Promise<void> {
   try {
     const { data: rows, error } = await client
@@ -139,7 +139,7 @@ async function removeReceiptFiles(
 }
 
 async function logAdminAction(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: ReturnType<typeof createOpsClient>,
   action: string,
   targetUserId: string,
   targetEmail: string,
@@ -218,7 +218,7 @@ async function notifyUserByTelegram(
 // mana yang gagal). Diduplikasi di admin-password dengan sengaja
 // (fungsi tidak berbagi kode; deploy per direktori).
 async function consumeReauthProof(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: ReturnType<typeof createOpsClient>,
   proofToken: unknown,
   actorUserId: string,
   action: string,

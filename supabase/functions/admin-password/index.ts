@@ -117,7 +117,7 @@ async function decryptBotToken(ivB64: string, cipherB64: string): Promise<string
 // chat tertaut / tidak ada token, kembalikan notified:false beserta
 // alasan — pemanggil mencatatnya di audit, BUKAN menggagalkan aksi.
 async function notifyUserByTelegram(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: ReturnType<typeof createPasswordClient>,
   userId: string,
   message: string,
 ): Promise<{ notified: boolean; reason: string }> {
@@ -175,7 +175,7 @@ async function notifyUserByTelegram(
 // JWT yang sudah diterbitkan tetap valid sampai `exp` (±1 jam)
 // untuk PostgREST/RLS; hanya refresh-nya yang mati.
 async function revokeUserSessions(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: ReturnType<typeof createPasswordClient>,
   userId: string,
   actorUserId: string,
 ): Promise<{ revoked: number | null; error: string | null }> {
@@ -207,7 +207,7 @@ async function revokeUserSessions(
 // mana yang gagal). Diduplikasi di admin-password dengan sengaja
 // (fungsi tidak berbagi kode; deploy per direktori).
 async function consumeReauthProof(
-  adminClient: ReturnType<typeof createClient>,
+  adminClient: ReturnType<typeof createPasswordClient>,
   proofToken: unknown,
   actorUserId: string,
   action: string,
@@ -272,7 +272,7 @@ Deno.serve(async (req) => {
   if (!isRecord(body)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
 
   const userId = body.userId;
-  const password = body.password;
+  const password = typeof body.password === 'string' ? body.password : '';
   if (typeof userId !== 'string' ||
       !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(userId)) {
     return jsonResponse(req, { error: 'ID pengguna tidak valid.' }, 400);
@@ -283,9 +283,7 @@ Deno.serve(async (req) => {
   const userClient = createClient(supabaseUrl, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const adminClient = createPasswordClient(supabaseUrl, serviceRoleKey);
 
   const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return jsonResponse(req, { error: 'Sesi login tidak valid.' }, 401);
@@ -325,7 +323,7 @@ Deno.serve(async (req) => {
   // Gelombang 6: bukti segar terikat reset_password+target+hash
   // password baru — bukti untuk password lain tidak bisa dipakai
   // menukar password yang disetujui admin saat verifikasi ulang.
-  const pwDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password as string));
+  const pwDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(password));
   const pwHash = Array.from(new Uint8Array(pwDigest)).map((b) => b.toString(16).padStart(2, '0')).join('');
   const reauthMethod = await consumeReauthProof(
     adminClient, body.reauthToken, authData.user.id, 'reset_password', userId, pwHash, serviceRoleKey);
@@ -383,3 +381,9 @@ Deno.serve(async (req) => {
     sessionsRevokeFailed: revoke.error !== null,
   });
 });
+
+function createPasswordClient(supabaseUrl: string, serviceRoleKey: string) {
+  return createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}

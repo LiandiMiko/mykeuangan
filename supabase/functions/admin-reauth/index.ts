@@ -278,10 +278,10 @@ async function handleRequest(req: Request): Promise<Response> {
     const { error } = await adminClient.rpc('admin_log_action', {
       p_action: reachedLockout ? 'reauth_lockout' : 'reauth_failed',
       p_target_user_id: targetUserId,
-      p_target_email: target.email || '',
+      p_target_email: target?.email || '',
       p_details: { method, admin_action: adminAction },
       p_actor_user_id: actorId,
-      p_actor_email: requester.email || '',
+      p_actor_email: requester?.email || '',
     });
     if (error) console.error('admin-reauth: audit kegagalan gagal', error.message);
   }
