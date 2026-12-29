@@ -106,12 +106,18 @@ test('v3.30 arisan: patch per grup (tambah/ganti/hapus/gabung) dan bentuk tidak 
   const next = FP.applyArisanPatches(base, add.patches);
   assert.deepEqual(Object.keys(next).sort(), ['a', 'b']);
   assert.equal(next.b.name, 'Kantor');
-  assert.deepEqual(Object.keys(FP.applyArisanPatches(next, FP.normalizeArisanPatch({ groupId: 'a', group: null }).patches)), ['b']);
-  const batch = FP.normalizeArisanPatch({ patches: [{ groupId: 'a', group: null }, { groupId: 'c', group: monthly() }] });
+  // Hapus/ganti grup yang sudah ada wajib membawa baseHash grup itu (F4).
+  const hashA = FP.arisanGroupHash(next.a);
+  assert.deepEqual(Object.keys(FP.applyArisanPatches(next, FP.normalizeArisanPatch({ groupId: 'a', group: null, baseHash: hashA }).patches)), ['b']);
+  const batch = FP.normalizeArisanPatch({ patches: [{ groupId: 'a', group: null, baseHash: hashA }, { groupId: 'c', group: monthly() }] });
   assert.deepEqual(Object.keys(FP.applyArisanPatches(next, batch.patches)).sort(), ['b', 'c']);
   for (const bad of [null, [], { groupId: 'a' }, { group: null }, { groupId: 'a b', group: null },
     { groupId: 'a', group: monthly({ contribution: 0 }) }, { groupId: 'a', group: null, x: 1 }, { patches: [] },
-    { patches: new Array(21).fill({ groupId: 'a', group: null }) }]) {
+    { groupId: 'a', group: null, baseHash: 'BUKAN hash' }, { groupId: 'a', group: null, round: { index: 1, addPaid: ['m1'] } },
+    { groupId: 'a', round: { index: 1, addPaid: ['m1'] }, baseHash: 'abc' }, { groupId: 'a', round: { index: 0, addPaid: ['m1'] } },
+    { groupId: 'a', round: { index: 1 } }, { groupId: 'a', round: { index: 1, addPaid: ['m1'], removePaid: ['m1'] } },
+    { groupId: 'a', round: { index: 1, addPaid: ['m 1'] } }, { groupId: 'a', round: { index: 1, lunas: true } },
+    { patches: new Array(71).fill({ groupId: 'a', group: null }) }]) {
     const res = FP.normalizeArisanPatch(bad);
     assert.ok(res.errors.length > 0, JSON.stringify(bad).slice(0, 60));
     assert.deepEqual(res.patches, []);
@@ -149,14 +155,14 @@ test('v3.30 arisan: api_saveArisanGroups membaca peta terkini lalu menulis patch
   await assert.rejects(handlers.api_saveArisanGroups({ groupId: 'x', group: monthly({ members: [] }) }), /2–50/);
   await assert.rejects(handlers.api_saveArisanGroups({ lama: monthly() }), /tidak valid/, 'peta utuh ditolak');
   assert.equal(writes.length, 1, 'patch tidak valid tidak menulis');
-  const del = await handlers.api_saveArisanGroups({ groupId: 'lama', group: null });
+  const del = await handlers.api_saveArisanGroups({ groupId: 'lama', group: null, baseHash: FP.arisanGroupHash(res.arisanGroups.lama) });
   assert.deepEqual(Object.keys(del.arisanGroups), ['baru']);
   server.arisanGroups = '{rusak';
   const fresh = await handlers.api_saveArisanGroups({ groupId: 'z', group: monthly() });
-  assert.deepEqual(Object.keys(fresh.arisanGroups), ['z']);
+  assert.deepEqual(Object.keys(fresh.arisanGroups), ['z'], 'JSON rusak = pemulihan (tidak bisa dari versi lebih baru)');
 
   const api = read('web/supabase-api.js');
-  assert.match(api, /api_saveArisanGroups: \(patch\) => \{[\s\S]*?normalizeArisanPatch\(patch\)[\s\S]*?applyArisanPatches\(s\.arisanGroups \|\| \{\}, patches\)[\s\S]*?s\.arisanGroups = clean;/);
+  assert.match(api, /api_saveArisanGroups: \(patch\) => \{[\s\S]*?normalizeArisanPatch\(patch\)[\s\S]*?readSettingMapForWrite\(JSON\.stringify\(s\.arisanGroups \|\| \{\}\), fp\.normalizeArisanGroups\)[\s\S]*?applyArisanPatches\(current, patches\)[\s\S]*?s\.arisanGroups = clean;/);
   assert.match(api, /arisanGroups: s\.arisanGroups \|\| \{\},/);
   const coreSrc = read('web/supabase-core.js');
   assert.match(coreSrc, /arisanGroups: parseArisanGroupsSetting\(settings\.arisanGroups\),/);

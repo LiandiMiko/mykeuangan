@@ -144,17 +144,48 @@
 
   // Saldo entitas utang "<group> - <nama>" — rumus sama dengan
   // web/ui-debts.js computeDebtBalances (IDR saja).
+  function entityTransactions(transactions, wallets, group, name) {
+    const g = String(group || '').toLowerCase();
+    return (Array.isArray(transactions) ? transactions : []).filter((tx) => {
+      if (!tx || (core && !core.isIdrTx(tx, wallets || []))) return false;
+      const mm = /^(UtangApp|UtangPerson|Piutang) - (.+)$/i.exec(String(tx.kategori || ''));
+      return Boolean(mm) && mm[1].toLowerCase() === g && mm[2] === name;
+    });
+  }
   function entityDebtBalance(transactions, wallets, group, name) {
     const g = String(group || '').toLowerCase();
     let bal = 0;
-    (Array.isArray(transactions) ? transactions : []).forEach((tx) => {
-      if (!tx || (core && !core.isIdrTx(tx, wallets || []))) return;
-      const mm = /^(UtangApp|UtangPerson|Piutang) - (.+)$/i.exec(String(tx.kategori || ''));
-      if (!mm || mm[1].toLowerCase() !== g || mm[2] !== name) return;
+    entityTransactions(transactions, wallets, group, name).forEach((tx) => {
       const n = Number(tx.nominal) || 0;
       bal += g === 'piutang' ? (tx.tipe === 'Pengeluaran' ? n : -n) : (tx.tipe === 'Pemasukan' ? n : -n);
     });
     return Math.round(bal);
+  }
+
+  // Review keamanan (F1): kunci idempoten DETERMINISTIK dari keadaan
+  // entitas di server. Dua perangkat yang membaca keadaan yang sama lalu
+  // sama-sama menekan "Pindahkan" mengirim kunci yang sama, dan indeks
+  // unik (user_id, idempotency_key) hanya menyimpan satu baris.
+  function migrationIdempotencyKey(name, transactions, wallets, remaining) {
+    const fp = isNode ? require('./finance-pro.js') : root.FinancePro;
+    const rows = entityTransactions(transactions, wallets, 'UtangApp', name)
+      .map((tx) => [String(tx.id || ''), tx.tipe, Number(tx.nominal) || 0, String(tx.tanggal || '').slice(0, 10)].join(':'))
+      .sort();
+    return 'mk-utangapp-paylater-' + fp.stableHash(String(name)) + '-' + fp.stableHash(rows.join('|') + '#' + Math.round(Number(remaining) || 0));
+  }
+
+  // Bandingkan rencana di dialog dengan rencana dari data server segar.
+  // Beda sedikit pun (sisa, buat/pakai dompet) = batal, minta konfirmasi
+  // ulang: pengguna tidak boleh memindah angka yang tidak ia lihat.
+  function compareFreshMigration(draft, fresh) {
+    if (!fresh || !fresh.ok) return { ok: false, reason: 'changed', remaining: fresh && fresh.remaining };
+    if (draft.remaining > 0 && fresh.remaining <= 0) return { ok: false, reason: 'settled', remaining: 0 };
+    if (fresh.remaining !== draft.remaining
+      || Boolean(fresh.createWallet) !== Boolean(draft.createWallet)
+      || (fresh.reuseWalletId || null) !== (draft.reuseWalletId || null)) {
+      return { ok: false, reason: 'changed', remaining: fresh.remaining };
+    }
+    return { ok: true };
   }
 
   function findCreditWalletByName(wallets, name) {
@@ -511,20 +542,40 @@
     if (!conf.isConfirmed || !conf.value) return;
     migrating = true;
     try {
-      let walletId = draft.reuseWalletId;
-      if (draft.createWallet) {
-        const plan = planEntityToPaylater({ name: draft.name, balance, wallets: walletsNow(), today: todayNow(), limits: conf.value });
+      // F1: angka di dialog bisa basi (perangkat lain sudah memindah atau
+      // mencatat bayar). Muat ulang data server, hitung ulang sisa utang
+      // dan rencana, lalu batal bila ada yang berbeda dari yang dilihat.
+      await refreshFromServer(await callServer('getInitialData'));
+      const freshTxs = (typeof DB !== 'undefined' && Array.isArray(DB.transactions)) ? DB.transactions : [];
+      const freshBalance = entityDebtBalance(freshTxs, walletsNow(), 'UtangApp', entityName);
+      const plan = planEntityToPaylater({ name: entityName, balance: freshBalance, wallets: walletsNow(), today: todayNow(), limits: conf.value });
+      const check = compareFreshMigration(draft, plan);
+      if (!check.ok) {
+        await Swal.fire({
+          icon: 'warning',
+          title: esc(tr(check.reason === 'settled' ? 'kredit.migrate_settled_title' : 'kredit.migrate_changed_title')),
+          text: check.reason === 'settled'
+            ? fill('kredit.migrate_settled_text', { name: draft.name })
+            : fill('kredit.migrate_changed_text', { name: draft.name, amount: rp(check.remaining || 0) }),
+          confirmButtonText: esc(tr('btn.tutup')),
+          customClass: { popup: swalClass }
+        });
+        return;
+      }
+      const idempotencyKey = plan.transaction ? migrationIdempotencyKey(entityName, freshTxs, walletsNow(), plan.remaining) : '';
+      let walletId = plan.reuseWalletId;
+      if (plan.createWallet) {
         const beforeIds = new Set(walletsNow().map((x) => String(x.id)));
         const created = await callServer('api_addWallet', plan.createWallet);
         const list = (created && Array.isArray(created.wallets)) ? created.wallets : [];
         const fresh = list.find((x) => !beforeIds.has(String(x.id)) && isCreditKind(x.kind)
-          && String(x.name || '').trim().toLocaleLowerCase() === draft.name.toLocaleLowerCase());
+          && String(x.name || '').trim().toLocaleLowerCase() === plan.name.toLocaleLowerCase());
         await refreshFromServer(created);
         if (!fresh) throw new Error(tr('kredit.migrate_wallet_missing'));
         walletId = fresh.id;
       }
-      if (draft.transaction) {
-        const payload = Object.assign({}, draft.transaction, { walletId: String(walletId), tanggal: todayNow() });
+      if (plan.transaction) {
+        const payload = Object.assign({}, plan.transaction, { walletId: String(walletId), tanggal: todayNow(), idempotencyKey });
         await refreshFromServer(await callServer('api_addTransaction', payload));
       }
       Swal.fire({ icon: 'success', title: esc(tr('kredit.migrate_done')), text: fill('kredit.migrate_done_text', { name: draft.name }), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalClass } });
@@ -544,7 +595,10 @@
     spendInRange,
     minimumPayment,
     simulateInstallment,
+    entityTransactions,
     entityDebtBalance,
+    migrationIdempotencyKey,
+    compareFreshMigration,
     findCreditWalletByName,
     planEntityToPaylater,
     creditWalletRows

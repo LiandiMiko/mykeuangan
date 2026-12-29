@@ -801,7 +801,8 @@
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
-      customClass: { popup: getSwalClass() },
+      // Saldo semua dompet tampil di pilihan: ditutup saat app terkunci.
+      customClass: { popup: (getSwalClass() + ' mk-sensitive-swal').trim() },
       didOpen: () => {
         bindNominalInputs(['tf-nom', 'tf-fee', 'tf-to-nom']);
         const syncTfDecimal = () => {

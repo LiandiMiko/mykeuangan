@@ -2142,18 +2142,211 @@
     invalidMsg: 'Perubahan pengaturan dompet kredit tidak valid.', idMsg: 'ID dompet kredit tidak valid.',
     normalize: normalizeCreditWalletMeta
   };
-  const ARISAN_PATCH_SPEC = {
-    idKey: 'groupId', valueKey: 'group', maxEntries: ARISAN_MAX_GROUPS,
-    invalidMsg: 'Perubahan grup arisan tidak valid.', idMsg: 'ID grup arisan tidak valid.',
-    normalize: normalizeArisanGroups
-  };
   function normalizeCreditMetaPatch(raw) { return normalizeSettingMapPatch(raw, CREDIT_META_PATCH_SPEC); }
   function applyCreditMetaPatches(map, patches) {
     return applySettingMapPatches(map, patches, 'walletId', 'entry', normalizeCreditWalletMeta);
   }
-  function normalizeArisanPatch(raw) { return normalizeSettingMapPatch(raw, ARISAN_PATCH_SPEC); }
+
+  // Review keamanan v3.30 (F3): data server yang dibaca longgar lalu
+  // ditulis ulang tidak boleh kehilangan apa pun. Bila normalisasi
+  // longgar membuang kunci/field berisi data (bentuk dari versi app
+  // yang lebih baru), penyimpanan DIBATALKAN — fail closed. Nilai yang
+  // hanya dikanonikkan (spasi, urutan, "7" -> 7) bukan kehilangan.
+  const SETTING_NEWER_VERSION_MSG = 'Perbarui aplikasi dulu: data ini dibuat versi yang lebih baru.';
+  function hasSettingData(v) {
+    if (v === null || v === undefined || v === '') return false;
+    if (Array.isArray(v)) return v.some(hasSettingData);
+    if (typeof v === 'object') return Object.keys(v).some((k) => hasSettingData(v[k]));
+    return true;
+  }
+  function settingDataDropped(raw, normalized) {
+    if (!hasSettingData(raw)) return false;
+    if (Array.isArray(raw)) {
+      if (!Array.isArray(normalized)) return true;
+      return raw.some((v, i) => hasSettingData(v) && (i >= normalized.length || settingDataDropped(v, normalized[i])));
+    }
+    if (typeof raw === 'object') {
+      if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) return true;
+      return Object.keys(raw).some((k) => hasSettingData(raw[k])
+        && (!hasOwn(normalized, k) || settingDataDropped(raw[k], normalized[k])));
+    }
+    return normalized === undefined || normalized === null || normalized === '';
+  }
+  function newerVersionError() {
+    const err = new Error(SETTING_NEWER_VERSION_MSG);
+    err.code = 'MK_SETTING_NEWER';
+    err.userMessage = SETTING_NEWER_VERSION_MSG;
+    return err;
+  }
+  // Baca peta setting dari server untuk ditulis ulang: JSON rusak =
+  // peta kosong (pemulihan, perilaku lama); bentuk yang tak dikenal =
+  // lempar newerVersionError, tidak ada yang ditulis.
+  function readSettingMapForWrite(rawValue, normalize) {
+    let parsed = {};
+    try { parsed = JSON.parse(rawValue || '{}'); } catch (_) { return {}; }
+    const known = normalize(parsed).map;
+    if (settingDataDropped(parsed, known)) throw newerVersionError();
+    return known;
+  }
+
+  // Hash stabil (cyrb53, urutan kunci objek diabaikan) untuk mendeteksi
+  // perubahan satu grup arisan di antara baca dan simpan (F4).
+  function stableStringify(v) {
+    if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function stableHash(str) {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    const s = String(str);
+    for (let i = 0; i < s.length; i += 1) {
+      const ch = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function arisanGroupHash(group) { return group ? stableHash(stableStringify(group)) : ''; }
+
+  // PATCH arisan (F4). Dua bentuk per grup:
+  //   { groupId, group | null, baseHash } — ganti/hapus grup utuh (form
+  //     Edit, Hapus). baseHash = hash grup saat dibaca; server menolak
+  //     bila grup di server sudah berbeda. Grup baru: baseHash null.
+  //   { groupId, round: { index, recipientId?, addPaid?, removePaid? } }
+  //     — delta satu putaran, DIGABUNG di server di atas grup terkini,
+  //     jadi centang dari dua perangkat tidak saling menimpa.
+  // Centang setoran (yang paling sering) memakai delta; edit struktur
+  // grup tidak bisa dinyatakan sebagai delta, jadi memakai baseHash.
+  const ARISAN_CONFLICT_MSG = 'Data arisan berubah di perangkat lain, muat ulang lalu coba lagi.';
+  const ARISAN_MAX_PATCHES = ARISAN_MAX_GROUPS + ARISAN_MAX_MEMBERS;
+  const ARISAN_HASH_RE = /^[0-9a-z]{1,16}$/;
+  const ARISAN_ROUND_DELTA_FIELDS = ['index', 'recipientId', 'addPaid', 'removePaid'];
+  function arisanConflictError() {
+    const err = new Error(ARISAN_CONFLICT_MSG);
+    err.code = 'MK_ARISAN_CONFLICT';
+    err.userMessage = ARISAN_CONFLICT_MSG;
+    return err;
+  }
+  function cleanArisanRoundDelta(raw, errors) {
+    const bad = (msg) => { errors.push(msg); return null; };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)
+      || Object.keys(raw).some((k) => ARISAN_ROUND_DELTA_FIELDS.indexOf(k) === -1)) {
+      return bad('Perubahan putaran arisan tidak valid.');
+    }
+    if (!Number.isInteger(raw.index) || raw.index < 1 || raw.index > ARISAN_MAX_MEMBERS) return bad('Nomor putaran arisan tidak valid.');
+    const out = { index: raw.index };
+    if (hasOwn(raw, 'recipientId')) {
+      if (raw.recipientId !== null && (typeof raw.recipientId !== 'string' || !ARISAN_MEMBER_ID_RE.test(raw.recipientId))) {
+        return bad('Penerima putaran harus anggota grup.');
+      }
+      out.recipientId = raw.recipientId;
+    }
+    for (const key of ['addPaid', 'removePaid']) {
+      if (raw[key] === undefined) continue;
+      if (!Array.isArray(raw[key]) || raw[key].length > ARISAN_MAX_MEMBERS) return bad('Daftar setoran putaran tidak valid.');
+      const seen = new Set();
+      for (const id of raw[key]) {
+        if (typeof id !== 'string' || !ARISAN_MEMBER_ID_RE.test(id) || seen.has(id)) return bad('Daftar setoran putaran tidak valid.');
+        seen.add(id);
+      }
+      if (seen.size) out[key] = Array.from(seen);
+    }
+    if (out.addPaid && out.removePaid && out.addPaid.some((id) => out.removePaid.indexOf(id) !== -1)) {
+      return bad('Daftar setoran putaran tidak valid.');
+    }
+    if (!hasOwn(out, 'recipientId') && !out.addPaid && !out.removePaid) return bad('Perubahan putaran arisan kosong.');
+    return out;
+  }
+  function normalizeArisanPatch(raw) {
+    const invalid = 'Perubahan grup arisan tidak valid.';
+    const fail = (msg) => ({ patches: [], errors: [msg] });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail(invalid);
+    const many = hasOwn(raw, 'patches');
+    if (many && Object.keys(raw).length !== 1) return fail(invalid);
+    const list = many ? raw.patches : [raw];
+    if (!Array.isArray(list) || !list.length || list.length > ARISAN_MAX_PATCHES) return fail(invalid);
+    const errors = [];
+    const patches = [];
+    list.forEach((p) => {
+      const isRound = p && typeof p === 'object' && hasOwn(p, 'round');
+      const isGroup = p && typeof p === 'object' && hasOwn(p, 'group');
+      if (!p || typeof p !== 'object' || Array.isArray(p) || isRound === isGroup
+        || Object.keys(p).some((k) => k !== 'groupId' && k !== (isRound ? 'round' : 'group') && (isRound || k !== 'baseHash'))) {
+        errors.push(invalid);
+        return;
+      }
+      const id = typeof p.groupId === 'string' ? p.groupId : '';
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID grup arisan tidak valid.'); return; }
+      if (isRound) {
+        const delta = cleanArisanRoundDelta(p.round, errors);
+        if (delta) patches.push({ groupId: id, round: delta });
+        return;
+      }
+      const baseHash = p.baseHash === undefined || p.baseHash === null ? null : p.baseHash;
+      if (baseHash !== null && (typeof baseHash !== 'string' || !ARISAN_HASH_RE.test(baseHash))) { errors.push(invalid); return; }
+      if (p.group === null) { patches.push({ groupId: id, group: null, baseHash }); return; }
+      const res = normalizeArisanGroups({ [id]: p.group }, { strict: true });
+      if (res.errors.length || !res.map[id]) { errors.push(...(res.errors.length ? res.errors : [invalid])); return; }
+      patches.push({ groupId: id, group: res.map[id], baseHash });
+    });
+    return { patches: errors.length ? [] : patches, errors };
+  }
+  // Gabungkan delta satu putaran ke grup terkini. Putaran/anggota yang
+  // sudah tidak ada (diubah perangkat lain) = konflik, bukan ditebak.
+  function mergeArisanRound(group, delta) {
+    const members = group.members.map((m) => m.id);
+    const known = new Set(members);
+    if (delta.index > members.length) throw arisanConflictError();
+    const ids = [].concat(delta.addPaid || [], delta.removePaid || [], typeof delta.recipientId === 'string' ? [delta.recipientId] : []);
+    if (ids.some((id) => !known.has(id))) throw arisanConflictError();
+    const next = JSON.parse(JSON.stringify(group));
+    const key = String(delta.index);
+    const rounds = next.rounds || {};
+    const cur = rounds[key] || {};
+    const paid = new Set(Array.isArray(cur.paidIds) ? cur.paidIds : []);
+    (delta.addPaid || []).forEach((id) => paid.add(id));
+    (delta.removePaid || []).forEach((id) => paid.delete(id));
+    const round = {};
+    let recipient = cur.recipientId || null;
+    if (hasOwn(delta, 'recipientId')) recipient = delta.recipientId;
+    if (recipient && recipient !== members[delta.index - 1]) round.recipientId = recipient;
+    const ordered = members.filter((id) => paid.has(id));
+    if (ordered.length) round.paidIds = ordered;
+    if (Object.keys(round).length) rounds[key] = round; else delete rounds[key];
+    if (Object.keys(rounds).length) {
+      next.rounds = {};
+      Object.keys(rounds).sort((a, b) => Number(a) - Number(b)).forEach((k) => { next.rounds[k] = rounds[k]; });
+    } else delete next.rounds;
+    return next;
+  }
+  // Terapkan patch di atas peta terkini; konflik = lempar
+  // arisanConflictError (tidak ada sebagian yang ditulis).
   function applyArisanPatches(map, patches) {
-    return applySettingMapPatches(map, patches, 'groupId', 'group', normalizeArisanGroups);
+    const next = Object.assign({}, normalizeArisanGroups(map).map);
+    (Array.isArray(patches) ? patches : []).forEach((p) => {
+      if (!p || !p.groupId) return;
+      const cur = next[p.groupId];
+      if (p.round) {
+        if (!cur) throw arisanConflictError();
+        next[p.groupId] = mergeArisanRound(cur, p.round);
+        return;
+      }
+      const base = p.baseHash || null;
+      if (p.group === null) {
+        if (!cur) return;
+        if (base !== arisanGroupHash(cur)) throw arisanConflictError();
+        delete next[p.groupId];
+        return;
+      }
+      if (cur ? base !== arisanGroupHash(cur) : base !== null) throw arisanConflictError();
+      next[p.groupId] = p.group;
+    });
+    return next;
   }
 
 
@@ -2182,7 +2375,9 @@
     goalGoldTargetAmount, goalGoldProgress, cleanGoalGoldGrams, cleanGoalGoldPrice,
     GOAL_GOLD_MAX_GRAMS, GOAL_GOLD_MAX_ENTRIES,
     normalizeCreditWalletMeta, normalizeCreditMetaPatch, applyCreditMetaPatches,
-    normalizeArisanGroups, normalizeArisanPatch, applyArisanPatches,
+    normalizeArisanGroups, normalizeArisanPatch, applyArisanPatches, mergeArisanRound,
+    arisanGroupHash, stableHash, stableStringify, settingDataDropped, readSettingMapForWrite,
+    SETTING_NEWER_VERSION_MSG, ARISAN_CONFLICT_MSG,
     CREDIT_META_MAX_ENTRIES, CREDIT_META_MAX_INTEREST_PCT,
     ARISAN_MAX_GROUPS, ARISAN_MAX_MEMBERS, ARISAN_MAX_NAME, ARISAN_MAX_BYTES,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance

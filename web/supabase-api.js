@@ -539,7 +539,8 @@
       }
       const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
-      const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(s.creditWalletMeta || {}, patches), (s.wallets || []).map((w) => String(w.id)));
+      const current = fp.readSettingMapForWrite(JSON.stringify(s.creditWalletMeta || {}), fp.normalizeCreditWalletMeta);
+      const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(current, patches), (s.wallets || []).map((w) => String(w.id)));
       const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.creditWalletMeta = clean;
@@ -553,7 +554,15 @@
       }
       const { patches, errors } = fp.normalizeArisanPatch(patch);
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
-      const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(fp.applyArisanPatches(s.arisanGroups || {}, patches), { strict: true });
+      const current = fp.readSettingMapForWrite(JSON.stringify(s.arisanGroups || {}), fp.normalizeArisanGroups);
+      let merged;
+      try {
+        merged = fp.applyArisanPatches(current, patches);
+      } catch (e) {
+        if (e && e.code === 'MK_ARISAN_CONFLICT') e.arisanGroups = cloneVal(current);
+        throw e;
+      }
+      const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(merged, { strict: true });
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.arisanGroups = clean;
       return cloneVal({ arisanGroups: s.arisanGroups });

@@ -75,7 +75,19 @@
     return null;
   }
 
-  function groupSummary(group, today) {
+  // Transaksi arisan yang SUDAH dicatat untuk putaran i (dari keterangan
+  // bentukan contributionTransaction/payoutTransaction). Dipakai supaya
+  // iuran/dapat arisan tidak tercatat dua kali, termasuk bila tanda
+  // lunas gagal tersimpan sesudah transaksinya tercatat (F2).
+  function findRecordedArisanTx(transactions, group, i, kind) {
+    const isPayout = kind === 'payout';
+    const note = (isPayout ? 'Dapat arisan ' : 'Iuran arisan ') + group.name + ' putaran ' + i;
+    const tipe = isPayout ? 'Pemasukan' : 'Pengeluaran';
+    return (Array.isArray(transactions) ? transactions : []).find((tx) => tx && tx.tipe === tipe
+      && String(tx.kategori || '').trim() === CATEGORY && String(tx.keterangan || '').trim() === note) || null;
+  }
+
+  function groupSummary(group, today, transactions) {
     const n = roundCount(group);
     const i = currentRound(group);
     const todayIso = ISO_DAY.test(String(today || '')) ? String(today).slice(0, 10) : '';
@@ -93,8 +105,30 @@
       paidCount: paid.length,
       mePaid: Boolean(group.meId && paid.indexOf(group.meId) !== -1),
       meIsRecipient: Boolean(group.meId && recipient && recipient.id === group.meId),
-      pot: (Number(group.contribution) || 0) * n
+      pot: (Number(group.contribution) || 0) * n,
+      contributionTx: findRecordedArisanTx(transactions, group, i, 'contribution'),
+      payoutTx: findRecordedArisanTx(transactions, group, i, 'payout')
     };
+  }
+
+  // Delta per putaran antara grup saat dibaca dan draf modal Putaran
+  // (F4): hanya yang benar-benar berubah yang dikirim, digabung server.
+  function roundDeltas(orig, draft) {
+    const out = [];
+    for (let i = 1; i <= roundCount(orig); i += 1) {
+      const before = new Set(roundPaidIds(orig, i));
+      const after = new Set(roundPaidIds(draft, i));
+      const recBefore = (orig.rounds && orig.rounds[String(i)] && orig.rounds[String(i)].recipientId) || null;
+      const recAfter = (draft.rounds && draft.rounds[String(i)] && draft.rounds[String(i)].recipientId) || null;
+      const delta = { index: i };
+      if (recBefore !== recAfter) delta.recipientId = recAfter;
+      const addPaid = Array.from(after).filter((id) => !before.has(id));
+      const removePaid = Array.from(before).filter((id) => !after.has(id));
+      if (addPaid.length) delta.addPaid = addPaid;
+      if (removePaid.length) delta.removePaid = removePaid;
+      if (Object.keys(delta).length > 1) out.push(delta);
+    }
+    return out;
   }
 
   // Anggota dari daftar nama (urut giliran). Nama yang sama dengan
@@ -223,7 +257,7 @@
   }
 
   function buildGroupCard(id, group) {
-    const s = groupSummary(group, todayNow());
+    const s = groupSummary(group, todayNow(), (typeof DB !== 'undefined' && DB.transactions) || []);
     const pct = s.done ? 100 : Math.round((s.paidCount / s.rounds) * 100);
     const status = s.done
       ? `<p class="mt-3 text-sm font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5"><i class="ph ph-check-circle text-base" aria-hidden="true"></i>${esc(tr('arisan.done'))}</p>`
@@ -236,12 +270,23 @@
           </div>
           ${group.meId ? `<p class="text-xs font-semibold ${s.mePaid ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-200'}">${esc(tr(s.mePaid ? 'arisan.me_paid' : 'arisan.me_unpaid'))}</p>` : `<p class="text-xs text-slate-500 dark:text-slate-400">${esc(tr('arisan.me_hint'))}</p>`}
         </div>`;
-    const recordBtns = !s.done && group.meId
-      ? `<div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button type="button" ${mkActionAttrs('arisanRecordContribution', [id])} class="min-h-11 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">${esc(tr('arisan.record_mine'))}</button>
-          ${s.meIsRecipient ? `<button type="button" ${mkActionAttrs('arisanRecordPayout', [id])} class="min-h-11 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors">${esc(tr('arisan.record_payout'))}</button>` : ''}
-        </div>`
+    // Iuran putaran ini sudah tercatat tapi tanda setor belum tersimpan:
+    // tombol catat diganti "tandai setor" (tidak bisa tercatat dua kali).
+    let mineBtn = '';
+    if (!s.mePaid && s.contributionTx) {
+      mineBtn = `<button type="button" ${mkActionAttrs('arisanMarkMePaid', [id])} class="min-h-11 px-3 py-2 rounded-xl border border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-200 text-xs font-bold hover:bg-teal-50 dark:hover:bg-teal-500/10 transition-colors">${esc(tr('arisan.mark_me_paid'))}</button>`;
+    } else if (!s.mePaid) {
+      mineBtn = `<button type="button" ${mkActionAttrs('arisanRecordContribution', [id])} class="min-h-11 px-3 py-2 rounded-xl border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors">${esc(tr('arisan.record_mine'))}</button>`;
+    }
+    const payoutBtn = s.meIsRecipient && !s.payoutTx
+      ? `<button type="button" ${mkActionAttrs('arisanRecordPayout', [id])} class="min-h-11 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-500/10 transition-colors">${esc(tr('arisan.record_payout'))}</button>`
       : '';
+    const recordedNote = !s.done && (s.contributionTx || s.payoutTx)
+      ? `<p class="mt-2 text-xs font-semibold text-slate-600 dark:text-slate-300">${esc([s.contributionTx ? fill('arisan.contribution_recorded', { date: fmtDate(String(s.contributionTx.tanggal || '').slice(0, 10)) }) : '', s.payoutTx ? fill('arisan.payout_recorded', { date: fmtDate(String(s.payoutTx.tanggal || '').slice(0, 10)) }) : ''].filter(Boolean).join(' · '))}</p>`
+      : '';
+    const recordBtns = !s.done && group.meId && (mineBtn || payoutBtn)
+      ? `<div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">${mineBtn}${payoutBtn}</div>${recordedNote}`
+      : (!s.done && group.meId ? recordedNote : '');
     return `
       <article class="p-4 sm:p-5 rounded-2xl border border-teal-100 dark:border-teal-500/20 bg-gradient-to-br from-teal-50/80 via-white to-white dark:from-teal-500/10 dark:via-slate-900 dark:to-slate-900">
         <div class="flex items-start justify-between gap-2">
@@ -276,11 +321,42 @@
     renderHtml(list, ids.map((id) => buildGroupCard(id, groups[id])).join(''));
   }
 
+  function isArisanConflict(e) { return Boolean(e && e.code === 'MK_ARISAN_CONFLICT'); }
+
+  // Konflik (F4): grup sudah diubah perangkat lain. Tampilan disegarkan
+  // dari peta terkini yang dibawa error (fallback muat ulang penuh),
+  // lalu pengguna diminta mencoba lagi di atas data baru.
+  async function handleArisanConflict(e) {
+    if (e && e.arisanGroups && typeof e.arisanGroups === 'object') DB.arisanGroups = e.arisanGroups;
+    else if (typeof callServer === 'function' && typeof refreshFromServer === 'function') {
+      try { await refreshFromServer(await callServer('getInitialData')); } catch (_) { /* pesan tetap tampil */ }
+    }
+    renderArisanPanel();
+    await Swal.fire({ icon: 'warning', title: esc(tr('arisan.conflict_title')), text: tr('arisan.conflict_text'), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalCls(false) } });
+  }
+
   async function saveGroupPatch(patch) {
     const saved = await callServer('api_saveArisanGroups', patch);
     if (saved && saved.arisanGroups && typeof saved.arisanGroups === 'object') DB.arisanGroups = saved.arisanGroups;
     renderArisanPanel();
     return saved;
+  }
+
+  // Simpan dengan penanganan konflik + error biasa; true bila tersimpan.
+  async function saveGroupPatchUi(patch) {
+    try {
+      await saveGroupPatch(patch);
+      return true;
+    } catch (e) {
+      if (isArisanConflict(e)) await handleArisanConflict(e);
+      else if (typeof showActionError === 'function') showActionError(e);
+      return false;
+    }
+  }
+
+  function groupBaseHash(group) {
+    const fp = root.FinancePro;
+    return group && fp && typeof fp.arisanGroupHash === 'function' ? fp.arisanGroupHash(group) : null;
   }
 
   function currentMonthIso() { return todayNow().slice(0, 7); }
@@ -360,7 +436,8 @@
           meName: v('ar-me')
         }, g);
         const gid = existingId || newGroupId(Date.now(), Math.random());
-        const patch = { groupId: gid, group };
+        // F4: baseHash = grup seperti yang dilihat saat form dibuka.
+        const patch = { groupId: gid, group, baseHash: existingId ? groupBaseHash(g) : null };
         const fp = root.FinancePro;
         if (fp && typeof fp.normalizeArisanPatch === 'function') {
           const check = fp.normalizeArisanPatch(patch);
@@ -374,11 +451,8 @@
       }
     });
     if (!res.isConfirmed || !res.value) return;
-    try {
-      await saveGroupPatch(res.value);
+    if (await saveGroupPatchUi(res.value)) {
       Swal.fire({ icon: 'success', title: esc(tr('arisan.saved')), timer: 1100, showConfirmButton: false, customClass: { popup: swalCls(false) } });
-    } catch (e) {
-      if (typeof showActionError === 'function') showActionError(e);
     }
   }
 
@@ -396,7 +470,7 @@
       customClass: { popup: swalCls(false) }
     });
     if (!res.isConfirmed) return;
-    try { await saveGroupPatch({ groupId, group: null }); } catch (e) { if (typeof showActionError === 'function') showActionError(e); }
+    await saveGroupPatchUi({ groupId, group: null, baseHash: groupBaseHash(g) });
   }
 
   // Putaran: penerima + centang siapa yang sudah bayar. Disimpan hanya
@@ -454,8 +528,13 @@
         if (sel) sel.addEventListener('change', () => { idx = Number(sel.value) || 1; renderBody(); });
         renderBody();
       },
+      // F4: hanya delta putaran yang berubah dikirim; server
+      // menggabungkannya di atas grup terkini (centang perangkat lain
+      // tidak tertimpa).
       preConfirm: () => {
-        const patch = { groupId, group: draft };
+        const deltas = roundDeltas(g, draft);
+        if (!deltas.length) return { patches: [] };
+        const patch = { patches: deltas.map((round) => ({ groupId, round })) };
         const fp = root.FinancePro;
         if (fp && typeof fp.normalizeArisanPatch === 'function') {
           const check = fp.normalizeArisanPatch(patch);
@@ -464,9 +543,8 @@
         return patch;
       }
     });
-    if (!res.isConfirmed || !res.value) return;
-    if (JSON.stringify(res.value.group) === JSON.stringify(g)) return;
-    try { await saveGroupPatch(res.value); } catch (e) { if (typeof showActionError === 'function') showActionError(e); }
+    if (!res.isConfirmed || !res.value || !res.value.patches.length) return;
+    await saveGroupPatchUi(res.value);
   }
 
   // Konfirmasi pencatatan transaksi arisan (pengeluaran iuranku /
@@ -476,10 +554,18 @@
   async function recordArisanTx(groupId, kind) {
     const g = groupsNow()[groupId];
     if (!g || !g.meId) return;
-    const s = groupSummary(g, todayNow());
+    const s = groupSummary(g, todayNow(), (DB && DB.transactions) || []);
     if (s.done) return;
     const isPayout = kind === 'payout';
     if (isPayout && !s.meIsRecipient) return;
+    // F2: transaksi putaran ini sudah ada (mis. tanda setor gagal
+    // tersimpan sebelumnya) — jangan catat lagi.
+    const already = isPayout ? s.payoutTx : s.contributionTx;
+    if (already) {
+      await Swal.fire({ icon: 'info', title: esc(tr('arisan.already_recorded_title')), text: fill('arisan.already_recorded_text', { i: s.index, date: fmtDate(String(already.tanggal || '').slice(0, 10)) }), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalCls(false) } });
+      renderArisanPanel();
+      return;
+    }
     const roundDay = s.date || todayNow();
     const defDate = roundDay > todayNow() ? todayNow() : roundDay;
     const defAmount = isPayout ? s.pot : g.contribution;
@@ -524,17 +610,38 @@
       : contributionTransaction(g, s.index, v.walletId, v.tanggal, v.nominal);
     try {
       await refreshFromServer(await callServer('api_addTransaction', payload));
-      if (!isPayout && v.mark && !s.mePaid) {
-        await saveGroupPatch({ groupId, group: withPaid(g, s.index, g.meId, true) });
-      }
-      Swal.fire({ icon: 'success', title: esc(tr('arisan.recorded')), timer: 1100, showConfirmButton: false, customClass: { popup: swalCls(false) } });
     } catch (e) {
       if (typeof showActionError === 'function') showActionError(e);
+      return;
     }
+    // F2: transaksi SUDAH tercatat. Gagal menandai setor tidak boleh
+    // tampil sebagai error umum (pengguna akan mencatat ulang); kartu
+    // grup kini menawarkan "tandai setor" saja, bukan catat lagi.
+    if (!isPayout && v.mark && !s.mePaid) {
+      try {
+        await saveGroupPatch({ groupId, round: { index: s.index, addPaid: [g.meId] } });
+      } catch (_) {
+        renderArisanPanel();
+        await Swal.fire({ icon: 'warning', title: esc(tr('arisan.mark_failed_title')), text: tr('arisan.mark_failed_text'), confirmButtonText: esc(tr('btn.tutup')), customClass: { popup: swalCls(false) } });
+        return;
+      }
+    }
+    renderArisanPanel();
+    Swal.fire({ icon: 'success', title: esc(tr('arisan.recorded')), timer: 1100, showConfirmButton: false, customClass: { popup: swalCls(false) } });
   }
 
   function arisanRecordContribution(groupId) { return recordArisanTx(groupId, 'contribution'); }
   function arisanRecordPayout(groupId) { return recordArisanTx(groupId, 'payout'); }
+
+  // Tombol "Tandai iuranku sudah setor" (iuran sudah tercatat, tanda
+  // setor belum): hanya delta putaran, tanpa transaksi apa pun.
+  async function arisanMarkMePaid(groupId) {
+    const g = groupsNow()[groupId];
+    if (!g || !g.meId) return;
+    const s = groupSummary(g, todayNow(), (DB && DB.transactions) || []);
+    if (s.done || s.mePaid) return;
+    await saveGroupPatchUi({ groupId, round: { index: s.index, addPaid: [g.meId] } });
+  }
 
   const api = {
     CATEGORY,
@@ -550,7 +657,9 @@
     newGroupId,
     contributionTransaction,
     payoutTransaction,
-    withPaid
+    withPaid,
+    findRecordedArisanTx,
+    roundDeltas
   };
   root.MkArisan = api;
   Object.assign(root, {
@@ -559,7 +668,8 @@
     openArisanRound,
     deleteArisanGroup,
     arisanRecordContribution,
-    arisanRecordPayout
+    arisanRecordPayout,
+    arisanMarkMePaid
   });
   if (isNode) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

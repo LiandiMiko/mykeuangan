@@ -369,7 +369,7 @@ test('v3.30 jalur setting creditWalletMeta: parser muat awal, demo, cache, DB, h
   assert.match(coreSrc, /function parseCreditWalletMetaSetting\(rawValue\) \{[\s\S]*?fp\.normalizeCreditWalletMeta\(parsed\)\.map/);
   assert.match(coreSrc, /creditWalletMeta: parseCreditWalletMetaSetting\(settings\.creditWalletMeta\),/);
   const api = read('web/supabase-api.js');
-  assert.match(api, /api_saveCreditWalletMeta: \(patch\) => \{[\s\S]*?normalizeCreditMetaPatch\(patch\)[\s\S]*?applyCreditMetaPatches\(s\.creditWalletMeta \|\| \{\}, patches\)[\s\S]*?s\.creditWalletMeta = clean;/);
+  assert.match(api, /api_saveCreditWalletMeta: \(patch\) => \{[\s\S]*?normalizeCreditMetaPatch\(patch\)[\s\S]*?readSettingMapForWrite\(JSON\.stringify\(s\.creditWalletMeta \|\| \{\}\), fp\.normalizeCreditWalletMeta\)[\s\S]*?applyCreditMetaPatches\(current, patches\)[\s\S]*?s\.creditWalletMeta = clean;/);
   assert.match(api, /creditWalletMeta: s\.creditWalletMeta \|\| \{\},/);
   assert.match(read('web/ui-feat-cache.js'), /'creditWalletMeta', 'arisanGroups',/);
   assert.match(read('web/ui-state.js'), /if \(has\('creditWalletMeta'\)\) root\.DB\.creditWalletMeta =/);

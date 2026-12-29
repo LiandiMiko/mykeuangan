@@ -527,8 +527,8 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       const { data: row, error } = await sb.from('settings').select('value').eq('key', 'creditWalletMeta').maybeSingle();
       fail(error);
-      let current = {};
-      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
+      // F3: bentuk yang tidak dikenal versi ini = batal, tidak ditimpa.
+      const current = fp.readSettingMapForWrite(row && row.value, fp.normalizeCreditWalletMeta);
       let walletIds = null;
       try {
         const { data: wallets, error: walletsError } = await sb.from('wallets').select('id');
@@ -541,10 +541,13 @@
       return { creditWalletMeta: clean };
     },
 
-    // v3.30: pelacak arisan (key 'arisanGroups'), PATCH per grup
-    // { groupId, group | null } atau { patches }. Baca-ubah-tulis tidak
-    // atomik — sama dengan api_saveGoalGoldGrams; grup lain tidak
-    // tersentuh oleh perangkat basi.
+    // v3.30: pelacak arisan (key 'arisanGroups'). PATCH per grup:
+    // { groupId, group | null, baseHash } (grup utuh; ditolak bila grup
+    // di server sudah berubah sejak dibaca) atau { groupId, round }
+    // (delta satu putaran, digabung di atas grup terkini), atau
+    // { patches }. Bentuk data server yang tidak dikenal versi ini =
+    // batal (F3). Konflik membawa peta terkini supaya klien bisa
+    // menyegarkan tampilan tanpa muat ulang penuh.
     async api_saveArisanGroups(patch) {
       const fp = window.FinancePro;
       if (!fp || typeof fp.normalizeArisanPatch !== 'function') {
@@ -554,9 +557,14 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       const { data: row, error } = await sb.from('settings').select('value').eq('key', 'arisanGroups').maybeSingle();
       fail(error);
-      let current = {};
-      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
-      const next = fp.applyArisanPatches(current, patches);
+      const current = fp.readSettingMapForWrite(row && row.value, fp.normalizeArisanGroups);
+      let next;
+      try {
+        next = fp.applyArisanPatches(current, patches);
+      } catch (e) {
+        if (e && e.code === 'MK_ARISAN_CONFLICT') e.arisanGroups = current;
+        throw e;
+      }
       const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(next, { strict: true });
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       await setSetting('arisanGroups', JSON.stringify(clean));

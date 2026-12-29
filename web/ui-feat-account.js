@@ -1638,6 +1638,12 @@
           continue;
         }
         if (res.isDenied) { if (typeof root.logout === 'function') root.logout(); return false; }
+        // Review keamanan v3.30 (F7): prompt PIN tidak punya tombol batal,
+        // Esc, atau klik luar. Dismiss hanya terjadi bila Swal lain
+        // (mis. toast "tersimpan" dari simpan yang selesai sesudah app
+        // terkunci) menggantikannya — tampilkan prompt lagi, JANGAN
+        // dihitung PIN salah. Keluar (isDenied) tetap ditangani di atas.
+        if (res.isDismissed) continue;
         const pin = String(res.value || '').trim();
         if (await verifyPinMatches(pin, savedHash)) {
           // PIN benar: simpan di memori sekali (dipakai rewrap DEK saat
