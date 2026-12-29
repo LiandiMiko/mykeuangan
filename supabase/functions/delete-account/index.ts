@@ -291,6 +291,7 @@ Deno.serve(async (req) => {
         retry_after_seconds: gate.retryAfterSeconds,
       }, 429);
     }
+    if (!authData.user.email) return jsonResponse(req, { error: 'Email akun tidak tersedia.' }, 400);
     const { error: passwordError } = await userClient.auth.signInWithPassword({
       email: authData.user.email,
       password: body.password,

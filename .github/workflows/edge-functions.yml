@@ -59,11 +59,15 @@ jobs:
           set -uo pipefail
           entrypoints=$(find . -mindepth 2 -maxdepth 2 -name index.ts -not -path './_shared/*' | sort)
           echo "Entrypoint:"; echo "$entrypoints"
-          # Shell bawaan Actions = bash -e: exit non-nol deno check (45 error
-          # tipe lama di baseline) tidak boleh menghentikan langkah sebelum
-          # ratchet menilai hasilnya. Keputusan lolos/gagal ada di ratchet.
-          rc=0
-          # shellcheck disable=SC2086
-          deno check --frozen $entrypoints > "$RUNNER_TEMP/deno-check.txt" 2>&1 || rc=$?
-          echo "deno check exit: $rc"
-          node ../../scripts/deno-check-ratchet.mjs "$RUNNER_TEMP/deno-check.txt"
+          # Tidak ada lagi utang tipe. Setiap exit non-nol wajib gagal,
+          # termasuk kegagalan yang sebelumnya dicatat sebagai baseline.
+          test -n "$entrypoints"
+          mapfile -t targets <<< "$entrypoints"
+          for target in "${targets[@]}"; do test -s "$target"; done
+          if deno check --frozen "${targets[@]}" > "$RUNNER_TEMP/deno-check.txt" 2>&1; then
+            echo "Deno check lulus untuk ${#targets[@]} fungsi tanpa error tipe."
+          else
+            cat "$RUNNER_TEMP/deno-check.txt"
+            node ../../scripts/deno-check-ratchet.mjs "$RUNNER_TEMP/deno-check.txt"
+            exit 1
+          fi

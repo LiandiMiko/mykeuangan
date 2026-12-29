@@ -1786,6 +1786,7 @@
   // dengan layar kunci penuh yang opaque (mkPinLockOverlay) + blur
   // sebagai lapisan kedua — angka tidak lagi terlihat samar.
   function lockForIdle() {
+    root.stopLocalRevision?.();
     try { sessionStorage.removeItem('mk_pin_unlocked'); } catch (_) { /* ignore */ }
     closeSensitiveSheets();
     clearPinDataKey();

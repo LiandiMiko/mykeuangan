@@ -275,7 +275,7 @@ export async function verifyRpIdHash(authData: Uint8Array, rpId: string): Promis
 // maupun panjang 0x81/0x82 (defensif; DER P-256 asli hanya 70-72 byte
 // sehingga bentuk pendek sudah cukup). Byte sisa setelah SEQUENCE
 // ditolak — DER yang terpotong atau ditempeli sampah tidak lolos.
-export function derSignatureToP1363(signature: Uint8Array): Uint8Array {
+export function derSignatureToP1363(signature: Uint8Array): Uint8Array<ArrayBuffer> {
   const bytes = signature;
   let pos = 0;
   const need = (n: number): void => {
@@ -328,7 +328,7 @@ export async function verifyAssertionSignature(
   clientDataJSON: Uint8Array<ArrayBuffer>,
   signature: Uint8Array<ArrayBuffer>,
 ): Promise<boolean> {
-  let rawSignature: Uint8Array;
+  let rawSignature: Uint8Array<ArrayBuffer>;
   try {
     rawSignature = derSignatureToP1363(signature);
   } catch {
@@ -452,13 +452,15 @@ async function handleRequest(req: Request): Promise<Response> {
   const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
   if (!tokenMatch) return jsonResponse(req, { error: 'Sesi login tidak valid.' }, 401);
 
-  let body: unknown;
+  let parsed: unknown;
   try {
-    body = await req.json();
+    parsed = await req.json();
   } catch {
     return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
   }
-  if (!isRecord(body)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
+
+  if (!isRecord(parsed)) return jsonResponse(req, { error: 'Permintaan tidak valid.' }, 400);
+  const body: Record<string, unknown> = parsed;
 
   const { createClient } = await import('npm:@supabase/supabase-js@2.119.2');
   const userClient = createClient(supabaseUrl, anonKey, {
@@ -470,7 +472,8 @@ async function handleRequest(req: Request): Promise<Response> {
 
   const { data: authData, error: authError } = await userClient.auth.getUser(tokenMatch[1]);
   if (authError || !authData.user) return jsonResponse(req, { error: 'Sesi login tidak valid.' }, 401);
-  const userId = authData.user.id as string;
+  const userId = authData.user.id;
+  const email = authData.user.email;
 
   const reqOrigin = (req.headers.get('origin') || '').trim().replace(/\/+$/, '');
   const allowedOrigin = resolveAllowedOrigin(req);
@@ -551,9 +554,9 @@ async function handleRequest(req: Request): Promise<Response> {
           code: 'password_recently_changed',
         }, 403);
       }
-      if (body.proofMethod === 'password' && password && authData.user.email) {
+      if (body.proofMethod === 'password' && password && email) {
         const { error: passwordError } = await userClient.auth.signInWithPassword({
-          email: authData.user.email, password,
+          email, password,
         });
         verified = !passwordError;
         if (verified) {

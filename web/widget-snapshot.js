@@ -384,6 +384,7 @@
         lastResult = { ok: false, reason: 'tidak ada data snapshot', at: now };
         return false;
       }
+      snapshot.lang = root.document?.documentElement?.lang === 'en' ? 'en' : 'id';
       var fingerprint = snapshotFingerprint(snapshot);
       if (!opts.force && fingerprint !== null && fingerprint === lastPushedFingerprint) {
         lastResult = { ok: false, reason: 'tidak berubah sejak push terakhir', at: now };
@@ -432,11 +433,12 @@
       if (!root.isDataReady || isPinLocked()) return false;
       var plugin = getWidgetPlugin();
       if (!plugin || typeof plugin.getLaunchAction !== 'function') return false;
+      var owner = root.__mkAuthUserId;
       var res = await plugin.getLaunchAction();
       var action = res && res.action ? String(res.action) : '';
       if (!action) return false;
       setTimeout(function () {
-        if (root.isDataReady && !isPinLocked()) dispatchWidgetAction(action);
+        if (owner === root.__mkAuthUserId && root.isDataReady && !isPinLocked()) dispatchWidgetAction(action);
       }, 120);
       return true;
     } catch (_) {

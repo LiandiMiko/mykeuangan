@@ -183,6 +183,18 @@
     </div>
   </div>
 
+  <details id="cashReview" class="mb-4 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm">
+    <summary class="cursor-pointer py-3 min-h-11 font-bold">Evaluasi bulanan</summary>
+    <div class="space-y-2 pb-3 break-words" role="status"></div>
+    <label hidden class="pb-3"><span>Kurangi kategori terbesar</span>
+      <select class="min-h-11 p-2 mb-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">
+        <option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option>
+      </select>
+    </label>
+    <button type="button" id="reviewReminder" hidden class="min-h-11 mb-3 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold"></button>
+    <p id="reviewReminderStatus" aria-live="polite"></p>
+  </details>
+
   <!-- CASHFLOW RUNWAY STRIP — v3.20.29 urutan global #2: tepat
     sesudah hero + Catat Kilat (dulu di bawah banner due recurring) -->
   <details id="dashMoreDetails" class="mb-4 sm:mb-5 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 mk-card-surface px-4 py-2">

@@ -44,6 +44,7 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
 
     private static final int REQ_OPEN_APP = 1001;
     private static final int REQ_RECORD_EXPENSE = 1002;
+    private static final int REQ_RECORD_INCOME = 1003;
 
     private static final String ACTION_OPEN_APP = "com.mykeuguech.app.WIDGET_OPEN";
     private static final String ACTION_RECORD_EXPENSE = "com.mykeuguech.app.WIDGET_RECORD";
@@ -115,6 +116,15 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         intent.putExtra(WidgetSnapshotPlugin.EXTRA_WIDGET_ACTION, "pengeluaran");
         return PendingIntent.getActivity(context, REQ_RECORD_EXPENSE, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent recordIncomeIntent(Context context) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.setAction(ACTION_RECORD_EXPENSE);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra(WidgetSnapshotPlugin.EXTRA_WIDGET_ACTION, "pemasukan");
+        return PendingIntent.getActivity(context, REQ_RECORD_INCOME, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -241,6 +251,12 @@ public abstract class MkWidgetProvider extends AppWidgetProvider {
 
         views.setOnClickPendingIntent(R.id.mk_widget_root, openAppIntent(context));
         if (!compact) {
+            boolean en = snap != null && "en".equals(snap.optString("lang"));
+            views.setTextViewText(R.id.mk_widget_record, en ? "− Expense" : "− Keluar");
+            views.setTextViewText(R.id.mk_widget_income, en ? "+ Income" : "+ Masuk");
+            views.setInt(R.id.mk_widget_income, "setBackgroundResource", chipFor(theme));
+            views.setTextColor(R.id.mk_widget_income, chipTextColor);
+            views.setOnClickPendingIntent(R.id.mk_widget_income, recordIncomeIntent(context));
             views.setInt(R.id.mk_widget_record, "setBackgroundResource", chipFor(theme));
             views.setTextColor(R.id.mk_widget_record, chipTextColor);
             views.setOnClickPendingIntent(R.id.mk_widget_record, recordExpenseIntent(context));

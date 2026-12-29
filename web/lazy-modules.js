@@ -105,6 +105,7 @@
     // ui-feat-backup.js (+ restore backup yang dipisah, dimuat duluan)
     exportExcel: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
     exportBackupJson: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
+    manageLocalRevisions: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
     triggerRestoreJson: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
     handleRestoreJsonFile: ['finance-analysis-restore.js', 'ui-feat-backup.js'],
     openFinancialStatementModal: ['finance-analysis-restore.js', 'ui-feat-backup.js'],

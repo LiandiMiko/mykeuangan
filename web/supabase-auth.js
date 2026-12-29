@@ -288,6 +288,7 @@
   }
 
   async function finishLogin(session) {
+    window.stopLocalRevision?.();
     const wasDataReady = window.isDataReady === true;
     window.__mkAuthUserId = '';
     const user = session && session.user;
@@ -1117,6 +1118,7 @@
   // deleteOwnAccountFlow after api_deleteOwnAccount succeeds), where the
   // queue can never sync again. Normal logouts must go through the guard.
   window.logout = async function (opts) {
+    window.stopLocalRevision?.();
     if (window.__mkDemoMode && typeof window.exitDemoMode === 'function') {
       await window.exitDemoMode('login');
       return;
@@ -1243,6 +1245,7 @@
     if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') {
       sb.auth.onAuthStateChange((event,session) => {
         if (event==='SIGNED_OUT' || (window.__mkAuthUserId && session?.user?.id && session.user.id!==window.__mkAuthUserId)) {
+          window.stopLocalRevision?.();
           const wasActive=Boolean(window.__mkAuthUserId);
           if (wasActive && window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
           window.__mkAuthUserId='';

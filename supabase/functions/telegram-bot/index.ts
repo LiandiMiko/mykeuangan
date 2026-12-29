@@ -15,13 +15,17 @@ import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
 
 import { navigate, privatePanel } from './navigation.ts';
 
+function acknowledge(c: Ctx, cbq: Any) {
+  const data = String(cbq.data || '');
+  const slow = /^mk:(balance|summary|chart|today|tips|month|budget|repeat|day:)/.test(data);
+  return tgWithToken(c.token ?? TOKEN, 'answerCallbackQuery', {
+    callback_query_id: cbq.id, ...(slow ? {text:'⏳ …'} : {})
+  }).catch(() => false);
+}
+
 async function handleCallback(c: Ctx, cbq: Any) {
   // Callback harus dijawab lewat bot yang sama yang mengirim tombolnya.
   const data: string = cbq.data || '';
-  const slow = /^mk:(balance|summary|chart|today|tips|month|budget|repeat|day:)/.test(data);
-  await tgWithToken(c.token ?? TOKEN, 'answerCallbackQuery', {
-    callback_query_id: cbq.id, ...(slow ? {text:'⏳ …'} : {})
-  }).catch(() => false);
   if (data.startsWith('mk:')) {
     // A receipt is permanent. Start a separate panel for its navigation.
     return navigate(c,data === 'mk:again' ? 'add' : data.slice(3),data === 'mk:again' || data.startsWith('mk:edit:') ? undefined : cbq.message.message_id);
@@ -300,14 +304,14 @@ Deno.serve(async (req) => {
     if (!await isActiveUser(reg.user_id)) { await sendWithToken(requestToken, chat, 'Akun ini sedang dinonaktifkan.'); return new Response('ok'); }
 
     const c: Ctx = { chat, uid: reg.user_id, name: from.first_name || 'User', token: requestToken };
+    const cb = update.callback_query;
+    const ack = cb ? acknowledge(c, cb) : Promise.resolve();
     try {
-      const cb = update.callback_query;
       const action = String(cb?.data || '');
       const key = action.startsWith('mk:') ? action.slice(3) : '';
       // A private panel must not prevent the user from stopping reminders.
       const optOut = /^rem_off_(weekly|bill|nudge|haul|all)$/.test(action) || /^\/?pengingat\s+mati(?:\s|$)/i.test(String(update.message?.text || ''));
       if (!optOut && await privatePanel(c,key)) {
-        if (cb) await tgWithToken(c.token ?? TOKEN,'answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>false);
         await navigate(c,key === 'unlock' ? 'unlock':'locked',key === 'unlock' || key === 'privacy-on' ? cb?.message?.message_id : undefined);
       } else if (update.callback_query) await handleCallback(c, update.callback_query);
       else await handleMessage(c, update.message);
@@ -317,6 +321,8 @@ Deno.serve(async (req) => {
       failed = true;
       console.error('handler error', e);
       await sendWithToken(requestToken, chat, '❌ Gagal memproses permintaan. Coba lagi sebentar lagi ya.');
+    } finally {
+      await ack;
     }
   } catch (e) {
     failed = true;

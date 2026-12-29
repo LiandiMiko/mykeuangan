@@ -136,9 +136,8 @@
     return JSON.parse(new TextDecoder().decode(plainBuf));
   }
 
-  async function exportBackupJson() {
-    const todayStr = localToday();
-    const snapshot = {
+  function personalSnapshot() {
+    return {
       exportedAt: new Date().toISOString(),
       schemaVersion: PERSONAL_BACKUP_SCHEMA_VERSION,
       scope: 'personal',
@@ -196,6 +195,139 @@
           mimeType: a.mimeType, sizeBytes: a.sizeBytes, width: a.width, height: a.height
         }))
     };
+  }
+
+  // Revisi lokal per akun. Hanya ciphertext dan waktu yang masuk IndexedDB.
+  let revisionSession;
+  const localText = (id, en) => root.document.documentElement.lang === 'en' ? en : id;
+
+  function revisionOwner() {
+    if (!root.isDataReady || root.__mkDemoMode || root.document.hidden ||
+        root.__mkWidgetSnapshot?.isPinLocked?.()) return '';
+    return root.__mkAuthUserId || '';
+  }
+
+  function stopLocalRevision() {
+    if (revisionSession) root.clearTimeout(revisionSession.timer);
+    revisionSession = null;
+  }
+
+  function revisions(uid, entry) {
+    return new Promise((resolve, reject) => {
+      const open = root.indexedDB.open('mk-personal-revisions', 1);
+      open.onupgradeneeded = () => open.result.createObjectStore('copies');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('copies', entry ? 'readwrite' : 'readonly');
+        const store = tx.objectStore('copies');
+        const read = store.get(uid);
+        let list;
+        read.onsuccess = () => {
+          list = read.result || [];
+          if (entry) {
+            if (revisionOwner() !== uid || revisionSession !== entry.session) return tx.abort();
+            list = [{ at: entry.at, envelope: entry.envelope }, ...list].slice(0, 5);
+            store.put(list, uid);
+          }
+        };
+        tx.oncomplete = () => { db.close(); resolve(list); };
+        tx.onabort = () => { db.close(); reject(tx.error); };
+      };
+    });
+  }
+
+  async function saveRevision(session) {
+    const {uid, pass} = session;
+    if (session !== revisionSession || revisionOwner() !== uid) return;
+    const snapshot = personalSnapshot();
+    snapshot.revisionOwner = uid;
+    const envelope = await encryptBackupPayload(snapshot, pass);
+    const decoded = await decryptBackupPayload(envelope, pass);
+    if (session !== revisionSession || revisionOwner() !== uid) return;
+    if (decoded.revisionOwner !== uid || !FinanceAnalysis.prepareBackupRestorePayload(decoded, DB).valid) {
+      throw new Error('Invalid backup');
+    }
+    await revisions(uid, { session, envelope, at: snapshot.exportedAt });
+    if (session === revisionSession) {
+      session.timer = root.setTimeout(() => {
+        saveRevision(session).catch(() => revisionFailure(session));
+      }, 15 * 60 * 1000);
+    }
+  }
+
+  function revisionFailure(session) {
+    if (session !== revisionSession) return;
+    stopLocalRevision();
+    if (revisionOwner() === session.uid) Swal.fire({ icon: 'error',
+      title: localText('Cadangan lokal berhenti', 'Local backup stopped'),
+      text: localText('Periksa data dan ruang penyimpanan perangkat.', 'Check your data and available storage.') });
+  }
+
+  async function manageLocalRevisions() {
+    const uid = revisionOwner();
+    const l = localText;
+    if (!uid) return Swal.fire({ text: l('Masuk dan buka kunci akun pribadi.', 'Sign in and unlock your account.') });
+    try {
+      const list = await revisions(uid);
+      if (uid !== revisionOwner()) return;
+      const active = revisionSession?.uid === uid;
+      const menu = await Swal.fire({
+        title: l('Cadangan lokal', 'Local backups'),
+        text: l('Simpan 5 salinan terenkripsi terakhir, tiap 15 menit selama tab terlihat. Berhenti saat tab tersembunyi atau terkunci. Unduh salinan agar aman jika data perangkat dihapus.',
+          'Keep the last 5 encrypted copies every 15 minutes while visible. Stops when hidden or locked. Download a copy in case device data is cleared.'),
+        confirmButtonText: active ? l('Hentikan', 'Stop') : l('Aktifkan', 'Enable'),
+        showDenyButton: !!list.length, denyButtonText: l('Periksa salinan', 'Review copies'),
+        showCancelButton: true, cancelButtonText: t('btn.batal')
+      });
+      if (uid !== revisionOwner() || (!menu.isDenied && !menu.isConfirmed)) return;
+      if (menu.isConfirmed && active) return stopLocalRevision();
+      let selected;
+      if (menu.isDenied) {
+        const pick = await Swal.fire({ title:l('Pilih waktu', 'Choose time'), input:'select',
+          inputOptions: Object.fromEntries(list.map((item,i) => [String(i), new Date(item.at).toLocaleString()])),
+          showCancelButton:true });
+        if (!pick.isConfirmed || uid !== revisionOwner()) return;
+        selected = list[Number(pick.value)];
+        if (!selected) return;
+      }
+      const result = await Swal.fire({ title: l('Kata sandi cadangan', 'Backup password'), input: 'password',
+        text: l('Minimal 12 karakter. Simpan sendiri kata sandinya.', 'At least 12 characters. Keep your password safe.'),
+        inputAttributes: { minlength:'12', autocomplete:'off' }, showCancelButton: true,
+        inputValidator: v => v.length < 12 ? l('Minimal 12 karakter', 'At least 12 characters') : undefined });
+      if (!result.isConfirmed || uid !== revisionOwner()) return;
+      if (selected) {
+        const data = await decryptBackupPayload(selected.envelope, result.value);
+        if (uid !== revisionOwner() || data.revisionOwner !== uid) return;
+        const plan = FinanceAnalysis.prepareBackupRestorePayload(data, DB);
+        if (!plan.valid) throw new Error('Invalid backup');
+        const preview = await Swal.fire({ title: l('Simulasi pemulihan', 'Recovery preview'),
+          text: plan.newTransactions.length + l(' kandidat transaksi baru. Periksa perubahan lewat Pulihkan JSON setelah mengunduh.', ' candidate transactions. Review changes with Restore JSON after download.'),
+          confirmButtonText:l('Unduh terenkripsi', 'Download encrypted'), showCancelButton:true });
+        if (preview.isConfirmed && uid === revisionOwner()) {
+          downloadOrShareText(JSON.stringify(selected.envelope), 'MyKeuGuech-' + Date.parse(selected.at) + '.json', 'application/json');
+        }
+        return;
+      }
+      stopLocalRevision();
+      const session = { uid, pass: result.value };
+      revisionSession = session;
+      try { await saveRevision(session); } catch (_) { return revisionFailure(session); }
+      if (revisionSession === session && uid === revisionOwner()) {
+        Swal.fire({ icon:'success', title:l('Salinan pertama tersimpan', 'First copy saved') });
+      }
+    } catch (_) {
+      if (uid === revisionOwner()) Swal.fire({ icon:'error', title:l('Periksa kata sandi atau penyimpanan', 'Check password or storage') });
+    }
+  }
+  root.document?.addEventListener?.('visibilitychange', () => {
+    if (root.document.hidden) stopLocalRevision();
+  });
+  root.addEventListener?.('pagehide', stopLocalRevision);
+
+  async function exportBackupJson() {
+    const todayStr = localToday();
+    const snapshot = personalSnapshot();
     const choice = await Swal.fire({
       title: 'Ekspor Backup JSON',
       // Gelombang 4 (R19): peringatan jelas bahwa JSON biasa TIDAK
@@ -729,5 +861,5 @@
     });
   }
 
-  Object.assign(root, { exportExcel, safeExcelCell, exportBackupJson, triggerRestoreJson, handleRestoreJsonFile, openFinancialStatementModal, encryptBackupPayload, decryptBackupPayload, resolveRestoredWalletId, buildRestoreRpcPayload, BACKUP_PBKDF2_ITERATIONS, BACKUP_MIN_PASSWORD_LENGTH });
+  Object.assign(root, { manageLocalRevisions, stopLocalRevision, exportExcel, safeExcelCell, exportBackupJson, triggerRestoreJson, handleRestoreJsonFile, openFinancialStatementModal, encryptBackupPayload, decryptBackupPayload, resolveRestoredWalletId, buildRestoreRpcPayload, BACKUP_PBKDF2_ITERATIONS, BACKUP_MIN_PASSWORD_LENGTH });
 })(typeof window !== 'undefined' ? window : globalThis);
