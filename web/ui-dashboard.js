@@ -1139,6 +1139,44 @@
     }));
   }
 
+  function bindReviewReminder(card, label) {
+    const button = card.querySelector('#reviewReminder');
+    const status = card.querySelector('#reviewReminderStatus');
+    const native = root.Capacitor;
+    if (!button || native?.getPlatform?.() !== 'android' || !native.isPluginAvailable?.('LocalNotifications')) return;
+    const notifications = native.Plugins.LocalNotifications;
+    button.hidden = false;
+    button.textContent = label('Pengingat perangkat · besok 19.00', 'Device reminder · tomorrow 7 PM');
+    button.onclick = async () => {
+      const id = 339019;
+      button.disabled = true;
+      try {
+        const pending = await notifications.getPending();
+        const exists = pending.notifications.some(n => n.id === id);
+        if (exists) {
+          await notifications.cancel({ notifications: [{ id }] });
+          status.textContent = label('Pengingat dibatalkan.', 'Reminder cancelled.');
+        } else {
+          const permission = await notifications.requestPermissions();
+          if (permission.display !== 'granted') {
+            status.textContent = label('Izin notifikasi belum diberikan.', 'Notifications are disabled.');
+            return;
+          }
+          const at = new Date();
+          at.setDate(at.getDate() + 1);
+          at.setHours(19, 0, 0, 0);
+          await notifications.schedule({ notifications: [{ id, title:'MyKeuGuech',
+            body:label('Waktunya meninjau catatan.', 'Time to review your records.'), schedule:{ at } }] });
+          status.textContent = label('Terjadwal. Ketuk lagi untuk membatalkan.', 'Scheduled. Tap again to cancel.');
+        }
+      } catch (_) {
+        status.textContent = label('Periksa pengaturan notifikasi.', 'Check notification settings.');
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+
   function renderCashReview() {
     const card = document.getElementById('cashReview');
     if (!card || !card.querySelector) return;
@@ -1182,6 +1220,7 @@
         result.textContent = label('Data belum siap. Tutup lalu buka lagi.', 'Data unavailable. Close and reopen to retry.');
       }
     };
+    bindReviewReminder(card, label);
     card.ontoggle = draw;
     select.onchange = draw;
     draw();

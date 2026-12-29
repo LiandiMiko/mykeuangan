@@ -3,7 +3,13 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.34.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.39.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+
+**v3.39.0 · Evaluasi bulanan dan cadangan perangkat** — Di Ringkasan, buka Evaluasi bulanan untuk membandingkan pengeluaran dua periode gajian IDR. Skor tabungan mencapai 100 bila sisa arus kas minimal 20% dari pemasukan. Simulasi mengurangi pengeluaran kategori terbesar dan mengalokasikan seluruh sisa ke target rupiah pertama yang belum tercapai. Angka berubah selama periode berjalan. Perhitungan dilakukan di perangkat.
+
+Laporan → Cadangan lokal menyimpan hingga lima salinan terenkripsi per akun di perangkat. Pilih Aktifkan dan buat kata sandi khusus. Salinan pertama dibuat segera, berikutnya tiap 15 menit selama tab terlihat. Mengunci atau meninggalkan tab menghentikan sesi. Unduh salinan ke tempat aman sebelum membersihkan penyimpanan. Gunakan Pulihkan JSON untuk meninjau dan mengonfirmasi penggabungan. Foto struk dan kas bersama tidak disalin.
+
+Widget Android 4×2 membuka formulir pengeluaran atau pemasukan. Pengingat evaluasi sekali untuk besok pukul 19.00 waktu perangkat dapat dibatalkan dengan mengetuk ulang. Tidak ada nominal dalam notifikasi.
 
 **v3.34.0 · Telegram dan Mini App** — Buka `/menu` → Catat untuk memilih dompet IDR, kategori dan nominal sebelum menyimpan. Lainnya → Privasi membatasi balasan interaktif sampai dimatikan. Pesan lama dan pengingat terjadwal tetap terlihat. Dari Asisten AI, grafik dan estimasi dihitung lokal tanpa panggilan AI. Buka aplikasi menampilkan dashboard tujuh hari dengan autentikasi biasa. [Audit 088](./anti-slop/audit-088-telegram-roadmap-2026-12-29.md).
 
@@ -16,7 +22,7 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.34.0-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.39.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -1051,9 +1057,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.34.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.34.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.34.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.39.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.39.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.39.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

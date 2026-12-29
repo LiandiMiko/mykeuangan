@@ -774,10 +774,23 @@
   // Gelombang 4: wrapper pembatas percobaan. Cooldown aktif -> jangan
   // panggil authenticator sama sekali. Sukses menghapus counter
   // biometrik; gagal (false) menambah counter; null tidak dihitung.
+  let unlocking = false;
   async function tryBiometricUnlock() {
+    if (unlocking) return false;
+    const owner = root.__mkAuthUserId;
+    unlocking = true;
+    try {
+      return await verifySinglePrompt(owner);
+    } finally {
+      unlocking = false;
+    }
+  }
+
+  async function verifySinglePrompt(owner) {
     if (getBiometricCooldownSeconds() > 0) return false;
     let result = null;
     try { result = await tryBiometricUnlockInner(); } catch (_) { result = false; }
+    if (owner !== root.__mkAuthUserId) return false;
     if (result === true) { clearBiometricFailures(); return true; }
     if (result === false) recordBiometricFailure();
     return false;
