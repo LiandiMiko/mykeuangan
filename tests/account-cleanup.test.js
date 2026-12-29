@@ -237,3 +237,21 @@ test('cleanup: schedule.sql meng-guard unschedule — job yang belum ada tidak b
   // Komentar lama yang salah ("tidak error, mengembalikan false") harus sudah diperbaiki.
   assert.doesNotMatch(scheduleSql, /tidak error \(mengembalikan false\)/);
 });
+
+for (const offset of [0,1,2,3,4,5,6]) {
+  test('akun lama hari ke-100, jeda pengingat +' + offset + ' hari WIB', () => {
+    const old = {...active, reminder_at:at(100).toISOString(), reminder_day:100};
+    assert.equal(classifyUser(old,at(100+offset)).action,offset===6?'suspend':'skip');
+  });
+}
+test('hari pengingat palsu tidak mempersingkat jarak kalender',()=>{
+  assert.equal(classifyUser({...reminded,reminder_at:at(99).toISOString()},at(100)).action,'skip');
+});
+test('hari ke-14 sampai ke-20 memenuhi tepat enam hari',()=>{
+  assert.equal(classifyUser({...active,reminder_at:at(14).toISOString(),reminder_day:14},at(20)).action,'suspend');
+});
+test('permintaan tertunda setelah penangguhan terlambat tetap mendapat jeda',()=>{
+  const late = {...warned,suspended_at:at(106).toISOString(),final_warning_at:at(107).toISOString(),pending:true};
+  assert.equal(classifyUser(late,at(108)).action,'skip');
+  assert.equal(classifyUser(late,at(115)).action,'delete');
+});

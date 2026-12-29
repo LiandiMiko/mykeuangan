@@ -50,7 +50,7 @@ export const REMINDER_DEFAULT_HOUR_WIB = 19;
 /** Nudge hanya bila belum ada catatan selama ini (hari kalender). */
 export const NUDGE_AFTER_DAYS = 3;
 /** Pengingat berhenti total mulai hari tidak aktif ini
- *  (selaras WARNING_DAY account-cleanup = 6). */
+ *  (keputusan pemilik, terpisah dari jadwal siklus akun). */
 export const REMINDER_STOP_INACTIVE_DAYS = 6;
 
 export function reminderDefaultSettings(): ReminderSettings {

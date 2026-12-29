@@ -1069,7 +1069,6 @@
     const panel = document.getElementById('mkMini');
     if (!panel || !root.isDataReady) return;
     const en = document.documentElement.lang === 'en';
-    const l = (id, english) => en ? english : id;
     const hidden = root.hideNominal;
     const rows = DB.transactions || [];
     const format = n => hidden ? '••••••' : formatRupiah(n).replace(',00', '');
@@ -1089,9 +1088,10 @@
     panel.classList.add('mk-privacy-target');
     const dashboard = document.getElementById('view-dashboard');
     dashboard.classList.toggle('mk-compact',panel.dataset.full!=='1');
-    const action = (text,fn) => {
+    const action = (text,name,arg) => {
       const b = document.createElement('button');
-      b.type='button'; b.textContent=text; b.addEventListener('click',fn);
+      b.type='button'; b.textContent=text; b.dataset.action=name;
+      if (arg !== undefined) b.dataset.arg=String(arg);
       return b;
     };
     const el = (tag, cls, text) => {
@@ -1100,8 +1100,8 @@
       return node;
     };
     const header = el('div','mini-top');
-    header.append(el('strong','',l('Arus kas · 7 hari','Cash flow · 7 days')),
-      action(hidden?l('Tampilkan','Reveal'):l('Samarkan','Hide'),()=>root.toggleHideNominal()));
+    header.append(el('strong','',t('review.cash_flow_7_days')),
+      action(hidden?t('review.reveal'):t('review.hide'),'toggleHideNominal'));
     const value = el('h2','mini-total',format(net));
     const plot = el('div','mini-plot');
     const selected = el('div','mini-readout');
@@ -1110,10 +1110,10 @@
       panel.dataset.day=String(idx);
       Array.from(plot.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===idx)));
       const d=days[idx];
-      selected.textContent=d.key.slice(5).split('-').reverse().join('/')+' · '+l('Masuk ','In ')+format(d.income)+' · '+l('Keluar ','Out ')+format(d.expense);
+      selected.textContent=d.key.slice(5).split('-').reverse().join('/')+' · '+t('review.in')+format(d.income)+' · '+t('review.out')+format(d.expense);
     };
     days.forEach((d,i)=>{
-      const b=action('',()=>choose(i));
+      const b=action('','selectMiniDay',i);
       b.setAttribute('aria-label',d.label+' '+d.key);
       const bars=el('span','mini-bars');
       for(const k of ['income','expense']){
@@ -1125,30 +1125,47 @@
     });
     choose(Number(panel.dataset.day || 6));
     const actions=el('div','mini-actions');
-    actions.append(action(l('＋ Pemasukan','＋ Income'),()=>root.openForm('Pemasukan')),
-      action(l('− Pengeluaran','− Expense'),()=>root.openForm('Pengeluaran')),
-      action(l('Riwayat','History'),()=>root.switchView('histori')),
-      action(l('Kalender','Calendar'),()=>{
-        panel.dataset.full='1';
-        renderMiniPanel();
-        document.getElementById('dashKalenderCard')?.scrollIntoView({block:'start'});
-      }));
-    const full = dashboard.classList.contains('mk-compact') ? l('Lihat dashboard lengkap','Open full dashboard') : l('Tampilan ringkas','Compact view');
-    panel.replaceChildren(header,value,plot,selected,actions,action(full,()=>{
-      panel.dataset.full=panel.dataset.full==='1'?'0':'1'; renderMiniPanel();
-    }));
+    actions.append(action(t('review.income'),'openForm','Pemasukan'),
+      action(t('review.expense'),'openForm','Pengeluaran'),
+      action(t('review.history'),'switchView','histori'),
+      action(t('review.calendar'),'toggleMiniDashboard','calendar'));
+    const full = dashboard.classList.contains('mk-compact') ? t('review.open_full_dashboard') : t('review.compact_view');
+    panel.replaceChildren(header,value,plot,selected,actions,action(full,'toggleMiniDashboard'));
   }
 
-  function bindReviewReminder(card, label) {
+  function selectMiniDay(day) {
+    const panel = document.getElementById('mkMini');
+    if (!panel || !/^[0-6]$/.test(String(day))) return;
+    panel.dataset.day = String(day);
+    renderMiniPanel();
+    panel.querySelector('.mini-plot [aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+
+  function toggleMiniDashboard(mode) {
+    const panel = document.getElementById('mkMini');
+    if (!panel) return;
+    panel.dataset.full = mode === 'calendar' || panel.dataset.full !== '1' ? '1' : '0';
+    renderMiniPanel();
+    if (mode === 'calendar') document.getElementById('dashKalenderCard')?.scrollIntoView({block:'start'});
+  }
+
+  async function reviewReminderAction(schedule = false) {
+    const card = document.getElementById('cashReview');
+    if (!card) return;
     const button = card.querySelector('#reviewReminder');
     const status = card.querySelector('#reviewReminderStatus');
     const native = root.Capacitor;
     if (!button || native?.getPlatform?.() !== 'android' || !native.isPluginAvailable?.('LocalNotifications') ||
         !native.Plugins?.LocalNotifications) return;
     const notifications = native.Plugins.LocalNotifications;
+    const showStatus = key => {
+      status.dataset.i18n = key;
+      status.textContent = t(key);
+    };
+    if (status.dataset.i18n) showStatus(status.dataset.i18n);
     button.hidden = false;
-    button.textContent = label('Pengingat perangkat · besok 19.00', 'Device reminder · tomorrow 7 PM');
-    button.onclick = async () => {
+    button.textContent = t('review.device_reminder_tomorrow_7_pm');
+    if (schedule && !button.disabled) {
       const id = 339019;
       button.disabled = true;
       try {
@@ -1156,38 +1173,37 @@
         const exists = pending.notifications.some(n => n.id === id);
         if (exists) {
           await notifications.cancel({ notifications: [{ id }] });
-          status.textContent = label('Pengingat dibatalkan.', 'Reminder cancelled.');
+          showStatus('review.reminder_cancelled');
         } else {
           const permission = await notifications.requestPermissions();
           if (permission.display !== 'granted') {
-            status.textContent = label('Izin notifikasi belum diberikan.', 'Notifications are disabled.');
+            showStatus('review.notifications_are_disabled');
             return;
           }
           const at = new Date();
           at.setDate(at.getDate() + 1);
           at.setHours(19, 0, 0, 0);
           await notifications.schedule({ notifications: [{ id, title:'MyKeuGuech',
-            body:label('Waktunya meninjau catatan.', 'Time to review your records.'), schedule:{ at } }] });
-          status.textContent = label('Terjadwal. Ketuk lagi untuk membatalkan.', 'Scheduled. Tap again to cancel.');
+            body:t('review.time_to_review_your_records'), schedule:{ at } }] });
+          showStatus('review.scheduled_tap_again_to_cancel');
         }
       } catch (_) {
-        status.textContent = label('Periksa pengaturan notifikasi.', 'Check notification settings.');
+        showStatus('review.check_notification_settings');
       } finally {
         button.disabled = false;
       }
-    };
+    }
   }
 
   function renderCashReview() {
     const card = document.getElementById('cashReview');
     if (!card || !card.querySelector) return;
-    const label = (id, en) => document.documentElement.lang === 'en' ? en : id;
     const title = card.querySelector('summary');
     const result = card.querySelector('[role="status"]');
     const select = card.querySelector('select');
     const controls = card.querySelector('label');
-    title.textContent = label('Evaluasi bulanan', 'Monthly review') + ' · ' + DB.currentPeriod;
-    controls.querySelector('span').textContent = label('Kurangi kategori terbesar', 'Cut the largest category by');
+    title.textContent = t('review.monthly_review') + ' · ' + DB.currentPeriod;
+    controls.querySelector('span').textContent = t('review.cut_the_largest_category_by');
     const draw = () => {
       controls.hidden = true;
       result.replaceChildren();
@@ -1198,35 +1214,35 @@
         p.textContent = text;
         result.appendChild(p);
       };
-      if (root.hideNominal) return line(label('Nominal disembunyikan.', 'Amounts hidden.'));
-      if (!root.isDataReady) return line(label('Memuat data…', 'Loading…'));
+      if (root.hideNominal) return line(t('review.amounts_hidden'));
+      if (!root.isDataReady) return line(t('review.loading'));
       try {
         const core = root.FinanceAnalysisCore;
         const key = ['review', root.__mkAuthUserId, DB.currentPeriod, DB.payrollDay].join('|');
         const totals = root.mkAgg?.get(key, () => core.reviewTotals(DB));
         const r = core.reviewCashFlow(DB, select.value, totals);
-        if (!r.count) return line(label('Belum ada arus kas IDR periode ini.', 'No IDR cash flow this period.'));
+        if (!r.count) return line(t('review.no_idr_cash_flow_this_period'));
         const money = n => formatRupiah(n).replace(',00', '');
-        line(label('Sisa arus kas ', 'Net cash flow ') + money(r.surplus), true);
-        line(r.score === null ? label('Skor perlu data pemasukan.', 'Income is required for a score.') :
-          label('Skor tabungan ', 'Savings score ') + r.score + '/100 · ' +
-          label('100 saat sisa ≥20% pemasukan.', '100 when at least 20% of income remains.'));
-        line(label('Pengeluaran ', 'Spending ') + money(r.expense) + (r.previous === null ? '' :
-          label(' · periode lalu ', ' · last period ') + money(r.previous)));
-        if (r.rise) line(label('Kenaikan terbesar · ', 'Largest increase · ') + r.rise.name + ' +' + money(r.rise.delta));
+        line(t('review.net_cash_flow') + money(r.surplus), true);
+        line(r.score === null ? t('review.score_needs_income') :
+          t('review.savings_score') + r.score + '/100 · ' +
+          t('review.score_threshold'));
+        line(t('review.spending') + money(r.expense) + (r.previous === null ? '' :
+          t('review.last_period') + money(r.previous)));
+        if (r.rise) line(t('review.largest_increase') + r.rise.name + ' +' + money(r.rise.delta));
         if (r.largest) {
           controls.hidden = false;
-          line(r.largest.name + ' · ' + money(r.largest.value) + label(' → hemat ', ' → save ') + money(r.saving), true);
+          line(r.largest.name + ' · ' + money(r.largest.value) + t('review.save') + money(r.saving), true);
         }
-        if (r.months) line(r.goal + ' · ≈ ' + r.months + label(' bulan jika seluruh sisa simulasi ditabung tiap bulan.', ' months if you save the entire simulated surplus every month.'));
-        else if (r.goal) line(label('Perlu surplus untuk memperkirakan waktu target.', 'A surplus is needed to estimate the goal date.'));
+        if (r.months) line(r.goal + ' · ≈ ' + r.months + t('review.goal_months'));
+        else if (r.goal) line(t('review.goal_needs_surplus'));
       } catch (_) {
-        result.textContent = label('Data belum siap. Tutup lalu buka lagi.', 'Data unavailable. Close and reopen to retry.');
+        result.textContent = t('review.retry_hint');
       }
     };
-    bindReviewReminder(card, label);
-    card.ontoggle = draw;
-    select.onchange = draw;
+    reviewReminderAction();
+    // toggle tidak merambat. Fungsi bernama yang sama terdaftar satu kali.
+    card.addEventListener('toggle', renderCashReview);
     draw();
   }
 
@@ -1628,6 +1644,7 @@
   }
 
   Object.assign(root, {
+    selectMiniDay, toggleMiniDashboard, renderCashReview, reviewReminderAction,
     renderDashboard,
     renderRecentTransactions,
     renderBudgetStrip,

@@ -1167,6 +1167,33 @@
   // Dialog akhir jalur Google-only: ketik HAPUS (sesudah autentikasi
   // segar) → kirim oauth_token. Dipakai baik saat sesi sudah segar
   // maupun saat resume setelah kembali dari Google.
+  // Hanya sesudah server mengonfirmasi penghapusan akun. Logout biasa
+  // mempertahankan revisi. Jangan pernah memakai id akun terakhir.
+  async function clearDeletedRevisions(owner) {
+    if (!owner || owner !== root.__mkAuthUserId || !root.indexedDB) return;
+    root.stopLocalRevision?.();
+    try {
+      await new Promise((resolve, reject) => {
+        const open = root.indexedDB.open('mk-personal-revisions', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('copies');
+        open.onerror = () => reject(open.error);
+        open.onblocked = () => reject(new Error('IndexedDB blocked'));
+        open.onsuccess = () => {
+          const db = open.result;
+          try {
+            const tx = db.transaction('copies','readwrite');
+            tx.oncomplete = () => resolve();
+            tx.onabort = () => reject(tx.error);
+            tx.objectStore('copies').delete(owner);
+          } catch (error) { reject(error); }
+          finally { db.close(); }
+        };
+      });
+    } catch (_) {
+      console.warn('Cadangan perangkat akun terhapus belum dapat dibersihkan.');
+    }
+  }
+
   async function deleteOwnAccountGoogleConfirm(email, accessToken) {
     const keyword = t('akun.delete_keyword');
     const confirmRes = await Swal.fire({
@@ -1197,11 +1224,15 @@
     if (!confirmRes.isConfirmed || !confirmRes.value) return false;
     Swal.fire({ title: t('akun.deleting'), text: t('akun.deleting_wait'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     try {
+      const deletedOwner = root.__mkAuthUserId;
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, null, accessToken);
+      if (deletedOwner !== root.__mkAuthUserId) return;
+      await clearDeletedRevisions(deletedOwner);
+      if (deletedOwner !== root.__mkAuthUserId) return;
       await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
       // tersinkronisasi, jadi lewati penjaga antrean & bersihkan sisa lokal.
-      if (typeof root.logout === 'function') await root.logout({ force: true, purgeDeletedAccount: true });
+      if (deletedOwner === root.__mkAuthUserId && typeof root.logout === 'function') await root.logout({ force: true, purgeDeletedAccount: true });
       return true;
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
@@ -1388,11 +1419,15 @@
     if (!confirmRes.isConfirmed || !confirmRes.value) return;
     Swal.fire({ title: t('akun.deleting'), text: t('akun.deleting_wait'), allowOutsideClick: false, didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     try {
+      const deletedOwner = root.__mkAuthUserId;
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, confirmRes.value.password);
+      if (deletedOwner !== root.__mkAuthUserId) return;
+      await clearDeletedRevisions(deletedOwner);
+      if (deletedOwner !== root.__mkAuthUserId) return;
       await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
       // tersinkronisasi, jadi lewati penjaga antrean & bersihkan sisa lokal.
-      if (typeof root.logout === 'function') await root.logout({ force: true, purgeDeletedAccount: true });
+      if (deletedOwner === root.__mkAuthUserId && typeof root.logout === 'function') await root.logout({ force: true, purgeDeletedAccount: true });
     } catch (err) {
       if (typeof showActionError === 'function') showActionError(err);
       else Swal.fire({ icon: 'error', title: t('akun.delete_failed'), text: toUserErrorMessage(err, isEn() ? 'en' : 'id'), customClass: { popup: getSwalClass() } });

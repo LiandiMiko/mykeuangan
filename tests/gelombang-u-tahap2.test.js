@@ -62,7 +62,11 @@ test('U20/U24/U25/U27 label lewat, AI utama, istilah awam, sakelar bot', () => {
   assert.doesNotMatch(read('src/settings.html'), /RLS multi-anggota|Cashflow Runway \(bank/);
   const rem = read('web/ui-reminders.js');
   assert.match(rem, /!connected\)/);
-  assert.match(rem, /Sakelar di bawah nonaktif sampai terhubung/);
+  assert.match(rem, /const disabledHint = escapeHtmlJS\(t\('reminder\.disabled_hint'\)\)/);
+  assert.match(rem, /\$\{disabledHint\}/);
+  const dict = read('src/i18n.html');
+  assert.match(dict, /'reminder\.disabled_hint': 'Sakelar di bawah nonaktif sampai terhubung\.'/);
+  assert.match(dict, /'reminder\.disabled_hint': 'The switches below stay disabled until connected\.'/);
 });
 test('D1/N2 pratinjau impor masker mentah + petunjuk scroll', () => {
   const r = read('web/ui-reports.js');

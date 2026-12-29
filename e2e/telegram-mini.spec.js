@@ -18,3 +18,26 @@ test('Telegram compact dashboard uses demo data, masks bars and opens transactio
   await mini.locator('.mini-actions button').nth(1).click();
   await expect(page.locator('#view-form-transaction')).toBeVisible();
 });
+
+for (const width of [390,1280]) test('Kontras tombol Mini App Ramp pada '+width, async ({page})=>{
+  await page.setViewportSize({width,height:844});
+  await page.goto('/?mkView=dashboard',{waitUntil:'networkidle'});
+  await page.locator('#mkDemoBtn').click();
+  await expect(page.locator('#appLoader')).toBeHidden();
+  const buttons = page.locator('#mkMini .mini-actions button');
+  for (const dark of [false,true]) {
+    await page.evaluate(mode=>{
+      const root=document.documentElement;
+      for (const name of Array.from(root.classList)) if (name.startsWith('theme-')) root.classList.remove(name);
+      root.classList.add('theme-ramp');
+      root.classList.toggle('dark',mode);
+    },dark);
+    for (const i of [0,1]) {
+      const btn=buttons.nth(i);
+      await expect(btn).toHaveCSS('color','rgb(12, 10, 8)');
+      await expect(btn).toHaveCSS('background-color','rgb(228, 242, 34)');
+      const box=await btn.boundingBox();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+  }
+});

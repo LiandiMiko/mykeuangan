@@ -187,11 +187,11 @@
     <summary class="cursor-pointer py-3 min-h-11 font-bold">Evaluasi bulanan</summary>
     <div class="space-y-2 pb-3 break-words" role="status"></div>
     <label hidden class="pb-3"><span>Kurangi kategori terbesar</span>
-      <select class="min-h-11 p-2 mb-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">
+      <select data-action="renderCashReview" data-action-on="change" class="min-h-11 p-2 mb-3 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">
         <option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option>
       </select>
     </label>
-    <button type="button" id="reviewReminder" hidden class="min-h-11 mb-3 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold"></button>
+    <button type="button" id="reviewReminder" data-action="reviewReminderAction" data-args='[true]' hidden class="min-h-11 mb-3 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold"></button>
     <p id="reviewReminderStatus" aria-live="polite"></p>
   </details>
 
