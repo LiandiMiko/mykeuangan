@@ -94,6 +94,15 @@ Job `fx_rates` (hanya jalur `x-cron-secret`, jadwal `mk-fx-rates`
 - Respons HTTP gagal dari satu mirror dilewati; payload yang terbaca
   tapi tidak lolos validasi menghentikan run (tidak mencari mirror
   lain yang "cocok").
+- Pembanding hari-ke-hari (review L1): sebelum upsert, kurs tersimpan
+  terakhir per mata uang (tanggal sebelum tanggal baru, maks 30 hari)
+  dibaca; selisih lebih dari 10% atau gagal membaca = run error tanpa
+  tulis, alasannya (mata uang, persen, tanggal pembanding) tercatat di
+  `cron_job_runs.error` dan dikabarkan watchdog. Mata uang yang belum
+  punya baris lama lolos. Bila lompatan itu ternyata nyata (krisis
+  kurs), admin memeriksa sumbernya lalu menyisipkan satu baris
+  pembanding baru secara manual (SQL Editor, `service_role`) sebelum
+  menjalankan job lagi.
 - Sesudah upsert, `purge_fx_rates_daily(90)` membuang baris lebih tua
   dari 90 hari. Run tercatat di `cron_job_runs` sebagai `fx_rates`
   dan diawasi watchdog (ambang 26 jam).

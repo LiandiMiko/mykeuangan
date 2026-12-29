@@ -54,7 +54,7 @@ function conflictError(kind, details) {
 
 const goalRow = (id, extra = {}) => ({ id, name: 'Emas ' + id.slice(0, 4), targetAmount: 10000000, currentAmount: 0, targetDate: '', version: 1, ...extra });
 
-function loadSandbox({ swalResponses = [], failGold = false } = {}) {
+function loadSandbox({ swalResponses = [], failGold = false, failGramRead = false } = {}) {
   const i18n = loadI18n();
   const storage = createStorage();
   const swalCalls = [];
@@ -101,7 +101,7 @@ function loadSandbox({ swalResponses = [], failGold = false } = {}) {
   sandbox.callServer = async () => { throw new Error('must not reach server while offline'); };
   sandbox.__mkFeat.waitAndWrapCallServer();
   const server = {
-    goals, grams, calls,
+    goals, grams, calls, failGramRead,
     async raw(fn, ...args) {
       calls.push(plain({ fn, args }));
       if (fn === 'getInitialData') return { goals: Object.values(goals).map((g) => ({ ...g })), goalGoldGrams: { ...grams }, transactions: [], budgets: [], recurring: [], wallets: [] };
@@ -119,6 +119,10 @@ function loadSandbox({ swalResponses = [], failGold = false } = {}) {
         const next = { ...cur, name: goal.name, targetAmount: goal.targetAmount, currentAmount: goal.currentAmount, targetDate: goal.targetDate || '', version: cur.version + 1 };
         goals[goal.id] = next;
         return { goal: { ...next } };
+      }
+      if (fn === 'api_getGoalGoldGrams') {
+        if (server.failGramRead) throw new Error('gram read down');
+        return { goalGoldGrams: plain(grams) };
       }
       if (fn === 'api_saveGoalGoldGrams') {
         if (failGold) throw new Error('gram server down');
@@ -154,12 +158,14 @@ test('R2: konflik api_saveGoal menahan patch gram goal yang sama (tidak terkirim
         assert.ok(!fnNames(ctx.server.calls).includes('api_saveGoalGoldGrams'), 'patch gram TIDAK terkirim di flush yang sama');
         const parked = readParked(ctx.storage);
         assert.equal(parked.length, 1);
-        assert.deepEqual(parked[0].followUps, [{ op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 10)] }]);
+        // L2: base = entri gram server saat ditahan (belum ada = null).
+        assert.deepEqual(parked[0].followUps, [{ op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 10)], base: null }]);
         assert.equal(readQueue(ctx.storage).length, 0, 'item gram keluar dari antrean bersama konfliknya');
         return { isConfirmed: true };
       },
       (opts) => {
         assert.match(opts.html, /Perubahan gram emas untuk target ini ikut versi yang kamu pilih/);
+        assert.match(opts.html, /Gram emas: belum ada → 10 g/, 'nilai gram lama -> baru tampil');
         return { isConfirmed: true, value: 'mine' };
       },
     ],
@@ -173,8 +179,9 @@ test('R2: konflik api_saveGoal menahan patch gram goal yang sama (tidak terkirim
   const synced = await ctx.sandbox.flushOfflineQueue(false);
   assert.equal(synced, 0);
   const after = fnNames(ctx.server.calls);
-  assert.deepEqual(after.filter((f) => f !== 'getInitialData'), ['api_saveGoal', 'api_saveGoal', 'api_saveGoalGoldGrams'],
-    'urutan: simpan goal (konflik) -> force goal -> patch gram');
+  assert.deepEqual(after.filter((f) => f !== 'getInitialData'),
+    ['api_saveGoal', 'api_getGoalGoldGrams', 'api_getGoalGoldGrams', 'api_saveGoal', 'api_saveGoalGoldGrams'],
+    'urutan: simpan goal (konflik) -> catat base gram -> baca gram terkini -> force goal -> patch gram');
   const force = ctx.server.calls.filter((c) => c.fn === 'api_saveGoal')[1];
   assert.equal(force.args[1], 'force');
   assert.equal(ctx.server.goals[G1].targetAmount, 15000000);
@@ -254,6 +261,65 @@ test('R2: patch gram gagal dikirim sesudah goal dipaksa -> konflik tetap terpark
   assert.equal(parked[0].followUps.length, 1);
 });
 
+test('R2 L2: gram server berubah sesudah patch ditahan -> "Pakai versi saya" TIDAK menimpa gram yang lebih baru', async () => {
+  const ctx = loadSandbox({ swalResponses: [{ isConfirmed: false }] }); // "Nanti Saja"
+  ctx.server.grams[G1] = { grams: 8, pricePerGram: 1500000, priceUpdatedAt: '2026-12-01' };
+  await ctx.sandbox.callServer('api_saveGoal', goalEdit(G1, 15000000));
+  await ctx.sandbox.callServer('api_saveGoalGoldGrams', gramPatch(G1, 10));
+  ctx.server.goals[G1] = { ...ctx.server.goals[G1], version: 2 };
+  ctx.sandbox.navigator.onLine = true;
+  await ctx.sandbox.flushOfflineQueue(false);
+  const parked = readParked(ctx.storage);
+  assert.deepEqual(parked[0].followUps[0].base, { grams: 8, pricePerGram: 1500000, priceUpdatedAt: '2026-12-01' });
+
+  // Perangkat lain menyimpan gram lebih baru sebelum konflik diputuskan.
+  ctx.server.grams[G1] = { grams: 12, pricePerGram: 1600000, priceUpdatedAt: '2026-12-28' };
+  let dialogHtml = '';
+  ctx.sandbox.Swal.fire = async (opts) => {
+    ctx.swalCalls.push(opts);
+    if (opts.title === 'Beberapa perubahan bentrok') return { isConfirmed: true };
+    dialogHtml = opts.html;
+    return { isConfirmed: true, value: 'mine' };
+  };
+  // Pengguna membuka lagi konflik yang ditunda (resolver antrean yang sama).
+  const sc = ctx.sandbox.__mkFeat.syncConflict;
+  await sc.promptParkedSyncConflicts(sc.getResolver());
+  assert.match(dialogHtml, /Gram emas: 8 g → 10 g/);
+  assert.equal(ctx.server.goals[G1].targetAmount, 15000000, 'goal tetap dipaksa sesuai pilihan');
+  assert.equal(ctx.server.grams[G1].grams, 12, 'gram yang lebih baru tidak tertimpa patch basi');
+  assert.ok(!ctx.server.calls.some((c) => c.fn === 'api_saveGoalGoldGrams'), 'patch gram dilewati');
+  assert.equal(readParked(ctx.storage).length, 0, 'konflik selesai');
+});
+
+test('R2 L2: gram server sama dengan base -> patch dikirim; base tidak terbaca saat ditahan -> patch dilewati', async () => {
+  const same = loadSandbox({ swalResponses: [{ isConfirmed: true }, { isConfirmed: true, value: 'mine' }] });
+  same.server.grams[G1] = { grams: 8, pricePerGram: 1500000, priceUpdatedAt: '2026-12-01' };
+  await same.sandbox.callServer('api_saveGoal', goalEdit(G1, 15000000));
+  await same.sandbox.callServer('api_saveGoalGoldGrams', gramPatch(G1, 10));
+  same.server.goals[G1] = { ...same.server.goals[G1], version: 2 };
+  same.sandbox.navigator.onLine = true;
+  await same.sandbox.flushOfflineQueue(false);
+  assert.equal(same.server.grams[G1].grams, 10);
+
+  const blind = loadSandbox({ failGramRead: true, swalResponses: [{ isConfirmed: true }, { isConfirmed: true, value: 'mine' }] });
+  await blind.sandbox.callServer('api_saveGoal', goalEdit(G1, 15000000));
+  await blind.sandbox.callServer('api_saveGoalGoldGrams', gramPatch(G1, 10));
+  blind.server.goals[G1] = { ...blind.server.goals[G1], version: 2 };
+  blind.sandbox.navigator.onLine = true;
+  // Baca gram gagal hanya saat menahan; saat memutuskan sudah pulih.
+  const origRaw = blind.sandbox._rawCallServer;
+  let reads = 0;
+  blind.sandbox._rawCallServer = (fn, ...a) => {
+    if (fn === 'api_getGoalGoldGrams' && reads++ > 0) blind.server.failGramRead = false;
+    return origRaw(fn, ...a);
+  };
+  await blind.sandbox.flushOfflineQueue(false);
+  const swalDialog = blind.swalCalls.find((c) => c.title === 'Ada perubahan yang bentrok');
+  assert.match(swalDialog.html, /Gram emas: tidak diketahui → 10 g/);
+  assert.equal(blind.server.goals[G1].targetAmount, 15000000);
+  assert.ok(!blind.server.calls.some((c) => c.fn === 'api_saveGoalGoldGrams'), 'tanpa base: tidak menimpa buta');
+});
+
 test('R2 murni: buildFollowUpCalls hanya untuk mine/merge, hanya op yang diizinkan; parkir ulang menggabung followUps', () => {
   const storage = createStorage();
   const sandbox = { console, localStorage: storage, __mkAuthUserId: 'fixture-owner' };
@@ -264,15 +330,28 @@ test('R2 murni: buildFollowUpCalls hanya untuk mine/merge, hanya op yang diizink
   const conflict = {
     kind: 'goal', id: G1, operation: 'update', op: 'api_saveGoal', args: [goalEdit(G1, 1)],
     followUps: [
-      { op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 1)] },
+      { op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 1)], base: null },
       { op: 'api_deleteTransaction', args: ['tx-1'] },
       { op: 'api_saveGoalGoldGrams' },
     ],
   };
-  assert.deepEqual(plain(sc.buildFollowUpCalls(conflict, 'mine')), [{ callOp: 'api_saveGoalGoldGrams', callArgs: [gramPatch(G1, 1)] }]);
-  assert.equal(sc.buildFollowUpCalls(conflict, 'merge').length, 1);
-  for (const choice of ['theirs', 'cancel', 'restore']) assert.deepEqual(plain(sc.buildFollowUpCalls(conflict, choice)), [], choice);
-  assert.deepEqual(plain(sc.buildFollowUpCalls({ kind: 'goal' }, 'mine')), []);
+  assert.deepEqual(plain(sc.buildFollowUpCalls(conflict, 'mine', {})), [{ callOp: 'api_saveGoalGoldGrams', callArgs: [gramPatch(G1, 1)] }]);
+  assert.equal(sc.buildFollowUpCalls(conflict, 'merge', {}).length, 1);
+  for (const choice of ['theirs', 'cancel', 'restore']) assert.deepEqual(plain(sc.buildFollowUpCalls(conflict, choice, {})), [], choice);
+  assert.deepEqual(plain(sc.buildFollowUpCalls({ kind: 'goal' }, 'mine', {})), []);
+  // L2: server kini berbeda dari base -> dilewati; tanpa peta terkini / tanpa base -> dilewati.
+  assert.deepEqual(plain(sc.planFollowUpCalls(conflict, 'mine', { [G1]: { grams: 12 } })), { calls: [], skipped: 1 });
+  assert.equal(sc.buildFollowUpCalls(conflict, 'mine').length, 0, 'tanpa peta terkini tidak mengirim buta');
+  const noBase = { followUps: [{ op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 1)] }] };
+  assert.equal(sc.buildFollowUpCalls(noBase, 'mine', {}).length, 0, 'base tidak tercatat = tidak dikirim');
+  const withBase = { followUps: [
+    { op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 10)], base: { grams: 8, pricePerGram: 1500000, priceUpdatedAt: '2026-12-01' } },
+    { op: 'api_saveGoalGoldGrams', args: [{ goalId: G1, entry: null }] },
+  ] };
+  assert.equal(sc.buildFollowUpCalls(withBase, 'mine', { [G1]: { grams: 8, pricePerGram: 1500000, priceUpdatedAt: '2026-12-01' } }).length, 2,
+    'base pertama berlaku untuk semua patch goal itu');
+  assert.deepEqual(plain(sc.followUpGoldValueLines(withBase)), ['Gram emas: 8 g → dihapus']);
+  assert.deepEqual(plain(sc.followUpGoldValueLines(noBase)), ['Gram emas: tidak diketahui → 1 g']);
 
   sc.parkSyncConflict({ kind: 'goal', id: G1, operation: 'update', followUps: [{ op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 1)] }] });
   sc.parkSyncConflict({ kind: 'goal', id: G1, operation: 'update', followUps: [{ op: 'api_saveGoalGoldGrams', args: [gramPatch(G1, 2)] }] });

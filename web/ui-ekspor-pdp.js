@@ -55,7 +55,12 @@
     { key: 'telegram_chats', table: 'telegram_chats', userColumn: 'user_id', order: ['chat_id'] },
     // Kunci publik / credential_id / counter tidak ikut: cukup metadata
     // perangkat passkey yang terdaftar.
-    { key: 'passkeys', table: 'webauthn_credentials', userColumn: 'user_id', order: ['created_at', 'id'], select: 'id,transports,created_at,last_used_at' }
+    { key: 'passkeys', table: 'webauthn_credentials', userColumn: 'user_id', order: ['created_at', 'id'], select: 'id,transports,created_at,last_used_at' },
+    // v3.30.0 (dormancy): permintaan buka penangguhan milik pengguna.
+    // RLS hanya membukanya saat akun ditangguhkan otomatis (akun aktif
+    // = kosong). decided_by (id admin) dan decision_note (catatan
+    // keputusan admin) tidak ikut.
+    { key: 'unsuspend_requests', table: 'unsuspend_requests', userColumn: 'user_id', order: ['created_at', 'id'], select: 'id,reason,status,created_at,decided_at' }
   ];
 
   // Workspace (pemilik atau anggota). Baris dibaca lewat RLS
@@ -308,14 +313,19 @@
       if (typeof root.saveOrShareFile !== 'function') throw new Error('Fitur simpan berkas tidak tersedia.');
       await root.saveOrShareFile(JSON.stringify(payload, null, 2), pdpExportFilename(today), 'application/json;charset=utf-8');
       const failed = payload.data.receipt_photos.failed;
-      await Swal.fire({
-        icon: 'success',
-        title: t('pdp.done'),
-        text: t('pdp.done_text').replace('{tx}', String(payload.counts.transactions || 0))
-          + (failed ? ' ' + t('pdp.photos_failed').replace('{n}', String(failed)) : ''),
-        customClass: swalClass()
-      });
-      return true;
+      const photos = payload.data.receipt_photos.items.length;
+      // Alur hapus akun menampilkan pesan foto sendiri (lalu membatalkan
+      // hapus), jadi dialog sukses biasa cukup untuk pintu Pengaturan.
+      if (!o.quietSuccess || !photos) {
+        await Swal.fire({
+          icon: 'success',
+          title: t('pdp.done'),
+          text: t('pdp.done_text').replace('{tx}', String(payload.counts.transactions || 0))
+            + (failed ? ' ' + t('pdp.photos_failed').replace('{n}', String(failed)) : ''),
+          customClass: swalClass()
+        });
+      }
+      return { exported: true, photos };
     } catch (e) {
       if (typeof showActionError === 'function') showActionError(e);
       else await Swal.fire({ icon: 'error', title: t('pdp.failed'), customClass: swalClass() });
@@ -326,6 +336,10 @@
   // Tawaran di alur hapus akun, SEBELUM dialog konfirmasi akhir.
   // true = lanjut ke konfirmasi hapus; false = batal (termasuk bila
   // ekspor yang dipilih gagal, supaya pengguna bisa mengulang dulu).
+  // Berkas memuat foto struk = hapus akun DIBATALKAN: delete-account
+  // menghapus semua berkas bucket receipt-attachments sebelum
+  // deleteUser, jadi signed URL di berkas langsung mati. Pengguna
+  // mengunduh fotonya dulu, lalu memulai hapus akun lagi.
   async function offerPdpExportBeforeDelete() {
     const res = await Swal.fire({
       icon: 'info',
@@ -340,7 +354,19 @@
     });
     if (res && res.isDenied) return true;
     if (!res || !res.isConfirmed) return false;
-    return exportAllDataPdp({ skipIntro: true });
+    const exported = await exportAllDataPdp({ skipIntro: true, quietSuccess: true });
+    if (!exported) return false;
+    if (exported.photos > 0) {
+      await Swal.fire({
+        icon: 'warning',
+        title: t('pdp.photos_first_title'),
+        text: t('pdp.photos_first_text').replace('{n}', String(exported.photos)),
+        confirmButtonText: t('btn.tutup'),
+        customClass: swalClass()
+      });
+      return false;
+    }
+    return true;
   }
 
   root.mkEksporPdp = {

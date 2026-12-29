@@ -184,6 +184,11 @@
       // v3.29: gram per target emas (kunci = id goal di daftar goals
       // backup ini; restore memetakannya ke goal yang baru dibuat).
       goalGoldGrams: DB.goalGoldGrams || {},
+      // v3.31: minimal bayar/bunga dompet kredit (kunci = id dompet di
+      // daftar wallets backup ini; restore memetakannya lewat nama
+      // dompet) dan pelacak arisan (restore hanya menambah grup baru).
+      creditWalletMeta: DB.creditWalletMeta || {},
+      arisanGroups: DB.arisanGroups || {},
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
       // Gelombang 2: hanya METADATA foto struk. Berkas foto tinggal di
@@ -461,6 +466,42 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // v3.31: minimal bayar/bunga dompet kredit — nama dompet dari plan
+    // dipetakan ke id dompet akun ini (termasuk yang baru dipulihkan),
+    // dompet yang sudah punya pengaturan tidak ditimpa. Dikirim sebagai
+    // patch gabungan: server membaca peta terkini lebih dulu.
+    const notes = [];
+    const restoreApi = root.FinanceAnalysisRestore || root.FinanceAnalysis || {};
+    const newCredit = Array.isArray(plan.newCreditWalletMeta) ? plan.newCreditWalletMeta : [];
+    if (newCredit.length && typeof restoreApi.planCreditWalletMetaPatches === 'function') {
+      const planned = restoreApi.planCreditWalletMetaPatches(newCredit, DB.wallets || [], DB.creditWalletMeta || {});
+      if (planned.skipped) notes.push(planned.skipped + ' pengaturan minimal bayar dompet kredit dilewati (dompet tidak ditemukan, sudah punya pengaturan, atau batas penuh).');
+      try {
+        if (planned.patches.length) {
+          const saved = await callServer('api_saveCreditWalletMeta', { patches: planned.patches });
+          DB.creditWalletMeta = (saved && saved.creditWalletMeta) ? saved.creditWalletMeta : planned.map;
+        }
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi pengaturan minimal bayar dompet kredit gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
+    // v3.31: pelacak arisan — hanya grup yang belum ada (id atau nama)
+    // di peta terkini; grup yang ada tidak ditimpa.
+    const newArisan = Array.isArray(plan.newArisanGroups) ? plan.newArisanGroups : [];
+    if (newArisan.length && typeof restoreApi.planArisanGroupPatches === 'function') {
+      const planned = restoreApi.planArisanGroupPatches(newArisan, DB.arisanGroups || {});
+      if (planned.skipped) notes.push(planned.skipped + ' grup arisan dilewati (sudah ada atau batas 20 grup / 32 KB penuh).');
+      try {
+        if (planned.patches.length) {
+          const saved = await callServer('api_saveArisanGroups', { patches: planned.patches });
+          DB.arisanGroups = (saved && saved.arisanGroups) ? saved.arisanGroups : planned.map;
+        }
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi grup arisan gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
     // Langkah 6: pengingat opt-in pola sama — hanya mengisi
     // akun yang belum menyalakan pengingat (plan menyaringnya).
     if (plan.newReminderSettings) {
@@ -474,6 +515,7 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    return { notes };
   }
 
   function buildRestoreSummaryHtml(plan) {
@@ -495,7 +537,9 @@
       ['Pengaturan zakat', plan.newZakatSettings ? 1 : 0, plan.skippedZakatSettings || 0],
       ['Pengingat Telegram', plan.newReminderSettings ? 1 : 0, plan.skippedReminderSettings || 0],
       ['Ikon kategori baru', plan.newCategoryIconCount || 0, plan.skippedCategoryIcons || 0],
-      ['Target emas (gram)', (plan.newGoalGoldGrams || []).length, plan.skippedGoalGoldGrams || 0]
+      ['Target emas (gram)', (plan.newGoalGoldGrams || []).length, plan.skippedGoalGoldGrams || 0],
+      ['Minimal bayar dompet kredit', (plan.newCreditWalletMeta || []).length, plan.skippedCreditWalletMeta || 0],
+      ['Grup arisan baru', (plan.newArisanGroups || []).length, plan.skippedArisanGroups || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
       `<li><strong>${label}:</strong> ${add} <span class="text-slate-500 dark:text-slate-400">(${skip} dilewati)</span></li>`
@@ -515,7 +559,12 @@
         reminderNote = `<p><strong>Pengingat Telegram yang akan menyala dari backup:</strong> ${kinds.join(', ')} (jam ${String(rs.hourWib).padStart(2, '0')}:00 WIB). Bisa dimatikan kapan saja di Pengaturan atau lewat /pengingat.</p>`;
       }
     }
-    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul>${reminderNote}</div>`;
+    // v3.31: pengaturan dompet kredit yang dompetnya tidak ada di backup
+    // maupun akun ini disebut terang, bukan hanya angka "dilewati".
+    const creditNote = plan.unmappedCreditWalletMeta
+      ? `<p><strong>${plan.unmappedCreditWalletMeta} pengaturan minimal bayar dompet kredit</strong> tidak dipulihkan karena dompetnya tidak ada di backup maupun akun ini.</p>`
+      : '';
+    return `<div class="text-left text-xs space-y-2 text-slate-600 dark:text-slate-300"><p>Hanya data pribadi yang dipulihkan. Kas bersama, anggota, dan undangan workspace tidak disertakan.</p><p>Data baru akan ditambahkan; data yang sudah ada tidak ditimpa:</p><ul class="list-disc pl-5 space-y-1">${listHtml}</ul>${reminderNote}${creditNote}</div>`;
   }
 
   async function handleRestoreJsonFile(event) {
@@ -573,7 +622,10 @@
       // dulu tidak terhitung, jadi restore yang hanya membawa
       // keduanya keliru dijawab "semua sudah tersimpan".
       + (plan.newSubscriptionDismissed || []).length
-      + Object.keys(plan.newCurrencyRates || {}).length;
+      + Object.keys(plan.newCurrencyRates || {}).length
+      // v3.31: minimal bayar dompet kredit + grup arisan.
+      + (plan.newCreditWalletMeta || []).length
+      + (plan.newArisanGroups || []).length;
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];
@@ -616,11 +668,12 @@
     if (!confirmRes.isConfirmed) return;
 
     try {
-      await applyBackupRestorePlan(plan);
+      const applied = await applyBackupRestorePlan(plan);
+      const notes = applied && Array.isArray(applied.notes) ? applied.notes : [];
       Swal.fire({
         icon: 'success',
         title: 'Restore Selesai!',
-        text: `${totalNew} entri baru berhasil dipulihkan dan digabung ke akun Anda.`,
+        text: `${totalNew} entri baru berhasil dipulihkan dan digabung ke akun Anda.` + (notes.length ? ' ' + notes.join(' ') : ''),
         customClass: { popup: getSwalClass() }
       });
     } catch (err) {

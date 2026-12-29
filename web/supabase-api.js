@@ -513,6 +513,8 @@
       s.categoryIcons = icons;
       return cloneVal({ categoryIcons: s.categoryIcons });
     },
+    // v3.31 demo: cermin api_getGoalGoldGrams (baca peta sesi).
+    api_getGoalGoldGrams: () => cloneVal({ goalGoldGrams: ensureDemoState().goalGoldGrams || {} }),
     // v3.29 demo: gram per target emas hidup di state sesi — patch
     // diterapkan di atas peta sesi, cermin api_saveGoalGoldGrams asli.
     api_saveGoalGoldGrams: (patch) => {

@@ -75,7 +75,11 @@
     'sync.field_jenis': 'Jenis',
     'sync.field_bulan': 'Bulan',
     'sync.per_month': ' / bulan',
-    'sync.followup_gold': 'Perubahan gram emas untuk target ini ikut versi yang kamu pilih: dikirim bila memakai versi saya atau gabungan, dibuang bila memakai versi terbaru.'
+    'sync.followup_gold': 'Perubahan gram emas untuk target ini ikut versi yang kamu pilih: dikirim bila memakai versi saya atau gabungan dan gram di server belum berubah sejak itu, dibuang bila memakai versi terbaru.',
+    'sync.followup_gold_values': 'Gram emas: {from} → {to}',
+    'sync.followup_gold_none': 'belum ada',
+    'sync.followup_gold_removed': 'dihapus',
+    'sync.followup_gold_unknown': 'tidak diketahui'
   };
 
   function tr(key) {
@@ -392,7 +396,8 @@
         ? '<p style="text-align:left;font-size:12px;line-height:1.5;color:#b45309;margin:10px 0 0">' + esc(tr('sync.merge_unavailable')) + '</p>'
         : '') +
       (followUpsOf(c).length && !c.deletedByOther
-        ? '<p style="text-align:left;font-size:12px;line-height:1.5;margin:10px 0 0">' + esc(tr('sync.followup_gold')) + '</p>'
+        ? '<p style="text-align:left;font-size:12px;line-height:1.5;margin:10px 0 0">' + esc(tr('sync.followup_gold')) + '</p>' +
+          followUpGoldValueLines(c).map((line) => '<p style="text-align:left;font-size:12px;font-weight:700;margin:4px 0 0">' + esc(line) + '</p>').join('')
         : '');
 
     if (typeof root.Swal === 'undefined') {
@@ -566,9 +571,63 @@
     return list.filter((f) => f && FOLLOW_UP_OPS.has(f.op) && Array.isArray(f.args));
   }
 
-  function buildFollowUpCalls(conflict, choice) {
-    if (choice !== 'mine' && choice !== 'merge') return [];
-    return followUpsOf(conflict).map((f) => ({ callOp: f.op, callArgs: f.args.slice() }));
+  function followUpGoalId(f) {
+    const p = f && Array.isArray(f.args) ? f.args[0] : null;
+    return p && typeof p === 'object' && typeof p.goalId === 'string' ? p.goalId : '';
+  }
+
+  function sameGoldEntry(a, b) {
+    return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b);
+  }
+
+  // Review L2: follow-up pertama tiap goal membawa `base` = entri gram
+  // server saat patch ditahan. Saat konflik diputuskan, patch goal itu
+  // hanya dikirim bila entri server KINI masih sama dengan base; bila
+  // sudah berubah (perangkat lain menyimpan gram lebih baru) atau base
+  // tidak tercatat, semua patch goal itu dilewati — tidak menimpa.
+  // currentGrams = peta gram server terkini (api_getGoalGoldGrams).
+  function planFollowUpCalls(conflict, choice, currentGrams) {
+    if (choice !== 'mine' && choice !== 'merge') return { calls: [], skipped: 0 };
+    const list = followUpsOf(conflict);
+    const current = currentGrams && typeof currentGrams === 'object' ? currentGrams : null;
+    const head = new Map();
+    list.forEach((f) => { const id = followUpGoalId(f); if (!head.has(id)) head.set(id, f); });
+    const calls = [];
+    let skipped = 0;
+    list.forEach((f) => {
+      const id = followUpGoalId(f);
+      const first = head.get(id);
+      const known = Boolean(id && first && Object.prototype.hasOwnProperty.call(first, 'base'));
+      if (!current || !known || !sameGoldEntry(current[id], first.base)) { skipped += 1; return; }
+      calls.push({ callOp: f.op, callArgs: f.args.slice() });
+    });
+    return { calls, skipped };
+  }
+
+  function buildFollowUpCalls(conflict, choice, currentGrams) {
+    return planFollowUpCalls(conflict, choice, currentGrams).calls;
+  }
+
+  function formatGramsLabel(entry) {
+    if (!entry || typeof entry !== 'object') return '';
+    const g = Number(entry.grams);
+    if (!Number.isFinite(g)) return '';
+    return String(Math.round(g * 1000) / 1000).replace('.', ',') + ' g';
+  }
+
+  // "Gram emas: 10 g → 12 g" per goal untuk dialog konflik.
+  function followUpGoldValueLines(conflict) {
+    const byGoal = new Map();
+    followUpsOf(conflict).forEach((f) => {
+      const id = followUpGoalId(f);
+      if (!id) return;
+      const row = byGoal.get(id) || { from: Object.prototype.hasOwnProperty.call(f, 'base') ? f.base : undefined, to: null };
+      row.to = f.args[0] ? f.args[0].entry : null;
+      byGoal.set(id, row);
+    });
+    return [...byGoal.values()].map((r) => tr('sync.followup_gold_values')
+      .replace('{from}', r.from === undefined ? tr('sync.followup_gold_unknown') : (formatGramsLabel(r.from) || tr('sync.followup_gold_none')))
+      .replace('{to}', formatGramsLabel(r.to) || tr('sync.followup_gold_removed')));
   }
 
   // Menangani SATU error konflik dari call-site online: tampilkan
@@ -620,6 +679,8 @@
     handleOnlineConflict,
     buildForceArgs,
     buildFollowUpCalls,
+    planFollowUpCalls,
+    followUpGoldValueLines,
     registerSyncConflictResolver,
     getResolver: () => registeredResolver
   };
