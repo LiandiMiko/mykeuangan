@@ -1112,6 +1112,49 @@
     } catch (_) { /* best-effort cleanup */ }
   }
 
+  // I2 (audit ulang 29 Des 2026): revisi lokal terenkripsi dari
+  // ui-feat-backup.js disimpan per akun (kunci = uid) di IndexedDB
+  // 'mk-personal-revisions'. Saat akun keluar atau dihapus, salinan akun
+  // itu dibuang; database dihapus utuh (deleteDatabase) bila tidak ada
+  // salinan akun lain di perangkat ini. Selalu resolve dan dibatasi waktu
+  // supaya logout tidak pernah macet.
+  const LOCAL_REVISIONS_DB = 'mk-personal-revisions';
+  function purgeLocalRevisions(uid, idb = window.indexedDB, timeoutMs = 3000) {
+    if (!uid || !idb) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (value) => { if (!done) { done = true; resolve(value); } };
+      setTimeout(() => finish(false), timeoutMs);
+      const drop = () => {
+        try {
+          const del = idb.deleteDatabase(LOCAL_REVISIONS_DB);
+          del.onsuccess = () => finish(true);
+          del.onblocked = () => finish(true);
+          del.onerror = () => finish(false);
+        } catch (_) { finish(false); }
+      };
+      let open;
+      try { open = idb.open(LOCAL_REVISIONS_DB, 1); } catch (_) { finish(false); return; }
+      open.onupgradeneeded = () => { open.result.createObjectStore('copies'); };
+      open.onerror = () => finish(false);
+      open.onblocked = () => finish(false);
+      open.onsuccess = () => {
+        const db = open.result;
+        let tx;
+        try { tx = db.transaction('copies', 'readwrite'); } catch (_) { db.close(); drop(); return; }
+        const store = tx.objectStore('copies');
+        store.delete(uid);
+        const left = store.count();
+        tx.oncomplete = () => {
+          db.close();
+          if (left.result === 0) drop(); else finish(true);
+        };
+        tx.onerror = () => { db.close(); finish(false); };
+        tx.onabort = () => { db.close(); finish(false); };
+      };
+    });
+  }
+
   // K3: logout(opts) with opts = { force: false, purgeDeletedAccount: false }.
   // force: true skips the offline-queue guard and runs the legacy purge as-is.
   // Use it only after the server account is already gone (e.g. from
@@ -1167,6 +1210,10 @@
         return;
       }
     }
+    // I2: revisi lokal milik akun yang keluar atau dihapus ikut dibuang.
+    try {
+      await purgeLocalRevisions(deletingUid);
+    } catch (_) { /* best-effort, logout tetap jalan */ }
     try {
       if (typeof window.pushWidgetSnapshot === 'function') {
         await window.pushWidgetSnapshot({ force: true, masked: true });

@@ -5,6 +5,11 @@ export const SUSPEND_DAY = 20;
 export const FINAL_WARNING_DAY = 29;
 export const DELETE_DAY = 30;
 export const HOLD_LIMIT = 37;
+// D1: suspend minimal 6 hari sesudah pengingat terakhir (jarak 14 -> 20).
+export const SUSPEND_GAP = 6;
+// Permintaan buka akun menahan hapus sampai hari ke-37 dan paling
+// sedikit 9 hari sesudah suspend (sama dengan advance_dormancy).
+export const HOLD_AFTER_SUSPEND = 9;
 
 export interface CleanupUser {
   id: string;
@@ -72,16 +77,6 @@ export function deletionDate(lastChange: Date): Date {
   return new Date(lastChange.getTime() + DELETE_DAY * 86_400_000);
 }
 
-/**
- * Tanggal run harian berikutnya (+24 jam) — dipakai sebagai tanggal
- * penghapusan pada peringatan TERLAMBAT (pengguna sudah >= 7 hari
- * tapi belum pernah diperingatkan): penghapusannya terjadi pada run
- * besok, jadi tanggal yang dijanjikan di notifikasi adalah besok.
- */
-export function nextDayDate(d: Date): Date {
-  return new Date(d.getTime() + 86_400_000);
-}
-
 /** '28 November 2026' — format tanggal Indonesia di WIB. */
 export function formatTanggalId(d: Date): string {
   return new Intl.DateTimeFormat('id-ID', {
@@ -92,6 +87,9 @@ export function formatTanggalId(d: Date): string {
   }).format(d);
 }
 
+// Penyaring awal yang meniru advance_dormancy. Keputusan final tetap di
+// SQL (di bawah kunci profil); fungsi ini hanya mengurangi panggilan RPC
+// dan pekerjaan yang pasti ditolak.
 export function classifyUser(user: CleanupUser, now: Date) {
   const base = lastChangeAt(user);
   const days = base ? daysInactive(base, now) : -1;
@@ -101,7 +99,10 @@ export function classifyUser(user: CleanupUser, now: Date) {
   const prior = reminder >= base ? user.reminder_day || 0 : 0;
   if (user.status === 'active') {
     if (!prior || (days === 14 && prior < 14)) return {action:'remind', days};
-    return days >= SUSPEND_DAY && daysInactive(reminder, now)>0 ? {action:'suspend', days} : skip;
+    // D1: akun lama yang baru diingatkan (mis. hari ke-100) menunggu
+    // SUSPEND_GAP hari, sama seperti akun normal dari hari 14 ke 20.
+    return days >= SUSPEND_DAY && days - prior >= SUSPEND_GAP && daysInactive(reminder, now)>0
+      ? {action:'suspend', days} : skip;
   }
   if (user.status !== 'suspended' || user.suspend_reason !== 'dormant_auto') return skip;
   const suspended = new Date(user.suspended_at || '');
@@ -111,8 +112,9 @@ export function classifyUser(user: CleanupUser, now: Date) {
   }
   if (!user.final_warning_at) return {action:'warn', days};
   const final = new Date(user.final_warning_at);
+  const held = user.pending && (days < HOLD_LIMIT || daysInactive(suspended, now) < HOLD_AFTER_SUSPEND);
   if (!(final > suspended) || daysInactive(base, final)<FINAL_WARNING_DAY ||
-      daysInactive(final, now)<1 || days<DELETE_DAY || (user.pending && days<HOLD_LIMIT)) return skip;
+      daysInactive(final, now)<1 || days<DELETE_DAY || held) return skip;
   return {action:'delete', days};
 }
 

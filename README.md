@@ -210,7 +210,8 @@ mykeuangan/
 │       ├── 20261227130100_cron_watchdog_alerts.sql
 │       ├── 20261227130200_cron_log_retention.sql
 │       ├── 20261228160000_dormancy.sql
-│       └── 20261229110000_telegram_pending_kinds.sql
+│       ├── 20261229110000_telegram_pending_kinds.sql
+│       └── 20261229200000_dormancy_backlog_schedule.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -931,6 +932,14 @@ Saat ditangguhkan, masuk untuk meminta persetujuan admin. Persetujuan mengulang 
 ~~~
 
 Memperluas aturan jenis sesi untuk batch, konfirmasi dan input bertahap tanpa menghapus sesi lama. Sudah diterapkan pada proyek produksi dengan ledger `20261229032722`. Pasang sebelum deploy bot pada instalasi baru.
+
+#### Step 80 — Jadwal akun lama saat penghapusan otomatis aktif
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261229200000_dormancy_backlog_schedule.sql
+~~~
+
+Mengganti `public.advance_dormancy` (signature, `security definer`, `search_path=''`, revoke dan grant sama). Suspend kini butuh minimal 6 hari sejak pengingat terakhir, dan saat suspend `dormant_since` dimundurkan paling jauh ke hari ke-20 dengan `reminder_day` dipotong ke 20. Akun yang sudah lama tidak aktif ketika `DORMANCY_ENABLED` dinyalakan menerima pengingat, ditangguhkan paling cepat 6 hari kemudian, lalu menjalani pengingat hari 21/28, peringatan akhir hari 29, dan penghapusan paling cepat hari 30, sama seperti akun lain. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-regression.sql` (kasus d=100). **Belum terpasang** ke produksi. Urutan: migrasi ini, lalu deploy `account-cleanup` (`verify_jwt = false`). Jalankan sesudah Step 79. Lihat [Audit 091](./anti-slop/audit-091-perbaikan-audit-chatgpt-2026-12-29.md).
 
 ### Impor transaksi CSV
 

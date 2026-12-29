@@ -6,8 +6,8 @@
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
-      "tests": 13,
-      "asserts": 72
+      "tests": 23,
+      "asserts": 130
     },
     "tests/langkah9-revalidasi-delete.test.js": {
       "tests": 3,
@@ -54,8 +54,8 @@
       "asserts": 36
     },
     "tests/wave2-telegram-personal-bot.test.js": {
-      "tests": 25,
-      "asserts": 76
+      "tests": 26,
+      "asserts": 79
     },
     "tests/guardrail-dormancy.test.js": {
       "tests": 4,
@@ -67,7 +67,15 @@
     },
     "tests/sql/dormancy-regression.sql": {
       "tests": 0,
-      "asserts": 22
+      "asserts": 46
+    },
+    "tests/audit091-telegram-konfirmasi-nonce.test.js": {
+      "tests": 11,
+      "asserts": 56
+    },
+    "tests/audit091-revisi-lokal-dibersihkan.test.js": {
+      "tests": 5,
+      "asserts": 25
     }
   }
 }

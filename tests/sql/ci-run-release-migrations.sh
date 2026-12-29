@@ -50,6 +50,9 @@ apply tests/sql/cron-watchdog-regression.sql
 # Review H2: log_client_error kalah advisory lock -> false tanpa antre.
 bash tests/sql/client-errors-trylock.sh
 apply supabase/migrations/20261228160000_dormancy.sql
+# D1 (audit ulang 29 Des 2026, belum terpasang): advance_dormancy terbaru
+# harus dipasang ulang sesudah migrasi dormancy diulang di atas.
+apply supabase/migrations/20261229200000_dormancy_backlog_schedule.sql
 apply tests/sql/dormancy-regression.sql
 apply supabase/migrations/20261229110000_telegram_pending_kinds.sql
 apply tests/sql/telegram-pending-kinds-regression.sql

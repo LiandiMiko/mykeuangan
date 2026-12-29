@@ -122,6 +122,8 @@ const EXPECTED_MIGRATIONS = [
     '20261227130200_cron_log_retention.sql',
     '20261228160000_dormancy.sql',
     '20261229110000_telegram_pending_kinds.sql',
+    // Audit ulang 29 Des 2026 (D1): jadwal akun lama saat dormancy aktif.
+    '20261229200000_dormancy_backlog_schedule.sql',
 ];
 
 const TABLES_26 = [

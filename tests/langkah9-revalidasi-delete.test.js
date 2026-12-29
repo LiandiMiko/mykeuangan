@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const { classifyUser, revalidateDeletion } = require('../supabase/functions/account-cleanup/logic.ts');
+const { classifyUser } = require('../supabase/functions/account-cleanup/logic.ts');
 const indexTs = fs.readFileSync('supabase/functions/account-cleanup/index.ts', 'utf8');
 
 const now = new Date('2026-12-10T02:00:00+07:00');

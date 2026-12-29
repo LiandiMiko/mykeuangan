@@ -2,14 +2,16 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-// Fitur admin "last change": hapus otomatis akun dormant +
-// NOTIFIKASI IN-APP khusus admin (worker Edge Function).
+// Penghapusan otomatis akun tidak aktif (worker Edge Function
+// account-cleanup + RPC advance_dormancy).
 //
-// Jalur email Resend DIBATALKAN 2026-11-28 — peringatan H-1 dan
-// konfirmasi hapus kini ditulis edge function ke tabel
-// admin_notifications dan hanya dibaca admin di panel admin.
-// Tes ini mengunci penghapusan jalur Resend: tidak ada lagi
-// referensi Resend di logic.ts maupun index.ts.
+// Siklus 30 hari (v3.30.0): pengingat 7/14, suspend 20, pengingat
+// 21/28, peringatan akhir 29, hapus paling cepat 30. Pengingat,
+// penangguhan, dan peringatan akhir ditulis advance_dormancy (SQL) ke
+// user_notifications + admin_notifications dalam satu transaksi;
+// konfirmasi hapus ditulis edge function ke admin_notifications.
+// Jalur email Resend sudah dibatalkan 2026-11-28 dan tetap dikunci
+// tidak muncul lagi.
 //
 // logic.ts adalah TypeScript murni tanpa import dan tanpa Deno —
 // sintaksnya erasable saja sehingga `node --test` bisa me-require()
@@ -24,13 +26,22 @@ const fs = require('node:fs');
 
 const logic = require('../supabase/functions/account-cleanup/logic.ts');
 const {
-  APP_TIMEZONE, WARNING_DAY, DELETE_DAY,
-  lastChangeAt, daysInactive, deletionDate, nextDayDate, formatTanggalId,
-  classifyUser, selectCandidates, warningNotification, deletionNotification,
+  DELETE_DAY, SUSPEND_GAP,
+  lastChangeAt, daysInactive, deletionDate, formatTanggalId,
+  classifyUser, deletionNotification,
 } = logic;
 const indexTs = fs.readFileSync('supabase/functions/account-cleanup/index.ts', 'utf8');
 const logicTs = fs.readFileSync('supabase/functions/account-cleanup/logic.ts', 'utf8');
 const scheduleSql = fs.readFileSync('supabase/schedule.sql', 'utf8');
+const readSql = (f) => fs.readFileSync('supabase/migrations/' + f, 'utf8').replace(/\r\n/g, '\n');
+const dormancySql = readSql('20261228160000_dormancy.sql');
+const backlogSql = readSql('20261229200000_dormancy_backlog_schedule.sql');
+// Badan advance_dormancy dari satu migrasi (sampai penutup $$;).
+function advanceBody(sql) {
+  const start = sql.indexOf('create or replace function public.advance_dormancy(');
+  assert.ok(start >= 0, 'advance_dormancy tidak ditemukan');
+  return sql.slice(start, sql.indexOf('end $$;', start) + 7);
+}
 
 // --- Helper ----------------------------------------------------------------
 
@@ -81,6 +92,131 @@ test('cleanup: no duplicate notices, legacy and late rollout',()=>{
 test('cleanup: activity while active resets clock',()=>{
   for (const field of ['last_activity_at','last_sign_in_at','created_at']) {
     assert.equal(classifyUser({...reminded,[field]:at(19).toISOString()},at(20)).action,'skip');
+  }
+});
+
+// --- Kasus yang dipulihkan (audit ulang 29 Des 2026, T1/T2) ---------------
+
+test('cleanup: tanpa tanggal yang bisa dihitung -> skip, tidak ditebak', () => {
+  const blank = user({created_at: null, last_activity_at: null, last_sign_in_at: null});
+  assert.equal(lastChangeAt(blank), null);
+  assert.deepEqual(classifyUser(blank, at(60)), {action: 'skip', days: -1});
+  const rusak = user({created_at: 'bukan-tanggal', last_activity_at: '', last_sign_in_at: 'x'});
+  assert.equal(lastChangeAt(rusak), null);
+  assert.equal(classifyUser(rusak, at(60)).action, 'skip');
+  // Suspend otomatis tanpa dormant_since: jam dibekukan tidak diketahui.
+  assert.equal(classifyUser({...held, dormant_since: null}, at(35)).action, 'skip');
+  assert.equal(classifyUser({...warned, dormant_since: 'x'}, at(35)).action, 'skip');
+});
+
+test('cleanup: pesan peringatan menyebut waktu, cara mempertahankan akun, dan sifat permanen', () => {
+  const body = advanceBody(backlogSql);
+  const warn = body.slice(body.indexOf("elsif p_action='warn'"), body.indexOf("elsif p_action='delete'"));
+  const msg = /msg:='([^']+)'/.exec(warn)[1];
+  assert.match(msg, /paling cepat besok pukul 02\.00 WIB/, 'tanggal/jam penghapusan');
+  assert.match(msg, /Masuk sekarang untuk meminta admin membuka akun/, 'cara mempertahankan akun');
+  assert.match(msg, /Penghapusan permanen/, 'tidak bisa dipulihkan');
+  assert.match(warn, /kind:='deletion_warning'/);
+  const remind = /format\('(Tidak aktif %s hari[^']+)'/.exec(body)[1];
+  assert.match(remind, /hari ke-20/);
+  assert.match(remind, /paling cepat hari ke-30/);
+  assert.match(remind, /Masuk sekarang/);
+  const suspendMsg = /msg:='(Data masih tersimpan[^']+)'/.exec(body)[1];
+  assert.match(suspendMsg, /minta admin membuka akun/);
+  assert.match(suspendMsg, /penghapusan permanen, paling cepat hari ke-30/);
+  // Konfirmasi hapus ke admin menyatakan akun tidak bisa dipulihkan.
+  const done = deletionNotification(warned, at(0)).body;
+  assert.match(done, /tidak bisa dikembalikan/);
+  assert.match(done, /tidak bisa dipulihkan/);
+  assert.match(done, new RegExp(formatTanggalId(at(0))));
+});
+
+test('cleanup: index.ts dan logic.ts tanpa console.log', () => {
+  for (const [name, src] of [['index.ts', indexTs], ['logic.ts', logicTs]]) {
+    assert.doesNotMatch(src, /console\.log\s*\(/, `${name} tidak boleh console.log (bisa membocorkan email/ID)`);
+  }
+});
+
+test('cleanup: akun ditahan tanpa final_warning_at di hari >= 30 tidak dihapus', () => {
+  for (const d of [30, 31, 37, 45]) {
+    assert.notEqual(classifyUser(held, at(d)).action, 'delete', 'hari ' + d);
+    assert.equal(classifyUser(held, at(d)).action, 'warn', 'hari ' + d + ': peringatan akhir dulu');
+    assert.notEqual(classifyUser({...held, pending: true}, at(d)).action, 'delete');
+  }
+  // SQL juga menolak klaim tanpa peringatan akhir yang tercatat.
+  const del = advanceBody(backlogSql);
+  const branch = del.slice(del.indexOf("elsif p_action='delete'"));
+  assert.match(branch, /p\.final_warning_at is null/);
+  assert.match(branch, /type='deletion_warning' and created_at=p\.final_warning_at/);
+});
+
+test('cleanup: backlog d=100 -> pengingat, 5 hari skip, suspend di hari ke-6 (D1)', () => {
+  assert.equal(SUSPEND_GAP, 6);
+  assert.equal(classifyUser(active, at(100)).action, 'remind');
+  const late = {...active, reminder_day: 100, reminder_at: at(100).toISOString()};
+  for (let d = 101; d <= 105; d++) {
+    assert.equal(classifyUser(late, at(d)).action, 'skip', 'hari ' + d + ': belum 6 hari sejak pengingat');
+  }
+  assert.deepEqual(classifyUser(late, at(106)), {action: 'suspend', days: 106});
+  // Sesudah suspend, SQL menaruh akun di hari ke-20 (dormant_since =
+  // hari 106 - 20) dan memotong reminder_day ke 20.
+  const parked = {...late, status: 'suspended', suspend_reason: 'dormant_auto',
+    dormant_since: at(86).toISOString(), suspended_at: at(106).toISOString(), reminder_day: 20};
+  assert.equal(classifyUser(parked, at(106)).days, 20);
+  assert.equal(classifyUser(parked, at(106)).action, 'skip');
+  assert.equal(classifyUser(parked, at(107)).action, 'remind');
+  const r21 = {...parked, reminder_day: 21, reminder_at: at(107).toISOString()};
+  for (let d = 108; d <= 113; d++) assert.equal(classifyUser(r21, at(d)).action, 'skip', 'hari ' + d);
+  assert.equal(classifyUser(r21, at(114)).action, 'remind');
+  const r28 = {...r21, reminder_day: 28, reminder_at: at(114).toISOString()};
+  assert.equal(classifyUser(r28, at(115)).action, 'warn');
+  const fin = {...r28, final_warning_at: at(115).toISOString()};
+  assert.equal(classifyUser(fin, at(115)).action, 'skip');
+  assert.equal(classifyUser(fin, at(116)).action, 'delete');
+  // Akun normal: pengingat hari 14, suspend tepat hari 20 (jarak 6).
+  const normal = {...active, reminder_day: 14, reminder_at: at(14).toISOString()};
+  assert.equal(classifyUser(normal, at(19)).action, 'skip');
+  assert.equal(classifyUser(normal, at(20)).action, 'suspend');
+  // Pengingat terlambat di hari 15: suspend bergeser ke hari 21.
+  const telat = {...active, reminder_day: 15, reminder_at: at(15).toISOString()};
+  assert.equal(classifyUser(telat, at(20)).action, 'skip');
+  assert.equal(classifyUser(telat, at(21)).action, 'suspend');
+});
+
+test('cleanup: permintaan buka akun menahan hapus sampai hari 37 dan 9 hari sesudah suspend', () => {
+  const lambat = {...warned, pending: true, suspended_at: at(30).toISOString(), final_warning_at: at(36).toISOString()};
+  assert.equal(classifyUser(lambat, at(38)).action, 'skip', 'baru 8 hari sejak suspend');
+  assert.equal(classifyUser(lambat, at(39)).action, 'delete');
+  assert.equal(classifyUser({...lambat, pending: false}, at(38)).action, 'delete');
+});
+
+test('cleanup: migrasi D1 hanya mengubah cabang suspend advance_dormancy', () => {
+  const strip = (body) => body.split('\n')
+    .filter((l) => !/^\s*--/.test(l))
+    .filter((l) => !/^\s*if auto or d<20 or prior<7/.test(l))
+    .join('\n')
+    .replace(/update public\.profiles set status='suspended'[\s\S]*?where id=p\.id;/, '<suspend>');
+  assert.equal(strip(advanceBody(backlogSql)), strip(advanceBody(dormancySql)));
+  const lama = advanceBody(dormancySql);
+  const baru = advanceBody(backlogSql);
+  assert.doesNotMatch(lama, /d-prior<6/);
+  assert.match(baru, /if auto or d<20 or prior<7 or d-prior<6 or p\.reminder_at is null or \(p\.reminder_at at time zone 'Asia\/Jakarta'\)::date>=today then return null; end if;/);
+  assert.match(baru, /dormant_since=greatest\(base,\(\(today-20\)::timestamp at time zone 'Asia\/Jakarta'\)\)/);
+  assert.match(baru, /reminder_day=least\(coalesce\(reminder_day,0\),20\)/);
+  assert.match(backlogSql, /returns text language plpgsql security definer set search_path='' as \$\$/);
+  assert.match(backlogSql, /revoke all on function public\.advance_dormancy\(uuid,text,int,boolean\) from public,anon,authenticated;/);
+  assert.match(backlogSql, /grant execute on function public\.advance_dormancy\(uuid,text,int,boolean\) to service_role;/);
+  assert.doesNotMatch(backlogSql, /drop function|grant execute[^;]*to (anon|authenticated)/i);
+});
+
+test('cleanup: index.ts mengisi pending dari unsuspend_requests sekali per run (I1)', () => {
+  assert.match(indexTs, /\.from\('unsuspend_requests'\)\s*\.select\('user_id'\)\s*\.eq\('status', 'pending'\)/);
+  assert.ok(indexTs.includes('const pendingIds = await fetchPendingRequestUserIds();'));
+  assert.ok(indexTs.includes('pending: pendingIds.has(p.id),'));
+  // Penahanan diputuskan sebelum token bot didekripsi.
+  assert.ok(indexTs.indexOf('classifyUser(user, now)') < indexTs.indexOf('await captureBotToken(user.id)'));
+  for (const stale of ['nextDayDate', 'revalidateDeletion', 'H-1']) {
+    assert.ok(!indexTs.includes(stale) && !logicTs.includes(stale), `rujukan usang ${stale}`);
   }
 });
 

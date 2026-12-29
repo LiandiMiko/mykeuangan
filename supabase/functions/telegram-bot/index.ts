@@ -1,11 +1,12 @@
 import {
-  Any, Ctx, Tx, TOKEN, SECRET, sb, safeEqual, getCategories, isActiveUser,
-  setTemp, getTemp, delTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
+  Any, Ctx, TOKEN, SECRET, sb, safeEqual, isActiveUser,
+  tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
   decryptBotToken, getBotRowByLink, readJsonLimited,
 } from './core.ts';
-import { getWallets, idrWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
-import { confirmPreview, handleMediaMessage, handleInsight } from './ai.ts';
-import { handleBudget, checkBudgetAlert, handleRecurring } from './planning.ts';
+import { handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
+import { handleMediaMessage, handleInsight } from './ai.ts';
+import { handleConfirmCallback } from './confirm.ts';
+import { handleBudget, handleRecurring } from './planning.ts';
 import {
   handleStatus, handleSaldo, handleBulan, handleTambah, handleFreeText,
   handleKategori, handleHapus, handleUndo, handleBatch, handleCari,
@@ -41,53 +42,9 @@ async function handleCallback(c: Ctx, cbq: Any) {
   // Langkah 6: tombol "Matikan pengingat ini/semua" di pesan
   // pengingat — opt-out satu ketuk, berlaku seketika.
   if (await handleReminderCallback(c, data)) return;
-  if (data === 'confirm_cancel') {
-    await delTemp(c.chat, 'pending');
-    return send(c.chat, '❌ Dibatalkan. Tidak ada yang disimpan.', mainKb());
-  }
-
-  const pending = await getTemp(c.chat, 'pending');
-  if (!pending) return send(c.chat, '⌛ Sesi kadaluarsa. Silakan input ulang.');
-  if (data === 'confirm_save') {
-    const p: Tx = { tanggal: pending.tanggal, tipe: pending.tipe, kategori: pending.kategori, nominal: Number(pending.nominal), keterangan: pending.keterangan, wallet_id: pending.wallet_id ?? null, walletName: pending.walletName };
-    const receiptId = await saveTx(c, p);
-    await delTemp(c.chat, 'pending');
-    await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), receiptKb(receiptId));
-    if (p.tipe === 'Pengeluaran') await checkBudgetAlert(c, p.kategori);
-    return;
-  }
-  if (data === 'confirm_back') return confirmPreview(c.chat, pending);
-  if (data === 'confirm_wallet') {
-    const ws = idrWallets(await getWallets(c.uid)); // ganti dompet hanya sesama IDR
-    if (ws.length >= 2) {
-      const next = ws[(ws.findIndex((w) => w.id === pending.wallet_id) + 1) % ws.length];
-      pending.wallet_id = next.id;
-      pending.walletName = next.name;
-      delete pending.ruleNote;
-      await setTemp(c.chat, 'pending', pending);
-    }
-    return confirmPreview(c.chat, pending);
-  }
-  if (data === 'confirm_edit_cat') {
-    const cats = await getCategories(c.uid, pending.tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran');
-    const rows = cats.reduce<Any[]>((acc, cat, idx) => {
-      if (idx % 2 === 0) acc.push([{ text: cat, callback_data: `set_cat_${idx}` }]);
-      else acc[acc.length - 1].push({ text: cat, callback_data: `set_cat_${idx}` });
-      return acc;
-    }, []);
-    rows.push([{ text: '⬅️ Kembali', callback_data: 'confirm_back' }]);
-    return send(c.chat, '🏷️ <b>Pilih kategori baru:</b>', { inline_keyboard: rows });
-  }
-  if (data.startsWith('set_cat_')) {
-    const cats = await getCategories(c.uid, pending.tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran');
-    const chosen = cats[parseInt(data.slice(8), 10)];
-    if (chosen) {
-      pending.kategori = chosen;
-      delete pending.ruleNote;
-      await setTemp(c.chat, 'pending', pending);
-      return confirmPreview(c.chat, pending);
-    }
-  }
+  // T1: pratinjau konfirmasi (confirm_*:<nonce>, set_cat_<idx>:<nonce>).
+  if (await handleConfirmCallback(c, data)) return;
+  return send(c.chat, '⌛ Sesi kadaluarsa. Silakan input ulang.');
 }
 
 const GREETINGS = ['halo', 'hai', 'hi', 'hello', 'helo', 'hei', 'pagi', 'siang', 'malam', 'sore', 'assalamualaikum', 'salam'];

@@ -1,9 +1,10 @@
 import {
   Any, Ctx, Tx, TOKEN, GEMINI_KEY, GEMINI_MODEL, GEMINI_INSIGHT_MODEL, MAX_NOMINAL,
-  esc, rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
+  rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
   inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings, sb,
 } from './core.ts';
 import { getWallets, matchWalletFromText, explicitForeignWallet, idrWallets } from './wallets.ts';
+import { startPreview } from './confirm.ts';
 
 // Langkah 3 Catat Cepat (F5): aturan auto-kategori pengguna di bot.
 // Aturan tersimpan sebagai JSON di settings per pengguna (key
@@ -273,20 +274,6 @@ export async function applyUserCategoryRule(c: Ctx, pend: Any, sourceText: strin
   return pend;
 }
 
-export function confirmPreview(chat: number, p: Tx) {
-  const text = `📝 <b>Saya pahami:</b>\n\n${p.tipe === 'Pemasukan' ? '🟢' : '🔴'} <b>${p.tipe}</b>\n` +
-    `🏷️ Kategori: <b>${esc(p.kategori)}</b>\n💵 Nominal: <b>${rp(p.nominal)}</b>\n📅 Tanggal: <b>${p.tanggal}</b>` +
-    (p.walletName ? `\n💳 Dompet: <b>${esc(p.walletName)}</b>` : '') +
-    (p.keterangan ? `\n📝 <i>${esc(p.keterangan)}</i>` : '') +
-    (p.ruleNote ? `\n🧩 <i>${esc(p.ruleNote)}</i>` : '') + '\n\n<b>Simpan transaksi ini?</b>';
-  return send(chat, text, {
-    inline_keyboard: [
-      [{ text: '✅ Simpan', callback_data: 'confirm_save' }, { text: '❌ Batal', callback_data: 'confirm_cancel' }],
-      [{ text: '✏️ Ubah Kategori', callback_data: 'confirm_edit_cat' }, ...(p.walletName ? [{ text: '🔁 Ganti Dompet', callback_data: 'confirm_wallet' }] : [])],
-    ],
-  });
-}
-
 export async function handleMediaMessage(c: Ctx, msg: Any) {
   if (msg.document) {
     return send(c.chat, '📄 Upload CSV & bank statement dapat dilakukan melalui menu <b>Laporan → Impor CSV</b> di web MyKeuGuech.', mainKb());
@@ -324,8 +311,7 @@ export async function handleMediaMessage(c: Ctx, msg: Any) {
   const pend = await applyUserCategoryRule(c,
     { ...p, originalText: caption || '[Media AI]', wallet_id: w?.id ?? null, walletName: w?.name ?? '' },
     caption, ws);
-  await setTemp(c.chat, 'pending', pend);
-  await confirmPreview(c.chat, pend);
+  await startPreview(c, pend);
 }
 
 async function askInsight(sum: { period: string; totalIn: number; totalOut: number; n: number; top: string }): Promise<string> {

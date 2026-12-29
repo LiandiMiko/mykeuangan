@@ -287,17 +287,19 @@ test('2.2: unlink & hapus akun mencabut webhook bot pengguna', () => {
    Audit service_role — tiap query data pengguna harus berfilter
    ============================================================ */
 
-const BOT_FILES = {
-  'core.ts': coreTs,
-  'index.ts': indexTs,
-  'jobs.ts': jobsTs,
-  'commands.ts': commandsTs,
-  'wallets.ts': walletsTs,
-  'ai.ts': aiTs,
-  'navigation.ts': fs.readFileSync('supabase/functions/telegram-bot/navigation.ts', 'utf8'),
-  'wizard.ts': fs.readFileSync('supabase/functions/telegram-bot/wizard.ts', 'utf8'),
-  'planning.ts': planningTs
-};
+// T6 (audit ulang 29 Des 2026): semua modul bot ikut diaudit otomatis,
+// termasuk modul baru, tanpa perlu didaftarkan manual.
+const BOT_DIR = 'supabase/functions/telegram-bot';
+const BOT_FILES = Object.fromEntries(fs.readdirSync(BOT_DIR).filter((f) => f.endsWith('.ts')).sort()
+  .map((f) => [f, fs.readFileSync(`${BOT_DIR}/${f}`, 'utf8')]));
+test('2.2: audit service_role mencakup modul bot inti dan modul baru', () => {
+  for (const f of ['core.ts', 'index.ts', 'jobs.ts', 'commands.ts', 'wallets.ts', 'ai.ts', 'navigation.ts',
+    'wizard.ts', 'planning.ts', 'confirm.ts', 'reminders-bot.ts']) {
+    assert.ok(f in BOT_FILES, `${f} ikut diaudit`);
+  }
+  assert.equal(BOT_FILES['core.ts'], coreTs);
+  assert.equal(BOT_FILES['ai.ts'], aiTs);
+});
 
 // Penanda bahwa sebuah query terikat ke pengguna/chat/bot tertentu.
 const SCOPING_MARKERS = [
@@ -313,7 +315,9 @@ const AUDIT_ALLOWLIST = [
   { file: 'index.ts', table: 'telegram_updates', reason: 'Housekeeping: hapus baris dedup lama berdasarkan received_at.' },
   { file: 'index.ts', table: 'telegram_pending', reason: 'Housekeeping: hapus temp kadaluarsa berdasarkan expires_at.' },
   { file: 'jobs.ts', table: 'cron_alert_deliveries', reason: 'Watchdog cron v3.28: lepas klaim anti-dobel per job + period_key; tabel tanpa data pengguna.' },
-  { file: 'planning.ts', table: 'budgets', reason: 'copyBudget: rows dibangun tepat di atas pernyataan ini dengan user_id: c.uid per baris; insert hanya menerima variabel rows.' }
+  { file: 'planning.ts', table: 'budgets', reason: 'copyBudget: rows dibangun tepat di atas pernyataan ini dengan user_id: c.uid per baris; insert hanya menerima variabel rows.' },
+  { file: 'reminders-bot.ts', table: 'reminder_deliveries', reason: 'Housekeeping: hapus penanda pengingat lebih tua dari 180 hari berdasarkan sent_at; tidak membaca data pengguna.' },
+  { file: 'reminders-bot.ts', table: 'profiles', reason: 'runReminders: status/aktivitas kandidat yang sudah opt-in dan punya chat (.in id kandidat); job sistem, bukan permintaan pengguna.' }
 ];
 
 test('2.2: audit service_role — semua query bot terikat user/chat/bot atau ada di allowlist', () => {
