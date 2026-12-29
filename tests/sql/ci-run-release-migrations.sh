@@ -51,3 +51,5 @@ apply tests/sql/cron-watchdog-regression.sql
 bash tests/sql/client-errors-trylock.sh
 apply supabase/migrations/20261228160000_dormancy.sql
 apply tests/sql/dormancy-regression.sql
+apply supabase/migrations/20261229110000_telegram_pending_kinds.sql
+apply tests/sql/telegram-pending-kinds-regression.sql
