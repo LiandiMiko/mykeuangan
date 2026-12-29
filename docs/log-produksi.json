@@ -33,7 +33,11 @@
       "jenis": "edge",
       "target": "telegram-bot v43",
       "izin": { "kutipan": null, "waktu": null, "catatan": "tidak tercatat; ditemukan dari daftar Edge Function produksi saat audit ulang 29 Des 2026" },
-      "bukti": ["list_edge_functions: telegram-bot v43 updated_at 2026-12-29T13:54:48Z"]
+      "bukti": [
+        "list_edge_functions: telegram-bot v43 updated_at 2026-12-29T13:54:48Z",
+        "sumber v43 identik byte per byte dengan origin/main 36223eb (isi PR #108): SHA-256 mentah setiap berkas cocok, verify_jwt false sesuai supabase/config.toml, tanpa secret di sumber (pencocokan 29 Des 2026)",
+        "bagian dari deploy 6 fungsi 2026-12-29T13:53:57Z-13:54:48Z, sekitar 4 menit sesudah merge PR #108"
+      ]
     }
   ]
 }

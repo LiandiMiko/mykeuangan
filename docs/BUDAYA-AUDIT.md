@@ -129,6 +129,8 @@ Urutan tetap untuk setiap perubahan produksi:
 6. Jalankan job baru sekali secara manual, lalu cek `cron_job_runs` dan tabel targetnya.
 7. Tulis semuanya di bagian verifikasi catatan audit dan lengkapi `bukti` di `docs/log-produksi.json`, termasuk deploy Edge Function (fungsi dan versinya).
 
+**Deploy Edge Function hanya dari commit yang sudah ada di `main`.** Jangan deploy dari branch fitur, termasuk untuk simulasi. Sesudah deploy, catat slug fungsi, versi yang dilaporkan Supabase, dan SHA commit `main` sumbernya di `docs/log-produksi.json`. Dengan catatan ini, sumber produksi bisa dicocokkan ulang byte per byte.
+
 Kondisi produksi dibaca dengan query read-only: `supabase_migrations.schema_migrations`, `cron.job`, `cron_job_runs`, dan daftar Edge Function. Fitur yang menghapus data (misalnya `mk-account-cleanup`) tetap dijeda sampai pemilik menyetujui pengaktifannya secara khusus.
 
 ## Konflik merge yang biasa terjadi

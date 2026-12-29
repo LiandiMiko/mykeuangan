@@ -2,8 +2,8 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 29 Desember 2026, oleh Claude (Opus 5.5).
-**Versi `main`:** v3.39.0 (`674bb27`, PR #108). APK v3.39.0 sudah terbit di Releases.
+**Terakhir diperbarui:** 29 Desember 2026, oleh Claude (Opus 5.5), sesudah perbaikan temuan audit ulang D1/T1/I1/I2 (audit 091).
+**Versi `main`:** v3.39.0 (`674bb27`, PR #108). APK v3.39.0 sudah terbit di Releases. `origin/main` terbaru: `36223eb` (PR #110, guardrail agen).
 
 ## Kondisi produksi
 
@@ -41,6 +41,11 @@ Dibaca read-only pada 29 Desember 2026.
 | `admin-password` | v15 | — |
 | `admin-reauth` | v5 | — |
 | `telegram-setup` | v13 | — |
+
+**Pencocokan sumber Edge Function dengan `origin/main` `36223eb` (29 Desember 2026):**
+- Kedelapan fungsi di tabel atas identik byte per byte dengan `main`: 29 berkas, SHA-256 mentah semuanya cocok. `verify_jwt` semuanya sesuai `supabase/config.toml`, dan tidak ada secret di sumber.
+- Deploy 29 Des 13:53:57–13:54:48 UTC (6 fungsi, termasuk `telegram-bot` v43) adalah isi PR #108, di-deploy sekitar 4 menit sesudah merge.
+- `account-cleanup` v13 di-deploy 28 Des 10:02:27 UTC dari branch `feature/dormancy-review-30d`, 13 menit sebelum PR #104 di-merge. Isinya tetap identik dengan `main`. Sejak itu berlaku aturan deploy Edge hanya dari commit di `main` (lihat `docs/BUDAYA-AUDIT.md` bagian Produksi).
 
 **Error `rate_limited` di `refresh_prices`:** ini muncul karena pembatas laju aplikasi saat pengguna menekan "segarkan harga" berulang. Ini bukan kegagalan sumber harga.
 
@@ -91,7 +96,7 @@ Rinciannya ada di catatan audit gelombang 4 saat dirilis.
 ## Menunggu pemilik
 
 - **Backup DB harian:** isi `SUPABASE_DB_URL` dan `BACKUP_ENCRYPTION_PUBLIC_KEY` di Environment `backup` (lihat `docs/BACKUP-DB.md`). Sampai diisi, workflow hanya menulis notice dan tidak membuat backup.
-- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085).
+- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085), sesudah migrasi D1 `20261229200000_dormancy_backlog_schedule` dan `account-cleanup` baru terpasang, dan sesudah preview jumlah backlog dibaca (audit 091).
 - **Firebase untuk push FCM, dan keputusan pindah region ke Singapura:** keduanya belum dikerjakan.
 
 ## Audit ulang v3.30.0–v3.39.0 (29 Desember 2026)
@@ -100,10 +105,22 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 
 | Temuan | Severity | Status |
 |---|---|---|
-| D1: bila `DORMANCY_ENABLED=true`, akun yang sudah lama tidak aktif menerima pengingat, lalu suspend H+1, peringatan H+2, dan hapus H+3. Ini bertentangan dengan jadwal 7/14/20/30 di `web/privacy.html` dan `web/terms.html`. Penyebabnya: cabang suspend `20261228160000_dormancy.sql:248` dan `account-cleanup/logic.ts:104` tidak mensyaratkan jarak dari pengingat terakhir. | medium | **Belum diperbaiki.** Jangan aktifkan `DORMANCY_ENABLED` atau `mk-account-cleanup` sebelum ada migrasi baru dengan syarat `d - prior >= 6` (SQL + Edge), tes regresi d=100, dan preview jumlah backlog. |
-| T1: alur konfirmasi Telegram lama (`index.ts:49-57`, `ai.ts:284/327`) tidak atomik dan `callback_data` statis. Akibatnya ketuk ganda bisa mencatat dua kali, dan Simpan pada pratinjau lama bisa menyimpan draf terbaru. Masalah ini sudah ada sebelum v3.30. | low | Belum diperbaiki. Perbaikannya: nonce per pratinjau dan konsumsi atomik, mengikuti pola `take()` di `wizard.ts`. |
-| I1: `logic.ts:115` membaca `user.pending`, padahal field itu tidak pernah diisi. Keputusan tetap diambil di SQL. | info | Bersihkan saat D1 diperbaiki. |
-| I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | Pertimbangkan dibersihkan saat hapus akun. |
+| D1: bila `DORMANCY_ENABLED=true`, akun yang sudah lama tidak aktif menerima pengingat, lalu suspend H+1, peringatan H+2, dan hapus H+3. Ini bertentangan dengan jadwal 7/14/20/30 di `web/privacy.html` dan `web/terms.html`. Penyebabnya: cabang suspend `20261228160000_dormancy.sql:248` dan `account-cleanup/logic.ts:104` tidak mensyaratkan jarak dari pengingat terakhir. | medium | **Diperbaiki di branch, menunggu pemasangan produksi.** Migrasi `20261229200000_dormancy_backlog_schedule` (suspend butuh `d - prior >= 6`, lalu akun ditaruh di hari ke-20) + `classifyUser` + regresi d=100 + kalimat transisi di Privasi/Syarat. Tetap jangan aktifkan `DORMANCY_ENABLED` atau `mk-account-cleanup` sebelum langkah produksi di bawah selesai dan preview jumlah backlog dibaca. |
+| T1: alur konfirmasi Telegram lama (`index.ts:49-57`, `ai.ts:284/327`) tidak atomik dan `callback_data` statis. Akibatnya ketuk ganda bisa mencatat dua kali, dan Simpan pada pratinjau lama bisa menyimpan draf terbaru. Masalah ini sudah ada sebelum v3.30. | low | **Diperbaiki di branch, menunggu deploy `telegram-bot`.** Modul baru `confirm.ts`: nonce 12 hex di semua tombol, Simpan atomik + kunci `tgconfirm:<nonce>`, tombol lama ditolak. |
+| I1: `logic.ts:115` membaca `user.pending`, padahal field itu tidak pernah diisi. Keputusan tetap diambil di SQL. | info | **Diperbaiki di branch, menunggu deploy `account-cleanup`.** `pending` diisi dari `unsuspend_requests` sekali per run; kode mati `nextDayDate` dihapus. |
+| I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | **Diperbaiki di branch, ikut rilis web berikutnya.** Logout dan hapus akun membuang salinan akun itu; database dihapus utuh bila tidak ada salinan akun lain. |
+
+**Perbaikan D1/T1/I1/I2 (audit 091):** branch `worktree-agent-a5878439dc4704999`, commit kode `4a2f02b` + `bd62086` di atas `origin/main` `36223eb`. Tanpa kenaikan versi dan tanpa rilis APK. Suite penuh lokal 1758/1758 di `TZ=UTC` dan `TZ=Asia/Jakarta` (tanpa `migration-drift-gate`), regresi SQL dua mode lulus di PostgreSQL 17 lokal. `deno lint`/`deno check` belum dijalankan lokal (Deno tidak terpasang), jadi CI yang menjadi bukti. Rinciannya di [`anti-slop/audit-091-perbaikan-audit-chatgpt-2026-12-29.md`](../anti-slop/audit-091-perbaikan-audit-chatgpt-2026-12-29.md).
+
+Gerbang `migration-drift-gate` dan langkah `check-migration-drift.mjs` di `deploy.yml` **sengaja merah** selama migrasi berstatus `pending` (lihat komentar manifest). Ini satu-satunya kegagalan yang diharapkan sebelum pemasangan.
+
+**Langkah produksi yang menunggu izin pemilik** (satu izin per tindakan, dicatat di `docs/log-produksi.json`):
+1. Pasang migrasi `20261229200000_dormancy_backlog_schedule` lewat MCP `apply_migration` dengan nama `dormancy_backlog_schedule`. Lalu catat `ledgerVersion` ke manifest (`status: "applied"`), ubah Step 80 README menjadi "Sudah terpasang", tambahkan entri log produksi, dan tunggu CI hijau penuh (termasuk drift gate).
+2. Merge PR ke `main` (tanpa kenaikan versi).
+3. Deploy `account-cleanup` dari commit `main` itu: `index.ts`, `logic.ts`, `../_shared/supabase-key-from-env.ts`, `verify_jwt = false`. Probe: POST tanpa `x-cron-secret` → 403, OPTIONS → 200 (`ok`), GET → 405.
+4. Jalankan `account-cleanup` sekali dengan `x-dry-run: true` untuk membaca `counts` (preview jumlah backlog remind/suspend/warn/delete), lalu cek `cron_job_runs`. `DORMANCY_ENABLED` tetap tidak disetel dan `mk-account-cleanup` tetap dijeda.
+5. Deploy `telegram-bot` dari commit `main` yang sama: `ai.ts`, `chart.ts`, `commands.ts`, `confirm.ts`, `core.ts`, `index.ts`, `jobs.ts`, `menu.ts`, `navigation.ts`, `planning.ts`, `reminders-bot.ts`, `reminders.ts`, `wallets.ts`, `wizard.ts`, `../_shared/supabase-key-from-env.ts`, `verify_jwt = false`. Probe: POST tanpa secret → 403, OPTIONS → 204, GET → 405. Lalu uji di Telegram: ketik transaksi, ketuk Simpan dua kali, pastikan hanya satu transaksi.
+6. Catat slug, versi, dan SHA `main` kedua fungsi di `docs/log-produksi.json`.
 
 **Klaim di catatan audit 085–089 yang tidak tepat:**
 - "Tidak ada publikasi APK" (085) tidak tepat. Workflow Android menerbitkan APK otomatis setiap kali versi naik, dan v3.30.0, v3.34.0, serta v3.39.0 terbit, sementara uji perangkat fisik masih tertulis "diperlukan".
@@ -120,11 +137,13 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 | P4 | APK v3.39.0 (widget Java, biometrik, notifikasi) terbit otomatis tanpa QA perangkat | **Butuh keputusan pemilik:** perlukah gerbang QA perangkat sebelum publish otomatis untuk perubahan native? |
 | R1/R2 | Kartu "Yang Baru" v3.39.0 rusak: mode EN kosong, isi disalin dari v3.34.0, notes `version.json` salah | Diperbaiki PR #109 (ChatGPT, audit 090). Dicek dengan `tests/guardrail-kartu-rilis.test.js` dan digabung ke PR guardrail |
 | P5 | Fitur bot v3.34.0 diumumkan sebelum deploy. Deploy `telegram-bot` v43 (29 Des 13:54 UTC) tidak tercatat | Dicatat di log produksi; aturan kartu hanya untuk fitur yang sudah aktif |
-| T1/T2 | `tests/account-cleanup.test.js` menyusut dari 22 ke 12 tes; saklar `DORMANCY_ENABLED` tidak diuji | Saklar dikunci `tests/guardrail-dormancy.test.js`; kasus yang hilang dikembalikan bersama perbaikan D1 |
+| T1/T2 | `tests/account-cleanup.test.js` menyusut dari 22 ke 12 tes; saklar `DORMANCY_ENABLED` tidak diuji | Saklar dikunci `tests/guardrail-dormancy.test.js`. Kasus yang hilang dikembalikan di branch audit 091 (tanpa tanggal, isi pesan peringatan, larangan `console.log`, akun ditahan tanpa peringatan akhir, backlog d=100); baseline naik ke 23 tes |
+| T6 | `BOT_FILES` di audit service_role bot didaftar manual, modul baru bisa lolos | Diperbaiki di branch audit 091: auto-discover semua `telegram-bot/*.ts` |
 | K1 | Tombol `#mkMini` putih di atas warna brand. Di tema Ramp kontrasnya 1,23:1, gagal AA | Belum diperbaiki |
 | K2 | Pesan penangguhan dan penghapusan hanya berbahasa Indonesia, termasuk yang dikirim ke Telegram | Belum diperbaiki |
 | K3 | Pengingat tagihan Telegram berhenti di hari ke-6 tanpa aktivitas (`reminders.ts:52-54`), padahal kebijakan sekarang 30 hari | **Butuh keputusan pemilik** |
-| K4–K8 | First-load +6 KB; lima helper ID/EN di luar `i18n.html`; `onclick =` di luar `data-action`; kode mati di `account-cleanup`; IndexedDB revisi tidak dibersihkan | Belum diperbaiki (low) |
+| K4–K6 | First-load +6 KB; lima helper ID/EN di luar `i18n.html`; `onclick =` di luar `data-action` | Belum diperbaiki (low) |
+| K7–K8 | Kode mati di `account-cleanup`; IndexedDB revisi tidak dibersihkan | Diperbaiki di branch audit 091 (bersama I1 dan I2) |
 
 **Area yang diperiksa dan bersih:**
 - Otorisasi RPC dormancy: service_role atau `auth.uid()`/`is_admin()`, dengan `search_path=''`.
