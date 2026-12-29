@@ -1189,7 +1189,6 @@
 
   function renderDashboard() {
     renderCashReview();
-    root.scheduleLocalRevision?.();
     renderMiniPanel();
     const period = DB.currentPeriod;
     const totals = computeDashboardTotals();

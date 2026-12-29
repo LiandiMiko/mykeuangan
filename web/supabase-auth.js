@@ -1117,6 +1117,7 @@
   // deleteOwnAccountFlow after api_deleteOwnAccount succeeds), where the
   // queue can never sync again. Normal logouts must go through the guard.
   window.logout = async function (opts) {
+    window.stopLocalRevision?.();
     if (window.__mkDemoMode && typeof window.exitDemoMode === 'function') {
       await window.exitDemoMode('login');
       return;
