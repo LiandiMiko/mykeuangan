@@ -253,8 +253,13 @@ async function fetchFreshUser(userId: string): Promise<CleanupUser | null> {
   const { data: authData, error: authErr } = await client.auth.admin.getUserById(userId);
   if (authErr) throw new Error(`gagal membaca ulang auth user: ${authErr.message}`);
   if (!authData?.user) throw new Error('auth user tidak ditemukan saat revalidasi');
+  // SQL memeriksa ulang permintaan di bawah kunci profil ketika mengklaim.
+  const {data: request, error: requestErr} = await client.from('unsuspend_requests')
+    .select('user_id').eq('user_id',userId).eq('status','pending').limit(1).maybeSingle();
+  if (requestErr) throw requestErr;
   return {
     ...(profile as CleanupUser),
+    pending: Boolean(request),
     last_sign_in_at: authData.user.last_sign_in_at ?? null,
   };
 }

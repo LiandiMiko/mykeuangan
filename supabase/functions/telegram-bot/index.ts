@@ -1,6 +1,6 @@
 import {
   Any, Ctx, Tx, TOKEN, SECRET, sb, safeEqual, getCategories, isActiveUser,
-  setTemp, getTemp, delTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
+  getTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
   decryptBotToken, getBotRowByLink, readJsonLimited,
 } from './core.ts';
 import { getWallets, idrWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
@@ -23,6 +23,17 @@ function acknowledge(c: Ctx, cbq: Any) {
   }).catch(() => false);
 }
 
+// Ganti pratinjau hanya jika versi, pemilik dan masa berlaku masih sama.
+async function claimPreview(c:Ctx, nonce:string, replacement?:Any) {
+  const table = sb.from('telegram_pending');
+  const query = replacement ? table.update({payload:replacement}) : table.delete();
+  const {data,error} = await query.eq('chat_id',c.chat).eq('kind','pending')
+    .eq('payload->>uid',c.uid).eq('payload->>nonce',nonce)
+    .gt('expires_at',new Date().toISOString()).select('payload').maybeSingle();
+  if (error) throw error;
+  return data?.payload ?? null;
+}
+
 async function handleCallback(c: Ctx, cbq: Any) {
   // Callback harus dijawab lewat bot yang sama yang mengirim tombolnya.
   const data: string = cbq.data || '';
@@ -41,51 +52,68 @@ async function handleCallback(c: Ctx, cbq: Any) {
   // Langkah 6: tombol "Matikan pengingat ini/semua" di pesan
   // pengingat — opt-out satu ketuk, berlaku seketika.
   if (await handleReminderCallback(c, data)) return;
-  if (data === 'confirm_cancel') {
-    await delTemp(c.chat, 'pending');
+  const expired = () => send(c.chat, '⌛ Pratinjau tidak aktif. Periksa riwayat sebelum mengulang.');
+  const match = /^(confirm_(?:save|cancel|back|wallet|edit_cat)|set_cat_\d{1,5}):([a-f0-9-]{36})$/.exec(data);
+  if (!match) return expired();
+  const [,action,nonce] = match;
+  const consume = action === 'confirm_save' || action === 'confirm_cancel';
+  // Hapus bersyarat dan ambil baris dalam satu pernyataan. Jangan hapus draf baru setelah saveTx.
+  const pending = consume ? await claimPreview(c, nonce) : await getTemp(c.chat, 'pending');
+  if (!pending || pending.uid !== c.uid || pending.nonce !== nonce) return expired();
+  const refresh = async (draft: Any) => {
+    const next = crypto.randomUUID();
+    if (!await claimPreview(c,nonce,{...draft,nonce:next})) return expired();
+    return confirmPreview(c.chat,draft as Tx,next);
+  };
+  if (action === 'confirm_cancel') {
     return send(c.chat, '❌ Dibatalkan. Tidak ada yang disimpan.', mainKb());
   }
-
-  const pending = await getTemp(c.chat, 'pending');
-  if (!pending) return send(c.chat, '⌛ Sesi kadaluarsa. Silakan input ulang.');
-  if (data === 'confirm_save') {
+  if (action === 'confirm_save') {
     const p: Tx = { tanggal: pending.tanggal, tipe: pending.tipe, kategori: pending.kategori, nominal: Number(pending.nominal), keterangan: pending.keterangan, wallet_id: pending.wallet_id ?? null, walletName: pending.walletName };
-    const receiptId = await saveTx(c, p);
-    await delTemp(c.chat, 'pending');
-    await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), receiptKb(receiptId));
-    if (p.tipe === 'Pengeluaran') await checkBudgetAlert(c, p.kategori);
+    try {
+      const receiptId = await saveTx(c, p, 'preview:'+nonce);
+      if (!await send(c.chat, savedMsg('✅ <b>Tersimpan!</b>', p), receiptKb(receiptId))) {
+        console.warn('Bukti transaksi Telegram tidak terkirim');
+      }
+    } catch (_) {
+      console.warn('Status simpan atau pengiriman bukti Telegram belum pasti');
+      await send(c.chat, '⚠️ Periksa Riwayat sebelum mengulang. Transaksi mungkin sudah tersimpan.').catch(() => false);
+      return;
+    }
+    if (p.tipe === 'Pengeluaran') {
+      try { await checkBudgetAlert(c, p.kategori); }
+      catch (_) { console.warn('Peringatan anggaran tidak terkirim'); }
+    }
     return;
   }
-  if (data === 'confirm_back') return confirmPreview(c.chat, pending);
-  if (data === 'confirm_wallet') {
+  if (action === 'confirm_back') return refresh(pending);
+  if (action === 'confirm_wallet') {
     const ws = idrWallets(await getWallets(c.uid)); // ganti dompet hanya sesama IDR
     if (ws.length >= 2) {
       const next = ws[(ws.findIndex((w) => w.id === pending.wallet_id) + 1) % ws.length];
       pending.wallet_id = next.id;
       pending.walletName = next.name;
       delete pending.ruleNote;
-      await setTemp(c.chat, 'pending', pending);
     }
-    return confirmPreview(c.chat, pending);
+    return refresh(pending);
   }
-  if (data === 'confirm_edit_cat') {
+  if (action === 'confirm_edit_cat') {
     const cats = await getCategories(c.uid, pending.tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran');
     const rows = cats.reduce<Any[]>((acc, cat, idx) => {
-      if (idx % 2 === 0) acc.push([{ text: cat, callback_data: `set_cat_${idx}` }]);
-      else acc[acc.length - 1].push({ text: cat, callback_data: `set_cat_${idx}` });
+      if (idx % 2 === 0) acc.push([{ text: cat, callback_data: `set_cat_${idx}:${nonce}` }]);
+      else acc[acc.length - 1].push({ text: cat, callback_data: `set_cat_${idx}:${nonce}` });
       return acc;
     }, []);
-    rows.push([{ text: '⬅️ Kembali', callback_data: 'confirm_back' }]);
+    rows.push([{ text: '⬅️ Kembali', callback_data: `confirm_back:${nonce}` }]);
     return send(c.chat, '🏷️ <b>Pilih kategori baru:</b>', { inline_keyboard: rows });
   }
-  if (data.startsWith('set_cat_')) {
+  if (action.startsWith('set_cat_')) {
     const cats = await getCategories(c.uid, pending.tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran');
-    const chosen = cats[parseInt(data.slice(8), 10)];
+    const chosen = cats[parseInt(action.slice(8), 10)];
     if (chosen) {
       pending.kategori = chosen;
       delete pending.ruleNote;
-      await setTemp(c.chat, 'pending', pending);
-      return confirmPreview(c.chat, pending);
+      return refresh(pending);
     }
   }
 }

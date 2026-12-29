@@ -1,0 +1,38 @@
+# Audit 091 · v3.39.1 · Kepatuhan lintas agen
+
+Baseline 36223eb70f04556e50c1f4cd98f2e70ff4a0a299. Satu kandidat pada fix/kepatuhan-audit-3391. Audit lama tetap menjadi catatan historis. Ralatnya tercantum dalam serah terima.
+
+## Implementasi
+
+| ID | Perubahan |
+|---|---|
+| D1, I1 | Tunggu minimal enam hari kalender WIB sesudah pengingat dan periksa kembali permintaan pemulihan saat revalidasi. Kandidat SQL diuji terpisah sebelum dicatat sebagai migrasi. Cron tetap dijeda. |
+| T1 | Pratinjau teks dan media terikat pemilik, chat, waktu dan nonce. Simpan atau batal mengonsumsi tepat satu baris. Edit memakai pembaruan bersyarat. Tombol lama ditolak. |
+| K1, K2 | Kontras tombol Ramp. Pesan siklus akun dua bahasa di calon fungsi SQL, termasuk badan yang diteruskan ke Telegram. |
+| K3, P4 | Pemilik memilih batas hari keenam dan publikasi otomatis dengan status QA tercatat. Ini bukan izin untuk merge atau mengaktifkan penghapusan. |
+| K5–K8 | Kamus ID/EN untuk Mini App, evaluasi dan revisi. Aksi tombol didelegasikan. Hapus salinan hanya untuk pemilik setelah penghapusan akun berhasil. Logout biasa mempertahankan salinan. |
+
+## Review keamanan
+
+Review independen baca saja oleh agen review_keamanan. Perbaikan ditinjau ulang, termasuk pergantian akun selama IndexedDB.
+
+| Lokasi dan skenario | Severity | Status |
+|---|---|---|
+| telegram-bot/index.ts, bukti gagal setelah transaksi masuk | medium | Kunci idempotensi per pratinjau dan arahan periksa riwayat. Kegagalan alert tidak mengulang simpan. |
+| ui-feat-account.js, akun berubah selama penghapusan | medium | Pemilik dicek sebelum dan sesudah operasi asinkron. Tidak memakai ID terakhir untuk purge. |
+| supabase-auth.js, berganti akun saat membuka DB | low | Cek ulang sebelum membersihkan PIN dan memperbarui widget. |
+| ci-run-release-migrations.sh, regresi asli dapat tertutup kandidat | low | Uji fungsi lama lebih dulu lalu kandidat dan kasus terlambat. |
+| ui-dashboard.js, status pengingat tertinggal saat ganti bahasa | low | Kunci terjemahan digunakan saat render ulang. |
+
+## Verifikasi
+
+| Pemeriksaan | Status | Bukti |
+|---|---|---|
+| Sebelum | 12 gagal dari 65 | Tes akun, hapus Google dan konfirmasi baru terhadap baseline. Tes Telegram lama tidak punya API pratinjau baru. |
+| UTC dan Asia/Jakarta | 74/74 per zona, terarah | node --test --test-concurrency=1 untuk account-cleanup, guardrail-dormancy, konfirmasi-telegram, guardrail-kartu-rilis, v339-review, google-only-delete-account |
+| Suite penuh UTC dan Asia/Jakarta, Deno, SQL, Playwright | Menunggu CI | Tautan run dan hasil akan dicatat setelah run selesai. |
+| Produksi dan HP | Belum diverifikasi | Tidak ada perubahan produksi. Uji HP, Telegram nyata dan WebView masih terbuka. |
+
+## Pemulihan
+
+Sebelum merge batalkan kandidat. Sesudah merge, revert lewat PR dan terbitkan patch lebih tinggi untuk APK. Jangan turunkan versi Android. Bila Edge sudah dipasang, jeda job terkait dengan izin pemilik, pertahankan simulasi dan pulihkan fungsi terdahulu bersama dependensi serta konfigurasi JWT. Jangan aktifkan cleanup atau mengembalikan aturan lama yang dapat memperpendek jeda. Tombol lama dapat kedaluwarsa. Periksa riwayat sebelum membuat ulang draf. Penghapusan salinan setelah akun dihapus tidak bisa dibatalkan.

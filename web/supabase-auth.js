@@ -1084,6 +1084,7 @@
               } catch (_) { resolve(); }
             });
           }
+          if (deletingUid !== window.__mkAuthUserId) return;
           if (storeNames.includes('pin_lock_state')) {
             await new Promise((resolve) => {
               try {
@@ -1125,7 +1126,8 @@
     }
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
-    const deletingUid = window.__mkAuthUserId || localStorage.getItem('mk_last_user_id') || '';
+    const deletingUid = window.__mkAuthUserId || (purgeDeleted ? '' : localStorage.getItem('mk_last_user_id') || '');
+    if (purgeDeleted && !deletingUid) return;
     // Logout force (sesudah hapus akun) melewati pemeriksaan
     // antrean offline — labelnya tidak boleh mengklaim tahap
     // yang tidak jalan (temuan ringan penantang PR #94).
@@ -1152,6 +1154,7 @@
     if (window.mkMotion) window.mkMotion.stepBrandLoading(
       purgeDeleted ? 'Membersihkan data akun terhapus' : 'Mengamankan sesi dan data lokal');
     if (purgeDeleted) {
+      if (deletingUid !== window.__mkAuthUserId) return;
       // Best-effort: purge yang melempar tidak boleh membuat
       // logout macet dengan kartu loading nyangkut — sesi tetap
       // ditutup dan halaman dimuat ulang di bawah.
@@ -1167,11 +1170,13 @@
         return;
       }
     }
+    if (purgeDeleted && deletingUid !== window.__mkAuthUserId) return;
     try {
       if (typeof window.pushWidgetSnapshot === 'function') {
         await window.pushWidgetSnapshot({ force: true, masked: true });
       }
     } catch (_) { /* widget best-effort, logout tetap jalan */ }
+    if (purgeDeleted && deletingUid !== window.__mkAuthUserId) return;
     window.__mkAuthUserId='';
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Menutup sesi di server');
     try {

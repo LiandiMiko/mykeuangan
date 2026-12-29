@@ -101,7 +101,7 @@ export function classifyUser(user: CleanupUser, now: Date) {
   const prior = reminder >= base ? user.reminder_day || 0 : 0;
   if (user.status === 'active') {
     if (!prior || (days === 14 && prior < 14)) return {action:'remind', days};
-    return days >= SUSPEND_DAY && daysInactive(reminder, now)>0 ? {action:'suspend', days} : skip;
+    return days >= SUSPEND_DAY && prior >= 7 && days - prior >= 6 && daysInactive(reminder, now) >= 6 ? {action:'suspend', days} : skip;
   }
   if (user.status !== 'suspended' || user.suspend_reason !== 'dormant_auto') return skip;
   const suspended = new Date(user.suspended_at || '');
@@ -112,7 +112,7 @@ export function classifyUser(user: CleanupUser, now: Date) {
   if (!user.final_warning_at) return {action:'warn', days};
   const final = new Date(user.final_warning_at);
   if (!(final > suspended) || daysInactive(base, final)<FINAL_WARNING_DAY ||
-      daysInactive(final, now)<1 || days<DELETE_DAY || (user.pending && days<HOLD_LIMIT)) return skip;
+      daysInactive(final, now)<1 || days<DELETE_DAY || (user.pending && (days < HOLD_LIMIT || daysInactive(suspended,now) < 9))) return skip;
   return {action:'delete', days};
 }
 

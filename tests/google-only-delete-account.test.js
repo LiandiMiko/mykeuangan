@@ -690,3 +690,46 @@ test('wiring: resume + OAuth terpasang di sumber klien', () => {
   assert.match(admin, /async api_deleteOwnAccount\(confirmation, password, oauthToken\)/);
   assert.match(admin, /oauth_token: oauthToken/);
 });
+
+test('ui: pergantian akun selama hapus tidak membersihkan akun baru', async () => {
+  const ctx = loadAccountUi({ user: googleUser, session: { access_token: googleJwt({}), user: googleUser } });
+  ctx.sandbox.__mkAuthUserId = 'pemilik-a';
+  let called = false;
+  ctx.sandbox.callServer = async fn => {
+    assert.equal(fn, 'api_deleteOwnAccount');
+    called = true;
+    ctx.sandbox.__mkAuthUserId = 'pemilik-b';
+  };
+  await ctx.sandbox.deleteOwnAccountFlow();
+  assert.equal(called, true);
+  assert.deepEqual(ctx.logoutCalls, []);
+});
+
+test('ui: penghapusan akun hanya membersihkan salinan lokal pemilik yang dikonfirmasi', async () => {
+  const ctx = loadAccountUi({ user: googleUser, session: { access_token: googleJwt({}), user: googleUser } });
+  const copies = new Map([['a', ['terenkripsi-a']], ['b', ['terenkripsi-b']]]);
+  ctx.sandbox.__mkAuthUserId = 'a';
+  ctx.sandbox.indexedDB = {
+    open(name) {
+      assert.equal(name, 'mk-personal-revisions');
+      const request = { result: {
+        close() {},
+        transaction(store,mode) {
+          assert.equal(store,'copies');
+          assert.equal(mode,'readwrite');
+          const tx = {objectStore:()=>({delete(owner) {
+            copies.delete(owner);
+            queueMicrotask(()=>tx.oncomplete());
+          }})};
+          return tx;
+        }
+      }};
+      queueMicrotask(()=>request.onsuccess());
+      return request;
+    }
+  };
+  await ctx.sandbox.deleteOwnAccountFlow();
+  assert.equal(copies.has('a'),false);
+  assert.deepEqual(copies.get('b'),['terenkripsi-b']);
+  assert.equal(ctx.logoutCalls.length,1);
+});

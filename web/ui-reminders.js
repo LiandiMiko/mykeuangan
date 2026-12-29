@@ -110,9 +110,7 @@
     const haul = zakatHaul();
     const demo = isDemo();
     const connected = demo || Boolean(botStatus && botStatus.connected);
-    const disabledHint = typeof currentLang !== 'undefined' && currentLang === 'en'
-      ? 'The switches below stay disabled until connected.'
-      : 'Sakelar di bawah nonaktif sampai terhubung.';
+    const disabledHint = escapeHtmlJS(t('reminder.disabled_hint'));
     const statusHtml = demo
       ? `<p class="text-xs font-semibold text-amber-700 dark:text-amber-300">${escapeHtmlJS(t('reminder.bot_demo'))}</p>`
       : !botStatus

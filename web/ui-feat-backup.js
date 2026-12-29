@@ -199,7 +199,6 @@
 
   // Revisi lokal per akun. Hanya ciphertext dan waktu yang masuk IndexedDB.
   let revisionSession;
-  const localText = (id, en) => root.document.documentElement.lang === 'en' ? en : id;
 
   function revisionOwner() {
     if (!root.isDataReady || root.__mkDemoMode || root.document.hidden ||
@@ -260,50 +259,48 @@
     if (session !== revisionSession) return;
     stopLocalRevision();
     if (revisionOwner() === session.uid) Swal.fire({ icon: 'error',
-      title: localText('Cadangan lokal berhenti', 'Local backup stopped'),
-      text: localText('Periksa data dan ruang penyimpanan perangkat.', 'Check your data and available storage.') });
+      title: t('review.local_backup_stopped'),
+      text: t('review.backup_storage_error') });
   }
 
   async function manageLocalRevisions() {
     const uid = revisionOwner();
-    const l = localText;
-    if (!uid) return Swal.fire({ text: l('Masuk dan buka kunci akun pribadi.', 'Sign in and unlock your account.') });
+    if (!uid) return Swal.fire({ text: t('review.backup_unlock_required') });
     try {
       const list = await revisions(uid);
       if (uid !== revisionOwner()) return;
       const active = revisionSession?.uid === uid;
       const menu = await Swal.fire({
-        title: l('Cadangan lokal', 'Local backups'),
-        text: l('Simpan 5 salinan terenkripsi terakhir, tiap 15 menit selama tab terlihat. Berhenti saat tab tersembunyi atau terkunci. Unduh salinan agar aman jika data perangkat dihapus.',
-          'Keep the last 5 encrypted copies every 15 minutes while visible. Stops when hidden or locked. Download a copy in case device data is cleared.'),
-        confirmButtonText: active ? l('Hentikan', 'Stop') : l('Aktifkan', 'Enable'),
-        showDenyButton: !!list.length, denyButtonText: l('Periksa salinan', 'Review copies'),
+        title: t('review.local_backups'),
+        text: t('review.backup_retention'),
+        confirmButtonText: active ? t('review.stop') : t('review.enable'),
+        showDenyButton: !!list.length, denyButtonText: t('review.review_copies'),
         showCancelButton: true, cancelButtonText: t('btn.batal')
       });
       if (uid !== revisionOwner() || (!menu.isDenied && !menu.isConfirmed)) return;
       if (menu.isConfirmed && active) return stopLocalRevision();
       let selected;
       if (menu.isDenied) {
-        const pick = await Swal.fire({ title:l('Pilih waktu', 'Choose time'), input:'select',
+        const pick = await Swal.fire({ title:t('review.choose_time'), input:'select',
           inputOptions: Object.fromEntries(list.map((item,i) => [String(i), new Date(item.at).toLocaleString()])),
           showCancelButton:true });
         if (!pick.isConfirmed || uid !== revisionOwner()) return;
         selected = list[Number(pick.value)];
         if (!selected) return;
       }
-      const result = await Swal.fire({ title: l('Kata sandi cadangan', 'Backup password'), input: 'password',
-        text: l('Minimal 12 karakter. Simpan sendiri kata sandinya.', 'At least 12 characters. Keep your password safe.'),
+      const result = await Swal.fire({ title: t('review.backup_password'), input: 'password',
+        text: t('review.backup_password_tip'),
         inputAttributes: { minlength:'12', autocomplete:'off' }, showCancelButton: true,
-        inputValidator: v => v.length < 12 ? l('Minimal 12 karakter', 'At least 12 characters') : undefined });
+        inputValidator: v => v.length < 12 ? t('review.at_least_12_characters') : undefined });
       if (!result.isConfirmed || uid !== revisionOwner()) return;
       if (selected) {
         const data = await decryptBackupPayload(selected.envelope, result.value);
         if (uid !== revisionOwner() || data.revisionOwner !== uid) return;
         const plan = FinanceAnalysis.prepareBackupRestorePayload(data, DB);
         if (!plan.valid) throw new Error('Invalid backup');
-        const preview = await Swal.fire({ title: l('Simulasi pemulihan', 'Recovery preview'),
-          text: plan.newTransactions.length + l(' kandidat transaksi baru. Periksa perubahan lewat Pulihkan JSON setelah mengunduh.', ' candidate transactions. Review changes with Restore JSON after download.'),
-          confirmButtonText:l('Unduh terenkripsi', 'Download encrypted'), showCancelButton:true });
+        const preview = await Swal.fire({ title: t('review.recovery_preview'),
+          text: plan.newTransactions.length + t('review.restore_candidates'),
+          confirmButtonText:t('review.download_encrypted'), showCancelButton:true });
         if (preview.isConfirmed && uid === revisionOwner()) {
           downloadOrShareText(JSON.stringify(selected.envelope), 'MyKeuGuech-' + Date.parse(selected.at) + '.json', 'application/json');
         }
@@ -314,10 +311,10 @@
       revisionSession = session;
       try { await saveRevision(session); } catch (_) { return revisionFailure(session); }
       if (revisionSession === session && uid === revisionOwner()) {
-        Swal.fire({ icon:'success', title:l('Salinan pertama tersimpan', 'First copy saved') });
+        Swal.fire({ icon:'success', title:t('review.first_copy_saved') });
       }
     } catch (_) {
-      if (uid === revisionOwner()) Swal.fire({ icon:'error', title:l('Periksa kata sandi atau penyimpanan', 'Check password or storage') });
+      if (uid === revisionOwner()) Swal.fire({ icon:'error', title:t('review.check_password_or_storage') });
     }
   }
   root.document?.addEventListener?.('visibilitychange', () => {

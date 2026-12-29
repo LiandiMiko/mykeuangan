@@ -2,8 +2,14 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 29 Desember 2026, oleh Claude (Opus 5.5).
-**Versi `main`:** v3.39.0 (`674bb27`, PR #108). APK v3.39.0 sudah terbit di Releases.
+**Terakhir diperbarui:** 29 Desember 2026, oleh Codex setelah serah terima Claude.
+**Versi `main`:** v3.39.0 (`36223eb`, PR #110). APK v3.39.0 sudah terbit di Releases.
+
+## Kandidat v3.39.1 · fix/kepatuhan-audit-3391
+
+Baseline `36223eb`. Audit 091. Keputusan pemilik untuk P4 dan K3 adalah mempertahankan publikasi otomatis APK dengan status QA tertulis serta menghentikan pengingat tagihan sejak hari ke-6. QA HP fisik belum dilakukan. Tidak ada izin untuk deploy atau mengaktifkan penghapusan akun.
+
+D1, T1 dan perbaikan UI ada di branch, belum di produksi. Hasil review independen dan batas verifikasi ada di audit 091. Setelah suite penuh hijau, calon SQL di tests/sql/candidate-dormancy-grace.sql perlu proses migrasi dengan izin tersendiri, nama dan stempel terbaru, ledger dan manifest. Edge account-cleanup dan telegram-bot belum dipasang. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
 
 ## Kondisi produksi
 

@@ -6,7 +6,7 @@ import {
   send, mainKb, kategoriKb, statusKb,
 } from './core.ts';
 import { getWallets, matchWalletFromText, explicitForeignWallet, defaultIdrWallet, loadMoney } from './wallets.ts';
-import { parseWithAI, confirmPreview, applyUserCategoryRule, consumeGeminiQuota, GEMINI_QUOTA_MESSAGE, GEMINI_PARSE_LIMIT_PER_HOUR } from './ai.ts';
+import { parseWithAI, startPreview, applyUserCategoryRule, consumeGeminiQuota, GEMINI_QUOTA_MESSAGE, GEMINI_PARSE_LIMIT_PER_HOUR } from './ai.ts';
 import { checkBudgetAlert } from './planning.ts';
 
 export async function handleStatus(c: Ctx) {
@@ -98,8 +98,7 @@ export async function handleFreeText(c: Ctx, text: string) {
     const w = matchWalletFromText(ws, text);
     if (!w) return send(c.chat, `❌ ${NO_IDR_WALLET_MSG}`, mainKb());
     const pend = await applyUserCategoryRule(c, { ...p, originalText: text, wallet_id: w?.id ?? null, walletName: w?.name ?? '' }, text, ws);
-    await setTemp(c.chat, 'pending', pend);
-    await confirmPreview(c.chat, pend);
+    await startPreview(c, pend);
   } catch (e) {
     console.error('freeText', e);
     await send(c.chat, '❌ Maaf, saya belum paham.\n\nContoh:\n<code>makan siang 25rb</code>', mainKb());

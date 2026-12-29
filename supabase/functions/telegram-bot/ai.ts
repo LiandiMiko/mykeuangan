@@ -273,7 +273,13 @@ export async function applyUserCategoryRule(c: Ctx, pend: Any, sourceText: strin
   return pend;
 }
 
-export function confirmPreview(chat: number, p: Tx) {
+export async function startPreview(c: Ctx, p: Tx) {
+  const nonce = crypto.randomUUID();
+  await setTemp(c.chat, 'pending', { ...p, uid:c.uid, nonce });
+  return confirmPreview(c.chat, p, nonce);
+}
+
+export function confirmPreview(chat: number, p: Tx, nonce: string) {
   const text = `📝 <b>Saya pahami:</b>\n\n${p.tipe === 'Pemasukan' ? '🟢' : '🔴'} <b>${p.tipe}</b>\n` +
     `🏷️ Kategori: <b>${esc(p.kategori)}</b>\n💵 Nominal: <b>${rp(p.nominal)}</b>\n📅 Tanggal: <b>${p.tanggal}</b>` +
     (p.walletName ? `\n💳 Dompet: <b>${esc(p.walletName)}</b>` : '') +
@@ -281,8 +287,8 @@ export function confirmPreview(chat: number, p: Tx) {
     (p.ruleNote ? `\n🧩 <i>${esc(p.ruleNote)}</i>` : '') + '\n\n<b>Simpan transaksi ini?</b>';
   return send(chat, text, {
     inline_keyboard: [
-      [{ text: '✅ Simpan', callback_data: 'confirm_save' }, { text: '❌ Batal', callback_data: 'confirm_cancel' }],
-      [{ text: '✏️ Ubah Kategori', callback_data: 'confirm_edit_cat' }, ...(p.walletName ? [{ text: '🔁 Ganti Dompet', callback_data: 'confirm_wallet' }] : [])],
+      [{ text: '✅ Simpan', callback_data: `confirm_save:${nonce}` }, { text: '❌ Batal', callback_data: `confirm_cancel:${nonce}` }],
+      [{ text: '✏️ Ubah Kategori', callback_data: `confirm_edit_cat:${nonce}` }, ...(p.walletName ? [{ text: '🔁 Ganti Dompet', callback_data: `confirm_wallet:${nonce}` }] : [])],
     ],
   });
 }
@@ -324,8 +330,7 @@ export async function handleMediaMessage(c: Ctx, msg: Any) {
   const pend = await applyUserCategoryRule(c,
     { ...p, originalText: caption || '[Media AI]', wallet_id: w?.id ?? null, walletName: w?.name ?? '' },
     caption, ws);
-  await setTemp(c.chat, 'pending', pend);
-  await confirmPreview(c.chat, pend);
+  await startPreview(c, pend);
 }
 
 async function askInsight(sum: { period: string; totalIn: number; totalOut: number; n: number; top: string }): Promise<string> {
