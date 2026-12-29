@@ -1143,7 +1143,8 @@
     const button = card.querySelector('#reviewReminder');
     const status = card.querySelector('#reviewReminderStatus');
     const native = root.Capacitor;
-    if (!button || native?.getPlatform?.() !== 'android' || !native.isPluginAvailable?.('LocalNotifications')) return;
+    if (!button || native?.getPlatform?.() !== 'android' || !native.isPluginAvailable?.('LocalNotifications') ||
+        !native.Plugins?.LocalNotifications) return;
     const notifications = native.Plugins.LocalNotifications;
     button.hidden = false;
     button.textContent = label('Pengingat perangkat · besok 19.00', 'Device reminder · tomorrow 7 PM');
@@ -1200,7 +1201,10 @@
       if (root.hideNominal) return line(label('Nominal disembunyikan.', 'Amounts hidden.'));
       if (!root.isDataReady) return line(label('Memuat data…', 'Loading…'));
       try {
-        const r = root.FinanceAnalysisCore.reviewCashFlow(DB, select.value);
+        const core = root.FinanceAnalysisCore;
+        const key = ['review', root.__mkAuthUserId, DB.currentPeriod, DB.payrollDay].join('|');
+        const totals = root.mkAgg?.get(key, () => core.reviewTotals(DB));
+        const r = core.reviewCashFlow(DB, select.value, totals);
         if (!r.count) return line(label('Belum ada arus kas IDR periode ini.', 'No IDR cash flow this period.'));
         const money = n => formatRupiah(n).replace(',00', '');
         line(label('Sisa arus kas ', 'Net cash flow ') + money(r.surplus), true);

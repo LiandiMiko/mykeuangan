@@ -22,3 +22,16 @@ for (const n of [10000, 50000]) test('Evaluasi ' + n + ' transaksi sintetis', ()
   assert.equal(r.expense, n*100);
   assert.equal(r.largest.value,n*10);
 });
+
+test('Simulasi memakai ulang agregat tanpa membaca ulang transaksi dan memakai target terbaru', () => {
+  const { reviewTotals } = require('../web/finance-analysis-core.js');
+  const totals = reviewTotals({ currentPeriod:'2026-11', transactions: [
+    row(1000, 'Gaji', '2026-11-01', 'Pemasukan'), row(900, 'Makan')
+  ] });
+  const db = { get transactions() { throw new Error('rescan'); },
+    goals:[{ id:1, name:'Dana', targetAmount:560, currentAmount:0 }] };
+  assert.equal(reviewCashFlow(db, 20, totals).months, 2);
+  assert.equal(reviewCashFlow(db, 10, totals).months, 3);
+  db.goals[0].currentAmount = 500;
+  assert.equal(reviewCashFlow(db, 0, totals).months, 1);
+});

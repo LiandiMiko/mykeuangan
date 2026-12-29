@@ -299,7 +299,7 @@
   }
 
   // Satu lintasan untuk dua periode gajian. Tidak menyimpan salinan transaksi.
-  function reviewCashFlow(db, cut = 10) {
+  function reviewTotals(db) {
     const range = getPeriodRange(db.currentPeriod, db.payrollDay);
     const prior = getPeriodRange(shiftPeriod(db.currentPeriod, -1), db.payrollDay);
     const buckets = new Map();
@@ -336,15 +336,19 @@
       if (item.value > (largest?.value || 0)) largest = item;
       if (previousCount && delta > (rise?.delta || 0)) rise = { name: item.name, delta };
     }
-    const saving = Math.round((largest?.value || 0) * Math.max(0, Math.min(100, Number(cut) || 0)) / 100);
     const surplus = income - expense;
     const score = income ? Math.max(0, Math.min(100, Math.round(500 * surplus / income))) : null;
+    return { count, income, expense, previous: previousCount ? previous : null, largest, rise, surplus, score };
+  }
+
+  function reviewCashFlow(db, cut = 10, totals = reviewTotals(db)) {
+    const { largest, surplus } = totals;
+    const saving = Math.round((largest?.value || 0) * Math.max(0, Math.min(100, Number(cut) || 0)) / 100);
     const goal = (db.goals || []).find(g => !db.goalGoldGrams?.[g.id] &&
       (!g.currency || g.currency === 'IDR') && Number(g.targetAmount) > Number(g.currentAmount));
     const monthly = surplus + saving;
     const months = goal && monthly > 0 ? Math.ceil((goal.targetAmount - goal.currentAmount) / monthly) : null;
-    return { count, income, expense, previous: previousCount ? previous : null, largest, rise,
-      saving, surplus, score, months, goal: goal?.name };
+    return { ...totals, saving, months, goal: goal?.name };
   }
 
   function summarizePeriod(budgets, transactions, period, payrollDay) {
@@ -1136,7 +1140,7 @@
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,
-    reviewCashFlow, parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
+    reviewTotals, reviewCashFlow, parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
     isValidIsoDay, addDaysIsoDay, addMonthsClamped, normalizeRecurringRule, nextRecurringOccurrence,

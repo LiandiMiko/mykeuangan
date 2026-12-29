@@ -26,3 +26,8 @@ Kandidat v3.39.0 menggabungkan enam tahap. Tidak ada publikasi versi antara, mig
 - Widget 4×2 memisahkan intent masuk dan keluar. Biometrik menolak permintaan paralel. Pengingat lokal sekali pakai tanpa nominal. Uji fisik setelah build masih diperlukan termasuk kunci, izin notifikasi dan pembatalan.
 - Cadangan sesi opt-in, maksimum lima revisi baru per pemilik. Enkripsi dan dekripsi ulang mendahului penyimpanan. Preview memakai perencana restore. Tidak ada restore otomatis atau penimpaan riwayat. Unduhan diperlukan untuk pemulihan setelah perangkat hilang.
 - Simulasi ini di tingkat aplikasi. Pemulihan penuh PostgreSQL dari salinan terisolasi, pemantauan Telegram pascadeploy dan verifikasi APK masih terpisah.
+
+## Pemeriksaan lanjutan
+
+- Actions 52493418602 lulus untuk revisi lokal dan pemisahan akun demo. Verifikasi pada commit yang sama menemukan ikon clock di luar subset. Ikon diganti dengan database yang sudah tersedia.
+- Simulasi memakai agregat per versi data, akun dan periode. Uji menggagalkan akses ulang ke daftar transaksi dan memastikan perubahan target dibaca. Uji browser mencatat durasi tampilan pertama setelah seed 10.000 dan 50.000 transaksi, pembukaan evaluasi, perubahan persentase dan selisih heap bila tersedia. Waktu tidak mencakup login atau unduhan.

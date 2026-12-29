@@ -288,6 +288,7 @@
   }
 
   async function finishLogin(session) {
+    window.stopLocalRevision?.();
     const wasDataReady = window.isDataReady === true;
     window.__mkAuthUserId = '';
     const user = session && session.user;
@@ -1244,6 +1245,7 @@
     if (sb.auth && typeof sb.auth.onAuthStateChange === 'function') {
       sb.auth.onAuthStateChange((event,session) => {
         if (event==='SIGNED_OUT' || (window.__mkAuthUserId && session?.user?.id && session.user.id!==window.__mkAuthUserId)) {
+          window.stopLocalRevision?.();
           const wasActive=Boolean(window.__mkAuthUserId);
           if (wasActive && window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
           window.__mkAuthUserId='';

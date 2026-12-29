@@ -50,3 +50,44 @@ test('Revisi lokal terenkripsi, simulasi tanpa tulis dan isolasi pengguna', asyn
   expect(report.messages[6][0]).toMatch(/Simulasi pemulihan|Recovery preview/);
   expect(report.messages[7][1]).toBe(false);
 });
+
+test('Profil tampilan pertama dan simulasi 10k–50k transaksi demo', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width:390, height:844 });
+  await page.goto('/', { waitUntil:'networkidle' });
+  await page.locator('#mkDemoBtn').click();
+  await expect(page.locator('#appLoader')).toBeHidden();
+  for (const count of [10000,50000]) {
+    const result = await page.evaluate(async size => {
+      const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const db = window.DB;
+      const card = document.getElementById('cashReview');
+      card.open = false;
+      window.hideNominal = false;
+      const base = db.transactions[0] || {};
+      const before = performance.memory?.usedJSHeapSize;
+      db.payrollDay = 1;
+      db.currentPeriod = '2026-12';
+      db.transactions = Array.from({length:size}, (_,i) => ({
+        ...base, id:'probe-' + i, nominal:10000, currency:'IDR', kategori:'Makan',
+        tipe:i % 7 ? 'Pengeluaran' : 'Pemasukan', tanggal:i % 2 ? '2026-12-12' : '2026-11-12'
+      }));
+      const start = performance.now();
+      window.renderDashboard();
+      await frame();
+      const ready = performance.now();
+      card.open = true;
+      await frame();
+      const opened = performance.now();
+      const select = card.querySelector('select');
+      select.value = '20';
+      select.dispatchEvent(new Event('change'));
+      return { size, renderMs: Math.round(ready-start), reviewMs: Math.round(opened-ready),
+        simulationMs: +(performance.now()-opened).toFixed(2),
+        heapDelta: before ? performance.memory.usedJSHeapSize-before : null,
+        visible: !select.closest('label').hidden };
+    }, count);
+    console.log('Profil evaluasi', JSON.stringify(result));
+    expect(result.visible).toBe(true);
+  }
+});
