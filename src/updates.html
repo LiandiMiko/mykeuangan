@@ -91,7 +91,7 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-29-v3.39.0" data-topics="ui-ux performance"
+    <article data-release-card data-release-id="2026-12-29-v3.39.0" data-topics="reports ui-ux performance security telegram"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -105,19 +105,47 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.39.0: Evaluasi bulanan dan cadangan lokal</h3>
+          <h3 class="text-base font-bold" data-i18n="updates.v339_heading">Update v3.39.0 · Evaluasi bulanan dan cadangan lokal</h3>
           <dl class="mt-3 space-y-2 text-sm">
-            <dt class="font-semibold">Evaluasi bulanan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Ringkasan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Pilih dompet, kategori dan nominal. Periksa sebelum menyimpan. Mode privat membatasi balasan di chat, tanpa menghapus pesan lama atau menghentikan pengingat.</dd>
-            <dd>Bandingkan pengeluaran IDR dan coba penghematan untuk target berikutnya.</dd>
-            <dd>Buka aplikasi dari Telegram untuk menjelajahi arus kas tujuh hari. Menu Asisten AI juga menyediakan grafik bulan berjalan dan perkiraan kas menjelang gajian.</dd>
-          <dd>Aktifkan cadangan terenkripsi di Laporan. Widget Android 4×2 kini membuka pemasukan dan pengeluaran.</dd>
+            <dt class="font-semibold">Bandingkan dua periode gajian <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Ringkasan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Buka Ringkasan → Evaluasi bulanan. Lihat sisa pemasukan setelah pengeluaran dan kategori yang pengeluarannya paling naik dari periode lalu. Angka periode berjalan masih bisa berubah.</dd>
+            <dt class="font-semibold">Cara membaca skor tabungan</dt>
+            <dd>Jika pemasukan Rp5 juta dan pengeluaran Rp4,5 juta, sisanya 10% dan skornya 50/100. Skor mencapai 100 saat sisa minimal 20%. Perhitungan hanya memakai arus kas IDR, tanpa utang, piutang dan penyesuaian saldo.</dd>
+            <dt class="font-semibold">Coba penghematan sebelum mengubah anggaran</dt>
+            <dd>Pilih 0%, 5%, 10% atau 20% untuk kategori pengeluaran terbesar. Jika belanja Rp800.000, pilihan 10% berarti hemat Rp80.000. Estimasi waktu untuk target rupiah pertama yang belum tercapai menganggap seluruh sisa ditabung tiap bulan. Simulasi tidak mengubah transaksi.</dd>
+            <dt class="font-semibold">Aktifkan cadangan di perangkat <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="Lihat langsung: Laporan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Masuk ke akun pribadi, lalu pilih Laporan → Ekspor &amp; Backup → Cadangan lokal → Aktifkan. Buat kata sandi minimal 12 karakter dan simpan di tempat aman. Salinan pertama langsung dienkripsi. Aplikasi menyimpan lima salinan terbaru per akun di perangkat ini.</dd>
+            <dt class="font-semibold">Kapan cadangan berjalan?</dt>
+            <dd>Salinan berikutnya dibuat setiap 15 menit selama aplikasi tetap terlihat. Aktifkan kembali setelah layar aplikasi terkunci atau tab disembunyikan. Kas bersama dan berkas foto struk tidak ikut dicadangkan.</dd>
+            <dt class="font-semibold">Periksa sebelum memulihkan</dt>
+            <dd>Pilih Periksa salinan, tentukan waktu, lalu masukkan kata sandi untuk melihat jumlah kandidat transaksi baru. Unduh salinan terenkripsi ke tempat aman sebelum menghapus data aplikasi atau berganti HP. Gunakan Restore JSON untuk meninjau dan mengonfirmasi penggabungan.</dd>
+            <dt class="font-semibold">Catat dari layar utama Android</dt>
+            <dd>Ketuk − Keluar atau + Masuk pada widget 4×2 untuk membuka formulir yang sesuai. Periksa nominal dan dompet sebelum menyimpan.</dd>
+            <dt class="font-semibold">Ingatkan besok pukul 19.00</dt>
+            <dd>Di Evaluasi bulanan pada Android, ketuk Pengingat perangkat dan izinkan notifikasi. Pengingat ini hanya sekali, mengikuti waktu perangkat dan tidak menampilkan nominal. Ketuk lagi untuk membatalkan.</dd>
+            <dt class="font-semibold">Tema, biometrik dan Telegram</dt>
+            <dd>Saat berganti tema, aplikasi menahan animasi warna selama grafik diperbarui. Aplikasi mencegah dua permintaan biometrik bersamaan. Bot Telegram kini merespons ketukan tombol sambil memproses menu.</dd>
+          </dl>
           <dl class="mt-3 space-y-2 text-sm" lang="en">
-            <dt class="font-semibold">Monthly review <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Dashboard"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Choose a wallet, category and amount. Review before saving. Private mode limits replies, while old messages and scheduled reminders stay visible.</dd>
-            <dd>Compare IDR spending and simulate savings for your next goal.</dd>
-            <dd>Launch the app from Telegram for seven days of cash flow. The assistant also offers a month-to-date chart and an estimate of cash before payday.</dd>
-          <dd>Aktifkan cadangan terenkripsi di Laporan. Widget Android 4×2 kini membuka pemasukan dan pengeluaran.</dd>
+            <dt class="font-semibold">Compare two pay periods <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Summary"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Open Summary → Monthly review to see how much income remains after spending and which category increased the most. Figures can change until the period ends.</dd>
+            <dt class="font-semibold">How the savings score works</dt>
+            <dd>With Rp5 million in income and Rp4.5 million in spending, you keep 10% and score 50/100. Keeping 20% or more earns 100. Only IDR cash flows count. Debts, receivables and balance adjustments are excluded.</dd>
+            <dt class="font-semibold">Try a spending cut</dt>
+            <dd>Choose 0%, 5%, 10% or 20% for your largest spending category. Cutting Rp800,000 by 10% saves Rp80,000. The estimate for your first unfinished IDR goal assumes you save the entire surplus each month. Your transactions stay unchanged.</dd>
+            <dt class="font-semibold">Enable backups on this device <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="See it directly: Reports"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Sign in to your personal account and open Reports → Export &amp; Backup → Local backups → Enable. Choose a password of at least 12 characters and keep it safe. The first encrypted copy is created immediately. This device keeps the latest five copies per account.</dd>
+            <dt class="font-semibold">When do backups run?</dt>
+            <dd>Another copy is saved every 15 minutes while the app stays visible. Enable backups again after the app locks or the tab is hidden. Shared finances and receipt image files are excluded.</dd>
+            <dt class="font-semibold">Preview a recovery</dt>
+            <dd>Choose Review copies, select a time and enter your password to see how many transactions could be added. Download an encrypted copy somewhere safe before clearing app data or switching phones. Use Restore JSON to review and confirm the merge.</dd>
+            <dt class="font-semibold">Record from the Android home screen</dt>
+            <dd>Tap − Expense or + Income on the 4×2 widget to open the matching form. Check the amount and wallet before saving.</dd>
+            <dt class="font-semibold">Get a reminder tomorrow at 7 PM</dt>
+            <dd>In Monthly review on Android, tap Device reminder and allow notifications. This one-time reminder uses device time and shows no amounts. Tap again to cancel.</dd>
+            <dt class="font-semibold">Themes, biometrics and Telegram</dt>
+            <dd>Color transitions pause while charts refresh during theme changes. The app prevents simultaneous biometric prompts. The Telegram bot now acknowledges button taps while processing the menu.</dd>
+          </dl>
         </div>
       </div>
     </article>
