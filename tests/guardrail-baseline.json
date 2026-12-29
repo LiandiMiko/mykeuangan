@@ -1,0 +1,73 @@
+{
+  "_aturan": [
+    "Jumlah minimum test() dan assert per berkas tes inti. Gerbang tests/guardrail-agen.test.js gagal bila angka turun.",
+    "Menurunkan angka di sini hanya boleh bila perilakunya memang sengaja berubah; sebut berkas dan alasannya di catatan audit rilis.",
+    "Menambah tes boleh kapan saja; naikkan angka di sini supaya tes baru ikut terlindungi."
+  ],
+  "berkas": {
+    "tests/account-cleanup.test.js": {
+      "tests": 13,
+      "asserts": 72
+    },
+    "tests/langkah9-revalidasi-delete.test.js": {
+      "tests": 3,
+      "asserts": 4
+    },
+    "tests/audit-kritis1-auto-delete.test.js": {
+      "tests": 5,
+      "asserts": 23
+    },
+    "tests/webauthn.test.js": {
+      "tests": 22,
+      "asserts": 171
+    },
+    "tests/migration-drift-gate.test.js": {
+      "tests": 7,
+      "asserts": 16
+    },
+    "tests/wave7b-csp-tightening.test.js": {
+      "tests": 6,
+      "asserts": 46
+    },
+    "tests/wave2-xss-csp.test.js": {
+      "tests": 17,
+      "asserts": 73
+    },
+    "tests/wave6a-contrast-a11y.test.js": {
+      "tests": 14,
+      "asserts": 80
+    },
+    "tests/ub-style-precache.test.js": {
+      "tests": 2,
+      "asserts": 13
+    },
+    "tests/release-reconciliation.test.js": {
+      "tests": 2,
+      "asserts": 15
+    },
+    "tests/updates-bahasa.test.js": {
+      "tests": 6,
+      "asserts": 8
+    },
+    "tests/whatsnew-klik-target.test.js": {
+      "tests": 8,
+      "asserts": 36
+    },
+    "tests/wave2-telegram-personal-bot.test.js": {
+      "tests": 25,
+      "asserts": 76
+    },
+    "tests/guardrail-dormancy.test.js": {
+      "tests": 4,
+      "asserts": 8
+    },
+    "tests/guardrail-kartu-rilis.test.js": {
+      "tests": 2,
+      "asserts": 11
+    },
+    "tests/sql/dormancy-regression.sql": {
+      "tests": 0,
+      "asserts": 22
+    }
+  }
+}

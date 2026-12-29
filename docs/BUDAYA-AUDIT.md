@@ -90,6 +90,9 @@ Kartu ditulis di `src/updates.html`, disisipkan sesudah penanda `<!-- LATEST REL
 - Setiap fitur yang punya lokasi di aplikasi diberi tombol "Lihat". Targetnya terdaftar di `RELEASE_FEATURE_TARGETS` (`web/ui-feat-updates.js`), dan jangkarnya ada di `src/*.html` (lihat [`WHATSNEW-KLIK.md`](WHATSNEW-KLIK.md)).
 - Kartu rilis sebelumnya dilipat, lalu `data-latest-version`, `Update vX` di kepala, dan jumlah "Menampilkan N rilis" diperbarui.
 - Teksnya ditulis untuk pengguna: apa yang berubah dan cara memakainya, tanpa istilah internal.
+- Kartu hanya mengumumkan fitur yang sudah aktif bagi pengguna saat rilis. Fitur bot atau server yang belum di-deploy belum boleh masuk kartu.
+- `tests/guardrail-kartu-rilis.test.js` memeriksa kartu terbaru: dua `<dl>` tertutup (ID lalu EN, tidak bersarang), jumlah fitur ID = EN, blok EN tanpa kalimat Indonesia, dan isinya bukan salinan kartu lama.
+- Memperbaiki teks kartu tanpa rilis APK: pakai `[web-only]` di pesan commit merge.
 
 ### Catatan audit
 
@@ -99,8 +102,8 @@ Setiap rilis membawa satu berkas `anti-slop/audit-NNN-<topik>-<tanggal>.md`:
 - Isinya menyebut versi `vX.Y.Z` dan baseline SHA.
 - Bagian yang **wajib** ada:
   1. **Implementasi:** tabel ID → perubahan.
-  2. **Review keamanan:** tabel temuan → severity → status (diperbaiki / diterima beserta alasan).
-  3. **Verifikasi:** tabel pemeriksaan → status → bukti (tes per TZ, run Actions, probe produksi).
+  2. **Review keamanan:** tabel temuan dengan kolom Severity → status (diperbaiki / diterima beserta alasan). Sebutkan siapa reviewer-nya (agen atau sesi lain dari penulis).
+  3. **Verifikasi:** tabel pemeriksaan → status → bukti. Wajib memuat hasil suite penuh `UTC` dan `Asia/Jakarta` (jumlah pass/total), run Actions, dan probe produksi.
   4. **Pemulihan:** cara revert atau menonaktifkan bila terjadi regresi, termasuk urutan produksi.
 - Bagian tambahan bila relevan: catatan integrasi (konflik merge, tes yang gagal acak beserta perbaikannya) dan hal yang belum diverifikasi.
 
@@ -109,13 +112,14 @@ Setiap rilis membawa satu berkas `anti-slop/audit-NNN-<topik>-<tanggal>.md`:
 - Body PR memuat ringkasan (diff tree), bukti sebelum/sesudah, dan bahaya merge (one-way/two-way door, blast radius).
 - Merge hanya sesudah semua check hijau: verify, E2E, gitleaks, release migrations, wallet-ownership, dan Edge Functions bila fungsi berubah.
 - Sesudah merge, workflow Android menerbitkan APK untuk setiap kenaikan versi. Verifikasi asetnya di Releases API dan `app-version` di Pages.
+- **Merge yang menaikkan versi = rilis publik APK.** Catatan audit menyebut hal ini. Fitur yang belum diuji di perangkat fisik dicatat sebagai "belum diverifikasi di perangkat" di catatan audit dan di serah terima, bukan "tidak dipublikasikan".
 
 ## Produksi
 
 Urutan tetap untuk setiap perubahan produksi:
 
-1. Siapkan dan uji semuanya di lokal/CI lebih dulu. Untuk migrasi, sertakan regresi SQL.
-2. Minta izin pemilik dengan daftar tindakan yang tepat: nama migrasi, fungsi yang di-deploy (lengkap dengan `verify_jwt`), blok jadwal, dan run percobaan. Tunggu jawaban di chat.
+1. Siapkan dan uji semuanya di lokal/CI lebih dulu. Untuk migrasi, sertakan regresi SQL. Suite penuh harus **hijau di CI pada commit yang akan dipasang**; hasil hijau sebagian tidak cukup.
+2. Minta izin pemilik dengan daftar tindakan yang tepat: nama migrasi, fungsi yang di-deploy (lengkap dengan `verify_jwt`), blok jadwal, dan run percobaan. Tunggu jawaban di chat, lalu catat kutipan dan waktunya di `docs/log-produksi.json`. Tes guardrail menolak migrasi terpasang yang tidak punya entri di log ini.
 3. Pasang migrasi lewat MCP `apply_migration` dengan nama yang sama dengan berkasnya. Konfirmasi MCP kedaluwarsa sekitar 10 menit, jadi minta ulang bila lewat.
 4. Catat `ledgerVersion` dari buku besar ke manifest (`status: "applied"`), lalu ubah langkah di README menjadi "Sudah terpasang".
 5. Deploy fungsi bersama semua berkasnya plus `../_shared/*`, lalu probe:
@@ -123,7 +127,7 @@ Urutan tetap untuk setiap perubahan produksi:
    - OPTIONS → 204;
    - GET yang tidak didukung → 405.
 6. Jalankan job baru sekali secara manual, lalu cek `cron_job_runs` dan tabel targetnya.
-7. Tulis semuanya di bagian verifikasi catatan audit.
+7. Tulis semuanya di bagian verifikasi catatan audit dan lengkapi `bukti` di `docs/log-produksi.json`, termasuk deploy Edge Function (fungsi dan versinya).
 
 Kondisi produksi dibaca dengan query read-only: `supabase_migrations.schema_migrations`, `cron.job`, `cron_job_runs`, dan daftar Edge Function. Fitur yang menghapus data (misalnya `mk-account-cleanup`) tetap dijeda sampai pemilik menyetujui pengaktifannya secara khusus.
 

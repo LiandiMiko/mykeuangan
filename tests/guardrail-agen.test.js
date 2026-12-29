@@ -68,6 +68,11 @@ test('guardrail: versi saat ini punya catatan audit, dan catatan baru berstruktu
   for (const [name, re] of sections) {
     assert.match(headings, re, `${latest} wajib punya bagian ${name} (lihat docs/BUDAYA-AUDIT.md#catatan-audit)`);
   }
+  const body = read(path.join(dir, latest));
+  assert.match(body, /\|[^\n]*Severity[^\n]*\|/i, `${latest}: review keamanan berupa tabel temuan dengan kolom Severity`);
+  for (const tz of ['UTC', 'Asia/Jakarta']) {
+    assert.ok(body.includes(tz), `${latest}: verifikasi menyebut hasil suite penuh ${tz}`);
+  }
 });
 
 test('guardrail: nomor catatan audit modern unik', () => {
@@ -87,7 +92,9 @@ test('guardrail: gerbang tes inti tetap ada', () => {
     'tests/wave7b-csp-tightening.test.js',
     'tests/migration-drift-gate.test.js',
     'tests/whatsnew-klik-target.test.js',
-    'tests/guardrail-agen.test.js'
+    'tests/guardrail-agen.test.js',
+    'tests/guardrail-dormancy.test.js',
+    'tests/guardrail-kartu-rilis.test.js'
   ]) {
     assert.ok(fs.existsSync(f), `${f} adalah gerbang inti dan tidak boleh dihapus`);
   }
@@ -115,5 +122,34 @@ test('guardrail: migrasi pending lebih baru dari migrasi terpasang, berkas = man
   for (const e of entries.filter((x) => x.status !== 'applied')) {
     assert.ok(e.version > lastApplied,
       `${e.file} belum terpasang tetapi stempelnya tidak lebih baru dari ${lastApplied}: beri stempel baru supaya urutan berkas = urutan pemasangan`);
+  }
+});
+
+test('guardrail: jumlah tes dan assert di tes inti tidak turun dari baseline', () => {
+  const base = JSON.parse(read('tests/guardrail-baseline.json')).berkas;
+  const turun = [];
+  for (const [f, min] of Object.entries(base)) {
+    assert.ok(fs.existsSync(f), `${f} tercatat di baseline tetapi hilang`);
+    const src = read(f);
+    const now = f.endsWith('.sql')
+      ? { tests: 0, asserts: (src.match(/\bassert\b/gi) || []).length }
+      : { tests: (src.match(/\btest\s*\(/g) || []).length, asserts: (src.match(/\bassert(\.\w+)?\s*\(/g) || []).length };
+    if (now.tests < min.tests || now.asserts < min.asserts) {
+      turun.push(`${f}: test ${min.tests}→${now.tests}, assert ${min.asserts}→${now.asserts}`);
+    }
+  }
+  assert.deepEqual(turun, [], 'tes inti melemah; kembalikan atau catat alasannya di catatan audit lalu perbarui tests/guardrail-baseline.json');
+});
+
+test('guardrail: migrasi produksi baru tercatat di docs/log-produksi.json dengan izin pemilik', () => {
+  const log = JSON.parse(read('docs/log-produksi.json'));
+  const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
+  const baru = manifest.migrations.filter((e) => e.status === 'applied' && String(e.ledgerVersion || '') > log.batasLedger);
+  for (const e of baru) {
+    const entri = log.entri.find((x) => x.jenis === 'migrasi' && String(x.target).includes(e.file));
+    assert.ok(entri, `${e.file} terpasang (ledger ${e.ledgerVersion}) tanpa entri di docs/log-produksi.json`);
+    assert.ok(typeof entri.izin?.kutipan === 'string' && entri.izin.kutipan.trim(), `${e.file}: kutipan izin pemilik wajib diisi`);
+    assert.ok(entri.izin?.waktu, `${e.file}: waktu izin wajib diisi`);
+    assert.ok(Array.isArray(entri.bukti) && entri.bukti.length > 0, `${e.file}: bukti (run CI, probe, buku besar) wajib diisi`);
   }
 });
