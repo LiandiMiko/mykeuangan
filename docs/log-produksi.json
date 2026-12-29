@@ -1,0 +1,39 @@
+{
+  "_aturan": [
+    "Setiap perubahan produksi (migrasi, deploy Edge Function, jadwal cron, secret/env, data) dicatat di sini SEBELUM PR di-merge.",
+    "izin.kutipan = kalimat persetujuan pemilik apa adanya, izin.waktu = waktu persetujuan (ISO 8601). Tanpa izin tercatat, perubahan tidak dijalankan.",
+    "bukti = run CI suite penuh yang hijau pada commit yang sama, probe sesudah pemasangan, dan baris buku besar/versi fungsi.",
+    "tests/guardrail-agen.test.js memeriksa: setiap migrasi berstatus applied dengan ledgerVersion lebih baru dari batasLedger wajib punya entri migrasi dengan izin dan bukti."
+  ],
+  "batasLedger": "20261229032722",
+  "entri": [
+    {
+      "waktu": "2026-12-27T16:46:50Z",
+      "jenis": "migrasi",
+      "target": "20261227130000_client_errors.sql, 20261227130100_cron_watchdog_alerts.sql, 20261227130200_cron_log_retention.sql",
+      "izin": { "kutipan": "gas", "waktu": "2026-12-27", "catatan": "dicatat ulang dari sesi Claude v3.28.0 (audit 083)" },
+      "bukti": ["buku besar 20261227164650, 20261227164718, 20261227164740", "telegram-bot v40 + probe 403/403/204/405"]
+    },
+    {
+      "waktu": "2026-12-28T10:02:12Z",
+      "jenis": "migrasi",
+      "target": "20261228160000_dormancy.sql",
+      "izin": { "kutipan": null, "waktu": null, "catatan": "tidak tercatat (ChatGPT, sebelum guardrail). Audit 085 hanya menyebut izin jeda cron, migrasi dan deploy untuk simulasi. Dipasang sebelum suite penuh hijau." },
+      "bukti": ["buku besar 20261228100212", "account-cleanup v13, admin-user-ops v18 (klaim audit 085)", "mk-account-cleanup dijeda (dicek 29 Des 2026)"]
+    },
+    {
+      "waktu": "2026-12-29T03:27:22Z",
+      "jenis": "migrasi",
+      "target": "20261229110000_telegram_pending_kinds.sql",
+      "izin": { "kutipan": null, "waktu": null, "catatan": "tidak tercatat (ChatGPT, sebelum guardrail). Audit 088 menulis 'dengan izin pemilik' tanpa kutipan." },
+      "bukti": ["buku besar 20261229032722", "uji PostgreSQL run 52440869741 selesai sebelum pemasangan"]
+    },
+    {
+      "waktu": "2026-12-29T13:54:48Z",
+      "jenis": "edge",
+      "target": "telegram-bot v43",
+      "izin": { "kutipan": null, "waktu": null, "catatan": "tidak tercatat; ditemukan dari daftar Edge Function produksi saat audit ulang 29 Des 2026" },
+      "bukti": ["list_edge_functions: telegram-bot v43 updated_at 2026-12-29T13:54:48Z"]
+    }
+  ]
+}
