@@ -67,7 +67,8 @@ export function panel(key: string, en: boolean, date: string): Panel {
       [web(l('🎯 Target','🎯 Goals'),'budgeting')]]);
     case 'analysis': return sub(l('Ketik /insight untuk menganalisis ringkasan keuangan dengan Gemini. Perintah ini memakai kuota AI.','Type /insight to analyze your financial summary with Gemini. This uses AI quota.'),[],'ai');
     case 'ai': return sub(l('🤖 <b>Asisten AI</b>\nAnalisis memakai kuota AI. Tips dihitung lokal.','🤖 <b>AI assistant</b>\nAnalysis uses AI quota. Tips are calculated locally.'),[
-      [b('analysis','Analisis','Analysis'),b('tips','Tips hemat','Saving tips')],[photo,voice],
+      [b('analysis','Analisis','Analysis'),b('tips','Tips hemat','Saving tips')],
+      [b('outlook','Pola & estimasi','Trends & outlook'),b('monthly','Grafik bulan ini','Monthly chart')],[photo,voice],
       [web(l('Tinjau target','Review goals'),'budgeting')]]);
     case 'more': return sub(l('⚙️ <b>Lainnya</b>','⚙️ <b>More</b>'),[
       [b('cats','🏷 Kategori','🏷 Categories'),web(l('📈 Investasi','📈 Investments'),'aset')],

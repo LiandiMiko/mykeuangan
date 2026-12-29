@@ -3,7 +3,7 @@ import { Ctx, TOKEN, sb, setSetting, today, isValidCalendarDate, tgWithToken, se
 import { wizard } from './wizard.ts';
 import { loadMoney } from './wallets.ts';
 import { button, panel, Panel } from './menu.ts';
-import { cashChart } from './chart.ts';
+import { cashChart, outlook } from './chart.ts';
 import { handleBudget, handleRecurring } from './planning.ts';
 import { handlePengingat } from './reminders-bot.ts';
 import { handleBulan, handleKategori } from './commands.ts';
@@ -73,17 +73,45 @@ async function summary(c: Ctx, key: string, en: boolean): Promise<Panel> {
       button(en ? '📊 Send chart' : '📊 Kirim grafik','chart')],[hide]]};
 }
 
-async function chart(c: Ctx, en: boolean) {
-  const end = Date.parse(today() + 'T00:00:00Z');
-  const dates = Array.from({length:7},(_,i) => new Date(end - (6-i)*86400000).toISOString().slice(0,10));
-  const rows = await fetchAll('transactions','tanggal,tipe,kategori,nominal,currency',c.uid,['tanggal','id'],['tanggal',dates[0]],['tanggal',dates[6]]);
+async function trendPanel(c:Ctx,en:boolean):Promise<Panel> {
+  const {trx,b,st} = await loadMoney(c.uid);
+  const date = today(), end = Date.parse(date+'T00:00:00Z');
+  const days = Array<number>(29).fill(0);
+  for (const t of trx) {
+    if (!isIdrTxBot(t) || !isFlow(t.kategori) || t.tipe !== 'Pengeluaran') continue;
+    const age = (end-Date.parse(String(t.tanggal).slice(0,10)+'T00:00:00Z'))/86400000;
+    if (Number.isInteger(age) && age>=0 && age<29) days[28-age]+=Number(t.nominal);
+  }
+  const pd = Number(st.payrollDay);
+  const configured = Number.isInteger(pd) && pd>=1 && pd<=28;
+  const o = outlook(days,date,configured ? pd : 1,b.kas);
+  const lines = [en ? '<b>Spending · IDR</b>' : '<b>Belanja · IDR</b>',
+    (en?'Last 7 days · ':'7 hari terakhir · ')+rp(o.recent),
+    (en?'Previous 7 days · ':'7 hari sebelumnya · ')+rp(o.previous)];
+  if (o.unusual) lines.push(en?'Today exceeds twice the median spending day.':'Hari ini melebihi dua kali median hari belanja.');
+  if (!configured) lines.push(en?'Set payday in Settings.':'Atur tanggal gajian di Pengaturan.');
+  else if (o.estimate === null) lines.push(en?'Need 7 spending days in the preceding 28 days.':'Butuh 7 hari belanja dalam 28 hari sebelumnya.');
+  else lines.push('',(en?'Estimated cash before ':'Perkiraan kas menjelang ')+o.next+' · '+rp(o.estimate),
+    en?'Based on the last 28 complete days. Assumes no new income and excludes future bills.':'Berdasarkan 28 hari penuh terakhir. Tanpa tambahan pemasukan atau tagihan mendatang.');
+  return {text:lines.join('\n'),rows:[[button(en?'‹ Back':'‹ Kembali','ai'),button(en?'Hide':'Sembunyikan','home')]]};
+}
+
+async function chart(c: Ctx, en: boolean, monthly:boolean) {
+  const now = today();
+  const end = Date.parse(now + 'T00:00:00Z');
+  const count = monthly ? Number(now.slice(-2)) : 7;
+  const dates = Array.from({length:count},(_,i) => new Date(end - (count-1-i)*86400000).toISOString().slice(0,10));
+  const rows = await fetchAll('transactions','tanggal,tipe,kategori,nominal,currency',c.uid,['tanggal','id'],['tanggal',dates[0]],['tanggal',now]);
   const days = dates.map(() => [0,0]);
   for (const row of rows) {
     const day = dates.indexOf(String(row.tanggal).slice(0,10));
     if (day >= 0 && isFlow(row.kategori) && isIdrTxBot(row)) days[day][row.tipe === 'Pemasukan' ? 0 : 1] += Number(row.nominal);
   }
-  const caption = [en ? '7 days · IDR · 🟢 Income / 🔴 Expenses' : '7 hari · IDR · 🟢 Masuk / 🔴 Keluar',
-    ...days.map(([a,b],i) => dates[i].slice(5) + '   ' + rp(a) + ' / ' + rp(b))].join('\n');
+  const total = (k:number)=>days.reduce((sum,pair)=>sum+pair[k],0);
+  const caption = [dates[0]+' → '+now+' · IDR',
+    (en?'🟢 Income · ':'🟢 Masuk · ')+rp(total(0)),(en?'🔴 Expenses · ':'🔴 Keluar · ')+rp(total(1)),
+    ...(monthly ? [en?'One pair per day, oldest first.':'Sepasang batang per hari, dari tanggal terlama.'] :
+      days.map(([a,b],i) => dates[i].slice(5) + '   ' + rp(a) + ' / ' + rp(b)))].join('\n');
   const form = new FormData();
   form.set('chat_id',String(c.chat));
   form.set('caption',caption);
@@ -128,9 +156,10 @@ export async function navigate(c: Ctx,key: string,messageId?: number) {
     case 'month': return handleBulan(c);
   }
   const en = await language(c.uid,key);
-  if (key === 'chart') return chart(c,en);
+  if (key === 'chart' || key === 'monthly') return chart(c,en,key === 'monthly');
   const view = key === 'income' || key === 'expense' || key.startsWith('w:') || key.startsWith('edit:')
     ? await wizard(c,key,en)
+    : key === 'outlook' ? await trendPanel(c,en)
     : ['balance','summary','today','tips'].includes(key) ? await summary(c,key,en)
     : /^day:20\d\d-\d\d-\d\d$/.test(key) && isValidCalendarDate(key.slice(4)) ? await historyDay(c,key.slice(4),en)
     : panel(key,en,today());

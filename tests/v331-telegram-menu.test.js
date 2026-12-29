@@ -142,3 +142,13 @@ test('v334 persistent panel privacy is scoped to the owner and fails closed',asy
   fail=true;
   await assert.rejects(nav.privatePanel(c,'summary'),/offline/);
 });
+test('v334 outlook uses complete days, guards sparse data and handles new year',()=>{
+  const {outlook}=load('chart');
+  const result=outlook([...Array(28).fill(100),250],'2026-12-30',2,1000);
+  assert.equal(result.next,'2027-01-02');
+  assert.equal(result.estimate,700);
+  assert.equal(result.unusual,true);
+  assert.equal(result.recent,850);
+  assert.equal(result.previous,700);
+  assert.equal(outlook(Array(29).fill(0),'2028-02-29',1,1000).estimate,null);
+});

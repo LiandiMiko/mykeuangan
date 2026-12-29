@@ -395,7 +395,8 @@ export async function resolveUserCategory(uid: string, tipe: Tx['tipe'], raw: st
 
 export const isPiutang = (k: unknown) => /^piutang/i.test(String(k ?? ''));
 export const isUtang = (k: unknown) => /^utang/i.test(String(k ?? ''));
-export const isFlow = (k: unknown) => !isUtang(k) && !isPiutang(k);
+export const isFlow = (k: unknown) => !isUtang(normalizeCatKey(k)) && !isPiutang(normalizeCatKey(k)) &&
+  normalizeCatKey(k) !== 'penyesuaian saldo';
 
 export function balances(trx: Any[], assets: Any[]) {
   let kas = 0, utang = 0, piutang = 0;
