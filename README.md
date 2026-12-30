@@ -3,7 +3,11 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.40.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.41.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+
+**v3.41.0 · Riwayat dan arsip utang** — Periksa kemungkinan catatan ganda sebelum mengarsipkan pinjol, utang personal atau piutang. Arsip bisa dipulihkan dan tidak mencatat pembayaran.
+
+**v3.40.1 · Evaluasi di Budgeting** — Buka Budgeting → Ringkasan untuk mencoba penghematan dan melihat dampaknya pada target. Dashboard tidak lagi mengulang evaluasi.
 
 **v3.40.0 · Kredit, arisan dan riwayat** — Lihat tagihan PayLater, simulasikan cicilan kartu, tandai setoran arisan, telusuri mutasi dan periksa usulan jadwal tagihan sebelum menyimpan. Ekspor data tersedia di Pengaturan.
 
@@ -26,7 +30,7 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.40.0-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.41.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -218,7 +222,8 @@ mykeuangan/
 │       ├── 20261230090000_dormancy_grace.sql
 │       ├── 20261230130000_fx_rates_daily.sql
 │       ├── 20261230130100_setting_write_token.sql
-│       └── 20261230140000_dormancy_rebase_schedule.sql
+│       ├── 20261230140000_dormancy_rebase_schedule.sql
+│       └── 20261230163805_debt_archive.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -972,14 +977,22 @@ Kolom `write_token` dan trigger menandai perubahan pengaturan kredit serta arisa
 
 Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURITY DEFINER`, `search_path`, hak akses, maupun cek enam hari kalender sejak pengingat. Yang berubah hanya UPDATE saat penangguhan: `dormant_since` dimajukan paling jauh ke hari ke-20 (`greatest(base, hari ini - 20)`) dan `reminder_day` dipotong ke 20. Tanpa perubahan ini, akun yang sudah lama tidak aktif saat `DORMANCY_ENABLED` dinyalakan menerima peringatan akhir satu hari sesudah penangguhan dan bisa dihapus hari berikutnya. Dengan perubahan ini akun itu mengikuti pengingat hari ke-21 dan 28, peringatan hari ke-29, dan penghapusan paling cepat hari ke-30, sesuai Kebijakan Privasi dan Syarat. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-rebase-schedule-regression.sql` (siklus penuh akun hari ke-100 dan akun normal). Sebelum terpasang, isinya diuji sebagai kandidat di `tests/sql/` supaya gerbang drift CI tetap hijau (pola `dormancy_grace`); berkasnya dipindah tanpa perubahan isi. **Sudah terpasang di produksi** dengan ledger `20261230160615`, diikuti deploy `account-cleanup` v15. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati sampai pemilik memutuskan aktivasi secara terpisah. Jalankan sesudah Step 82.
 
-#### Step 84 — Watchdog melewati jadwal cron yang sengaja dijeda
+#### Step 84 — Arsip utang per kartu
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261230163805_debt_archive.sql
+~~~
+
+Sudah terpasang di produksi dengan ledger `20261230163805`. Fungsi `archive_debt_v1` memeriksa pemilik dan versi transaksi. Fungsi `get_financial_aggregates` mengecualikan arsip dari saldo utang dan piutang. Bot v46 memakai aturan yang sama. Arsip tidak mencatat pembayaran. Klien lama bisa tetap menampilkan utang yang sudah diarsipkan. Gunakan versi terbaru sebelum memeriksa total.
+
+#### Step 85 — Watchdog melewati jadwal cron yang sengaja dijeda
 
 ~~~sql
 -- Kandidat: tests/sql/candidate-watchdog-skip-paused.sql
 -- Sesudah terpasang: supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql
 ~~~
 
-**Belum terpasang.** Menambah `public.cron_jobs_paused()` (SECURITY DEFINER, `search_path` kosong, hanya mengembalikan nama jadwal pg_cron yang `active = false`, EXECUTE hanya `service_role`) dan membuat ulang `cron_watchdog_claim_alerts()` dengan nama jadwal per job. Job yang jadwalnya ada tetapi dijeda, misalnya `mk-account-cleanup`, tidak lagi memicu alarm basi harian; begitu jadwalnya diaktifkan, alarmnya kembali. Jadwal yang hilang tetap memicu alarm. Bila skema `cron` tidak ada atau tidak terbaca, tidak ada job yang dianggap dijeda. Regresi sintetis: `tests/sql/watchdog-skip-paused-regression.sql` (stub `cron.job`, di-rollback) dan `tests/sql/cron-watchdog-regression.sql` yang diulang sesudah kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `watchdog_skip_paused_cron`, lalu pindahkan berkas ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Jalankan sesudah Step 83.
+**Belum terpasang.** Menambah `public.cron_jobs_paused()` (SECURITY DEFINER, `search_path` kosong, hanya mengembalikan nama jadwal pg_cron yang `active = false`, EXECUTE hanya `service_role`) dan membuat ulang `cron_watchdog_claim_alerts()` dengan nama jadwal per job. Job yang jadwalnya ada tetapi dijeda, misalnya `mk-account-cleanup`, tidak lagi memicu alarm basi harian; begitu jadwalnya diaktifkan, alarmnya kembali. Jadwal yang hilang tetap memicu alarm. Bila skema `cron` tidak ada atau tidak terbaca, tidak ada job yang dianggap dijeda. Regresi sintetis: `tests/sql/watchdog-skip-paused-regression.sql` (stub `cron.job`, di-rollback) dan `tests/sql/cron-watchdog-regression.sql` yang diulang sesudah kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `watchdog_skip_paused_cron`, lalu pindahkan berkas ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Jalankan sesudah Step 84.
 
 ### Impor transaksi CSV
 
@@ -1106,9 +1119,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.40.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.40.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.40.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.41.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.41.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.41.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

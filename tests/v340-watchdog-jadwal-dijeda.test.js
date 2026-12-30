@@ -1,4 +1,4 @@
-// Audit 095: watchdog cron melewati job yang jadwal pg_cron-nya sengaja
+// Audit 096: watchdog cron melewati job yang jadwal pg_cron-nya sengaja
 // dijeda (mk-account-cleanup), tanpa membungkam jadwal yang hilang.
 // Kandidat di tests/sql sampai pemilik mengizinkan pemasangan, lalu
 // pindah ke supabase/migrations dengan stempel yang sama.
@@ -32,7 +32,7 @@ const JOBS = [
   ['reminders', '3 hours', 'mk-reminders'],
 ];
 
-test('audit 095: kandidat ada di tepat satu tempat dan dijalankan runner SQL CI', () => {
+test('audit 096: kandidat ada di tepat satu tempat dan dijalankan runner SQL CI', () => {
   assert.notEqual(terpasang, fs.existsSync(CANDIDATE), 'watchdog_skip_paused_cron ada di kandidat atau migrasi, tidak keduanya');
   const path = terpasang ? MIGRATION : CANDIDATE;
   assert.ok(runner.includes(`apply ${path}\n`), 'runner SQL CI memasang perubahan watchdog');
@@ -42,7 +42,7 @@ test('audit 095: kandidat ada di tepat satu tempat dan dijalankan runner SQL CI'
   }
 });
 
-test('audit 095: cron_jobs_paused sempit, definer, dan gagal ke arah tetap beralarm', () => {
+test('audit 096: cron_jobs_paused sempit, definer, dan gagal ke arah tetap beralarm', () => {
   const helper = fnBlock(sql, 'cron_jobs_paused');
   const head = helper.slice(0, helper.indexOf('as $$'));
   assert.match(head, /returns setof text/);
@@ -60,7 +60,7 @@ test('audit 095: cron_jobs_paused sempit, definer, dan gagal ke arah tetap beral
   assert.doesNotMatch(sql, /grant usage on schema cron/i, 'tidak membuka skema cron untuk peran API');
 });
 
-test('audit 095: watchdog sama dengan 20261230130000 kecuali nama jadwal dan penyaring jeda', () => {
+test('audit 096: watchdog sama dengan 20261230130000 kecuali nama jadwal dan penyaring jeda', () => {
   const baru = fnBlock(sql, 'cron_watchdog_claim_alerts');
   const asli = fnBlock(lama, 'cron_watchdog_claim_alerts');
   for (const [job, threshold, cron] of JOBS) {

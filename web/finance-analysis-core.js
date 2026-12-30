@@ -532,7 +532,7 @@
       const cur = txCurrency(t, wallets);
       const isPiutang = /^piutang/i.test(cat);
       const isUtang = !isPiutang && /^utang/i.test(cat);
-      if (isPiutang || isUtang) {
+      if ((isPiutang || isUtang) && !/^(?:Utang#[AU]|Piutang#P): .+$/.test(cat)) {
         const delta = isPiutang
           ? (t.tipe === 'Pengeluaran' ? amount : -amount)
           : (t.tipe === 'Pemasukan' ? amount : -amount);

@@ -46,7 +46,10 @@
     DB.transactions.forEach((tx) => {
       const isPiutang = /^piutang/i.test(String(tx.kategori));
       const isUtang = !isPiutang && /^utang/i.test(String(tx.kategori));
-      if (isUtang) {
+      if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(String(tx.kategori))) {
+        if (tx.tipe === 'Pengeluaran') saldoKas -= tx.nominal;
+        else if (isPiutang) saldoKas += tx.nominal;
+      } else if (isUtang) {
         if (tx.tipe === 'Pemasukan') {
           utangTotal += tx.nominal;
         } else {
@@ -1377,105 +1380,7 @@
     if (mode === 'calendar') document.getElementById('dashKalenderCard')?.scrollIntoView({block:'start'});
   }
 
-  async function reviewReminderAction(schedule = false) {
-    const card = document.getElementById('cashReview');
-    if (!card) return;
-    const button = card.querySelector('#reviewReminder');
-    const status = card.querySelector('#reviewReminderStatus');
-    const native = root.Capacitor;
-    if (!button || native?.getPlatform?.() !== 'android' || !native.isPluginAvailable?.('LocalNotifications') ||
-        !native.Plugins?.LocalNotifications) return;
-    const notifications = native.Plugins.LocalNotifications;
-    const showStatus = key => {
-      status.dataset.i18n = key;
-      status.textContent = t(key);
-    };
-    if (status.dataset.i18n) showStatus(status.dataset.i18n);
-    button.hidden = false;
-    button.textContent = t('review.device_reminder_tomorrow_7_pm');
-    if (schedule && !button.disabled) {
-      const id = 339019;
-      button.disabled = true;
-      try {
-        const pending = await notifications.getPending();
-        const exists = pending.notifications.some(n => n.id === id);
-        if (exists) {
-          await notifications.cancel({ notifications: [{ id }] });
-          showStatus('review.reminder_cancelled');
-        } else {
-          const permission = await notifications.requestPermissions();
-          if (permission.display !== 'granted') {
-            showStatus('review.notifications_are_disabled');
-            return;
-          }
-          const at = new Date();
-          at.setDate(at.getDate() + 1);
-          at.setHours(19, 0, 0, 0);
-          await notifications.schedule({ notifications: [{ id, title:'MyKeuGuech',
-            body:t('review.time_to_review_your_records'), schedule:{ at } }] });
-          showStatus('review.scheduled_tap_again_to_cancel');
-        }
-      } catch (_) {
-        showStatus('review.check_notification_settings');
-      } finally {
-        button.disabled = false;
-      }
-    }
-  }
-
-  function renderCashReview() {
-    const card = document.getElementById('cashReview');
-    if (!card || !card.querySelector) return;
-    const title = card.querySelector('summary');
-    const result = card.querySelector('[role="status"]');
-    const select = card.querySelector('select');
-    const controls = card.querySelector('label');
-    title.textContent = t('review.monthly_review') + ' · ' + DB.currentPeriod;
-    controls.querySelector('span').textContent = t('review.cut_the_largest_category_by');
-    const draw = () => {
-      controls.hidden = true;
-      result.replaceChildren();
-      if (!card.open) return;
-      const line = (text, bold) => {
-        const p = document.createElement('p');
-        if (bold) p.className = 'text-base font-bold text-brand dark:text-brand-ink';
-        p.textContent = text;
-        result.appendChild(p);
-      };
-      if (root.hideNominal) return line(t('review.amounts_hidden'));
-      if (!root.isDataReady) return line(t('review.loading'));
-      try {
-        const core = root.FinanceAnalysisCore;
-        const key = ['review', root.__mkAuthUserId, DB.currentPeriod, DB.payrollDay].join('|');
-        const totals = root.mkAgg?.get(key, () => core.reviewTotals(DB));
-        const r = core.reviewCashFlow(DB, select.value, totals);
-        if (!r.count) return line(t('review.no_idr_cash_flow_this_period'));
-        const money = n => formatRupiah(n).replace(',00', '');
-        line(t('review.net_cash_flow') + money(r.surplus), true);
-        line(r.score === null ? t('review.score_needs_income') :
-          t('review.savings_score') + r.score + '/100 · ' +
-          t('review.score_threshold'));
-        line(t('review.spending') + money(r.expense) + (r.previous === null ? '' :
-          t('review.last_period') + money(r.previous)));
-        if (r.rise) line(t('review.largest_increase') + r.rise.name + ' +' + money(r.rise.delta));
-        if (r.largest) {
-          controls.hidden = false;
-          line(r.largest.name + ' · ' + money(r.largest.value) + t('review.save') + money(r.saving), true);
-        }
-        if (r.months) line(r.goal + ' · ≈ ' + r.months + t('review.goal_months'));
-        else if (r.goal) line(t('review.goal_needs_surplus'));
-      } catch (_) {
-        result.textContent = t('review.retry_hint');
-      }
-    };
-    reviewReminderAction();
-    // toggle tidak merambat. Fungsi bernama yang sama terdaftar satu kali.
-    card.addEventListener('toggle', renderCashReview);
-    draw();
-  }
-
   function renderDashboard() {
-    renderCashReview();
     renderMiniPanel();
     const period = DB.currentPeriod;
     const totals = computeDashboardTotals();
@@ -1873,7 +1778,7 @@
   }
 
   Object.assign(root, {
-    selectMiniDay, toggleMiniDashboard, renderCashReview, reviewReminderAction,
+    selectMiniDay, toggleMiniDashboard,
     renderDashboard,
     renderRecentTransactions,
     renderBudgetStrip,

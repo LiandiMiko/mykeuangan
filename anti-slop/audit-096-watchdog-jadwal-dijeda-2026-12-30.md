@@ -1,6 +1,6 @@
-# Audit 095 · Watchdog melewati jadwal cron yang sengaja dijeda · v3.40.0 tanpa kenaikan versi
+# Audit 096 · Watchdog melewati jadwal cron yang sengaja dijeda · v3.41.0 tanpa kenaikan versi
 
-Baseline `0e7ae0370ab96a02068b011668bb0733f2641b05` (`main` sesudah PR #118, v3.40.0). Branch kerja: `fix/watchdog-jadwal-dijeda`.
+Baseline awal `0e7ae0370ab96a02068b011668bb0733f2641b05` (`main` sesudah PR #118, v3.40.0). Branch kerja `fix/watchdog-jadwal-dijeda` kemudian digabung dengan `main` `953aa21` (v3.41.0, Gelombang 5 dan v3.40.1 dari PR #116, #119, #121). Nomor 095 sudah dipakai catatan arsip utang, jadi catatan ini memakai 096; README memakai Step 85.
 
 Watchdog cron (v3.28, `cron_watchdog_claim_alerts`) menilai setiap job dari `cron_job_runs`. Cron `mk-account-cleanup` sengaja dijeda pemilik, jadi `account-cleanup` tidak pernah punya run sukses dan dinilai basi setiap hari. Admin menerima alarm palsu tiap 00.30 WIB (tercatat dua kali di `cron_alert_deliveries`, terakhir 29 Desember 17.30 UTC). Alarm yang selalu palsu melatih admin mengabaikan alarm yang benar.
 
@@ -17,7 +17,7 @@ Yang **tidak** dilakukan di branch ini: memasang migrasi, men-deploy Edge Functi
 | Regresi SQL: hak akses, hasil kosong tanpa skema `cron`, stub `cron.job` (di-rollback) dengan job dijeda, jadwal hilang, baris `jobname` null dan kolom `command` berisi teks rahasia, lalu job diaktifkan lagi dan job dijeda yang gagal. | `tests/sql/watchdog-skip-paused-regression.sql` |
 | Runner SQL CI memasang kandidat sesudah semua migrasi, lalu mengulang regresi watchdog lama, regresi kurs, dan regresi baru. Regresi kurs menerima baris daftar job yang membawa nama jadwal. | `tests/sql/ci-run-release-migrations.sh`, `tests/sql/fx-rates-daily-regression.sql` |
 | Tes statis: kandidat ada di tepat satu tempat, helper sempit dan hanya membaca, setiap nama jadwal benar-benar ada di `supabase/schedule.sql`, dan badan watchdog sama dengan versi terpasang bila dua perubahan dikembalikan. Baseline mengunci berkas tes baru. | `tests/v340-watchdog-jadwal-dijeda.test.js`, `tests/guardrail-baseline.json` |
-| README Step 84 (belum terpasang), serah terima (Langkah produksi C), dan bukti per byte `telegram-bot` v45 serta `account-cleanup` v15 di log produksi. | `README.md`, `docs/SERAH-TERIMA.md`, `docs/log-produksi.json` |
+| README Step 85 (belum terpasang), serah terima (Langkah produksi C), dan bukti per byte `telegram-bot` v45 serta `account-cleanup` v15 di log produksi. | `README.md`, `docs/SERAH-TERIMA.md`, `docs/log-produksi.json` |
 
 Pola kandidat dipakai supaya gerbang drift tetap hijau dan aturan AGENTS "CI hijau pada commit yang dipasang" terpenuhi (sama dengan `dormancy_grace` dan `dormancy_rebase_schedule`).
 
@@ -52,7 +52,7 @@ Pertimbangan penulis:
 | Regresi baru di watchdog lama | Gagal, sesuai harapan | `20261230130000` dipasang ulang di DB yang sama: `job dijeda harus dilewati, jadwal hilang tetap dikabarkan: account-cleanup=stale,fx_rates=stale,snapshot=stale`. Kandidat dipasang lagi: lulus. |
 | Suite penuh UTC | UTC 1.907/1.907 lulus | `52aad19` (sesudah perbaikan review), checkout LF baru, gerbang drift exit 0. Sebelum perbaikan review (`cb19ccc`) juga 1.907/1.907. |
 | Suite penuh Asia/Jakarta | Asia/Jakarta 1.907/1.907 lulus | Sama dengan baris UTC. |
-| Bukti per byte Edge Function | Lulus | `telegram-bot` v45: 15/15 berkas sama dengan `850824c`. `account-cleanup` v15: 3/3 sama dengan `98fffff`. Skrip membandingkan respons mentah `get_edge_function` dengan `git show`. |
+| Bukti per byte Edge Function | Lulus | `telegram-bot` v45: 15/15 berkas sama dengan `850824c`. `account-cleanup` v15: 3/3 sama dengan `98fffff`. Skrip membandingkan respons mentah `get_edge_function` dengan `git show`. Sesudahnya sesi lain men-deploy `telegram-bot` v46 dari `8a9a3d0` (Gelombang 5, tercatat di log produksi); v46 tidak dibandingkan di catatan ini. |
 | Produksi | Tidak berubah | Hanya kueri read-only: penilaian watchdog tanpa klaim, hak `service_role` atas skema `cron`, isi `mk-fx-rates`. |
 
 ## Pemulihan

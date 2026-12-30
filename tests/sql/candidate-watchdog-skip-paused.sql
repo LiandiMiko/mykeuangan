@@ -3,7 +3,7 @@
 -- pindah ke supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql tanpa
 -- perubahan isi, dengan ledger di manifest (pola dormancy_rebase_schedule).
 --
--- Audit 095 (30 Des 2026). Watchdog cron (20261227130100, dibuat ulang
+-- Audit 096 (30 Des 2026). Watchdog cron (20261227130100, dibuat ulang
 -- di 20261230130000) menandai job 'stale' bila tidak ada run sukses
 -- dalam ambangnya. Job yang sengaja dijeda pemilik (pg_cron
 -- cron.job.active = false, saat ini mk-account-cleanup) ikut ditandai
@@ -38,7 +38,7 @@ begin
   end if;
   -- Nama yang juga dipakai jadwal aktif (pemilik lain atau duplikat)
   -- tidak dianggap dijeda, supaya jadwal tiruan yang dijeda tidak bisa
-  -- membungkam alarm jadwal asli (review audit 095 F1).
+  -- membungkam alarm jadwal asli (review audit 096 F1).
   return query
     select distinct j.jobname::text
     from cron.job j

@@ -2,20 +2,25 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `fix/watchdog-jadwal-dijeda`, audit 095: kandidat watchdog melewati jadwal yang dijeda; PR #118 dan #117 sudah di-merge).
-**Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan PR #115 (merge `1c3ca10`).
+**Terakhir diperbarui:** 30 Desember 2026, integrasi Gelombang 5; lalu Claude (branch `fix/watchdog-jadwal-dijeda`, audit 096: kandidat watchdog melewati jadwal yang dijeda).
+**Versi `main`:** v3.41.0 (`0ff61dd`, PR #119). Tag APK dan main cocok saat verifikasi.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Audit 094 (sisa audit lintas vendor) | **Selesai.** PR #117 di-merge (`98fffff`), versi tetap v3.40.0. Pages terbit dengan G4-L1 dan G4-L2. | APK membawa perubahan klien lewat PR #116. |
-| PR #116 (rilis patch berikutnya, draft) | Menyusul, catatan audit 093 | Membawa perubahan klien ke APK. Nomor versinya sengaja tidak ditulis di sini supaya guardrail serah terima tetap menagih pembaruan dokumen ini saat PR itu merge. |
+| Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
-| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, `mk-fx-rates`, run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
-| Watchdog melewati jadwal dijeda (audit 095) | **Belum terpasang.** Kandidat di `tests/sql/candidate-watchdog-skip-paused.sql`, diuji runner SQL CI. Selama belum terpasang, admin menerima alarm basi `account-cleanup` setiap hari 00.30 WIB karena cron-nya sengaja dijeda. | Izin pemilik, pasang lewat `apply_migration` (nama `watchdog_skip_paused_cron`), pindahkan ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` dengan ledger. Lihat Langkah produksi C. |
+| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v46 dari Gelombang 5; `mk-fx-rates`; run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
+| Watchdog melewati jadwal dijeda (audit 096) | **Belum terpasang.** Kandidat di `tests/sql/candidate-watchdog-skip-paused.sql`, diuji runner SQL CI. Selama belum terpasang, admin menerima alarm basi `account-cleanup` setiap hari 00.30 WIB karena cron-nya sengaja dijeda. | Izin pemilik, pasang lewat `apply_migration` (nama `watchdog_skip_paused_cron`), pindahkan ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` dengan ledger. Lihat Langkah produksi C. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
+
+## Verifikasi v3.41.0 dan v3.40.1
+
+- PR #119, `0ff61dd`. [Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119084) memverifikasi build `9d645207145c`, UTC dan Asia/Jakarta masing-masing 1.917/1.917. [Browser 34/34](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119088), [Edge](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119140) dan [Android](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119087) lulus. [APK v3.41.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.41.0) bertanda tangan diterbitkan otomatis.
+- PR #116, `094bdaa`. [Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52793914086) memverifikasi build `fc201cae99e8`. [APK v3.40.1](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.40.1) terbit sebelum Gelombang 5.
+- Pengguna dapat mengoreksi nominal atau menghapus satu transaksi di Riwayat dan arsip serta Catatan lama tanpa kartu. Angka 0 mengeluarkan catatan dari saldo aktif. Nominal asli dipertahankan untuk pemulihan. Koreksi satu baris tidak berlaku pada transaksi split, valas dan dompet kredit.
 
 ## Verifikasi v3.40.0
 
@@ -38,7 +43,7 @@ Audit independen Claude (akatsuki dan kage) atas v3.39.1–v3.40.0 karya ChatGPT
 - **Guardrail Q7–Q10:** catatan audit versi > 3.40.0 wajib memuat angka suite `UTC N/N` dan `Asia/Jakarta N/N` serta baris `Reviewer:`. Baseline tes dinaikkan. Audit `service_role` bot mencakup semua modul. Entri log produksi baru wajib punya `permintaan`.
 - **Addendum audit 092:** isi yang hanya dibawa merge `2a258d6`, hasil review lintas vendor, dan catatan bahwa reviewer v3.40.0 adalah subagen sesi penulis.
 
-**Temuan proses yang tersisa:** Q6 (first-load naik sekitar 21 KB gzip di v3.40.0) dan Q12–Q14. Alarm basi harian untuk job yang sengaja dijeda ditangani audit 095 (kandidat). Q5 (alarm `fx_rates` basi setiap hari) selesai dengan aktivasi kurs. Rinciannya ada di laporan audit lintas vendor 30 Desember dan belum dikerjakan di branch ini.
+**Temuan proses yang tersisa:** Q6 (first-load naik sekitar 21 KB gzip di v3.40.0) dan Q12–Q14. Alarm basi harian untuk job yang sengaja dijeda ditangani audit 096 (kandidat). Q5 (alarm `fx_rates` basi setiap hari) selesai dengan aktivasi kurs. Rinciannya ada di laporan audit lintas vendor 30 Desember dan belum dikerjakan di branch ini.
 
 ### Retensi kurs (Q4)
 
@@ -78,13 +83,13 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 3. Jadwal `mk-fx-rates` (jobid 38) aktif, `0 0 * * *` = 07.00 WIB.
 4. Watchdog dinilai ulang read-only 30 Desember 16.31 UTC dengan logika `cron_watchdog_claim_alerts` tanpa klaim: `fx_rates` sehat (run ok 15.01 UTC; baru basi bila tidak ada run ok sampai 31 Desember 17.01 UTC). Isi `mk-fx-rates` dicek: URL `telegram-bot`, body `{"job":"fx_rates"}`, secret dari Vault. Sisa: pastikan run terjadwal 31 Desember 07.00 WIB tercatat `ok` di `cron_job_runs`.
 
-**C. Watchdog melewati jadwal dijeda (audit 095, menunggu izin)**
+**C. Watchdog melewati jadwal dijeda (audit 096, menunggu izin)**
 
 1. Pasang isi `tests/sql/candidate-watchdog-skip-paused.sql` dari commit `main` yang CI-nya hijau, lewat MCP `apply_migration` dengan nama `watchdog_skip_paused_cron`.
 2. Verifikasi read-only: baris ledger baru; `cron_jobs_paused()` SECURITY DEFINER, `search_path=""`, EXECUTE hanya `service_role`; `select * from public.cron_jobs_paused()` sebagai postgres mengembalikan `mk-account-cleanup`; badan `cron_watchdog_claim_alerts` memuat penyaring `paused`. Nilai ulang watchdog tanpa klaim: `account-cleanup` tidak lagi dinilai.
-3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon README, ubah runner SQL CI ke path baru, ubah README Step 84 menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
+3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon README, ubah runner SQL CI ke path baru, ubah README Step 85 menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
 4. Tidak ada deploy Edge Function. Jangan ubah cron `mk-account-cleanup` maupun `DORMANCY_ENABLED`.
-5. Peringatan (review audit 095): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
+5. Peringatan (review audit 096): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
 
 ## Kondisi produksi
 
@@ -93,7 +98,7 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
 - Migrasi `dormancy_grace`, `fx_rates_daily` dan `setting_write_token` terpasang.
-- `telegram-bot` v45 berjalan dari `850824c`. `account-cleanup` v15 dari `98fffff` (sebelumnya v14 dari `0810c6c`).
+- `telegram-bot` v46 berjalan dari `8a9a3d0`. `account-cleanup` v15 dari `98fffff` (sebelumnya v14 dari `0810c6c`).
 - Migrasi D1-sisa `dormancy_rebase_schedule` terpasang (ledger `20261230160615`), lalu `account-cleanup` v15 dari `98fffff`. Cron cleanup tetap dijeda.
 - **Fitur kurs aktif.** Run manual pertama `ok` dengan sembilan kurs, jadwal `mk-fx-rates` aktif. Alarm `fx_rates` basi terakhir terkirim 30 Desember 11.30 UTC, sebelum run pertama.
 
@@ -101,6 +106,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230163805` | `debt_archive` |
 | `20261230160615` | `dormancy_rebase_schedule` |
 | `20261230110928` | `setting_write_token` |
 | `20261230110910` | `fx_rates_daily` |
@@ -126,7 +132,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v45 | false |
+| `telegram-bot` | v46 | false |
 | `account-cleanup` | v15 | false |
 | `admin-user-ops` | v19 | — |
 | `delete-account` | v18 | — |
@@ -154,7 +160,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 **Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif, run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v46 dari Gelombang 5), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
@@ -221,3 +227,9 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 - **Panjang ke depan:**
   - long task prewarm Dashboard/Budgeting/Rutin sekitar 0,4–0,5 detik di HP lambat;
   - penampil admin `client_errors` sebaiknya memakai `textContent`.
+
+## Kurasi v3.40.1 dan Gelombang 5 v3.41.0
+
+PR #116 sudah masuk main. Evaluasi bulanan ada di Budgeting → Ringkasan. Audit 093 memuat bukti pengujian.
+
+PR #119, branch `feat/arsip-utang-v341`, mengintegrasikan main `094bdaa`. Bot v46 dan SQL dari `8a9a3d0` sudah terpasang dan terverifikasi, ledger `20261230163805`. Lihat audit 095 dan log produksi. Koreksi data hanya atas tindakan pengguna dari aplikasi. QA Android fisik masih terbuka. Gunakan klien terbaru agar total utang tidak memasukkan arsip.

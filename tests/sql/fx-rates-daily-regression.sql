@@ -173,7 +173,7 @@ end $$;
 reset role;
 
 -- Watchdog v3.28 ikut mengawasi job fx_rates (ambang 26 jam). Sejak
--- audit 095 baris daftar job boleh membawa nama jadwal pg_cron-nya.
+-- audit 096 baris daftar job boleh membawa nama jadwal pg_cron-nya.
 do $$
 begin
   if pg_get_functiondef('public.cron_watchdog_claim_alerts(timestamptz)'::regprocedure)

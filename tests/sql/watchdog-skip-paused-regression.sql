@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Audit 095: watchdog melewati job yang jadwal pg_cron-nya sengaja dijeda,
+-- Audit 096: watchdog melewati job yang jadwal pg_cron-nya sengaja dijeda,
 -- tetapi tetap mengabarkan job yang jadwalnya hilang atau aktif tapi basi.
 -- Disposable full-chain fixture; semua baris (termasuk stub cron.job)
 -- di-rollback.
