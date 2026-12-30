@@ -177,6 +177,21 @@ test('D1-sisa: logic.ts sinkron dengan SQL baru, akun hari ke-100 mengikuti jadw
   assert.deepEqual(classifyUser(normalParked, at(21)), {action: 'remind', days: 21});
 });
 
+test('Review L1 audit 094: notifikasi hapus menyebut aktivitas nyata, bukan dormant_since yang dimajukan', () => {
+  const lama = {...active, last_activity_at: at(0).toISOString(), reminder_day: 100, reminder_at: at(100).toISOString()};
+  const parked = suspendSeperti20261230140000(lama, at(106));
+  const fin = {...parked, reminder_day: 28, reminder_at: at(114).toISOString(), final_warning_at: at(115).toISOString()};
+  assert.deepEqual(classifyUser(fin, at(116)), {action: 'delete', days: 30});
+  // Jadwal memakai dormant_since yang dimajukan; aktivitas nyata tetap 1 Nov.
+  assert.equal(lastChangeAt(fin).toISOString(), at(86).toISOString());
+  const nyata = lastChangeAt({...fin, status: 'active'});
+  assert.equal(nyata.toISOString(), at(0).toISOString());
+  assert.match(deletionNotification(fin, nyata).body, new RegExp('Terakhir aktif pada ' + formatTanggalId(at(0))));
+  assert.doesNotMatch(deletionNotification(fin, nyata).body, new RegExp(formatTanggalId(at(86))));
+  assert.match(indexTs, /const lastChange = lastChangeAt\(\{ \.\.\.user, status: 'active' \}\);/);
+  assert.doesNotMatch(indexTs, /const lastChange = lastChangeAt\(user\);/);
+});
+
 test('D1-sisa: Privasi dan Syarat menjelaskan transisi akun lama dalam ID dan EN', () => {
   for (const f of ['web/privacy.html', 'web/terms.html']) {
     const doc = fs.readFileSync(f, 'utf8');

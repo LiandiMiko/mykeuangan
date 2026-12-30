@@ -68,6 +68,7 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 4. Deploy `account-cleanup` dari commit yang sama, `verify_jwt=false`, tiga berkas: `index.ts`, `logic.ts`, `../_shared/supabase-key-from-env.ts`.
 5. Probe: GET 405, OPTIONS 200, POST tanpa secret 403.
 6. Jangan menyalakan `DORMANCY_ENABLED` dan jangan mengaktifkan cron `mk-account-cleanup`. Keduanya butuh keputusan pemilik yang terpisah.
+7. Sebelum keputusan aktivasi dormancy kelak: pastikan tidak ada profil `suspend_reason='dormant_auto'` yang di-suspend oleh fungsi lama (sebelum kandidat terpasang). Akun seperti itu tidak di-rebase dan akan dihapus dua hari sesudah suspend. Dicek 30 Desember sekitar 15.30 UTC: 0 profil `dormant_auto` dan 0 profil suspended dari 2 profil. Cek ulang dengan kueri read-only tepat sebelum aktivasi.
 
 **B. Aktivasi kurs harian: selesai 30 Desember** (izin "Gas, nyalakan", tiga entri di `docs/log-produksi.json`)
 

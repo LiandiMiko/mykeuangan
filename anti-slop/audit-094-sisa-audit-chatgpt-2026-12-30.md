@@ -35,9 +35,18 @@ Merge ke `main` tanpa kenaikan versi tetap menerbitkan Pages dengan perubahan kl
 
 ## Review keamanan
 
-Reviewer: Claude akatsuki (lintas vendor), review delta menyusul
+Reviewer: Claude akatsuki (lintas vendor) untuk temuan awal; review delta `0c7a885..5b753bb` oleh subagen akatsuki terpisah yang tidak menulis perbaikannya
 
-Temuan berasal dari audit independen Claude atas v3.39.1–v3.40.0. Perbaikan di branch ini ditulis sesi Anbu dan belum direview ulang. Review delta atas perbaikan ini masih menyusul.
+Temuan berasal dari audit independen Claude atas v3.39.1–v3.40.0. Perbaikan di branch ini ditulis sesi Anbu. Review delta membaca kode sendiri dan menyimpulkan aman di-merge: tidak ada temuan critical, high atau medium, satu temuan low (L1, di bawah) yang sudah diperbaiki di branch ini.
+
+Hasil review delta per butir:
+
+- D1-sisa: badan kandidat hanya berbeda di dua ekspresi UPDATE suspend dari `dormancy_grace`. Signature, `security definer`, `search_path`, revoke/grant dan cek 6 hari identik. Jadwal akun d=100, akun tepat hari ke-20 dan akun yang di-suspend terlambat dihitung ulang. Tidak ada jalur hapus sebelum hari ke-30 atau tanpa peringatan, dan `least(...,20)` tidak memicu pengingat ulang.
+- I1: `fetchPendingRequestUserIds` fail-closed. Tetap satu `deleteUser` setelah revalidasi, `claim !== 'claimed'`, dan pernyataan preview `DORMANCY_ENABLED`.
+- G4-L2: `addOnly` hanya diterima untuk kredit, menolak `null`, dan hanya mempersempit penulisan. CAS `write_token` membuat tulisan perangkat lain di tengah restore berakhir konflik, bukan menimpa.
+- G4-L1: kelas terpasang di dua popup bernominal, dan `closeSensitiveSheets()` menutupnya saat kunci.
+- Guardrail: baseline hanya naik, tidak ada `.skip`/`.only`, dua kueri sistem `reminders-bot.ts` di allowlist aman.
+- Log produksi: tiga entri aktivasi kurs lengkap, tanpa nilai secret.
 
 | Temuan | Severity | Lokasi | Status |
 |---|---|---|---|
@@ -45,6 +54,7 @@ Temuan berasal dari audit independen Claude atas v3.39.1–v3.40.0. Perbaikan di
 | I1-sisa: `pending` baru diisi saat revalidasi, jadi token bot akun yang ditahan didekripsi dulu sebelum penghapusan dibatalkan. | info | `supabase/functions/account-cleanup/index.ts:361-365, 396` (sebelum perbaikan) | Diperbaiki. Perlu deploy `account-cleanup`. |
 | G4-L1: detail transfer dan dialog sisa utang PayLater tidak ditutup `closeSensitiveSheets()` saat aplikasi terkunci. | low | `web/ui-riwayat-mutasi.js:96`, `web/ui-kredit.js:561` | Diperbaiki. |
 | G4-L2: restore `creditWalletMeta` menimpa entri yang muncul di server sesudah rencana restore dibuat, misalnya `{minPayPct:10}` menjadi 5. | low | `web/ui-feat-backup.js:604-611`, `web/supabase-admin.js:586`, `web/finance-pro.js:2130-2137` | Diperbaiki. Server, demo dan antrean offline tambah-saja. |
+| L1 (review delta): sesudah D1-sisa, `dormant_since` akun lama dimajukan, sehingga notifikasi admin `deletion_done` menulis "Terakhir aktif" dengan tanggal hari ke-20 jadwal, bukan aktivitas nyata. Baris ini disimpan sebagai bukti sesudah akun hilang. | low, laten (baru berlaku sesudah kandidat dipasang dan `account-cleanup` di-deploy) | `supabase/functions/account-cleanup/index.ts:411` | Diperbaiki: `lastChangeAt({ ...user, status: 'active' })`. `last_activity_at` dibekukan trigger selama suspend. Tes di `tests/account-cleanup.test.js`. Kolom `last_change_at`/`days_inactive` di `get_admin_user_activity` masih memakai dasar jadwal; ini tampilan admin dan butuh migrasi terpisah bila ingin diubah. |
 | Q4: `purge_fx_rates_daily` dibuat tetapi tidak dipanggil. Job memakai DELETE langsung. | proses | `supabase/functions/telegram-bot/jobs.ts:458`, `supabase/migrations/20261230130000_fx_rates_daily.sql:68` | Diterima: DELETE langsung dipertahankan. Drop fungsi menunggu izin pemilik. |
 | Q5: `fx_rates` masuk daftar watchdog padahal job belum di-deploy, sehingga alarm `stale` muncul setiap hari dan berisiko membuat admin kebal terhadap alarm. | low | `supabase/migrations/20261230130000_fx_rates_daily.sql:117,143` | Selesai 30 Desember: `telegram-bot` v45, run manual `ok`, `mk-fx-rates` aktif (izin "Gas, nyalakan"). |
 | Q6: first-load v3.40.0 naik sekitar 21 KB gzip. | proses | `dist/index.html` dan aset awal | Belum dikerjakan. Branch ini menambah 265 B gzip (lihat Verifikasi). |

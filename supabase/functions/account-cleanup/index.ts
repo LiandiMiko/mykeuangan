@@ -408,7 +408,12 @@ Deno.serve(async (req) => {
           }
           continue;
         }
-          const lastChange = lastChangeAt(user);
+          // Teks notifikasi memakai aktivitas nyata. Untuk akun suspended,
+          // lastChangeAt(user) mengembalikan dormant_since, yang bisa
+          // dimajukan ke hari ke-20 oleh D1-sisa (audit 094, review L1).
+          // last_activity_at dibekukan trigger dormancy_transition selama
+          // suspend, jadi nilai di bawah adalah aktivitas terakhir sebenarnya.
+          const lastChange = lastChangeAt({ ...user, status: 'active' });
           if (!lastChange) { skipped++; continue; } // tidak mungkin, jaga-jaga
           // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
           // dan dipakai deletionNotification — setelah deleteUser,
