@@ -48,6 +48,34 @@
         "0810c6c, CI 52576181422, PostgreSQL PR 52573401830",
         "Ledger 20261230041041 dormancy_grace. Isi advance_dormancy cocok, SECURITY DEFINER, EXECUTE service_role saja di antara tiga peran API. Cron mk-account-cleanup tetap dijeda."
       ]
+    },
+    {
+      "waktu": "2026-12-30T04:30:36.478Z",
+      "jenis": "edge",
+      "target": "account-cleanup v14",
+      "izin": {
+        "kutipan": "Izinkan deploy account-cleanup",
+        "waktu": "2026-12-30T04:30:03.604Z",
+        "catatan": "Waktu pencatatan jawaban di sesi. Supabase produksi, commit 0810c6c, verify_jwt=false."
+      },
+      "bukti": [
+        "CI 52576181422 dan Deno 52576181297 pada 0810c6c",
+        "ACTIVE, verify_jwt=false, 3/3 berkas sama dengan 0810c6c. GET 405, OPTIONS 200, POST tanpa secret 403."
+      ]
+    },
+    {
+      "waktu": "2026-12-30T04:30:47.832Z",
+      "jenis": "edge",
+      "target": "telegram-bot v44",
+      "izin": {
+        "kutipan": "Izinkan deploy telegram-bot",
+        "waktu": "2026-12-30T04:30:14.649Z",
+        "catatan": "Waktu pencatatan jawaban di sesi. Supabase produksi, commit 0810c6c, verify_jwt=false."
+      },
+      "bukti": [
+        "CI 52576181422 dan Deno 52576181297 pada 0810c6c",
+        "ACTIVE, verify_jwt=false, 14/14 berkas sama dengan 0810c6c. GET 405, OPTIONS 204, POST tanpa secret 403."
+      ]
     }
   ]
 }

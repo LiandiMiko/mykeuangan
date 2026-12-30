@@ -47,3 +47,16 @@ Run 52572835401 pada 5126ef8 gagal karena U27 mencari teks literal di modul peng
 ## Rekonsiliasi migrasi
 
 Run 52677053898 menemukan inventaris terpin belum memuat migrasi baru dan pembaca definisi fungsi mengasumsikan penutup SQL di awal baris. Inventaris ditambah dan tes kini memeriksa pembuka serta penutup tanpa syarat posisi baris. Berkas SQL tetap identik dengan kandidat yang diuji dan dipasang. Ketiga job PostgreSQL lulus pada run 52677053904.
+
+## Verifikasi produksi 30 Desember 2026
+
+[PR #112](https://github.com/LiandiMiko/mykeuangan/pull/112) masuk ke main pada `c6a5556`. [Verifikasi dan Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52678937153) lulus dengan 1.758/1.758 per zona dan build `492e5fbfceba`. [Browser](https://github.com/LiandiMiko/mykeuangan/actions/runs/52678937179) lulus 29 langsung dan satu setelah diulang. Rilis Android tetap v3.39.1.
+
+Kedua fungsi dipasang dari `0810c6c` dengan izin terpisah di `docs/log-produksi.json`. Status ACTIVE dan `verify_jwt=false` sesuai konfigurasi. Probe tanpa secret pada endpoint produksi menghasilkan hasil berikut.
+
+| Fungsi | Berkas cocok | GET | OPTIONS | POST |
+|---|---|---|---|---|
+| account-cleanup v14 | 3/3 | 405 | 200 | 403 |
+| telegram-bot v44 | 14/14 | 405 | 204 | 403 |
+
+OPTIONS cleanup mengembalikan 200 sesuai handler, berbeda dari acuan umum 204. Setelah deploy, isi fungsi SQL tetap cocok dan cron cleanup tetap dijeda. Tidak ada perubahan DORMANCY_ENABLED, eksekusi job, atau transaksi uji. Uji Telegram nyata dan HP fisik belum dilakukan.
