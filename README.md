@@ -212,7 +212,8 @@ mykeuangan/
 │       ├── 20261227130100_cron_watchdog_alerts.sql
 │       ├── 20261227130200_cron_log_retention.sql
 │       ├── 20261228160000_dormancy.sql
-│       └── 20261229110000_telegram_pending_kinds.sql
+│       ├── 20261229110000_telegram_pending_kinds.sql
+│       └── 20261230090000_dormancy_grace.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -933,6 +934,14 @@ Saat ditangguhkan, masuk untuk meminta persetujuan admin. Persetujuan mengulang 
 ~~~
 
 Memperluas aturan jenis sesi untuk batch, konfirmasi dan input bertahap tanpa menghapus sesi lama. Sudah diterapkan pada proyek produksi dengan ledger `20261229032722`. Pasang sebelum deploy bot pada instalasi baru.
+
+#### Step 80 — Masa tenggang akun tidak aktif
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261230090000_dormancy_grace.sql
+~~~
+
+Sudah terpasang di produksi dengan ledger `20261230041041`. Fungsi `advance_dormancy` mensyaratkan minimal enam hari kalender WIB sejak pengingat sebelum penangguhan. Cron `mk-account-cleanup` tetap dijeda. Aktivasi memerlukan keputusan terpisah setelah simulasi.
 
 ### Impor transaksi CSV
 

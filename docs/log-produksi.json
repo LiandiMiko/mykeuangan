@@ -34,6 +34,20 @@
       "target": "telegram-bot v43",
       "izin": { "kutipan": null, "waktu": null, "catatan": "tidak tercatat; ditemukan dari daftar Edge Function produksi saat audit ulang 29 Des 2026" },
       "bukti": ["list_edge_functions: telegram-bot v43 updated_at 2026-12-29T13:54:48Z"]
+    },
+    {
+      "waktu": "2026-12-30T04:10:41Z",
+      "jenis": "migrasi",
+      "target": "20261230090000_dormancy_grace.sql",
+      "izin": {
+        "kutipan": "Izinkan migrasi dormancy_grace",
+        "waktu": "2026-12-30T04:10:26.946Z",
+        "catatan": "Waktu pencatatan saat jawaban diterima di sesi."
+      },
+      "bukti": [
+        "0810c6c, CI 52576181422, PostgreSQL PR 52573401830",
+        "Ledger 20261230041041 dormancy_grace. Isi advance_dormancy cocok, SECURITY DEFINER, EXECUTE service_role saja di antara tiga peran API. Cron mk-account-cleanup tetap dijeda."
+      ]
     }
   ]
 }

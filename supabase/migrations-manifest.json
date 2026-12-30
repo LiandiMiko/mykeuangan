@@ -569,6 +569,13 @@
       "name": "telegram_pending_kinds",
       "ledgerVersion": "20261229032722",
       "status": "applied"
+    },
+    {
+      "file": "20261230090000_dormancy_grace.sql",
+      "version": "20261230090000",
+      "name": "dormancy_grace",
+      "ledgerVersion": "20261230041041",
+      "status": "applied"
     }
   ]
 }

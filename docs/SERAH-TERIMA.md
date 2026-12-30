@@ -9,16 +9,17 @@ Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md
 
 Audit 091 memuat bukti CI. Dua uji tinggi tombol Ramp lulus setelah diulang. Uji HP fisik dan Telegram WebView belum dilakukan. Pemilik mempertahankan publikasi APK otomatis dengan status QA tertulis dan penghentian pengingat tagihan sejak hari ke-6.
 
-D1 dan T1 menunggu izin produksi untuk migrasi dan kedua Edge Function. Kandidat SQL ada di `tests/sql/candidate-dormancy-grace.sql`. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
+Migrasi `dormancy_grace` terpasang pada 30 Desember. Ledger, isi fungsi, hak akses dan status cron sudah diperiksa. Deploy Edge `account-cleanup` dan `telegram-bot` menunggu izin. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
 
 ## Kondisi produksi
 
-Dibaca read-only pada 29 Desember 2026.
+Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa ulang pada 30 Desember.
 
 **Migrasi terakhir di buku besar:**
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230041041` | `dormancy_grace` |
 | `20261229032722` | `telegram_pending_kinds` |
 | `20261228100212` | `dormancy` |
 | `20261227164740` | `cron_log_retention` |
@@ -65,7 +66,7 @@ Dibaca read-only pada 29 Desember 2026.
 - Kurs valas harian sebagai usulan. Ini butuh migrasi `fx_rates_daily` dan job `fx_rates` di `telegram-bot`.
 - Ekspor data lengkap (UU PDP).
 
-**Status:** integrasi sementara ada di branch `release/v3.31.0`, yang bercabang dari main v3.30.0. Branch ini harus di-merge ulang dengan main v3.39.1 dan dinomori ulang ke v3.40.0. Migrasi kurs juga harus diberi stempel waktu sesudah `20261229110000`.
+**Status:** integrasi sementara ada di branch `release/v3.31.0`, yang bercabang dari main v3.30.0. Branch ini harus di-merge ulang dengan main v3.39.1 dan dinomori ulang ke v3.40.0. Migrasi kurs juga harus diberi stempel waktu sesudah `20261230090000`.
 
 **Branch di GitHub untuk dilanjutkan:**
 
@@ -83,7 +84,7 @@ Bagian B (riwayat/pola tagihan, `33f9c6c`) dan C (kurs/ekspor, `fbede02`) sudah 
    - edit dan hapus membawa `baseHash`.
 
    Restore (`finance-analysis-restore.js`) dan antrean offline (`ui-feat-offline.js`) dari bagian C masih memakai `{patches}` lama. Keduanya harus disesuaikan, ditambah tesnya. Tes A `tests/v330-review-keamanan.test.js` juga perlu diganti nama mengikuti versi rilis.
-2. Sesudah langkah 1 selesai, Merge ulang dengan main v3.39.1, nomori ulang ke v3.40.0, dan beri migrasi kurs stempel baru sesudah `20261229110000`. `tests/guardrail-agen.test.js` akan gagal bila langkah ini lupa.
+2. Sesudah langkah 1 selesai, Merge ulang dengan main v3.39.1, nomori ulang ke v3.40.0, dan beri migrasi kurs stempel baru sesudah `20261230090000`. `tests/guardrail-agen.test.js` akan gagal bila langkah ini lupa.
 3. Jalankan `deno lint` + `deno check` dan regresi SQL (`tests/sql/ci-run-release-migrations.sh`) untuk `fx-rates.ts` dan migrasi kurs. Keduanya belum diulang setelah perubahan terakhir karena Docker lokal mati.
 
 **Langkah produksi yang menunggu izin pemilik** (sesudah review lulus):
