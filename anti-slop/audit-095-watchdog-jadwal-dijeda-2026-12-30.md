@@ -44,12 +44,14 @@ Pertimbangan penulis:
 
 | Pemeriksaan | Status | Bukti |
 |---|---|---|
-| Tes statis baru | Lulus 3/3 | `node --test tests/v340-watchdog-jadwal-dijeda.test.js` |
-| Runner SQL CI lokal, `fresh-feature` | Lulus | Docker `postgres:17`, 115 berkas, exit 0, termasuk regresi baru dan regresi watchdog/kurs yang diulang |
-| Runner SQL CI lokal, `upgrade-v32052` | Lulus | Docker `postgres:17`, 117 berkas, exit 0 |
+| Tes statis baru | Lulus 3/3 (24 assert) | `node --test tests/v340-watchdog-jadwal-dijeda.test.js` |
+| Runner SQL CI lokal, `fresh-feature` | Lulus | Docker `postgres:17` di `cb19ccc` dan `52aad19`, 115 berkas, exit 0, termasuk regresi baru dan regresi watchdog/kurs yang diulang |
+| Runner SQL CI lokal, `upgrade-v32052` | Lulus | Docker `postgres:17` di `cb19ccc` dan `52aad19`, 117 berkas, exit 0 |
+| Regresi baru di helper tanpa F1 | Gagal, sesuai harapan | Kandidat `cb19ccc` dipasang: `cron_jobs_paused harus hanya mk-account-cleanup (sekali, tanpa mk-snapshot tiruan), dapat mk-account-cleanup,mk-account-cleanup,mk-snapshot`. Kandidat `52aad19`: lulus. |
+| Mutan tukar pasangan `recurring`/`snapshot` | Tertangkap | Tes statis gagal 1/3 (`recurring dipetakan ke mk-recurring`), lulus lagi sesudah mutan dikembalikan. |
 | Regresi baru di watchdog lama | Gagal, sesuai harapan | `20261230130000` dipasang ulang di DB yang sama: `job dijeda harus dilewati, jadwal hilang tetap dikabarkan: account-cleanup=stale,fx_rates=stale,snapshot=stale`. Kandidat dipasang lagi: lulus. |
-| Suite penuh UTC | menyusul | |
-| Suite penuh Asia/Jakarta | menyusul | |
+| Suite penuh UTC | UTC 1.907/1.907 lulus | `52aad19` (sesudah perbaikan review), checkout LF baru, gerbang drift exit 0. Sebelum perbaikan review (`cb19ccc`) juga 1.907/1.907. |
+| Suite penuh Asia/Jakarta | Asia/Jakarta 1.907/1.907 lulus | Sama dengan baris UTC. |
 | Bukti per byte Edge Function | Lulus | `telegram-bot` v45: 15/15 berkas sama dengan `850824c`. `account-cleanup` v15: 3/3 sama dengan `98fffff`. Skrip membandingkan respons mentah `get_edge_function` dengan `git show`. |
 | Produksi | Tidak berubah | Hanya kueri read-only: penilaian watchdog tanpa klaim, hak `service_role` atas skema `cron`, isi `mk-fx-rates`. |
 
