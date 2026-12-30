@@ -8,6 +8,8 @@ Dashboard melepaskan kartu evaluasi. Ringkasan Budgeting sudah membandingkan pen
 
 ## Review keamanan
 
+Reviewer: Codex review_kurasi, sesi independen dari penulis.
+
 | Temuan | Severity | Hasil |
 | --- | --- | --- |
 | Review independen atas teks kategori, isolasi agregat, privasi dan penulisan | Nihil | Data dirender lewat textContent. Mode privasi mengosongkan hasil. Simulasi tidak mencatat transaksi. |
@@ -20,7 +22,7 @@ CI awal 48dac2b lulus 1.893 tes per zona. Tes Arisan gagal karena tombol kedua p
 | Pemeriksaan | Bukti |
 | --- | --- |
 | Chromium lokal | Tampilan demo 360 dan 1280 px. Tiga tes awal evaluasi lulus, termasuk profil 10.000 dan 50.000 transaksi. |
-| UTC dan Asia/Jakarta | Hasil suite penuh dan tes browser akhir mengikuti run CI pada commit PR. |
+| Suite cc1ff41 | [UTC 1.893/1.893 dan Asia/Jakarta 1.893/1.893](https://github.com/LiandiMiko/mykeuangan/actions/runs/52759783785). [Browser](https://github.com/LiandiMiko/mykeuangan/actions/runs/52759783759) 31 langsung dan satu hover lulus pada pengulangan. |
 | Android | QA perangkat fisik belum dilakukan. Publikasi APK berjalan otomatis saat merge. |
 
 ## Pemulihan
