@@ -47,6 +47,11 @@ Tes performa streak lokal Asia/Jakarta melewati 50 ms sekali dan lulus saat diul
 
 CI integrasi fe4d481 menemukan inventaris migrasi terpin belum menyebut debt_archive. Tambahkan berkas ke daftar tes sesuai ledger tanpa mengurangi pemeriksaan. Pemilik memilih kendali manual per baris. Tidak ada koreksi data pengguna lewat akses produksi.
 
+### Verifikasi rilis akhir
+
+- PR #119 di `cec6be3` lulus [suite UTC 1.917/1.917 dan Asia/Jakarta 1.917/1.917](https://github.com/LiandiMiko/mykeuangan/actions/runs/52795382830), [browser 34/34](https://github.com/LiandiMiko/mykeuangan/actions/runs/52795382815), [PostgreSQL](https://github.com/LiandiMiko/mykeuangan/actions/runs/52795382822) dan [Edge](https://github.com/LiandiMiko/mykeuangan/actions/runs/52795382861). Review independen ulang menutup temuan G5-4.
+- Setelah merge `0ff61dd`, [Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119084) melayani build `9d645207145c`. [APK](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.41.0) dan tag cocok dengan commit rilis. QA fisik belum dilakukan.
+
 ## Pemulihan
 
 Sebelum aktivasi, tahan rilis. Setelah ada arsip, pertahankan pembacaan penanda di bot dan aplikasi, nonaktifkan penulisan lewat patch dan sediakan pemulihan per kartu dengan persetujuan pengguna. Jangan mengganti kategori massal atau menurunkan versi pembaca saat arsip masih ada.
