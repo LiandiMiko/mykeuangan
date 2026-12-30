@@ -50,8 +50,11 @@ Pertimbangan penulis:
 | Regresi baru di helper tanpa F1 | Gagal, sesuai harapan | Kandidat `cb19ccc` dipasang: `cron_jobs_paused harus hanya mk-account-cleanup (sekali, tanpa mk-snapshot tiruan), dapat mk-account-cleanup,mk-account-cleanup,mk-snapshot`. Kandidat `52aad19`: lulus. |
 | Mutan tukar pasangan `recurring`/`snapshot` | Tertangkap | Tes statis gagal 1/3 (`recurring dipetakan ke mk-recurring`), lulus lagi sesudah mutan dikembalikan. |
 | Regresi baru di watchdog lama | Gagal, sesuai harapan | `20261230130000` dipasang ulang di DB yang sama: `job dijeda harus dilewati, jadwal hilang tetap dikabarkan: account-cleanup=stale,fx_rates=stale,snapshot=stale`. Kandidat dipasang lagi: lulus. |
-| Suite penuh UTC | UTC 1.907/1.907 lulus | `52aad19` (sesudah perbaikan review), checkout LF baru, gerbang drift exit 0. Sebelum perbaikan review (`cb19ccc`) juga 1.907/1.907. |
-| Suite penuh Asia/Jakarta | Asia/Jakarta 1.907/1.907 lulus | Sama dengan baris UTC. |
+| Suite penuh UTC sesudah merge v3.41.0 | UTC 1.913/1.913 lulus | `899ca43` (branch digabung dengan `main` `953aa21`), checkout LF baru, gerbang drift exit 0 (84 migrasi). |
+| Suite penuh Asia/Jakarta sesudah merge v3.41.0 | Asia/Jakarta 1.913/1.913 lulus | Sama dengan baris di atas. |
+| Runner SQL CI lokal sesudah merge v3.41.0 | Lulus | `git archive 899ca43`, Docker `postgres:17`: `fresh-feature` 117 berkas dan `upgrade-v32052` 119 berkas, exit 0, termasuk `debt_archive` dan regresi watchdog baru. |
+| Suite penuh UTC sebelum merge | UTC 1.907/1.907 lulus | `52aad19` (sesudah perbaikan review), checkout LF baru, gerbang drift exit 0. Sebelum perbaikan review (`cb19ccc`) juga 1.907/1.907. |
+| Suite penuh Asia/Jakarta sebelum merge | Asia/Jakarta 1.907/1.907 lulus | Sama dengan baris UTC sebelum merge. |
 | Bukti per byte Edge Function | Lulus | `telegram-bot` v45: 15/15 berkas sama dengan `850824c`. `account-cleanup` v15: 3/3 sama dengan `98fffff`. Skrip membandingkan respons mentah `get_edge_function` dengan `git show`. Sesudahnya sesi lain men-deploy `telegram-bot` v46 dari `8a9a3d0` (Gelombang 5, tercatat di log produksi); v46 tidak dibandingkan di catatan ini. |
 | Produksi | Tidak berubah | Hanya kueri read-only: penilaian watchdog tanpa klaim, hak `service_role` atas skema `cron`, isi `mk-fx-rates`. |
 
