@@ -43,6 +43,7 @@ begin
       jobid bigserial primary key,
       jobname text,
       command text not null default 'select 1',
+      username text not null default current_user,
       active boolean not null default true
     );
   end if;
@@ -56,6 +57,10 @@ insert into cron.job (jobname, active, command) values
   ('mk-account-cleanup', false, 'rahasia-tidak-boleh-keluar'),
   ('mk-webauthn-purge', true, 'select 1'),
   ('mk-cron-log-retention', true, 'select 1'),
+  -- Review F1: jadwal tiruan bernama sama yang dijeda tidak boleh
+  -- membungkam jadwal asli yang aktif, dan nama ganda tidak terulang.
+  ('mk-snapshot', false, 'select 1'),
+  ('mk-account-cleanup', false, 'select 1'),
   -- mk-fx-rates sengaja tidak ada: jadwal hilang harus tetap memicu alarm.
   (null, false, 'select 1');
 
@@ -78,7 +83,7 @@ declare
 begin
   select string_agg(x, ',' order by x) into v from public.cron_jobs_paused() as t(x);
   if v is distinct from 'mk-account-cleanup' then
-    raise exception 'cron_jobs_paused harus hanya mk-account-cleanup, dapat %', v;
+    raise exception 'cron_jobs_paused harus hanya mk-account-cleanup (sekali, tanpa mk-snapshot tiruan), dapat %', v;
   end if;
   select string_agg(job || '=' || reason, ',' order by job) into v
   from public.cron_watchdog_claim_alerts(now());
@@ -92,7 +97,7 @@ end $$;
 reset role;
 
 -- Jadwal diaktifkan lagi: alarm job itu kembali tanpa perubahan kode.
-update cron.job set active = true where jobname = 'mk-account-cleanup';
+update cron.job set active = true where jobname = 'mk-account-cleanup' and command = 'rahasia-tidak-boleh-keluar';
 set local role service_role;
 do $$
 declare
@@ -106,7 +111,8 @@ begin
 end $$;
 reset role;
 
--- Run terakhir error pada job dijeda juga tidak dikabarkan.
+-- Job dijeda tidak dinilai sama sekali, termasuk run terakhir yang error
+-- (dengan now() + 1 hari reminders juga sudah basi).
 update cron.job set active = false where jobname = 'mk-reminders';
 insert into public.cron_job_runs (job, started_at, finished_at, status, error)
 values ('reminders', now() - interval '5 minutes', now() - interval '4 minutes', 'error', 'boom');

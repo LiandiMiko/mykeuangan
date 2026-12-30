@@ -23,17 +23,22 @@ Pola kandidat dipakai supaya gerbang drift tetap hijau dan aturan AGENTS "CI hij
 
 ## Review keamanan
 
-Reviewer: menyusul (subagen akatsuki terpisah yang tidak menulis perubahan ini)
+Reviewer: Claude akatsuki (subagen terpisah yang tidak menulis perubahan ini), review delta `0e7ae03..cb19ccc`
 
 | Temuan | Severity | Lokasi | Status |
 |---|---|---|---|
 | Alarm basi palsu harian untuk job yang sengaja dijeda (`account-cleanup`). | low (kelelahan alarm, tanpa kerusakan data) | `supabase/migrations/20261230130000_fx_rates_daily.sql:92-167` | Diperbaiki di kandidat. Belum terpasang. |
+| F1 (review): penyaring hanya melihat `jobname`. Peran yang punya USAGE skema `cron` dan `alter_job` bisa membuat jadwal tiruan bernama `mk-snapshot` lalu menjedanya, sehingga alarm `snapshot` senyap. | info (bersyarat; prasyaratnya tidak ada di produksi) | `tests/sql/candidate-watchdog-skip-paused.sql:40-42` (sebelum perbaikan) | Diperbaiki: nama yang juga punya jadwal aktif tidak dianggap dijeda, hasil `distinct`. Regresi menambah jadwal tiruan dan duplikat. |
+| F2 (review): tes hanya memeriksa keberadaan nama `mk-*`, sehingga mutan yang menukar `recurring` dan `snapshot` lolos. | low | `tests/v340-watchdog-jadwal-dijeda.test.js:65-66,72` (sebelum perbaikan) | Diperbaiki: pasangan job, ambang dan jadwal dikunci per baris. |
+| F3 (review): alasan "butuh hak pemilik database" kurang tepat; penghalang sebenarnya adalah USAGE skema `cron`. | info (dokumen) | catatan ini | Diperbaiki di pertimbangan di bawah. |
 
-Pertimbangan penulis (bukan pengganti review independen):
+Review delta menyimpulkan aman di-merge. Reviewer menguji kandidat terhadap pg_cron 1.6 asli: `service_role` membaca `cron.job` langsung ditolak (`permission denied for schema cron`), lewat fungsi mendapat `mk-account-cleanup`, dan watchdog tidak mengklaim alarm. Pemetaan nama job dicek terhadap penulis `cron_job_runs` (`jobs.ts`, `account-cleanup/index.ts`, fungsi purge SQL). Asumsi reviewer dicek read-only di produksi 31 Desember: `postgres` BYPASSRLS, `anon`/`authenticated`/`service_role` tanpa USAGE skema `cron`, `service_role` tanpa EXECUTE `cron.alter_job`, semua jadwal milik `postgres`, tanpa nama ganda.
+
+Pertimbangan penulis:
 
 - Fungsi SECURITY DEFINER baru tidak menerima argumen dan hanya mengembalikan nama jadwal yang dijeda. Kolom `command` (berisi rujukan secret Vault) tidak dibaca. Tidak ada grant ke `anon` atau `authenticated`, dan skema `cron` tetap tertutup untuk peran API.
 - Arah gagalnya aman: error membaca `cron.job` membuat daftar dijeda kosong, sehingga watchdog kembali ke perilaku lama (beralarm), bukan diam.
-- Menjeda jadwal kini juga membungkam alarm job itu. Menjeda jadwal butuh hak pemilik database (`cron.alter_job`/`unschedule`), jadi tidak ada jalur baru bagi klien untuk membungkam alarm.
+- Menjeda jadwal kini juga membungkam alarm job itu. Peran API (`anon`, `authenticated`, `service_role`) tidak punya USAGE skema `cron`, dan menjeda butuh `cron.alter_job`/`cron.schedule_in_database` yang tidak terbuka untuk PUBLIC. Jangan memberi USAGE skema `cron` ke peran API: `cron.schedule`/`cron.unschedule` terbuka untuk PUBLIC di pg_cron 1.6, jadi USAGE adalah satu-satunya penghalang.
 
 ## Verifikasi
 

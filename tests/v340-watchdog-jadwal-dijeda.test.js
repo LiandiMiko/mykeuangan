@@ -49,7 +49,8 @@ test('audit 095: cron_jobs_paused sempit, definer, dan gagal ke arah tetap beral
   assert.match(head, /security definer/);
   assert.match(head, /set search_path = ''/);
   assert.match(helper, /if pg_catalog\.to_regclass\('cron\.job'\) is null then\s+return;\s+end if;/);
-  assert.match(helper, /select j\.jobname::text\s+from cron\.job j\s+where j\.active is false and j\.jobname is not null;/);
+  assert.match(helper, /select distinct j\.jobname::text\s+from cron\.job j\s+where j\.active is false and j\.jobname is not null\s+and not exists \(\s+select 1 from cron\.job k\s+where k\.jobname = j\.jobname and k\.active is true\s+\);/,
+    'nama yang juga punya jadwal aktif tidak dianggap dijeda (review F1)');
   assert.match(helper, /exception when others then[\s\S]*?return;\s*end;/);
   assert.doesNotMatch(helper, /\bcommand\b/, 'kolom command (berisi rujukan secret Vault) tidak pernah dibaca');
   assert.doesNotMatch(helper, /\b(insert|update|delete|cron\.schedule|cron\.unschedule|alter_job)\b/i, 'helper hanya membaca');
@@ -63,7 +64,8 @@ test('audit 095: watchdog sama dengan 20261230130000 kecuali nama jadwal dan pen
   const baru = fnBlock(sql, 'cron_watchdog_claim_alerts');
   const asli = fnBlock(lama, 'cron_watchdog_claim_alerts');
   for (const [job, threshold, cron] of JOBS) {
-    assert.ok(baru.includes(`'${cron}'`), `${job} dipetakan ke ${cron}`);
+    // Review F2: pasangan dikunci per baris, bukan hanya keberadaan nama.
+    assert.match(baru, new RegExp(String.raw`\('${job}'(::text)?, interval '${threshold}', '${cron}'(::text)?\)`), `${job} dipetakan ke ${cron}`);
     assert.ok(schedule.includes(`cron.schedule('${cron}'`), `${cron} benar-benar ada di supabase/schedule.sql`);
     assert.ok(asli.includes(`'${job}'`) && asli.includes(`interval '${threshold}'`), `${job} sudah diawasi sebelumnya`);
   }

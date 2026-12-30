@@ -36,10 +36,17 @@ begin
   if pg_catalog.to_regclass('cron.job') is null then
     return;
   end if;
+  -- Nama yang juga dipakai jadwal aktif (pemilik lain atau duplikat)
+  -- tidak dianggap dijeda, supaya jadwal tiruan yang dijeda tidak bisa
+  -- membungkam alarm jadwal asli (review audit 095 F1).
   return query
-    select j.jobname::text
+    select distinct j.jobname::text
     from cron.job j
-    where j.active is false and j.jobname is not null;
+    where j.active is false and j.jobname is not null
+      and not exists (
+        select 1 from cron.job k
+        where k.jobname = j.jobname and k.active is true
+      );
 exception when others then
   -- Tidak bisa membaca jadwal: anggap tidak ada yang dijeda supaya
   -- watchdog tetap mengirim alarm, bukan diam.

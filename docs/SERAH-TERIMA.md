@@ -84,6 +84,7 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 2. Verifikasi read-only: baris ledger baru; `cron_jobs_paused()` SECURITY DEFINER, `search_path=""`, EXECUTE hanya `service_role`; `select * from public.cron_jobs_paused()` sebagai postgres mengembalikan `mk-account-cleanup`; badan `cron_watchdog_claim_alerts` memuat penyaring `paused`. Nilai ulang watchdog tanpa klaim: `account-cleanup` tidak lagi dinilai.
 3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon README, ubah runner SQL CI ke path baru, ubah README Step 84 menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
 4. Tidak ada deploy Edge Function. Jangan ubah cron `mk-account-cleanup` maupun `DORMANCY_ENABLED`.
+5. Peringatan (review audit 095): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
 
 ## Kondisi produksi
 
