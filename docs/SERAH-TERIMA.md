@@ -2,16 +2,16 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `fix/audit-094-sisa`, audit 094).
+**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `chore/catat-d1-terpasang`, PR #118: catatan pemasangan D1-sisa dan `account-cleanup` v15; audit 094 di-merge lewat PR #117).
 **Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan PR #115 (merge `1c3ca10`).
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Audit 094 (sisa audit lintas vendor) | Branch `fix/audit-094-sisa` dari `0c7a885`, versi tetap v3.40.0 | PR, CI hijau, review delta, merge. Migrasi D1-sisa berupa kandidat, jadi merge tidak menunggu pemasangan. Merge menerbitkan Pages dengan perubahan klien G4-L1 dan G4-L2. APK menyusul lewat PR #116. |
+| Audit 094 (sisa audit lintas vendor) | **Selesai.** PR #117 di-merge (`98fffff`), versi tetap v3.40.0. Pages terbit dengan G4-L1 dan G4-L2. | APK membawa perubahan klien lewat PR #116. |
 | PR #116 (rilis patch berikutnya, draft) | Menyusul, catatan audit 093 | Membawa perubahan klien ke APK. Nomor versinya sengaja tidak ditulis di sini supaya guardrail serah terima tetap menagih pembaruan dokumen ini saat PR itu merge. |
-| Migrasi D1-sisa `dormancy_rebase_schedule` | **Belum terpasang.** Kandidat di `tests/sql/candidate-dormancy-rebase-schedule.sql`, diuji runner SQL CI. Tidak ada di manifest. | Izin pemilik, pasang, pindahkan ke `supabase/migrations/20261230140000_dormancy_rebase_schedule.sql` dengan ledger, lalu deploy `account-cleanup`. Lihat "Langkah produksi" di bawah. |
+| Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
 | Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, `mk-fx-rates`, run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
@@ -30,7 +30,7 @@ Migrasi `dormancy_grace` terpasang pada 30 Desember. Ledger, isi fungsi, hak aks
 
 Audit independen Claude (akatsuki dan kage) atas v3.39.1–v3.40.0 karya ChatGPT/Codex tidak menemukan temuan critical atau high. Sisa temuannya diperbaiki di satu branch tanpa kenaikan versi. Rinciannya di `anti-slop/audit-094-sisa-audit-chatgpt-2026-12-30.md`.
 
-- **D1-sisa (medium, laten):** kandidat migrasi `tests/sql/candidate-dormancy-rebase-schedule.sql` (stempel saat dipasang: `20261230140000_dormancy_rebase_schedule.sql`). Saat akun lama di-suspend, `dormant_since` dimajukan ke hari ke-20 dan `reminder_day` dipotong ke 20. Jadwalnya jadi pengingat 21/28, peringatan 29, hapus paling cepat 30, sesuai Privasi dan Syarat. Kalimat transisi ditambahkan ke `web/privacy.html` dan `web/terms.html`.
+- **D1-sisa (medium, laten):** migrasi `20261230140000_dormancy_rebase_schedule.sql`, terpasang 30 Desember dengan ledger `20261230160615`. Saat akun lama di-suspend, `dormant_since` dimajukan ke hari ke-20 dan `reminder_day` dipotong ke 20. Jadwalnya jadi pengingat 21/28, peringatan 29, hapus paling cepat 30, sesuai Privasi dan Syarat. Kalimat transisi ditambahkan ke `web/privacy.html` dan `web/terms.html`.
 - **I1-sisa (info):** `account-cleanup` membaca `unsuspend_requests` berstatus pending sekali per run sebelum klasifikasi, jadi token bot akun yang ditahan tidak didekripsi. `nextDayDate` dihapus.
 - **G4-L1 (low):** detail transfer dan dialog sisa utang PayLater kini ditutup saat aplikasi terkunci.
 - **G4-L2 (low):** restore pengaturan kredit bersifat tambah-saja di server, demo, antrean offline dan hidrasi. Dompet yang sudah diatur perangkat lain tidak ditimpa, dan jumlah yang dilewati dilaporkan.
@@ -50,11 +50,11 @@ Rencana drop, **menunggu izin pemilik**:
 3. Perbarui README Step 81.
 4. Minta izin dengan permintaan: "Pasang migrasi `<stempel>_drop_purge_fx_rates_daily.sql` ke produksi `usauytablxbiktnepwsi` lewat apply_migration". Catat kutipan izin dan `permintaan` di `docs/log-produksi.json`.
 
-### Langkah produksi (menunggu izin per tindakan)
+### Langkah produksi
 
 Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit yang dipasang, dan `permintaan` serta kutipan izin dicatat di `docs/log-produksi.json`.
 
-**A. Migrasi D1-sisa lalu deploy `account-cleanup`**
+**A. Migrasi D1-sisa lalu deploy `account-cleanup`: selesai 30 Desember** (izin "gassss /konoha", dua entri di `docs/log-produksi.json`). Langkah di bawah dipertahankan sebagai catatan urutan.
 
 0. Soal CI sudah diputuskan: migrasi disimpan sebagai kandidat `tests/sql/candidate-dormancy-rebase-schedule.sql` (pola `dormancy_grace`), jadi CI hijau pada commit yang dipasang. Pilihan menerima gerbang drift merah tidak dipakai karena melanggar aturan CI hijau di AGENTS.
 1. Pasang isi `tests/sql/candidate-dormancy-rebase-schedule.sql` dari commit `main` yang CI-nya hijau, lewat MCP `apply_migration` dengan nama `dormancy_rebase_schedule`. Isinya hanya `create or replace function public.advance_dormancy` beserta revoke dan grant yang sama.
@@ -81,17 +81,18 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 
 Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa ulang pada 30 Desember.
 
-Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC):
+Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
 - Migrasi `dormancy_grace`, `fx_rates_daily` dan `setting_write_token` terpasang.
-- `telegram-bot` v45 berjalan dari `850824c`. `account-cleanup` v14 dari `0810c6c`.
-- Migrasi D1-sisa `dormancy_rebase_schedule` belum terpasang.
+- `telegram-bot` v45 berjalan dari `850824c`. `account-cleanup` v15 dari `98fffff` (sebelumnya v14 dari `0810c6c`).
+- Migrasi D1-sisa `dormancy_rebase_schedule` terpasang (ledger `20261230160615`), lalu `account-cleanup` v15 dari `98fffff`. Cron cleanup tetap dijeda.
 - **Fitur kurs aktif.** Run manual pertama `ok` dengan sembilan kurs, jadwal `mk-fx-rates` aktif. Alarm `fx_rates` basi terakhir terkirim 30 Desember 11.30 UTC, sebelum run pertama.
 
 **Migrasi terakhir di buku besar:**
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230160615` | `dormancy_rebase_schedule` |
 | `20261230110928` | `setting_write_token` |
 | `20261230110910` | `fx_rates_daily` |
 | `20261230041041` | `dormancy_grace` |
@@ -117,7 +118,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
 | `telegram-bot` | v45 | false |
-| `account-cleanup` | v14 | false |
+| `account-cleanup` | v15 | false |
 | `admin-user-ops` | v19 | — |
 | `delete-account` | v18 | — |
 | `webauthn` | v11 | — |
@@ -142,15 +143,15 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 - Kurs valas harian sebagai usulan. Ini butuh migrasi `fx_rates_daily` dan job `fx_rates` di `telegram-bot`.
 - Ekspor data lengkap (UU PDP).
 
-**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis masih menunggu aktivasi.
+**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. Tabel kurs masih kosong. Kurs manual tetap berlaku. Watchdog dapat melaporkan job belum pernah berhasil. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB dan satu uji job masing-masing menunggu izin tersendiri. Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif, run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
 - **Backup DB harian:** isi `SUPABASE_DB_URL` dan `BACKUP_ENCRYPTION_PUBLIC_KEY` di Environment `backup` (lihat `docs/BACKUP-DB.md`). Sampai diisi, workflow hanya menulis notice dan tidak membuat backup.
-- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085), dan baru boleh dipertimbangkan sesudah migrasi D1-sisa terpasang dan `account-cleanup` di-deploy ulang (Langkah produksi A).
-- **Migrasi D1-sisa, deploy `account-cleanup`, aktivasi kurs, drop `purge_fx_rates_daily`, arsip branch usang:** masing-masing butuh izin tersendiri (lihat "Ringkas: yang menunggu").
+- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085). Prasyarat teknis dari Langkah produksi A sudah terpenuhi 30 Desember; keputusan aktivasi tetap milik pemilik.
+- **Drop `purge_fx_rates_daily` dan arsip branch usang:** masing-masing butuh izin tersendiri (lihat "Ringkas: yang menunggu"). Migrasi D1-sisa, deploy `account-cleanup` dan aktivasi kurs sudah selesai 30 Desember.
 - **Firebase untuk push FCM, dan keputusan pindah region ke Singapura:** keduanya belum dikerjakan.
 
 ## Audit ulang v3.30.0–v3.39.0 (29 Desember 2026)

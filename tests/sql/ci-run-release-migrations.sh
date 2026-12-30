@@ -57,8 +57,8 @@ apply supabase/migrations/20261230090000_dormancy_grace.sql
 apply tests/sql/dormancy-regression.sql
 apply tests/sql/dormancy-grace-regression.sql
 # Audit 094 D1-sisa: siklus penuh akun lama dimulai dari hari ke-20.
-# Kandidat sampai pemilik mengizinkan pemasangan (pola dormancy_grace).
-apply tests/sql/candidate-dormancy-rebase-schedule.sql
+# Terpasang di produksi 30 Des 2026, ledger 20261230160615.
+apply supabase/migrations/20261230140000_dormancy_rebase_schedule.sql
 apply tests/sql/dormancy-grace-regression.sql
 apply tests/sql/dormancy-rebase-schedule-regression.sql
 # Gelombang 4 v3.40.

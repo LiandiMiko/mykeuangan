@@ -153,6 +153,38 @@
         "mk-account-cleanup tetap active=false; jadwal lain tidak berubah",
         "cron_alert_deliveries fx_rates satu jam terakhir: 0"
       ]
+    },
+    {
+      "waktu": "2026-12-30T16:06:15Z",
+      "jenis": "migrasi",
+      "target": "dormancy_rebase_schedule (20261230140000_dormancy_rebase_schedule.sql)",
+      "permintaan": "Boleh aku pasang migrasi `dormancy_rebase_schedule` ke database produksi lalu deploy ulang fungsi `account-cleanup` dari main, sambil tetap membiarkan `DORMANCY_ENABLED` mati dan cron penghapusan dijeda?",
+      "izin": {
+        "kutipan": "gassss /konoha",
+        "waktu": "2026-12-30T16:05:34Z",
+        "catatan": "Waktu pencatatan jawaban di sesi. Satu izin untuk dua langkah. Supabase produksi, commit 98fffff (PR #117)."
+      },
+      "bukti": [
+        "CI PR #117 di 54fe3da (pohon sama dengan main 98fffff): PostgreSQL 52784388679, Edge 52784388565, CI & Pages 52784388562, Playwright 52784388561, semua success; runner PostgreSQL menjalankan kandidat dan regresi D1-sisa. Main 98fffff: CI & Pages 52785216366, Playwright 52785216277, Edge 52785216290, APK 52785216348 success.",
+        "Isi apply_migration = tests/sql/candidate-dormancy-rebase-schedule.sql di 98fffff (sha256 3693bb18...); berkas dipindah ke supabase/migrations tanpa perubahan isi.",
+        "Ledger 20261230160615 dormancy_rebase_schedule. advance_dormancy satu overload, SECURITY DEFINER, search_path=\"\", memuat greatest(base,((today-20)... dan least(coalesce(reminder_day,0),20), tanpa dormant_since=base, cek 6 hari tetap. EXECUTE: service_role ya, anon dan authenticated tidak. mk-account-cleanup active=false, 0 profil suspended."
+      ]
+    },
+    {
+      "waktu": "2026-12-30T16:08:49.311Z",
+      "jenis": "edge",
+      "target": "account-cleanup v15",
+      "permintaan": "Boleh aku pasang migrasi `dormancy_rebase_schedule` ke database produksi lalu deploy ulang fungsi `account-cleanup` dari main, sambil tetap membiarkan `DORMANCY_ENABLED` mati dan cron penghapusan dijeda?",
+      "izin": {
+        "kutipan": "gassss /konoha",
+        "waktu": "2026-12-30T16:05:34Z",
+        "catatan": "Waktu pencatatan jawaban di sesi. Satu izin untuk dua langkah. Supabase produksi, commit 98fffff (PR #117). Permintaan tidak menyebut verify_jwt dan SHA; deploy memakai verify_jwt=false sesuai supabase/config.toml (AGENTS aturan 4) dan main saat itu = 98fffff."
+      },
+      "bukti": [
+        "Deploy MCP dari git archive 98fffff: account-cleanup/index.ts, account-cleanup/logic.ts, _shared/supabase-key-from-env.ts; entrypoint account-cleanup/index.ts, verify_jwt=false. Berisi I1 (fetchPendingRequestUserIds) dan review L1 (notifikasi hapus memakai aktivitas nyata). Perbandingan per byte dengan isi terpasang belum dilakukan; fungsi boot dan menjawab probe.",
+        "Probe: GET 405, OPTIONS 200, POST tanpa secret 403, POST dengan secret salah 403. Tidak ada POST dengan secret asli; cron_job_runs account-cleanup 30 menit terakhir: 0.",
+        "DORMANCY_ENABLED tidak diubah; mk-account-cleanup tetap active=false."
+      ]
     }
   ]
 }
