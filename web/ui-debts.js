@@ -113,26 +113,141 @@
   const archiveCategory = (group, name) => (group === 'Piutang' ? 'Piutang#' : 'Utang#') + archiveCodes[group] + ': ' + name;
   const activeCategory = (group, name) => group + ' - ' + name;
 
+  // Nilai transaksi asli harus positif. Nol memindahkan satu baris ke
+  // arsip, dengan awalan yang mempertahankan aturan kas setiap jenis.
+  const voidPrefix = '[0] ';
+  function voidCategory(category) {
+    const m = /^(UtangApp|UtangPerson|Piutang) - (.+)$/.exec(category);
+    if (m) return archiveCategory(m[1], voidPrefix + m[2]);
+    if (/^(utang|piutang)/i.test(category)) {
+      return archiveCategory(/^piutang/i.test(category) ? 'Piutang' : 'UtangPerson', '[lama] ' + category);
+    }
+    return '';
+  }
+
+  function originalCategory(group, name) {
+    if (name.startsWith(voidPrefix)) return activeCategory(group, name.slice(voidPrefix.length));
+    if (name.startsWith('[lama] ')) {
+      const raw = name.slice(7);
+      if (voidCategory(raw) === archiveCategory(group, name)) return raw;
+    }
+    return '';
+  }
+
+  function usesCreditWallet(tx) {
+    const wallet = (DB.wallets || []).find(w => w.id === tx.walletId);
+    return wallet && ['credit_card','paylater'].includes(String(wallet.kind).toLowerCase());
+  }
+
+  async function adjustDebtRow(tx, owner, mode, original = '') {
+    const current = () => owner && owner === root.__mkAuthUserId && !root.hideNominal &&
+      DB.transactions.some(x => x.id === tx.id && x.version === tx.version && x.kategori === tx.kategori);
+    const warn = key => Swal.fire({ icon:'warning', text:t(key), customClass:{ popup:getSwalClass() } });
+    if (!current()) return;
+    if (usesCreditWallet(tx)) return warn('utang.credit_locked');
+    if (!isIdrDebtTx(tx) || !tx.id || !Number.isInteger(tx.version) || tx.splitGroupId) return warn('utang.blocked');
+    if (original) {
+      const m = /^(UtangApp|UtangPerson|Piutang) - (.+)$/.exec(original);
+      if (m && DB.transactions.some(row => row.kategori === archiveCategory(m[1], m[2]))) {
+        return warn('utang.restore_first');
+      }
+    }
+    const label = tx.tanggal + ' · ' + (original || tx.kategori);
+    const amount = Number(tx.nominal);
+    const sign = tx.tipe === 'Pengeluaran' ? -1 : /^utang/i.test(tx.kategori) ? 0 : 1;
+    const cash = delta => t('utang.cash_delta') + ' ' + formatRupiah(sign * delta);
+    if (mode === 'delete') {
+      return root.deleteTransaction(tx.id, cash(-amount));
+    }
+    let next = amount;
+    if (mode === 'edit') {
+      const input = await Swal.fire({
+        titleText:t('utang.edit_amount'), text: label + '. ' + t('utang.zero_hint'),
+        input:'text', inputAttributes:{ inputmode:'decimal', autocomplete:'off' },
+        inputValue:String(amount).replace('.', ','),
+        inputValidator: value => {
+          const raw = String(value).trim();
+          if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{1,2})?$/.test(raw) ||
+              !(parseFormattedNominal(raw) <= 999999999999.99)) return t('utang.invalid');
+        },
+        showCancelButton:true, confirmButtonText:t('utang.review_change'), cancelButtonText:t('btn.batal'),
+        customClass:{popup:getSwalClass()}
+      });
+      if (!input.isConfirmed || !current()) return;
+      next = parseFormattedNominal(input.value);
+      if (!Number.isFinite(next) || next < 0 || next === amount) return;
+    }
+    const kategori = original || (next === 0 ? voidCategory(tx.kategori) : tx.kategori);
+    if (!kategori || kategori.length > 80) return warn('utang.blocked');
+    const answer = await Swal.fire({
+      titleText:label, icon:'question', focusCancel:true,
+      text: formatRupiah(original ? 0 : amount) + ' → ' + formatRupiah(next) + '. ' +
+        (original || next === 0 ? t('utang.cash_same') : cash(next - amount)),
+      showCancelButton:true, cancelButtonText:t('btn.batal'),
+      confirmButtonText:t(original ? 'utang.restore' : next === 0 ? 'utang.zero' : 'btn.simpan'),
+      customClass:{popup:getSwalClass()}
+    });
+    if (!answer.isConfirmed || !current()) return;
+    try {
+      const patch = await callServer('api_updateTransaction', tx.id, {
+        tanggal:tx.tanggal, tipe:tx.tipe, kategori, nominal:next || amount,
+        walletId:tx.walletId, keterangan:tx.keterangan || '', __base:tx
+      }, tx.version);
+      if (owner === root.__mkAuthUserId) await refreshFromServer(patch);
+    } catch (err) {
+      if (owner === root.__mkAuthUserId) showActionError(err);
+    }
+  }
+
+  function renderLegacyDebts() {
+    const panel = document.getElementById('debtLegacy');
+    if (!panel || !panel.querySelector) return;
+    const list = panel.querySelector('div');
+    if (!list) return;
+    list.replaceChildren();
+    const owner = root.__mkAuthUserId;
+    for (const tx of DB.transactions || []) {
+      if (!/^(utang|piutang)/i.test(tx.kategori) || /^(UtangApp|UtangPerson|Piutang) - .+$/i.test(tx.kategori) ||
+          /^(?:Utang#[AU]|Piutang#P): .+$/.test(tx.kategori) || !isIdrDebtTx(tx)) continue;
+      const row = document.createElement('div');
+      row.className = 'py-2 break-words border-b';
+      row.textContent = tx.tanggal + ' · ' + tx.kategori + ' · ' + formatRupiah(tx.nominal);
+      for (const mode of ['edit','delete']) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'min-h-11 px-2 font-semibold';
+        btn.textContent = t(mode === 'edit' ? 'utang.edit_amount' : 'btn.hapus');
+        btn.addEventListener('click', () => adjustDebtRow(tx, owner, mode));
+        row.appendChild(btn);
+      }
+      list.appendChild(row);
+    }
+    panel.hidden = !list.childElementCount;
+  }
+
   function renderDebtArchive() {
     const panel = document.getElementById('debtArchive');
     if (!panel || !panel.querySelector) return;
     const items = new Map();
+    const owner = root.__mkAuthUserId;
     for (const tx of DB.transactions || []) {
       const m = /^(?:Utang#([AU])|Piutang#(P)): (.+)$/.exec(tx.kategori);
       if (!m) continue;
       const group = Object.keys(archiveCodes).find(g => archiveCodes[g] === (m[1] || m[2]));
-      items.set(tx.kategori, { group, name: m[3] });
+      const original = originalCategory(group, m[3]);
+      items.set(original ? tx.id : tx.kategori, { group, name: m[3], original, tx });
     }
     panel.hidden = !items.size;
     const list = panel.querySelector('div');
     if (!list) return;
     list.replaceChildren();
-    for (const { group, name } of items.values()) {
+    for (const { group, name, original, tx } of items.values()) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'block w-full min-h-11 text-left break-words font-semibold';
-      button.textContent = t('utang.restore') + ' · ' + activeCategory(group, name);
-      button.addEventListener('click', () => reviewDebt(group, name, true));
+      button.textContent = t('utang.restore') + ' · ' + (original
+        ? original + ' · ' + tx.tanggal + ' · ' + formatRupiah(tx.nominal) : activeCategory(group, name));
+      button.addEventListener('click', () => original ? adjustDebtRow(tx, owner, 'restore', original) : reviewDebt(group, name, true));
       list.appendChild(button);
     }
   }
@@ -144,16 +259,18 @@
     const rows = (DB.transactions || []).filter(tx => tx.kategori === (restore ? archive : active));
     const warn = key => Swal.fire({ icon: 'warning', text: t(key), customClass: { popup: getSwalClass() } });
     if (!owner || root.hideNominal) return warn('utang.unlock');
+    if (rows.some(usesCreditWallet)) return warn('utang.credit_locked');
     if (!rows.length || DB.transactions.some(tx => tx.kategori !== active &&
         String(tx.kategori).toLowerCase() === active.toLowerCase())) return warn('utang.reconcile');
-    if (active.length > 80 || archive.length > 80 ||
+    if (originalCategory(group, name) || active.length > 80 || archive.length > 80 ||
         rows.some(tx => !isIdrDebtTx(tx) || tx.splitGroupId || !tx.id || !tx.version) ||
         DB.transactions.some(tx => tx.kategori === (restore ? active : archive)) ||
         (restore && DB.entities[group]?.includes(name))) return warn('utang.blocked');
     const expected = Object.fromEntries(rows.map(tx => [tx.id, tx.version]));
     const seen = new Set();
     let balance = 0;
-    const lines = rows.slice().sort((a,b) => String(b.tanggal).localeCompare(a.tanggal)).map(tx => {
+    const ordered = rows.slice().sort((a,b) => String(b.tanggal).localeCompare(a.tanggal));
+    const lines = ordered.map((tx, index) => {
       const key = JSON.stringify([tx.tanggal, tx.tipe, Number(tx.nominal), tx.walletId, tx.keterangan || '']);
       const duplicate = seen.has(key);
       seen.add(key);
@@ -162,11 +279,25 @@
       const label = group === 'Piutang' ? (positive ? 'utang.btn_beri' : 'utang.btn_terima') :
         (positive ? 'utang.btn_pinjam' : 'utang.btn_bayar');
       return '<li class="py-2 border-b">' + escapeHtmlJS(tx.tanggal + ' · ' + t(label) + ' · ' + formatRupiah(tx.nominal)) +
-        (duplicate ? ' <strong class="text-amber-700 dark:text-amber-300">' + escapeHtmlJS(t('utang.possible_duplicate')) + '</strong>' : '') + '</li>';
+        (duplicate ? ' <strong class="text-amber-700 dark:text-amber-300">' + escapeHtmlJS(t('utang.possible_duplicate')) + '</strong>' : '') +
+        (restore ? '' : `<div class="flex gap-3 text-xs font-bold">
+          <button type="button" class="min-h-11 text-brand dark:text-brand-ink" data-row-edit="${index}">${escapeHtmlJS(t('utang.edit_amount'))}</button>
+          <button type="button" class="min-h-11 text-rose-600 dark:text-rose-400" data-row-delete="${index}">${escapeHtmlJS(t('btn.hapus'))}</button>
+        </div>`) + '</li>';
     });
     const action = t(restore ? 'utang.restore' : 'utang.archive');
     const answer = await Swal.fire({
       titleText: name,
+      didOpen: popup => {
+        if (restore) return;
+        popup.querySelectorAll('[data-row-edit],[data-row-delete]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tx = ordered[Number(btn.dataset.rowEdit ?? btn.dataset.rowDelete)];
+            Swal.close();
+            void adjustDebtRow(tx, owner, btn.hasAttribute('data-row-edit') ? 'edit' : 'delete');
+          }, { once:true });
+        });
+      },
       html: '<div class="text-left text-sm"><strong>' + escapeHtmlJS(t('utang.balance') + ' · ' + formatRupiah(balance)) +
         '</strong><ul class="max-h-48 overflow-y-auto my-3">' + lines.join('') + '</ul>' +
         escapeHtmlJS(t(restore ? 'utang.restore_note' : 'utang.archive_note')) + '</div>',
@@ -184,6 +315,7 @@
 
   function renderDebtLists() {
     renderDebtArchive();
+    renderLegacyDebts();
     const debtBal = computeDebtBalances();
     // U22/U23: ringkasan total satu sumber + rekonsiliasi kategori
     // utang/piutang non-kanonis (mis. "Utang Spinjam") yang masuk
@@ -294,7 +426,7 @@
     if (name && name !== oldName) {
       const norm = value => String(value).trim().replace(/\s+/g, ' ').toLowerCase();
       const existing = Object.keys(computeDebtBalances()[group]);
-      if (existing.some(n => n !== oldName && norm(n) === norm(name)) ||
+      if (originalCategory(group, name.trim()) || existing.some(n => n !== oldName && norm(n) === norm(name)) ||
           DB.transactions.some(tx => norm(tx.kategori) === norm(archiveCategory(group, name)))) {
         return Swal.fire({ icon: 'warning', text: t('utang.duplicate_name') });
       }
