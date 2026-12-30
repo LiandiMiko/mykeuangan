@@ -32,12 +32,14 @@ Review independen kedua menutup ketiganya. Terapkan bot sebelum mengaktifkan ars
 | Pemeriksaan | Bukti |
 | --- | --- |
 | Unit lokal | 6/6 tes v341-debt lulus, termasuk kas semua grup, batal, akun berganti dan kategori campuran. |
-| Baseline sebelum perubahan, audit 094 d74c8ae | UTC 1.904/1.904, Asia/Jakarta 1.904/1.904. Ini hasil versi sebelumnya. |
-| UTC dan Asia/Jakarta | Suite penuh di CI PR. Hasil per commit dicatat di PR. |
-| PostgreSQL sintetis | CI menjalankan kandidat pada basis baru dan upgrade, termasuk uji isolasi, versi lama, pemulihan dan kas. |
+| Suite penuh f76dc04 | [UTC 1.917/1.917 dan Asia/Jakarta 1.917/1.917](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706232), tanpa skip. |
+| Browser f76dc04 | [32/32](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706222), termasuk alur sintetis batal, arsip dan pulihkan. |
+| Edge f76dc04 | [Deno lulus](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706187). |
+| PostgreSQL sintetis f76dc04 | [Tiga job lulus](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706221). Kandidat diuji pada basis baru dan upgrade termasuk isolasi, versi lama, pemulihan dan kas. |
+| Produksi | Hitungan penanda transaksi awal nol. Belum ada migrasi, deploy atau perubahan data. |
 | Android | QA fisik belum dilakukan. Merge versi memicu penerbitan APK otomatis. |
 
-Dua tes drift menolak pemanggilan RPC yang belum terpasang (UTC 1.914/1.916). Adapter diuji terpisah di tests/fixtures/debt-archive-handler.js sampai ledger dan manifest cocok. Pindahkan fungsi ke web/supabase-records.js dan ulangi CI sebelum merge.
+Tes performa streak lokal Asia/Jakarta melewati 50 ms sekali dan lulus saat diulang serta di CI tanpa perubahan batas. Dua tes drift menolak pemanggilan RPC yang belum terpasang (UTC 1.914/1.916). Adapter diuji terpisah di tests/fixtures/debt-archive-handler.js sampai ledger dan manifest cocok. Pindahkan fungsi ke web/supabase-records.js dan ulangi CI sebelum merge.
 
 ## Pemulihan
 
