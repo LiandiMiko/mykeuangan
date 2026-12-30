@@ -70,6 +70,11 @@
   <!-- v3.40: pelacak arisan (web/ui-arisan.js lewat proxy malas
     renderArisanPanel). Hanya catatan giliran & setoran; transaksi
     dicatat HANYA lewat tombol + konfirmasi di kartu grup. -->
+  <details id="debtArchive" hidden class="mt-4 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 mk-card-surface">
+    <summary class="cursor-pointer font-bold min-h-11" data-i18n="utang.archived">Arsip utang dan piutang</summary>
+    <div class="text-sm"></div>
+  </details>
+
   <section id="arisanSection" aria-labelledby="arisanTitle" class="mt-4 sm:mt-6 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 mk-card-surface border border-slate-200/80 dark:border-slate-800">
     <div class="flex justify-between items-start gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4 mb-3.5 sm:mb-4">
       <div class="min-w-0">

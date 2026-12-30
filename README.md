@@ -3,7 +3,9 @@ Total output lines: 1277
 
 # 💰 MyKeuGuech — Personal Finance App (Web PWA & Android)
 
-> **v3.40.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+> **v3.41.0** — Multi-User SaaS · Offline-First PWA · Android App (Capacitor 9 / API 36 · Material 3 · Biometric/Haptics/Camera/Notif) · Telegram Bot & Gemini 4 AI · Security Hardened
+
+**v3.41.0 · Riwayat dan arsip utang** — Periksa kemungkinan catatan ganda sebelum mengarsipkan pinjol, utang personal atau piutang. Arsip bisa dipulihkan dan tidak mencatat pembayaran.
 
 **v3.40.0 · Kredit, arisan dan riwayat** — Lihat tagihan PayLater, simulasikan cicilan kartu, tandai setoran arisan, telusuri mutasi dan periksa usulan jadwal tagihan sebelum menyimpan. Ekspor data tersedia di Pengaturan.
 
@@ -26,7 +28,7 @@ Aplikasi manajemen keuangan pribadi multi-user berbasis **Web PWA (GitHub Pages)
 🌐 **Live Web App (PWA):** [liandimiko.github.io/mykeuangan](https://liandimiko.github.io/mykeuangan/) · **Tentang / Landing:** [liandimiko.github.io/mykeuangan/landing.html](https://liandimiko.github.io/mykeuangan/landing.html) (halaman penjelasan publik; root tetap aplikasi)
 
 [![Live PWA](https://img.shields.io/badge/Live%20PWA-GitHub%20Pages-4f46e5?logo=githubpages&logoColor=white)](https://liandimiko.github.io/mykeuangan/)
-[![Version](https://img.shields.io/badge/Version-v3.40.0-10b981)](./src/updates.html)
+[![Version](https://img.shields.io/badge/Version-v3.41.0-10b981)](./src/updates.html)
 [![Android](https://img.shields.io/badge/Android-Capacitor%209%20%7C%20API%2036-3DDC84?logo=android&logoColor=white)](#-aplikasi-android-apk--aab--capacitor-9)
 [![Supabase](https://img.shields.io/badge/Backend-Supabase%20RLS-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![PWA](https://img.shields.io/badge/PWA-Offline--First-blueviolet?logo=googlechrome)](#-pwa--install-sebagai-aplikasi)
@@ -1097,9 +1099,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.40.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.40.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.40.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.41.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.41.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.41.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](./docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](./docs/PLAYSTORE_LISTING_KIT.md).

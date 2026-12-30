@@ -64,3 +64,6 @@ apply tests/sql/dormancy-rebase-schedule-regression.sql
 # Gelombang 4 v3.40.
 apply tests/sql/fx-rates-daily-regression.sql
 apply tests/sql/setting-write-token-regression.sql
+
+apply tests/sql/debt-archive-candidate.sql
+apply tests/sql/debt-archive-regression.sql

@@ -212,3 +212,7 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 - **Panjang ke depan:**
   - long task prewarm Dashboard/Budgeting/Rutin sekitar 0,4–0,5 detik di HP lambat;
   - penampil admin `client_errors` sebaiknya memakai `textContent`.
+
+## Gelombang 5 · kandidat v3.41.0
+
+Branch `feat/arsip-utang-v341` dari main `0e7ae03`. PR #116 masih terpisah dan perlu diintegrasikan dahulu sebelum rilis ini. Setelah CI dan izin masing-masing, perbarui bot lebih dulu agar arsip tidak dihitung sebagai utang, lalu pasang kandidat SQL dari tests/sql/debt-archive-candidate.sql, verifikasi ledger dan pindahkan ke manifest sebelum merilis web dan APK. Audit 095 mencatat batasan. Belum ada pembersihan data akun.

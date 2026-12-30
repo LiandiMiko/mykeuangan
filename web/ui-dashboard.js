@@ -46,7 +46,10 @@
     DB.transactions.forEach((tx) => {
       const isPiutang = /^piutang/i.test(String(tx.kategori));
       const isUtang = !isPiutang && /^utang/i.test(String(tx.kategori));
-      if (isUtang) {
+      if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(String(tx.kategori))) {
+        if (tx.tipe === 'Pengeluaran') saldoKas -= tx.nominal;
+        else if (isPiutang) saldoKas += tx.nominal;
+      } else if (isUtang) {
         if (tx.tipe === 'Pemasukan') {
           utangTotal += tx.nominal;
         } else {

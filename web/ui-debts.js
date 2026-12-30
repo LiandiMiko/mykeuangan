@@ -89,6 +89,7 @@
             ${btnPayTxt}
           </button>
         </div>
+        ${hasTx ? `<button type="button" data-debt-action="review" data-debt-group="${safeGroup}" data-debt-name="${safeName}" class="mt-2 min-h-11 w-full text-sm font-bold text-brand dark:text-brand-ink">${escapeHtmlJS(t('utang.history'))}</button>` : ''}
         ${shopBtn}
       </div>`;
   }
@@ -97,7 +98,9 @@
     container.querySelectorAll('[data-debt-action]').forEach((button) => {
       button.addEventListener('click', () => {
         const { debtAction, debtGroup, debtName } = button.dataset;
-        if (debtAction === 'edit' || debtAction === 'delete') {
+        if (debtAction === 'review') {
+          reviewDebt(debtGroup, debtName);
+        } else if (debtAction === 'edit' || debtAction === 'delete') {
           manageDebtEntity(debtAction, debtGroup, debtName);
         } else if (debtAction === 'add' || debtAction === 'pay') {
           transactDebt(debtAction, debtGroup, debtName);
@@ -106,7 +109,81 @@
     });
   }
 
+  const archiveCodes = { UtangApp: 'A', UtangPerson: 'U', Piutang: 'P' };
+  const archiveCategory = (group, name) => (group === 'Piutang' ? 'Piutang#' : 'Utang#') + archiveCodes[group] + ': ' + name;
+  const activeCategory = (group, name) => group + ' - ' + name;
+
+  function renderDebtArchive() {
+    const panel = document.getElementById('debtArchive');
+    if (!panel || !panel.querySelector) return;
+    const items = new Map();
+    for (const tx of DB.transactions || []) {
+      const m = /^(?:Utang#([AU])|Piutang#(P)): (.+)$/.exec(tx.kategori);
+      if (!m) continue;
+      const group = Object.keys(archiveCodes).find(g => archiveCodes[g] === (m[1] || m[2]));
+      items.set(tx.kategori, { group, name: m[3] });
+    }
+    panel.hidden = !items.size;
+    const list = panel.querySelector('div');
+    if (!list) return;
+    list.replaceChildren();
+    for (const { group, name } of items.values()) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'block w-full min-h-11 text-left break-words font-semibold';
+      button.textContent = t('utang.restore') + ' · ' + activeCategory(group, name);
+      button.addEventListener('click', () => reviewDebt(group, name, true));
+      list.appendChild(button);
+    }
+  }
+
+  async function reviewDebt(group, name, restore = false) {
+    const owner = root.__mkAuthUserId;
+    const active = activeCategory(group, name);
+    const archive = archiveCategory(group, name);
+    const rows = (DB.transactions || []).filter(tx => tx.kategori === (restore ? archive : active));
+    const warn = key => Swal.fire({ icon: 'warning', text: t(key), customClass: { popup: getSwalClass() } });
+    if (!owner || root.hideNominal) return warn('utang.unlock');
+    if (!rows.length || DB.transactions.some(tx => tx.kategori !== active &&
+        String(tx.kategori).toLowerCase() === active.toLowerCase())) return warn('utang.reconcile');
+    if (active.length > 80 || archive.length > 80 ||
+        rows.some(tx => !isIdrDebtTx(tx) || tx.splitGroupId || !tx.id || !tx.version) ||
+        DB.transactions.some(tx => tx.kategori === (restore ? active : archive)) ||
+        (restore && DB.entities[group]?.includes(name))) return warn('utang.blocked');
+    const expected = Object.fromEntries(rows.map(tx => [tx.id, tx.version]));
+    const seen = new Set();
+    let balance = 0;
+    const lines = rows.slice().sort((a,b) => String(b.tanggal).localeCompare(a.tanggal)).map(tx => {
+      const key = JSON.stringify([tx.tanggal, tx.tipe, Number(tx.nominal), tx.walletId, tx.keterangan || '']);
+      const duplicate = seen.has(key);
+      seen.add(key);
+      const positive = group === 'Piutang' ? tx.tipe === 'Pengeluaran' : tx.tipe === 'Pemasukan';
+      balance += (positive ? 1 : -1) * Number(tx.nominal);
+      const label = group === 'Piutang' ? (positive ? 'utang.btn_beri' : 'utang.btn_terima') :
+        (positive ? 'utang.btn_pinjam' : 'utang.btn_bayar');
+      return '<li class="py-2 border-b">' + escapeHtmlJS(tx.tanggal + ' · ' + t(label) + ' · ' + formatRupiah(tx.nominal)) +
+        (duplicate ? ' <strong class="text-amber-700 dark:text-amber-300">' + escapeHtmlJS(t('utang.possible_duplicate')) + '</strong>' : '') + '</li>';
+    });
+    const action = t(restore ? 'utang.restore' : 'utang.archive');
+    const answer = await Swal.fire({
+      titleText: name,
+      html: '<div class="text-left text-sm"><strong>' + escapeHtmlJS(t('utang.balance') + ' · ' + formatRupiah(balance)) +
+        '</strong><ul class="max-h-48 overflow-y-auto my-3">' + lines.join('') + '</ul>' +
+        escapeHtmlJS(t(restore ? 'utang.restore_note' : 'utang.archive_note')) + '</div>',
+      showCancelButton: true, focusCancel: true, confirmButtonText: action, cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!answer.isConfirmed || owner !== root.__mkAuthUserId || root.hideNominal) return;
+    try {
+      const patch = await callServer('api_archiveDebt', owner, group, name, restore, expected);
+      if (owner === root.__mkAuthUserId) await refreshFromServer(patch);
+    } catch (_) {
+      if (owner === root.__mkAuthUserId) await warn('utang.recheck');
+    }
+  }
+
   function renderDebtLists() {
+    renderDebtArchive();
     const debtBal = computeDebtBalances();
     // U22/U23: ringkasan total satu sumber + rekonsiliasi kategori
     // utang/piutang non-kanonis (mis. "Utang Spinjam") yang masuk
@@ -116,7 +193,7 @@
     (DB.transactions || []).forEach((tx) => {
       if (!isIdrDebtTx(tx)) return;
       const cat = String(tx.kategori || '').trim();
-      if (!/^(utang|piutang)/i.test(cat)) return;
+      if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(cat) || !/^(utang|piutang)/i.test(cat)) return;
       if (/^(UtangApp|UtangPerson|Piutang) - .+$/i.test(cat)) return;
       const amt = Number(tx.nominal) || 0; otherNames.add(cat);
       if (/^piutang/i.test(cat)) otherPiutang += tx.tipe === 'Pengeluaran' ? amt : -amt;
@@ -179,7 +256,11 @@
   }
 
   async function manageDebtEntity(action, group, oldName = '') {
+    const owner = root.__mkAuthUserId;
     if (action === 'delete') {
+      if ((DB.transactions || []).some(tx => String(tx.kategori).toLowerCase() === activeCategory(group, oldName).toLowerCase())) {
+        return reviewDebt(group, oldName);
+      }
       const r = await Swal.fire({
         title: `Hapus ${escapeHtmlJS(oldName)}?`,
         text: 'Catatan transaksi lama tidak akan terhapus.',
@@ -188,9 +269,10 @@
         confirmButtonColor: '#e11d48',
         customClass: { popup: getSwalClass() }
       });
-      if (!r.isConfirmed) return;
+      if (!r.isConfirmed || !owner || owner !== root.__mkAuthUserId) return;
       try {
-        await refreshFromServer(await callServer('api_deleteEntity', group, oldName));
+        const patch = await callServer('api_deleteEntity', group, oldName, owner);
+        if (owner === root.__mkAuthUserId) await refreshFromServer(patch);
       } catch (e) {
         showActionError(e);
       }
@@ -208,12 +290,19 @@
       showCancelButton: true,
       customClass: { popup: getSwalClass() }
     });
+    if (!owner || owner !== root.__mkAuthUserId) return;
     if (name && name !== oldName) {
+      const norm = value => String(value).trim().replace(/\s+/g, ' ').toLowerCase();
+      const existing = Object.keys(computeDebtBalances()[group]);
+      if (existing.some(n => n !== oldName && norm(n) === norm(name)) ||
+          DB.transactions.some(tx => norm(tx.kategori) === norm(archiveCategory(group, name)))) {
+        return Swal.fire({ icon: 'warning', text: t('utang.duplicate_name') });
+      }
       try {
         const data = action === 'add'
           ? await callServer('api_addEntity', group, name)
           : await callServer('api_updateEntity', group, oldName, name);
-        await refreshFromServer(data);
+        if (owner === root.__mkAuthUserId) await refreshFromServer(data);
       } catch (e) {
         showActionError(e);
       }
