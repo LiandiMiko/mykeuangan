@@ -4,16 +4,16 @@ Baseline `0c7a8859ceda672a2ff6c6429efcb3acbf727341` (branch `docs/verifikasi-340
 
 Audit independen Claude (akatsuki dan kage) atas v3.39.1–v3.40.0 karya ChatGPT/Codex tidak menemukan temuan critical atau high. Semua sisa temuannya diperbaiki di branch ini. Versi tetap v3.40.0, dan nomor 093 dipakai PR #116.
 
-Yang **tidak** dilakukan sesi ini: memasang migrasi, men-deploy Edge Function, mengubah cron, menyalakan `DORMANCY_ENABLED`, membaca produksi, dan push.
+Yang **tidak** dilakukan sesi perbaikan ini: memasang migrasi, men-deploy Edge Function, mengubah cron, menyalakan `DORMANCY_ENABLED`, membaca produksi, dan push. Aktivasi kurs (`telegram-bot` v45, run manual, `mk-fx-rates`) dijalankan terpisah oleh sesi Claude utama atas izin pemilik dan dicatat di `docs/log-produksi.json`.
 
-Merge ke `main` tanpa kenaikan versi tetap menerbitkan Pages dengan perubahan klien G4-L1 dan G4-L2, tetapi tidak menerbitkan APK. APK menyusul lewat PR #116. Selama migrasi D1-sisa berstatus `pending`, gerbang drift (`scripts/check-migration-drift.mjs` di job verify) merah, sesuai konvensi manifest. Akibatnya merge baru bisa dilakukan sesudah migrasi terpasang dan manifest diubah menjadi `applied`.
+Merge ke `main` tanpa kenaikan versi tetap menerbitkan Pages dengan perubahan klien G4-L1 dan G4-L2, tetapi tidak menerbitkan APK. APK menyusul lewat PR #116. Migrasi D1-sisa disimpan sebagai kandidat `tests/sql/candidate-dormancy-rebase-schedule.sql`, tidak di `supabase/migrations/` dan tidak di manifest. Dengan begitu gerbang drift (`scripts/check-migration-drift.mjs`) tetap hijau dan aturan AGENTS "CI hijau pada commit yang dipasang" terpenuhi. Ini pola `dormancy_grace` (`5126ef8` lalu `802ab8a`). Merge tidak menunggu pemasangan.
 
 ## Implementasi
 
 | ID | Perubahan | Berkas |
 |---|---|---|
-| D1-sisa | Migrasi baru `20261230140000_dormancy_rebase_schedule.sql` (stempel > `20261230130100`). Isinya salinan persis `advance_dormancy` dari `dormancy_grace`: signature, `security definer`, `search_path=''`, revoke, grant, dan cek kalender 6 hari dari #111. Yang berubah hanya UPDATE cabang suspend: `dormant_since=greatest(base,((today-20)::timestamp at time zone 'Asia/Jakarta'))` dan `reminder_day=least(coalesce(reminder_day,0),20)`. | `supabase/migrations/20261230140000_dormancy_rebase_schedule.sql` |
-| D1-sisa | Manifest `pending` dengan `ledgerVersion` null. README Step 83 "Belum terpasang" dan pohon migrasi. Migrasi didaftarkan di inventaris dan runner SQL CI. | `supabase/migrations-manifest.json`, `README.md`, `tests/sprint1-isolasi-dokumen.test.js`, `tests/sql/ci-run-release-migrations.sh` |
+| D1-sisa | Kandidat migrasi `tests/sql/candidate-dormancy-rebase-schedule.sql`, dipasang nanti dengan stempel `20261230140000_dormancy_rebase_schedule.sql` (> `20261230130100`). Isinya salinan persis `advance_dormancy` dari `dormancy_grace`: signature, `security definer`, `search_path=''`, revoke, grant, dan cek kalender 6 hari dari #111. Yang berubah hanya UPDATE cabang suspend: `dormant_since=greatest(base,((today-20)::timestamp at time zone 'Asia/Jakarta'))` dan `reminder_day=least(coalesce(reminder_day,0),20)`. | `tests/sql/candidate-dormancy-rebase-schedule.sql` |
+| D1-sisa | README Step 83 "Belum terpasang" dengan path kandidat. Kandidat dijalankan runner SQL CI sesudah `dormancy_grace`. Belum masuk manifest maupun inventaris migrasi; keduanya diisi saat pemasangan. Tes membaca kandidat atau migrasi, dan gagal bila keduanya ada. | `README.md`, `tests/sql/ci-run-release-migrations.sh`, `tests/account-cleanup.test.js` |
 | D1-sisa | Regresi siklus penuh porting `cdf29c6`: `pg_temp.dormancy_shift`, akun d=100 sampai `eligible`, hitungan notifikasi 3/1/1, akun normal yang di-suspend tepat hari ke-20, ditambah akun yang di-suspend terlambat di hari ke-30. | `tests/sql/dormancy-rebase-schedule-regression.sql` |
 | D1-sisa | Tes badan fungsi lama vs baru: kalau dua ekspresi itu dikembalikan, badan baru sama persis dengan badan lama. Tes siklus `classifyUser` atas profil hasil UPDATE baru memastikan `logic.ts` sinkron dengan SQL. `logic.ts` tidak butuh cabang baru, hanya komentar. | `tests/account-cleanup.test.js`, `supabase/functions/account-cleanup/logic.ts` |
 | D1-sisa | Kalimat transisi ID dan EN (porting `cdf29c6`) di Privasi dan Syarat. Tanggal "Diperbarui: 28 Desember 2026" tidak diubah karena perilakunya baru berlaku saat dormancy diaktifkan. | `web/privacy.html`, `web/terms.html` |
@@ -46,7 +46,7 @@ Temuan berasal dari audit independen Claude atas v3.39.1–v3.40.0. Perbaikan di
 | G4-L1: detail transfer dan dialog sisa utang PayLater tidak ditutup `closeSensitiveSheets()` saat aplikasi terkunci. | low | `web/ui-riwayat-mutasi.js:96`, `web/ui-kredit.js:561` | Diperbaiki. |
 | G4-L2: restore `creditWalletMeta` menimpa entri yang muncul di server sesudah rencana restore dibuat, misalnya `{minPayPct:10}` menjadi 5. | low | `web/ui-feat-backup.js:604-611`, `web/supabase-admin.js:586`, `web/finance-pro.js:2130-2137` | Diperbaiki. Server, demo dan antrean offline tambah-saja. |
 | Q4: `purge_fx_rates_daily` dibuat tetapi tidak dipanggil. Job memakai DELETE langsung. | proses | `supabase/functions/telegram-bot/jobs.ts:458`, `supabase/migrations/20261230130000_fx_rates_daily.sql:68` | Diterima: DELETE langsung dipertahankan. Drop fungsi menunggu izin pemilik. |
-| Q5 | — | — | Rinciannya tidak termuat dalam brief untuk branch ini. Statusnya dilengkapi bersama review delta. |
+| Q5: `fx_rates` masuk daftar watchdog padahal job belum di-deploy, sehingga alarm `stale` muncul setiap hari dan berisiko membuat admin kebal terhadap alarm. | low | `supabase/migrations/20261230130000_fx_rates_daily.sql:117,143` | Selesai 30 Desember: `telegram-bot` v45, run manual `ok`, `mk-fx-rates` aktif (izin "Gas, nyalakan"). |
 | Q6: first-load v3.40.0 naik sekitar 21 KB gzip. | proses | `dist/index.html` dan aset awal | Belum dikerjakan. Branch ini menambah 265 B gzip (lihat Verifikasi). |
 | Q7: guardrail hanya memeriksa nama zona, bukan angka suite, dan reviewer tidak wajib ditulis. | proses | `tests/guardrail-agen.test.js` | Diperketat untuk versi > 3.40.0. |
 | Q8: baseline tertinggal dari hitungan nyata, dan berkas tes v3.40 belum dikunci. | proses | `tests/guardrail-baseline.json` | Dinaikkan. Empat berkas yang diminta ikut dikunci. |
@@ -74,11 +74,11 @@ Semua tes dijalankan di checkout LF terpisah (`git -c core.autocrlf=false worktr
 | Regresi D1-sisa di fungsi lama | Gagal, sesuai harapan | DB yang sama sesudah runner. `dormancy_grace` dipasang ulang, lalu regresi baru dijalankan: `ERROR: assertion failed` di baris 14 blok d=100. Sesudah suspend di hari ke-106, `dormant_since` tidak sama dengan hari ini - 20 dan `reminder_day` tidak 20. |
 | Regresi D1-sisa di fungsi baru | Lulus | `20261230140000` dipasang ulang di DB yang sama, regresi baru exit 0. |
 | `deno lint` dan `deno check --frozen` | Lulus | Docker `denoland/deno:2.9.10` (versi workflow `edge-functions.yml`): lint 23 berkas exit 0, check 8 entrypoint exit 0. `deno.lock` tidak berubah. |
-| Gerbang drift migrasi | Merah, sesuai rancangan | `node scripts/check-migration-drift.mjs` menolak entri `pending`. Hijau sesudah migrasi terpasang dan manifest `applied`. |
+| Gerbang drift migrasi | Lulus | Sesudah migrasi dipindah ke kandidat, `node scripts/check-migration-drift.mjs` exit 0. |
 | First-load | Sebelum 1.878.608 B mentah / 556.715 B gzip, sesudah 1.879.334 B / 556.980 B (+726 B / +265 B gzip). Penyumbangnya `finance-pro.js`, `supabase-admin.js` dan `supabase-api.js` yang dimuat awal. | `index.html` dan aset yang dirujuk `<script src>`/`<link rel=stylesheet\|preload>`, gzip level 9, satu kali ukur per build |
 | Tampilan | Tidak berubah | `mk-sensitive-swal` tidak punya gaya. Catatan restore baru memakai teks Swal yang sudah ada. |
 | Run Actions | Belum ada | Branch belum di-push. |
-| Produksi | Tidak berubah, tidak dibaca | Kondisi produksi di serah terima berasal dari audit lintas vendor 30 Desember. |
+| Produksi | Kode branch ini belum terpasang | Kondisi produksi di serah terima dibaca langsung sesudah aktivasi kurs 30 Desember. |
 
 ## Pemulihan
 

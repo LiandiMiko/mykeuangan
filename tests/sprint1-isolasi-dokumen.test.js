@@ -125,8 +125,6 @@ const EXPECTED_MIGRATIONS = [
     '20261230090000_dormancy_grace.sql',
     '20261230130000_fx_rates_daily.sql',
     '20261230130100_setting_write_token.sql',
-    // Audit 094 D1-sisa: jadwal akun lama dormancy mulai hari ke-20.
-    '20261230140000_dormancy_rebase_schedule.sql',
 ];
 
 const TABLES_26 = [

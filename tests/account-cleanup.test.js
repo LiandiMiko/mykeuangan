@@ -32,7 +32,14 @@ const logicTs = fs.readFileSync('supabase/functions/account-cleanup/logic.ts', '
 const scheduleSql = fs.readFileSync('supabase/schedule.sql', 'utf8');
 const readMigration = (f) => fs.readFileSync('supabase/migrations/' + f, 'utf8').replace(/\r\n/g, '\n');
 const graceSql = readMigration('20261230090000_dormancy_grace.sql');
-const rebaseSql = readMigration('20261230140000_dormancy_rebase_schedule.sql');
+// D1-sisa: kandidat di tests/sql sampai pemilik mengizinkan pemasangan,
+// lalu pindah ke supabase/migrations dengan stempel yang sama.
+const REBASE_MIGRATION = '20261230140000_dormancy_rebase_schedule.sql';
+const REBASE_CANDIDATE = 'tests/sql/candidate-dormancy-rebase-schedule.sql';
+const rebaseTerpasang = fs.existsSync('supabase/migrations/' + REBASE_MIGRATION);
+const rebaseSql = rebaseTerpasang
+  ? readMigration(REBASE_MIGRATION)
+  : fs.readFileSync(REBASE_CANDIDATE, 'utf8').replace(/\r\n/g, '\n');
 
 // Definisi advance_dormancy dalam satu migrasi, dari create sampai end $$;.
 function advanceDef(sql) {
@@ -123,7 +130,9 @@ test('D1-sisa: migrasi 20261230140000 hanya mengubah dua ekspresi UPDATE suspend
   assert.doesNotMatch(rebaseSql, /drop function|grant execute[^;]*to (anon|authenticated)/i);
   const files = fs.readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
   const defs = files.filter((f) => /function public\.advance_dormancy\(/.test(readMigration(f)));
-  assert.equal(defs[defs.length - 1], '20261230140000_dormancy_rebase_schedule.sql', 'definisi terakhir = migrasi D1-sisa');
+  assert.notEqual(rebaseTerpasang, fs.existsSync(REBASE_CANDIDATE), 'D1-sisa ada tepat di satu tempat: kandidat atau migrasi');
+  assert.equal(defs[defs.length - 1], rebaseTerpasang ? REBASE_MIGRATION : '20261230090000_dormancy_grace.sql',
+    'definisi terakhir advance_dormancy di supabase/migrations');
 });
 
 // Cermin UPDATE suspend di 20261230140000: dormant_since paling jauh

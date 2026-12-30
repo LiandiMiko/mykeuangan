@@ -105,6 +105,54 @@
         "CI 52734456575, PostgreSQL 52734456576, Deno 52734456868, Playwright 52734456577 pada c52cdd2",
         "Ledger 20261230110928. Kolom UUID dan trigger BEFORE INSERT OR UPDATE aktif hanya untuk creditWalletMeta dan arisanGroups. Isi fungsi sesuai SQL teruji."
       ]
+    },
+    {
+      "waktu": "2026-12-30T14:59:22.706Z",
+      "jenis": "edge",
+      "target": "telegram-bot v45",
+      "permintaan": "Deploy ulang telegram-bot dari main 850824c (verify_jwt tetap false). Pertanyaan penutup: Boleh aku nyalakan fitur kurs di produksi dengan tiga langkah di atas, dan sekalian merge PR #115?",
+      "izin": {
+        "kutipan": "Gas, nyalakan",
+        "waktu": "2026-12-30T14:45:08Z",
+        "catatan": "Satu izin untuk tiga langkah: deploy telegram-bot, jalankan job kurs sekali, pasang jadwal mk-fx-rates. Supabase produksi, commit 850824c, verify_jwt=false."
+      },
+      "bukti": [
+        "CI 52738390387, Edge Functions 52738390467, Playwright 52738390380, APK 52738390398 pada 850824c, semua success",
+        "Deploy lewat MCP deploy_edge_function: 15 berkas dari git archive 850824c (telegram-bot/*.ts + _shared/supabase-key-from-env.ts), entrypoint telegram-bot/index.ts. Hanya fx-rates.ts (baru) dan jobs.ts yang berbeda dari v44. Perbandingan per byte dengan isi terpasang belum dilakukan; fungsi boot dan job kurs berjalan.",
+        "Probe sesudah deploy: GET 405, OPTIONS 204, POST tanpa secret 403, POST dengan secret salah 403"
+      ]
+    },
+    {
+      "waktu": "2026-12-30T15:01:23Z",
+      "jenis": "data",
+      "target": "job fx_rates satu kali (fx_rates_daily)",
+      "permintaan": "Jalankan job kurs sekali. Pertanyaan penutup: Boleh aku nyalakan fitur kurs di produksi dengan tiga langkah di atas, dan sekalian merge PR #115?",
+      "izin": {
+        "kutipan": "Gas, nyalakan",
+        "waktu": "2026-12-30T14:45:08Z",
+        "catatan": "Dipanggil dengan net.http_post dan secret Vault cron_secret, pola blok mk-fx-rates di supabase/schedule.sql."
+      },
+      "bukti": [
+        "net._http_response 785: HTTP 200, written 9, rate_date 2026-12-30, purged 0",
+        "cron_job_runs 1ea07d72-c73b-4929-8c78-3bf8f72b8740: status ok, created 9, invoked_by cron",
+        "fx_rates_daily 9 baris (USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP), sumber currency-api, semuanya di dalam FX_RATE_BOUNDS. Kurs pengguna dan transaksi tidak disentuh."
+      ]
+    },
+    {
+      "waktu": "2026-12-30T15:05:00Z",
+      "jenis": "cron",
+      "target": "mk-fx-rates (jobid 38), 0 0 * * * = 07.00 WIB",
+      "permintaan": "Pasang jadwal harian mk-fx-rates pukul 07.00 WIB. Pertanyaan penutup: Boleh aku nyalakan fitur kurs di produksi dengan tiga langkah di atas, dan sekalian merge PR #115?",
+      "izin": {
+        "kutipan": "Gas, nyalakan",
+        "waktu": "2026-12-30T14:45:08Z",
+        "catatan": "Blok supabase/schedule.sql dengan <PROJECT_REF> diisi. Waktu pemasangan perkiraan (menit sesudah merge PR #115); dua percobaan pertama tertahan pemeriksa izin otomatis, tidak ada SQL yang jalan."
+      },
+      "bukti": [
+        "cron.job: mk-fx-rates aktif, schedule 0 0 * * *",
+        "mk-account-cleanup tetap active=false; jadwal lain tidak berubah",
+        "cron_alert_deliveries fx_rates satu jam terakhir: 0"
+      ]
     }
   ]
 }

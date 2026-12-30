@@ -1,4 +1,9 @@
--- D1-sisa (audit 094, 30 Des 2026). Kandidat; belum dipasang ke produksi.
+-- Kandidat untuk regresi sintetis sebelum izin migrasi. Tidak diterapkan oleh deploy.
+-- Sesudah dipasang lewat apply_migration (nama dormancy_rebase_schedule), berkas ini
+-- pindah ke supabase/migrations/20261230140000_dormancy_rebase_schedule.sql dengan ledger di manifest (pola dormancy_grace:
+-- 5126ef8 lalu 802ab8a).
+--
+-- D1-sisa (audit 094, 30 Des 2026). Belum dipasang ke produksi.
 --
 -- Dengan 20261230090000_dormancy_grace.sql, akun yang sudah >= 23 hari
 -- tidak aktif saat DORMANCY_ENABLED dinyalakan di-suspend 6 hari sesudah
