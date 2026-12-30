@@ -7,7 +7,13 @@ test('Gelombang 4: buka Utang dari kartu rilis dan buat arisan sintetis tanpa tr
   await page.locator('#mkDemoBtn').click();
   await expect(page.locator('#appLoader')).toBeHidden();
   await page.locator('#nav-updates').click();
-  await page.locator('article[data-release-card] .mk-release-go:visible').nth(1).click();
+  const older = page.locator('#updatesShowOlderBtn');
+  if (await older.isVisible()) await older.click();
+  const release = page.locator('[data-release-id$="-v3.40.0"]');
+  const summary = release.locator('summary');
+  if (await summary.count()) await summary.click();
+  const arisan = release.getByRole('button', { name: /Giliran dan setoran arisan/ });
+  await arisan.click();
   await expect(page.locator('.swal2-popup')).toContainText('Tersedia Setelah Mendaftar');
   await expect(page.locator('#view-utang')).toBeHidden();
   // Jalur akun sintetis. Seluruh panggilan data ditangani di memori.
@@ -25,7 +31,7 @@ test('Gelombang 4: buka Utang dari kartu rilis dan buat arisan sintetis tanpa tr
       return {arisanGroups:FinancePro.applyArisanPatches(DB.arisanGroups || {},patches)};
     };
   });
-  await page.locator('article[data-release-card] .mk-release-go:visible').nth(1).click();
+  await arisan.click();
   await expect(page.locator('#creditDebtSection')).toBeVisible();
   await expect(page.locator('#arisanSection')).toBeVisible();
   await page.setViewportSize({width:390,height:844});

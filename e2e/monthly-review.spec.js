@@ -9,13 +9,23 @@ test('Evaluasi bulanan mengikuti bahasa dan privasi pada layar kecil', async ({ 
   await page.evaluate(async () => {
     await window.setLang('en');
     window.hideNominal = false;
-    window.renderDashboard();
+    window.switchView('budgeting');
+    window.renderBudgeting();
   });
+  await expect(page.locator('#view-dashboard #cashReview')).toHaveCount(0);
+  await expect(page.locator('#budgetPanel-ringkasan #cashReview')).toBeVisible();
   const card = page.locator('#cashReview');
   await expect(card.locator('summary')).toContainText('Monthly review');
   await card.locator('summary').click();
   await expect(card.getByRole('status')).toContainText(/Net cash flow|No IDR/);
-  await page.evaluate(() => { window.hideNominal = true; window.renderDashboard(); });
+  const before = await page.evaluate(() => JSON.stringify(window.DB.transactions));
+  const initial = await card.getByRole('status').textContent();
+  await card.locator('select').selectOption('20');
+  await expect(card.getByRole('status')).toContainText('save');
+  await expect(card.getByRole('status')).not.toHaveText(initial);
+  expect(await page.evaluate(() => JSON.stringify(window.DB.transactions))).toBe(before);
+  expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.evaluate(() => { window.toggleHideNominal(); });
   await expect(card.getByRole('status')).toHaveText('Amounts hidden.');
   await expect(card.locator('select')).toBeHidden();
 });
@@ -76,12 +86,13 @@ test('Profil tampilan pertama dan simulasi 10k–50k transaksi demo', async ({ p
       window.renderDashboard();
       await frame();
       const ready = performance.now();
+      window.renderCashReview();
       card.open = true;
       await frame();
       const opened = performance.now();
       const select = card.querySelector('select');
       select.value = '20';
-      select.dispatchEvent(new Event('change'));
+      select.dispatchEvent(new Event('change', { bubbles: true }));
       return { size, renderMs: Math.round(ready-start), reviewMs: Math.round(opened-ready),
         simulationMs: +(performance.now()-opened).toFixed(2),
         heapDelta: before ? performance.memory.usedJSHeapSize-before : null,

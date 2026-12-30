@@ -612,6 +612,7 @@
     'zakat': { view: 'budgeting', anchor: 'zakatSection', label: 'Zakat di Budgeting' },
     'langganan': { view: 'budgeting', anchor: 'subscriptionPanel', fallbackAnchor: 'recurringSection', label: 'Pelacak langganan di Budgeting' },
     'jadwal-rutin': { view: 'budgeting', anchor: 'recurringSection', label: 'Tagihan & Transaksi Rutin di Budgeting' },
+    'evaluasi-bulanan': { view: 'budgeting', anchor: 'cashReview', openDetails: 'cashReview', label: 'Evaluasi bulanan di Budgeting' },
     'budgeting': { view: 'budgeting', label: 'Budgeting' },
     'template': { view: 'dashboard', anchor: 'quickTemplateChips', label: 'Template 1-ketuk di Dashboard' },
     'dashboard': { view: 'dashboard', label: 'Dashboard' },

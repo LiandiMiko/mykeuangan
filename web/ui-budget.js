@@ -496,6 +496,113 @@
     });
   }
 
+  async function reviewReminderAction(schedule = false) {
+    const card = document.getElementById('cashReview');
+    if (!card) return;
+    const button = card.querySelector('#reviewReminder');
+    const status = card.querySelector('#reviewReminderStatus');
+    const native = root.Capacitor;
+    if (!button || native?.getPlatform?.() !== 'android' || !native.isPluginAvailable?.('LocalNotifications') ||
+        !native.Plugins?.LocalNotifications) return;
+    const notifications = native.Plugins.LocalNotifications;
+    const showStatus = key => {
+      status.dataset.i18n = key;
+      status.textContent = t(key);
+    };
+    if (status.dataset.i18n) showStatus(status.dataset.i18n);
+    button.hidden = false;
+    button.textContent = t('review.device_reminder_tomorrow_7_pm');
+    if (schedule && !button.disabled) {
+      const id = 339019;
+      button.disabled = true;
+      try {
+        const pending = await notifications.getPending();
+        const exists = pending.notifications.some(n => n.id === id);
+        if (exists) {
+          await notifications.cancel({ notifications: [{ id }] });
+          showStatus('review.reminder_cancelled');
+        } else {
+          const permission = await notifications.requestPermissions();
+          if (permission.display !== 'granted') {
+            showStatus('review.notifications_are_disabled');
+            return;
+          }
+          const at = new Date();
+          at.setDate(at.getDate() + 1);
+          at.setHours(19, 0, 0, 0);
+          await notifications.schedule({ notifications: [{ id, title:'MyKeuGuech',
+            body:t('review.time_to_review_your_records'), schedule:{ at } }] });
+          showStatus('review.scheduled_tap_again_to_cancel');
+        }
+      } catch (_) {
+        showStatus('review.check_notification_settings');
+      } finally {
+        button.disabled = false;
+      }
+    }
+  }
+
+  function renderCashReview() {
+    const card = document.getElementById('cashReview');
+    if (!card || !card.querySelector) return;
+    const title = card.querySelector('[data-i18n="review.monthly_review"]');
+    const result = card.querySelector('[role="status"]');
+    const select = card.querySelector('select');
+    const controls = card.querySelector('label');
+    title.textContent = t('review.monthly_review');
+    controls.querySelector('span').textContent = t('review.cut_the_largest_category_by');
+    const draw = () => {
+      controls.hidden = true;
+      result.replaceChildren();
+      if (!card.open) return;
+      const line = (text, bold) => {
+        const p = document.createElement('p');
+        if (bold) p.className = 'text-base font-bold text-brand dark:text-brand-ink';
+        p.textContent = text;
+        result.appendChild(p);
+      };
+      if (root.hideNominal) return line(t('review.amounts_hidden'));
+      if (!root.isDataReady) return line(t('review.loading'));
+      try {
+        const core = root.FinanceAnalysisCore;
+        const key = ['review', root.__mkAuthUserId, DB.currentPeriod, DB.payrollDay].join('|');
+        const totals = root.mkAgg?.get(key, () => core.reviewTotals(DB));
+        const r = core.reviewCashFlow(DB, select.value, totals);
+        if (!r.count) return line(t('review.no_idr_cash_flow_this_period'));
+        const money = n => formatRupiah(n).replace(',00', '');
+        const metrics = document.createElement('div');
+        metrics.className = 'grid grid-cols-2 gap-3 tabular-nums';
+        const metric = (label, value) => {
+          const cell = document.createElement('div');
+          cell.className = 'min-w-0 rounded-xl p-3 bg-slate-50 dark:bg-slate-800 text-xs';
+          cell.textContent = label;
+          const amount = document.createElement('strong');
+          amount.className = 'block mt-1 text-base';
+          amount.textContent = value;
+          cell.appendChild(amount);
+          metrics.appendChild(cell);
+        };
+        metric(t('review.net_cash_flow'), money(r.surplus));
+        metric(t('review.savings_score'), r.score === null ? '—' : r.score + '/100');
+        result.appendChild(metrics);
+        line(t(r.score === null ? 'review.score_needs_income' : 'review.score_threshold'));
+        if (r.rise) line(t('review.largest_increase') + r.rise.name + ' +' + money(r.rise.delta));
+        if (r.largest) {
+          controls.hidden = false;
+          line(r.largest.name + ' · ' + money(r.largest.value) + t('review.save') + money(r.saving), true);
+        }
+        if (r.months) line(r.goal + ' · ≈ ' + r.months + t('review.goal_months'));
+        else if (r.goal) line(t('review.goal_needs_surplus'));
+      } catch (_) {
+        result.textContent = t('review.retry_hint');
+      }
+    };
+    reviewReminderAction();
+    // toggle tidak merambat. Fungsi bernama yang sama terdaftar satu kali.
+    card.addEventListener('toggle', renderCashReview);
+    draw();
+  }
+
   function renderBudgeting() {
     const container = document.getElementById('budgetList');
     const formKategori = document.getElementById('budgetKategori');
@@ -505,6 +612,7 @@
     const period = DB.currentPeriod;
     if (monthLabel) monthLabel.innerText = '(' + getPeriodLabel(period, DB.payrollDay) + ')';
     renderBudgetAnalysis(period);
+    renderCashReview();
     // v3.29: ringkasan Amplop Ramadan (modul malas; proxy di
     // lazy-modules.js hanya memuatnya bila ada budget amplop).
     if (typeof root.renderAmplopRamadanSummary === 'function') {
@@ -657,5 +765,5 @@
     };
   }
 
-  Object.assign(root, { saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo, fillBudgetAmountForCategory });
+  Object.assign(root, { renderCashReview, reviewReminderAction, saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo, fillBudgetAmountForCategory });
 })(typeof window !== 'undefined' ? window : globalThis);

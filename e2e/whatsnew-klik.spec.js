@@ -90,3 +90,10 @@ test('R4: demo tema non-Pixel, Lihat backsound → petunjuk jujur, tetap di Pemb
   await expect(page.locator('#view-updates')).toBeVisible();
   await expect(page.locator('.swal2-popup')).toHaveCount(0);
 });
+
+test('Lihat evaluasi membuka simulasi di Ringkasan Budgeting', async ({ page }) => {
+  await enterDemoUpdates(page);
+  await clickReleaseTarget(page, 'evaluasi-bulanan');
+  await expect(page.locator('#budgetPanel-ringkasan #cashReview[open]')).toBeVisible();
+  await expect(page.locator('#cashReview select')).toBeVisible();
+});
