@@ -215,7 +215,7 @@
         groups[group].set(m[2], entry);
       } else {
         const cat = raw.trim();
-        if (!/^(utang|piutang)/i.test(cat)) return;
+        if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(cat) || !/^(utang|piutang)/i.test(cat)) return;
         isPiutang = /^piutang/i.test(cat);
         entry = other.get(cat) || { name: cat, balance: 0, firstDate: '', piutang: isPiutang };
         other.set(cat, entry);

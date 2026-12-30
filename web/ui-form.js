@@ -1074,8 +1074,8 @@
     }, 80);
   }
 
-  function showUndoDeleteToast(txSnapshot) {
-    if (!txSnapshot) return;
+  function showUndoDeleteToast(txSnapshot, owner) {
+    if (!txSnapshot || owner !== root.__mkAuthUserId) return;
     const prev = document.getElementById('mkUndoToast');
     if (prev) { if (typeof prev._mkCleanup === 'function') prev._mkCleanup(); prev.remove(); }
     const toast = document.createElement('div');
@@ -1084,9 +1084,9 @@
     toast.className = 'mk-toast fixed left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-700 dark:border-slate-200';
     renderHtml(toast, `
       <div class="p-3.5 flex items-center justify-between gap-3">
-        <span class="text-xs font-semibold truncate tabular-nums" title="Terhapus: ${escapeHtmlJS(txSnapshot.kategori)} (${escapeHtmlJS(formatRupiah(txSnapshot.nominal).replace(',00', ''))})">Terhapus: ${escapeHtmlJS(txSnapshot.kategori)} (${escapeHtmlJS(formatRupiah(txSnapshot.nominal).replace(',00', ''))})</span>
+        <span class="text-xs font-semibold truncate tabular-nums">${escapeHtmlJS(t('utang.deleted'))}</span>
         <div class="flex items-center gap-1.5 shrink-0">
-          <button type="button" id="btnUndoDeleteTx" class="px-3 min-h-9 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold transition-colors">Batalkan</button>
+          <button type="button" id="btnUndoDeleteTx" class="px-3 min-h-9 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-bold transition-colors">${escapeHtmlJS(t('utang.undo'))}</button>
           <button type="button" id="btnDismissUndoTx" aria-label="Tutup" class="w-8 h-8 rounded-lg flex items-center justify-center opacity-80 hover:opacity-100"><i class="ph ph-x" aria-hidden="true"></i></button>
         </div>
       </div>
@@ -1098,7 +1098,9 @@
     let remaining = 6000;
     let startedAt = Date.now();
     let timer = null;
+    const undo = document.getElementById('btnUndoDeleteTx');
     const closeToast = () => {
+      undo.disabled = true;
       root.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisChange);
       delete toast.dataset.open;
@@ -1112,7 +1114,7 @@
       toast.dataset.paused = 'true';
     };
     const resume = () => {
-      if (timer || document.hidden) return;
+      if (timer || document.hidden || undo.disabled) return;
       delete toast.dataset.paused;
       startedAt = Date.now();
       timer = root.setTimeout(closeToast, Math.max(250, remaining));
@@ -1127,41 +1129,44 @@
     resume();
 
     document.getElementById('btnDismissUndoTx').onclick = closeToast;
-    document.getElementById('btnUndoDeleteTx').onclick = async () => {
+    undo.onclick = async () => {
+      if (undo.disabled || owner !== root.__mkAuthUserId) return;
       closeToast();
       try {
-        await refreshFromServer(await callServer('api_addTransaction', {
+        const restored = await callServer('api_addTransaction', {
           tanggal: txSnapshot.tanggal,
           tipe: txSnapshot.tipe,
           kategori: txSnapshot.kategori,
           nominal: Number(txSnapshot.nominal) || 0,
           keterangan: txSnapshot.keterangan || '',
           walletId: txSnapshot.walletId || ''
-        }));
+        });
+        if (owner === root.__mkAuthUserId) await refreshFromServer(restored);
       } catch (err) {
-        showActionError(err);
+        if (owner === root.__mkAuthUserId) showActionError(err);
       }
     };
   }
 
-  function deleteTransaction(id) {
+  function deleteTransaction(id, impact = '') {
+    const ownerAtPrompt = root.__mkAuthUserId;
     const targetTx = (DB.transactions || []).find((x) => String(x.id) === String(id));
     const txLabel = targetTx
       ? `${targetTx.kategori || 'Transaksi'} (${formatRupiah(targetTx.nominal).replace(',00', '')})`
       : 'transaksi ini';
     const receiptCount = root.mkReceipt ? root.mkReceipt.attachmentsFor(id).length : 0;
     Swal.fire({
-      title: 'Hapus Transaksi?',
-      text: `Hapus ${txLabel}? Kamu masih bisa membatalkannya lewat Undo selama 6 detik setelah dihapus.` +
+      title: impact ? t('utang.delete_tx') : 'Hapus Transaksi?',
+      text: impact ? txLabel + '. ' + impact + '. ' + t('utang.delete_note') : `Hapus ${txLabel}? Kamu masih bisa membatalkannya lewat Undo selama 6 detik setelah dihapus.` +
         (receiptCount ? ` ${receiptCount} foto struknya ikut terhapus permanen dan tidak kembali lewat Undo.` : ''),
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#dc2626',
-      confirmButtonText: 'Hapus Transaksi',
+      confirmButtonText: impact ? t('btn.hapus') : 'Hapus Transaksi',
       cancelButtonText: t('btn.batal'),
       customClass: { popup: getSwalClass() }
     }).then(async (r) => {
-      if (!r.isConfirmed) return;
+      if (!r.isConfirmed || ownerAtPrompt !== root.__mkAuthUserId || (impact && root.hideNominal)) return;
       // Animasi keluar baris yang dihapus (visual saja; data tetap
       // ditentukan server + refreshFromServer di bawah).
       try {
@@ -1180,21 +1185,24 @@
       } catch (_) { /* abaikan */ }
       try {
         const res = await callServer('api_deleteTransaction', id, targetTx ? targetTx.version : undefined);
+        if (ownerAtPrompt !== root.__mkAuthUserId) return;
         await refreshFromServer(res);
         // Gelombang 8: bunyi hapus + getar halus (hanya tema Pixel).
         if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('delete'); } catch (_) { /* abaikan */ } }
         // Sudah dihapus perangkat lain sebelum hapusan ini sampai:
         // sukses idempotent — tanpa toast Undo (undo atas hapusan
         // perangkat lain tidak masuk akal).
-        if (targetTx && !res.alreadyDeleted) showUndoDeleteToast(targetTx);
+        if (targetTx && !res.alreadyDeleted) showUndoDeleteToast(targetTx, ownerAtPrompt);
       } catch (e) {
+        if (ownerAtPrompt !== root.__mkAuthUserId) return;
+        if (impact) return showActionError(e);
         // Hapus-vs-edit (Gelombang 7c): record sudah diubah perangkat
         // lain — tanyakan apakah tetap dihapus atau dibatalkan.
         const sc = (typeof window !== 'undefined' && window.__mkFeat && window.__mkFeat.syncConflict) || null;
         if (sc) {
           const r = await sc.handleOnlineConflict(e, callServer, refreshFromServer);
           if (r.handled) {
-            if (r.result) await refreshFromServer(r.result);
+            if (ownerAtPrompt === root.__mkAuthUserId && r.result) await refreshFromServer(r.result);
             return;
           }
         }

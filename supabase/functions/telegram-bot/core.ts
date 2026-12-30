@@ -403,7 +403,10 @@ export function balances(trx: Any[], assets: Any[]) {
   for (const t of trx) {
     if (!isIdrTxBot(t)) continue; // valas tidak masuk kas/utang/piutang IDR
     const n = Number(t.nominal) || 0;
-    if (isPiutang(t.kategori)) {
+    if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(String(t.kategori))) {
+      if (t.tipe === 'Pengeluaran') kas -= n;
+      else if (isPiutang(t.kategori)) kas += n;
+    } else if (isPiutang(t.kategori)) {
       if (t.tipe === 'Pengeluaran') { piutang += n; kas -= n; } else { piutang -= n; kas += n; }
     } else if (isUtang(t.kategori)) {
       if (t.tipe === 'Pemasukan') utang += n; else { utang -= n; kas -= n; }
