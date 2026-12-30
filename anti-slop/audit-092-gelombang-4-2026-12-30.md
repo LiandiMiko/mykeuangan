@@ -28,9 +28,11 @@ Review independen oleh `review_independen`, termasuk pemeriksaan ulang perbaikan
 | Pemeriksaan | Hasil |
 |---|---|
 | Kasus terarah | 138/138 termasuk kartu rilis dan sinkronisasi versi. Uji awal mengungkap 9 kegagalan terkait fixture Telegram, snapshot dan penghapusan arisan tanpa versi. |
-| Suite UTC dan Asia/Jakarta | Menunggu hasil CI commit kandidat. |
-| PostgreSQL, Deno dan browser | Menunggu CI. |
+| Suite UTC dan Asia/Jakarta | [03085a8, UTC 1.893/1.893 dan Asia/Jakarta 1.893/1.893](https://github.com/LiandiMiko/mykeuangan/actions/runs/52683309357). |
+| PostgreSQL, Deno dan browser | [PostgreSQL 3/3](https://github.com/LiandiMiko/mykeuangan/actions/runs/52683309399) dan [Deno](https://github.com/LiandiMiko/mykeuangan/actions/runs/52683309365) lulus. [Browser 30/31](https://github.com/LiandiMiko/mykeuangan/actions/runs/52683309355) pada 03085a8. Chromium mengukur tombol Ramp 43,99997 px di layar 390 px. Batas tes tetap 44 px, tinggi minimum tombol aksi dinaikkan menjadi 48 px. Hasil pengujian ulang dicatat di PR #114. |
 | Produksi | Belum dipasang. QA HP fisik, WebView, izin notifikasi Android dan uji Telegram nyata belum diverifikasi. Merge kenaikan versi memicu publikasi APK otomatis. |
+
+Uji arisan di Chromium lokal mengonfirmasi pembatasan demo, kemudian pembuatan grup dengan akun sintetis tanpa transaksi baru. Uji baca sumber kurs 30 Desember mendapat HTTP 404 untuk hari berjalan. Sembilan kurs tanggal 29 Desember lolos validasi melalui sumber cadangan. Tidak ada penulisan produksi.
 
 ## Pemulihan
 
