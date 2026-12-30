@@ -3,7 +3,11 @@
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
 **Terakhir diperbarui:** 30 Desember 2026 oleh Codex.
-**Versi `main`:** v3.39.1 (`c52cab4`, PR #113). Kandidat v3.40.0 ada di PR #114 pada `release/v3.40.0`. Lihat audit 092.
+**Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan branch `docs/verifikasi-3400`.
+
+## Verifikasi v3.40.0
+
+Pages menyajikan build `e40a79d1367f`. [APK v3.40.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.40.0) terbit, 9.655.483 byte. Sesudah merge, 1.893 tes lulus per zona dan 31 tes browser lulus langsung. QA perangkat Android fisik serta WebView Telegram belum diverifikasi.
 
 ## Verifikasi v3.39.1 · docs/edge-3391
 
@@ -55,7 +59,7 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 
 ## Pekerjaan yang sedang berjalan
 
-### Gelombang 4 (akan dirilis sebagai v3.40.0)
+### Gelombang 4 (v3.40.0 sudah terbit)
 
 **Isi:**
 - **Kartu kredit dan PayLater:**
@@ -68,9 +72,9 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 - Kurs valas harian sebagai usulan. Ini butuh migrasi `fx_rates_daily` dan job `fx_rates` di `telegram-bot`.
 - Ekspor data lengkap (UU PDP).
 
-**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. CI dan review menentukan kesiapan.
+**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis masih menunggu aktivasi.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. Tabel kurs masih kosong. Kurs manual tetap berlaku. Watchdog dapat melaporkan job belum pernah berhasil. Pemilik telah menyetujui merge sesudah CI hijau. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB dan satu uji job masing-masing menunggu izin tersendiri. Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. Tabel kurs masih kosong. Kurs manual tetap berlaku. Watchdog dapat melaporkan job belum pernah berhasil. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB dan satu uji job masing-masing menunggu izin tersendiri. Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 

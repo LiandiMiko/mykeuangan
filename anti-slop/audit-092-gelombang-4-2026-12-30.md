@@ -40,3 +40,14 @@ Uji arisan di Chromium lokal mengonfirmasi pembatasan demo, kemudian pembuatan g
 ## Pemulihan
 
 Sebelum merge, tahan rilis di PR. Setelah merge, pulihkan perubahan klien lewat PR versi lebih tinggi. Pertahankan data, antrean dan kolom tambahan. Jika job kurs bermasalah, minta izin untuk menjedanya, pertahankan kurs manual, lalu pulihkan Edge beserta modul bersama dan konfigurasi JWT sebelumnya. Jangan memutar balik transaksi pengguna. Berkas ekspor yang telah dibagikan tidak dapat ditarik kembali.
+
+## Bukti publikasi 30 Desember 2026
+
+PR [#114](https://github.com/LiandiMiko/mykeuangan/pull/114) menggabungkan `e7b2626` ke main pada `850824c`. Setelah pencatatan dua migrasi yang identik dengan kandidat, [tiga uji SQL](https://github.com/LiandiMiko/mykeuangan/actions/runs/52737779261) lulus. Sebelum merge, satu kasus hover desktop lulus setelah diulang. Setelah merge seluruh tes browser lulus tanpa pengulangan.
+
+| Pemeriksaan | Hasil |
+|---|---|
+| [CI dan Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390387) | UTC dan Asia/Jakarta masing-masing 1.893/1.893. Endpoint version.json mengembalikan 3.40.0 dan build e40a79d1367f. |
+| [Playwright](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390380) | 31/31, termasuk arisan sintetis dan ukuran tombol Ramp. |
+| [Deno](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390467) | Pemeriksaan kode lulus. Deploy Edge perlu izin terpisah. |
+| [Android](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390398) | Pemeriksaan tanda tangan dan publikasi berhasil. API Releases menampilkan MyKeuGuech-v3.40.0-release.apk berstatus uploaded, 9.655.483 byte. QA HP fisik belum dilakukan. |
