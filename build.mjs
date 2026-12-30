@@ -84,6 +84,9 @@ const WEB_MODULES = [
   'finance-analysis-backup.js',
   'finance-analysis.js',
   'finance-pro.js',
+  // v3.40 Gelombang 4: logika murni log transfer + ringkasan
+  // "Ditabung & diinvestasikan" (Dashboard dimuat pertama, jadi eager).
+  'riwayat-log.js',
   // v3.28: pencatat error klien (listener dipasang sebelum modul UI).
   'client-error-reporter.js',
 ];
@@ -179,6 +182,19 @@ const LAZY_MODULES = [
   // (hanya membaca data; dimuat saat pintu masuknya diketuk).
   'ui-kilas-balik.js',
   'ui-lampiran-spt.js',
+  // Gelombang 4 v3.40: usulan kurs harian (panel Pengaturan, hanya
+  // bila ada dompet valas) + ekspor data lengkap UU PDP.
+  'ui-kurs-usulan.js',
+  'ui-ekspor-pdp.js',
+  // v3.40: PayLater & kartu kredit di halaman Utang + pelacak arisan
+  // (lewat proxy berpagar di lazy-modules.js).
+  'ui-kredit.js',
+  'ui-arisan.js',
+  // v3.40 Gelombang 4: detail transfer, pola tagihan Budgeting, kartu +
+  // notifikasi H-3 (proxy berpagar di web/lazy-modules.js).
+  'ui-riwayat-mutasi.js',
+  'ui-pola-tagihan.js',
+  'ui-jatuh-tempo.js',
   // Gelombang 2 v3.28: pemilih ikon/emoji kategori (Kelola Kategori).
   'ui-category-icons.js'
 ];

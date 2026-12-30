@@ -13,6 +13,7 @@
     'transactions', 'categories', 'entities', 'assets', 'budgets',
     'currentPeriod', 'payrollDay', 'primaryBankWalletId', 'snapshots', 'wallets', 'transfers',
     'goals', 'recurring', 'debtDueDates', 'currencyRates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'subscriptionTracker', 'zakatSettings', 'reminderSettings',
+    'creditWalletMeta', 'arisanGroups',
     'goalGoldGrams'
   ];
   let saveTimer = null;

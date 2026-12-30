@@ -1891,6 +1891,464 @@
     return { grams, price, gramsSaved, percent, estimate, savedTarget, diff, needsUpdate };
   }
 
+  // ============================================================
+  // v3.40: dua setting baru, pola goalGoldGrams (settings per
+  // pengguna, RLS own-rows, tanpa migrasi, simpan lewat PATCH per
+  // entri, baca longgar / simpan strict):
+  //   creditWalletMeta: { [walletId]: { minPayPct?, minPayAmount?,
+  //     interestPctMonthly? } } — parameter minimal bayar dan bunga
+  //     dompet kartu kredit/PayLater. Tagihan tetap dari transaksi.
+  //   arisanGroups: { [groupId]: grup arisan } — pelacak saja; tidak
+  //     ada transaksi yang dibuat dari data ini tanpa konfirmasi.
+  // ============================================================
+  const SETTING_ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const CREDIT_META_MAX_ENTRIES = 50;
+  const CREDIT_META_MAX_BYTES = 8192;
+  const CREDIT_META_MAX_AMOUNT = 999999999999;
+  const CREDIT_META_MAX_INTEREST_PCT = 20;
+  const CREDIT_META_FIELDS = ['minPayPct', 'minPayAmount', 'interestPctMonthly'];
+  const ARISAN_MAX_GROUPS = 20;
+  const ARISAN_MIN_MEMBERS = 2;
+  const ARISAN_MAX_MEMBERS = 50;
+  const ARISAN_MAX_NAME = 60;
+  const ARISAN_MAX_BYTES = 32768;
+  const ARISAN_MAX_CONTRIBUTION = 10000000000;
+  const ARISAN_MEMBER_ID_RE = /^[A-Za-z0-9_-]{1,16}$/;
+  const ARISAN_GROUP_FIELDS = ['name', 'contribution', 'schedule', 'dayOfMonth', 'startMonth', 'dates', 'members', 'meId', 'rounds'];
+
+  function settingJsonBytes(value) {
+    const s = JSON.stringify(value);
+    return typeof TextEncoder !== 'undefined' ? new TextEncoder().encode(s).length : s.length * 3;
+  }
+  function hasOwn(obj, key) { return Object.prototype.hasOwnProperty.call(obj, key); }
+
+  // Angka dari setting: strict menolak string ("5") supaya bentuk yang
+  // tersimpan selalu number; baca longgar menerima string angka lama.
+  function settingNumber(value, strict) {
+    if (value === null || value === undefined || value === '' || typeof value === 'boolean') return null;
+    if (strict && typeof value !== 'number') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function cleanCreditMetaEntry(entry, strict, errors) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      errors.push('Pengaturan dompet kredit tidak valid.');
+      return null;
+    }
+    const unknown = Object.keys(entry).filter((k) => CREDIT_META_FIELDS.indexOf(k) === -1);
+    if (unknown.length) errors.push('Kolom pengaturan dompet kredit tidak dikenal: ' + unknown.slice(0, 3).join(', ') + '.');
+    const out = {};
+    if (entry.minPayPct !== undefined && entry.minPayPct !== null) {
+      const n = settingNumber(entry.minPayPct, strict);
+      if (n === null || n <= 0 || n > 100) errors.push('Persen minimal bayar harus lebih dari 0 dan paling besar 100.');
+      else out.minPayPct = Math.round(n * 100) / 100;
+    }
+    if (entry.minPayAmount !== undefined && entry.minPayAmount !== null) {
+      const n = settingNumber(entry.minPayAmount, strict);
+      if (n === null || n <= 0 || n > CREDIT_META_MAX_AMOUNT) errors.push('Nominal minimal bayar harus lebih dari 0.');
+      else out.minPayAmount = Math.round(n);
+    }
+    if (entry.interestPctMonthly !== undefined && entry.interestPctMonthly !== null) {
+      const n = settingNumber(entry.interestPctMonthly, strict);
+      if (n === null || n < 0 || n > CREDIT_META_MAX_INTEREST_PCT) {
+        errors.push('Bunga/biaya per bulan harus antara 0 dan ' + CREDIT_META_MAX_INTEREST_PCT + '%.');
+      } else out.interestPctMonthly = Math.round(n * 100) / 100;
+    }
+    if (!Object.keys(out).length) {
+      if (!unknown.length) errors.push('Isi minimal satu pengaturan dompet kredit.');
+      return null;
+    }
+    return out;
+  }
+
+  function normalizeCreditWalletMeta(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const map = {};
+    if (raw === undefined || raw === null) return { map, errors: [] };
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      return { map, errors: strict ? ['Pengaturan dompet kredit tidak valid.'] : [] };
+    }
+    const errors = [];
+    const ids = Object.keys(raw);
+    if (ids.length > CREDIT_META_MAX_ENTRIES) errors.push('Terlalu banyak pengaturan dompet kredit (maks ' + CREDIT_META_MAX_ENTRIES + ').');
+    ids.slice(0, CREDIT_META_MAX_ENTRIES).forEach((id) => {
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID dompet kredit tidak valid.'); return; }
+      const entryErrors = [];
+      const clean = cleanCreditMetaEntry(raw[id], strict, entryErrors);
+      errors.push(...entryErrors);
+      if (clean && (!strict || !entryErrors.length)) map[id] = clean;
+    });
+    if (settingJsonBytes(map) > CREDIT_META_MAX_BYTES) errors.push('Pengaturan dompet kredit terlalu besar.');
+    return { map, errors: strict ? errors : [] };
+  }
+
+  function cleanArisanName(value) {
+    if (typeof value !== 'string') return null;
+    if (/[\u0000-\u001f\u007f]/.test(value)) return null;
+    const s = value.replace(/\s+/g, ' ').trim();
+    return s.length >= 1 && s.length <= ARISAN_MAX_NAME ? s : null;
+  }
+
+  // Satu grup arisan. Urutan array members = urutan giliran: putaran
+  // ke-i jatuh ke members[i-1] kecuali rounds[i].recipientId diisi
+  // (arisan kocok). Jumlah putaran = jumlah anggota.
+  function cleanArisanGroup(raw, strict, errors) {
+    const bad = (msg) => { errors.push(msg); return null; };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return bad('Data grup arisan tidak valid.');
+    const unknown = Object.keys(raw).filter((k) => ARISAN_GROUP_FIELDS.indexOf(k) === -1);
+    if (unknown.length) return bad('Kolom grup arisan tidak dikenal: ' + unknown.slice(0, 3).join(', ') + '.');
+    const name = cleanArisanName(raw.name);
+    if (!name) return bad('Nama grup arisan wajib 1–' + ARISAN_MAX_NAME + ' karakter.');
+    const contribution = settingNumber(raw.contribution, strict);
+    if (contribution === null || contribution < 1 || contribution > ARISAN_MAX_CONTRIBUTION) {
+      return bad('Iuran per putaran harus lebih dari 0.');
+    }
+    if (!Array.isArray(raw.members) || raw.members.length < ARISAN_MIN_MEMBERS || raw.members.length > ARISAN_MAX_MEMBERS) {
+      return bad('Anggota arisan harus ' + ARISAN_MIN_MEMBERS + '–' + ARISAN_MAX_MEMBERS + ' orang.');
+    }
+    const members = [];
+    const memberIds = new Set();
+    for (const m of raw.members) {
+      if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some((k) => k !== 'id' && k !== 'name')) {
+        return bad('Data anggota arisan tidak valid.');
+      }
+      const id = typeof m.id === 'string' ? m.id : '';
+      if (!ARISAN_MEMBER_ID_RE.test(id) || memberIds.has(id)) return bad('ID anggota arisan tidak valid atau ganda.');
+      const memberName = cleanArisanName(m.name);
+      if (!memberName) return bad('Nama anggota arisan wajib 1–' + ARISAN_MAX_NAME + ' karakter.');
+      memberIds.add(id);
+      members.push({ id, name: memberName });
+    }
+    const out = { name, contribution: Math.round(contribution), schedule: '', members };
+    if (raw.schedule === 'monthly') {
+      const day = settingNumber(raw.dayOfMonth, strict);
+      if (day === null || !Number.isInteger(day) || day < 1 || day > 31) return bad('Tanggal arisan bulanan harus 1–31.');
+      const start = String(raw.startMonth || '');
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)) return bad('Bulan mulai arisan tidak valid.');
+      out.schedule = 'monthly';
+      out.dayOfMonth = day;
+      out.startMonth = start;
+    } else if (raw.schedule === 'dates') {
+      const dates = Array.isArray(raw.dates) ? raw.dates.map((d) => String(d || '')) : null;
+      if (!dates || dates.length !== members.length) return bad('Jumlah tanggal arisan harus sama dengan jumlah anggota.');
+      for (let i = 0; i < dates.length; i += 1) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dates[i]) || !subIsValidIsoDay(dates[i])) return bad('Tanggal putaran arisan tidak valid.');
+        if (i > 0 && dates[i] <= dates[i - 1]) return bad('Tanggal putaran arisan harus berurutan dan tidak sama.');
+      }
+      out.schedule = 'dates';
+      out.dates = dates;
+    } else {
+      return bad('Jadwal arisan harus bulanan atau per tanggal.');
+    }
+    if (raw.meId !== undefined && raw.meId !== null && raw.meId !== '') {
+      if (typeof raw.meId !== 'string' || !memberIds.has(raw.meId)) return bad('Penanda "saya" harus salah satu anggota.');
+      out.meId = raw.meId;
+    }
+    if (raw.rounds !== undefined && raw.rounds !== null) {
+      if (typeof raw.rounds !== 'object' || Array.isArray(raw.rounds)) return bad('Data putaran arisan tidak valid.');
+      const rounds = {};
+      const keys = Object.keys(raw.rounds);
+      for (const key of keys) {
+        const idx = /^[1-9]\d{0,1}$/.test(key) ? Number(key) : 0;
+        if (!idx || idx > members.length) return bad('Nomor putaran arisan tidak valid.');
+        const r = raw.rounds[key];
+        if (!r || typeof r !== 'object' || Array.isArray(r) || Object.keys(r).some((k) => k !== 'recipientId' && k !== 'paidIds')) {
+          return bad('Data putaran arisan tidak valid.');
+        }
+        const round = {};
+        if (r.recipientId !== undefined && r.recipientId !== null && r.recipientId !== '') {
+          if (typeof r.recipientId !== 'string' || !memberIds.has(r.recipientId)) return bad('Penerima putaran harus anggota grup.');
+          round.recipientId = r.recipientId;
+        }
+        if (r.paidIds !== undefined && r.paidIds !== null) {
+          if (!Array.isArray(r.paidIds)) return bad('Daftar yang sudah bayar tidak valid.');
+          const seen = new Set();
+          for (const pid of r.paidIds) {
+            if (typeof pid !== 'string' || !memberIds.has(pid) || seen.has(pid)) return bad('Daftar yang sudah bayar harus anggota grup tanpa ganda.');
+            seen.add(pid);
+          }
+          if (seen.size) round.paidIds = members.map((m) => m.id).filter((id) => seen.has(id));
+        }
+        if (Object.keys(round).length) rounds[String(idx)] = round;
+      }
+      const sortedKeys = Object.keys(rounds).sort((a, b) => Number(a) - Number(b));
+      if (sortedKeys.length) {
+        out.rounds = {};
+        sortedKeys.forEach((k) => { out.rounds[k] = rounds[k]; });
+      }
+    }
+    return out;
+  }
+
+  function normalizeArisanGroups(raw, options) {
+    const strict = Boolean(options && options.strict);
+    const map = {};
+    if (raw === undefined || raw === null) return { map, errors: [] };
+    if (typeof raw !== 'object' || Array.isArray(raw)) {
+      return { map, errors: strict ? ['Data arisan tidak valid.'] : [] };
+    }
+    const errors = [];
+    const ids = Object.keys(raw);
+    if (ids.length > ARISAN_MAX_GROUPS) errors.push('Terlalu banyak grup arisan (maks ' + ARISAN_MAX_GROUPS + ').');
+    ids.slice(0, ARISAN_MAX_GROUPS).forEach((id) => {
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID grup arisan tidak valid.'); return; }
+      const clean = cleanArisanGroup(raw[id], strict, errors);
+      if (clean) map[id] = clean;
+    });
+    if (settingJsonBytes(map) > ARISAN_MAX_BYTES) errors.push('Data arisan terlalu besar (maks 32 KB).');
+    return { map, errors: strict ? errors : [] };
+  }
+
+  // PATCH per entri (bukan peta utuh): { <idKey>, <valueKey> | null }
+  // atau { patches: [...] }. Nilai divalidasi strict lewat normalizer
+  // petanya; null = hapus satu entri.
+  function normalizeSettingMapPatch(raw, spec) {
+    const fail = (msg) => ({ patches: [], errors: [msg] });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail(spec.invalidMsg);
+    const many = hasOwn(raw, 'patches');
+    if (many && Object.keys(raw).length !== 1) return fail(spec.invalidMsg);
+    const list = many ? raw.patches : [raw];
+    if (!Array.isArray(list) || !list.length || list.length > spec.maxEntries) return fail(spec.invalidMsg);
+    const errors = [];
+    const patches = [];
+    list.forEach((p) => {
+      if (!p || typeof p !== 'object' || Array.isArray(p) || !hasOwn(p, spec.valueKey)
+        || Object.keys(p).some((k) => k !== spec.idKey && k !== spec.valueKey)) {
+        errors.push(spec.invalidMsg);
+        return;
+      }
+      const id = typeof p[spec.idKey] === 'string' ? p[spec.idKey] : '';
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push(spec.idMsg); return; }
+      if (p[spec.valueKey] === null) { patches.push({ [spec.idKey]: id, [spec.valueKey]: null }); return; }
+      const res = spec.normalize({ [id]: p[spec.valueKey] }, { strict: true });
+      if (res.errors.length || !res.map[id]) { errors.push(...(res.errors.length ? res.errors : [spec.invalidMsg])); return; }
+      patches.push({ [spec.idKey]: id, [spec.valueKey]: res.map[id] });
+    });
+    return { patches: errors.length ? [] : patches, errors };
+  }
+  function applySettingMapPatches(map, patches, idKey, valueKey, normalize) {
+    const next = Object.assign({}, normalize(map).map);
+    (Array.isArray(patches) ? patches : []).forEach((p) => {
+      if (!p || !p[idKey]) return;
+      if (p[valueKey] === null) delete next[p[idKey]];
+      else next[p[idKey]] = p[valueKey];
+    });
+    return next;
+  }
+
+  const CREDIT_META_PATCH_SPEC = {
+    idKey: 'walletId', valueKey: 'entry', maxEntries: CREDIT_META_MAX_ENTRIES,
+    invalidMsg: 'Perubahan pengaturan dompet kredit tidak valid.', idMsg: 'ID dompet kredit tidak valid.',
+    normalize: normalizeCreditWalletMeta
+  };
+  function normalizeCreditMetaPatch(raw) { return normalizeSettingMapPatch(raw, CREDIT_META_PATCH_SPEC); }
+  function applyCreditMetaPatches(map, patches) {
+    return applySettingMapPatches(map, patches, 'walletId', 'entry', normalizeCreditWalletMeta);
+  }
+
+  // Review keamanan v3.30 (F3): data server yang dibaca longgar lalu
+  // ditulis ulang tidak boleh kehilangan apa pun. Bila normalisasi
+  // longgar membuang kunci/field berisi data (bentuk dari versi app
+  // yang lebih baru), penyimpanan DIBATALKAN — fail closed. Nilai yang
+  // hanya dikanonikkan (spasi, urutan, "7" -> 7) bukan kehilangan.
+  const SETTING_NEWER_VERSION_MSG = 'Perbarui aplikasi dulu: data ini dibuat versi yang lebih baru.';
+  function hasSettingData(v) {
+    if (v === null || v === undefined || v === '') return false;
+    if (Array.isArray(v)) return v.some(hasSettingData);
+    if (typeof v === 'object') return Object.keys(v).some((k) => hasSettingData(v[k]));
+    return true;
+  }
+  function settingDataDropped(raw, normalized) {
+    if (!hasSettingData(raw)) return false;
+    if (Array.isArray(raw)) {
+      if (!Array.isArray(normalized)) return true;
+      return raw.some((v, i) => hasSettingData(v) && (i >= normalized.length || settingDataDropped(v, normalized[i])));
+    }
+    if (typeof raw === 'object') {
+      if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) return true;
+      return Object.keys(raw).some((k) => hasSettingData(raw[k])
+        && (!hasOwn(normalized, k) || settingDataDropped(raw[k], normalized[k])));
+    }
+    return normalized === undefined || normalized === null || normalized === '';
+  }
+  function newerVersionError() {
+    const err = new Error(SETTING_NEWER_VERSION_MSG);
+    err.code = 'MK_SETTING_NEWER';
+    err.userMessage = SETTING_NEWER_VERSION_MSG;
+    return err;
+  }
+  // Baca peta setting dari server untuk ditulis ulang: JSON rusak =
+  // peta kosong (pemulihan, perilaku lama); bentuk yang tak dikenal =
+  // lempar newerVersionError, tidak ada yang ditulis.
+  function readSettingMapForWrite(rawValue, normalize) {
+    let parsed = {};
+    try { parsed = JSON.parse(rawValue || '{}'); } catch (_) { return {}; }
+    const known = normalize(parsed).map;
+    if (settingDataDropped(parsed, known)) throw newerVersionError();
+    return known;
+  }
+
+  // Hash stabil (cyrb53, urutan kunci objek diabaikan) untuk mendeteksi
+  // perubahan satu grup arisan di antara baca dan simpan (F4).
+  function stableStringify(v) {
+    if (Array.isArray(v)) return '[' + v.map(stableStringify).join(',') + ']';
+    if (v && typeof v === 'object') {
+      return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stableStringify(v[k])).join(',') + '}';
+    }
+    return JSON.stringify(v === undefined ? null : v);
+  }
+  function stableHash(str) {
+    let h1 = 0xdeadbeef;
+    let h2 = 0x41c6ce57;
+    const s = String(str);
+    for (let i = 0; i < s.length; i += 1) {
+      const ch = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+  }
+  function arisanGroupHash(group) { return group ? stableHash(stableStringify(group)) : ''; }
+
+  // PATCH arisan (F4). Dua bentuk per grup:
+  //   { groupId, group | null, baseHash } — ganti/hapus grup utuh (form
+  //     Edit, Hapus). baseHash = hash grup saat dibaca; server menolak
+  //     bila grup di server sudah berbeda. Grup baru: baseHash null.
+  //   { groupId, round: { index, recipientId?, addPaid?, removePaid? } }
+  //     — delta satu putaran, DIGABUNG di server di atas grup terkini,
+  //     jadi centang dari dua perangkat tidak saling menimpa.
+  // Centang setoran (yang paling sering) memakai delta; edit struktur
+  // grup tidak bisa dinyatakan sebagai delta, jadi memakai baseHash.
+  const ARISAN_CONFLICT_MSG = 'Data arisan berubah di perangkat lain, muat ulang lalu coba lagi.';
+  const ARISAN_MAX_PATCHES = ARISAN_MAX_GROUPS + ARISAN_MAX_MEMBERS;
+  const ARISAN_HASH_RE = /^[0-9a-z]{1,16}$/;
+  const ARISAN_ROUND_DELTA_FIELDS = ['index', 'recipientId', 'addPaid', 'removePaid'];
+  function arisanConflictError() {
+    const err = new Error(ARISAN_CONFLICT_MSG);
+    err.code = 'MK_ARISAN_CONFLICT';
+    err.userMessage = ARISAN_CONFLICT_MSG;
+    return err;
+  }
+  function cleanArisanRoundDelta(raw, errors) {
+    const bad = (msg) => { errors.push(msg); return null; };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)
+      || Object.keys(raw).some((k) => ARISAN_ROUND_DELTA_FIELDS.indexOf(k) === -1)) {
+      return bad('Perubahan putaran arisan tidak valid.');
+    }
+    if (!Number.isInteger(raw.index) || raw.index < 1 || raw.index > ARISAN_MAX_MEMBERS) return bad('Nomor putaran arisan tidak valid.');
+    const out = { index: raw.index };
+    if (hasOwn(raw, 'recipientId')) {
+      if (raw.recipientId !== null && (typeof raw.recipientId !== 'string' || !ARISAN_MEMBER_ID_RE.test(raw.recipientId))) {
+        return bad('Penerima putaran harus anggota grup.');
+      }
+      out.recipientId = raw.recipientId;
+    }
+    for (const key of ['addPaid', 'removePaid']) {
+      if (raw[key] === undefined) continue;
+      if (!Array.isArray(raw[key]) || raw[key].length > ARISAN_MAX_MEMBERS) return bad('Daftar setoran putaran tidak valid.');
+      const seen = new Set();
+      for (const id of raw[key]) {
+        if (typeof id !== 'string' || !ARISAN_MEMBER_ID_RE.test(id) || seen.has(id)) return bad('Daftar setoran putaran tidak valid.');
+        seen.add(id);
+      }
+      if (seen.size) out[key] = Array.from(seen);
+    }
+    if (out.addPaid && out.removePaid && out.addPaid.some((id) => out.removePaid.indexOf(id) !== -1)) {
+      return bad('Daftar setoran putaran tidak valid.');
+    }
+    if (!hasOwn(out, 'recipientId') && !out.addPaid && !out.removePaid) return bad('Perubahan putaran arisan kosong.');
+    return out;
+  }
+  function normalizeArisanPatch(raw) {
+    const invalid = 'Perubahan grup arisan tidak valid.';
+    const fail = (msg) => ({ patches: [], errors: [msg] });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail(invalid);
+    const many = hasOwn(raw, 'patches');
+    if (many && Object.keys(raw).length !== 1) return fail(invalid);
+    const list = many ? raw.patches : [raw];
+    if (!Array.isArray(list) || !list.length || list.length > ARISAN_MAX_PATCHES) return fail(invalid);
+    const errors = [];
+    const patches = [];
+    list.forEach((p) => {
+      const isRound = p && typeof p === 'object' && hasOwn(p, 'round');
+      const isGroup = p && typeof p === 'object' && hasOwn(p, 'group');
+      if (!p || typeof p !== 'object' || Array.isArray(p) || isRound === isGroup
+        || Object.keys(p).some((k) => k !== 'groupId' && k !== (isRound ? 'round' : 'group') && (isRound || k !== 'baseHash'))) {
+        errors.push(invalid);
+        return;
+      }
+      const id = typeof p.groupId === 'string' ? p.groupId : '';
+      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID grup arisan tidak valid.'); return; }
+      if (isRound) {
+        const delta = cleanArisanRoundDelta(p.round, errors);
+        if (delta) patches.push({ groupId: id, round: delta });
+        return;
+      }
+      const baseHash = p.baseHash === undefined || p.baseHash === null ? null : p.baseHash;
+      if (baseHash !== null && (typeof baseHash !== 'string' || !ARISAN_HASH_RE.test(baseHash))) { errors.push(invalid); return; }
+      if (p.group === null) { patches.push({ groupId: id, group: null, baseHash }); return; }
+      const res = normalizeArisanGroups({ [id]: p.group }, { strict: true });
+      if (res.errors.length || !res.map[id]) { errors.push(...(res.errors.length ? res.errors : [invalid])); return; }
+      patches.push({ groupId: id, group: res.map[id], baseHash });
+    });
+    return { patches: errors.length ? [] : patches, errors };
+  }
+  // Gabungkan delta satu putaran ke grup terkini. Putaran/anggota yang
+  // sudah tidak ada (diubah perangkat lain) = konflik, bukan ditebak.
+  function mergeArisanRound(group, delta) {
+    const members = group.members.map((m) => m.id);
+    const known = new Set(members);
+    if (delta.index > members.length) throw arisanConflictError();
+    const ids = [].concat(delta.addPaid || [], delta.removePaid || [], typeof delta.recipientId === 'string' ? [delta.recipientId] : []);
+    if (ids.some((id) => !known.has(id))) throw arisanConflictError();
+    const next = JSON.parse(JSON.stringify(group));
+    const key = String(delta.index);
+    const rounds = next.rounds || {};
+    const cur = rounds[key] || {};
+    const paid = new Set(Array.isArray(cur.paidIds) ? cur.paidIds : []);
+    (delta.addPaid || []).forEach((id) => paid.add(id));
+    (delta.removePaid || []).forEach((id) => paid.delete(id));
+    const round = {};
+    let recipient = cur.recipientId || null;
+    if (hasOwn(delta, 'recipientId')) recipient = delta.recipientId;
+    if (recipient && recipient !== members[delta.index - 1]) round.recipientId = recipient;
+    const ordered = members.filter((id) => paid.has(id));
+    if (ordered.length) round.paidIds = ordered;
+    if (Object.keys(round).length) rounds[key] = round; else delete rounds[key];
+    if (Object.keys(rounds).length) {
+      next.rounds = {};
+      Object.keys(rounds).sort((a, b) => Number(a) - Number(b)).forEach((k) => { next.rounds[k] = rounds[k]; });
+    } else delete next.rounds;
+    return next;
+  }
+  // Terapkan patch di atas peta terkini; konflik = lempar
+  // arisanConflictError (tidak ada sebagian yang ditulis).
+  function applyArisanPatches(map, patches) {
+    const next = Object.assign({}, normalizeArisanGroups(map).map);
+    (Array.isArray(patches) ? patches : []).forEach((p) => {
+      if (!p || !p.groupId) return;
+      const cur = next[p.groupId];
+      if (p.round) {
+        if (!cur) throw arisanConflictError();
+        next[p.groupId] = mergeArisanRound(cur, p.round);
+        return;
+      }
+      const base = p.baseHash || null;
+      if (p.group === null) {
+        if (!cur) return;
+        if (base !== arisanGroupHash(cur)) throw arisanConflictError();
+        delete next[p.groupId];
+        return;
+      }
+      if (cur ? base !== arisanGroupHash(cur) : base !== null) throw arisanConflictError();
+      next[p.groupId] = p.group;
+    });
+    return next;
+  }
+
 
   const api = {
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
@@ -1916,6 +2374,12 @@
     goalGoldAssetPrice, resolveGoalGoldPrice,
     goalGoldTargetAmount, goalGoldProgress, cleanGoalGoldGrams, cleanGoalGoldPrice,
     GOAL_GOLD_MAX_GRAMS, GOAL_GOLD_MAX_ENTRIES,
+    normalizeCreditWalletMeta, normalizeCreditMetaPatch, applyCreditMetaPatches,
+    normalizeArisanGroups, normalizeArisanPatch, applyArisanPatches, mergeArisanRound,
+    arisanGroupHash, stableHash, stableStringify, settingDataDropped, readSettingMapForWrite,
+    SETTING_NEWER_VERSION_MSG, ARISAN_CONFLICT_MSG,
+    CREDIT_META_MAX_ENTRIES, CREDIT_META_MAX_INTEREST_PCT,
+    ARISAN_MAX_GROUPS, ARISAN_MAX_MEMBERS, ARISAN_MAX_NAME, ARISAN_MAX_BYTES,
     simulateDebtPayoff, simulateCompoundGrowth, simulateInstallmentVsCash, computePortfolioRebalance
   };
   root.FinancePro = api;

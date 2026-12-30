@@ -147,6 +147,7 @@ function loadBot(db, envOverrides = {}) {
   load('supabase/functions/telegram-bot/commands.ts');
   load('supabase/functions/telegram-bot/reminders.ts');
   load('supabase/functions/telegram-bot/reminders-bot.ts');
+  load('supabase/functions/telegram-bot/fx-rates.ts');
   const jobs = load('supabase/functions/telegram-bot/jobs.ts');
   return { ai, jobs, createClientCalls };
 }
@@ -438,7 +439,7 @@ test('APK: minSupportedVersion memaksa update hanya bila APK pengganti terbit', 
   assert.equal(
     sandbox.evaluatePublishedAndroidRelease('3.23.0', release, manifest).hasUpdate, false);
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '3.39.1');
+  assert.equal(pkg.version, '3.40.0');
   assert.equal(pkg.appUpdate.minSupportedVersion, '3.23.0');
 });
 

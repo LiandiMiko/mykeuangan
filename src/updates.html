@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-29-v3.39.1"
-  data-latest-version="v3.39.1">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-30-v3.40.0"
+  data-latest-version="v3.40.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.39.1</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.40.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 111 rilis</p>
+        aria-live="polite">Menampilkan 112 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,21 +91,69 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-29-v3.39.1" data-topics="reports ui-ux security"
+    <article data-release-card data-release-id="2026-12-30-v3.40.0" data-topics="reports ui-ux security"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.39.1</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.40.0</span>
           </div>
-          <time datetime="2026-12-29" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">29</span>
+          <time datetime="2026-12-30" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">30</span>
             <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.39.1: <span data-i18n="updates.v3391_lead">Tampilan</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3391_rest">dan privasi</span></h3>
+          <h3 class="text-base font-bold">Update v3.40.0: <span data-i18n="updates.v3400_lead">Kredit, arisan</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3400_rest">dan riwayat</span></h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">Tagihan kartu dan PayLater <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat Tagihan kartu dan PayLater"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Di Utang, lihat jumlah yang terpakai, atur minimum pembayaran dan bandingkan simulasi cicilan. Belanja dengan PayLater menambah tagihan tanpa mengurangi kas. Saat melunasi, periksa dompet sumber lalu konfirmasi pembayaran.</dd>
+            <dt class="font-semibold">Giliran dan setoran arisan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat Giliran dan setoran arisan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Buat grup di halaman Utang, masukkan anggota sesuai urutan giliran, lalu tandai siapa yang sudah menyetor. Tanda setor tidak mengubah saldo. Untuk mencatat uang masuk atau keluar, pilih dompet dan konfirmasi terpisah.</dd>
+            <dt class="font-semibold">Mutasi dan investasi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="Lihat Mutasi dan investasi"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Buka Riwayat lalu pilih Mutasi dan investasi untuk menelusuri perpindahan dana. Ringkasan menampilkan dana yang ditabung dan diinvestasikan selama periode aktif.</dd>
+            <dt class="font-semibold">Dari pengeluaran rutin ke jadwal <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="Lihat Dari pengeluaran rutin ke jadwal"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Buka Budgeting dan periksa usulan tagihan dari pengeluaran berulang. Sesuaikan tanggal dan nominal sebelum menyimpan. Aktifkan pengingat lokal di Android untuk mendapat pemberitahuan tiga hari sebelum jatuh tempo.</dd>
+            <dt class="font-semibold">Salinan data pribadi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat Salinan data pribadi"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Pilih Ekspor semua data di Pengaturan untuk mengunduh berkas JSON. Simpan di tempat aman karena isinya mencakup informasi pribadi dan tautan sementara foto struk. Untuk memulihkan akun, gunakan cadangan dari Laporan.</dd>
+          </dl>
+          <dl class="mt-3 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">Card and PayLater bills <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See Card and PayLater bills"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Open Debts to review outstanding balances, set minimum payments and compare instalments. A PayLater purchase adds to your bill without reducing cash. Check the source wallet before confirming repayment.</dd>
+            <dt class="font-semibold">Savings circles <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See Savings circles"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Create a group in Debts, arrange members in payout order and mark their contributions. A check mark leaves wallet balances unchanged. Select a wallet and confirm separately to record money received or paid.</dd>
+            <dt class="font-semibold">Transfers and investments <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="See Transfers and investments"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>In History, choose the transfers and investments filter to trace money movements. The dashboard shows how much you saved and invested during the current period.</dd>
+            <dt class="font-semibold">Turn repeat expenses into reminders <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="See Turn repeat expenses into reminders"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Review suggested bills in Budgeting. Adjust the amount and due date before saving a schedule. Enable local Android reminders to receive a notification three days before payment is due.</dd>
+            <dt class="font-semibold">Personal data export <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See Personal data export"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Choose Export all data in Settings to download a JSON file. Keep it private because it includes personal information and temporary receipt links. Use a backup from Reports for restores.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+    <details data-release-card data-release-details data-release-id="2026-12-29-v3.39.1" data-topics="reports ui-ux security"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-29" class="text-xs font-bold text-slate-500 dark:text-slate-400">29 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.39.1</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.39.1: Tampilan dan privasi</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">3
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">Tombol lebih jelas di tema Ramp <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Tema"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Buka tampilan ringkas dari Telegram. Tombol Pemasukan dan Pengeluaran kini memakai tulisan gelap di atas latar kuning terang dalam mode terang maupun gelap.</dd>
@@ -122,9 +170,8 @@
             <dt class="font-semibold">Local copies after account deletion <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="See it directly: Reports"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>After successful account deletion, the app tries to remove encrypted backups for that account on this device. Signing out keeps them. Manage downloaded files and copies on other devices separately.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
     <details data-release-card data-release-details data-release-id="2026-12-29-v3.39.0" data-topics="reports ui-ux performance security telegram"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
       <summary

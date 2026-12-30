@@ -38,6 +38,7 @@
 --   recurring 01:00 WIB = 18:00 UTC     snapshot 23:00 WIB = 16:00 UTC
 --   cleanup   02:00 WIB = 19:00 UTC     webauthn-purge 03:00 WIB = 20:00 UTC
 --   cron-watchdog tiap jam menit 30     cron-log-retention 04:00 WIB = 21:00 UTC
+--   fx-rates  07:00 WIB = 00:00 UTC
 -- Job lama daily (21:00 WIB) + weekly (Minggu 20:00 WIB) yang
 -- mengirim ke semua chat tanpa opt-in DIGANTI job reminders:
 -- unschedule di bawah menghapusnya. Selama jadwal lama belum
@@ -157,6 +158,23 @@ $$);
 select cron.unschedule('mk-cron-log-retention') where exists (select 1 from cron.job where jobname = 'mk-cron-log-retention');
 select cron.schedule('mk-cron-log-retention', '0 21 * * *', $$
   select public.purge_cron_logs(14);
+$$);
+
+-- v3.40 kurs valas harian (migrasi 20261230130000): 07:00 WIB =
+-- 00:00 UTC. Job mengambil kurs currency-api bertanggal, menolak nilai
+-- di luar rentang tanpa menulis apa pun, lalu upsert fx_rates_daily
+-- (usulan di Pengaturan; kurs pengguna tidak disentuh). Retensi 90
+-- hari dijalankan job itu sendiri. Pasang migrasi + deploy
+-- telegram-bot baru DULU; sebelum itu job ini mencatat error
+-- 'unknown job' di cron_job_runs.
+select cron.unschedule('mk-fx-rates') where exists (select 1 from cron.job where jobname = 'mk-fx-rates');
+select cron.schedule('mk-fx-rates', '0 0 * * *', $$
+  select net.http_post(
+    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/telegram-bot',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
+    body := jsonb_build_object('job', 'fx_rates'),
+    timeout_milliseconds := 30000
+  );
 $$);
 
 -- Cek jadwal:      select jobid, jobname, schedule from cron.job;

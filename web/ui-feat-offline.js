@@ -148,10 +148,73 @@
     requireQueueOwner(owner);
     root.__mkQueueDispatchOwner=owner;
     try {
-      const res=await root._rawCallServer(built.callOp,...built.callArgs);
+      // Review L2: peta gram server terkini dibaca SEBELUM tulis apa pun
+      // (gagal baca = konflik tetap terparkir, tidak ada yang berubah).
+      // Patch gram yang base-nya sudah tidak sama dengan server dilewati.
+      const hasFollowUps = Array.isArray(conflict && conflict.followUps) && conflict.followUps.length > 0
+        && (choice === 'mine' || choice === 'merge');
+      let currentGrams = null;
+      if (hasFollowUps) {
+        const g = await root._rawCallServer('api_getGoalGoldGrams');
+        requireQueueOwner(owner);
+        currentGrams = (g && g.goalGoldGrams && typeof g.goalGoldGrams === 'object') ? g.goalGoldGrams : {};
+      }
+      let res=await root._rawCallServer(built.callOp,...built.callArgs);
       requireQueueOwner(owner);
+      // v3.40 (R2): patch gram yang ditahan bersama konflik goal-nya
+      // dikirim sesudah goal tersimpan, hanya untuk pilihan yang
+      // mempertahankan perubahan pengguna. Gagal = konflik tetap
+      // terparkir; ulang 'mine' aman (goal force + patch gram idempoten).
+      const followUps = hasFollowUps && typeof sc.buildFollowUpCalls === 'function'
+        ? sc.buildFollowUpCalls(conflict, choice, currentGrams) : [];
+      for (const f of followUps) {
+        const extra=await root._rawCallServer(f.callOp,...f.callArgs);
+        requireQueueOwner(owner);
+        if (extra && typeof extra === 'object') res = Object.assign({}, res || {}, extra);
+      }
       return res||null;
     } finally {root.__mkQueueDispatchOwner='';}
+  }
+
+  // v3.40 (R2): saat api_saveGoal dari antrean konflik, patch gram
+  // target emas (api_saveGoalGoldGrams) untuk goal yang sama — target
+  // 'goal:<id>' — yang mengantre SESUDAHNYA ditahan dari flush ini dan
+  // dibawa konfliknya sebagai followUps, sampai api_saveGoal berikutnya
+  // untuk goal itu (patch sesudahnya milik simpanan goal itu). Payload
+  // yang gagal didekripsi tidak bisa dibawa: itemnya tetap di antrean,
+  // targetnya diblokir di flush ini.
+  async function holdGoalGoldPatchesForConflict(pendingItems, goalItem, heldLocalIds, blockedTargets) {
+    const target = offlineTargetKey(goalItem);
+    const held = [];
+    if (!target) return held;
+    const start = pendingItems.indexOf(goalItem);
+    for (const queued of pendingItems.slice(start + 1)) {
+      const queuedOp = queued.op || 'api_addTransaction';
+      if (offlineTargetKey(queued) !== target) continue;
+      if (queuedOp === 'api_saveGoal') break;
+      if (queuedOp !== 'api_saveGoalGoldGrams' || heldLocalIds.has(queued.localId)) continue;
+      const queuedPayload = await decryptQueuePayload(queued);
+      if (!queuedPayload) { blockedTargets.add(target); continue; }
+      heldLocalIds.add(queued.localId);
+      held.push({
+        item: queued,
+        followUp: { op: queuedOp, args: queueCallArgs(queuedOp, queued, queuedPayload) }
+      });
+    }
+    // Review L2: catat entri gram server goal ini sebagai `base` di
+    // follow-up pertama. Gagal baca = base tidak tercatat, dan saat
+    // konflik diputuskan patch ini dilewati (tidak menimpa buta).
+    if (held.length) {
+      try {
+        const g = await root._rawCallServer('api_getGoalGoldGrams');
+        const map = g && g.goalGoldGrams && typeof g.goalGoldGrams === 'object' ? g.goalGoldGrams : {};
+        const goalId = target.slice('goal:'.length);
+        held[0].followUp.base = Object.prototype.hasOwnProperty.call(map, goalId) ? map[goalId] : null;
+      } catch (err) {
+        console.warn('Gram server untuk konflik goal tidak terbaca:', err);
+      }
+    }
+    return held;
   }
 
   let isFlushingOffline = false;
@@ -856,10 +919,14 @@
     // ini — update/delete tidak boleh menyalip add yang gagal untuk
     // transaksi yang sama. Target lain tetap jalan.
     const blockedTargets = new Set(prevFailed.map(offlineTargetKey));
+    // v3.40 (R2): item yang sudah ikut diparkir bersama konflik di
+    // flush ini (patch gram goal) — jangan dikirim lagi.
+    const heldLocalIds = new Set();
     try {
       for (const item of pendingItems) {
         if (queueOwner()!==owner) break;
         const op = item.op || 'api_addTransaction';
+        if (heldLocalIds.has(item.localId)) continue;
         if (blockedTargets.has(offlineTargetKey(item))) continue;
         // Dekripsi payload sebelum dikirim (K2). Bila dekripsi gagal,
         // JANGAN langsung failed: catat lewat penghitung retry yang
@@ -920,7 +987,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'goalGoldGrams', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'goalGoldGrams', 'creditWalletMeta', 'arisanGroups', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -975,9 +1042,18 @@
             const conflict = Object.assign({}, err.conflict);
             if (!conflict.op) conflict.op = op;
             if (!conflict.args) conflict.args = queueCallArgs(op, item, payload);
+            const held = op === 'api_saveGoal'
+              ? await holdGoalGoldPatchesForConflict(pendingItems, item, heldLocalIds, blockedTargets)
+              : [];
+            if (held.length) conflict.followUps = held.map((h) => h.followUp);
             sc.parkSyncConflict({...conflict,ownerId:owner});
             newlyConflicted += 1;
             await removeOfflineQueueItem(item.localId,owner);
+            // Patch yang ikut diparkir keluar dari antrean SESUDAH
+            // konfliknya tersimpan. Aplikasi mati di antaranya = patch
+            // masih di antrean (bisa terkirim di flush berikutnya seperti
+            // perilaku lama), tidak pernah hilang.
+            for (const h of held) await removeOfflineQueueItem(h.item.localId,owner);
             continue;
           }
           if (delivery && delivery.localId === item.localId) delivery.retainedAfterRejection = true;
@@ -1077,6 +1153,9 @@
     'api_saveCategoryIcons',
     // v3.29: gram per target emas ikut antrean (pola ikon kategori).
     'api_saveGoalGoldGrams',
+    // v3.40: minimal bayar/bunga dompet kredit + pelacak arisan,
+    // PATCH per entri seperti gram emas.
+    'api_saveCreditWalletMeta', 'api_saveArisanGroups',
     // Langkah 4-5: penanda langganan + pengaturan zakat ikut
     // antrean (derive/apply-nya sudah ada; set ini yang membuat
     // simpan offline benar-benar mengantre, bukan gagal).
@@ -1106,6 +1185,16 @@
     if (op === 'api_saveGoalGoldGrams') {
       const p = a[0];
       return p && typeof p === 'object' && typeof p.goalId === 'string' && p.goalId ? 'goal:' + p.goalId : 'goalGoldGrams';
+    }
+    // v3.40: target per entri; patch gabungan (restore) memakai target
+    // peta utuh supaya tertahan bersama bila salah satu gagal.
+    if (op === 'api_saveCreditWalletMeta') {
+      const p = a[0];
+      return p && typeof p === 'object' && typeof p.walletId === 'string' && p.walletId ? 'creditMeta:' + p.walletId : 'creditWalletMeta';
+    }
+    if (op === 'api_saveArisanGroups') {
+      const p = a[0];
+      return p && typeof p === 'object' && typeof p.groupId === 'string' && p.groupId ? 'arisan:' + p.groupId : 'arisanGroups';
     }
     if (op === 'api_saveSubscriptionTracker') return 'subscriptionTracker';
     if (op === 'api_saveZakatSettings') return 'zakatSettings';
@@ -1297,6 +1386,19 @@
       bumpOfflineBadgeRefresh();
       return { _offlineQueued: true, transfers: [...((typeof DB !== 'undefined' && Array.isArray(DB.transfers)) ? DB.transfers : []), optimistic] };
     }
+    // v3.40: patch dompet kredit / arisan divalidasi strict SEBELUM
+    // masuk antrean (aturan yang sama dengan handler server): patch
+    // rusak ditolak sekarang, bukan gagal permanen saat flush. Respons
+    // antrean membawa peta lokal yang sudah dipatch supaya layar
+    // langsung menampilkan perubahannya.
+    const settingPatch = queuedSettingPatch(op, args);
+    if (settingPatch && settingPatch.errors.length) throw new Error(settingPatch.errors.slice(0, 3).join(' '));
+    // Tolak konflik sebelum menulis antrean, termasuk edit dengan baseHash lama.
+    const projectedSetting = settingPatch && settingPatch.apply();
+    if (settingPatch && settingPatch.key === 'arisanGroups') {
+      const checked = root.FinancePro.normalizeArisanGroups(projectedSetting, { strict: true });
+      if (checked.errors.length) throw new Error(checked.errors.slice(0, 3).join(' '));
+    }
     // Op generik (§7d): antrekan argumen lengkap; flush memanggil
     // _rawCallServer(op, ...args). Kunci idempotensi ditempel bila
     // op memakai insert (addWallet/addCategory/addAssetV2).
@@ -1321,7 +1423,25 @@
     );
     await saveOfflineQueueItem(genericIdempotent ? attachIdempotencyKey(genericItem) : genericItem,owner);
     bumpOfflineBadgeRefresh();
+    if (settingPatch) return { _offlineQueued: true, queuedOp: op, [settingPatch.key]: projectedSetting };
     return { _offlineQueued: true, queuedOp: op };
+  }
+
+  // Patch setting per entri v3.40 (null = bukan op ini). apply()
+  // menerapkan patch di atas peta lokal DB saat ini.
+  function queuedSettingPatch(op, args) {
+    const fp = root.FinancePro;
+    const raw = Array.isArray(args) ? args[0] : undefined;
+    const db = typeof DB !== 'undefined' && DB ? DB : (root.DB || {});
+    if (op === 'api_saveCreditWalletMeta' && fp && typeof fp.normalizeCreditMetaPatch === 'function') {
+      const { patches, errors } = fp.normalizeCreditMetaPatch(raw);
+      return { key: 'creditWalletMeta', errors, apply: () => fp.applyCreditMetaPatches(db.creditWalletMeta || {}, patches) };
+    }
+    if (op === 'api_saveArisanGroups' && fp && typeof fp.normalizeArisanPatch === 'function') {
+      const { patches, errors } = fp.normalizeArisanPatch(raw);
+      return { key: 'arisanGroups', errors, apply: () => fp.applyArisanPatches(db.arisanGroups || {}, patches) };
+    }
+    return null;
   }
 
   async function hydrateInitialOfflineData(res) {
@@ -1372,6 +1492,22 @@
         // di atas peta terbaru dari server.
         const { patches } = root.FinancePro.normalizeGoalGoldPatch(payload.args[0]);
         res.goalGoldGrams = root.FinancePro.applyGoalGoldPatches(res.goalGoldGrams || {}, patches);
+      } else if (op === 'api_saveCreditWalletMeta' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
+          typeof root.FinancePro.normalizeCreditMetaPatch === 'function') {
+        // v3.40: PATCH di atas peta server, entri dompet lain utuh.
+        const { patches } = root.FinancePro.normalizeCreditMetaPatch(payload.args[0]);
+        res.creditWalletMeta = root.FinancePro.applyCreditMetaPatches(res.creditWalletMeta || {}, patches);
+      } else if (op === 'api_saveArisanGroups' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
+          typeof root.FinancePro.normalizeArisanPatch === 'function') {
+        const { patches } = root.FinancePro.normalizeArisanPatch(payload.args[0]);
+        try {
+          res.arisanGroups = root.FinancePro.applyArisanPatches(res.arisanGroups || {}, patches);
+        } catch (err) {
+          // Snapshot sudah lebih baru. Biarkan antrean utuh untuk rekonsiliasi.
+          if (!err || err.code !== 'MK_ARISAN_CONFLICT') throw err;
+        }
       } else if (op === 'api_saveSubscriptionTracker' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object') {
         res.subscriptionTracker = payload.args[0];

@@ -1178,6 +1178,10 @@
       ? data.categoryIcons : (DB.categoryIcons || { pengeluaran: {}, pemasukan: {} });
     DB.goalGoldGrams = data.goalGoldGrams && typeof data.goalGoldGrams === 'object'
       ? data.goalGoldGrams : (DB.goalGoldGrams || {});
+    DB.creditWalletMeta = data.creditWalletMeta && typeof data.creditWalletMeta === 'object'
+      ? data.creditWalletMeta : (DB.creditWalletMeta || {});
+    DB.arisanGroups = data.arisanGroups && typeof data.arisanGroups === 'object'
+      ? data.arisanGroups : (DB.arisanGroups || {});
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'
       ? data.subscriptionTracker : (DB.subscriptionTracker || { confirmed: [], dismissed: [] });
     DB.zakatSettings = data.zakatSettings && typeof data.zakatSettings === 'object'

@@ -42,6 +42,10 @@
     categoryIcons: { pengeluaran: {}, pemasukan: {} },
     // v3.29: gram per target emas { [goalId]: { grams, ... } }.
     goalGoldGrams: {},
+    // v3.40: minimal bayar/bunga dompet kredit { [walletId]: {...} }
+    // dan pelacak arisan { [groupId]: grup } (settings server).
+    creditWalletMeta: {},
+    arisanGroups: {},
     // Langkah 4 Catat Cepat: penanda langganan per pengguna
     // {confirmed, dismissed} (settings server; demo = state sesi).
     subscriptionTracker: { confirmed: [], dismissed: [] },
@@ -851,6 +855,10 @@
         ? payload.categoryIcons : { pengeluaran: {}, pemasukan: {} };
       if (has('goalGoldGrams')) root.DB.goalGoldGrams = payload.goalGoldGrams && typeof payload.goalGoldGrams === 'object'
         ? payload.goalGoldGrams : {};
+      if (has('creditWalletMeta')) root.DB.creditWalletMeta = payload.creditWalletMeta && typeof payload.creditWalletMeta === 'object'
+        ? payload.creditWalletMeta : {};
+      if (has('arisanGroups')) root.DB.arisanGroups = payload.arisanGroups && typeof payload.arisanGroups === 'object'
+        ? payload.arisanGroups : {};
       if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'
         ? payload.subscriptionTracker : { confirmed: [], dismissed: [] };
       if (has('zakatSettings')) root.DB.zakatSettings = payload.zakatSettings && typeof payload.zakatSettings === 'object'

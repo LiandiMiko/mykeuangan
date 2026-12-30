@@ -469,6 +469,30 @@
     return tx.tipe === 'Pemasukan' ? n : -n;
   }
 
+  function isCreditWalletKind(kind) {
+    const k = String(kind || '').trim().toLowerCase();
+    return k === 'credit_card' || k === 'paylater';
+  }
+
+  // v3.40: saldo negatif dompet kartu kredit/PayLater Rupiah adalah
+  // TAGIHAN (utang), bukan uang yang berkurang. Tagihan dipindah dari
+  // total kas ke total utang; kelebihan bayar (saldo positif) tetap
+  // terhitung uang. Kekayaan bersih tidak bergeser karena kas naik
+  // persis sebesar utang naik. Dompet kredit valas tidak disentuh:
+  // utang di total ini hanya Rupiah.
+  function creditBillsIdr(wallets, walletBalances) {
+    const byWallet = {};
+    let total = 0;
+    (Array.isArray(wallets) ? wallets : []).forEach((w) => {
+      if (!w || !isCreditWalletKind(w.kind) || walletCurrency(w) !== 'IDR') return;
+      const bal = Number(walletBalances && walletBalances[w.id]) || 0;
+      const bill = bal < 0 ? roundMoney(-bal, 'IDR') : 0;
+      byWallet[w.id] = bill;
+      total += bill;
+    });
+    return { total: roundMoney(total, 'IDR'), byWallet };
+  }
+
   function computeWalletBalances(wallets, transactions, transfers) {
     const bal = new Map(wallets.map(w => [w.id, Number(w.openingBalance) || 0]));
     const def = wallets.length ? wallets[0].id : null;
@@ -545,6 +569,11 @@
     // walletsTotal lama kini eksplisit total dompet IDR saja; untuk
     // data lama (semua IDR) nilainya identik dengan sebelumnya.
     const walletsTotal = wallets.length ? (idrRow ? idrRow.total : 0) : saldoKasFallback;
+    // walletsTotal/utangTotal di atas tetap mentah (paritas dengan
+    // agregat server, compareServerAggregates). Angka tampil memakai
+    // cashWalletsTotal/utangTotalWithCredit: tagihan kredit pindah
+    // dari kas ke utang, jumlah bersihnya sama.
+    const creditBills = creditBillsIdr(wallets, walletBalances);
     return {
       incomeTotal,
       expenseTotal,
@@ -556,7 +585,30 @@
       hasForeignWallets: totalsByCurrency.some((r) => r.currency !== 'IDR'),
       debtByCurrency,
       utangTotal,
-      piutangTotal
+      piutangTotal,
+      creditBillTotal: creditBills.total,
+      creditBillByWallet: creditBills.byWallet,
+      cashWalletsTotal: walletsTotal + creditBills.total,
+      utangTotalWithCredit: utangTotal + creditBills.total
+    };
+  }
+
+  // Satu aturan untuk semua angka ringkas (Dashboard, halaman Utang,
+  // payload AI/rasio): kas tanpa tagihan kredit, utang termasuk
+  // tagihan kredit. netWorth = kas + aset + piutang - utang.
+  function headlineTotals(flows, assetsTotal) {
+    const f = flows || {};
+    const hasSplit = Number.isFinite(f.cashWalletsTotal) && Number.isFinite(f.utangTotalWithCredit);
+    const saldoKas = hasSplit ? f.cashWalletsTotal : (Number(f.walletsTotal) || 0);
+    const utangTotal = hasSplit ? f.utangTotalWithCredit : (Number(f.utangTotal) || 0);
+    const piutangTotal = Number(f.piutangTotal) || 0;
+    const assets = Number(assetsTotal) || 0;
+    return {
+      saldoKas,
+      utangTotal,
+      piutangTotal,
+      creditBillTotal: Number(f.creditBillTotal) || 0,
+      netWorth: saldoKas + assets + piutangTotal - utangTotal
     };
   }
 
@@ -617,10 +669,15 @@
     const previousPeriod = shiftPeriod(period, -1);
     const insights = periodInsights(budgets, transactions, period, payrollDay);
     const flows = aggregateWalletAndPeriodFlows(transactions, wallets, transfers, period, payrollDay);
-    const { incomeTotal, expenseTotal, incomeByCat, expenseByCat, walletsTotal, utangTotal, piutangTotal } = flows;
+    const { incomeTotal, expenseTotal, incomeByCat, expenseByCat, piutangTotal } = flows;
 
     const assetsTotal = assets.reduce((sum, a) => sum + (Number(a.value) || 0), 0);
-    const netWorth = walletsTotal + assetsTotal + piutangTotal - utangTotal;
+    // v3.40: walletsTotal = kas tanpa tagihan kredit, utangTotal
+    // termasuk tagihan kredit (headlineTotals). netWorth identik.
+    const headline = headlineTotals(flows, assetsTotal);
+    const walletsTotal = headline.saldoKas;
+    const utangTotal = headline.utangTotal;
+    const netWorth = headline.netWorth;
     const netCashflow = incomeTotal - expenseTotal;
     const savingsRate = incomeTotal > 0 ? Number(((netCashflow / incomeTotal) * 100).toFixed(1)) : 0;
     const topExpenses = Array.from(expenseByCat.entries())
@@ -668,6 +725,7 @@
       assetsTotal,
       utangTotal,
       piutangTotal,
+      creditBillTotal: headline.creditBillTotal,
       netWorth,
       goalsSummary,
       recurringSummary
@@ -1143,6 +1201,7 @@
     reviewTotals, reviewCashFlow, parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
+    isCreditWalletKind, creditBillsIdr, headlineTotals,
     isValidIsoDay, addDaysIsoDay, addMonthsClamped, normalizeRecurringRule, nextRecurringOccurrence,
     recurringOccurrencesBetween, lastRecurringOccurrence, recurringIntervalLabel, detectRecurringCandidates
   };

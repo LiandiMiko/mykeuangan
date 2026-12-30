@@ -232,6 +232,9 @@
           const payBtn = credit.usedAmount > 0
             ? `<button type="button" data-action="swalClose|openTransferModal" data-args='${escapeHtmlJS(JSON.stringify(['pay_credit', w.id, Math.round(credit.usedAmount)]))}' class="mt-2.5 w-full min-h-10 px-3 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors">Bayar Tagihan Sekarang</button>`
             : '';
+          // v3.40: siklus tagihan, minimal bayar, simulasi cicilan
+          // (web/ui-kredit.js, dimuat saat tombol diketuk).
+          const cycleBtn = `<button type="button" data-action="swalClose|openCreditWalletSheet" data-args='${escapeHtmlJS(JSON.stringify([w.id]))}' class="mt-2 w-full min-h-11 px-3 py-2 rounded-xl border border-brand/30 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/10 transition-colors">${escapeHtmlJS(t('kredit.detail_long'))}</button>`;
           return `
             <div class="p-3 rounded-2xl border border-brand/25 bg-brand/5 space-y-2 text-xs">
               <div class="flex items-center justify-between gap-2">
@@ -247,6 +250,7 @@
               </div>
               <p class="text-slate-600 dark:text-slate-300">${credit.billingDay ? 'Cetak tgl ' + credit.billingDay + ' · ' : ''}${dueInfo}</p>
               ${payBtn}
+              ${cycleBtn}
             </div>`;
         })()
       : '';
@@ -281,7 +285,7 @@
       denyButtonText: t('wallet.reconcile_btn'),
       confirmButtonText: 'Filter di Laporan',
       cancelButtonText: t('btn.tutup'),
-      customClass: { popup: getSwalClass() }
+      customClass: { popup: (getSwalClass() + ' mk-sensitive-swal').trim() }
     });
     if (res.isDenied && typeof root.reconcileWalletBalance === 'function') {
       await root.reconcileWalletBalance(walletId);

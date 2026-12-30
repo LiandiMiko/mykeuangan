@@ -46,6 +46,7 @@ apply tests/sql/delete-account-password-attempts-regression.sql
 apply tests/sql/transaction-write-rpc-v2-regression.sql
 # Gelombang 2 v3.28 (belum terpasang ke produksi saat ditambahkan).
 apply tests/sql/client-errors-regression.sql
+apply tests/sql/20261230130000_fx_rates_daily.sql
 apply tests/sql/cron-watchdog-regression.sql
 # Review H2: log_client_error kalah advisory lock -> false tanpa antre.
 bash tests/sql/client-errors-trylock.sh
@@ -56,3 +57,7 @@ apply tests/sql/telegram-pending-kinds-regression.sql
 apply supabase/migrations/20261230090000_dormancy_grace.sql
 apply tests/sql/dormancy-regression.sql
 apply tests/sql/dormancy-grace-regression.sql
+# Gelombang 4 v3.40 (belum terpasang ke produksi saat ditambahkan).
+apply tests/sql/fx-rates-daily-regression.sql
+apply tests/sql/20261230130100_setting_write_token.sql
+apply tests/sql/setting-write-token-regression.sql

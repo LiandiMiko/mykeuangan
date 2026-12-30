@@ -228,14 +228,21 @@
           // G5: widget menampilkan saldo Rupiah saja; saldo valas
           // tidak dicampur (kontrak snapshot v1 tidak berubah).
           var idrIds = {};
+          var creditIds = {};
           var hasWallets = Array.isArray(db.wallets) && db.wallets.length > 0;
           (db.wallets || []).forEach(function (w) {
             if (String((w && w.currency) || 'IDR').toUpperCase() === 'IDR') idrIds[w.id] = true;
+            var kind = String((w && w.kind) || '').toLowerCase();
+            if (kind === 'credit_card' || kind === 'paylater') creditIds[w.id] = true;
           });
+          // v3.40: sama dengan Uang Aktif Dashboard — tagihan kartu
+          // kredit/PayLater (saldo negatif) adalah utang, bukan uang.
           saldo = Object.keys(wb).reduce(function (acc, key) {
             if (hasWallets && !idrIds[key]) return acc;
             var v = Number(wb[key]);
-            return acc + (Number.isFinite(v) ? v : 0);
+            if (!Number.isFinite(v)) return acc;
+            if (creditIds[key] && v < 0) return acc;
+            return acc + v;
           }, 0);
         } catch (_) { saldo = null; }
       }

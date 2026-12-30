@@ -533,3 +533,59 @@ test('PIN unlock single-flight: dua verify bersamaan (shell + bootAuth) berbagi 
   assert.equal(prompts.filter((p) => p.title === 'pin.wrong').length, 0,
     'dialog PIN salah tidak boleh muncul');
 });
+
+test('v3.30 review F7: toast "tersimpan" yang menggantikan prompt PIN tidak dihitung PIN salah', async () => {
+  // Simpan arisan/dompet kredit selesai SESUDAH app terkunci karena idle:
+  // Swal.fire(toast sukses) menggantikan prompt PIN (SweetAlert2 hanya
+  // satu popup). Prompt lama resolve isDismissed — dulu dihitung PIN
+  // salah (recordFailedPinAttempt). Kini prompt PIN tampil lagi.
+  const sandbox = loadPinStack(makeSandbox());
+  assert.equal(await sandbox.__mkFeat.saveInitialAppPin('1234'), true);
+  sandbox.__mkSb.clearPinSessionKey();
+  sandbox.__mkFeat.clearPinDataKey();
+  sandbox.sessionStorage.removeItem('mk_pin_unlocked');
+
+  let openDialog = null;
+  const prompts = [];
+  sandbox.Swal.fire = (opts) => {
+    prompts.push(opts || {});
+    if (openDialog) { const d = openDialog; openDialog = null; d.resolve({ isDismissed: true, dismiss: undefined }); }
+    return new Promise((resolve) => { openDialog = { opts: opts || {}, resolve }; });
+  };
+  const verify = sandbox.__mkFeat.verifyAppPinIfEnabled();
+  await tick(100);
+  assert.equal(prompts.filter((p) => p.input === 'password').length, 1);
+
+  // Modul lain menampilkan toast sukses -> prompt PIN tergantikan.
+  sandbox.Swal.fire({ icon: 'success', title: 'arisan.saved', timer: 1100, showConfirmButton: false });
+  await tick(100);
+  // Toast itu digantikan lagi oleh prompt PIN baru (bukan dialog "PIN salah").
+  const pinPrompts = prompts.filter((p) => p.input === 'password');
+  assert.equal(pinPrompts.length, 2, 'prompt PIN ditampilkan lagi');
+  assert.equal(prompts.filter((p) => p.title === 'pin.wrong').length, 0, 'tidak ada dialog PIN salah');
+  let st = await sandbox.__mkFeat.pinLock.readPinLockState();
+  assert.equal(st.attempts, 0, 'popup tergantikan bukan percobaan salah');
+  assert.equal(st.failuresTotal, 0);
+
+  const d = openDialog; openDialog = null;
+  d.resolve({ isConfirmed: true, value: '1234' });
+  assert.equal(await verify, true);
+  st = await sandbox.__mkFeat.pinLock.readPinLockState();
+  assert.equal(st.attempts, 0);
+
+  // Keluar yang sah (tombol "Keluar" = isDenied) tetap logout.
+  sandbox.__mkSb.clearPinSessionKey();
+  sandbox.__mkFeat.clearPinDataKey();
+  sandbox.sessionStorage.removeItem('mk_pin_unlocked');
+  let loggedOut = false;
+  sandbox.logout = () => { loggedOut = true; };
+  const verify2 = sandbox.__mkFeat.verifyAppPinIfEnabled();
+  await tick(100);
+  const d2 = openDialog; openDialog = null;
+  d2.resolve({ isDenied: true });
+  assert.equal(await verify2, false);
+  assert.equal(loggedOut, true);
+  // PIN salah sungguhan tetap tercatat.
+  const account = fs.readFileSync('web/ui-feat-account.js', 'utf8');
+  assert.match(account, /if \(res\.isDenied\) \{ if \(typeof root\.logout === 'function'\) root\.logout\(\); return false; \}\n[\s\S]{0,600}if \(res\.isDismissed\) continue;\n        const pin = String\(res\.value \|\| ''\)\.trim\(\);/);
+});
