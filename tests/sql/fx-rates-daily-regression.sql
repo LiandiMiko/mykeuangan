@@ -172,11 +172,12 @@ begin
 end $$;
 reset role;
 
--- Watchdog v3.28 ikut mengawasi job fx_rates (ambang 26 jam).
+-- Watchdog v3.28 ikut mengawasi job fx_rates (ambang 26 jam). Sejak
+-- audit 096 baris daftar job boleh membawa nama jadwal pg_cron-nya.
 do $$
 begin
   if pg_get_functiondef('public.cron_watchdog_claim_alerts(timestamptz)'::regprocedure)
-     !~ $re$\('fx_rates', interval '26 hours'\)$re$ then
+     !~ $re$\('fx_rates', interval '26 hours'(, 'mk-fx-rates')?\)$re$ then
     raise exception 'watchdog belum mengawasi fx_rates';
   end if;
 end $$;

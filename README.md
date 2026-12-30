@@ -987,6 +987,15 @@ Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURIT
 
 Sudah terpasang di produksi dengan ledger `20261230163805`. Fungsi `archive_debt_v1` memeriksa pemilik dan versi transaksi. Fungsi `get_financial_aggregates` mengecualikan arsip dari saldo utang dan piutang. Bot v46 memakai aturan yang sama. Arsip tidak mencatat pembayaran. Klien lama bisa tetap menampilkan utang yang sudah diarsipkan. Gunakan versi terbaru sebelum memeriksa total.
 
+#### Step 85 — Watchdog melewati jadwal cron yang sengaja dijeda
+
+~~~sql
+-- Kandidat: tests/sql/candidate-watchdog-skip-paused.sql
+-- Sesudah terpasang: supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql
+~~~
+
+**Belum terpasang.** Menambah `public.cron_jobs_paused()` (SECURITY DEFINER, `search_path` kosong, hanya mengembalikan nama jadwal pg_cron yang `active = false`, EXECUTE hanya `service_role`) dan membuat ulang `cron_watchdog_claim_alerts()` dengan nama jadwal per job. Job yang jadwalnya ada tetapi dijeda, misalnya `mk-account-cleanup`, tidak lagi memicu alarm basi harian; begitu jadwalnya diaktifkan, alarmnya kembali. Jadwal yang hilang tetap memicu alarm. Bila skema `cron` tidak ada atau tidak terbaca, tidak ada job yang dianggap dijeda. Regresi sintetis: `tests/sql/watchdog-skip-paused-regression.sql` (stub `cron.job`, di-rollback) dan `tests/sql/cron-watchdog-regression.sql` yang diulang sesudah kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `watchdog_skip_paused_cron`, lalu pindahkan berkas ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Jalankan sesudah Step 84.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.

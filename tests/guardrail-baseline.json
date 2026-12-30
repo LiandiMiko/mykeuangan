@@ -3,7 +3,8 @@
     "Jumlah minimum test() dan assert per berkas tes inti. Gerbang tests/guardrail-agen.test.js gagal bila angka turun.",
     "Menurunkan angka di sini hanya boleh bila perilakunya memang sengaja berubah; sebut berkas dan alasannya di catatan audit rilis.",
     "Menambah tes boleh kapan saja; naikkan angka di sini supaya tes baru ikut terlindungi.",
-    "Audit 094 (Q8): semua angka dinaikkan ke hitungan 30 Des 2026; v340-review-keamanan, v340-arisan, konfirmasi-telegram, v340-sambungan-kredit-arisan, guardrail-agen dan regresi SQL dormancy-rebase-schedule ikut dikunci."
+    "Audit 094 (Q8): semua angka dinaikkan ke hitungan 30 Des 2026; v340-review-keamanan, v340-arisan, konfirmasi-telegram, v340-sambungan-kredit-arisan, guardrail-agen dan regresi SQL dormancy-rebase-schedule ikut dikunci.",
+    "Audit 096: tests/v340-watchdog-jadwal-dijeda.test.js ikut dikunci."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -93,6 +94,10 @@
     "tests/sql/dormancy-rebase-schedule-regression.sql": {
       "tests": 0,
       "asserts": 27
+    },
+    "tests/v340-watchdog-jadwal-dijeda.test.js": {
+      "tests": 3,
+      "asserts": 24
     }
   }
 }

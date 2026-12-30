@@ -64,5 +64,10 @@ apply tests/sql/dormancy-rebase-schedule-regression.sql
 # Gelombang 4 v3.40.
 apply tests/sql/fx-rates-daily-regression.sql
 apply tests/sql/setting-write-token-regression.sql
-
 apply tests/sql/debt-archive-regression.sql
+# Audit 096: watchdog melewati jadwal pg_cron yang sengaja dijeda.
+# Kandidat sampai pemilik mengizinkan pemasangan (pola dormancy_rebase_schedule).
+apply tests/sql/candidate-watchdog-skip-paused.sql
+apply tests/sql/cron-watchdog-regression.sql
+apply tests/sql/fx-rates-daily-regression.sql
+apply tests/sql/watchdog-skip-paused-regression.sql

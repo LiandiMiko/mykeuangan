@@ -119,6 +119,7 @@
       "bukti": [
         "CI 52738390387, Edge Functions 52738390467, Playwright 52738390380, APK 52738390398 pada 850824c, semua success",
         "Deploy lewat MCP deploy_edge_function: 15 berkas dari git archive 850824c (telegram-bot/*.ts + _shared/supabase-key-from-env.ts), entrypoint telegram-bot/index.ts. Hanya fx-rates.ts (baru) dan jobs.ts yang berbeda dari v44. Perbandingan per byte dengan isi terpasang belum dilakukan; fungsi boot dan job kurs berjalan.",
+        "Diperiksa kemudian 30 Des sekitar 16.45 UTC: get_edge_function telegram-bot v45 dibandingkan per byte oleh skrip dengan git show 850824c, 15/15 berkas sama persis.",
         "Probe sesudah deploy: GET 405, OPTIONS 204, POST tanpa secret 403, POST dengan secret salah 403"
       ]
     },
@@ -182,6 +183,7 @@
       },
       "bukti": [
         "Deploy MCP dari git archive 98fffff: account-cleanup/index.ts, account-cleanup/logic.ts, _shared/supabase-key-from-env.ts; entrypoint account-cleanup/index.ts, verify_jwt=false. Berisi I1 (fetchPendingRequestUserIds) dan review L1 (notifikasi hapus memakai aktivitas nyata). Perbandingan per byte dengan isi terpasang belum dilakukan; fungsi boot dan menjawab probe.",
+        "Diperiksa kemudian 30 Des sekitar 16.40 UTC: get_edge_function account-cleanup v15 dibandingkan per byte oleh skrip dengan git show 98fffff, 3/3 berkas sama persis.",
         "Probe: GET 405, OPTIONS 200, POST tanpa secret 403, POST dengan secret salah 403. Tidak ada POST dengan secret asli; cron_job_runs account-cleanup 30 menit terakhir: 0.",
         "DORMANCY_ENABLED tidak diubah; mk-account-cleanup tetap active=false."
       ]
