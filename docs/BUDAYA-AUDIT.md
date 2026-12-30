@@ -102,8 +102,8 @@ Setiap rilis membawa satu berkas `anti-slop/audit-NNN-<topik>-<tanggal>.md`:
 - Isinya menyebut versi `vX.Y.Z` dan baseline SHA.
 - Bagian yang **wajib** ada:
   1. **Implementasi:** tabel ID → perubahan.
-  2. **Review keamanan:** tabel temuan dengan kolom Severity → status (diperbaiki / diterima beserta alasan). Sebutkan siapa reviewer-nya (agen atau sesi lain dari penulis).
-  3. **Verifikasi:** tabel pemeriksaan → status → bukti. Wajib memuat hasil suite penuh `UTC` dan `Asia/Jakarta` (jumlah pass/total), run Actions, dan probe produksi.
+  2. **Review keamanan:** tabel temuan dengan kolom Severity → status (diperbaiki / diterima beserta alasan). Tulis baris `Reviewer:` yang menyebut agen atau vendor reviewer, dan apakah ia sesi lain dari penulis.
+  3. **Verifikasi:** tabel pemeriksaan → status → bukti. Wajib memuat hasil suite penuh `UTC` dan `Asia/Jakarta` dalam bentuk angka pass/total (misalnya `UTC 1.893/1.893`), run Actions, dan probe produksi. Untuk versi sesudah v3.40.0, angka suite dan baris `Reviewer:` dikunci `tests/guardrail-agen.test.js`.
   4. **Pemulihan:** cara revert atau menonaktifkan bila terjadi regresi, termasuk urutan produksi.
 - Bagian tambahan bila relevan: catatan integrasi (konflik merge, tes yang gagal acak beserta perbaikannya) dan hal yang belum diverifikasi.
 
@@ -119,7 +119,7 @@ Setiap rilis membawa satu berkas `anti-slop/audit-NNN-<topik>-<tanggal>.md`:
 Urutan tetap untuk setiap perubahan produksi:
 
 1. Siapkan dan uji semuanya di lokal/CI lebih dulu. Untuk migrasi, sertakan regresi SQL. Suite penuh harus **hijau di CI pada commit yang akan dipasang**; hasil hijau sebagian tidak cukup.
-2. Minta izin pemilik dengan daftar tindakan yang tepat: nama migrasi, fungsi yang di-deploy (lengkap dengan `verify_jwt`), blok jadwal, dan run percobaan. Tunggu jawaban di chat, lalu catat kutipan dan waktunya di `docs/log-produksi.json`. Tes guardrail menolak migrasi terpasang yang tidak punya entri di log ini.
+2. Minta izin pemilik dengan daftar tindakan yang tepat: nama migrasi, fungsi yang di-deploy (lengkap dengan `verify_jwt`), blok jadwal, dan run percobaan. Tunggu jawaban di chat, lalu catat kutipan dan waktunya di `docs/log-produksi.json`, bersama `permintaan`: teks tindakan dan target persis seperti yang diajukan sebelum izin. Tes guardrail menolak migrasi terpasang yang tidak punya entri di log ini, dan entri baru tanpa `permintaan`.
 3. Pasang migrasi lewat MCP `apply_migration` dengan nama yang sama dengan berkasnya. Konfirmasi MCP kedaluwarsa sekitar 10 menit, jadi minta ulang bila lewat.
 4. Catat `ledgerVersion` dari buku besar ke manifest (`status: "applied"`), lalu ubah langkah di README menjadi "Sudah terpasang".
 5. Deploy fungsi bersama semua berkasnya plus `../_shared/*`, lalu probe:

@@ -2,8 +2,19 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 30 Desember 2026 oleh Codex.
-**Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan branch `docs/verifikasi-3400`.
+**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `fix/audit-094-sisa`, audit 094).
+**Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan branch `docs/verifikasi-3400` (PR #115, `0c7a885`).
+
+## Ringkas: yang menunggu
+
+| Hal | Status | Langkah berikutnya |
+|---|---|---|
+| Audit 094 (sisa audit lintas vendor) | Branch `fix/audit-094-sisa` dari `0c7a885`, belum di-push, versi tetap v3.40.0 | Push dan PR. Merge baru bisa sesudah migrasi D1-sisa terpasang (gerbang drift). Merge menerbitkan Pages dengan perubahan klien G4-L1 dan G4-L2. APK menyusul lewat PR #116. |
+| PR #116 (rilis patch berikutnya, draft) | Menyusul, catatan audit 093 | Membawa perubahan klien ke APK. Nomor versinya sengaja tidak ditulis di sini supaya guardrail serah terima tetap menagih pembaruan dokumen ini saat PR itu merge. |
+| Migrasi `20261230140000_dormancy_rebase_schedule` (D1-sisa) | **Belum terpasang.** Manifest `pending`, gerbang drift CI merah sampai terpasang. | Izin pemilik, pasang, catat ledger, lalu deploy `account-cleanup`. Lihat "Langkah produksi" di bawah. |
+| Fitur kurs harian | **Belum aktif** | Deploy `telegram-bot`, uji, jadwal `mk-fx-rates`. Lihat "Langkah produksi". |
+| Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
+| Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
 
 ## Verifikasi v3.40.0
 
@@ -15,9 +26,67 @@ Audit 091 memuat bukti CI. Dua uji tinggi tombol Ramp lulus setelah diulang. Uji
 
 Migrasi `dormancy_grace` terpasang pada 30 Desember. Ledger, isi fungsi, hak akses dan status cron sudah diperiksa. Edge `account-cleanup` v14 dan `telegram-bot` v44 aktif dari 0810c6c. Semua 17 berkas cocok. Kedua fungsi menolak POST tanpa secret (403). Konfirmasi Telegram lama kedaluwarsa. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
 
+## Audit 094 · sisa audit lintas vendor (30 Desember 2026)
+
+Audit independen Claude (akatsuki dan kage) atas v3.39.1–v3.40.0 karya ChatGPT/Codex tidak menemukan temuan critical atau high. Sisa temuannya diperbaiki di satu branch tanpa kenaikan versi. Rinciannya di `anti-slop/audit-094-sisa-audit-chatgpt-2026-12-30.md`.
+
+- **D1-sisa (medium, laten):** migrasi baru `20261230140000_dormancy_rebase_schedule.sql`. Saat akun lama di-suspend, `dormant_since` dimajukan ke hari ke-20 dan `reminder_day` dipotong ke 20. Jadwalnya jadi pengingat 21/28, peringatan 29, hapus paling cepat 30, sesuai Privasi dan Syarat. Kalimat transisi ditambahkan ke `web/privacy.html` dan `web/terms.html`.
+- **I1-sisa (info):** `account-cleanup` membaca `unsuspend_requests` berstatus pending sekali per run sebelum klasifikasi, jadi token bot akun yang ditahan tidak didekripsi. `nextDayDate` dihapus.
+- **G4-L1 (low):** detail transfer dan dialog sisa utang PayLater kini ditutup saat aplikasi terkunci.
+- **G4-L2 (low):** restore pengaturan kredit bersifat tambah-saja di server, demo, antrean offline dan hidrasi. Dompet yang sudah diatur perangkat lain tidak ditimpa, dan jumlah yang dilewati dilaporkan.
+- **Guardrail Q7–Q10:** catatan audit versi > 3.40.0 wajib memuat angka suite `UTC N/N` dan `Asia/Jakarta N/N` serta baris `Reviewer:`. Baseline tes dinaikkan. Audit `service_role` bot mencakup semua modul. Entri log produksi baru wajib punya `permintaan`.
+- **Addendum audit 092:** isi yang hanya dibawa merge `2a258d6`, hasil review lintas vendor, dan catatan bahwa reviewer v3.40.0 adalah subagen sesi penulis.
+
+**Temuan proses yang tersisa:** Q6 (first-load naik sekitar 21 KB gzip di v3.40.0) dan Q12–Q14. Rinciannya ada di laporan audit lintas vendor 30 Desember dan belum dikerjakan di branch ini.
+
+### Retensi kurs (Q4)
+
+Job `fx_rates` menghapus kurs lebih tua dari 90 hari langsung lewat service role (`supabase/functions/telegram-bot/jobs.ts`, `delete().lt('rate_date', cutoff)`) sesudah upsert berhasil. Cara ini dipertahankan karena lebih sederhana dan sudah diuji di `tests/v340-kurs-otomatis.test.js`. Fungsi `public.purge_fx_rates_daily(integer)` dari migrasi `fx_rates_daily` terpasang di produksi tetapi tidak dipanggil siapa pun.
+
+Rencana drop, **menunggu izin pemilik**:
+
+1. Buat migrasi baru dengan stempel sesudah migrasi terpasang terakhir. Isinya `drop function if exists public.purge_fx_rates_daily(integer);`.
+2. Hapus pemeriksaan grant fungsi itu dari `tests/sql/fx-rates-daily-regression.sql`, lalu ganti dengan pemeriksaan bahwa fungsinya sudah tidak ada.
+3. Perbarui README Step 81.
+4. Minta izin dengan permintaan: "Pasang migrasi `<stempel>_drop_purge_fx_rates_daily.sql` ke produksi `usauytablxbiktnepwsi` lewat apply_migration". Catat kutipan izin dan `permintaan` di `docs/log-produksi.json`.
+
+### Langkah produksi (menunggu izin per tindakan)
+
+Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit yang dipasang, dan `permintaan` serta kutipan izin dicatat di `docs/log-produksi.json`.
+
+**A. Migrasi D1-sisa lalu deploy `account-cleanup`**
+
+0. Putuskan dulu soal CI. AGENTS mewajibkan CI hijau pada commit yang dipasang, padahal selama manifest `pending` job verify merah di gerbang drift. Ada dua pilihan: (a) pemilik menerima CI yang merah hanya di gerbang drift, seperti konvensi v3.28; atau (b) migrasi dipindah sementara ke `tests/sql/candidate-dormancy-rebase-schedule.sql`, seperti `dormancy_grace` sebelum terpasang.
+1. Pasang `supabase/migrations/20261230140000_dormancy_rebase_schedule.sql` lewat MCP `apply_migration` dengan nama `dormancy_rebase_schedule`. Isinya hanya `create or replace function public.advance_dormancy` beserta revoke dan grant yang sama.
+2. Verifikasi read-only:
+   - baris ledger baru di `supabase_migrations.schema_migrations`;
+   - `pg_get_functiondef('public.advance_dormancy(uuid,text,int,boolean)'::regprocedure)` memuat `greatest(base,((today-20)` dan `least(coalesce(reminder_day,0),20)`;
+   - `SECURITY DEFINER`, `search_path=''`;
+   - EXECUTE hanya untuk `service_role`, tidak untuk `anon` dan `authenticated`;
+   - `mk-account-cleanup` tetap `active=false`.
+3. Isi `ledgerVersion` di manifest dan ubah status menjadi `applied`. Ubah README Step 83 menjadi "Sudah terpasang".
+4. Deploy `account-cleanup` dari commit yang sama, `verify_jwt=false`, tiga berkas: `index.ts`, `logic.ts`, `../_shared/supabase-key-from-env.ts`.
+5. Probe: GET 405, OPTIONS 200, POST tanpa secret 403.
+6. Jangan menyalakan `DORMANCY_ENABLED` dan jangan mengaktifkan cron `mk-account-cleanup`. Keduanya butuh keputusan pemilik yang terpisah.
+
+**B. Aktivasi kurs harian**
+
+1. Deploy `telegram-bot` dari `main` dengan 15 berkas: 14 berkas `supabase/functions/telegram-bot/*.ts` ditambah `../_shared/supabase-key-from-env.ts`. `verify_jwt=false`.
+2. Probe: GET 405, OPTIONS 204, POST tanpa secret 403.
+3. Jalankan job sekali: POST `{"job":"fx_rates"}` dengan `x-cron-secret`. Cek `cron_job_runs` berstatus `ok` dan sembilan baris di `fx_rates_daily`.
+4. Pasang jadwal `mk-fx-rates` dari blok di `supabase/schedule.sql` (`0 0 * * *`, 07.00 WIB).
+5. Sesudah run terjadwal pertama, pastikan watchdog tidak lagi mengirim alarm `fx_rates`.
+
 ## Kondisi produksi
 
 Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa ulang pada 30 Desember.
+
+Ringkasan 30 Desember (dari audit lintas vendor; sesi ini tidak membaca produksi):
+
+- Migrasi `dormancy_grace`, `fx_rates_daily` dan `setting_write_token` terpasang.
+- `telegram-bot` v44 dan `account-cleanup` v14 berjalan dari `0810c6c`.
+- Migrasi `20261230140000_dormancy_rebase_schedule` belum terpasang.
+- **Fitur kurs belum aktif.** Job `fx_rates` belum ter-deploy karena `telegram-bot` v44 dibuat sebelum `fx-rates.ts`. Jadwal `mk-fx-rates` belum ada. Watchdog mengirim alarm `fx_rates` basi setiap hari sampai job berjalan.
 
 **Migrasi terakhir di buku besar:**
 
@@ -41,6 +110,7 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 | `mk-reminders` | — | Aktif |
 | `mk-snapshot` | — | Aktif |
 | `mk-webauthn-purge` | — | Aktif |
+| `mk-fx-rates` | `0 0 * * *` (di `supabase/schedule.sql`) | **Belum dijadwalkan.** Tunggu deploy `telegram-bot` dan satu run manual (Langkah produksi B). |
 
 **Edge Function:**
 
@@ -79,7 +149,8 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 ## Menunggu pemilik
 
 - **Backup DB harian:** isi `SUPABASE_DB_URL` dan `BACKUP_ENCRYPTION_PUBLIC_KEY` di Environment `backup` (lihat `docs/BACKUP-DB.md`). Sampai diisi, workflow hanya menulis notice dan tidak membuat backup.
-- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085).
+- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085), dan baru boleh dipertimbangkan sesudah migrasi D1-sisa terpasang dan `account-cleanup` di-deploy ulang (Langkah produksi A).
+- **Migrasi D1-sisa, deploy `account-cleanup`, aktivasi kurs, drop `purge_fx_rates_daily`, arsip branch usang:** masing-masing butuh izin tersendiri (lihat "Ringkas: yang menunggu").
 - **Firebase untuk push FCM, dan keputusan pindah region ke Singapura:** keduanya belum dikerjakan.
 
 ## Audit ulang v3.30.0–v3.39.0 (29 Desember 2026)
@@ -90,9 +161,9 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 
 | Temuan | Severity | Status |
 |---|---|---|
-| D1: bila `DORMANCY_ENABLED=true`, akun yang sudah lama tidak aktif menerima pengingat, lalu suspend H+1, peringatan H+2, dan hapus H+3. Ini bertentangan dengan jadwal 7/14/20/30 di `web/privacy.html` dan `web/terms.html`. Penyebabnya: cabang suspend `20261228160000_dormancy.sql:248` dan `account-cleanup/logic.ts:104` tidak mensyaratkan jarak dari pengingat terakhir. | medium | **Belum diperbaiki.** Jangan aktifkan `DORMANCY_ENABLED` atau `mk-account-cleanup` sebelum ada migrasi baru dengan syarat `d - prior >= 6` (SQL + Edge), tes regresi d=100, dan preview jumlah backlog. |
+| D1: bila `DORMANCY_ENABLED=true`, akun yang sudah lama tidak aktif menerima pengingat, lalu suspend H+1, peringatan H+2, dan hapus H+3. Ini bertentangan dengan jadwal 7/14/20/30 di `web/privacy.html` dan `web/terms.html`. Penyebabnya: cabang suspend `20261228160000_dormancy.sql:248` dan `account-cleanup/logic.ts:104` tidak mensyaratkan jarak dari pengingat terakhir. | medium | Jarak 6 hari terpasang lewat `dormancy_grace`. Sisanya (jadwal sesudah suspend) ada di migrasi `20261230140000` audit 094, **belum terpasang**. Jangan aktifkan `DORMANCY_ENABLED` atau `mk-account-cleanup` sebelum migrasi itu terpasang, `account-cleanup` di-deploy ulang, dan backlog dipreview. |
 | T1: alur konfirmasi Telegram lama (`index.ts:49-57`, `ai.ts:284/327`) tidak atomik dan `callback_data` statis. Akibatnya ketuk ganda bisa mencatat dua kali, dan Simpan pada pratinjau lama bisa menyimpan draf terbaru. Masalah ini sudah ada sebelum v3.30. | low | Belum diperbaiki. Perbaikannya: nonce per pratinjau dan konsumsi atomik, mengikuti pola `take()` di `wizard.ts`. |
-| I1: `logic.ts:115` membaca `user.pending`, padahal field itu tidak pernah diisi. Keputusan tetap diambil di SQL. | info | Bersihkan saat D1 diperbaiki. |
+| I1: `logic.ts:115` membaca `user.pending`, padahal field itu tidak pernah diisi. Keputusan tetap diambil di SQL. | info | Revalidasi mengisi `pending` sejak v3.39.1. Pengisian sekali per run sebelum klasifikasi menyusul di audit 094 (perlu deploy `account-cleanup`). |
 | I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | Pertimbangkan dibersihkan saat hapus akun. |
 
 **Klaim di catatan audit 085–089 yang tidak tepat:**
