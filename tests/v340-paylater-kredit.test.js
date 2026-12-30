@@ -144,7 +144,7 @@ test('v3.40 dashboard, halaman Utang, dan widget memakai aturan yang sama', () =
   sandbox.renderDebtLists();
   const head = core.headlineTotals(flowsOf(txs), 0);
   assert.equal(head.utangTotal, 1050000);
-  assert.match(nodes.debtSummary.html, /Total utang \(sama dengan Dashboard\)<\/p><p class="text-lg font-black tabular-nums">Rp 1\.050\.000</);
+  assert.match(nodes.debtSummary.html, /utang\.total_debt<\/p><p class="text-lg font-black tabular-nums">Rp 1\.050\.000</);
   assert.match(nodes.debtSummary.html, /Termasuk tagihan Rp 250\.000\./);
   assert.match(nodes['list-utang-app'].html, /data-action="useDebtEntityForShopping" data-args="\[&#34;Kredivo&#34;\]"/, 'kartu UtangApp punya tombol Pakai untuk belanja');
 

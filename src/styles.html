@@ -5116,4 +5116,102 @@
     contain:none;
   }
 
+  /* Gelombang 6: angka keuangan dapat membungkus tanpa elipsis. */
+  .mk-budget-amounts > div > p,
+  #debtSummary .tabular-nums,
+  #dashTitle,
+  #view-dashboard .mk-hero-strip p {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+  #view-dashboard .mk-hero-strip .mk-privacy-target { max-width: 100%; }
+  #view-dashboard .mk-hero-strip > div:first-child { flex-wrap: wrap; }
+  #view-dashboard .mk-hero-strip > div:first-child p:first-child { margin-right: auto; }
+  #budgetTools > div { margin-top: .625rem; }
+  #budgetTools[open] > summary .ph-caret-down { transform: rotate(180deg); }
+  #view-budgeting [data-budget-subtabs],
+  #view-settings [id^="settings-"][tabindex="-1"] {
+    scroll-margin-block-start: calc(var(--mk-app-header-h, 4rem) + 1rem);
+  }
+  #view-settings [id^="settings-"][tabindex="-1"]:focus {
+    outline: 2px solid var(--color-brand-ink);
+    outline-offset: -3px;
+    border-radius: var(--mk-control-radius);
+  }
+  #view-settings .mk-settings-jumps button,
+  #view-budgeting [data-budget-tab] {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  :is(#view-laporan,#view-aset) .mk-page-header :is(button,summary) > .truncate {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    text-overflow: clip;
+  }
+  :is(#view-laporan,#view-aset) .mk-page-header :is(button,summary) { min-width: 0; }
+  #view-utang [data-debt-action] { min-height:44px; min-width:44px; }
+  #view-utang [data-action="manageDebtEntity"] { min-height:44px; }
+  @media (min-width:640px) {
+    #view-aset .mk-page-header > .grid { flex-wrap:wrap; justify-content:flex-end; }
+    #view-budgeting .mk-page-header { flex-wrap:wrap; }
+    #budgetTools[open] { width:100%; }
+    #budgetTools > div > button { flex:1 1 0; }
+    #view-aset .mk-page-header > div:first-child { min-width: 12rem; }
+  }
+  @media (max-width:639px) {
+    /* Kontrol privasi global tetap terlihat di header saat menggulir. */
+    #view-dashboard .mk-hero #heroHideNominalBtn { display:none; }
+    #dashSavedCell > div { flex-wrap:wrap; }
+    #view-dashboard .mk-hero-strip > div { grid-column: 1 / -1; }
+    #view-dashboard .mk-hero-strip > div:not(:first-child):not(#dashSavedCell) {
+      display:grid;
+      grid-template-columns:auto minmax(0,1fr);
+      align-items:baseline;
+      column-gap:.5rem;
+      padding:.625rem .875rem;
+    }
+    #view-dashboard .mk-hero-strip > div:not(:first-child):not(#dashSavedCell) p:nth-child(2) {
+      text-align:end;
+      margin:0;
+      font-size:.875rem;
+    }
+    #view-dashboard .mk-hero-strip p[aria-live] {
+      grid-column:1/-1;
+      text-align:end;
+    }
+    #view-budgeting [data-budget-subtabs] {
+      display:grid;
+      grid-template-columns:repeat(2,minmax(0,1fr));
+      overflow:visible;
+    }
+    #view-budgeting [data-budget-tab] { padding:.5rem; }
+    #view-budgeting .mk-budget-amounts { grid-template-columns:minmax(0,1fr); gap:.5rem; }
+    #view-budgeting .mk-budget-amounts > div {
+      display:grid;
+      grid-template-columns:auto minmax(0,1fr);
+      gap:.5rem;
+      align-items:baseline;
+    }
+    #view-budgeting .mk-budget-amounts p:last-child { text-align:end; }
+    #view-budgeting .mk-budget-amounts > div:last-child {
+      border-top:1px solid var(--mk-outline-subtle);
+      padding-top:.5rem;
+    }
+    :is(#view-aset,#view-laporan) .mk-page-header :is(button,summary) {
+      padding-inline:.5rem;
+      min-height:44px;
+    }
+    #view-laporan .mk-page-header .grid { align-items:stretch; }
+    #view-laporan .mk-page-header details:not([open]) > summary { height:100%; }
+    #view-settings .mk-settings-jumps { gap:.375rem; }
+    #view-settings .mk-settings-jumps button { padding-inline:.25rem; }
+    #view-utang .mk-page-header .mk-page-icon { display:none; }
+    #debtSummary > div > div { padding:.75rem; }
+  }
+  @media (max-width:399px) {
+    #view-utang [data-debt-action="edit"], #view-utang [data-debt-action="delete"] { flex-shrink:0; }
+    #view-utang [data-debt-group] { max-width:100%; }
+  }
 </style>
