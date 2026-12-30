@@ -75,6 +75,25 @@
     </div>
     <div id="budgetForecastCard" class="mb-4"></div>
     <div id="budgetInsights" class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4" aria-live="polite"></div>
+    <details id="cashReview" class="group mk-card-surface mb-4 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-sm">
+      <summary class="flex items-center gap-3 cursor-pointer list-none p-4 sm:px-5 font-bold">
+        <i class="ph ph-trend-up text-xl rounded-xl p-2 bg-brand/10 text-brand dark:text-brand-ink" aria-hidden="true"></i>
+        <span class="flex-1"><span data-i18n="review.monthly_review">Evaluasi bulanan</span>
+          <span class="block text-xs font-medium text-slate-500 dark:text-slate-400" data-i18n="review.preview">Simulasi hemat dan target · IDR</span>
+        </span>
+        <i class="ph ph-caret-down group-open:rotate-180" aria-hidden="true"></i>
+      </summary>
+      <div role="status" class="px-4 sm:px-5 space-y-3 break-words pb-3"></div>
+      <label hidden class="mx-4 sm:mx-5">
+        <span class="font-semibold">Kurangi kategori terbesar</span>
+      <select data-action="renderCashReview" data-action-on="change" class="min-h-11 p-2 mb-4 ml-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">
+        <option value="0">0%</option><option value="5">5%</option><option value="10" selected>10%</option><option value="20">20%</option>
+      </select>
+    </label>
+    <button type="button" id="reviewReminder" data-action="reviewReminderAction" data-args='[true]' hidden class="min-h-11 mx-4 mb-3 px-3 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold"></button>
+    <p class="px-4" id="reviewReminderStatus" aria-live="polite"></p>
+  </details>
+
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
       <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
         <div class="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">

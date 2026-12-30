@@ -136,3 +136,7 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 - **Panjang ke depan:**
   - long task prewarm Dashboard/Budgeting/Rutin sekitar 0,4–0,5 detik di HP lambat;
   - penampil admin `client_errors` sebaiknya memakai `textContent`.
+
+## Kurasi v3.40.1 · 30 Desember 2026
+
+Branch `fix/kurasi-evaluasi-bulanan` dari `850824c`. Evaluasi bulanan kini di Budgeting → Ringkasan. Lihat audit 093 dan hasil CI di PR. Belum merge atau terbit. Uji pengingat di HP Android fisik masih terbuka. Tidak ada perubahan database dalam patch ini.
