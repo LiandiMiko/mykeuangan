@@ -474,3 +474,121 @@ test('Dua penulis bersamaan tidak menimpa arisan dan perubahan akun membatalkan 
   await assert.rejects(pending,/Sesi berubah/);
   assert.equal(writes.length,1);
 });
+
+/* ---------------------- Audit 094 G4-L1 ---------------------- */
+
+// Jalankan closeSensitiveSheets() asli terhadap popup Swal berkelas cls.
+function closesOnLock(cls) {
+  const fn = read('web/ui-feat-account.js').match(/function closeSensitiveSheets\(\) \{[\s\S]*?\n  \}/)[0];
+  let closed = false;
+  const sb = {
+    Swal: {
+      isVisible: () => true,
+      getPopup: () => ({ classList: { contains: (c) => String(cls).split(/\s+/).includes(c) } }),
+      close: () => { closed = true; }
+    }
+  };
+  sb.root = sb;
+  vm.createContext(sb);
+  vm.runInContext(fn + '\ncloseSensitiveSheets();', sb);
+  return closed;
+}
+
+test('G4-L1: dialog sisa utang PayLater berubah/lunas ditandai mk-sensitive-swal dan ditutup saat terkunci', async () => {
+  for (const settled of [false, true]) {
+    const server = makeServer();
+    const stale = clone({ transactions: server.transactions, wallets: server.wallets });
+    server.transactions.push({ id: 't-bayar', tanggal: '2026-12-20', tipe: 'Pengeluaran', kategori: 'UtangApp - SPayLater',
+      nominal: settled ? 1000000 : 200000, keterangan: 'Bayar', walletId: 'w-bca', currency: 'IDR' });
+    const laptop = makeKreditDevice(server, stale);
+    await laptop.sb.useDebtEntityForShopping('SPayLater');
+    const last = laptop.swals[laptop.swals.length - 1];
+    assert.equal(last.title, settled ? 'kredit.migrate_settled_title' : 'kredit.migrate_changed_title');
+    assert.ok(String(last.customClass.popup).split(/\s+/).includes('mk-sensitive-swal'), 'popup ditandai sensitif');
+    assert.equal(closesOnLock(last.customClass.popup), true, 'ditutup saat aplikasi terkunci');
+  }
+  assert.equal(closesOnLock('swal2-popup'), false, 'kontrol: popup biasa tidak ditutup');
+});
+
+test('G4-L1: detail transfer (Riwayat Mutasi) ditandai mk-sensitive-swal dan ditutup saat terkunci', async () => {
+  const fired = [];
+  const sb = {
+    console,
+    DB: {
+      wallets: [{ id: 'w1', name: 'BCA', currency: 'IDR' }, { id: 'w2', name: 'GoPay', currency: 'IDR' }],
+      transfers: [{ id: 'tf1', tanggal: '2026-12-20', fromWallet: 'w1', toWallet: 'w2', nominal: 250000, fee: 0, keterangan: 'Isi saldo' }]
+    },
+    t: (k) => k,
+    escapeHtmlJS: (s) => String(s == null ? '' : s),
+    getSwalClass: () => 'mk-swal',
+    Swal: { fire: async (o) => { fired.push(o); return { isConfirmed: false, isDenied: false }; } }
+  };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(read('web/ui-riwayat-mutasi.js'), sb);
+  await sb.openTransferDetail('tf1');
+  assert.equal(fired.length, 1);
+  assert.match(fired[0].html, /250/);
+  assert.deepEqual(String(fired[0].customClass.popup).split(/\s+/), ['mk-swal', 'mk-sensitive-swal']);
+  assert.equal(closesOnLock(fired[0].customClass.popup), true);
+});
+
+/* ---------------------- Audit 094 G4-L2 ---------------------- */
+
+test('G4-L2: patch restore kredit addOnly tidak menimpa entri yang muncul di server sesudah rencana dibuat', async () => {
+  // Rencana restore melihat w1 belum diatur; perangkat lain lalu menyimpan
+  // {minPayPct:10}. Restore membawa {minPayPct:5} dari backup.
+  const server = { creditWalletMeta: JSON.stringify({ w1: { minPayPct: 10 } }), walletIds: ['w1', 'w2'] };
+  const { handlers, writes } = loadAdmin(server);
+  const res = clone(await handlers.api_saveCreditWalletMeta({
+    patches: [{ walletId: 'w1', entry: { minPayPct: 5 } }, { walletId: 'w2', entry: { minPayAmount: 50000 } }], addOnly: true
+  }));
+  assert.deepEqual(res.creditWalletMeta, { w1: { minPayPct: 10 }, w2: { minPayAmount: 50000 } }, 'minPayPct 10 tidak jadi 5');
+  assert.deepEqual(res.skippedWalletIds, ['w1'], 'yang dilewati dilaporkan');
+  assert.equal(writes.length, 1);
+  assert.deepEqual(JSON.parse(server.creditWalletMeta), { w1: { minPayPct: 10 }, w2: { minPayAmount: 50000 } });
+
+  // Semua dilewati: tidak ada penulisan (write_token tidak berganti).
+  const again = clone(await handlers.api_saveCreditWalletMeta({ patches: [{ walletId: 'w1', entry: { minPayPct: 5 } }], addOnly: true }));
+  assert.deepEqual(again.skippedWalletIds, ['w1']);
+  assert.deepEqual(again.creditWalletMeta.w1, { minPayPct: 10 });
+  assert.equal(writes.length, 1, 'tanpa perubahan, tanpa tulis');
+
+  // Simpan biasa dari layar kredit tetap boleh mengubah entri yang ada.
+  const edit = clone(await handlers.api_saveCreditWalletMeta({ walletId: 'w1', entry: { minPayPct: 7 } }));
+  assert.deepEqual(edit.creditWalletMeta.w1, { minPayPct: 7 });
+  assert.deepEqual(edit.skippedWalletIds, []);
+
+  // Bentuk addOnly yang tidak sah ditolak sebelum membaca server.
+  for (const bad of [
+    { walletId: 'w2', entry: { minPayPct: 3 }, addOnly: true },
+    { patches: [{ walletId: 'w2', entry: null }], addOnly: true },
+    { patches: [{ walletId: 'w2', entry: { minPayPct: 3 } }], addOnly: 'ya' },
+    { patches: [{ walletId: 'w2', entry: { minPayPct: 3 }, addOnly: true }] }
+  ]) {
+    await assert.rejects(handlers.api_saveCreditWalletMeta(bad), /tidak valid/, JSON.stringify(bad));
+  }
+  assert.equal(writes.length, 2);
+  assert.equal(FP.normalizeCreditMetaPatch({ patches: [{ walletId: 'w9', entry: { minPayPct: 3 } }], addOnly: true }).patches[0].addOnly, true);
+  // addOnly hanya untuk kredit. Arisan (restore memakai baseHash null) dan
+  // gram emas tetap menolak kunci itu.
+  assert.ok(FP.normalizeArisanPatch({ patches: [{ groupId: 'g', group: group() }], addOnly: true }).errors.length);
+  assert.ok(FP.normalizeGoalGoldPatch({ patches: [{ goalId: 'x', entry: null }], addOnly: true }).errors.length);
+});
+
+test('G4-L2: demo memakai aturan tambah-saja yang sama', async () => {
+  const sandbox = { console, localStorage: { getItem: () => null }, FinancePro: FP, __mkSb: {} };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(read('web/supabase-api.js'), sandbox);
+  const demo = sandbox.__mkDemo;
+  await demo.handleCall('api_saveCreditWalletMeta', [{ walletId: 'demo-w-cc', entry: { minPayPct: 10 } }]);
+  const res = clone(await demo.handleCall('api_saveCreditWalletMeta', [{
+    patches: [{ walletId: 'demo-w-cc', entry: { minPayPct: 5 } }, { walletId: 'demo-w-bca', entry: { minPayAmount: 50000 } }], addOnly: true
+  }]));
+  assert.deepEqual(res.creditWalletMeta['demo-w-cc'], { minPayPct: 10 });
+  assert.deepEqual(res.creditWalletMeta['demo-w-bca'], { minPayAmount: 50000 });
+  assert.deepEqual(res.skippedWalletIds, ['demo-w-cc']);
+  const after = clone(await demo.handleCall('getInitialData', []));
+  assert.deepEqual(after.creditWalletMeta['demo-w-cc'], { minPayPct: 10 });
+});

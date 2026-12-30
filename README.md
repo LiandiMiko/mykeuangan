@@ -217,7 +217,8 @@ mykeuangan/
 │       ├── 20261229110000_telegram_pending_kinds.sql
 │       ├── 20261230090000_dormancy_grace.sql
 │       ├── 20261230130000_fx_rates_daily.sql
-│       └── 20261230130100_setting_write_token.sql
+│       ├── 20261230130100_setting_write_token.sql
+│       └── 20261230140000_dormancy_rebase_schedule.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -953,7 +954,7 @@ Sudah terpasang di produksi dengan ledger `20261230041041`. Fungsi `advance_dorm
 -- Jalankan isi file: supabase/migrations/20261230130000_fx_rates_daily.sql
 ```
 
-Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode ISO tiga huruf selain IDR, `rate_idr` > 0 dan < 1.000.000, `source` 1–40 karakter). RLS aktif: SELECT hanya `authenticated` (policy `using (true)`, pola `theme_catalog`), anon tanpa grant, tanpa grant/policy tulis untuk klien; hanya `service_role` yang menulis. `purge_fx_rates_daily(p_keep_days)` (SECURITY INVOKER, EXECUTE hanya `service_role`) membuang baris lebih tua dari 90 hari. `cron_watchdog_claim_alerts()` dibuat ulang dengan job `fx_rates` (ambang 26 jam). Job `fx_rates` di Edge Function `telegram-bot` (`fx-rates.ts` + `jobs.ts`, `verify_jwt = false`) mengambil kurs currency-api bertanggal untuk USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP; satu nilai hilang, di luar rentang wajar, atau berubah lebih dari 10% dari kurs tersimpan terakhir (maks 30 hari ke belakang) membuat run error tanpa menulis apa pun; alasannya tercatat di `cron_job_runs`. Jadwal harian `mk-fx-rates` (07.00 WIB) ada di `supabase/schedule.sql`. Klien hanya membaca tabel ini untuk panel usulan di Pengaturan; kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Urutan: migrasi ini, lalu deploy `telegram-bot`, lalu jadwalkan `mk-fx-rates` dan jalankan sekali manual (sebelum run pertama watchdog menandai `fx_rates` belum pernah sukses). Regresi sintetis: `tests/sql/fx-rates-daily-regression.sql` + `tests/sql/cron-watchdog-regression.sql`. **Sudah terpasang di produksi.** Ledger `20261230110910`. Jalankan sesudah Step 80.
+Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode ISO tiga huruf selain IDR, `rate_idr` > 0 dan < 1.000.000, `source` 1–40 karakter). RLS aktif: SELECT hanya `authenticated` (policy `using (true)`, pola `theme_catalog`), anon tanpa grant, tanpa grant/policy tulis untuk klien; hanya `service_role` yang menulis. Retensi 90 hari dijalankan job `fx_rates` sendiri: sesudah upsert berhasil, job menghapus baris dengan `rate_date` lebih tua dari 90 hari lewat `delete().lt('rate_date', cutoff)` memakai service role. Fungsi `purge_fx_rates_daily(p_keep_days)` (SECURITY INVOKER, EXECUTE hanya `service_role`) ikut dibuat migrasi ini tetapi tidak dipanggil siapa pun. Rencana drop-nya menunggu izin pemilik (lihat audit 094 dan `docs/SERAH-TERIMA.md`). `cron_watchdog_claim_alerts()` dibuat ulang dengan job `fx_rates` (ambang 26 jam). Job `fx_rates` di Edge Function `telegram-bot` (`fx-rates.ts` + `jobs.ts`, `verify_jwt = false`) mengambil kurs currency-api bertanggal untuk USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP; satu nilai hilang, di luar rentang wajar, atau berubah lebih dari 10% dari kurs tersimpan terakhir (maks 30 hari ke belakang) membuat run error tanpa menulis apa pun; alasannya tercatat di `cron_job_runs`. Jadwal harian `mk-fx-rates` (07.00 WIB) ada di `supabase/schedule.sql`. Klien hanya membaca tabel ini untuk panel usulan di Pengaturan; kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Urutan: migrasi ini, lalu deploy `telegram-bot`, lalu jadwalkan `mk-fx-rates` dan jalankan sekali manual (sebelum run pertama watchdog menandai `fx_rates` belum pernah sukses). Regresi sintetis: `tests/sql/fx-rates-daily-regression.sql` + `tests/sql/cron-watchdog-regression.sql`. **Sudah terpasang di produksi.** Ledger `20261230110910`. Jalankan sesudah Step 80.
 
 #### Step 82 — Versi pengaturan arisan dan kredit
 
@@ -962,6 +963,14 @@ Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode 
 ~~~
 
 Kolom `write_token` dan trigger menandai perubahan pengaturan kredit serta arisan. Klien menolak penulisan jika versi yang dibaca telah berubah. Sudah terpasang di produksi dengan ledger `20261230110928`.
+
+#### Step 83 — Jadwal akun lama dormancy dimulai dari hari ke-20
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261230140000_dormancy_rebase_schedule.sql
+~~~
+
+**Belum terpasang.** Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURITY DEFINER`, `search_path`, hak akses, maupun cek enam hari kalender sejak pengingat. Yang berubah hanya UPDATE saat penangguhan: `dormant_since` dimajukan paling jauh ke hari ke-20 (`greatest(base, hari ini - 20)`) dan `reminder_day` dipotong ke 20. Tanpa perubahan ini, akun yang sudah lama tidak aktif saat `DORMANCY_ENABLED` dinyalakan menerima peringatan akhir satu hari sesudah penangguhan dan bisa dihapus hari berikutnya. Dengan perubahan ini akun itu mengikuti pengingat hari ke-21 dan 28, peringatan hari ke-29, dan penghapusan paling cepat hari ke-30, sesuai Kebijakan Privasi dan Syarat. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-rebase-schedule-regression.sql` (siklus penuh akun hari ke-100 dan akun normal). Urutan: pasang migrasi ini, catat ledger di manifest, lalu deploy `account-cleanup` dari commit yang sama. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati sampai pemilik memutuskan aktivasi secara terpisah. Jalankan sesudah Step 82.
 
 ### Impor transaksi CSV
 

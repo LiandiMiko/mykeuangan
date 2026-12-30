@@ -24,13 +24,24 @@ const fs = require('node:fs');
 
 const logic = require('../supabase/functions/account-cleanup/logic.ts');
 const {
-  APP_TIMEZONE, WARNING_DAY, DELETE_DAY,
-  lastChangeAt, daysInactive, deletionDate, nextDayDate, formatTanggalId,
-  classifyUser, selectCandidates, warningNotification, deletionNotification,
+  lastChangeAt, daysInactive, deletionDate, formatTanggalId, wibDateString,
+  classifyUser, deletionNotification,
 } = logic;
 const indexTs = fs.readFileSync('supabase/functions/account-cleanup/index.ts', 'utf8');
 const logicTs = fs.readFileSync('supabase/functions/account-cleanup/logic.ts', 'utf8');
 const scheduleSql = fs.readFileSync('supabase/schedule.sql', 'utf8');
+const readMigration = (f) => fs.readFileSync('supabase/migrations/' + f, 'utf8').replace(/\r\n/g, '\n');
+const graceSql = readMigration('20261230090000_dormancy_grace.sql');
+const rebaseSql = readMigration('20261230140000_dormancy_rebase_schedule.sql');
+
+// Definisi advance_dormancy dalam satu migrasi, dari create sampai end $$;.
+function advanceDef(sql) {
+  const start = sql.indexOf('create or replace function public.advance_dormancy(');
+  assert.ok(start >= 0, 'advance_dormancy tidak ditemukan');
+  const end = sql.indexOf('end $$;', start);
+  assert.ok(end > start, 'penutup end $$; tidak ditemukan');
+  return sql.slice(start, end + 'end $$;'.length);
+}
 
 // --- Helper ----------------------------------------------------------------
 
@@ -81,6 +92,159 @@ test('cleanup: no duplicate notices, legacy and late rollout',()=>{
 test('cleanup: activity while active resets clock',()=>{
   for (const field of ['last_activity_at','last_sign_in_at','created_at']) {
     assert.equal(classifyUser({...reminded,[field]:at(19).toISOString()},at(20)).action,'skip');
+  }
+});
+
+// --- Audit 094 D1-sisa: jadwal akun lama mulai dari hari ke-20 -------------
+
+const OLD_SINCE = 'dormant_since=base,';
+const NEW_SINCE = "dormant_since=greatest(base,((today-20)::timestamp at time zone 'Asia/Jakarta')),";
+const NEW_REMINDER_DAY = 'reminder_day=least(coalesce(reminder_day,0),20),';
+const flat = (s) => s.replace(/\s+/g, ' ').trim();
+
+test('D1-sisa: migrasi 20261230140000 hanya mengubah dua ekspresi UPDATE suspend dari dormancy_grace', () => {
+  const lama = advanceDef(graceSql);
+  const baru = advanceDef(rebaseSql);
+  assert.notEqual(baru, lama);
+  assert.ok(lama.includes(OLD_SINCE), 'fungsi lama membekukan dormant_since=base');
+  assert.ok(!baru.includes(OLD_SINCE), 'fungsi baru tidak lagi memakai dormant_since=base');
+  assert.equal(baru.split(NEW_SINCE).length - 1, 1, 'ekspresi dormant_since baru tepat sekali');
+  assert.equal(baru.split(NEW_REMINDER_DAY).length - 1, 1, 'ekspresi reminder_day baru tepat sekali');
+  // Kembalikan dua ekspresi itu: sisanya harus sama persis dengan fungsi lama.
+  assert.equal(flat(baru.replace(NEW_SINCE, OLD_SINCE).replace(NEW_REMINDER_DAY, '')), flat(lama));
+  const suspend = baru.slice(baru.indexOf("elsif p_action='suspend'"), baru.indexOf("elsif p_action='warn'"));
+  assert.ok(suspend.includes(NEW_SINCE) && suspend.includes(NEW_REMINDER_DAY), 'perubahan hanya di cabang suspend');
+  assert.match(suspend, /or today-\(p\.reminder_at at time zone 'Asia\/Jakarta'\)::date<6 then return null; end if;/,
+    'cek enam hari kalender sejak pengingat dari #111 dipertahankan');
+  const tail = (sql) => sql.slice(sql.indexOf('end $$;') + 'end $$;'.length).trim();
+  assert.equal(tail(rebaseSql), tail(graceSql), 'revoke dan grant sama persis');
+  assert.match(tail(rebaseSql), /^revoke all on function public\.advance_dormancy\(uuid,text,int,boolean\) from public,anon,authenticated;\ngrant execute on function public\.advance_dormancy\(uuid,text,int,boolean\) to service_role;$/);
+  assert.match(baru, /^create or replace function public\.advance_dormancy\(p_user uuid,p_action text,p_day int,p_preview boolean default true\)\nreturns text language plpgsql security definer set search_path='' as \$\$/);
+  assert.doesNotMatch(rebaseSql, /drop function|grant execute[^;]*to (anon|authenticated)/i);
+  const files = fs.readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
+  const defs = files.filter((f) => /function public\.advance_dormancy\(/.test(readMigration(f)));
+  assert.equal(defs[defs.length - 1], '20261230140000_dormancy_rebase_schedule.sql', 'definisi terakhir = migrasi D1-sisa');
+});
+
+// Cermin UPDATE suspend di 20261230140000: dormant_since paling jauh
+// 00.00 WIB hari ini - 20, reminder_day dipotong ke 20.
+function suspendSeperti20261230140000(profile, now) {
+  const floor = Date.parse(wibDateString(now) + 'T00:00:00+07:00') - 20 * 86400000;
+  const base = lastChangeAt(profile).getTime();
+  return {...profile, status: 'suspended', suspend_reason: 'dormant_auto',
+    dormant_since: new Date(Math.max(base, floor)).toISOString(),
+    reminder_day: Math.min(profile.reminder_day || 0, 20),
+    suspended_at: now.toISOString(), final_warning_at: null};
+}
+
+test('D1-sisa: logic.ts sinkron dengan SQL baru, akun hari ke-100 mengikuti jadwal 21/28/29/30', () => {
+  assert.equal(classifyUser(active, at(100)).action, 'remind');
+  const late = {...active, reminder_day: 100, reminder_at: at(100).toISOString()};
+  for (let d = 101; d <= 105; d++) assert.equal(classifyUser(late, at(d)).action, 'skip', 'hari ' + d);
+  assert.deepEqual(classifyUser(late, at(106)), {action: 'suspend', days: 106});
+  // Tanpa rebase (dormancy_grace), peringatan akhir jatuh sehari sesudah suspend.
+  const beku = {...late, status: 'suspended', suspend_reason: 'dormant_auto', dormant_since: active.created_at,
+    suspended_at: at(106).toISOString()};
+  assert.equal(classifyUser(beku, at(107)).action, 'warn');
+  const parked = suspendSeperti20261230140000(late, at(106));
+  assert.equal(parked.dormant_since, at(86).toISOString());
+  assert.equal(parked.reminder_day, 20);
+  assert.deepEqual(classifyUser(parked, at(106)), {action: 'skip', days: 20});
+  assert.deepEqual(classifyUser(parked, at(107)), {action: 'remind', days: 21});
+  const r21 = {...parked, reminder_day: 21, reminder_at: at(107).toISOString()};
+  for (let d = 108; d <= 113; d++) assert.equal(classifyUser(r21, at(d)).action, 'skip', 'hari ' + d);
+  assert.deepEqual(classifyUser(r21, at(114)), {action: 'remind', days: 28});
+  const r28 = {...r21, reminder_day: 28, reminder_at: at(114).toISOString()};
+  assert.deepEqual(classifyUser(r28, at(115)), {action: 'warn', days: 29});
+  const fin = {...r28, final_warning_at: at(115).toISOString()};
+  assert.equal(classifyUser(fin, at(115)).action, 'skip');
+  assert.deepEqual(classifyUser(fin, at(116)), {action: 'delete', days: 30});
+  // Akun normal: suspend tepat hari ke-20, greatest() memilih base.
+  const normal = {...active, reminder_day: 14, reminder_at: at(14).toISOString()};
+  assert.equal(classifyUser(normal, at(20)).action, 'suspend');
+  const normalParked = suspendSeperti20261230140000(normal, at(20));
+  assert.equal(normalParked.dormant_since, active.created_at);
+  assert.equal(normalParked.reminder_day, 14);
+  assert.deepEqual(classifyUser(normalParked, at(21)), {action: 'remind', days: 21});
+});
+
+test('D1-sisa: Privasi dan Syarat menjelaskan transisi akun lama dalam ID dan EN', () => {
+  for (const f of ['web/privacy.html', 'web/terms.html']) {
+    const doc = fs.readFileSync(f, 'utf8');
+    assert.match(doc, /Akun yang sudah lama tidak aktif saat penghapusan otomatis mulai dijalankan menerima pengingat lebih dulu, ditangguhkan paling cepat 6 hari kemudian, lalu mengikuti jadwal hari ke-21 sampai ke-30/, f);
+    assert.match(doc, /receive a reminder first, are suspended no sooner than 6 days later, and then follow the day 21 to day 30 schedule/, f);
+  }
+});
+
+// --- Kasus yang dipulihkan dari cdf29c6 (audit ulang T1/T2) ----------------
+
+test('cleanup: akun ditahan tanpa final_warning_at di hari >= 30 tidak dihapus (fail-closed)', () => {
+  for (const d of [30, 31, 37, 45]) {
+    assert.equal(classifyUser(held, at(d)).action, 'warn', 'hari ' + d + ': peringatan akhir dulu');
+    assert.notEqual(classifyUser({...held, pending: true}, at(d)).action, 'delete', 'hari ' + d);
+  }
+  // SQL juga menolak klaim tanpa peringatan akhir yang tercatat.
+  const body = advanceDef(rebaseSql);
+  const branch = body.slice(body.indexOf("elsif p_action='delete'"));
+  assert.match(branch, /p\.final_warning_at is null/);
+  assert.match(branch, /type='deletion_warning' and created_at=p\.final_warning_at/);
+});
+
+test('cleanup: tanggal yang tidak bisa dihitung -> skip, tidak ditebak', () => {
+  const blank = user({created_at: null, last_activity_at: null, last_sign_in_at: null});
+  assert.equal(lastChangeAt(blank), null);
+  assert.deepEqual(classifyUser(blank, at(60)), {action: 'skip', days: -1});
+  const rusak = user({created_at: 'bukan-tanggal', last_activity_at: '', last_sign_in_at: 'x'});
+  assert.equal(lastChangeAt(rusak), null);
+  assert.equal(classifyUser(rusak, at(60)).action, 'skip');
+  // Suspend otomatis tanpa dormant_since: jam yang dibekukan tidak diketahui.
+  assert.equal(classifyUser({...held, dormant_since: null}, at(35)).action, 'skip');
+  assert.equal(classifyUser({...warned, dormant_since: 'x'}, at(35)).action, 'skip');
+});
+
+test('cleanup: pesan peringatan menyebut waktu, cara mempertahankan akun, dan sifat permanen', () => {
+  const body = advanceDef(rebaseSql);
+  const warn = body.slice(body.indexOf("elsif p_action='warn'"), body.indexOf("elsif p_action='delete'"));
+  assert.match(warn, /kind:='deletion_warning'/);
+  const msg = /msg:='([^']+)'/.exec(warn)[1];
+  assert.match(msg, /paling cepat besok pukul 02\.00 WIB/, 'waktu penghapusan');
+  assert.match(msg, /Masuk sekarang untuk meminta admin membuka akun/, 'cara mempertahankan akun');
+  assert.match(msg, /Penghapusan permanen/, 'sifat permanen');
+  assert.match(msg, /Permanent deletion may start tomorrow at 02:00 WIB\. Sign in now to request reinstatement\./);
+  const remind = /format\('(Tidak aktif %s hari[^']+)'/.exec(body)[1];
+  assert.match(remind, /Masuk untuk mencegah penangguhan/);
+  assert.match(remind, /Penangguhan paling cepat hari ke-20/);
+  const suspendMsg = /msg:='(Data masih tersimpan[^']+)'/.exec(body)[1];
+  assert.match(suspendMsg, /minta admin membuka akun sebelum penghapusan permanen, paling cepat hari ke-30/);
+  // Konfirmasi hapus ke admin menyatakan akun tidak bisa dipulihkan.
+  const done = deletionNotification(warned, at(0)).body;
+  assert.match(done, /tidak bisa dikembalikan/);
+  assert.match(done, /tidak bisa dipulihkan/);
+  assert.ok(done.includes(formatTanggalId(at(0))));
+});
+
+test('cleanup: index.ts dan logic.ts tanpa console.log', () => {
+  for (const [name, src] of [['index.ts', indexTs], ['logic.ts', logicTs]]) {
+    assert.doesNotMatch(src, /console\.log\s*\(/, `${name} tidak boleh console.log (bisa membocorkan email/ID)`);
+  }
+});
+
+// --- Audit 094 I1-sisa ------------------------------------------------------
+
+test('I1-sisa: permintaan tertunda dibaca sekali per run sebelum klasifikasi; token akun ditahan tidak didekripsi', () => {
+  assert.match(indexTs, /\.from\('unsuspend_requests'\)\s*\.select\('user_id'\)\s*\.eq\('status', 'pending'\)/);
+  assert.equal((indexTs.match(/await fetchPendingRequestUserIds\(\)/g) || []).length, 1, 'sekali per run');
+  assert.ok(indexTs.includes('pending: pendingIds.has(p.id),'));
+  const handler = indexTs.slice(indexTs.indexOf('Deno.serve('));
+  assert.ok(handler.indexOf('await fetchPendingRequestUserIds()') > 0);
+  assert.ok(handler.indexOf('await fetchPendingRequestUserIds()') < handler.indexOf('for (const user of users)'));
+  assert.ok(handler.indexOf('classifyUser(user, now)') < handler.indexOf('await captureBotToken(user.id)'));
+  // Akun yang ditahan sudah skip di klasifikasi awal, sebelum captureBotToken.
+  assert.equal(classifyUser({...warned, pending: true}, at(36)).action, 'skip');
+  assert.equal(classifyUser({...warned, pending: false}, at(36)).action, 'delete');
+  assert.equal(logic.nextDayDate, undefined, 'kode mati nextDayDate dihapus');
+  for (const stale of ['nextDayDate', 'revalidateDeletion']) {
+    assert.ok(!indexTs.includes(stale) && !logicTs.includes(stale), `rujukan usang ${stale}`);
   }
 });
 

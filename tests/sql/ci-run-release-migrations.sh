@@ -56,6 +56,10 @@ apply tests/sql/telegram-pending-kinds-regression.sql
 apply supabase/migrations/20261230090000_dormancy_grace.sql
 apply tests/sql/dormancy-regression.sql
 apply tests/sql/dormancy-grace-regression.sql
+# Audit 094 D1-sisa: siklus penuh akun lama dimulai dari hari ke-20.
+apply supabase/migrations/20261230140000_dormancy_rebase_schedule.sql
+apply tests/sql/dormancy-grace-regression.sql
+apply tests/sql/dormancy-rebase-schedule-regression.sql
 # Gelombang 4 v3.40.
 apply tests/sql/fx-rates-daily-regression.sql
 apply tests/sql/setting-write-token-regression.sql

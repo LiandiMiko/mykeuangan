@@ -590,6 +590,13 @@
       "name": "setting_write_token",
       "ledgerVersion": "20261230110928",
       "status": "applied"
+    },
+    {
+      "file": "20261230140000_dormancy_rebase_schedule.sql",
+      "version": "20261230140000",
+      "name": "dormancy_rebase_schedule",
+      "ledgerVersion": null,
+      "status": "pending"
     }
   ]
 }

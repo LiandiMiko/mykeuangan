@@ -532,21 +532,24 @@
       return cloneVal({ goalGoldGrams: s.goalGoldGrams });
     },
     // v3.40 demo: cermin api_saveCreditWalletMeta / api_saveArisanGroups
-    // asli — patch di atas peta sesi, validasi strict yang sama.
+    // asli — patch di atas peta sesi, validasi strict yang sama, termasuk
+    // patch restore tambah-saja (G4-L2).
     api_saveCreditWalletMeta: (patch) => {
       const s = ensureDemoState();
       const fp = root.FinancePro;
-      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function') {
+      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function' || typeof fp.skippedCreditMetaPatches !== 'function') {
         throw new Error('Modul dompet kredit belum siap. Muat ulang aplikasi.');
       }
       const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       const current = fp.readSettingMapForWrite(JSON.stringify(s.creditWalletMeta || {}), fp.normalizeCreditWalletMeta);
+      const skippedWalletIds = fp.skippedCreditMetaPatches(current, patches);
+      if (skippedWalletIds.length === patches.length) return cloneVal({ creditWalletMeta: current, skippedWalletIds });
       const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(current, patches), (s.wallets || []).map((w) => String(w.id)));
       const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.creditWalletMeta = clean;
-      return cloneVal({ creditWalletMeta: s.creditWalletMeta });
+      return cloneVal({ creditWalletMeta: s.creditWalletMeta, skippedWalletIds });
     },
     api_saveArisanGroups: (patch) => {
       const s = ensureDemoState();

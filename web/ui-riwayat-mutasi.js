@@ -93,7 +93,8 @@
       denyButtonText: t('btn.hapus'),
       cancelButtonText: t('btn.tutup'),
       denyButtonColor: '#e11d48',
-      customClass: { popup: typeof getSwalClass === 'function' ? getSwalClass() : '' }
+      // G4-L1: detail transfer berisi nominal, ikut ditutup closeSensitiveSheets() saat terkunci.
+      customClass: { popup: ((typeof getSwalClass === 'function' ? getSwalClass() : '') + ' mk-sensitive-swal').trim() }
     });
     if (res.isConfirmed && typeof root.duplicateTransfer === 'function') root.duplicateTransfer(m.id);
     else if (res.isDenied && typeof root.deleteTransfer === 'function') root.deleteTransfer(m.id);

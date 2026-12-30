@@ -607,8 +607,12 @@
       if (planned.skipped) notes.push(planned.skipped + ' pengaturan minimal bayar dompet kredit dilewati (dompet tidak ditemukan, sudah punya pengaturan, atau batas penuh).');
       try {
         if (planned.patches.length) {
-          const saved = await callServer('api_saveCreditWalletMeta', { patches: planned.patches });
+          // G4-L2: rencana di atas dibuat dari peta lokal. addOnly membuat
+          // server melewati dompet yang diatur perangkat lain sesudahnya.
+          const saved = await callServer('api_saveCreditWalletMeta', { patches: planned.patches, addOnly: true });
           DB.creditWalletMeta = (saved && saved.creditWalletMeta) ? saved.creditWalletMeta : planned.map;
+          const kept = saved && Array.isArray(saved.skippedWalletIds) ? saved.skippedWalletIds.length : 0;
+          if (kept) notes.push(kept + ' pengaturan minimal bayar dompet kredit tidak dipulihkan karena dompetnya sudah diatur di perangkat lain.');
         }
       } catch (err) {
         throw new Error('Data utama berhasil dipulihkan, tetapi pengaturan minimal bayar dompet kredit gagal disimpan: '

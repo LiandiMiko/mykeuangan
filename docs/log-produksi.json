@@ -3,7 +3,8 @@
     "Setiap perubahan produksi (migrasi, deploy Edge Function, jadwal cron, secret/env, data) dicatat di sini SEBELUM PR di-merge.",
     "izin.kutipan = kalimat persetujuan pemilik apa adanya, izin.waktu = waktu persetujuan (ISO 8601). Tanpa izin tercatat, perubahan tidak dijalankan.",
     "bukti = run CI suite penuh yang hijau pada commit yang sama, probe sesudah pemasangan, dan baris buku besar/versi fungsi.",
-    "tests/guardrail-agen.test.js memeriksa: setiap migrasi berstatus applied dengan ledgerVersion lebih baru dari batasLedger wajib punya entri migrasi dengan izin dan bukti."
+    "tests/guardrail-agen.test.js memeriksa: setiap migrasi berstatus applied dengan ledgerVersion lebih baru dari batasLedger wajib punya entri migrasi dengan izin dan bukti.",
+    "Sejak audit 094: entri dengan waktu sesudah 2026-12-30T11:09:28Z wajib punya permintaan = teks tindakan + target persis seperti diajukan agen ke pemilik SEBELUM izin (contoh: 'Pasang migrasi 20261230140000_dormancy_rebase_schedule.sql ke produksi lewat apply_migration'). Diperiksa tests/guardrail-agen.test.js."
   ],
   "batasLedger": "20261229032722",
   "entri": [

@@ -563,10 +563,13 @@
     // (key 'creditWalletMeta'), pola api_saveGoalGoldGrams: PATCH
     // { walletId, entry | null } atau { patches }, peta TERKINI dibaca
     // dari server, entri dompet yang sudah tidak ada dipangkas, lalu
-    // seluruhnya divalidasi strict sebelum ditulis.
+    // seluruhnya divalidasi strict sebelum ditulis. G4-L2: patch restore
+    // { patches, addOnly: true } hanya menambah; dompet yang sudah punya
+    // pengaturan di peta terkini dilewati dan dilaporkan di
+    // skippedWalletIds.
     async api_saveCreditWalletMeta(patch) {
       const fp = window.FinancePro;
-      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function') {
+      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function' || typeof fp.skippedCreditMetaPatches !== 'function') {
         throw new Error('Modul dompet kredit belum siap. Muat ulang aplikasi.');
       }
       const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
@@ -578,6 +581,9 @@
       fail(error);
       // F3: bentuk yang tidak dikenal versi ini = batal, tidak ditimpa.
       const current = fp.readSettingMapForWrite(row && row.value, fp.normalizeCreditWalletMeta);
+      const skippedWalletIds = fp.skippedCreditMetaPatches(current, patches);
+      // Semua patch tambah-saja dilewati: tidak ada yang berubah, jangan tulis.
+      if (skippedWalletIds.length === patches.length) return { creditWalletMeta: current, skippedWalletIds };
       let walletIds = null;
       try {
         const { data: wallets, error: walletsError } = await sb.from('wallets').select('id');
@@ -587,7 +593,7 @@
       const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       await saveSettingVersion(owner, 'creditWalletMeta', row, clean);
-      return { creditWalletMeta: clean };
+      return { creditWalletMeta: clean, skippedWalletIds };
     },
 
     // v3.40: pelacak arisan (key 'arisanGroups'). PATCH per grup:

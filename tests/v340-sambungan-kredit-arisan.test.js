@@ -35,7 +35,8 @@ test('v3.40 backup: payload JSON memuat creditWalletMeta dan arisanGroups', () =
   const snapshot = src.slice(src.indexOf('function personalSnapshot()'), src.indexOf('const choice = await Swal.fire({'));
   assert.match(snapshot, /creditWalletMeta: DB\.creditWalletMeta \|\| \{\},/);
   assert.match(snapshot, /arisanGroups: DB\.arisanGroups \|\| \{\},/);
-  assert.match(src, /callServer\('api_saveCreditWalletMeta', \{ patches: planned\.patches \}\)/);
+  // G4-L2 (audit 094): restore kredit dikirim tambah-saja.
+  assert.match(src, /callServer\('api_saveCreditWalletMeta', \{ patches: planned\.patches, addOnly: true \}\)/);
   assert.match(src, /callServer\('api_saveArisanGroups', \{ patches: planned\.patches \}\)/);
 });
 
@@ -199,7 +200,7 @@ test('v3.40 restore end-to-end: patch gabungan dikirim lewat API baru dengan id 
   assert.match(summary.html, /Grup arisan baru:<\/strong> 1 <span[^>]*>\(1 dilewati\)/);
   assert.match(summary.html, /1 pengaturan minimal bayar dompet kredit<\/strong> tidak dipulihkan karena dompetnya tidak ada/);
   const credit = ctx.calls.find((c) => c.fn === 'api_saveCreditWalletMeta');
-  assert.deepEqual(credit.args[0], { patches: [{ walletId: 'w-cc-baru', entry: { minPayPct: 10 } }] });
+  assert.deepEqual(credit.args[0], { patches: [{ walletId: 'w-cc-baru', entry: { minPayPct: 10 } }], addOnly: true });
   const arisan = ctx.calls.find((c) => c.fn === 'api_saveArisanGroups');
   assert.deepEqual(arisan.args[0].patches.map((p) => p.groupId), ['g3']);
   assert.deepEqual(plain(ctx.sandbox.DB.creditWalletMeta), { 'w-pl': { minPayPct: 3 }, 'w-cc-baru': { minPayPct: 10 } }, 'pengaturan lama tidak ditimpa');
@@ -372,4 +373,62 @@ test('Arisan offline menolak hapus basi sebelum antre dan menyimpan delta putara
   const patch = {groupId:'g-lain',round:{index:1,addPaid:['m1']}};
   await sandbox.callServer('api_saveArisanGroups',patch);
   assert.deepEqual(readQueue(storage)[0].payload.args[0],patch);
+});
+
+/* ============================================================
+   5. Audit 094 G4-L2: restore kredit tambah-saja
+   ============================================================ */
+
+test('G4-L2 restore: dompet yang diatur perangkat lain sesudah rencana tidak ditimpa, yang dilewati dilaporkan', async () => {
+  const db = {
+    wallets: [{ id: 'w-pl', name: 'PayLater X', kind: 'paylater', currency: 'IDR' }],
+    transactions: [], budgets: [], goals: [], recurring: [], assets: [], transfers: [], entities: {},
+    categories: { pemasukan: [], pengeluaran: [] },
+    creditWalletMeta: {},
+    arisanGroups: {},
+  };
+  const backup = {
+    schemaVersion: 2,
+    wallets: [{ id: 'old-pl', name: 'PayLater X', kind: 'paylater', currency: 'IDR', openingBalance: 0 }],
+    creditWalletMeta: { 'old-pl': { minPayPct: 5 } },
+  };
+  const ctx = loadBackupUi({ db, initialAfterRestore: { wallets: db.wallets } });
+  // Server: perangkat lain menyimpan {minPayPct:10} sesudah rencana dibuat.
+  const serverMeta = { 'w-pl': { minPayPct: 10 } };
+  const base = ctx.sandbox.callServer;
+  ctx.sandbox.callServer = async (fn, ...args) => {
+    if (fn !== 'api_saveCreditWalletMeta') return base(fn, ...args);
+    ctx.calls.push(plain({ fn, args }));
+    const { patches, errors } = FP.normalizeCreditMetaPatch(args[0]);
+    assert.deepEqual(errors, []);
+    return { creditWalletMeta: FP.applyCreditMetaPatches(serverMeta, patches), skippedWalletIds: FP.skippedCreditMetaPatches(serverMeta, patches) };
+  };
+  await ctx.sandbox.handleRestoreJsonFile({ target: { value: 'x', files: [{ text: async () => JSON.stringify(backup) }] } });
+  const credit = ctx.calls.find((c) => c.fn === 'api_saveCreditWalletMeta');
+  assert.deepEqual(credit.args[0], { patches: [{ walletId: 'w-pl', entry: { minPayPct: 5 } }], addOnly: true });
+  assert.deepEqual(plain(ctx.sandbox.DB.creditWalletMeta), { 'w-pl': { minPayPct: 10 } }, 'minPayPct 10 tidak jadi 5');
+  const done = ctx.swalCalls.find((c) => c.title === 'Restore Selesai!');
+  assert.match(done.text, /1 pengaturan minimal bayar dompet kredit tidak dipulihkan karena dompetnya sudah diatur di perangkat lain\./);
+});
+
+test('G4-L2 offline: patch restore addOnly mengantre utuh; proyeksi, hidrasi, dan replay tidak menimpa entri yang ada', async () => {
+  const { sandbox, storage, server } = loadOffline();
+  const restore = { patches: [{ walletId: 'w-lain', entry: { minPayPct: 9 } }, { walletId: 'w-cc', entry: { minPayPct: 5 } }], addOnly: true };
+  const queued = plain(await sandbox.callServer('api_saveCreditWalletMeta', restore));
+  assert.equal(queued._offlineQueued, true);
+  assert.deepEqual(queued.creditWalletMeta, { 'w-lain': { minPayPct: 4 }, 'w-cc': { minPayPct: 5 } }, 'proyeksi lokal tambah-saja');
+  const q = readQueue(storage);
+  assert.deepEqual(q.map((i) => [i.op, i.targetId]), [['api_saveCreditWalletMeta', 'creditWalletMeta']]);
+  assert.deepEqual(plain(q[0].payload.args), [restore], 'penanda addOnly ikut tersimpan di antrean');
+  // Perangkat lain mengatur w-cc selama offline.
+  server.creditWalletMeta['w-cc'] = { minPayPct: 10 };
+  sandbox.navigator.onLine = true;
+  const hydrated = plain(await sandbox.callServer('getInitialData'));
+  assert.deepEqual(hydrated.creditWalletMeta, { 'w-lain': { minPayPct: 4 }, 'w-cc': { minPayPct: 10 } }, 'hidrasi tidak menimpa');
+  const synced = await sandbox.flushOfflineQueue(true);
+  assert.equal(synced, 1);
+  const replay = server.calls.find((c) => c.fn === 'api_saveCreditWalletMeta');
+  assert.deepEqual(replay.args[0], restore, 'replay mengirim addOnly');
+  assert.deepEqual(plain(server.creditWalletMeta), { 'w-lain': { minPayPct: 4 }, 'w-cc': { minPayPct: 10 } }, 'minPayPct 10 tidak jadi 5');
+  assert.equal(readQueue(storage).length, 0);
 });

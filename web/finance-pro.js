@@ -2103,11 +2103,17 @@
   // PATCH per entri (bukan peta utuh): { <idKey>, <valueKey> | null }
   // atau { patches: [...] }. Nilai divalidasi strict lewat normalizer
   // petanya; null = hapus satu entri.
+  // G4-L2 (audit 094): bila spec.allowAddOnly, bentuk
+  // { patches: [...], addOnly: true } menandai tiap patch tambah-saja.
+  // Dipakai restore: entri yang sudah ada di peta terkini dilewati dan
+  // dilaporkan, tidak ditimpa. Hapus (null) tidak diterima di bentuk ini.
   function normalizeSettingMapPatch(raw, spec) {
     const fail = (msg) => ({ patches: [], errors: [msg] });
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail(spec.invalidMsg);
     const many = hasOwn(raw, 'patches');
-    if (many && Object.keys(raw).length !== 1) return fail(spec.invalidMsg);
+    const addOnly = hasOwn(raw, 'addOnly');
+    if (addOnly && (!spec.allowAddOnly || !many || raw.addOnly !== true)) return fail(spec.invalidMsg);
+    if (many && Object.keys(raw).length !== (addOnly ? 2 : 1)) return fail(spec.invalidMsg);
     const list = many ? raw.patches : [raw];
     if (!Array.isArray(list) || !list.length || list.length > spec.maxEntries) return fail(spec.invalidMsg);
     const errors = [];
@@ -2120,31 +2126,46 @@
       }
       const id = typeof p[spec.idKey] === 'string' ? p[spec.idKey] : '';
       if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push(spec.idMsg); return; }
-      if (p[spec.valueKey] === null) { patches.push({ [spec.idKey]: id, [spec.valueKey]: null }); return; }
+      if (p[spec.valueKey] === null) {
+        if (addOnly) { errors.push(spec.invalidMsg); return; }
+        patches.push({ [spec.idKey]: id, [spec.valueKey]: null });
+        return;
+      }
       const res = spec.normalize({ [id]: p[spec.valueKey] }, { strict: true });
       if (res.errors.length || !res.map[id]) { errors.push(...(res.errors.length ? res.errors : [spec.invalidMsg])); return; }
-      patches.push({ [spec.idKey]: id, [spec.valueKey]: res.map[id] });
+      patches.push(addOnly ? { [spec.idKey]: id, [spec.valueKey]: res.map[id], addOnly: true }
+        : { [spec.idKey]: id, [spec.valueKey]: res.map[id] });
     });
     return { patches: errors.length ? [] : patches, errors };
   }
-  function applySettingMapPatches(map, patches, idKey, valueKey, normalize) {
+  // Peta hasil + id patch tambah-saja yang dilewati karena entrinya sudah
+  // ada. Satu sumber aturan untuk server, demo, antrean offline, hidrasi.
+  function applySettingMapPatchesReport(map, patches, idKey, valueKey, normalize) {
     const next = Object.assign({}, normalize(map).map);
+    const skipped = [];
     (Array.isArray(patches) ? patches : []).forEach((p) => {
       if (!p || !p[idKey]) return;
+      if (p.addOnly === true && hasOwn(next, p[idKey])) { skipped.push(p[idKey]); return; }
       if (p[valueKey] === null) delete next[p[idKey]];
       else next[p[idKey]] = p[valueKey];
     });
-    return next;
+    return { map: next, skipped };
+  }
+  function applySettingMapPatches(map, patches, idKey, valueKey, normalize) {
+    return applySettingMapPatchesReport(map, patches, idKey, valueKey, normalize).map;
   }
 
   const CREDIT_META_PATCH_SPEC = {
     idKey: 'walletId', valueKey: 'entry', maxEntries: CREDIT_META_MAX_ENTRIES,
     invalidMsg: 'Perubahan pengaturan dompet kredit tidak valid.', idMsg: 'ID dompet kredit tidak valid.',
-    normalize: normalizeCreditWalletMeta
+    normalize: normalizeCreditWalletMeta, allowAddOnly: true
   };
   function normalizeCreditMetaPatch(raw) { return normalizeSettingMapPatch(raw, CREDIT_META_PATCH_SPEC); }
   function applyCreditMetaPatches(map, patches) {
     return applySettingMapPatches(map, patches, 'walletId', 'entry', normalizeCreditWalletMeta);
+  }
+  function skippedCreditMetaPatches(map, patches) {
+    return applySettingMapPatchesReport(map, patches, 'walletId', 'entry', normalizeCreditWalletMeta).skipped;
   }
 
   // Review keamanan v3.30 (F3): data server yang dibaca longgar lalu
@@ -2374,7 +2395,7 @@
     goalGoldAssetPrice, resolveGoalGoldPrice,
     goalGoldTargetAmount, goalGoldProgress, cleanGoalGoldGrams, cleanGoalGoldPrice,
     GOAL_GOLD_MAX_GRAMS, GOAL_GOLD_MAX_ENTRIES,
-    normalizeCreditWalletMeta, normalizeCreditMetaPatch, applyCreditMetaPatches,
+    normalizeCreditWalletMeta, normalizeCreditMetaPatch, applyCreditMetaPatches, skippedCreditMetaPatches,
     normalizeArisanGroups, normalizeArisanPatch, applyArisanPatches, mergeArisanRound,
     arisanGroupHash, stableHash, stableStringify, settingDataDropped, readSettingMapForWrite,
     SETTING_NEWER_VERSION_MSG, ARISAN_CONFLICT_MSG,
