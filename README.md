@@ -972,6 +972,15 @@ Kolom `write_token` dan trigger menandai perubahan pengaturan kredit serta arisa
 
 Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURITY DEFINER`, `search_path`, hak akses, maupun cek enam hari kalender sejak pengingat. Yang berubah hanya UPDATE saat penangguhan: `dormant_since` dimajukan paling jauh ke hari ke-20 (`greatest(base, hari ini - 20)`) dan `reminder_day` dipotong ke 20. Tanpa perubahan ini, akun yang sudah lama tidak aktif saat `DORMANCY_ENABLED` dinyalakan menerima peringatan akhir satu hari sesudah penangguhan dan bisa dihapus hari berikutnya. Dengan perubahan ini akun itu mengikuti pengingat hari ke-21 dan 28, peringatan hari ke-29, dan penghapusan paling cepat hari ke-30, sesuai Kebijakan Privasi dan Syarat. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-rebase-schedule-regression.sql` (siklus penuh akun hari ke-100 dan akun normal). Sebelum terpasang, isinya diuji sebagai kandidat di `tests/sql/` supaya gerbang drift CI tetap hijau (pola `dormancy_grace`); berkasnya dipindah tanpa perubahan isi. **Sudah terpasang di produksi** dengan ledger `20261230160615`, diikuti deploy `account-cleanup` v15. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati sampai pemilik memutuskan aktivasi secara terpisah. Jalankan sesudah Step 82.
 
+#### Step 84 — Watchdog melewati jadwal cron yang sengaja dijeda
+
+~~~sql
+-- Kandidat: tests/sql/candidate-watchdog-skip-paused.sql
+-- Sesudah terpasang: supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql
+~~~
+
+**Belum terpasang.** Menambah `public.cron_jobs_paused()` (SECURITY DEFINER, `search_path` kosong, hanya mengembalikan nama jadwal pg_cron yang `active = false`, EXECUTE hanya `service_role`) dan membuat ulang `cron_watchdog_claim_alerts()` dengan nama jadwal per job. Job yang jadwalnya ada tetapi dijeda, misalnya `mk-account-cleanup`, tidak lagi memicu alarm basi harian; begitu jadwalnya diaktifkan, alarmnya kembali. Jadwal yang hilang tetap memicu alarm. Bila skema `cron` tidak ada atau tidak terbaca, tidak ada job yang dianggap dijeda. Regresi sintetis: `tests/sql/watchdog-skip-paused-regression.sql` (stub `cron.job`, di-rollback) dan `tests/sql/cron-watchdog-regression.sql` yang diulang sesudah kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `watchdog_skip_paused_cron`, lalu pindahkan berkas ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Jalankan sesudah Step 83.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
