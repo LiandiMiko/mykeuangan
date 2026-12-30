@@ -2,8 +2,8 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui** pada 30 Desember 2026 oleh Codex.
-**Versi `main`** v3.39.1 (`0810c6c`, PR #111, branch `fix/kepatuhan-audit-3391`). [APK terbit](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.39.1) dan Pages memverifikasi build `492e5fbfceba`.
+**Terakhir diperbarui:** 30 Desember 2026 oleh Codex.
+**Versi `main`:** v3.39.1 (`0810c6c`, PR #111, branch `fix/kepatuhan-audit-3391`). [APK terbit](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.39.1) dan Pages memverifikasi build `492e5fbfceba`.
 
 ## Verifikasi v3.39.1 · docs/verifikasi-3391
 
