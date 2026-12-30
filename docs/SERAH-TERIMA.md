@@ -3,17 +3,23 @@
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
 **Terakhir diperbarui:** 30 Desember 2026, integrasi Gelombang 5.
-**Versi `main`:** v3.40.1 (`094bdaa`, PR #116). Kandidat v3.41.0 di PR #119.
+**Versi `main`:** v3.41.0 (`0ff61dd`, PR #119). Tag APK dan main cocok saat verifikasi.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 5 | Bot v46 dan migrasi debt_archive terpasang. PR #119 memuat adapter dan tes. | Verifikasi CI, Pages dan APK. |
+| Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
 | Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, `mk-fx-rates`, run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
+
+## Verifikasi v3.41.0 dan v3.40.1
+
+- PR #119, `0ff61dd`. [Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119084) memverifikasi build `9d645207145c`, UTC dan Asia/Jakarta masing-masing 1.917/1.917. [Browser 34/34](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119088), [Edge](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119140) dan [Android](https://github.com/LiandiMiko/mykeuangan/actions/runs/52796119087) lulus. [APK v3.41.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.41.0) bertanda tangan diterbitkan otomatis.
+- PR #116, `094bdaa`. [Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52793914086) memverifikasi build `fc201cae99e8`. [APK v3.40.1](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.40.1) terbit sebelum Gelombang 5.
+- Pengguna dapat mengoreksi nominal atau menghapus satu transaksi di Riwayat dan arsip serta Catatan lama tanpa kartu. Angka 0 mengeluarkan catatan dari saldo aktif. Nominal asli dipertahankan untuk pemulihan. Koreksi satu baris tidak berlaku pada transaksi split, valas dan dompet kredit.
 
 ## Verifikasi v3.40.0
 
@@ -83,7 +89,7 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
 - Migrasi `dormancy_grace`, `fx_rates_daily` dan `setting_write_token` terpasang.
-- `telegram-bot` v45 berjalan dari `850824c`. `account-cleanup` v15 dari `98fffff` (sebelumnya v14 dari `0810c6c`).
+- `telegram-bot` v46 berjalan dari `8a9a3d0`. `account-cleanup` v15 dari `98fffff` (sebelumnya v14 dari `0810c6c`).
 - Migrasi D1-sisa `dormancy_rebase_schedule` terpasang (ledger `20261230160615`), lalu `account-cleanup` v15 dari `98fffff`. Cron cleanup tetap dijeda.
 - **Fitur kurs aktif.** Run manual pertama `ok` dengan sembilan kurs, jadwal `mk-fx-rates` aktif. Alarm `fx_rates` basi terakhir terkirim 30 Desember 11.30 UTC, sebelum run pertama.
 
@@ -91,6 +97,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230163805` | `debt_archive` |
 | `20261230160615` | `dormancy_rebase_schedule` |
 | `20261230110928` | `setting_write_token` |
 | `20261230110910` | `fx_rates_daily` |
@@ -116,7 +123,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v45 | false |
+| `telegram-bot` | v46 | false |
 | `account-cleanup` | v15 | false |
 | `admin-user-ops` | v19 | — |
 | `delete-account` | v18 | — |
@@ -216,4 +223,4 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 
 PR #116 sudah masuk main. Evaluasi bulanan ada di Budgeting → Ringkasan. Audit 093 memuat bukti pengujian.
 
-PR #119, branch `feat/arsip-utang-v341`, mengintegrasikan main `094bdaa`. Bot v46 dan SQL dari `8a9a3d0` sudah terpasang dan terverifikasi, ledger `20261230163805`. Lihat audit 095 dan log produksi. Pembersihan data akun belum dilakukan. QA Android fisik masih terbuka. Gunakan klien terbaru agar total utang tidak memasukkan arsip.
+PR #119, branch `feat/arsip-utang-v341`, mengintegrasikan main `094bdaa`. Bot v46 dan SQL dari `8a9a3d0` sudah terpasang dan terverifikasi, ledger `20261230163805`. Lihat audit 095 dan log produksi. Koreksi data hanya atas tindakan pengguna dari aplikasi. QA Android fisik masih terbuka. Gunakan klien terbaru agar total utang tidak memasukkan arsip.
