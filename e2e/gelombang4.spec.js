@@ -1,12 +1,30 @@
 const {test, expect} = require('@playwright/test');
 
-test('Gelombang 4: buka Utang dari kartu rilis dan buat arisan demo tanpa transaksi', async ({page}) => {
+test('Gelombang 4: buka Utang dari kartu rilis dan buat arisan sintetis tanpa transaksi', async ({page}) => {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto('/', {waitUntil:'networkidle'});
   await page.locator('#mkDemoBtn').click();
   await expect(page.locator('#appLoader')).toBeHidden();
   await page.locator('#nav-updates').click();
+  await page.locator('article[data-release-card] .mk-release-go:visible').nth(1).click();
+  await expect(page.locator('.swal2-popup')).toContainText('Tersedia Setelah Mendaftar');
+  await expect(page.locator('#view-utang')).toBeHidden();
+  // Jalur akun sintetis. Seluruh panggilan data ditangani di memori.
+  await page.route('https://**/*', route => route.abort());
+  await page.evaluate(() => {
+    Swal.close();
+    window.__mkDemoMode = false;
+    window.__mkAuthUserId = 'synthetic';
+    window.testWrites = [];
+    window.callServer = async (op, patch) => {
+      window.testWrites.push(op);
+      if (op !== 'api_saveArisanGroups') throw new Error(op);
+      const {patches, errors} = FinancePro.normalizeArisanPatch(patch);
+      if (errors.length) throw new Error(errors.join(' '));
+      return {arisanGroups:FinancePro.applyArisanPatches(DB.arisanGroups || {},patches)};
+    };
+  });
   await page.locator('article[data-release-card] .mk-release-go:visible').nth(1).click();
   await expect(page.locator('#creditDebtSection')).toBeVisible();
   await expect(page.locator('#arisanSection')).toBeVisible();
@@ -22,5 +40,6 @@ test('Gelombang 4: buka Utang dari kartu rilis dan buat arisan demo tanpa transa
   await expect(page.locator('#arisanList')).toContainText('Arisan Keluarga');
   expect(await page.evaluate(() => DB.transactions.length)).toBe(before);
   expect(await page.locator('#arisanSection').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => window.testWrites)).toEqual(['api_saveArisanGroups']);
   expect(errors).toEqual([]);
 });
