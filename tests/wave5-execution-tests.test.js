@@ -323,6 +323,7 @@ function loadBot(db, fetchStub, envOverrides = {}) {
   load('supabase/functions/telegram-bot/commands.ts');
   load('supabase/functions/telegram-bot/reminders.ts');
   load('supabase/functions/telegram-bot/reminders-bot.ts');
+  load('supabase/functions/telegram-bot/fx-rates.ts');
   const jobs = load('supabase/functions/telegram-bot/jobs.ts').mod;
   load('supabase/functions/telegram-bot/menu.ts');
   load('supabase/functions/telegram-bot/chart.ts');

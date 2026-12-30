@@ -91,6 +91,18 @@
         <p class="text-sm sm:text-base lg:text-lg font-extrabold text-white truncate tabular-nums sm:mt-0.5 ml-auto sm:ml-0 mk-privacy-target" id="dash-cash-out" aria-busy="true"><span class="mk-skeleton inline-block h-5 w-24 align-middle" aria-hidden="true"></span><span class="sr-only">Memuat…</span></p>
         <p class="text-xs font-semibold text-white truncate tabular-nums w-full sm:w-auto" id="dash-out-delta" aria-live="polite"></p>
       </div>
+      <!-- v3.40 (Gelombang 4): Ditabung & diinvestasikan siklus ini —
+        top-up investasi dari dompet + kategori Investasi/Tabungan,
+        TERPISAH dari Total Pengeluaran (angka itu tidak berubah).
+        Diisi renderSavedSummary (web/ui-dashboard.js); tersembunyi
+        bila nol. -->
+      <div id="dashSavedCell" class="hide col-span-2 sm:col-span-4 min-w-0 rounded-2xl bg-white/10 px-3.5 py-2.5 sm:px-4">
+        <div class="flex items-center justify-between gap-3">
+          <p class="text-xs font-semibold text-white flex items-center gap-1.5 min-w-0"><i class="ph ph-piggy-bank text-base shrink-0" aria-hidden="true"></i><span class="truncate" data-i18n="saved.title">Ditabung &amp; diinvestasikan</span></p>
+          <p class="text-sm sm:text-base font-extrabold text-white tabular-nums mk-privacy-target shrink-0" id="dash-saved-total"></p>
+        </div>
+        <p class="text-xs font-semibold text-white mt-0.5" id="dash-saved-note"></p>
+      </div>
     </div>
     <!-- Audit+rombak 7 Des 2026: pita siklus gajian — satu elemen
       berani dashboard. Periode MyKeuGuech adalah siklus gajian, bukan
@@ -321,6 +333,12 @@
     pindah ke sini (sesudah Dompet, sebelum Kalender); dulu di atas
     runway. Satu-satunya kartu recurring di dashboard. -->
   <div id="recurringDueBanner" class="hide mb-4 sm:mb-5"></div>
+
+  <!-- v3.40 (Gelombang 4): "Jatuh tempo 3 hari lagi" — jadwal rutin,
+       tagihan kartu/PayLater, dan tanggal tempo utang yang jatuh dalam
+       0-3 hari. Hanya baca; dirender web/ui-jatuh-tempo.js (lazy,
+       proxy berpagar di web/lazy-modules.js). -->
+  <div id="dueSoonCard" class="hide mb-4 sm:mb-5"></div>
 
   <!-- Pengingat haul zakat maal (langkah 5): hanya tampil bila
        pengguna opt-in di panel Zakat dan haul <= 30 hari/lewat. -->

@@ -218,6 +218,8 @@
       categoryRules: s.categoryRules || [],
       categoryIcons: s.categoryIcons || { pengeluaran: {}, pemasukan: {} },
       goalGoldGrams: s.goalGoldGrams || {},
+      creditWalletMeta: s.creditWalletMeta || {},
+      arisanGroups: s.arisanGroups || {},
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
       reminderSettings: s.reminderSettings || null,
@@ -511,6 +513,8 @@
       s.categoryIcons = icons;
       return cloneVal({ categoryIcons: s.categoryIcons });
     },
+    // v3.40 demo: cermin api_getGoalGoldGrams (baca peta sesi).
+    api_getGoalGoldGrams: () => cloneVal({ goalGoldGrams: ensureDemoState().goalGoldGrams || {} }),
     // v3.29 demo: gram per target emas hidup di state sesi — patch
     // diterapkan di atas peta sesi, cermin api_saveGoalGoldGrams asli.
     api_saveGoalGoldGrams: (patch) => {
@@ -526,6 +530,44 @@
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.goalGoldGrams = clean;
       return cloneVal({ goalGoldGrams: s.goalGoldGrams });
+    },
+    // v3.40 demo: cermin api_saveCreditWalletMeta / api_saveArisanGroups
+    // asli — patch di atas peta sesi, validasi strict yang sama.
+    api_saveCreditWalletMeta: (patch) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function') {
+        throw new Error('Modul dompet kredit belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const current = fp.readSettingMapForWrite(JSON.stringify(s.creditWalletMeta || {}), fp.normalizeCreditWalletMeta);
+      const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(current, patches), (s.wallets || []).map((w) => String(w.id)));
+      const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      s.creditWalletMeta = clean;
+      return cloneVal({ creditWalletMeta: s.creditWalletMeta });
+    },
+    api_saveArisanGroups: (patch) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeArisanPatch !== 'function') {
+        throw new Error('Modul arisan belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeArisanPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const current = fp.readSettingMapForWrite(JSON.stringify(s.arisanGroups || {}), fp.normalizeArisanGroups);
+      let merged;
+      try {
+        merged = fp.applyArisanPatches(current, patches);
+      } catch (e) {
+        if (e && e.code === 'MK_ARISAN_CONFLICT') e.arisanGroups = cloneVal(current);
+        throw e;
+      }
+      const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(merged, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      s.arisanGroups = clean;
+      return cloneVal({ arisanGroups: s.arisanGroups });
     },
     // Langkah 4 Catat Cepat demo: penanda langganan hidup di
     // state sesi (konfirmasi/tolak usulan tidak membuat jadwal).

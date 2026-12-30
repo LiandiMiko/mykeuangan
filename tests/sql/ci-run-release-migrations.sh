@@ -56,3 +56,6 @@ apply tests/sql/telegram-pending-kinds-regression.sql
 apply supabase/migrations/20261230090000_dormancy_grace.sql
 apply tests/sql/dormancy-regression.sql
 apply tests/sql/dormancy-grace-regression.sql
+# Gelombang 4 v3.40.
+apply tests/sql/fx-rates-daily-regression.sql
+apply tests/sql/setting-write-token-regression.sql

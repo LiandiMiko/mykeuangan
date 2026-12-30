@@ -14,6 +14,29 @@
   </div>
 
   <div id="debtSummary" class="mb-4 sm:mb-6" aria-live="polite"></div>
+
+  <!-- v3.40: dompet kartu kredit/PayLater = satu tempat utang PayLater.
+    Kartu digambar web/ui-kredit.js (proxy malas renderCreditDebtSection);
+    tanpa dompet kredit, keadaan kosong statis di bawah yang tampil. -->
+  <section id="creditDebtSection" aria-labelledby="creditDebtTitle" class="mb-4 sm:mb-6 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 mk-card-surface border border-slate-200/80 dark:border-slate-800">
+    <div class="flex justify-between items-start gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4 mb-3.5 sm:mb-4">
+      <div class="min-w-0">
+        <h3 id="creditDebtTitle" class="font-bold text-sm sm:text-base text-indigo-700 dark:text-indigo-300 flex items-center gap-2">
+          <i class="ph ph-hand-coins text-xl" aria-hidden="true"></i> <span><span class="mk-tt-lead" data-i18n="kredit.title_lead">PayLater</span> <span class="mk-tt-rest" data-i18n="kredit.title_rest">&amp; Kartu Kredit</span></span>
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="kredit.subtitle">Belanja pakai dompet ini menambah tagihan, bukan memotong uangmu.</p>
+      </div>
+      <button type="button" data-action="addWallet" data-args='["paylater"]' aria-label="Tambah dompet PayLater atau kartu kredit" title="Tambah dompet PayLater atau kartu kredit" data-i18n-aria-label="kredit.add" data-i18n-title="kredit.add" class="min-h-11 min-w-11 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-300 rounded-2xl flex items-center justify-center hover:bg-indigo-100 dark:hover:bg-indigo-900/50 transition-colors shrink-0"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
+    </div>
+    <div id="creditDebtEmpty" class="hide py-5 px-4 text-center">
+      <i class="ph ph-wallet text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
+      <p class="text-xs font-semibold text-slate-600 dark:text-slate-300" data-i18n="kredit.empty">Belum ada dompet PayLater atau kartu kredit.</p>
+      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto" data-i18n="kredit.empty_hint">Buat dompetnya, lalu pilih di "Bayar pakai" saat mencatat belanja. Utang PayLater lama di daftar Pinjol bisa dipindah lewat tombol "Pakai untuk belanja".</p>
+      <button type="button" data-action="addWallet" data-args='["paylater"]' class="mt-3 min-h-11 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors" data-i18n="kredit.add_short">+ Tambah dompet PayLater</button>
+    </div>
+    <div id="list-kredit" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-4"></div>
+  </section>
+
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 mk-card-surface border border-slate-200/80 dark:border-slate-800 flex flex-col">
       <div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4 mb-3.5 sm:mb-4">
@@ -43,4 +66,25 @@
       <div id="list-piutang" class="space-y-3 sm:space-y-4 flex-1 overflow-y-auto"></div>
     </div>
   </div>
+
+  <!-- v3.40: pelacak arisan (web/ui-arisan.js lewat proxy malas
+    renderArisanPanel). Hanya catatan giliran & setoran; transaksi
+    dicatat HANYA lewat tombol + konfirmasi di kartu grup. -->
+  <section id="arisanSection" aria-labelledby="arisanTitle" class="mt-4 sm:mt-6 bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl p-4 sm:p-6 mk-card-surface border border-slate-200/80 dark:border-slate-800">
+    <div class="flex justify-between items-start gap-3 border-b border-slate-100 dark:border-slate-800 pb-3.5 sm:pb-4 mb-3.5 sm:mb-4">
+      <div class="min-w-0">
+        <h3 id="arisanTitle" class="font-bold text-sm sm:text-base text-teal-700 dark:text-teal-300 flex items-center gap-2">
+          <i class="ph ph-users text-xl" aria-hidden="true"></i> <span data-i18n="arisan.title">Arisan</span>
+        </h3>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="arisan.subtitle">Catat giliran dan siapa yang sudah setor. Tidak ada transaksi yang dicatat otomatis.</p>
+      </div>
+      <button type="button" data-action="openArisanEditor" aria-label="Tambah grup arisan" title="Tambah grup arisan" data-i18n-aria-label="arisan.add" data-i18n-title="arisan.add" class="min-h-11 min-w-11 bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 rounded-2xl flex items-center justify-center hover:bg-teal-100 dark:hover:bg-teal-900/50 transition-colors shrink-0"><i class="ph-bold ph-plus" aria-hidden="true"></i></button>
+    </div>
+    <div id="arisanEmpty" class="hide py-5 px-4 text-center">
+      <i class="ph ph-users text-3xl text-slate-300 dark:text-slate-600 mb-2 block" aria-hidden="true"></i>
+      <p class="text-xs font-semibold text-slate-600 dark:text-slate-300" data-i18n="arisan.empty">Belum ada grup arisan.</p>
+      <button type="button" data-action="openArisanEditor" class="mt-3 min-h-11 px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 transition-colors" data-i18n="arisan.add_short">+ Tambah grup arisan</button>
+    </div>
+    <div id="arisanList" class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4"></div>
+  </section>
 </section>

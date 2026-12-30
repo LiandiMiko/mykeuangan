@@ -369,7 +369,8 @@
       showCancelButton: true,
       confirmButtonText: t('lap.import'),
       cancelButtonText: t('btn.batal'),
-      customClass: { popup: getSwalClass() },
+      // Saldo dompet tampil di pilihan: ditutup saat app terkunci.
+      customClass: { popup: (getSwalClass() + ' mk-sensitive-swal').trim() },
       preConfirm: () => {
         const el = document.getElementById('csvImportWalletSelect');
         const value = el ? String(el.value || '').trim() : '';

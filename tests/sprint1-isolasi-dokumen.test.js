@@ -123,6 +123,8 @@ const EXPECTED_MIGRATIONS = [
     '20261228160000_dormancy.sql',
     '20261229110000_telegram_pending_kinds.sql',
     '20261230090000_dormancy_grace.sql',
+    '20261230130000_fx_rates_daily.sql',
+    '20261230130100_setting_write_token.sql',
 ];
 
 const TABLES_26 = [

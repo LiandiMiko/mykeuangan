@@ -394,6 +394,26 @@
     } catch (_) { return {}; }
   }
 
+  // v3.40: minimal bayar/bunga dompet kredit (key 'creditWalletMeta')
+  // dan pelacak arisan (key 'arisanGroups'), pola goalGoldGrams.
+  // Baca longgar; tanpa normalizer = peta kosong.
+  function parseCreditWalletMetaSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeCreditWalletMeta === 'function') return fp.normalizeCreditWalletMeta(parsed).map;
+      return {};
+    } catch (_) { return {}; }
+  }
+  function parseArisanGroupsSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeArisanGroups === 'function') return fp.normalizeArisanGroups(parsed).map;
+      return {};
+    } catch (_) { return {}; }
+  }
+
   // Langkah 4 Catat Cepat: penanda langganan (pola terkonfirmasi
   // + usulan ditolak), pola sama persis dengan template/aturan
   // (settings per pengguna, RLS own-rows, tanpa migrasi).
@@ -690,6 +710,8 @@
       categoryRules: parseCategoryRulesSetting(settings.categoryRules),
       categoryIcons: parseCategoryIconsSetting(settings.categoryIcons),
       goalGoldGrams: parseGoalGoldGramsSetting(settings.goalGoldGrams),
+      creditWalletMeta: parseCreditWalletMetaSetting(settings.creditWalletMeta),
+      arisanGroups: parseArisanGroupsSetting(settings.arisanGroups),
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
       reminderSettings: parseReminderSettingsSetting(settings.reminderSettings),

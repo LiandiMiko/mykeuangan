@@ -4,6 +4,9 @@ import {
   clearBotTokenCache,
 } from './core.ts';
 import { runReminders, sendReminderTest } from './reminders-bot.ts';
+import {
+  FX_KEEP_DAYS, compareFxWithPrevious, fxCandidateDates, fxPreviousSince, fxSourceUrls, parseFxPayload,
+} from './fx-rates.ts';
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing
@@ -405,6 +408,61 @@ async function cronWatchdog() {
   return { alerts: alerts.length, sent, skipped: chats.length - sent };
 }
 
+// --- Kurs valas harian (v3.40, migrasi 20261230130000) ----------------------
+// Dipanggil pg_cron sekali sehari (job 'fx_rates', hanya jalur
+// x-cron-secret). Mengambil payload currency-api bertanggal (hari ini,
+// lalu kemarin), memvalidasi SEMUA mata uang lewat parseFxPayload, lalu
+// menulis satu upsert ke fx_rates_daily. Sumber tidak tersedia atau
+// satu nilai saja aneh = job error tanpa menulis apa pun (tercatat di
+// cron_job_runs, dipantau watchdog). Respons HTTP gagal dari satu
+// mirror/tanggal dilewati; payload yang terbaca tapi tidak lolos
+// validasi TIDAK dilewati ke mirror lain (tidak memilih-milih data).
+// Hasil job hanya usulan: tidak ada kurs pengguna atau transaksi yang
+// ditulis di sini.
+async function fxRatesDaily() {
+  const todayIso = today();
+  const fetchedAt = new Date().toISOString();
+  let lastFetchError = 'tidak ada URL';
+  for (const date of fxCandidateDates(todayIso)) {
+    for (const url of fxSourceUrls(date)) {
+      let payload: unknown;
+      try {
+        const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+        if (!r.ok) { lastFetchError = `HTTP ${r.status}`; continue; }
+        payload = await r.json();
+      } catch {
+        lastFetchError = 'fetch gagal';
+        continue;
+      }
+      const parsed = parseFxPayload(payload, { todayIso, fetchedAt, expectedDate: date });
+      if (!parsed.ok) throw new Error(`fx_rates: ${parsed.error}`);
+      // Review L1: pembanding hari-ke-hari. Baca kurs tersimpan terakhir
+      // (sebelum tanggal ini, maks 30 hari); gagal baca atau lompatan
+      // > 10% = run error tanpa tulis. Alasannya ada di cron_job_runs.
+      const since = fxPreviousSince(date) || date;
+      const prev = await sb.from('fx_rates_daily')
+        .select('currency,rate_idr,rate_date')
+        .in('currency', parsed.rows.map((r) => r.currency))
+        .lt('rate_date', date)
+        .gte('rate_date', since)
+        .order('rate_date', { ascending: false })
+        .limit(400);
+      if (prev.error) throw new Error(`fx_rates baca kurs lama: ${prev.error.message}`);
+      const jump = compareFxWithPrevious(parsed.rows, prev.data ?? []);
+      if (!jump.ok) throw new Error(`fx_rates: ${jump.error}`);
+      const { error } = await sb.from('fx_rates_daily').upsert(parsed.rows, { onConflict: 'currency,rate_date' });
+      if (error) throw new Error(`fx_rates upsert: ${error.message}`);
+      // Retensi sesudah kurs baru tersimpan: gagal purge tetap membuat
+      // run error (watchdog mengabarkan), kurs hari ini tidak dibatalkan.
+      const cutoff = new Date(Date.parse(todayIso + 'T00:00:00Z') - FX_KEEP_DAYS * 86400000).toISOString().slice(0, 10);
+      const purge = await sb.from('fx_rates_daily').delete({ count: 'exact' }).lt('rate_date', cutoff);
+      if (purge.error) throw new Error(`fx_rates purge: ${purge.error.message}`);
+      return { written: parsed.rows.length, rate_date: date, purged: Number(purge.count) || 0 };
+    }
+  }
+  throw new Error(`fx_rates: sumber kurs tidak tersedia (${lastFetchError})`);
+}
+
 // --- Pencatatan pemanggilan job (Gelombang 2.3, T9) -----------------------
 // Setiap pemanggilan yang lolos autentikasi dicatat di tabel
 // `cron_job_runs` (lihat migrasi 20261128010000): satu baris saat job
@@ -465,6 +523,7 @@ function countsFromJobResult(job: string, result: Record<string, unknown>): JobR
   if (job === 'daily' || job === 'weekly' || job === 'reminders' || job === 'cron_watchdog') {
     return { notified: Number(result.sent) || 0, skipped: Number(result.skipped) || 0 };
   }
+  if (job === 'fx_rates') return { created: Number(result.written) || 0 };
   return {};
 }
 
@@ -577,7 +636,7 @@ export async function handleJob(req: Request, job: string, body: Any = {}): Prom
     } else {
       const jobs: Record<string, () => Promise<unknown>> = {
         daily: dailyReminder, weekly: weeklyReport, reminders: remindersJob, recurring: runRecurring, snapshot: snapshotAll,
-        cron_watchdog: cronWatchdog,
+        cron_watchdog: cronWatchdog, fx_rates: fxRatesDaily,
       };
       const fn = jobs[job];
       if (!fn) {

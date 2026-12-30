@@ -3,6 +3,17 @@
 /* supabase-auth.js — session check, Google OAuth, password recovery & offline profile cache */
 (function () {
   'use strict';
+  function clearDueSchedule(owner) {
+    if (!owner) return;
+    try { localStorage.removeItem('mk_due_soon_notif_sig_v1:' + owner); } catch (_) {}
+    try {
+      const notifications = Array.from({ length: 20 }, (_, i) => ({ id: 2201 + i }));
+      const plugin = window.Capacitor?.Plugins?.LocalNotifications;
+      if (plugin?.cancel) window.__mkDueQueue = Promise.resolve(window.__mkDueQueue)
+        .then(() => plugin.cancel({ notifications })).catch(() => {});
+    } catch (_) {}
+  }
+
   // Gelombang 5.3 (Q10): localToday() kanonis tinggal di
   // web/error-messages.js (dimuat pertama). Bila modul ini dimuat
   // sendiri tanpa itu (tes vm lama), sediakan implementasi lokal
@@ -290,6 +301,7 @@
   async function finishLogin(session) {
     window.stopLocalRevision?.();
     const wasDataReady = window.isDataReady === true;
+    if (window.__mkAuthUserId !== '') clearDueSchedule(window.__mkAuthUserId);
     window.__mkAuthUserId = '';
     const user = session && session.user;
     if (!user || !user.id) {
@@ -367,6 +379,7 @@
         if (typeof clearSnap==='function') await clearSnap();
       }
       await switchQueueIdentity(user.id);
+      if (window.__mkAuthUserId !== user.id) clearDueSchedule(window.__mkAuthUserId);
       window.__mkAuthUserId=user.id;
     } catch (error) {
       applySessionIdentity(fallbackName,'user');
@@ -426,6 +439,7 @@
       const { data: authData, error: authError } = await sb.auth.getUser();
       fail(authError);
       if (!authData.user || (window.__mkAuthUserId && authData.user.id!==window.__mkAuthUserId)) {
+        if (window.__mkAuthUserId !== '') clearDueSchedule(window.__mkAuthUserId);
         window.__mkAuthUserId='';
         location.reload();
         return;
@@ -1044,6 +1058,10 @@
             || k.startsWith('mk_offline_pin_retired_v2:' + encUid + ':')
             || k === 'mk_offline_pin_disabled_v2:' + encUid
             || k === 'mk_offline_tx_journal_v1_' + encUid
+            || k === 'mk_due_soon_dismissed:' + encUid
+            || k === 'mk_bill_pattern_dismissed:' + encUid
+            || k === 'mk_due_soon_notif_v1:' + encUid
+            || k === 'mk_due_soon_notif_sig_v1:' + encUid
             || k === 'mk_offline_tx_tombstones_v1_' + encUid) {
             localStorage.removeItem(k);
           }
@@ -1177,6 +1195,7 @@
       }
     } catch (_) { /* widget best-effort, logout tetap jalan */ }
     if (purgeDeleted && deletingUid !== window.__mkAuthUserId) return;
+    if (window.__mkAuthUserId !== '') clearDueSchedule(window.__mkAuthUserId);
     window.__mkAuthUserId='';
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Menutup sesi di server');
     try {
@@ -1253,6 +1272,7 @@
           window.stopLocalRevision?.();
           const wasActive=Boolean(window.__mkAuthUserId);
           if (wasActive && window.mkMotion) window.mkMotion.showBrandLoading('Mengganti akun…', 'Memuat sesi baru', true);
+          if (window.__mkAuthUserId !== '') clearDueSchedule(window.__mkAuthUserId);
           window.__mkAuthUserId='';
           if (wasActive) setTimeout(()=>location.reload(),0);
         }

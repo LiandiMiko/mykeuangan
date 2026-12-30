@@ -6,6 +6,29 @@
   if (!core) return;
   const { sb, fail, fetchAll, setSetting } = core;
 
+  function assertSettingOwner(owner) {
+    if (!owner || owner !== window.__mkAuthUserId) throw new Error('Sesi berubah. Muat ulang aplikasi.');
+  }
+
+  async function saveSettingVersion(owner, key, row, map) {
+    assertSettingOwner(owner);
+    const value = JSON.stringify(map);
+    let query;
+    if (!row) {
+      query = sb.from('settings').insert({ user_id: owner, key, value });
+    } else {
+      query = sb.from('settings').update({ value }).eq('user_id', owner).eq('key', key);
+      query = row.write_token ? query.eq('write_token', row.write_token) : query.is('write_token', null);
+    }
+    const { data, error } = await query.select('key').maybeSingle();
+    assertSettingOwner(owner);
+    if (error && error.code !== '23505') fail(error);
+    if (!data || error) {
+      throw Object.assign(new Error('Pengaturan berubah di perangkat lain. Muat ulang lalu coba lagi.'),
+        { code: key === 'arisanGroups' ? 'MK_ARISAN_CONFLICT' : 'MK_SETTING_CONFLICT' });
+    }
+  }
+
   async function invokeEdgeFunction(fnName, body, fallbackErr) {
     const { data, error } = await sb.functions.invoke(fnName, { body });
     if (error) {
@@ -490,6 +513,19 @@
       return { categoryIcons: icons };
     },
 
+    // v3.40 (review L2): baca peta gram target emas TERKINI saja.
+    // Dipakai antrean offline untuk mencatat nilai server saat patch
+    // gram ditahan bersama konflik goal, lalu membandingkannya lagi
+    // saat konflik diputuskan (patch basi tidak menimpa gram baru).
+    async api_getGoalGoldGrams() {
+      const fp = window.FinancePro;
+      const { data: row, error } = await sb.from('settings').select('value').eq('key', 'goalGoldGrams').maybeSingle();
+      fail(error);
+      let current = {};
+      try { current = JSON.parse((row && row.value) || '{}'); } catch (_) { current = {}; }
+      return { goalGoldGrams: fp && typeof fp.normalizeGoalGoldGrams === 'function' ? fp.normalizeGoalGoldGrams(current).map : current };
+    },
+
     // v3.29: gram per target emas ke settings per pengguna (key
     // 'goalGoldGrams', RLS own-rows, tanpa migrasi). Menerima PATCH
     // { goalId, entry | null } atau { patches: [...] } (restore), bukan
@@ -521,6 +557,70 @@
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       await setSetting('goalGoldGrams', JSON.stringify(clean));
       return { goalGoldGrams: clean };
+    },
+
+    // v3.40: minimal bayar + bunga per dompet kartu kredit/PayLater
+    // (key 'creditWalletMeta'), pola api_saveGoalGoldGrams: PATCH
+    // { walletId, entry | null } atau { patches }, peta TERKINI dibaca
+    // dari server, entri dompet yang sudah tidak ada dipangkas, lalu
+    // seluruhnya divalidasi strict sebelum ditulis.
+    async api_saveCreditWalletMeta(patch) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeCreditMetaPatch !== 'function') {
+        throw new Error('Modul dompet kredit belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeCreditMetaPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const owner = window.__mkAuthUserId;
+      assertSettingOwner(owner);
+      const { data: row, error } = await sb.from('settings').select('value,write_token').eq('user_id', owner).eq('key', 'creditWalletMeta').maybeSingle();
+      assertSettingOwner(owner);
+      fail(error);
+      // F3: bentuk yang tidak dikenal versi ini = batal, tidak ditimpa.
+      const current = fp.readSettingMapForWrite(row && row.value, fp.normalizeCreditWalletMeta);
+      let walletIds = null;
+      try {
+        const { data: wallets, error: walletsError } = await sb.from('wallets').select('id');
+        if (!walletsError && Array.isArray(wallets)) walletIds = wallets.map((w) => String(w.id));
+      } catch (_) { walletIds = null; }
+      const next = fp.pruneGoalGoldMap(fp.applyCreditMetaPatches(current, patches), walletIds);
+      const { map: clean, errors: mapErrors } = fp.normalizeCreditWalletMeta(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      await saveSettingVersion(owner, 'creditWalletMeta', row, clean);
+      return { creditWalletMeta: clean };
+    },
+
+    // v3.40: pelacak arisan (key 'arisanGroups'). PATCH per grup:
+    // { groupId, group | null, baseHash } (grup utuh; ditolak bila grup
+    // di server sudah berubah sejak dibaca) atau { groupId, round }
+    // (delta satu putaran, digabung di atas grup terkini), atau
+    // { patches }. Bentuk data server yang tidak dikenal versi ini =
+    // batal (F3). Konflik membawa peta terkini supaya klien bisa
+    // menyegarkan tampilan tanpa muat ulang penuh.
+    async api_saveArisanGroups(patch) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeArisanPatch !== 'function') {
+        throw new Error('Modul arisan belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeArisanPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const owner = window.__mkAuthUserId;
+      assertSettingOwner(owner);
+      const { data: row, error } = await sb.from('settings').select('value,write_token').eq('user_id', owner).eq('key', 'arisanGroups').maybeSingle();
+      assertSettingOwner(owner);
+      fail(error);
+      const current = fp.readSettingMapForWrite(row && row.value, fp.normalizeArisanGroups);
+      let next;
+      try {
+        next = fp.applyArisanPatches(current, patches);
+      } catch (e) {
+        if (e && e.code === 'MK_ARISAN_CONFLICT') e.arisanGroups = current;
+        throw e;
+      }
+      const { map: clean, errors: mapErrors } = fp.normalizeArisanGroups(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      await saveSettingVersion(owner, 'arisanGroups', row, clean);
+      return { arisanGroups: clean };
     },
 
     // Langkah 4 Catat Cepat: simpan penanda langganan ke settings

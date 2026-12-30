@@ -74,6 +74,41 @@ deno install --entrypoint */index.ts
 
 Commit `deno.lock` bersama perubahan versi.
 
+## Job kurs valas harian (`telegram-bot`, v3.40)
+
+Job `fx_rates` (hanya jalur `x-cron-secret`, jadwal `mk-fx-rates`
+07.00 WIB) mengisi tabel global `fx_rates_daily` (migrasi
+`20261230130000_fx_rates_daily.sql`). Fungsi murninya ada di
+`telegram-bot/fx-rates.ts` dan dites di
+`tests/v331-kurs-otomatis.test.js`.
+
+- Sumber: currency-api dengan URL bertanggal (hari ini WIB, lalu
+  kemarin), mirror jsDelivr `@YYYY-MM-DD` lalu
+  `YYYY-MM-DD.currency-api.pages.dev`. Versi terpin
+  `CURRENCY_API_VERSION` (refresh harga aset) tidak dipakai karena
+  isinya beku di 2026-11-27.
+- Mata uang: USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP. Tiap nilai
+  wajib ada dan berada di rentang wajar `FX_RATE_BOUNDS`; tanggal
+  payload wajib sama dengan tanggal URL dan tidak lebih tua dari 3
+  hari. Satu saja gagal = run error, tidak ada baris yang ditulis.
+- Respons HTTP gagal dari satu mirror dilewati; payload yang terbaca
+  tapi tidak lolos validasi menghentikan run (tidak mencari mirror
+  lain yang "cocok").
+- Pembanding hari-ke-hari (review L1): sebelum upsert, kurs tersimpan
+  terakhir per mata uang (tanggal sebelum tanggal baru, maks 30 hari)
+  dibaca; selisih lebih dari 10% atau gagal membaca = run error tanpa
+  tulis, alasannya (mata uang, persen, tanggal pembanding) tercatat di
+  `cron_job_runs.error` dan dikabarkan watchdog. Mata uang yang belum
+  punya baris lama lolos. Bila lompatan itu ternyata nyata (krisis
+  kurs), admin memeriksa sumbernya lalu menyisipkan satu baris
+  pembanding baru secara manual (SQL Editor, `service_role`) sebelum
+  menjalankan job lagi.
+- Sesudah upsert, job menghapus baris kurs dengan tanggal WIB lebih tua
+  dari 90 hari. Run tercatat di `cron_job_runs` sebagai `fx_rates`
+  dan diawasi watchdog (ambang 26 jam).
+- Klien hanya membaca tabel ini untuk usulan di Pengaturan; kurs
+  tersimpan pengguna tidak pernah ditulis job.
+
 ## Deploy
 
 CI tidak men-deploy fungsi. Deploy tetap manual oleh pemilik (CLI

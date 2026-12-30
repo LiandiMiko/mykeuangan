@@ -3,7 +3,7 @@
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
 **Terakhir diperbarui:** 30 Desember 2026 oleh Codex.
-**Versi `main`:** v3.39.1 (`c6a5556`, PR #112, rilis PR #111). [APK terbit](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.39.1) dan Pages memverifikasi build `492e5fbfceba`.
+**Versi `main`:** v3.39.1 (`c52cab4`, PR #113). Kandidat v3.40.0 ada di PR #114 pada `release/v3.40.0`. Lihat audit 092.
 
 ## Verifikasi v3.39.1 · docs/edge-3391
 
@@ -19,6 +19,8 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230110928` | `setting_write_token` |
+| `20261230110910` | `fx_rates_daily` |
 | `20261230041041` | `dormancy_grace` |
 | `20261229032722` | `telegram_pending_kinds` |
 | `20261228100212` | `dormancy` |
@@ -66,34 +68,9 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 - Kurs valas harian sebagai usulan. Ini butuh migrasi `fx_rates_daily` dan job `fx_rates` di `telegram-bot`.
 - Ekspor data lengkap (UU PDP).
 
-**Status:** integrasi sementara ada di branch `release/v3.31.0`, yang bercabang dari main v3.30.0. Branch ini harus di-merge ulang dengan main v3.39.1 dan dinomori ulang ke v3.40.0. Migrasi kurs juga harus diberi stempel waktu sesudah `20261230090000`.
+**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. CI dan review menentukan kesiapan.
 
-**Branch di GitHub untuk dilanjutkan:**
-
-| Branch | Commit | Isi |
-|---|---|---|
-| `wip/gelombang4-v3.40` | `8934954` | Integrasi bagian A (sebelum perbaikan review), B, dan C (sudah termasuk perbaikan review), plus main v3.30.0 |
-| `wip/gelombang4-bagian-a` | `2ed62e8` | Kredit/PayLater/arisan dengan perbaikan review F1–F5 dan F7. Suite 1738/1738 di dua TZ. Belum masuk integrasi. |
-
-Bagian B (riwayat/pola tagihan, `33f9c6c`) dan C (kurs/ekspor, `fbede02`) sudah selesai dan tergabung. Hasil suite C: 1819/1819 di dua TZ.
-
-**Sisa pekerjaan:**
-1. **Gabungkan `wip/gelombang4-bagian-a` (`2ed62e8`) ke `wip/gelombang4-v3.40`, lalu selaraskan API arisan.** Perbaikan F4 mengubah bentuk `api_saveArisanGroups`:
-   - grup baru dikirim sebagai `{groupId, group}` tanpa `baseHash`;
-   - centang lunas dikirim sebagai `{index, addPaid, removePaid, recipientId}` per putaran;
-   - edit dan hapus membawa `baseHash`.
-
-   Restore (`finance-analysis-restore.js`) dan antrean offline (`ui-feat-offline.js`) dari bagian C masih memakai `{patches}` lama. Keduanya harus disesuaikan, ditambah tesnya. Tes A `tests/v330-review-keamanan.test.js` juga perlu diganti nama mengikuti versi rilis.
-2. Sesudah langkah 1 selesai, Merge ulang dengan main v3.39.1, nomori ulang ke v3.40.0, dan beri migrasi kurs stempel baru sesudah `20261230090000`. `tests/guardrail-agen.test.js` akan gagal bila langkah ini lupa.
-3. Jalankan `deno lint` + `deno check` dan regresi SQL (`tests/sql/ci-run-release-migrations.sh`) untuk `fx-rates.ts` dan migrasi kurs. Keduanya belum diulang setelah perubahan terakhir karena Docker lokal mati.
-
-**Langkah produksi yang menunggu izin pemilik** (sesudah review lulus):
-1. Pasang migrasi `fx_rates_daily`.
-2. Deploy `telegram-bot` dengan `fx-rates.ts`, `verify_jwt` false.
-3. Pasang jadwal `mk-fx-rates` pukul 07.00 WIB.
-4. Jalankan job sekali secara manual.
-
-Rinciannya ada di catatan audit gelombang 4 saat dirilis.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. Tabel kurs masih kosong. Kurs manual tetap berlaku. Watchdog dapat melaporkan job belum pernah berhasil. Pemilik telah menyetujui merge sesudah CI hijau. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB dan satu uji job masing-masing menunggu izin tersendiri. Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 

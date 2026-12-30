@@ -155,7 +155,10 @@
     const titleEl = document.getElementById('formTitle');
     if (titleEl) setTwoToneHeading(titleEl, t('form.title_add'), t(tipeKey));
     const wl = document.getElementById('tr_wallet_label');
-    if (wl) wl.innerText = parsed.tipe === 'Pemasukan' ? 'Masuk ke dompet' : 'Dibayar dari dompet';
+    if (wl) wl.innerText = typeof t === 'function'
+      ? t(parsed.tipe === 'Pemasukan' ? 'form.wallet_in' : 'form.wallet_out')
+      : (parsed.tipe === 'Pemasukan' ? 'Masuk ke dompet' : 'Bayar pakai');
+    if (typeof root.syncWalletCreditHint === 'function') root.syncWalletCreditHint();
 
     if (typeof syncFormCategorySelect === 'function') {
       const listKey = parsed.tipe === 'Pemasukan' ? 'pemasukan' : 'pengeluaran';

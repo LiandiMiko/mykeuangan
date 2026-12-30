@@ -576,6 +576,20 @@
       "name": "dormancy_grace",
       "ledgerVersion": "20261230041041",
       "status": "applied"
+    },
+    {
+      "file": "20261230130000_fx_rates_daily.sql",
+      "version": "20261230130000",
+      "name": "fx_rates_daily",
+      "ledgerVersion": "20261230110910",
+      "status": "applied"
+    },
+    {
+      "file": "20261230130100_setting_write_token.sql",
+      "version": "20261230130100",
+      "name": "setting_write_token",
+      "ledgerVersion": "20261230110928",
+      "status": "applied"
     }
   ]
 }

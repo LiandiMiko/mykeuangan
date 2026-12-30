@@ -165,17 +165,37 @@
       .join('');
   };
 
+  // v3.40: bila ada dompet kartu kredit/PayLater, pilihan dikelompokkan
+  // (<optgroup>) supaya jelas mana uang sendiri dan mana yang menambah
+  // tagihan. Tanpa dompet kredit, bentuk daftar sama seperti dulu.
   function fillWalletSelect(id, selectedId) {
     const el = document.getElementById(id);
     if (!el) return;
     const ws = DB.wallets || [];
     const targetId = selectedId || (ws[0] ? ws[0].id : '');
-    renderSelectOptions(
-      el,
-      ws.map((w) => ({ value: w.id, label: `${w.name} (${walletKindLabel(w.kind)} · ${currencyOf(w)})` })),
-      null,
-      targetId
-    );
+    const label = (w) => `${w.name} (${walletKindLabel(w.kind)} · ${currencyOf(w)})`;
+    const credit = ws.filter((w) => isCreditWalletKind(w.kind));
+    if (!credit.length || typeof document.createElement !== 'function') {
+      renderSelectOptions(el, ws.map((w) => ({ value: w.id, label: label(w) })), null, targetId);
+      return;
+    }
+    const group = (text, list) => {
+      const og = document.createElement('optgroup');
+      og.label = text;
+      list.forEach((w) => {
+        const opt = document.createElement('option');
+        opt.value = String(w.id);
+        opt.textContent = label(w);
+        if (String(w.id) === String(targetId)) opt.selected = true;
+        og.appendChild(opt);
+      });
+      return og;
+    };
+    const cash = ws.filter((w) => !isCreditWalletKind(w.kind));
+    const nodes = [];
+    if (cash.length) nodes.push(group(t('form.wallet_group_cash'), cash));
+    nodes.push(group(t('form.wallet_group_credit'), credit));
+    el.replaceChildren(...nodes);
   }
 
   function buildWalletRowHtml(w, bal) {
@@ -339,7 +359,11 @@
     renderWallets();
   }
 
-  async function addWallet() {
+  // presetKind (v3.40): tombol tambah di bagian PayLater halaman Utang
+  // membuka form dengan jenis kredit sudah terpilih.
+  async function addWallet(presetKind) {
+    const preset = isCreditWalletKind(presetKind) ? presetKind : '';
+    const kindOpt = (value, label) => `<option value="${value}" ${preset === value ? 'selected' : ''}>${label}</option>`;
     const res = await Swal.fire({
       title: t('dash.add_wallet'),
       html: `
@@ -355,8 +379,8 @@
                 <option value="bank">${escapeHtmlJS(t('wallet.kind_bank'))}</option>
                 <option value="ewallet">${escapeHtmlJS(t('wallet.kind_ewallet'))}</option>
                 <option value="cash">${escapeHtmlJS(t('wallet.kind_cash'))}</option>
-                <option value="credit_card">Kartu Kredit</option>
-                <option value="paylater">PayLater</option>
+                ${kindOpt('credit_card', 'Kartu Kredit')}
+                ${kindOpt('paylater', 'PayLater')}
               </select>
             </div>
             <div>
@@ -369,7 +393,7 @@
             <select id="wl-new-currency" class="swal2-input" style="margin-top:0.35rem">${currencyOptionsHtml('IDR')}</select>
             <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400 mt-1">${escapeHtmlJS(t('wallet.currency_hint'))}</p>
           </div>
-          ${buildCreditFieldsHtml(null)}
+          ${buildCreditFieldsHtml(preset ? { kind: preset } : null)}
         </div>`,
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
@@ -726,12 +750,14 @@
     const moneyInput = (amount, wallet) => (typeof formatMoneyInputValue === 'function'
       ? formatMoneyInputValue(amount, currencyOf(wallet))
       : formatNominalInputValue(Number(amount) || 0));
+    const crossBill = isPayCredit && toWallet && currencyOf(fromWallet) !== currencyOf(toWallet);
     const initNom = preset && Number(preset.nominal) > 0
       ? moneyInput(Number(preset.nominal), fromWallet)
-      : ((isPayCredit && Number(presetAmount) > 0) ? moneyInput(Number(presetAmount), fromWallet) : '');
+      : ((isPayCredit && !crossBill && Number(presetAmount) > 0) ? moneyInput(Number(presetAmount), fromWallet) : '');
     const initFee = preset && Number(preset.fee) > 0 ? moneyInput(Number(preset.fee), fromWallet) : '';
     const initToNom = preset && Number(preset.toNominal) > 0
-      ? moneyInput(Number(preset.toNominal), toWallet) : '';
+      ? moneyInput(Number(preset.toNominal), toWallet)
+      : (crossBill && Number(presetAmount) > 0 ? moneyInput(Number(presetAmount), toWallet) : '');
     const initKet = preset ? String(preset.keterangan || '') : (isPayCredit ? ('Bayar tagihan ' + walletName(presetToId)) : '');
 
     const res = await Swal.fire({
@@ -777,7 +803,8 @@
       showCancelButton: true,
       confirmButtonText: t('btn.simpan'),
       cancelButtonText: t('btn.batal'),
-      customClass: { popup: getSwalClass() },
+      // Saldo semua dompet tampil di pilihan: ditutup saat app terkunci.
+      customClass: { popup: (getSwalClass() + ' mk-sensitive-swal').trim() },
       didOpen: () => {
         bindNominalInputs(['tf-nom', 'tf-fee', 'tf-to-nom']);
         const syncTfDecimal = () => {
