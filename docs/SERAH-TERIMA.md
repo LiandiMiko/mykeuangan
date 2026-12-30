@@ -3,13 +3,13 @@
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
 **Terakhir diperbarui:** 30 Desember 2026 oleh Codex.
-**Versi `main`:** v3.39.1 (`0810c6c`, PR #111, branch `fix/kepatuhan-audit-3391`). [APK terbit](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.39.1) dan Pages memverifikasi build `492e5fbfceba`.
+**Versi `main`:** v3.39.1 (`c6a5556`, PR #112, rilis PR #111). [APK terbit](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.39.1) dan Pages memverifikasi build `492e5fbfceba`.
 
-## Verifikasi v3.39.1 · docs/verifikasi-3391
+## Verifikasi v3.39.1 · docs/edge-3391
 
 Audit 091 memuat bukti CI. Dua uji tinggi tombol Ramp lulus setelah diulang. Uji HP fisik dan Telegram WebView belum dilakukan. Pemilik mempertahankan publikasi APK otomatis dengan status QA tertulis dan penghentian pengingat tagihan sejak hari ke-6.
 
-Migrasi `dormancy_grace` terpasang pada 30 Desember. Ledger, isi fungsi, hak akses dan status cron sudah diperiksa. Deploy Edge `account-cleanup` dan `telegram-bot` menunggu izin. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
+Migrasi `dormancy_grace` terpasang pada 30 Desember. Ledger, isi fungsi, hak akses dan status cron sudah diperiksa. Edge `account-cleanup` v14 dan `telegram-bot` v44 aktif dari 0810c6c. Semua 17 berkas cocok. Kedua fungsi menolak POST tanpa secret (403). Konfirmasi Telegram lama kedaluwarsa. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
 
 ## Kondisi produksi
 
@@ -40,8 +40,8 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v43 | false |
-| `account-cleanup` | v13 | false |
+| `telegram-bot` | v44 | false |
+| `account-cleanup` | v14 | false |
 | `admin-user-ops` | v19 | — |
 | `delete-account` | v18 | — |
 | `webauthn` | v11 | — |
