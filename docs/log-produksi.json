@@ -178,7 +178,7 @@
       "izin": {
         "kutipan": "gassss /konoha",
         "waktu": "2026-12-30T16:05:34Z",
-        "catatan": "Waktu pencatatan jawaban di sesi. Satu izin untuk dua langkah. Supabase produksi, commit 98fffff (PR #117)."
+        "catatan": "Waktu pencatatan jawaban di sesi. Satu izin untuk dua langkah. Supabase produksi, commit 98fffff (PR #117). Permintaan tidak menyebut verify_jwt dan SHA; deploy memakai verify_jwt=false sesuai supabase/config.toml (AGENTS aturan 4) dan main saat itu = 98fffff."
       },
       "bukti": [
         "Deploy MCP dari git archive 98fffff: account-cleanup/index.ts, account-cleanup/logic.ts, _shared/supabase-key-from-env.ts; entrypoint account-cleanup/index.ts, verify_jwt=false. Berisi I1 (fetchPendingRequestUserIds) dan review L1 (notifikasi hapus memakai aktivitas nyata). Perbandingan per byte dengan isi terpasang belum dilakukan; fungsi boot dan menjawab probe.",

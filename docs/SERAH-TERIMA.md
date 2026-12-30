@@ -2,7 +2,7 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `fix/audit-094-sisa`, audit 094).
+**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `chore/catat-d1-terpasang`, PR #118: catatan pemasangan D1-sisa dan `account-cleanup` v15; audit 094 di-merge lewat PR #117).
 **Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan PR #115 (merge `1c3ca10`).
 
 ## Ringkas: yang menunggu
@@ -11,7 +11,7 @@ Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md
 |---|---|---|
 | Audit 094 (sisa audit lintas vendor) | **Selesai.** PR #117 di-merge (`98fffff`), versi tetap v3.40.0. Pages terbit dengan G4-L1 dan G4-L2. | APK membawa perubahan klien lewat PR #116. |
 | PR #116 (rilis patch berikutnya, draft) | Menyusul, catatan audit 093 | Membawa perubahan klien ke APK. Nomor versinya sengaja tidak ditulis di sini supaya guardrail serah terima tetap menagih pembaruan dokumen ini saat PR itu merge. |
-| Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Belum dikerjakan"). |
+| Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
 | Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, `mk-fx-rates`, run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
@@ -81,10 +81,10 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 
 Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa ulang pada 30 Desember.
 
-Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC):
+Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
 - Migrasi `dormancy_grace`, `fx_rates_daily` dan `setting_write_token` terpasang.
-- `telegram-bot` v45 berjalan dari `850824c`. `account-cleanup` v14 dari `0810c6c`.
+- `telegram-bot` v45 berjalan dari `850824c`. `account-cleanup` v15 dari `98fffff` (sebelumnya v14 dari `0810c6c`).
 - Migrasi D1-sisa `dormancy_rebase_schedule` terpasang (ledger `20261230160615`), lalu `account-cleanup` v15 dari `98fffff`. Cron cleanup tetap dijeda.
 - **Fitur kurs aktif.** Run manual pertama `ok` dengan sembilan kurs, jadwal `mk-fx-rates` aktif. Alarm `fx_rates` basi terakhir terkirim 30 Desember 11.30 UTC, sebelum run pertama.
 
@@ -143,14 +143,14 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 - Kurs valas harian sebagai usulan. Ini butuh migrasi `fx_rates_daily` dan job `fx_rates` di `telegram-bot`.
 - Ekspor data lengkap (UU PDP).
 
-**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis masih menunggu aktivasi.
+**Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. Tabel kurs masih kosong. Kurs manual tetap berlaku. Watchdog dapat melaporkan job belum pernah berhasil. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB dan satu uji job masing-masing menunggu izin tersendiri. Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif, run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
 - **Backup DB harian:** isi `SUPABASE_DB_URL` dan `BACKUP_ENCRYPTION_PUBLIC_KEY` di Environment `backup` (lihat `docs/BACKUP-DB.md`). Sampai diisi, workflow hanya menulis notice dan tidak membuat backup.
-- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085), Prasyarat teknis dari Langkah produksi A sudah terpenuhi 30 Desember; keputusan aktivasi tetap milik pemilik.
+- **Pengaktifan penghapusan akun tidak aktif:** `mk-account-cleanup` dan `DORMANCY_ENABLED`. Ini menunggu persetujuan khusus sesudah uji perangkat (lihat audit 085). Prasyarat teknis dari Langkah produksi A sudah terpenuhi 30 Desember; keputusan aktivasi tetap milik pemilik.
 - **Drop `purge_fx_rates_daily` dan arsip branch usang:** masing-masing butuh izin tersendiri (lihat "Ringkas: yang menunggu"). Migrasi D1-sisa, deploy `account-cleanup` dan aktivasi kurs sudah selesai 30 Desember.
 - **Firebase untuk push FCM, dan keputusan pindah region ke Singapura:** keduanya belum dikerjakan.
 
