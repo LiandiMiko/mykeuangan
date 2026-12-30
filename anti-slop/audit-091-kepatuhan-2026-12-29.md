@@ -30,8 +30,11 @@ Review independen baca saja oleh agen review_keamanan. Perbaikan ditinjau ulang,
 |---|---|---|
 | Sebelum | 12 gagal dari 65 | Tes akun, hapus Google dan konfirmasi baru terhadap baseline. Tes Telegram lama tidak punya API pratinjau baru. |
 | UTC dan Asia/Jakarta | 74/74 per zona, terarah | node --test --test-concurrency=1 untuk account-cleanup, guardrail-dormancy, konfirmasi-telegram, guardrail-kartu-rilis, v339-review, google-only-delete-account |
-| Suite penuh UTC dan Asia/Jakarta, Deno, SQL, Playwright | Menunggu CI | Tautan run dan hasil akan dicatat setelah run selesai. |
-| Produksi dan HP | Belum diverifikasi | Tidak ada perubahan produksi. Uji HP, Telegram nyata dan WebView masih terbuka. |
+| PR [#111](https://github.com/LiandiMiko/mykeuangan/pull/111), `899cc2d` | Lulus | [Verifikasi](https://github.com/LiandiMiko/mykeuangan/actions/runs/52573401733), [PostgreSQL, tiga job](https://github.com/LiandiMiko/mykeuangan/actions/runs/52573401830), [Deno](https://github.com/LiandiMiko/mykeuangan/actions/runs/52573401801), [Playwright 30/30](https://github.com/LiandiMiko/mykeuangan/actions/runs/52573401730). |
+| `main` setelah merge, `0810c6c` | Lulus | [UTC dan Asia/Jakarta masing-masing 1.758/1.758, Pages 492e5fbfceba](https://github.com/LiandiMiko/mykeuangan/actions/runs/52576181422), [Deno](https://github.com/LiandiMiko/mykeuangan/actions/runs/52576181297), [publikasi Android](https://github.com/LiandiMiko/mykeuangan/actions/runs/52576181357). |
+| [Playwright main](https://github.com/LiandiMiko/mykeuangan/actions/runs/52576181738) | 28 langsung, 2 setelah diulang | Ramp 390 dan 1280 px. Pengukuran tinggi tombol menghasilkan 43,999969482421875 px terhadap batas 44 px. Pemeriksaan warna lulus. |
+| Supabase 30 Desember | Migrasi terverifikasi | `dormancy_grace`, ledger `20261230041041`. Isi fungsi sama dengan kandidat pada 0810c6c. Akses anon dan authenticated ditolak, service_role diizinkan. Cron cleanup tetap dijeda. Izin tercatat di docs/log-produksi.json. |
+| Perangkat | Belum diverifikasi | QA HP fisik, Telegram nyata dan WebView masih terbuka. |
 
 ## Pemulihan
 
@@ -40,3 +43,7 @@ Sebelum merge batalkan kandidat. Sesudah merge, revert lewat PR dan terbitkan pa
 ## Penyesuaian uji bahasa
 
 Run 52572835401 pada 5126ef8 gagal karena U27 mencari teks literal di modul pengingat. Sesuai pedoman, teks berpindah ke kamus ID dan EN. Pengujian sekarang mewajibkan kedua kalimat yang tepat, pemanggilan kamus, escape HTML dan penyisipan petunjuk. Pemeriksaan sakelar ketika belum terhubung tetap berlaku.
+
+## Rekonsiliasi migrasi
+
+Run 52677053898 menemukan inventaris terpin belum memuat migrasi baru dan pembaca definisi fungsi mengasumsikan penutup SQL di awal baris. Inventaris ditambah dan tes kini memeriksa pembuka serta penutup tanpa syarat posisi baris. Berkas SQL tetap identik dengan kandidat yang diuji dan dipasang. Ketiga job PostgreSQL lulus pada run 52677053904.

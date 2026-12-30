@@ -2,23 +2,24 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 29 Desember 2026, oleh Codex setelah serah terima Claude.
-**Versi `main`:** v3.39.0 (`36223eb`, PR #110). APK v3.39.0 sudah terbit di Releases.
+**Terakhir diperbarui:** 30 Desember 2026 oleh Codex.
+**Versi `main`:** v3.39.1 (`0810c6c`, PR #111, branch `fix/kepatuhan-audit-3391`). [APK terbit](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.39.1) dan Pages memverifikasi build `492e5fbfceba`.
 
-## Kandidat v3.39.1 · fix/kepatuhan-audit-3391
+## Verifikasi v3.39.1 · docs/verifikasi-3391
 
-Baseline `36223eb`. Audit 091. Keputusan pemilik untuk P4 dan K3 adalah mempertahankan publikasi otomatis APK dengan status QA tertulis serta menghentikan pengingat tagihan sejak hari ke-6. QA HP fisik belum dilakukan. Tidak ada izin untuk deploy atau mengaktifkan penghapusan akun.
+Audit 091 memuat bukti CI. Dua uji tinggi tombol Ramp lulus setelah diulang. Uji HP fisik dan Telegram WebView belum dilakukan. Pemilik mempertahankan publikasi APK otomatis dengan status QA tertulis dan penghentian pengingat tagihan sejak hari ke-6.
 
-D1, T1 dan perbaikan UI ada di branch, belum di produksi. Hasil review independen dan batas verifikasi ada di audit 091. Setelah suite penuh hijau, calon SQL di tests/sql/candidate-dormancy-grace.sql perlu proses migrasi dengan izin tersendiri, nama dan stempel terbaru, ledger dan manifest. Edge account-cleanup dan telegram-bot belum dipasang. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
+Migrasi `dormancy_grace` terpasang pada 30 Desember. Ledger, isi fungsi, hak akses dan status cron sudah diperiksa. Deploy Edge `account-cleanup` dan `telegram-bot` menunggu izin. Jangan aktifkan DORMANCY_ENABLED atau cron. Ukur backlog dalam simulasi sebelum mempertimbangkan aktivasi. Integrasi Gelombang 4 tetap terpisah.
 
 ## Kondisi produksi
 
-Dibaca read-only pada 29 Desember 2026.
+Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa ulang pada 30 Desember.
 
 **Migrasi terakhir di buku besar:**
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230041041` | `dormancy_grace` |
 | `20261229032722` | `telegram_pending_kinds` |
 | `20261228100212` | `dormancy` |
 | `20261227164740` | `cron_log_retention` |
@@ -65,7 +66,7 @@ Dibaca read-only pada 29 Desember 2026.
 - Kurs valas harian sebagai usulan. Ini butuh migrasi `fx_rates_daily` dan job `fx_rates` di `telegram-bot`.
 - Ekspor data lengkap (UU PDP).
 
-**Status:** integrasi sementara ada di branch `release/v3.31.0`, yang bercabang dari main v3.30.0. Branch ini harus di-merge ulang dengan main v3.39.0 dan dinomori ulang ke v3.40.0. Migrasi kurs juga harus diberi stempel waktu sesudah `20261229110000`.
+**Status:** integrasi sementara ada di branch `release/v3.31.0`, yang bercabang dari main v3.30.0. Branch ini harus di-merge ulang dengan main v3.39.1 dan dinomori ulang ke v3.40.0. Migrasi kurs juga harus diberi stempel waktu sesudah `20261230090000`.
 
 **Branch di GitHub untuk dilanjutkan:**
 
@@ -83,7 +84,7 @@ Bagian B (riwayat/pola tagihan, `33f9c6c`) dan C (kurs/ekspor, `fbede02`) sudah 
    - edit dan hapus membawa `baseHash`.
 
    Restore (`finance-analysis-restore.js`) dan antrean offline (`ui-feat-offline.js`) dari bagian C masih memakai `{patches}` lama. Keduanya harus disesuaikan, ditambah tesnya. Tes A `tests/v330-review-keamanan.test.js` juga perlu diganti nama mengikuti versi rilis.
-2. Sesudah langkah 1 selesai, Merge ulang dengan main v3.39.0, nomori ulang ke v3.40.0, dan beri migrasi kurs stempel baru sesudah `20261229110000`. `tests/guardrail-agen.test.js` akan gagal bila langkah ini lupa.
+2. Sesudah langkah 1 selesai, Merge ulang dengan main v3.39.1, nomori ulang ke v3.40.0, dan beri migrasi kurs stempel baru sesudah `20261230090000`. `tests/guardrail-agen.test.js` akan gagal bila langkah ini lupa.
 3. Jalankan `deno lint` + `deno check` dan regresi SQL (`tests/sql/ci-run-release-migrations.sh`) untuk `fx-rates.ts` dan migrasi kurs. Keduanya belum diulang setelah perubahan terakhir karena Docker lokal mati.
 
 **Langkah produksi yang menunggu izin pemilik** (sesudah review lulus):
@@ -101,6 +102,8 @@ Rinciannya ada di catatan audit gelombang 4 saat dirilis.
 - **Firebase untuk push FCM, dan keputusan pindah region ke Singapura:** keduanya belum dikerjakan.
 
 ## Audit ulang v3.30.0–v3.39.0 (29 Desember 2026)
+
+Status di bagian ini mencerminkan temuan awal 29 Desember. Lihat verifikasi v3.39.1 di atas untuk hasil tindak lanjut D1, I1 dan T1.
 
 Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/Codex. Audit dilakukan hanya dengan membaca. Tidak ada temuan critical atau high.
 
@@ -123,13 +126,13 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 |---|---|---|
 | P1/P2 | Catatan 085–089 tanpa tabel review keamanan independen dan tanpa tabel suite penuh UTC/WIB | Dikunci untuk versi > 3.39.0 lewat `tests/guardrail-agen.test.js` |
 | P3 | Migrasi dormancy terpasang sebelum suite penuh hijau; izin pemilik tidak berjejak | `docs/log-produksi.json` + guardrail; aturan "hijau dulu" di AGENTS.md |
-| P4 | APK v3.39.0 (widget Java, biometrik, notifikasi) terbit otomatis tanpa QA perangkat | **Butuh keputusan pemilik:** perlukah gerbang QA perangkat sebelum publish otomatis untuk perubahan native? |
+| P4 | APK v3.39.0 (widget Java, biometrik, notifikasi) terbit otomatis tanpa QA perangkat | Publikasi otomatis dipertahankan. Catat status QA perangkat. |
 | R1/R2 | Kartu "Yang Baru" v3.39.0 rusak: mode EN kosong, isi disalin dari v3.34.0, notes `version.json` salah | Diperbaiki PR #109 (ChatGPT, audit 090). Dicek dengan `tests/guardrail-kartu-rilis.test.js` dan digabung ke PR guardrail |
 | P5 | Fitur bot v3.34.0 diumumkan sebelum deploy. Deploy `telegram-bot` v43 (29 Des 13:54 UTC) tidak tercatat | Dicatat di log produksi; aturan kartu hanya untuk fitur yang sudah aktif |
 | T1/T2 | `tests/account-cleanup.test.js` menyusut dari 22 ke 12 tes; saklar `DORMANCY_ENABLED` tidak diuji | Saklar dikunci `tests/guardrail-dormancy.test.js`; kasus yang hilang dikembalikan bersama perbaikan D1 |
 | K1 | Tombol `#mkMini` putih di atas warna brand. Di tema Ramp kontrasnya 1,23:1, gagal AA | Belum diperbaiki |
 | K2 | Pesan penangguhan dan penghapusan hanya berbahasa Indonesia, termasuk yang dikirim ke Telegram | Belum diperbaiki |
-| K3 | Pengingat tagihan Telegram berhenti di hari ke-6 tanpa aktivitas (`reminders.ts:52-54`), padahal kebijakan sekarang 30 hari | **Butuh keputusan pemilik** |
+| K3 | Pengingat tagihan Telegram berhenti di hari ke-6 tanpa aktivitas (`reminders.ts:52-54`), padahal kebijakan sekarang 30 hari | Pemilik mempertahankan batas hari ke-6. |
 | K4–K8 | First-load +6 KB; lima helper ID/EN di luar `i18n.html`; `onclick =` di luar `data-action`; kode mati di `account-cleanup`; IndexedDB revisi tidak dibersihkan | Belum diperbaiki (low) |
 
 **Area yang diperiksa dan bersih:**
