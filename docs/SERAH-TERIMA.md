@@ -2,14 +2,14 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, Gelombang 6 dalam pengujian.
+**Terakhir diperbarui:** 31 Desember 2026, Gelombang 6 di PR #122.
 **Versi `main`:** v3.41.0 (`953aa21`, PR #121). APK v3.41.0.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 6 | Kandidat v3.42.0 di `feat/gelombang-6-kurasi`. Ringkasan, tab Budgeting dan pintasan Pengaturan. | Tunggu CI, persetujuan merge dan QA HP. Tidak ada migrasi atau Edge. |
+| Gelombang 6 | Kandidat v3.42.0 di `feat/gelombang-6-kurasi`. Ringkasan, tab Budgeting dan pintasan Pengaturan. | CI cd65384 hijau. Tunggu CI akhir dan persetujuan merge. QA HP fisik belum dilakukan. Tidak ada migrasi atau Edge. |
 | PR #120 | Kandidat watchdog bertabrakan dengan README, serah terima dan runner SQL. Audit 095 dan Step 84 sudah dipakai. | Sinkronkan main, pertahankan kedua regresi, usulkan 096 dan Step 85 lalu ulang CI. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
