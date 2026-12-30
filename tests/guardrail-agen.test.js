@@ -22,6 +22,36 @@ function semverGt(a, b) {
   return false;
 }
 
+// Q7 (audit 094): untuk versi > 3.40.0 catatan audit wajib memuat angka
+// suite penuh per zona (N/N, bukan sekadar menyebut zona) dan baris
+// `Reviewer:` yang menyebut agen atau vendor reviewer.
+const SUITE_UTC_RE = /UTC[^\n]*\d[\d.]*\/\d[\d.]*/;
+const SUITE_WIB_RE = /Asia\/Jakarta[^\n]*\d[\d.]*\/\d[\d.]*/;
+const REVIEWER_RE = /^Reviewer:[^\n]*\b(Claude|Anthropic|ChatGPT|OpenAI|Codex|Gemini|Cursor|Copilot|akatsuki|kage|sannin|anbu|jonin|chunin|genin)\b/im;
+function kurangBuktiCatatan(body) {
+  const kurang = [];
+  if (!SUITE_UTC_RE.test(body)) kurang.push('angka suite UTC N/N');
+  if (!SUITE_WIB_RE.test(body)) kurang.push('angka suite Asia/Jakarta N/N');
+  if (!REVIEWER_RE.test(body)) kurang.push('baris Reviewer: yang menyebut agen/vendor');
+  return kurang;
+}
+
+// Q10 (audit 094): entri docs/log-produksi.json yang lebih baru dari entri
+// terakhir per audit 094 (atau waktunya tidak terbaca) wajib punya
+// `permintaan`: teks tindakan + target yang diajukan agen SEBELUM izin.
+const LOG_PERMINTAAN_SESUDAH = '2026-12-30T11:09:28Z';
+const TINDAKAN_RE = /\b(pasang|deploy|jadwalkan|jalankan|aktifkan|nonaktifkan|jeda|ubah|hapus|isi|drop|apply_migration)\b/i;
+function entriTanpaPermintaan(entri) {
+  const batas = Date.parse(LOG_PERMINTAAN_SESUDAH);
+  return entri.filter((e) => {
+    const waktu = Date.parse(e && e.waktu);
+    if (Number.isFinite(waktu) && waktu <= batas) return false;
+    const p = typeof e.permintaan === 'string' ? e.permintaan.trim() : '';
+    const target = String(e.target || '').split(',').map((s) => s.trim().split(/\s+/)[0]).filter(Boolean);
+    return !p || !TINDAKAN_RE.test(p) || !target.length || target.some((t) => !p.includes(t));
+  }).map((e) => `${e && e.waktu} ${e && e.target}`);
+}
+
 test('guardrail: AGENTS.md memuat aturan keras dan menunjuk serah terima + budaya audit', () => {
   const agents = read('AGENTS.md');
   for (const needle of [
@@ -73,6 +103,27 @@ test('guardrail: versi saat ini punya catatan audit, dan catatan baru berstruktu
   for (const tz of ['UTC', 'Asia/Jakarta']) {
     assert.ok(body.includes(tz), `${latest}: verifikasi menyebut hasil suite penuh ${tz}`);
   }
+  if (semverGt(version, '3.40.0')) {
+    assert.deepEqual(kurangBuktiCatatan(body), [],
+      `${latest}: tulis angka suite "UTC … N/N", "Asia/Jakarta … N/N" dan baris "Reviewer: <agen/vendor>"`);
+  }
+});
+
+test('guardrail Q7: pemeriksa catatan audit menolak catatan tanpa angka suite atau tanpa reviewer', () => {
+  const lengkap = '| Suite UTC | 1.893/1.893 |\n| Suite Asia/Jakarta | 1.893/1.893 |\n\nReviewer: Claude akatsuki (lintas vendor)';
+  assert.deepEqual(kurangBuktiCatatan(lengkap), []);
+  assert.deepEqual(kurangBuktiCatatan('Suite UTC dan Asia/Jakarta lulus.\nReviewer: Claude'),
+    ['angka suite UTC N/N', 'angka suite Asia/Jakarta N/N'], 'menyebut zona tanpa angka tidak cukup');
+  assert.deepEqual(kurangBuktiCatatan('UTC 10/10\nAsia/Jakarta 10/10\nReviewer: sesi lain'),
+    ['baris Reviewer: yang menyebut agen/vendor']);
+  assert.deepEqual(kurangBuktiCatatan('UTC 10/10\nAsia/Jakarta 10/10\nDireview oleh Claude.'),
+    ['baris Reviewer: yang menyebut agen/vendor'], 'wajib baris Reviewer:');
+  assert.deepEqual(kurangBuktiCatatan('UTC 10/10, Asia/Jakarta lulus\nReviewer: ChatGPT'),
+    ['angka suite Asia/Jakarta N/N']);
+  // Catatan audit 094 (yang menambah aturan ini) ikut memenuhi aturan.
+  const n094 = fs.readdirSync('anti-slop').find((f) => /^audit-094-/.test(f));
+  assert.ok(n094, 'catatan audit 094 ada');
+  assert.deepEqual(kurangBuktiCatatan(read(path.join('anti-slop', n094))), []);
 });
 
 test('guardrail: nomor catatan audit modern unik', () => {
@@ -152,4 +203,25 @@ test('guardrail: migrasi produksi baru tercatat di docs/log-produksi.json dengan
     assert.ok(entri.izin?.waktu, `${e.file}: waktu izin wajib diisi`);
     assert.ok(Array.isArray(entri.bukti) && entri.bukti.length > 0, `${e.file}: bukti (run CI, probe, buku besar) wajib diisi`);
   }
+});
+
+test('guardrail Q10: entri log produksi baru wajib punya permintaan (tindakan + target sebelum izin)', () => {
+  const log = JSON.parse(read('docs/log-produksi.json'));
+  assert.deepEqual(entriTanpaPermintaan(log.entri), [],
+    'isi "permintaan" dengan teks tindakan + target yang diajukan ke pemilik sebelum izin diberikan');
+  const contoh = { jenis: 'migrasi', target: '20261230140000_dormancy_rebase_schedule.sql',
+    izin: { kutipan: 'izinkan', waktu: '2026-12-31T00:59:00Z' }, bukti: ['ledger'] };
+  const nanti = '2026-12-31T01:00:00Z';
+  assert.deepEqual(entriTanpaPermintaan([{ ...contoh, waktu: LOG_PERMINTAAN_SESUDAH }]), [], 'entri sampai batas tidak diwajibkan');
+  assert.equal(entriTanpaPermintaan([{ ...contoh, waktu: nanti }]).length, 1, 'tanpa permintaan');
+  assert.equal(entriTanpaPermintaan([{ ...contoh, waktu: nanti, permintaan: '   ' }]).length, 1, 'permintaan kosong');
+  assert.equal(entriTanpaPermintaan([{ ...contoh, waktu: nanti, permintaan: 'Boleh pasang migrasinya?' }]).length, 1, 'target wajib disebut');
+  assert.equal(entriTanpaPermintaan([{ ...contoh, waktu: nanti, permintaan: '20261230140000_dormancy_rebase_schedule.sql' }]).length, 1, 'tindakan wajib disebut');
+  assert.equal(entriTanpaPermintaan([{ ...contoh, waktu: 'kemarin',
+    permintaan: 'Pasang 20261230140000_dormancy_rebase_schedule.sql' }]).length, 0, 'waktu tak terbaca tetap diperiksa');
+  assert.equal(entriTanpaPermintaan([{ ...contoh, waktu: 'kemarin' }]).length, 1, 'waktu tak terbaca tidak meloloskan');
+  assert.deepEqual(entriTanpaPermintaan([{ ...contoh, waktu: nanti,
+    permintaan: 'Pasang migrasi 20261230140000_dormancy_rebase_schedule.sql ke produksi lewat apply_migration' }]), []);
+  assert.deepEqual(entriTanpaPermintaan([{ ...contoh, jenis: 'edge', waktu: nanti, target: 'account-cleanup v15',
+    permintaan: 'Deploy account-cleanup dari commit X, verify_jwt=false' }]), []);
 });

@@ -51,3 +51,25 @@ PR [#114](https://github.com/LiandiMiko/mykeuangan/pull/114) menggabungkan `e7b2
 | [Playwright](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390380) | 31/31, termasuk arisan sintetis dan ukuran tombol Ramp. |
 | [Deno](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390467) | Pemeriksaan kode lulus. Deploy Edge perlu izin terpisah. |
 | [Android](https://github.com/LiandiMiko/mykeuangan/actions/runs/52738390398) | Pemeriksaan tanda tangan dan publikasi berhasil. API Releases menampilkan MyKeuGuech-v3.40.0-release.apk berstatus uploaded, 9.655.483 byte. QA HP fisik belum dilakukan. |
+
+## Catatan integrasi (addendum audit lintas vendor 30 Des)
+
+Addendum ini ditulis sesudah audit independen Claude atas v3.39.1–v3.40.0 (Q1, Q3, Q11). Isi audit di atas tidak diubah.
+
+**Isi yang dibawa merge `2a258d6`.** Merge ini menggabungkan tiga induk: `c52cab4`, `8934954` (gelombang 4C) dan `2ed62e8` (perbaikan review). Sebagian kode hanya ada di hasil merge, tidak ada di commit induk mana pun. Jadi kode itu tidak lewat commit yang bisa direview terpisah. Rinciannya:
+
+| Berkas | Isi yang hanya ada di merge |
+|---|---|
+| `web/ui-ekspor-pdp.js` | `checkOwner()` dan `verifyOwner()`: pemilik sesi dicek sebelum dan sesudah setiap halaman dibaca, lalu sebelum berkas disimpan. Ekspor batal bila akun berganti di tengah jalan. |
+| `web/supabase-admin.js` | `assertSettingOwner()` dan `saveSettingVersion()`. Kredit dan arisan kini ditulis dengan filter `user_id` dan cek `write_token`. Insert yang bentrok (23505) ditolak sebagai konflik. |
+| `web/supabase-admin.js` | Resolusi konflik: `api_saveCreditWalletMeta` dan `api_saveArisanGroups` versi `8934954` (baca `value`, tulis lewat `setSetting`) diganti versi berversi di atas. Komentar `v3.31` diganti `v3.40`. |
+| `web/ui-jatuh-tempo.js` | Notifikasi H-3 per akun: kunci izin `ENABLED_KEY:<user_id>`, mode demo tanpa notifikasi, antrean `__mkDueQueue` supaya jadwal pemilik lama selesai dibatalkan dulu. Kartu kredit valas ditampilkan dengan mata uangnya. |
+
+**Hasil review lintas vendor.** Audit independen Claude (akatsuki dan kage) atas v3.39.1–v3.40.0, termasuk merge ini, tidak menemukan temuan critical atau high. Ada dua temuan low di area Gelombang 4:
+
+- G4-L1: dua modal berisi angka tidak ditutup saat aplikasi terkunci.
+- G4-L2: restore pengaturan kredit bisa menimpa entri yang baru diisi perangkat lain.
+
+Keduanya diperbaiki di audit 094 (`anti-slop/audit-094-sisa-audit-chatgpt-2026-12-30.md`).
+
+**Catatan reviewer.** Reviewer v3.40.0 yang ditulis di bagian Review keamanan di atas (`review_independen`) adalah subagen dari sesi penulis, bukan sesi atau vendor lain. Review lintas vendor pertama atas rilis ini adalah audit Claude 30 Desember di atas.

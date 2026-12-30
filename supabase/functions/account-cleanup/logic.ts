@@ -72,16 +72,6 @@ export function deletionDate(lastChange: Date): Date {
   return new Date(lastChange.getTime() + DELETE_DAY * 86_400_000);
 }
 
-/**
- * Tanggal run harian berikutnya (+24 jam) — dipakai sebagai tanggal
- * penghapusan pada peringatan TERLAMBAT (pengguna sudah >= 7 hari
- * tapi belum pernah diperingatkan): penghapusannya terjadi pada run
- * besok, jadi tanggal yang dijanjikan di notifikasi adalah besok.
- */
-export function nextDayDate(d: Date): Date {
-  return new Date(d.getTime() + 86_400_000);
-}
-
 /** '28 November 2026' — format tanggal Indonesia di WIB. */
 export function formatTanggalId(d: Date): string {
   return new Intl.DateTimeFormat('id-ID', {
@@ -104,6 +94,9 @@ export function classifyUser(user: CleanupUser, now: Date) {
     return days >= SUSPEND_DAY && prior >= 7 && days - prior >= 6 && daysInactive(reminder, now) >= 6 ? {action:'suspend', days} : skip;
   }
   if (user.status !== 'suspended' || user.suspend_reason !== 'dormant_auto') return skip;
+  // Saat suspend, advance_dormancy (20261230140000) memajukan dormant_since
+  // ke hari ke-20 dan memotong reminder_day ke 20, jadi akun lama ikut
+  // jadwal 21/28/29/30 di bawah tanpa cabang khusus.
   const suspended = new Date(user.suspended_at || '');
   if (!(suspended >= base) || daysInactive(suspended, now)<1) return skip;
   if (days < FINAL_WARNING_DAY) {

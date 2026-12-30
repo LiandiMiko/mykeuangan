@@ -2,12 +2,13 @@
   "_aturan": [
     "Jumlah minimum test() dan assert per berkas tes inti. Gerbang tests/guardrail-agen.test.js gagal bila angka turun.",
     "Menurunkan angka di sini hanya boleh bila perilakunya memang sengaja berubah; sebut berkas dan alasannya di catatan audit rilis.",
-    "Menambah tes boleh kapan saja; naikkan angka di sini supaya tes baru ikut terlindungi."
+    "Menambah tes boleh kapan saja; naikkan angka di sini supaya tes baru ikut terlindungi.",
+    "Audit 094 (Q8): semua angka dinaikkan ke hitungan 30 Des 2026; v340-review-keamanan, v340-arisan, konfirmasi-telegram, v340-sambungan-kredit-arisan, guardrail-agen dan regresi SQL dormancy-rebase-schedule ikut dikunci."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
-      "tests": 13,
-      "asserts": 72
+      "tests": 26,
+      "asserts": 143
     },
     "tests/langkah9-revalidasi-delete.test.js": {
       "tests": 3,
@@ -54,8 +55,8 @@
       "asserts": 36
     },
     "tests/wave2-telegram-personal-bot.test.js": {
-      "tests": 25,
-      "asserts": 76
+      "tests": 26,
+      "asserts": 79
     },
     "tests/guardrail-dormancy.test.js": {
       "tests": 4,
@@ -65,9 +66,33 @@
       "tests": 2,
       "asserts": 11
     },
+    "tests/guardrail-agen.test.js": {
+      "tests": 20,
+      "asserts": 38
+    },
+    "tests/v340-review-keamanan.test.js": {
+      "tests": 18,
+      "asserts": 127
+    },
+    "tests/v340-arisan.test.js": {
+      "tests": 9,
+      "asserts": 91
+    },
+    "tests/v340-sambungan-kredit-arisan.test.js": {
+      "tests": 13,
+      "asserts": 79
+    },
+    "tests/konfirmasi-telegram.test.js": {
+      "tests": 3,
+      "asserts": 12
+    },
     "tests/sql/dormancy-regression.sql": {
       "tests": 0,
       "asserts": 22
+    },
+    "tests/sql/dormancy-rebase-schedule-regression.sql": {
+      "tests": 0,
+      "asserts": 27
     }
   }
 }

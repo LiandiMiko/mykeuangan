@@ -235,12 +235,33 @@ async function fetchLastSignIns(): Promise<Map<string, string | null>> {
   return map;
 }
 
+// I1 (audit 094): permintaan buka akun yang masih menunggu dibaca sekali
+// per run, sebelum klasifikasi. Akun yang ditahan permintaan langsung
+// di-skip classifyUser, jadi token bot-nya tidak ikut didekripsi.
+// Gagal membaca = run gagal (fail-closed), bukan menganggap tidak ada
+// permintaan.
+async function fetchPendingRequestUserIds(): Promise<Set<string>> {
+  const client = getAdminClient();
+  const ids = new Set<string>();
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await client
+      .from('unsuspend_requests')
+      .select('user_id')
+      .eq('status', 'pending')
+      .order('user_id').range(from, from + PAGE_SIZE - 1);
+    if (error) throw new Error(`gagal membaca unsuspend_requests: ${error.message}`);
+    const rows = (data ?? []) as { user_id: string }[];
+    for (const r of rows) ids.add(r.user_id);
+    if (rows.length < PAGE_SIZE) return ids;
+  }
+}
+
 // --- Baca ulang satu pengguna untuk revalidasi (S2) ------------------------
 // Tepat sebelum deleteUser: profil segar + last_sign_in_at segar.
 // Gagal membaca = THROW, dan pemanggil membatalkan penghapusan
 // pengguna itu (fail-closed) — tidak pernah menghapus berdasarkan
 // snapshot basi. Profil yang sudah tidak ada mengembalikan null,
-// yang juga membatalkan (revalidateDeletion).
+// yang juga membatalkan penghapusan.
 async function fetchFreshUser(userId: string): Promise<CleanupUser | null> {
   const client = getAdminClient();
   const { data: profile, error: profileErr } = await client
@@ -359,9 +380,11 @@ Deno.serve(async (req) => {
   try {
     const profiles = await fetchProfiles();
     const signIns = await fetchLastSignIns();
+    const pendingIds = await fetchPendingRequestUserIds();
     const users: CleanupUser[] = profiles.map((p) => ({
       ...p,
       last_sign_in_at: signIns.get(p.id) ?? null,
+      pending: pendingIds.has(p.id),
     }));
     const preview = req.headers.get('x-dry-run') === 'true' ||
       Deno.env.get('DORMANCY_ENABLED') !== 'true';
@@ -385,7 +408,12 @@ Deno.serve(async (req) => {
           }
           continue;
         }
-          const lastChange = lastChangeAt(user);
+          // Teks notifikasi memakai aktivitas nyata. Untuk akun suspended,
+          // lastChangeAt(user) mengembalikan dormant_since, yang bisa
+          // dimajukan ke hari ke-20 oleh D1-sisa (audit 094, review L1).
+          // last_activity_at dibekukan trigger dormancy_transition selama
+          // suspend, jadi nilai di bawah adalah aktivitas terakhir sebenarnya.
+          const lastChange = lastChangeAt({ ...user, status: 'active' });
           if (!lastChange) { skipped++; continue; } // tidak mungkin, jaga-jaga
           // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
           // dan dipakai deletionNotification — setelah deleteUser,

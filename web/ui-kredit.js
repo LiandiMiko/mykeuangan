@@ -558,7 +558,8 @@
             ? fill('kredit.migrate_settled_text', { name: draft.name })
             : fill('kredit.migrate_changed_text', { name: draft.name, amount: rp(check.remaining || 0) }),
           confirmButtonText: esc(tr('btn.tutup')),
-          customClass: { popup: swalClass }
+          // G4-L1: memuat sisa utang, ikut ditutup closeSensitiveSheets() saat terkunci.
+          customClass: { popup: (swalClass + ' mk-sensitive-swal').trim() }
         });
         return;
       }
