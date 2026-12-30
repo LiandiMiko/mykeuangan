@@ -1,5 +1,5 @@
 <!-- ================= BUDGETING ================= -->
-<section id="view-budgeting" class="view-section hide fade-in">
+<section id="view-budgeting" aria-labelledby="budgetTitle" class="view-section hide fade-in">
   <div class="mb-4 sm:mb-6 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-4 mk-page-header">
     <div class="flex items-start gap-2.5 sm:gap-3 w-full sm:w-auto">
       <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0 mt-0.5 mk-page-icon">
@@ -7,7 +7,7 @@
       </div>
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate" data-i18n="budget.title">Budgeting</h2>
+          <h2 id="budgetTitle" class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate" data-i18n="budget.title">Budgeting</h2>
           <div class="flex items-center gap-1.5 sm:hidden shrink-0">
             <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                     aria-label="Bulan sebelumnya"
@@ -25,7 +25,7 @@
           <span data-i18n="budget.subtitle">Alokasi dana per kategori</span>
           <span class="text-brand dark:text-brand-ink font-bold" id="budgetMonthLabel">—</span>
         </p>
-        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="currency.budget_note">Budget, target, dan runway berbasis Rupiah — pengeluaran dompet mata uang asing tidak ikut dihitung di sini.</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1" data-i18n="currency.budget_note">Hanya transaksi Rupiah yang dihitung di sini.</p>
         <div class="mt-2.5 hidden sm:flex items-center gap-2">
           <button type="button" data-action="shiftCurrentPeriod" data-args='[-1]' data-i18n-title="budget.previous_month" data-i18n-aria-label="budget.previous_month"
                   aria-label="Bulan sebelumnya"
@@ -40,18 +40,25 @@
         </div>
       </div>
     </div>
+    <details id="budgetTools" class="w-full sm:w-auto">
+      <summary class="cursor-pointer list-none flex items-center justify-center gap-2 min-h-11 rounded-2xl px-4 text-sm font-bold bg-brand/10 text-brand dark:text-brand-ink">
+        <i class="ph ph-sliders-horizontal" aria-hidden="true"></i>
+        <span data-i18n="budget.tools">Alat anggaran</span>
+        <i class="ph ph-caret-down" aria-hidden="true"></i>
+      </summary>
     <div class="grid grid-cols-1 w-full sm:w-auto sm:flex items-center gap-2">
       <button type="button" data-action="openAutoBudgetModal" class="min-h-11 px-3 sm:px-4 py-2 bg-brand/10 text-brand dark:text-brand-ink border border-brand/25 hover:bg-brand hover:text-white rounded-2xl text-xs font-bold transition-colors inline-flex items-center justify-center gap-1.5">
         <i class="ph ph-magic-wand shrink-0" aria-hidden="true"></i> <span data-i18n="budget.btn_auto">Rekomendasi Otomatis</span>
       </button>
       <button type="button" id="budgetCopyBtn" data-action="copyBudgetFromLastMonth" class="inline-flex min-h-11 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-brand hover:text-brand rounded-2xl text-xs font-bold transition-colors items-center justify-center gap-1.5 mk-card-surface">
-        <i class="ph ph-copy shrink-0" aria-hidden="true"></i> <span data-i18n="budget.btn_copy">Copy dari Bulan Lalu</span>
+        <i class="ph ph-copy shrink-0" aria-hidden="true"></i> <span data-i18n="budget.btn_copy">Salin dari bulan lalu</span>
       </button>
       <!-- v3.29: template amplop Ramadan & Lebaran (modul malas). -->
       <button type="button" id="budgetAmplopBtn" data-action="openAmplopRamadan" class="inline-flex min-h-11 px-3 sm:px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-brand hover:text-brand rounded-2xl text-xs font-bold transition-colors items-center justify-center gap-1.5 mk-card-surface">
         <i class="ph ph-moon shrink-0" aria-hidden="true"></i> <span data-i18n="amplop.btn">Amplop Ramadan</span>
       </button>
     </div>
+    </details>
   </div>
 
   <!-- U18: sub-tab Budgeting + pintu HP ke Target/Tagihan; ringkasan di atas form simpan. -->

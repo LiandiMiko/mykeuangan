@@ -304,7 +304,7 @@
 
     if (summary) {
       renderHtml(summary, `
-        <div class="grid grid-cols-3 gap-3 p-4 bg-slate-50 dark:bg-slate-800/50">
+        <div class="mk-budget-amounts grid grid-cols-3 gap-3 p-4 bg-slate-50 dark:bg-slate-800/50">
           <div class="min-w-0">
             <p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">${escapeHtmlJS(t('budget.plan'))}</p>
             <p class="text-sm sm:text-lg font-black tabular-nums text-slate-800 dark:text-white truncate" title="${formatRupiah(analysis.budgetTotal).replace(',00', '')}">${formatRupiah(analysis.budgetTotal).replace(',00', '')}</p>
@@ -412,7 +412,7 @@
               </button>
             </div>
           </div>
-          <div class="grid grid-cols-3 gap-2 mb-3 text-xs">
+          <div class="mk-budget-amounts grid grid-cols-3 gap-2 mb-3 text-xs">
             <div class="min-w-0"><p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">${escapeHtmlJS(t('budget.plan'))}</p><p class="font-black tabular-nums text-slate-800 dark:text-white truncate" title="${formatRupiah(plan).replace(',00', '')}">${formatRupiah(plan).replace(',00', '')}</p></div>
             <div class="min-w-0"><p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">${escapeHtmlJS(t('budget.actual'))}</p><p class="font-black tabular-nums text-slate-800 dark:text-white truncate" title="${formatRupiah(actual).replace(',00', '')}">${formatRupiah(actual).replace(',00', '')}</p></div>
             <div class="min-w-0"><p class="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider truncate">${escapeHtmlJS(t('budget.selisih'))}</p><p class="font-black tabular-nums ${selisihColor} truncate" title="${selisih >= 0 ? '+' : ''}${formatRupiah(selisih).replace(',00', '')}">${selisih >= 0 ? '+' : ''}${formatRupiah(selisih).replace(',00', '')}</p></div>

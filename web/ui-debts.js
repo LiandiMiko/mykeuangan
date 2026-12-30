@@ -343,8 +343,8 @@
     if (sumEl) {
       const fmt = (v) => formatRupiah(v).replace(',00', '');
       renderHtml(sumEl, `<div class="grid grid-cols-2 gap-3">
-        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20"><p class="text-xs font-bold uppercase text-rose-700 dark:text-rose-300">Total utang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalUtang)}</p>${creditBills > 0 ? `<p class="text-xs font-semibold text-rose-800 dark:text-rose-200 mt-0.5">${escapeHtmlJS(t('kredit.summary_note').replace('{amount}', fmt(creditBills)))}</p>` : ''}</div>
-        <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20"><p class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300">Total piutang (sama dengan Dashboard)</p><p class="text-lg font-black tabular-nums">${fmt(totalPiutang)}</p></div>
+        <div class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-500/10 border border-rose-100 dark:border-rose-500/20"><p class="text-xs font-bold uppercase text-rose-700 dark:text-rose-300">${escapeHtmlJS(t('utang.total_debt'))}</p><p class="text-lg font-black tabular-nums">${fmt(totalUtang)}</p>${creditBills > 0 ? `<p class="text-xs font-semibold text-rose-800 dark:text-rose-200 mt-0.5">${escapeHtmlJS(t('kredit.summary_note').replace('{amount}', fmt(creditBills)))}</p>` : ''}</div>
+        <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20"><p class="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-300">${escapeHtmlJS(t('utang.total_receivable'))}</p><p class="text-lg font-black tabular-nums">${fmt(totalPiutang)}</p></div>
       </div>${otherNames.size ? `<p class="text-xs mt-2 text-amber-800 dark:text-amber-200">Termasuk kategori tanpa kartu entitas: ${escapeHtmlJS([...otherNames].join(', '))} (utang ${fmt(otherUtang)}, piutang ${fmt(otherPiutang)}). Ubah kategorinya ke format UtangApp/UtangPerson/Piutang - Nama agar punya kartu.</p>` : ''}`);
     }
     const groups = [

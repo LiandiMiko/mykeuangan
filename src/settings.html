@@ -4,18 +4,23 @@
   data-action yang sudah ada (tidak ada logika baru di sini, kecuali
   renderSettingsPrimaryWallet di web/ui-feat-settings.js yang
   menampilkan nama dompet utama saat ini). -->
-<section id="view-settings" class="view-section hide fade-in">
+<section id="view-settings" aria-labelledby="settingsTitle" class="view-section hide fade-in">
   <div class="mb-4 sm:mb-5 flex items-center gap-2.5 sm:gap-3 mk-page-header">
     <div class="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0 mk-page-icon">
       <i class="ph ph-gear-six text-lg sm:text-2xl" aria-hidden="true"></i>
     </div>
     <div class="min-w-0">
-      <h2 class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" data-i18n="settings.title">Pengaturan</h2>
+      <h2 id="settingsTitle" class="text-lg sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight" data-i18n="settings.title">Pengaturan</h2>
       <p class="hidden sm:block text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5" data-i18n="settings.subtitle">Akun, siklus gajian, dompet utama, bahasa, tema, dan lainnya — semua di satu tempat.</p>
     </div>
   </div>
 
   <div class="space-y-4 sm:space-y-5 max-w-2xl">
+    <nav class="mk-settings-jumps grid grid-cols-3 gap-2" aria-label="Pintasan pengaturan" data-i18n-aria-label="settings.shortcuts">
+      <button type="button" class="min-h-11 px-2 rounded-xl font-bold text-xs bg-brand/10 text-brand dark:text-brand-ink" data-action="jumpToSettingsGroup" data-args='["preferences"]' aria-controls="settings-preferences" data-i18n="settings.preferences">Preferensi</button>
+      <button type="button" class="min-h-11 px-2 rounded-xl font-bold text-xs bg-brand/10 text-brand dark:text-brand-ink" data-action="jumpToSettingsGroup" data-args='["integrations"]' aria-controls="settings-integrations" data-i18n="settings.integrations">Integrasi</button>
+      <button type="button" class="min-h-11 px-2 rounded-xl font-bold text-xs bg-brand/10 text-brand dark:text-brand-ink" data-action="jumpToSettingsGroup" data-args='["privacy"]' aria-controls="settings-privacy" data-i18n="settings.privacy">Privasi</button>
+    </nav>
     <!-- AKUN & KEAMANAN -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
       <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.account">Akun &amp; Keamanan</p>
@@ -59,7 +64,7 @@
 
     <!-- PREFERENSI -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
-      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.preferences">Preferensi</p>
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" id="settings-preferences" tabindex="-1" data-i18n="settings.preferences">Preferensi</p>
       <div class="px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
         <span class="flex items-center gap-3 min-w-0">
           <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-translate text-lg" aria-hidden="true"></i></span>
@@ -121,7 +126,7 @@
 
     <!-- INTEGRASI -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
-      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.integrations">Integrasi</p>
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" id="settings-integrations" tabindex="-1" data-i18n="settings.integrations">Integrasi</p>
       <button type="button" data-action="openTelegramPairingModal" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
         <span class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0"><i class="ph ph-telegram-logo text-lg" aria-hidden="true"></i></span>
         <span class="flex-1 min-w-0">
@@ -149,7 +154,7 @@
 
     <!-- PRIVASI -->
     <div class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 mk-card-surface overflow-hidden">
-      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" data-i18n="settings.privacy">Privasi</p>
+      <p class="px-4 sm:px-5 pt-4 pb-2 text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest" id="settings-privacy" tabindex="-1" data-i18n="settings.privacy">Privasi</p>
       <!-- C2 (15 Des 2026): FLAG_SECURE Android. Sakelar dirender
         web/native-bridge.js (renderScreenPrivacySettings);
         bawaan otomatis nyala bila kunci PIN/biometrik aktif,

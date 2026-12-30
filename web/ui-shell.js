@@ -1562,6 +1562,14 @@
     if (panel && panel.classList.contains('hide')) showBudgetPanel(panel.dataset.budgetPanel);
     return panel;
   }
+  function jumpToSettingsGroup(key) {
+    if (!['preferences', 'integrations', 'privacy'].includes(key)) return;
+    const heading = document.getElementById('settings-' + key);
+    if (!heading || !heading.getClientRects().length) return;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+
   function openBudgetingSection(headingId) {
     switchView('budgeting');
     const el = document.getElementById(headingId);
@@ -1629,6 +1637,7 @@
     toggleDarkMode,
     toggleSidebar,
     switchView,
+    jumpToSettingsGroup,
     openBudgetingSection,
     showBudgetPanel,
     revealBudgetPanelFor,
