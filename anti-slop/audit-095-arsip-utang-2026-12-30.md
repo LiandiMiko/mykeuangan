@@ -1,6 +1,6 @@
 # Audit 095 · Gelombang 5 · v3.41.0
 
-Dasar main `0e7ae0370ab96a02068b011668bb0733f2641b05` setelah PR #118. PR #116 masih terpisah.
+Dasar main `0e7ae0370ab96a02068b011668bb0733f2641b05` setelah PR #118. Integrasi PR #116 dari main 094bdaa.
 
 ## Implementasi
 
@@ -36,10 +36,10 @@ Review independen kedua menutup ketiganya. Terapkan bot sebelum mengaktifkan ars
 | Browser f76dc04 | [32/32](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706222), termasuk alur sintetis batal, arsip dan pulihkan. |
 | Edge f76dc04 | [Deno lulus](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706187). |
 | PostgreSQL sintetis f76dc04 | [Tiga job lulus](https://github.com/LiandiMiko/mykeuangan/actions/runs/52791706221). Kandidat diuji pada basis baru dan upgrade termasuk isolasi, versi lama, pemulihan dan kas. |
-| Produksi | Hitungan penanda transaksi awal nol. Belum ada migrasi, deploy atau perubahan data. |
+| Produksi | Hitungan penanda transaksi awal nol. Bot v46 ACTIVE, 15 berkas cocok. Migrasi debt_archive ledger 20261230163805, kedua fungsi cocok, anon ditolak. Tidak ada pengarsipan akun. |
 | Android | QA fisik belum dilakukan. Merge versi memicu penerbitan APK otomatis. |
 
-Tes performa streak lokal Asia/Jakarta melewati 50 ms sekali dan lulus saat diulang serta di CI tanpa perubahan batas. Dua tes drift menolak pemanggilan RPC yang belum terpasang (UTC 1.914/1.916). Adapter diuji terpisah di tests/fixtures/debt-archive-handler.js sampai ledger dan manifest cocok. Pindahkan fungsi ke web/supabase-records.js dan ulangi CI sebelum merge.
+Tes performa streak lokal Asia/Jakarta melewati 50 ms sekali dan lulus saat diulang serta di CI tanpa perubahan batas. Dua tes drift menolak pemanggilan RPC yang belum terpasang (UTC 1.914/1.916). Adapter diuji terpisah di tests/fixtures/debt-archive-handler.js sampai ledger dan manifest cocok. Setelah ledger cocok, adapter dipindahkan ke web/supabase-records.js dan diuji dari modul sebenarnya. SQL dipindahkan tanpa perubahan. CI 8a9a3d0 sebelum produksi lulus pada run 52792265902, 52792265914, 52792266060 dan 52792265878.
 
 ## Pemulihan
 

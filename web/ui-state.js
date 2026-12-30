@@ -688,6 +688,7 @@
 
   function toggleHideNominal() {
     root.hideNominal = !root.hideNominal;
+    if (root.hideNominal) root.renderCashReview?.();
     localStorage.setItem('hideNominal', root.hideNominal ? '1' : '0');
     updateEyeIcon();
     const targets = document.querySelectorAll('.mk-privacy-target');

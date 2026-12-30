@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 113 rilis</p>
+        aria-live="polite">Menampilkan 114 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,7 +91,7 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-30-v3.41.0" data-topics="reports ui-ux security"
+    <article data-release-card data-release-id="2026-12-30-v3.41.0" data-topics="reports ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -125,6 +125,41 @@
         </div>
       </div>
     </article>
+    <details data-release-card data-release-details data-release-id="2026-12-30-v3.40.1" data-topics="reports ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-30" class="text-xs font-bold text-slate-500 dark:text-slate-400">30 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.40.1</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.40.1: Evaluasi di Budgeting</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">2
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">Dashboard lebih ringkas <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Dashboard lebih ringkas"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Kartu Evaluasi bulanan pindah ke Budgeting. Perubahan belanja dan kategori terbesar bisa dilihat bersama anggaran di tab Ringkasan.</dd>
+            <dt class="font-semibold">Coba potongan belanja <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["evaluasi-bulanan"]' aria-label="Lihat langsung: Coba potongan belanja"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Di Budgeting → Ringkasan, buka Evaluasi bulanan. Pilih 5%, 10% atau 20% untuk melihat potensi hemat dari kategori terbesar dan estimasi waktu mencapai target. Pilih 0% untuk membandingkan tanpa mengubah transaksi.</dd>
+          </dl>
+          <dl class="mt-3 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">A shorter dashboard <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: A shorter dashboard"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Monthly review moved to Budgeting. Compare spending changes and your largest category with your budget on the Summary tab.</dd>
+            <dt class="font-semibold">Try a spending cut <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["evaluasi-bulanan"]' aria-label="See it directly: Try a spending cut"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>In Budgeting → Summary, open Monthly review. Choose 5%, 10% or 20% to see potential savings on your largest category and the estimated time to reach your goal. Set 0% for comparison. Your transactions stay unchanged.</dd>
+          </dl>
+      </div>
+    </details>
     <details data-release-card data-release-details data-release-id="2026-12-30-v3.40.0" data-topics="reports ui-ux security"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
       <summary
@@ -197,7 +232,7 @@
             <dt class="font-semibold">Tombol lebih jelas di tema Ramp <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="Lihat langsung: Tema"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Buka tampilan ringkas dari Telegram. Tombol Pemasukan dan Pengeluaran kini memakai tulisan gelap di atas latar kuning terang dalam mode terang maupun gelap.</dd>
             <dt class="font-semibold">Bahasa mengikuti pilihan aplikasi <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Ringkasan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Ganti bahasa lalu buka Ringkasan → Evaluasi bulanan. Petunjuk simulasi, pengingat perangkat, dan menu Cadangan lokal mengikuti bahasa yang dipilih.</dd>
+            <dd>Ganti bahasa lalu buka Budgeting → Ringkasan → Evaluasi bulanan. Petunjuk simulasi, pengingat perangkat, dan menu Cadangan lokal mengikuti bahasa yang dipilih.</dd>
             <dt class="font-semibold">Salinan lokal setelah menghapus akun <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="Lihat langsung: Laporan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Jika penghapusan akun berhasil, aplikasi mencoba membersihkan cadangan terenkripsi akun itu pada perangkat ini. Keluar biasa tetap menyimpan cadangan. Berkas yang sudah diunduh dan salinan pada perangkat lain tetap perlu dikelola sendiri.</dd>
           </dl>
@@ -205,7 +240,7 @@
             <dt class="font-semibold">Clearer buttons in the Ramp theme <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["tema"]' aria-label="See it directly: Themes"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Open the compact view from Telegram. Income and Expense now use dark lettering on a bright yellow background in both light and dark modes.</dd>
             <dt class="font-semibold">Your language across more screens <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Summary"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Switch languages and open Summary → Monthly review. Savings scenarios, device reminders and local backup controls use your selected language.</dd>
+            <dd>Switch languages and open Budgeting → Summary → Monthly review. Savings scenarios, device reminders and local backup controls use your selected language.</dd>
             <dt class="font-semibold">Local copies after account deletion <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="See it directly: Reports"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>After successful account deletion, the app tries to remove encrypted backups for that account on this device. Signing out keeps them. Manage downloaded files and copies on other devices separately.</dd>
           </dl>
@@ -234,7 +269,7 @@
       <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">Bandingkan dua periode gajian <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Ringkasan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Buka Ringkasan → Evaluasi bulanan. Lihat sisa pemasukan setelah pengeluaran dan kategori yang pengeluarannya paling naik dari periode lalu. Angka periode berjalan masih bisa berubah.</dd>
+            <dd>Buka Budgeting → Ringkasan → Evaluasi bulanan. Lihat sisa pemasukan setelah pengeluaran dan kategori yang pengeluarannya paling naik dari periode lalu. Angka periode berjalan masih bisa berubah.</dd>
             <dt class="font-semibold">Cara membaca skor tabungan</dt>
             <dd>Jika pemasukan Rp5 juta dan pengeluaran Rp4,5 juta, sisanya 10% dan skornya 50/100. Skor mencapai 100 saat sisa minimal 20%. Perhitungan hanya memakai arus kas IDR, tanpa utang, piutang dan penyesuaian saldo.</dd>
             <dt class="font-semibold">Coba penghematan sebelum mengubah anggaran</dt>
@@ -254,7 +289,7 @@
           </dl>
           <dl class="mt-3 space-y-2 text-sm" lang="en">
             <dt class="font-semibold">Compare two pay periods <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Summary"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Open Summary → Monthly review to see how much income remains after spending and which category increased the most. Figures can change until the period ends.</dd>
+            <dd>Open Budgeting → Summary → Monthly review to see how much income remains after spending and which category increased the most. Figures can change until the period ends.</dd>
             <dt class="font-semibold">How the savings score works</dt>
             <dd>With Rp5 million in income and Rp4.5 million in spending, you keep 10% and score 50/100. Keeping 20% or more earns 100. Only IDR cash flows count. Debts, receivables and balance adjustments are excluded.</dd>
             <dt class="font-semibold">Try a spending cut</dt>

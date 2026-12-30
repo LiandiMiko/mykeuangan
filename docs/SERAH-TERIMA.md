@@ -2,15 +2,14 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 30 Desember 2026 oleh Claude (branch `chore/catat-d1-terpasang`, PR #118: catatan pemasangan D1-sisa dan `account-cleanup` v15; audit 094 di-merge lewat PR #117).
-**Versi `main`:** v3.40.0 (`850824c`, PR #114). Bukti rilis di audit 092 dan PR #115 (merge `1c3ca10`).
+**Terakhir diperbarui:** 30 Desember 2026, integrasi Gelombang 5.
+**Versi `main`:** v3.40.1 (`094bdaa`, PR #116). Kandidat v3.41.0 di PR #119.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Audit 094 (sisa audit lintas vendor) | **Selesai.** PR #117 di-merge (`98fffff`), versi tetap v3.40.0. Pages terbit dengan G4-L1 dan G4-L2. | APK membawa perubahan klien lewat PR #116. |
-| PR #116 (rilis patch berikutnya, draft) | Menyusul, catatan audit 093 | Membawa perubahan klien ke APK. Nomor versinya sengaja tidak ditulis di sini supaya guardrail serah terima tetap menagih pembaruan dokumen ini saat PR itu merge. |
+| Gelombang 5 | Bot v46 dan migrasi debt_archive terpasang. PR #119 memuat adapter dan tes. | Verifikasi CI, Pages dan APK. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
 | Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, `mk-fx-rates`, run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
@@ -213,6 +212,8 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
   - long task prewarm Dashboard/Budgeting/Rutin sekitar 0,4–0,5 detik di HP lambat;
   - penampil admin `client_errors` sebaiknya memakai `textContent`.
 
-## Gelombang 5 · kandidat v3.41.0
+## Kurasi v3.40.1 dan Gelombang 5 v3.41.0
 
-Branch `feat/arsip-utang-v341` dari main `0e7ae03`. PR #116 masih terpisah dan perlu diintegrasikan dahulu sebelum rilis ini. Setelah CI dan izin masing-masing, perbarui bot lebih dulu agar arsip tidak dihitung sebagai utang, lalu pasang kandidat SQL dari tests/sql/debt-archive-candidate.sql, verifikasi ledger dan pindahkan ke manifest, integrasikan adapter tests/fixtures/debt-archive-handler.js ke web/supabase-records.js dan ulangi CI sebelum merilis web dan APK. Audit 095 mencatat batasan. Belum ada pembersihan data akun.
+PR #116 sudah masuk main. Evaluasi bulanan ada di Budgeting → Ringkasan. Audit 093 memuat bukti pengujian.
+
+PR #119, branch `feat/arsip-utang-v341`, mengintegrasikan main `094bdaa`. Bot v46 dan SQL dari `8a9a3d0` sudah terpasang dan terverifikasi, ledger `20261230163805`. Lihat audit 095 dan log produksi. Pembersihan data akun belum dilakukan. QA Android fisik masih terbuka. Gunakan klien terbaru agar total utang tidak memasukkan arsip.

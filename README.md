@@ -7,6 +7,8 @@ Total output lines: 1277
 
 **v3.41.0 · Riwayat dan arsip utang** — Periksa kemungkinan catatan ganda sebelum mengarsipkan pinjol, utang personal atau piutang. Arsip bisa dipulihkan dan tidak mencatat pembayaran.
 
+**v3.40.1 · Evaluasi di Budgeting** — Buka Budgeting → Ringkasan untuk mencoba penghematan dan melihat dampaknya pada target. Dashboard tidak lagi mengulang evaluasi.
+
 **v3.40.0 · Kredit, arisan dan riwayat** — Lihat tagihan PayLater, simulasikan cicilan kartu, tandai setoran arisan, telusuri mutasi dan periksa usulan jadwal tagihan sebelum menyimpan. Ekspor data tersedia di Pengaturan.
 
 **v3.39.1 · Tampilan dan privasi** — Tombol catat di tampilan ringkas memakai tinta gelap pada tema Ramp. Evaluasi dan cadangan lokal memakai kamus bahasa aplikasi. Setelah penghapusan akun berhasil, aplikasi mencoba membersihkan salinan terenkripsi akun itu di perangkat yang dipakai. Logout biasa tetap menyimpan cadangan.
@@ -220,7 +222,8 @@ mykeuangan/
 │       ├── 20261230090000_dormancy_grace.sql
 │       ├── 20261230130000_fx_rates_daily.sql
 │       ├── 20261230130100_setting_write_token.sql
-│       └── 20261230140000_dormancy_rebase_schedule.sql
+│       ├── 20261230140000_dormancy_rebase_schedule.sql
+│       └── 20261230163805_debt_archive.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -973,6 +976,14 @@ Kolom `write_token` dan trigger menandai perubahan pengaturan kredit serta arisa
 ~~~
 
 Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURITY DEFINER`, `search_path`, hak akses, maupun cek enam hari kalender sejak pengingat. Yang berubah hanya UPDATE saat penangguhan: `dormant_since` dimajukan paling jauh ke hari ke-20 (`greatest(base, hari ini - 20)`) dan `reminder_day` dipotong ke 20. Tanpa perubahan ini, akun yang sudah lama tidak aktif saat `DORMANCY_ENABLED` dinyalakan menerima peringatan akhir satu hari sesudah penangguhan dan bisa dihapus hari berikutnya. Dengan perubahan ini akun itu mengikuti pengingat hari ke-21 dan 28, peringatan hari ke-29, dan penghapusan paling cepat hari ke-30, sesuai Kebijakan Privasi dan Syarat. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-rebase-schedule-regression.sql` (siklus penuh akun hari ke-100 dan akun normal). Sebelum terpasang, isinya diuji sebagai kandidat di `tests/sql/` supaya gerbang drift CI tetap hijau (pola `dormancy_grace`); berkasnya dipindah tanpa perubahan isi. **Sudah terpasang di produksi** dengan ledger `20261230160615`, diikuti deploy `account-cleanup` v15. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati sampai pemilik memutuskan aktivasi secara terpisah. Jalankan sesudah Step 82.
+
+#### Step 84 — Arsip utang per kartu
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261230163805_debt_archive.sql
+~~~
+
+Sudah terpasang di produksi dengan ledger `20261230163805`. Fungsi `archive_debt_v1` memeriksa pemilik dan versi transaksi. Fungsi `get_financial_aggregates` mengecualikan arsip dari saldo utang dan piutang. Bot v46 memakai aturan yang sama. Arsip tidak mencatat pembayaran. Klien lama bisa tetap menampilkan utang yang sudah diarsipkan. Gunakan versi terbaru sebelum memeriksa total.
 
 ### Impor transaksi CSV
 

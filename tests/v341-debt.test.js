@@ -54,20 +54,24 @@ test('Perbedaan kapitalisasi dan perpindahan akun menghentikan perubahan', async
   await ctx.manageDebtEntity('edit','UtangApp','Tes');
 });
 
-test('Kandidat adapter arsip meneruskan versi dan menolak hasil setelah pindah akun', async () => {
-  const candidate = require('./fixtures/debt-archive-handler.js');
+test('Adapter arsip meneruskan versi dan menolak hasil setelah pindah akun', async () => {
+  const candidate = (core, session) => {
+    session.__mkSb = { ...core, handlers:{} };
+    vm.runInNewContext(fs.readFileSync('web/supabase-records.js','utf8'),{ window:session });
+    return session.__mkSb.handlers;
+  };
   const session = {__mkAuthUserId:'owner'};
   let calls = 0;
   const handler = candidate({
     sb:{rpc:async (fn,params) => {
       assert.equal(fn,'archive_debt_v1');
-      assert.deepEqual(params,{p_group:'Piutang',p_owner:'owner',p_name:'Tes',p_restore:false,p_expected:{x:3}});
+      assert.deepEqual(structuredClone(params),{p_group:'Piutang',p_owner:'owner',p_name:'Tes',p_restore:false,p_expected:{x:3}});
       if (++calls === 2) session.__mkAuthUserId = 'other';
       return {data:[{id:'x',version:4}]};
     }},
     fail:e=>assert.ifError(e), fetchEntitiesOnly:async()=>({entities:{}}), trxFromRow:t=>t
   },session);
   const run=()=>handler.api_archiveDebt('owner','Piutang','Tes',false,{x:3});
-  assert.deepEqual(await run(),{entities:{},addedTransactions:[{id:'x',version:4}]});
+  assert.deepEqual(structuredClone(await run()),{entities:{},addedTransactions:[{id:'x',version:4}]});
   await assert.rejects(run(),/Account changed/);
 });

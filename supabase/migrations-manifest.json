@@ -597,6 +597,13 @@
       "name": "dormancy_rebase_schedule",
       "ledgerVersion": "20261230160615",
       "status": "applied"
+    },
+    {
+      "file": "20261230163805_debt_archive.sql",
+      "version": "20261230163805",
+      "name": "debt_archive",
+      "ledgerVersion": "20261230163805",
+      "status": "applied"
     }
   ]
 }

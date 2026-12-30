@@ -185,6 +185,36 @@
         "Probe: GET 405, OPTIONS 200, POST tanpa secret 403, POST dengan secret salah 403. Tidak ada POST dengan secret asli; cron_job_runs account-cleanup 30 menit terakhir: 0.",
         "DORMANCY_ENABLED tidak diubah; mk-account-cleanup tetap active=false."
       ]
+    },
+    {
+      "permintaan": "CI Gelombang 5 di 8a9a3d0 hijau. AGENTS.md meminta izin terpisah untuk produksi. Boleh deploy telegram-bot dari commit itu ke Supabase usauytablxbiktnepwsi dengan verify_jwt=false agar arsip tidak ikut dihitung? Cron tetap.",
+      "izin": {
+        "kutipan": "Izinkan deploy telegram-bot",
+        "waktu": "2026-12-30T16:36:15Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi. Commit 8a9a3d0."
+      },
+      "waktu": "2026-12-30T16:37:34.199Z",
+      "jenis": "edge",
+      "target": "telegram-bot v46",
+      "bukti": [
+        "Commit 8a9a3d0 PR #119. CI 52792265902, PostgreSQL 52792265914, Edge 52792266060 dan Playwright 52792265878 lulus.",
+        "Probe get_edge_function v46 ACTIVE, verify_jwt=false, 15 berkas sama persis termasuk _shared/supabase-key-from-env.ts. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Setelah bot terverifikasi, boleh pasang migrasi debt_archive di Supabase usauytablxbiktnepwsi dari SQL yang diuji di 8a9a3d0? Ini menambah fungsi arsip dan memperbarui hitungan utang tanpa mengubah transaksi lama.",
+      "izin": {
+        "kutipan": "Izinkan migrasi debt_archive",
+        "waktu": "2026-12-30T16:36:15Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi. Commit 8a9a3d0."
+      },
+      "waktu": "2026-12-30T16:38:05Z",
+      "jenis": "migrasi",
+      "target": "debt_archive (20261230163805_debt_archive.sql)",
+      "bukti": [
+        "Commit 8a9a3d0 PR #119. CI 52792265902, PostgreSQL 52792265914, Edge 52792266060 dan Playwright 52792265878 lulus.",
+        "Ledger 20261230163805. SQL identik dengan tests/sql/debt-archive-candidate.sql pada 8a9a3d0. Definisi archive_debt_v1 dan get_financial_aggregates cocok dengan SQL, SECURITY INVOKER, anon tidak dapat menjalankan dan authenticated dapat menjalankan. Tidak ada arsip akun yang dibuat."
+      ]
     }
   ]
 }

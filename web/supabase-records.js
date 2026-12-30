@@ -410,6 +410,15 @@
       return { ...(await fetchEntitiesOnly()), renamedTransactionCategory: { from: group + ' - ' + oldName, to: group + ' - ' + newName.trim() } };
     },
 
+    async api_archiveDebt(owner, group, name, restore, expected) {
+      const { data, error } = await sb.rpc('archive_debt_v1', {
+        p_owner: owner, p_group: group, p_name: name, p_restore: restore, p_expected: expected
+      });
+      fail(error);
+      if (owner !== window.__mkAuthUserId) throw new Error('Account changed');
+      return { ...(await fetchEntitiesOnly()), addedTransactions: data.map(trxFromRow) };
+    },
+
     async api_deleteEntity(group, name, owner) {
       const { error } = await sb.from('entities').delete().eq('user_id', owner).eq('grp', group).eq('name', name);
       fail(error);
