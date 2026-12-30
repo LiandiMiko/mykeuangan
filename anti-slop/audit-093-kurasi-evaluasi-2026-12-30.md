@@ -15,6 +15,8 @@ Dashboard melepaskan kartu evaluasi. Ringkasan Budgeting sudah membandingkan pen
 
 ## Verifikasi
 
+CI awal 48dac2b lulus 1.893 tes per zona. Tes Arisan gagal karena tombol kedua pada rilis terbaru kini membuka simulasi. Tes memilih kartu v3.40.0 dan nama Arisan, tetap memeriksa pembatasan demo serta penulisan sintetis. Tes tambahan membuka simulasi melalui Yang Baru.
+
 | Pemeriksaan | Bukti |
 | --- | --- |
 | Chromium lokal | Tampilan demo 360 dan 1280 px. Tiga tes awal evaluasi lulus, termasuk profil 10.000 dan 50.000 transaksi. |
