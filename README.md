@@ -217,7 +217,8 @@ mykeuangan/
 │       ├── 20261229110000_telegram_pending_kinds.sql
 │       ├── 20261230090000_dormancy_grace.sql
 │       ├── 20261230130000_fx_rates_daily.sql
-│       └── 20261230130100_setting_write_token.sql
+│       ├── 20261230130100_setting_write_token.sql
+│       └── 20261230140000_dormancy_rebase_schedule.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -966,11 +967,10 @@ Kolom `write_token` dan trigger menandai perubahan pengaturan kredit serta arisa
 #### Step 83 — Jadwal akun lama dormancy dimulai dari hari ke-20
 
 ~~~sql
--- Kandidat: tests/sql/candidate-dormancy-rebase-schedule.sql
--- Sesudah terpasang: supabase/migrations/20261230140000_dormancy_rebase_schedule.sql
+-- Jalankan isi file: supabase/migrations/20261230140000_dormancy_rebase_schedule.sql
 ~~~
 
-**Belum terpasang.** Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURITY DEFINER`, `search_path`, hak akses, maupun cek enam hari kalender sejak pengingat. Yang berubah hanya UPDATE saat penangguhan: `dormant_since` dimajukan paling jauh ke hari ke-20 (`greatest(base, hari ini - 20)`) dan `reminder_day` dipotong ke 20. Tanpa perubahan ini, akun yang sudah lama tidak aktif saat `DORMANCY_ENABLED` dinyalakan menerima peringatan akhir satu hari sesudah penangguhan dan bisa dihapus hari berikutnya. Dengan perubahan ini akun itu mengikuti pengingat hari ke-21 dan 28, peringatan hari ke-29, dan penghapusan paling cepat hari ke-30, sesuai Kebijakan Privasi dan Syarat. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-rebase-schedule-regression.sql` (siklus penuh akun hari ke-100 dan akun normal). Selama belum terpasang, isinya disimpan sebagai kandidat di `tests/sql/` supaya gerbang drift CI tetap hijau (pola `dormancy_grace`). Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `dormancy_rebase_schedule`, pindahkan berkas ke `supabase/migrations/20261230140000_dormancy_rebase_schedule.sql` dengan status `applied` dan ledger di manifest, lalu deploy `account-cleanup`. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati sampai pemilik memutuskan aktivasi secara terpisah. Jalankan sesudah Step 82.
+Membuat ulang `advance_dormancy` dari Step 80 tanpa mengubah signature, `SECURITY DEFINER`, `search_path`, hak akses, maupun cek enam hari kalender sejak pengingat. Yang berubah hanya UPDATE saat penangguhan: `dormant_since` dimajukan paling jauh ke hari ke-20 (`greatest(base, hari ini - 20)`) dan `reminder_day` dipotong ke 20. Tanpa perubahan ini, akun yang sudah lama tidak aktif saat `DORMANCY_ENABLED` dinyalakan menerima peringatan akhir satu hari sesudah penangguhan dan bisa dihapus hari berikutnya. Dengan perubahan ini akun itu mengikuti pengingat hari ke-21 dan 28, peringatan hari ke-29, dan penghapusan paling cepat hari ke-30, sesuai Kebijakan Privasi dan Syarat. Akun yang ditangguhkan tepat di hari ke-20 tidak berubah jadwalnya. Regresi sintetis: `tests/sql/dormancy-rebase-schedule-regression.sql` (siklus penuh akun hari ke-100 dan akun normal). Sebelum terpasang, isinya diuji sebagai kandidat di `tests/sql/` supaya gerbang drift CI tetap hijau (pola `dormancy_grace`); berkasnya dipindah tanpa perubahan isi. **Sudah terpasang di produksi** dengan ledger `20261230160615`, diikuti deploy `account-cleanup` v15. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati sampai pemilik memutuskan aktivasi secara terpisah. Jalankan sesudah Step 82.
 
 ### Impor transaksi CSV
 
