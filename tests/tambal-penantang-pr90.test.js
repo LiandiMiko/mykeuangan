@@ -323,7 +323,7 @@ test('ringan: entitas belum transaksi bukan Lunas; total utang saring currency d
   const list = els['list-utang-app'].innerHTML;
   assert.match(list, /Belum ada transaksi/, 'entitas baru tidak dilabeli Lunas');
   assert.match(list, /Lunas \(1\)/, 'yang benar-benar lunas tetap dilipat sebagai Lunas');
-  assert.match(els.debtSummary.innerHTML, /Total utang \(sama dengan Dashboard\)<\/p><p[^>]*>Rp 0</,
+  assert.match(els.debtSummary.innerHTML, /utang\.total_debt<\/p><p[^>]*>Rp 0</,
     'utang valas dompet USD tidak masuk total rupiah');
 });
 

@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-30-v3.41.0"
-  data-latest-version="v3.41.0">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-31-v3.42.0"
+  data-latest-version="v3.42.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.41.0</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.42.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 114 rilis</p>
+        aria-live="polite">Menampilkan 115 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,21 +91,69 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-30-v3.41.0" data-topics="reports ui-ux"
+    <article data-release-card data-release-id="2026-12-31-v3.42.0" data-topics="reports ui-ux"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.41.0</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.42.0</span>
           </div>
-          <time datetime="2026-12-30" class="block text-brand dark:text-brand-ink">
-            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">30</span>
+          <time datetime="2026-12-31" class="block text-brand dark:text-brand-ink">
+            <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">31</span>
             <span class="mt-2 block text-sm font-semibold text-slate-500 dark:text-slate-400">Desember 2026</span>
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.41.0: <span data-i18n="updates.v3410_lead">Riwayat</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3410_rest">dan arsip utang</span></h3>
+          <h3 class="text-base font-bold">Update v3.42.0: <span data-i18n="updates.v3420_lead">Ringkasan</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3420_rest">dan navigasi</span></h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">Baca saldo di layar kecil <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Baca saldo di layar kecil"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Uang aktif, investasi, pemasukan dan pengeluaran kini punya baris masing-masing. Ketuk ikon mata di bilah atas untuk menyembunyikan nominal selama membuka aplikasi.</dd>
+            <dt class="font-semibold">Temukan Tagihan tanpa menggeser tab <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="Lihat langsung: Temukan Tagihan tanpa menggeser tab"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Keempat tab langsung terlihat di HP. Rencana, aktual dan selisih disusun ke bawah agar angka panjang terbaca. Buka Alat anggaran untuk menyalin anggaran bulan lalu atau mengatur amplop.</dd>
+            <dt class="font-semibold">Langsung ke bagian yang dicari <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat langsung: Langsung ke bagian yang dicari"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Pilih Preferensi, Integrasi atau Privasi di atas daftar. Fokus berpindah ke judul bagian sehingga kamu bisa lanjut dengan keyboard.</dd>
+            <dt class="font-semibold">Kenali tombol yang akan dibuka <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="Lihat langsung: Kenali tombol yang akan dibuka"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Label panjang seperti Ekspor & Backup di Laporan dan Kalkulator Finansial di Aset dapat turun ke baris berikutnya di layar sempit.</dd>
+            <dt class="font-semibold">Periksa total dan pilih tindakan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat langsung: Periksa total dan pilih tindakan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Judul total utang dan piutang lebih ringkas. Tombol tindakan di kartu punya area sentuh lebih besar. Cara menghitung saldo tetap sama.</dd>
+          </dl>
+          <dl class="mt-3 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">Read balances on a phone <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Read balances on a phone"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Available funds, investments, income and expenses each have a separate row. Tap the eye in the top bar to hide amounts across the app.</dd>
+            <dt class="font-semibold">Find bills without swiping <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["budgeting"]' aria-label="See it directly: Find bills without swiping"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>All four tabs fit on a phone. Planned, actual and remaining amounts stack vertically so long figures stay readable. Open Budget tools to copy last month’s budget or manage envelopes.</dd>
+            <dt class="font-semibold">Jump to a settings section <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See it directly: Jump to a settings section"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Choose Preferences, Integrations or Privacy above the list. Focus moves to that heading so you can continue with the keyboard.</dd>
+            <dt class="font-semibold">Read full button labels <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["laporan"]' aria-label="See it directly: Read full button labels"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Long labels such as Export & Backup in Reports and Financial Calculator in Assets can wrap onto another line on narrow screens.</dd>
+            <dt class="font-semibold">Check totals and choose an action <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See it directly: Check totals and choose an action"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Debt and receivable totals have shorter headings. Card actions have larger touch targets. Balance calculations stay the same.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+    <details data-release-card data-release-details data-release-id="2026-12-30-v3.41.0" data-topics="reports ui-ux"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-30" class="text-xs font-bold text-slate-500 dark:text-slate-400">30 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.41.0</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.41.0: Riwayat dan arsip utang</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">4
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">Ubah nominal atau hapus satu catatan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat langsung: Ubah nominal atau hapus satu catatan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Buka Riwayat dan arsip di kartu, atau Catatan lama tanpa kartu. Pilih Ubah nominal untuk memperbaiki angka. Isi 0 untuk mengeluarkan transaksi dari total aktif tanpa mengubah kas. Pilih Hapus untuk menghapus transaksi dan struknya. Periksa perubahan kas sebelum menyetujui.</dd>
@@ -126,9 +174,8 @@
             <dt class="font-semibold">Restore a card <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See it directly: Restore a card"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Open Archived debts and receivables and select Restore. Check the entries before confirming. Resolve any active name conflict first.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
     <details data-release-card data-release-details data-release-id="2026-12-30-v3.40.1" data-topics="reports ui-ux"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
       <summary

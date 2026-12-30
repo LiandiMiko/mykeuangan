@@ -623,7 +623,7 @@
     'laporan': { view: 'laporan', label: 'Laporan' },
     'kilas-balik': { view: 'laporan', anchor: 'lapKilasBalikBtn', label: 'Kilas Balik di Laporan' },
     'lampiran-spt': { view: 'aset', anchor: 'asetSptBtn', label: 'Lampiran SPT di Aset' },
-    'amplop-ramadan': { view: 'budgeting', anchor: 'budgetAmplopBtn', label: 'Amplop Ramadan di Budgeting' },
+    'amplop-ramadan': { view: 'budgeting', anchor: 'budgetAmplopBtn', openDetails: 'budgetTools', label: 'Amplop Ramadan di Budgeting' },
     'streak-hemat': { view: 'dashboard', anchor: 'dashKalenderCard', label: 'Kalender & streak hemat di Dashboard' },
     'target-emas': { view: 'budgeting', anchor: 'financialGoalsTitle', label: 'Target Keuangan di Budgeting' },
     'utang-piutang': { view: 'utang', label: 'Utang & Piutang' },
