@@ -215,7 +215,9 @@ mykeuangan/
 │       ├── 20261227130200_cron_log_retention.sql
 │       ├── 20261228160000_dormancy.sql
 │       ├── 20261229110000_telegram_pending_kinds.sql
-│       └── 20261230090000_dormancy_grace.sql
+│       ├── 20261230090000_dormancy_grace.sql
+│       ├── 20261230130000_fx_rates_daily.sql
+│       └── 20261230130100_setting_write_token.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -948,10 +950,18 @@ Sudah terpasang di produksi dengan ledger `20261230041041`. Fungsi `advance_dorm
 #### Step 81 — Kurs valas harian sebagai usulan (v3.40)
 
 ```sql
--- Jalankan isi file: tests/sql/20261230130000_fx_rates_daily.sql
+-- Jalankan isi file: supabase/migrations/20261230130000_fx_rates_daily.sql
 ```
 
-Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode ISO tiga huruf selain IDR, `rate_idr` > 0 dan < 1.000.000, `source` 1–40 karakter). RLS aktif: SELECT hanya `authenticated` (policy `using (true)`, pola `theme_catalog`), anon tanpa grant, tanpa grant/policy tulis untuk klien; hanya `service_role` yang menulis. `purge_fx_rates_daily(p_keep_days)` (SECURITY INVOKER, EXECUTE hanya `service_role`) membuang baris lebih tua dari 90 hari. `cron_watchdog_claim_alerts()` dibuat ulang dengan job `fx_rates` (ambang 26 jam). Job `fx_rates` di Edge Function `telegram-bot` (`fx-rates.ts` + `jobs.ts`, `verify_jwt = false`) mengambil kurs currency-api bertanggal untuk USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP; satu nilai hilang, di luar rentang wajar, atau berubah lebih dari 10% dari kurs tersimpan terakhir (maks 30 hari ke belakang) membuat run error tanpa menulis apa pun; alasannya tercatat di `cron_job_runs`. Jadwal harian `mk-fx-rates` (07.00 WIB) ada di `supabase/schedule.sql`. Klien hanya membaca tabel ini untuk panel usulan di Pengaturan; kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Urutan: migrasi ini, lalu deploy `telegram-bot`, lalu jadwalkan `mk-fx-rates` dan jalankan sekali manual (sebelum run pertama watchdog menandai `fx_rates` belum pernah sukses). Regresi sintetis: `tests/sql/fx-rates-daily-regression.sql` + `tests/sql/cron-watchdog-regression.sql`. **Belum terpasang ke produksi.** Jalankan sesudah Step 80.
+Membuat tabel global `public.fx_rates_daily` (PK `currency` + `rate_date`; kode ISO tiga huruf selain IDR, `rate_idr` > 0 dan < 1.000.000, `source` 1–40 karakter). RLS aktif: SELECT hanya `authenticated` (policy `using (true)`, pola `theme_catalog`), anon tanpa grant, tanpa grant/policy tulis untuk klien; hanya `service_role` yang menulis. `purge_fx_rates_daily(p_keep_days)` (SECURITY INVOKER, EXECUTE hanya `service_role`) membuang baris lebih tua dari 90 hari. `cron_watchdog_claim_alerts()` dibuat ulang dengan job `fx_rates` (ambang 26 jam). Job `fx_rates` di Edge Function `telegram-bot` (`fx-rates.ts` + `jobs.ts`, `verify_jwt = false`) mengambil kurs currency-api bertanggal untuk USD, SGD, MYR, EUR, JPY, SAR, AUD, CNY, GBP; satu nilai hilang, di luar rentang wajar, atau berubah lebih dari 10% dari kurs tersimpan terakhir (maks 30 hari ke belakang) membuat run error tanpa menulis apa pun; alasannya tercatat di `cron_job_runs`. Jadwal harian `mk-fx-rates` (07.00 WIB) ada di `supabase/schedule.sql`. Klien hanya membaca tabel ini untuk panel usulan di Pengaturan; kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Urutan: migrasi ini, lalu deploy `telegram-bot`, lalu jadwalkan `mk-fx-rates` dan jalankan sekali manual (sebelum run pertama watchdog menandai `fx_rates` belum pernah sukses). Regresi sintetis: `tests/sql/fx-rates-daily-regression.sql` + `tests/sql/cron-watchdog-regression.sql`. **Sudah terpasang di produksi.** Ledger `20261230110910`. Jalankan sesudah Step 80.
+
+#### Step 82 — Versi pengaturan arisan dan kredit
+
+~~~sql
+-- Jalankan isi file: supabase/migrations/20261230130100_setting_write_token.sql
+~~~
+
+Kolom `write_token` dan trigger menandai perubahan pengaturan kredit serta arisan. Klien menolak penulisan jika versi yang dibaca telah berubah. Sudah terpasang di produksi dengan ledger `20261230110928`.
 
 ### Impor transaksi CSV
 

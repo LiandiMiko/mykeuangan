@@ -444,7 +444,7 @@ test('v3.40 job fx_rates: JWT pengguna tidak bisa memicu job (hanya cron)', asyn
    3. Migrasi, manifest, README, jadwal, runner, config
    ============================================================ */
 
-const MIGRATION = 'tests/sql/20261230130000_fx_rates_daily.sql';
+const MIGRATION = 'supabase/migrations/20261230130000_fx_rates_daily.sql';
 
 test('v3.40 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVOKER, watchdog', () => {
   const sql = read(MIGRATION);
@@ -482,16 +482,31 @@ test('v3.40 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVO
   assert.equal(after, before);
 });
 
-test('v3.40 manifest pending + README Step 81 belum terpasang + runner + jadwal + config', () => {
+test('v3.40 manifest applied + README Step 81 terpasang + runner + jadwal + config', () => {
   const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
-  assert.equal(manifest.migrations.some(m => m.name === 'fx_rates_daily'), false);
-  assert.ok(read('tests/sql/ci-run-release-migrations.sh').includes('apply ' + MIGRATION));
+  assert.deepEqual(plain(manifest.migrations.filter(m => ['fx_rates_daily','setting_write_token'].includes(m.name))), [
+  {
+    "file": "20261230130000_fx_rates_daily.sql",
+    "version": "20261230130000",
+    "name": "fx_rates_daily",
+    "ledgerVersion": "20261230110910",
+    "status": "applied"
+  },
+  {
+    "file": "20261230130100_setting_write_token.sql",
+    "version": "20261230130100",
+    "name": "setting_write_token",
+    "ledgerVersion": "20261230110928",
+    "status": "applied"
+  }
+]);
+  assert.ok(read('tests/sql/ci-run-release-migrations.sh').includes('for migration in supabase/migrations/*.sql'));
   const readme = read('README.md');
   const block = readme.split('#### Step 81')[1].split('####')[0];
   assert.match(block, /20261230130000_fx_rates_daily\.sql/);
-  assert.match(block, /\*\*Belum terpasang ke produksi\.\*\*/);
+  assert.match(block, /\*\*Sudah terpasang di produksi\.\*\*/);
   assert.match(block, /Jalankan sesudah Step 80\./);
-  assert.match(readme, /tests\/sql\/20261230130000_fx_rates_daily\.sql/);
+  assert.match(readme, /supabase\/migrations\/20261230130000_fx_rates_daily\.sql/);
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /apply tests\/sql\/fx-rates-daily-regression\.sql/);
   const reg = read('tests/sql/fx-rates-daily-regression.sql');

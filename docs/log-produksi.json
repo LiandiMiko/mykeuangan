@@ -76,6 +76,34 @@
         "CI 52576181422 dan Deno 52576181297 pada 0810c6c",
         "ACTIVE, verify_jwt=false, 14/14 berkas sama dengan 0810c6c. GET 405, OPTIONS 204, POST tanpa secret 403."
       ]
+    },
+    {
+      "waktu": "2026-12-30T11:09:10Z",
+      "jenis": "migrasi",
+      "target": "20261230130000_fx_rates_daily.sql",
+      "izin": {
+        "kutipan": "Gas migrasi",
+        "waktu": "2026-12-30T11:05:57.935Z",
+        "catatan": "Waktu pencatatan izin di sesi. Supabase produksi, commit c52cdd2."
+      },
+      "bukti": [
+        "CI 52734456575, PostgreSQL 52734456576, Deno 52734456868, Playwright 52734456577 pada c52cdd2",
+        "Ledger 20261230110910. RLS aktif, authenticated hanya dapat membaca, anon tidak bisa membaca. Fungsi retensi dan watchdog sesuai SQL teruji. Tabel kosong sebelum pengisian pertama."
+      ]
+    },
+    {
+      "waktu": "2026-12-30T11:09:28Z",
+      "jenis": "migrasi",
+      "target": "20261230130100_setting_write_token.sql",
+      "izin": {
+        "kutipan": "Gas migrasi",
+        "waktu": "2026-12-30T11:05:57.935Z",
+        "catatan": "Waktu pencatatan izin di sesi. Supabase produksi, commit c52cdd2."
+      },
+      "bukti": [
+        "CI 52734456575, PostgreSQL 52734456576, Deno 52734456868, Playwright 52734456577 pada c52cdd2",
+        "Ledger 20261230110928. Kolom UUID dan trigger BEFORE INSERT OR UPDATE aktif hanya untuk creditWalletMeta dan arisanGroups. Isi fungsi sesuai SQL teruji."
+      ]
     }
   ]
 }

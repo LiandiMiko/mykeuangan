@@ -19,6 +19,8 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 
 | Ledger | Migrasi |
 |---|---|
+| `20261230110928` | `setting_write_token` |
+| `20261230110910` | `fx_rates_daily` |
 | `20261230041041` | `dormancy_grace` |
 | `20261229032722` | `telegram_pending_kinds` |
 | `20261228100212` | `dormancy` |
@@ -68,7 +70,7 @@ Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa
 
 **Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. CI dan review menentukan kesiapan.
 
-**Sebelum merge** tunggu CI hijau dan izin per tindakan. Kandidat `20261230130000_fx_rates_daily.sql` dan `20261230130100_setting_write_token.sql` ada di tests/sql. Pindahkan ke supabase/migrations dan perbarui manifest, pengujian, README, log produksi dan audit setelah pemasangan. Tanpa token, simpan kredit dan arisan akan gagal. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB serta satu uji job masing-masing memerlukan izin. Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. Tabel kurs masih kosong. Kurs manual tetap berlaku. Watchdog dapat melaporkan job belum pernah berhasil. Pemilik telah menyetujui merge sesudah CI hijau. Deploy telegram-bot dengan verify_jwt=false, jadwal mk-fx-rates 07.00 WIB dan satu uji job masing-masing menunggu izin tersendiri. Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
