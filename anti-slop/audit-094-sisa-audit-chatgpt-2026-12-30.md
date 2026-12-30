@@ -79,6 +79,7 @@ Semua tes dijalankan di checkout LF terpisah (`git -c core.autocrlf=false worktr
 |---|---|---|
 | Suite penuh UTC | UTC 1.903/1.903 lulus | HEAD `fix/audit-094-sisa` (commit dokumen ini, kode di `cfa78af`). Run pertama di `cfa78af` saja: 1.902/1.903, satu-satunya yang gagal adalah tes Q7 yang membaca catatan ini sebelum catatan ini ada. |
 | Suite penuh Asia/Jakarta | Asia/Jakarta 1.903/1.903 lulus | Sama dengan baris UTC, termasuk run pertama 1.902/1.903 di `cfa78af`. |
+| Suite penuh sesudah kandidat dan L1 | UTC 1.904/1.904, Asia/Jakarta 1.904/1.904 lulus | `d74c8ae`, checkout LF baru, gerbang drift exit 0. Di `5b753bb`: UTC 1.903/1.903, Asia/Jakarta 1.902/1.903 karena `fetch-vendors --force` habis waktu 31 detik saat mengunduh; berkas `wave3-frontend-cdn-build.test.js` diulang 9/9 lulus. |
 | Tes baru gagal di kode lama | 10 tes gagal | Tes baru ditimpakan ke checkout `0c7a885`, ditambah berkas migrasi baru supaya tes D1 bisa dimuat. Yang gagal: I1-sisa, G4-L1 (2), G4-L2 (4), kalimat transisi Privasi/Syarat, dan dua assertion `addOnly` di `v340-sambungan-kredit-arisan`. |
 | Regresi SQL runner CI | Lulus | Docker `postgres:17` lokal, `tests/sql/ci-run-release-migrations.sh`: `fresh-feature` 111 berkas exit 0, `upgrade-v32052` 113 berkas exit 0. |
 | Regresi D1-sisa di fungsi lama | Gagal, sesuai harapan | DB yang sama sesudah runner. `dormancy_grace` dipasang ulang, lalu regresi baru dijalankan: `ERROR: assertion failed` di baris 14 blok d=100. Sesudah suspend di hari ke-106, `dormant_since` tidak sama dengan hari ini - 20 dan `reminder_day` tidak 20. |
@@ -87,7 +88,7 @@ Semua tes dijalankan di checkout LF terpisah (`git -c core.autocrlf=false worktr
 | Gerbang drift migrasi | Lulus | Sesudah migrasi dipindah ke kandidat, `node scripts/check-migration-drift.mjs` exit 0. |
 | First-load | Sebelum 1.878.608 B mentah / 556.715 B gzip, sesudah 1.879.334 B / 556.980 B (+726 B / +265 B gzip). Penyumbangnya `finance-pro.js`, `supabase-admin.js` dan `supabase-api.js` yang dimuat awal. | `index.html` dan aset yang dirujuk `<script src>`/`<link rel=stylesheet\|preload>`, gzip level 9, satu kali ukur per build |
 | Tampilan | Tidak berubah | `mk-sensitive-swal` tidak punya gaya. Catatan restore baru memakai teks Swal yang sudah ada. |
-| Run Actions | Belum ada | Branch belum di-push. |
+| Run Actions | Lulus | PR #117. `5b753bb`: CI & Pages 52780948840, Playwright 52780948909, Edge 52780948833, PostgreSQL 52780948927. `d74c8ae`: CI & Pages 52783250504, Playwright 52783250313, Edge 52783250543, PostgreSQL 52783250295. Semua success; runner PostgreSQL menjalankan kandidat D1-sisa dan regresinya. |
 | Produksi | Kode branch ini belum terpasang | Kondisi produksi di serah terima dibaca langsung sesudah aktivasi kurs 30 Desember. |
 
 ## Pemulihan
