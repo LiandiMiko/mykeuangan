@@ -48,9 +48,11 @@ function effectiveDefinitions() {
     while ((m = re.exec(sql)) !== null) {
       const name = m[1];
       const bodyStart = sql.indexOf('as $$', m.index);
-      const end = sql.indexOf('\n$$;', bodyStart);
+      assert.ok(bodyStart >= m.index, `${file}: pembuka badan ${name} tidak ditemukan`);
+      // Penutup dapat sebaris dengan END atau berada di baris berikutnya.
+      const end = sql.indexOf('$$;', bodyStart + 'as $$'.length);
       assert.ok(end > bodyStart, `${file}: badan ${name} tidak ketemu penutup $$;`);
-      defs.set(name, { file, body: sql.slice(m.index, end + 4) });
+      defs.set(name, { file, body: sql.slice(m.index, end + 3) });
     }
   }
   return defs;

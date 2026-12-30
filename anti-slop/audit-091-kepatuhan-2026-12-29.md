@@ -43,3 +43,7 @@ Sebelum merge batalkan kandidat. Sesudah merge, revert lewat PR dan terbitkan pa
 ## Penyesuaian uji bahasa
 
 Run 52572835401 pada 5126ef8 gagal karena U27 mencari teks literal di modul pengingat. Sesuai pedoman, teks berpindah ke kamus ID dan EN. Pengujian sekarang mewajibkan kedua kalimat yang tepat, pemanggilan kamus, escape HTML dan penyisipan petunjuk. Pemeriksaan sakelar ketika belum terhubung tetap berlaku.
+
+## Rekonsiliasi migrasi
+
+Run 52677053898 menemukan inventaris terpin belum memuat migrasi baru dan pembaca definisi fungsi mengasumsikan penutup SQL di awal baris. Inventaris ditambah dan tes kini memeriksa pembuka serta penutup tanpa syarat posisi baris. Berkas SQL tetap identik dengan kandidat yang diuji dan dipasang. Ketiga job PostgreSQL lulus pada run 52677053904.
