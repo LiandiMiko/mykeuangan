@@ -292,6 +292,21 @@
         "a187d12, CI dan Pages 52914514188, Playwright 52914514018, Edge 52914513986 serta PostgreSQL PR #124 52913861289 lulus.",
         "SQL identik dengan kandidat PR #120 di a187d12. Ledger 20261231083622. Helper SECURITY DEFINER, search_path kosong, EXECUTE postgres dan service_role. Hanya mk-account-cleanup dijeda dan penyaring paused terpasang."
       ]
+    },
+    {
+      "permintaan": "Boleh aku deploy `telegram-bot` dari main `a187d12` ke Supabase dengan `verify_jwt` tetap mati, supaya perbaikan bot S1, S2, Q-20, Q-21 dan Q-22 aktif?",
+      "izin": {
+        "kutipan": "Gas deploy bot",
+        "waktu": "2026-12-31T08:33:05Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi Claude. Sesi lain sudah memasang v47 dari commit yang sama pukul 08.35 UTC; deploy ini menghasilkan v48 berisi kode identik, tanpa perubahan perilaku."
+      },
+      "waktu": "2026-12-31T08:45:54Z",
+      "jenis": "edge",
+      "target": "telegram-bot v48",
+      "bukti": [
+        "Sumber a187d12 (PR #124), CI dan Pages 52914514188, Playwright 52914514018, Edge 52914513986 lulus; Pages menampilkan app-version 3.43.0 sebelum deploy.",
+        "get_edge_function v48 ACTIVE, verify_jwt=false, 15/15 berkas sama persis dengan a187d12 termasuk _shared/supabase-key-from-env.ts. GET 405, POST tanpa kredensial 403. Cron tidak diubah."
+      ]
     }
   ]
 }
