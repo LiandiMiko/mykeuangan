@@ -25,9 +25,10 @@ test('g7 advisor: kandidat ada di tepat satu tempat dan dijalankan runner SQL CI
   assert.notEqual(terpasang, fs.existsSync(CANDIDATE), 'g7_db_advisor ada di kandidat atau migrasi, tidak keduanya');
   const path = terpasang ? MIGRATION : CANDIDATE;
   const line = `apply ${path}\n`;
-  assert.equal(runner.split(line).length - 1, 1, 'runner memasang perubahan tepat sekali');
-  assert.ok(runner.indexOf(line) > runner.indexOf('apply tests/sql/candidate-watchdog-skip-paused.sql\n'),
-    'dipasang sesudah kandidat audit 096');
+  assert.equal(runner.split(line).length - 1, 1, 'satu pengulangan eksplisit migrasi advisor');
+  const watchdog = 'apply supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql\n';
+  assert.equal(runner.split(watchdog).length - 1, 1, 'satu pengulangan eksplisit migrasi audit 096');
+  assert.ok(runner.indexOf(line) > runner.indexOf(watchdog), 'dipasang sesudah audit 096');
   const after = runner.slice(runner.indexOf(line));
   for (const f of [REGRESSION, 'tests/sql/rls-active-user-initplan-regression.sql']) {
     assert.ok(after.includes(`apply ${f}\n`), `${f} dijalankan sesudah perubahan`);

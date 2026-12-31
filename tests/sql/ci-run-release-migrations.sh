@@ -65,9 +65,9 @@ apply tests/sql/dormancy-rebase-schedule-regression.sql
 apply tests/sql/fx-rates-daily-regression.sql
 apply tests/sql/setting-write-token-regression.sql
 apply tests/sql/debt-archive-regression.sql
+# Sesudah loop migrasi, ulangi Step 85–87 secara eksplisit untuk menguji regresi tiap tahap.
 # Audit 096: watchdog melewati jadwal pg_cron yang sengaja dijeda.
-# Kandidat sampai pemilik mengizinkan pemasangan (pola dormancy_rebase_schedule).
-apply tests/sql/candidate-watchdog-skip-paused.sql
+apply supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql
 apply tests/sql/cron-watchdog-regression.sql
 apply tests/sql/fx-rates-daily-regression.sql
 apply tests/sql/watchdog-skip-paused-regression.sql

@@ -606,6 +606,13 @@
       "status": "applied"
     },
     {
+      "file": "20261230180000_watchdog_skip_paused_cron.sql",
+      "version": "20261230180000",
+      "name": "watchdog_skip_paused_cron",
+      "ledgerVersion": "20261231083622",
+      "status": "applied"
+    },
+    {
       "file": "20261231090000_g7_db_advisor.sql",
       "version": "20261231090000",
       "name": "g7_db_advisor",

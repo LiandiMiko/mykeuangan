@@ -129,6 +129,7 @@ const EXPECTED_MIGRATIONS = [
     // Audit 094 D1-sisa: jadwal akun lama dormancy mulai hari ke-20.
     '20261230140000_dormancy_rebase_schedule.sql',
     '20261230163805_debt_archive.sql',
+    '20261230180000_watchdog_skip_paused_cron.sql',
     // Gelombang 7: advisor database dan pengingat dormancy menyusul.
     '20261231090000_g7_db_advisor.sql',
     '20261231090100_dormancy_reminder_catchup.sql',

@@ -1,5 +1,8 @@
 # Audit 096 · Watchdog melewati jadwal cron yang sengaja dijeda · v3.41.0 tanpa kenaikan versi
 
+**Rekonsiliasi 31 Desember 2026.** Step 85 terpasang (ledger 20261231083622). Bot v47 aktif dari a187d12 sesudah verifikasi Pages. Log produksi memuat izin dan hasil pemeriksaan. Status kandidat di catatan awal bersifat historis.
+
+
 Baseline awal `0e7ae0370ab96a02068b011668bb0733f2641b05` (`main` sesudah PR #118, v3.40.0). Branch kerja `fix/watchdog-jadwal-dijeda` kemudian digabung dengan `main` `953aa21` (v3.41.0, Gelombang 5 dan v3.40.1 dari PR #116, #119, #121). Nomor 095 sudah dipakai catatan arsip utang, jadi catatan ini memakai 096; README memakai Step 85.
 
 Watchdog cron (v3.28, `cron_watchdog_claim_alerts`) menilai setiap job dari `cron_job_runs`. Cron `mk-account-cleanup` sengaja dijeda pemilik, jadi `account-cleanup` tidak pernah punya run sukses dan dinilai basi setiap hari. Admin menerima alarm palsu tiap 00.30 WIB (tercatat dua kali di `cron_alert_deliveries`, terakhir 29 Desember 17.30 UTC). Alarm yang selalu palsu melatih admin mengabaikan alarm yang benar.
