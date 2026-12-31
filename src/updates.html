@@ -130,7 +130,7 @@
             <dt class="font-semibold">Koneksi dan bingkai halaman dibatasi</dt>
             <dd>Aplikasi web dan halaman Hapus Akun hanya boleh terhubung ke server MyKeuGuech sendiri, bukan ke sembarang proyek Supabase. Keduanya juga menolak dibuka di dalam bingkai situs lain, agar tombol tidak bisa ditumpangi halaman palsu.</dd>
             <dt class="font-semibold">Foto struk saat akun dihapus</dt>
-            <dd>Saat akun dihapus, semua foto struk di folder akun itu ikut dihapus dari penyimpanan, termasuk berkas yang sudah tidak punya catatan. Kuota foto struk kini menghitung berkas yang benar-benar tersimpan, termasuk berkas tanpa catatan.</dd>
+            <dd>Saat akun dihapus, server mencoba menghapus semua foto struk di folder akun, termasuk berkas tanpa catatan. Jika gagal, sebagian foto bisa tetap tersimpan. Kuota foto struk kini menghitung berkas yang benar-benar tersimpan, termasuk berkas tanpa catatan.</dd>
             <dt class="font-semibold">Email di log admin disamarkan</dt>
             <dd>Catatan baru di log aktivitas admin dan notifikasi admin menyimpan email dalam bentuk tersamar, misalnya a***@gmail.com. Catatan lama tidak diubah.</dd>
             <dt class="font-semibold">Bot Telegram lebih hemat dan teliti</dt>
@@ -160,7 +160,7 @@
             <dt class="font-semibold">Tighter connections and framing</dt>
             <dd>The web app and the Delete Account page may only connect to the MyKeuGuech server, not to any Supabase project. Both also refuse to load inside another site’s frame, so a fake page cannot sit over their buttons.</dd>
             <dt class="font-semibold">Receipt photos when an account is deleted</dt>
-            <dd>When an account is deleted, every receipt photo in that account’s folder is removed from storage, including files that no longer have a record. The receipt photo quota now counts the files actually stored, including files with no record.</dd>
+            <dd>When an account is deleted, the server tries to remove all receipt photos in its folder, including files without a record. Some photos may remain if removal fails. The receipt photo quota now counts the files actually stored, including files with no record.</dd>
             <dt class="font-semibold">Emails masked in admin logs</dt>
             <dd>New entries in the admin activity log and admin notifications store a masked email, such as a***@gmail.com. Older entries are not changed.</dd>
             <dt class="font-semibold">A quieter, more careful Telegram bot</dt>

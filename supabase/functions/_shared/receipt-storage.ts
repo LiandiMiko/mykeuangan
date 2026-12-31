@@ -108,7 +108,7 @@ export async function purgeQueuedReceipts(
 ): Promise<{ purged: number; kept: number; failed: number; queueMissing: boolean }> {
   const result = { purged: 0, kept: 0, failed: 0, queueMissing: false };
   const { data: queued, error } = await client.from('receipt_purge_queue')
-    .select('storage_path,attempts').order('queued_at', { ascending: true }).limit(limit);
+    .select('storage_path,user_id,attempts').order('queued_at', { ascending: true }).limit(limit);
   // Fungsi bisa ter-deploy sebelum migrasi g8_receipt_integrity terpasang:
   // tabel belum ada bukan kegagalan run.
   if (error && (error.code === '42P01' || error.code === 'PGRST205')) {
@@ -116,7 +116,14 @@ export async function purgeQueuedReceipts(
     return result;
   }
   if (error) throw new Error('receipt purge queue read failed: ' + error.message);
-  const rows = (queued ?? []) as { storage_path: string; attempts: number | null }[];
+  const entries = (queued ?? []) as { storage_path: string; user_id: string; attempts: number | null }[];
+  // Pertahankan entri yang tidak sesuai pola transaction_attachments untuk ditinjau.
+  const rows = entries.filter(({ user_id, storage_path }) => {
+    const parts = storage_path.split('/');
+    return parts.length === 3 && parts[0] === user_id && UUID_RE.test(user_id) &&
+      UUID_RE.test(parts[1]) && parts[2].endsWith('.jpg') && UUID_RE.test(parts[2].slice(0, -4));
+  });
+  result.failed += entries.length - rows.length;
   for (let i = 0; i < rows.length; i += REMOVE_BATCH) {
     const chunk = rows.slice(i, i + REMOVE_BATCH);
     const batch = chunk.map((r) => r.storage_path);

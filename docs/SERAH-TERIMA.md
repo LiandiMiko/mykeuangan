@@ -2,14 +2,16 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, integrasi Gelombang 8a (kandidat v3.44.0, branch `feat/gelombang-8a`), audit 099.
+**Terakhir diperbarui:** 1 Januari 2027, integrasi Gelombang 8a (kandidat v3.44.0, branch `feat/gelombang-8a`), audit 099.
 **Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`, PR #126 di `a0aed20`. Kartu ID dan EN diperluas dari delapan menjadi 13 poin di branch `docs/lengkapi-rilis-343`. Versi dan APK tetap.
+
+PR #131 pada `c606ef8` lulus empat workflow. Koreksi sesudahnya memerlukan CI ulang. Saat pemeriksaan, ledger terakhir `20261231083622` dan cron cleanup tetap dijeda. Teks privasi dan syarat perlu diselaraskan lagi jika jadwal ini diaktifkan.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 8a | **Kandidat v3.44.0** di branch `feat/gelombang-8a` (belum di-push, belum PR): paket UX cepat, keamanan perangkat, keamanan server dan operasional digabung di atas main `78b8af9`. Empat migrasi kandidat (Step 88–91) dan enam fungsi Edge **belum terpasang**. Lihat audit 099. | Langkah produksi E, urutannya wajib: migrasi, Edge, baru merge PR. Tiap butir butuh izin pemilik. |
+| Gelombang 8a | **Kandidat v3.44.0** di PR #131 (`feat/gelombang-8a`): paket UX cepat, keamanan perangkat, keamanan server dan operasional digabung di atas main `78b8af9`. Empat migrasi kandidat (Step 88–91) dan enam fungsi Edge **belum terpasang**. Lihat audit 099. | Langkah produksi E, urutannya wajib: migrasi, Edge, baru merge PR. Tiap butir butuh izin pemilik. |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
 | PR #120 | Merge di `d4afdee`. Step 85 terpasang. | Pantau siklus watchdog berikutnya. |
@@ -112,14 +114,14 @@ Syarat umum: commit branch `feat/gelombang-8a` (atau PR-nya) yang CI-nya hijau. 
    3. `tests/sql/candidate-g8-telegram-unpaired.sql` → `g8_telegram_unpaired` (Step 90);
    4. `tests/sql/candidate-g8-edge-errors.sql` → `g8_edge_errors` (Step 91).
    - Verifikasi read-only per migrasi: baris ledger baru di `supabase_migrations.schema_migrations`; tabel `receipt_purge_queue` dan trigger AFTER DELETE di `transaction_attachments`; trigger `trg_admin_audit_logs_0_mask_email` dan `verify_admin_audit_log_chain()` tetap benar; kind `unpaired` diterima `telegram_pending`; tabel `edge_errors` dengan RLS aktif tanpa policy dan tanpa grant untuk `anon`/`authenticated`; definisi `purge_cron_logs` memuat retensi baru; advisor keamanan tanpa temuan baru; `mk-account-cleanup` tetap `active=false`.
-   - Sesudah terverifikasi: `git mv` keempat berkas tanpa perubahan isi ke `supabase/migrations/20270101090000_g8_receipt_integrity.sql`, `20270101090100_g8_admin_log_email_mask.sql`, `20270101090200_g8_telegram_unpaired.sql`, `20270101090300_g8_edge_errors.sql`; entri manifest `applied` dengan `ledgerVersion` dari ledger; ubah runner SQL CI ke path baru; Step 88–91 di `docs/SETUP.md` menjadi "Sudah terpasang"; catat di `docs/log-produksi.json`.
+   - Sesudah terverifikasi: `git mv` keempat berkas tanpa perubahan isi ke `supabase/migrations/20270101090000_g8_receipt_integrity.sql`, `20270101090100_g8_admin_log_email_mask.sql`, `20270101090200_g8_telegram_unpaired.sql`, `20270101090300_g8_edge_errors.sql`; entri manifest `applied` dengan `ledgerVersion` dari ledger; sesuaikan runner SQL CI, `EXPECTED_MIGRATIONS` di `tests/sprint1-isolasi-dokumen.test.js`, referensi berkas di `tests/g8-keamanan-server.test.js`, `tests/g8-operasional.test.js` dan komentar di `supabase/schedule.sql`; Step 88–91 di `docs/SETUP.md` menjadi "Sudah terpasang"; catat di `docs/log-produksi.json`.
 2. **(b) Deploy Edge dari commit yang sama**, sesudah (a). Workflow `edge-deploy.yml` hanya jalan dari `main`, jadi deploy sebelum merge memakai MCP `deploy_edge_function` (atau Supabase CLI) dengan berkas dari commit sumber, seperti Langkah D:
    - `account-cleanup` (`verify_jwt=false`): `index.ts`, `logic.ts`, `../_shared/receipt-storage.ts`, `../_shared/supabase-key-from-env.ts`, `../_shared/telegram-fetch.ts`;
    - `delete-account` dan `admin-user-ops` (`verify_jwt=true`): `index.ts`, `../_shared/receipt-storage.ts`, `../_shared/supabase-key-from-env.ts`, `../_shared/telegram-fetch.ts`;
    - `admin-password` dan `telegram-setup` (`verify_jwt=true`): `index.ts`, `../_shared/supabase-key-from-env.ts`, `../_shared/telegram-fetch.ts`;
    - `telegram-bot` paling akhir, sesudah migrasi `g8_telegram_unpaired` (`verify_jwt=false`): 14 berkas `telegram-bot/*.ts` ditambah `../_shared/supabase-key-from-env.ts` dan `../_shared/telegram-fetch.ts`;
    - probe tiap fungsi: GET 405, OPTIONS 200/204, POST tanpa kredensial 401/403; bandingkan isi berkas terpasang dengan commit sumber. Cron cleanup tetap dijeda dan `DORMANCY_ENABLED` tetap mati.
-3. **(c) Baru merge PR** (Pages dan APK v3.44.0 terbit). Cek `app-version` 3.44.0 di Pages, halaman `delete-account.html` memuat konfigurasi (tidak ada pesan "Konfigurasi Supabase belum dimuat"), dan header CSP `connect-src` berisi host proyek persis.
+3. **(c) Baru merge PR** (Pages dan APK v3.44.0 terbit). Cek `app-version` 3.44.0 di Pages, halaman `delete-account.html` memuat konfigurasi (tidak ada pesan "Konfigurasi Supabase belum dimuat"), dan direktif `connect-src` pada meta `http-equiv="Content-Security-Policy"` berisi host proyek persis.
 4. **(d) Pemilik:** buat Environment `production` di GitHub dengan secret `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF` untuk workflow `edge-deploy.yml`; opsional isi empat secret `BACKUP_S3_*` untuk arsip backup R2 (lihat `docs/BACKUP-DB.md`).
 5. **(e) QA HP fisik:** buat PIN 6 digit, buka dengan PIN lama 4 digit lalu ganti, pastikan migrasi Keystore transparan; cek `adb` bahwa cadangan cloud dan D2D menolak data aplikasi; Keluar dari semua perangkat dengan dua perangkat.
 6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** pasang `logEdgeError` di fungsi Edge dan pengirim alarm `edge_errors_claim_alerts` di job `cron_watchdog`; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.

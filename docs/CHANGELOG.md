@@ -8,7 +8,7 @@ Riwayat rilis yang dipindah dari `README.md`. Rilis terbaru di atas. Kartu "Yang
 
 **Layanan server yang dipasang sebelum rilis ini terbit**
 
-- Hapus akun menghapus semua foto struk di folder akun, termasuk berkas tanpa catatan. Kuota foto struk menghitung berkas yang benar-benar tersimpan.
+- Saat akun dihapus, server mencoba menghapus semua foto struk di folder akun, termasuk berkas tanpa catatan. Jika gagal, sebagian foto bisa tetap tersimpan. Kuota foto struk menghitung berkas yang benar-benar tersimpan.
 - Catatan baru log admin dan notifikasi admin menyimpan email tersamar. Catatan lama tidak diubah.
 - Bot Telegram membalas chat yang belum terhubung paling banyak sekali per jam, memproses /batch ganda hanya sekali, mencocokkan kurs harian dengan sumber kedua (selisih lebih dari 2% tidak disimpan), dan perintah /undo yang tidak berfungsi dihapus.
 

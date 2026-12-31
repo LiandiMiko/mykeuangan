@@ -164,32 +164,41 @@ function fakeQueueClient({ queue, live = [], storageOpts = {}, queueError = null
 
 test('G8 struk: antrean purge menghapus berkas mati, melewati yang hidup lagi, mencatat gagal', async () => {
   const { purgeQueuedReceipts } = loadShared('receipt-storage');
+  const files = ['a', 'b', 'c'].map((c) => `${UID}/${UID}/${c.repeat(8)}-1111-4222-8333-444444444444.jpg`);
   const queue = [
-    { storage_path: `${UID}/t/a.jpg`, attempts: 0 },
-    { storage_path: `${UID}/t/b.jpg`, attempts: 0 },
-    { storage_path: `${UID}/t/c.jpg`, attempts: 2 },
+    { user_id: UID, storage_path: files[0], attempts: 0 },
+    { user_id: UID, storage_path: files[1], attempts: 0 },
+    { user_id: UID, storage_path: files[2], attempts: 2 },
   ];
-  const ok = fakeQueueClient({ queue, live: [`${UID}/t/b.jpg`] });
+  const ok = fakeQueueClient({ queue, live: [files[1]] });
   const r = await purgeQueuedReceipts(ok.client);
   assert.deepEqual(JSON.parse(JSON.stringify(r)), { purged: 2, kept: 1, failed: 0, queueMissing: false });
-  assert.deepEqual(ok.st.calls.remove, [[`${UID}/t/a.jpg`, `${UID}/t/c.jpg`]], 'path yang hidup lagi tidak dihapus');
+  assert.deepEqual(ok.st.calls.remove, [[files[0], files[2]]], 'path yang hidup lagi tidak dihapus');
   const del = ok.ops.find((o) => o.table === 'receipt_purge_queue' && o.op === 'delete');
   assert.deepEqual(del.filters[0][2], queue.map((q) => q.storage_path), 'semua path keluar dari antrean');
 
-  const bad = fakeQueueClient({ queue, live: [`${UID}/t/b.jpg`], storageOpts: { removeError: true } });
+  const bad = fakeQueueClient({ queue, live: [files[1]], storageOpts: { removeError: true } });
   const r2 = await purgeQueuedReceipts(bad.client);
   assert.equal(r2.failed, 2);
   assert.equal(r2.purged, 0);
   const updates = bad.ops.filter((o) => o.op === 'update');
   assert.deepEqual(updates.map((u) => [u.filters[0][2], u.payload.attempts]),
-    [[`${UID}/t/a.jpg`, 1], [`${UID}/t/c.jpg`, 3]], 'attempts naik, path tetap di antrean');
+    [[files[0], 1], [files[2], 3]], 'attempts naik, path tetap di antrean');
   const del2 = bad.ops.find((o) => o.table === 'receipt_purge_queue' && o.op === 'delete');
-  assert.deepEqual(del2.filters[0][2], [`${UID}/t/b.jpg`], 'hanya path hidup yang keluar dari antrean');
+  assert.deepEqual(del2.filters[0][2], [files[1]], 'hanya path hidup yang keluar dari antrean');
 
   const missing = fakeQueueClient({ queue: [], queueError: { code: 'PGRST205', message: 'not found' } });
   assert.equal((await purgeQueuedReceipts(missing.client)).queueMissing, true, 'tabel belum terpasang bukan kegagalan run');
   const broken = fakeQueueClient({ queue: [], queueError: { code: '500', message: 'down' } });
   await assert.rejects(purgeQueuedReceipts(broken.client), /queue read failed/);
+
+  const invalid = fakeQueueClient({ queue: [
+    { ...queue[0], user_id: '99999999-1111-4222-8333-444444444444' },
+    { ...queue[1], storage_path: `${UID}/../foto.jpg` },
+  ], live: [] });
+  assert.equal((await purgeQueuedReceipts(invalid.client)).failed, 2);
+  assert.equal(invalid.st.calls.remove.length, 0);
+  assert.equal(invalid.ops.some((o) => o.op === 'delete'), false);
 });
 
 test('G8 struk: tiga jalur hapus akun memakai helper storage, sesudah deleteUser sukses', () => {
