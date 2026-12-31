@@ -122,3 +122,15 @@ keywords = ["GEMINI_API_KEY", "CRON_SECRET", "TELEGRAM_BOT_TOKEN", "TELEGRAM_WEB
 [rules.allowlist]
 # Nilai uji/dummy/placeholder yang diawali kata penanda itu.
 regexes = ['''(?i)['"](?:test|dummy|contoh|example|placeholder|ganti|x{4,})[^'"]*['"]''']
+
+# G8 (PR #131): fixture regresi tests/sql/g8-edge-errors-regression.sql
+# di commit f085a45 memuat token bot palsu format-realistis untuk menguji
+# saringan rahasia edge_errors. Di pohon sekarang literal dipecah dengan
+# `||` sehingga tidak lagi cocok. Allowlist hanya aturan
+# telegram-bot-token pada commit itu.
+[[allowlists]]
+description = "Dummy token bot di fixture regresi edge_errors (G8, commit f085a45); literal sudah dipecah di pohon saat ini, allowlist hanya aturan telegram-bot-token pada commit ini."
+targetRules = ["telegram-bot-token"]
+commits = [
+  "f085a4525dee6356e64eafcc19984cd745af4f0b",
+]

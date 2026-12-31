@@ -21,7 +21,7 @@ set local role service_role;
 
 insert into public.edge_errors (fn, code, message) values
   ('telegram-bot', 'send_failed',
-   'POST https://api.telegram.org/bot123456789:AAH-rahasia_pribadi_panjang_sekali/sendMessage?chat_id=987654321 '
+   'POST https://api.telegram.org/bot123456789:' || 'AAH-rahasia_pribadi_panjang_sekali/sendMessage?chat_id=987654321 '
    || 'user budi@example.com id 3f2b9c1e-1111-4222-8333-444455556666 Bearer abc.def.ghi '
    || 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl sb_secret_AbCdEf123 chat -1001234567890');
 
