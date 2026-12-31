@@ -138,7 +138,9 @@ test('v334 persistent panel privacy is scoped to the owner and fails closed',asy
   const c={uid:'me'};
   assert.equal(await nav.privatePanel(c,'privacy-on'),true);
   assert.equal(await nav.privatePanel(c,'balance'),true);
-  assert.equal(await nav.privatePanel(c,'privacy-off'),false);
+  // G7 S1: mode privat hanya dimatikan di aplikasi; privacy-off dari chat diabaikan.
+  assert.equal(await nav.privatePanel(c,'privacy-off'),true);
+  assert.equal(value,'1');
   fail=true;
   await assert.rejects(nav.privatePanel(c,'summary'),/offline/);
 });

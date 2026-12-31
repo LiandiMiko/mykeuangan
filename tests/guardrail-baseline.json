@@ -5,7 +5,8 @@
     "Menambah tes boleh kapan saja; naikkan angka di sini supaya tes baru ikut terlindungi.",
     "Audit 094 (Q8): semua angka dinaikkan ke hitungan 30 Des 2026; v340-review-keamanan, v340-arisan, konfirmasi-telegram, v340-sambungan-kredit-arisan, guardrail-agen dan regresi SQL dormancy-rebase-schedule ikut dikunci.",
     "Audit 096: tests/v340-watchdog-jadwal-dijeda.test.js ikut dikunci.",
-    "Gelombang 7 (advisor DB + account-cleanup K2/K7): tests/account-cleanup.test.js dinaikkan, tests/g7-db-advisor.test.js, tests/q26-pengingat-susulan.test.js, regresi SQL g7-db-advisor dan dormancy-reminder-catchup ikut dikunci."
+    "Gelombang 7 (advisor DB + account-cleanup K2/K7): tests/account-cleanup.test.js dinaikkan, tests/g7-db-advisor.test.js, tests/q26-pengingat-susulan.test.js, regresi SQL g7-db-advisor dan dormancy-reminder-catchup ikut dikunci.",
+    "Gelombang 7 (T1, S1, S2, Q-20..Q-24): tests/g7-telegram-konfirmasi-atomik.test.js, tests/g7-telegram-token-redaksi.test.js dan tests/g7-telegram-audit-bot.test.js ikut dikunci."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -115,6 +116,18 @@
     "tests/sql/g7-db-advisor-regression.sql": {
       "tests": 0,
       "asserts": 18
+    },
+    "tests/g7-telegram-konfirmasi-atomik.test.js": {
+      "tests": 5,
+      "asserts": 22
+    },
+    "tests/g7-telegram-token-redaksi.test.js": {
+      "tests": 4,
+      "asserts": 13
+    },
+    "tests/g7-telegram-audit-bot.test.js": {
+      "tests": 7,
+      "asserts": 21
     }
   }
 }

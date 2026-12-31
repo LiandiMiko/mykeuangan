@@ -135,6 +135,28 @@ function inactivity(p: ProfileRow, todayWib: string): {
   };
 }
 
+// Utang terarsip punya riwayat berkategori arsip dan tidak lagi punya entitas
+// aktif. Kunci jatuh temponya bisa tertinggal di settings; jangan diingatkan.
+const ARCHIVE_PREFIX: Record<string, string> = { UtangApp: 'Utang#A: ', UtangPerson: 'Utang#U: ', Piutang: 'Piutang#P: ' };
+async function archivedDebtKeys(uid: string, due: { key: string; grp: string; name: string }[]): Promise<Set<string>> {
+  const known = due.filter((d) => Object.hasOwn(ARCHIVE_PREFIX, d.grp) && d.name);
+  if (!known.length) return new Set();
+  const [arch, ents] = await Promise.all([
+    sb.from('transactions').select('kategori').eq('user_id', uid)
+      .in('kategori', known.map((d) => ARCHIVE_PREFIX[d.grp] + d.name)).limit(1000),
+    sb.from('entities').select('grp,name').eq('user_id', uid).in('name', known.map((d) => d.name)),
+  ]);
+  if (arch.error || ents.error) {
+    // Gagal membaca status arsip: tetap ingatkan seperti sebelumnya.
+    console.error('archivedDebtKeys', (arch.error || ents.error)?.code || 'error');
+    return new Set();
+  }
+  const archivedCats = new Set((arch.data ?? []).map((r: Any) => String(r.kategori)));
+  const active = new Set((ents.data ?? []).map((r: Any) => r.grp + '::' + r.name));
+  return new Set(known.filter((d) => archivedCats.has(ARCHIVE_PREFIX[d.grp] + d.name) && !active.has(d.grp + '::' + d.name))
+    .map((d) => d.key));
+}
+
 async function billDueItems(uid: string, today: string, settings: Record<string, string>): Promise<BillDueItem[]> {
   const items: BillDueItem[] = [];
   // Recurring pengeluaran aktif: tanggal kemunculan berikutnya
@@ -178,12 +200,19 @@ async function billDueItems(uid: string, today: string, settings: Record<string,
   // kunci "Grup::Nama"). Nominal sisa tidak dihitung ulang di
   // sini — pesan hanya menyebut nama + tanggal, tanpa angka karangan.
   const dueMap = parseSettingsJson(settings.debtDueDates);
+  const due: { key: string; grp: string; name: string; dueDate: string }[] = [];
   for (const [key, rawDate] of Object.entries(dueMap)) {
     const dueDate = String(rawDate || '').slice(0, 10);
     if (!isValidIsoDay(dueDate)) continue;
     const left = daysBetweenIso(today, dueDate);
     if (left !== 1 && left !== 3) continue;
+    const grp = key.includes('::') ? key.split('::')[0] : '';
     const name = key.includes('::') ? key.split('::').slice(1).join('::') : key;
+    due.push({ key, grp, name, dueDate });
+  }
+  const archived = await archivedDebtKeys(uid, due);
+  for (const { key, name, dueDate } of due) {
+    if (archived.has(key)) continue;
     items.push({
       label: name || 'Utang',
       nominal: null,

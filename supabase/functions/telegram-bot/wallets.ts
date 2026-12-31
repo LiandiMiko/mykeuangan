@@ -52,6 +52,15 @@ export function matchWalletFromText(ws: Wallet[], text: string): Wallet | undefi
   return kind ? walletByKind(ws, kind) : idr[0];
 }
 
+// Paritas web v3.40 (creditBillsIdr): saldo negatif dompet kartu kredit atau
+// PayLater Rupiah adalah tagihan. Tagihan keluar dari kas dan masuk utang,
+// kekayaan bersih tidak berubah. Dompet kredit valas tidak disentuh.
+export function creditBillsBot(ws: Wallet[], bal: Map<string, number>): number {
+  return idrWallets(ws)
+    .filter((w) => ['credit_card', 'paylater'].includes(String(w.kind ?? '').trim().toLowerCase()))
+    .reduce((total, w) => total + Math.max(0, Math.round(-(bal.get(w.id) ?? 0))), 0);
+}
+
 export function walletBalancesBot(ws: Wallet[], trx: Any[], transfers: Any[]): Map<string, number> {
   const bal = new Map<string, number>(ws.map((w) => [w.id, w.opening_balance]));
   const def = defaultIdrWallet(ws)?.id;
@@ -90,7 +99,9 @@ export async function loadMoney(uid: string) {
     bal = walletBalancesBot(ws, trx, transfers);
     // Total kas bot = IDR saja; saldo valas tampil terpisah per dompet
     // dengan label mata uangnya, tidak dijumlahkan ke Rupiah.
-    b.kas = idrWallets(ws).reduce((a, w) => a + (bal.get(w.id) ?? 0), 0);
+    const bills = creditBillsBot(ws, bal);
+    b.kas = idrWallets(ws).reduce((a, w) => a + (bal.get(w.id) ?? 0), 0) + bills;
+    b.utang += bills;
     b.net = b.kas + b.investasi + b.piutang - b.utang;
     walletLines = ws.map((w) => `   ◦ ${esc(w.name)} (${esc(normCurrency(w.currency))}): <b>${moneyBot(bal.get(w.id) ?? 0, w.currency)}</b>`).join('\n') + '\n'
       + (ws.some((w) => !isIdrCurrency(w.currency)) ? '   <i>Total kas & kekayaan bersih di atas hanya Rupiah (IDR); saldo valas terpisah.</i>\n' : '');
@@ -189,6 +200,16 @@ export async function handleDebtCommand(c: Ctx, arg: string, kind: 'utang' | 'pi
   if (nominal <= 0) return send(c.chat, '❌ Nominal tidak valid.', mainKb());
   const notes = parts.slice(3).join(' ').trim();
   const grp = isUtangCmd ? 'UtangPerson' : 'Piutang';
+  // Paritas web (utang.duplicate_name): nama yang sudah diarsipkan tidak boleh
+  // dipakai lagi lewat bot. Pemulihan arsip hanya di aplikasi.
+  const archived = (isUtangCmd ? 'Utang#U: ' : 'Piutang#P: ') + person;
+  const { data: arch, error: archErr } = await sb.from('transactions').select('kategori')
+    .eq('user_id', c.uid).ilike('kategori', archived.replace(/[\\%_]/g, '\\$&')).limit(20);
+  if (archErr) throw archErr;
+  if ((arch ?? []).some((r: Any) => String(r.kategori).toLowerCase() === archived.toLowerCase())) {
+    return send(c.chat, `⚠️ Nama <b>${esc(person)}</b> sudah ada di arsip. Pulihkan lewat halaman Utang di aplikasi atau pakai nama lain.\n` +
+      `This name is already in your archive. Restore it from the Debts page in the app or use another name.`, mainKb());
+  }
   const { error: entErr } = await sb.from('entities').upsert({ user_id: c.uid, grp, name: person }, { onConflict: 'user_id,grp,name', ignoreDuplicates: true });
   if (entErr) console.warn('entities upsert', entErr.message);
 
