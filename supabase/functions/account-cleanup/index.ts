@@ -1,13 +1,14 @@
 // Authenticated daily cleanup. The database commits notices and lifecycle
 // changes together; a failed claim never authorizes deletion.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
-import { APP_TIMEZONE, classifyUser, lastChangeAt, deletionNotification } from './logic.ts';
+import {
+  APP_TIMEZONE, classifyUser, lastChangeAt, deletionNotification, localizeNotice, storedLang,
+} from './logic.ts';
 import type { AdminNotification, CleanupUser } from './logic.ts';
 
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
-// deno-lint-ignore no-unused-vars -- impor seragam B3; fungsi ini hanya butuh secret key.
-import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 
 
 // --- CORS fail-closed (pola delete-account/index.ts) ----------------------
@@ -154,12 +155,27 @@ async function insertAdminNotification(
 // bersama bila belum memasang bot personal. Best-effort: gagal
 // kirim dicatat, tetapi tidak membatalkan peringatan in-app yang
 // sudah tertulis — pengguna tetap diperingatkan di aplikasi.
-async function sendTelegramWarning(user: CleanupUser, text: string): Promise<boolean> {
+// K2 (gelombang 7): bahasa dari settings key 'lang' memilih satu
+// bagian teks 'Indonesia / English'; gagal baca atau belum tersimpan
+// = teks utuh dua bahasa.
+async function readStoredLang(userId: string) {
+  try {
+    const { data, error } = await getAdminClient().from('settings')
+      .select('value').eq('user_id', userId).eq('key', 'lang').maybeSingle();
+    if (error) return null;
+    return storedLang((data as { value?: string } | null)?.value);
+  } catch {
+    return null;
+  }
+}
+
+async function sendTelegramWarning(user: CleanupUser, notice: string): Promise<boolean> {
   try {
     const client = getAdminClient();
     const { data: chatRow } = await client.from('telegram_chats')
       .select('chat_id').eq('user_id', user.id).maybeSingle();
     if (!chatRow) return false;
+    const text = localizeNotice(notice, await readStoredLang(user.id));
     let token = Deno.env.get('TELEGRAM_BOT_TOKEN') ?? '';
     const { data: botRow } = await client.from('telegram_bots')
       .select('token_encrypted,token_iv').eq('user_id', user.id).maybeSingle();

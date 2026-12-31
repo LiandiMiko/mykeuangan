@@ -24,8 +24,8 @@ const fs = require('node:fs');
 
 const logic = require('../supabase/functions/account-cleanup/logic.ts');
 const {
-  lastChangeAt, daysInactive, deletionDate, formatTanggalId, wibDateString,
-  classifyUser, deletionNotification,
+  lastChangeAt, daysInactive, formatTanggalId, wibDateString,
+  classifyUser, deletionNotification, storedLang, localizeNotice,
 } = logic;
 const indexTs = fs.readFileSync('supabase/functions/account-cleanup/index.ts', 'utf8');
 const logicTs = fs.readFileSync('supabase/functions/account-cleanup/logic.ts', 'utf8');
@@ -74,7 +74,10 @@ const active = user({created_at:at(0).toISOString()});
 const reminded = {...active, reminder_day:7, reminder_at:at(7).toISOString()};
 const held = {...reminded,status:'suspended',suspend_reason:'dormant_auto',dormant_since:active.created_at,suspended_at:at(20).toISOString()};
 const warned = {...held,final_warning_at:at(29).toISOString()};
-for(const [d,profile,action] of [[7,active,'remind'],[14,reminded,'remind'],[20,reminded,'suspend'],[21,held,'remind'],[28,held,'remind'],[29,held,'warn'],[30,warned,'delete']]){
+// Jadwal normal: pengingat 14 dan 21 sudah terkirim tepat waktu.
+const reminded14 = {...active, reminder_day:14, reminder_at:at(14).toISOString()};
+const held21 = {...held, reminder_day:21, reminder_at:at(21).toISOString()};
+for(const [d,profile,action] of [[7,active,'remind'],[14,reminded,'remind'],[20,reminded14,'suspend'],[21,held,'remind'],[28,held21,'remind'],[29,held,'warn'],[30,warned,'delete']]){
   test('cleanup: midnight WIB day '+d,()=>{
     assert.notEqual(classifyUser(profile,new Date(+at(d)-1)).action,action);
     assert.equal(classifyUser(profile,at(d)).action,action);
@@ -93,8 +96,59 @@ test('cleanup: no duplicate notices, legacy and late rollout',()=>{
   assert.equal(classifyUser(warned,at(29)).action,'skip');
   assert.equal(classifyUser({...warned,pending:true},at(36)).action,'skip');
   assert.equal(classifyUser({...warned,pending:true},at(37)).action,'delete');
-  assert.equal(deletionDate(at(0)).getTime(),at(30).getTime());
+  assert.equal(classifyUser(warned,at(30)).days,30);
   assert.match(deletionNotification(warned,at(0)).body,/30 hari/);
+});
+
+// --- Gelombang 7 K2: bahasa peringatan Telegram, K7: kode mati -------------
+
+// Teks persis dari advance_dormancy (20261230140000) untuk cabang suspend.
+const SUSPEND_NOTICE = 'Data masih tersimpan. Masuk dan minta admin membuka akun sebelum penghapusan permanen, paling cepat hari ke-30. / Account suspended. Sign in to request reinstatement before permanent deletion, no earlier than day 30.';
+
+test('K2: storedLang hanya menerima id/en dari settings key lang', () => {
+  assert.equal(storedLang('en'), 'en');
+  assert.equal(storedLang(' ID '), 'id');
+  assert.equal(storedLang('"en"'), 'en');
+  for (const raw of [null, undefined, '', 'fr', '"', '{"lang":"en"}', 'english']) {
+    assert.equal(storedLang(raw), null, String(raw));
+  }
+});
+
+test('K2: localizeNotice memilih satu bahasa, tanpa bahasa tersimpan teks utuh', () => {
+  assert.equal(localizeNotice(SUSPEND_NOTICE, 'en'),
+    'Account suspended. Sign in to request reinstatement before permanent deletion, no earlier than day 30.');
+  assert.equal(localizeNotice(SUSPEND_NOTICE, 'id'),
+    'Data masih tersimpan. Masuk dan minta admin membuka akun sebelum penghapusan permanen, paling cepat hari ke-30.');
+  assert.equal(localizeNotice(SUSPEND_NOTICE, null), SUSPEND_NOTICE);
+  assert.equal(localizeNotice('Satu bahasa saja', 'en'), 'Satu bahasa saja');
+  assert.equal(localizeNotice('a / b / c', 'en'), 'a / b / c');
+  assert.equal(localizeNotice(' / English', 'id'), ' / English');
+});
+
+test('K2: setiap teks pengguna advance_dormancy terbelah tepat dua oleh " / "', () => {
+  const def = advanceDef(rebaseSql);
+  const texts = [...def.matchAll(/msg:=(?:format\()?'([^']+)'/g)].map((m) => m[1]);
+  assert.equal(texts.length, 4, 'empat teks: pengingat suspend, pengingat aktif, suspend, peringatan akhir');
+  for (const t of texts) {
+    assert.equal(t.split(' / ').length, 2, t);
+    assert.notEqual(localizeNotice(t, 'en'), t, 'bagian Inggris terpilih');
+  }
+  assert.ok(texts.includes(SUSPEND_NOTICE), 'konstanta tes sama dengan SQL');
+});
+
+test('K2: sendTelegramWarning membaca settings lang lalu melokalkan teks', () => {
+  assert.match(indexTs, /\.from\('settings'\)\s*\.select\('value'\)\.eq\('user_id', userId\)\.eq\('key', 'lang'\)\.maybeSingle\(\)/);
+  assert.match(indexTs, /const text = localizeNotice\(notice, await readStoredLang\(user\.id\)\);/);
+  assert.match(indexTs, /body: JSON\.stringify\(\{ chat_id: chatRow\.chat_id, text \}\)/);
+  const read = indexTs.slice(indexTs.indexOf('async function readStoredLang'), indexTs.indexOf('async function sendTelegramWarning'));
+  assert.match(read, /catch \{\s+return null;\s+\}/, 'gagal baca bahasa tidak membatalkan kiriman');
+});
+
+test('K7: kode mati account-cleanup sudah dibuang', () => {
+  assert.equal(logic.deletionDate, undefined);
+  assert.doesNotMatch(logicTs, /deletionDate/);
+  assert.doesNotMatch(indexTs, /supabasePublishableKey|deno-lint-ignore no-unused-vars/);
+  assert.match(indexTs, /import \{ supabaseSecretKey \} from '\.\.\/_shared\/supabase-key-from-env\.ts';/);
 });
 test('cleanup: activity while active resets clock',()=>{
   for (const field of ['last_activity_at','last_sign_in_at','created_at']) {
@@ -433,7 +487,10 @@ for (const offset of [0,1,2,3,4,5,6]) {
   });
 }
 test('hari pengingat palsu tidak mempersingkat jarak kalender',()=>{
-  assert.equal(classifyUser({...reminded,reminder_at:at(99).toISOString()},at(100)).action,'skip');
+  // Q-26: reminder_day 7 di hari 100 = pengingat 14 belum terkirim, jadi
+  // pengingat menyusul dulu, bukan penangguhan.
+  assert.notEqual(classifyUser({...reminded,reminder_at:at(99).toISOString()},at(100)).action,'suspend');
+  assert.equal(classifyUser({...reminded,reminder_day:14,reminder_at:at(99).toISOString()},at(100)).action,'skip');
 });
 test('hari ke-14 sampai ke-20 memenuhi tepat enam hari',()=>{
   assert.equal(classifyUser({...active,reminder_at:at(14).toISOString(),reminder_day:14},at(20)).action,'suspend');

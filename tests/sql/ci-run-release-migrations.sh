@@ -71,3 +71,14 @@ apply tests/sql/candidate-watchdog-skip-paused.sql
 apply tests/sql/cron-watchdog-regression.sql
 apply tests/sql/fx-rates-daily-regression.sql
 apply tests/sql/watchdog-skip-paused-regression.sql
+# Gelombang 7: saran advisor database (indeks FK, policy initplan,
+# alasan anon count_activation_step). Kandidat sampai pemilik mengizinkan.
+apply tests/sql/candidate-g7-db-advisor.sql
+apply tests/sql/g7-db-advisor-regression.sql
+apply tests/sql/rls-active-user-initplan-regression.sql
+# Q-26: pengingat 14/21/28 menyusul bila cron terlewat. Kandidat sampai
+# pemilik mengizinkan; regresi dormancy lama diulang di atasnya.
+apply tests/sql/candidate-dormancy-reminder-catchup.sql
+apply tests/sql/dormancy-grace-regression.sql
+apply tests/sql/dormancy-rebase-schedule-regression.sql
+apply tests/sql/dormancy-reminder-catchup-regression.sql
