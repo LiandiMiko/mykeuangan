@@ -1069,9 +1069,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.43.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.43.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.43.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.44.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.44.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.44.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](../docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](../docs/PLAYSTORE_LISTING_KIT.md).
