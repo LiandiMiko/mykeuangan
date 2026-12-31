@@ -382,10 +382,10 @@ test('G8: PIN lama 4 digit tetap membuka, lalu diminta ganti ke 6 digit', async 
   assert.equal(await sandbox.__mkFeat.verifyAppPinIfEnabled(), true, 'PIN 4 digit lama tetap membuka');
   // Prompt ganti PIN muncul otomatis sesudah unlock; isi PIN 6 digit.
   sandbox.Swal._queue.push({ isConfirmed: true, value: PIN6 });
-  const changed = await waitFor(async () => sandbox.Swal._calls.some((c) => c.title === 'pin.upgrade_title')
+  const changed = await waitFor(async () => sandbox.Swal._calls.some((c) => c.title === 'security.pin_upgrade_title')
     && await sandbox.__mkFeat.wave3Auth.verifyPinMatches(PIN6, storage.getItem('mk_app_pin_hash')));
   assert.equal(changed, true, 'PIN berganti ke 6 digit lewat prompt');
-  const prompt = sandbox.Swal._calls.find((c) => c.title === 'pin.upgrade_title');
+  const prompt = sandbox.Swal._calls.find((c) => c.title === 'security.pin_upgrade_title');
   assert.equal(prompt.preConfirm('4829'), false, 'prompt menolak PIN 4 digit baru');
   assert.equal(await sandbox.__mkFeat.wave3Auth.verifyPinMatches(PIN4, storage.getItem('mk_app_pin_hash')), false);
   assert.match(storage.getItem('mk_app_pin_hash'), /\$ks1\$/);
@@ -410,7 +410,7 @@ test('G8: kunci Keystore hilang -> langsung verifikasi password, tidak dihitung 
   assert.equal(await sandbox.__mkFeat.verifyAppPinIfEnabled(), true);
   const titles = sandbox.Swal._calls.map((c) => c.title);
   assert.ok(!titles.includes('pin.enter_app'), 'PIN tidak ditanya bila kuncinya pasti hilang');
-  assert.ok(titles.includes('pin.device_key_lost_title'), 'pengguna diberi tahu PIN perlu dibuat ulang');
+  assert.ok(titles.includes('security.pin_device_key_lost_title'), 'pengguna diberi tahu PIN perlu dibuat ulang');
   assert.equal(storage.getItem('mk_app_pin_hash'), null, 'PIN aktif dihapus supaya bisa dibuat ulang');
   const archived = [...storage._map.keys()].filter((k) => k.startsWith('mk_offline_pin_retired_v2:'));
   assert.equal(archived.length, 1, 'wrap lama diarsipkan sebagai bahan pemulihan');
@@ -444,7 +444,7 @@ test('G8: Keystore error sesaat tidak dihitung PIN salah dan tidak menghapus apa
   const sandbox = makeSandbox({ storage, keystore: ks, swalQueue: [{ value: PIN6 }, {}, { value: PIN6 }] });
   assert.equal(await sandbox.__mkFeat.verifyAppPinIfEnabled(), true);
   const texts = sandbox.Swal._calls.map((c) => c.text);
-  assert.ok(texts.includes('pin.device_key_error'));
+  assert.ok(texts.includes('security.pin_device_key_error'));
   assert.equal((await sandbox.__mkFeat.pinLock.readPinLockState()).attempts, 0);
   assert.equal(storage.getItem('mk_app_pin_hash'), hashBefore);
 });
@@ -595,18 +595,18 @@ function loadAuth({ swalScript = [], online = true, signOutResult } = {}) {
   return { sandbox, ls, ss, signOutCalls, swalCalls, get reloaded() { return reloaded; } };
 }
 
-test('G8: logout biasa hanya menutup sesi perangkat ini (scope local)', async () => {
+test('G8: logout biasa tetap memakai bawaan supabase-js dan tidak mencatat hasil "keluar semua"', async () => {
   const h = loadAuth();
   await h.sandbox.logout();
-  assert.deepEqual(JSON.parse(JSON.stringify(h.signOutCalls[0])), { scope: 'local' });
+  assert.equal(h.signOutCalls[0], undefined, 'signOut() tanpa argumen seperti sebelumnya (dikunci wave2-sessions T4)');
+  assert.deepEqual(JSON.parse(JSON.stringify(h.signOutCalls[1])), { scope: 'local' });
   assert.equal(h.ss.getItem('mk_logout_all_result'), null);
   assert.equal(h.reloaded, true);
 });
 
-test('G8: keluar dari semua perangkat memakai scope global dan membersihkan data lokal seperti logout biasa', async () => {
-  const h = loadAuth({ swalScript: [{ isConfirmed: true }] });
-  assert.equal(await h.sandbox.logoutAllDevices(), true);
-  assert.equal(h.swalCalls[0].title, 'security.logout_all_title');
+test('G8: logout scope global mencabut semua sesi dan membersihkan data lokal seperti logout biasa', async () => {
+  const h = loadAuth();
+  await h.sandbox.logout({ scope: 'global' });
   assert.deepEqual(JSON.parse(JSON.stringify(h.signOutCalls[0])), { scope: 'global' });
   for (const k of ['mk_app_pin_hash', 'mk_app_pin_salt', 'mk_pin_data_key_wrap', 'mk_session_pin_bound', TOKEN_KEY]) {
     assert.equal(h.ls.getItem(k), null, `${k} harus dibersihkan`);
@@ -614,29 +614,44 @@ test('G8: keluar dari semua perangkat memakai scope global dan membersihkan data
   assert.equal(h.ls.getItem('mk_offline_tx_queue_v1'), '[]', 'antrean offline tetap dipertahankan seperti logout biasa');
   assert.equal(h.ss.getItem('mk_logout_all_result'), 'ok');
   assert.equal(h.reloaded, true);
+
+  const failed = loadAuth({ signOutResult: { error: new Error('500') } });
+  await failed.sandbox.logout({ scope: 'global' });
+  assert.equal(failed.ss.getItem('mk_logout_all_result'), 'failed', 'gagal server dilaporkan jujur');
+  assert.equal(failed.ls.getItem('mk_app_pin_hash'), null, 'perangkat ini tetap keluar walau server gagal');
+
+  const auth = fs.readFileSync('web/supabase-auth.js', 'utf8');
+  assert.match(auth, /const start = async \(\) => \{\n\s+const feat = window\.__mkFeat \|\| \{\};\n\s+announceLogoutAllResult\(\)\.catch/, 'hasil diumumkan saat boot sesudah reload');
 });
 
-test('G8: keluar semua — batal / offline tidak menyentuh apa pun; gagal server dilaporkan jujur', async () => {
-  const cancel = loadAuth({ swalScript: [{ isConfirmed: false }] });
-  assert.equal(await cancel.sandbox.logoutAllDevices(), false);
-  assert.equal(cancel.signOutCalls.length, 0);
-  assert.equal(cancel.ls.getItem('mk_app_pin_hash'), 'h');
+test('G8: tombol keluar semua — konfirmasi, batal, dan offline', async () => {
+  const confirm = makeSandbox({ swalQueue: [{ isConfirmed: true }] });
+  const logoutCalls = [];
+  confirm.logout = async (opts) => { logoutCalls.push(opts); };
+  assert.equal(await confirm.logoutAllDevices(), true);
+  assert.equal(confirm.Swal._calls[0].title, 'security.logout_all_title');
+  assert.equal(confirm.Swal._calls[0].focusCancel, true, 'tombol aman (batal) yang terfokus');
+  assert.deepEqual(JSON.parse(JSON.stringify(logoutCalls)), [{ scope: 'global' }]);
 
-  const offline = loadAuth({ online: false });
-  assert.equal(await offline.sandbox.logoutAllDevices(), false);
-  assert.equal(offline.signOutCalls.length, 0);
-  assert.equal(offline.swalCalls[0].title, 'security.logout_all_offline_title');
+  const cancel = makeSandbox({ swalQueue: [{ isConfirmed: false }] });
+  let cancelled = 0;
+  cancel.logout = async () => { cancelled += 1; };
+  assert.equal(await cancel.logoutAllDevices(), false);
+  assert.equal(cancelled, 0);
 
-  const failed = loadAuth({ swalScript: [{ isConfirmed: true }], signOutResult: { error: new Error('500') } });
-  await failed.sandbox.logoutAllDevices();
-  assert.equal(failed.ss.getItem('mk_logout_all_result'), 'failed');
-  assert.equal(failed.ls.getItem('mk_app_pin_hash'), null, 'perangkat ini tetap keluar walau server gagal');
+  const offline = makeSandbox();
+  offline.navigator.onLine = false;
+  let offlineCalls = 0;
+  offline.logout = async () => { offlineCalls += 1; };
+  assert.equal(await offline.logoutAllDevices(), false);
+  assert.equal(offlineCalls, 0);
+  assert.equal(offline.Swal._calls[0].title, 'security.logout_all_offline_title');
 });
 
 test('G8: daftar periksa HP hilang menautkan ganti password, bot Telegram, passkey, dan keluar semua', async () => {
-  const h = loadAuth();
-  await h.sandbox.openLostPhoneChecklist();
-  const html = h.swalCalls[0].html;
+  const sandbox = makeSandbox();
+  await sandbox.openLostPhoneChecklist();
+  const html = sandbox.Swal._calls[0].html;
   assert.match(html, /data-action="swalClose\|changeOwnPassword"/);
   assert.match(html, /data-action="swalClose\|openTelegramPairingModal"/);
   assert.match(html, /data-action="swalClose\|logoutAllDevices"/);
@@ -660,7 +675,7 @@ test('G8: Pengaturan punya tombol keamanan, dan semua kunci I18N baru ada di ID 
   });
   const used = new Set();
   for (const src of [authJs, accountJs, settings]) {
-    for (const m of src.matchAll(/['"]((?:security|pin)\.(?:logout_all|lost_phone|upgrade|device_key|device_binding)[a-z_]*)['"]/g)) used.add(m[1]);
+    for (const m of src.matchAll(/['"](security\.(?:logout_all|lost_phone|pin_)[a-z_]*)['"]/g)) used.add(m[1]);
   }
   assert.ok(used.size >= 30, `kunci baru terpakai: ${used.size}`);
   for (const key of used) {

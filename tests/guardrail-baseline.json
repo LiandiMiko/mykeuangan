@@ -188,7 +188,7 @@
     },
     "tests/g8-keamanan-perangkat.test.js": {
       "tests": 21,
-      "asserts": 139
+      "asserts": 142
     }
   }
 }

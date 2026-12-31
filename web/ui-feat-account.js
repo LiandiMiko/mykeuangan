@@ -320,7 +320,7 @@
       await Swal.fire({
         icon: 'error',
         title: t('pin.verify_failed'),
-        text: t(pinHwState.lostKey ? 'pin.device_key_lost_text' : 'pin.device_key_error'),
+        text: t(pinHwState.lostKey ? 'security.pin_device_key_lost_text' : 'security.pin_device_key_error'),
         customClass: { popup: getSwalClass() }
       });
       return false;
@@ -371,7 +371,7 @@
        lagi; pengguna diarahkan ke verifikasi password akun lalu
        membuat PIN baru, tanpa dihitung sebagai PIN salah.
      - Web/PWA tidak punya Keystore: PIN tetap polos seperti dulu,
-       dan UI mengatakannya terus terang (pin.device_binding_web).
+       dan UI mengatakannya terus terang (security.pin_binding_web).
      - Hanya PIN angka yang dicampur. Rahasia kunci biometrik G7
        (256-bit acak) sudah tidak bisa ditebak, dan dibiarkan polos
        supaya jalur pemulihan biolock tidak bergantung pada kunci ini.
@@ -1076,7 +1076,7 @@
         <div class="pt-2 border-t border-slate-200 dark:border-slate-700" id="acc-biolock-section">
           <span class="block font-bold text-slate-500 dark:text-slate-400 mb-1">${t('biolock.settings_label')} (${getBiolock() ? t('biolock.status_on') : hasPin ? t('biolock.status_pin') : t('biolock.status_off')})</span>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('biolock.settings_hint')}</p>
-          <p id="acc-pin-device-binding" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t(isPinHwPepperAvailable() ? 'pin.device_binding_android' : 'pin.device_binding_web')}</p>
+          <p id="acc-pin-device-binding" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t(isPinHwPepperAvailable() ? 'security.pin_binding_android' : 'security.pin_binding_web')}</p>
           <div class="flex flex-wrap gap-2 mt-2.5">
             ${getBiolock()
               ? `<button type="button" id="acc-biolock-disable-btn" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${t('biolock.disable')}</span></button>`
@@ -1797,14 +1797,14 @@
       if (getBiolock() || !isShortLegacyPin(lastVerifiedPin)) return false;
       const res = await Swal.fire({
         icon: 'info',
-        title: t('pin.upgrade_title'),
-        html: `<p class="text-xs text-left">${t('pin.upgrade_text')}</p>`,
+        title: t('security.pin_upgrade_title'),
+        html: `<p class="text-xs text-left">${t('security.pin_upgrade_text')}</p>`,
         input: 'password',
         inputAttributes: { inputmode: 'numeric', maxlength: '6', autocomplete: 'off' },
-        inputPlaceholder: t('pin.upgrade_placeholder'),
+        inputPlaceholder: t('security.pin_upgrade_placeholder'),
         showCancelButton: true,
-        confirmButtonText: t('pin.upgrade_save'),
-        cancelButtonText: t('pin.upgrade_later'),
+        confirmButtonText: t('security.pin_upgrade_save'),
+        cancelButtonText: t('security.pin_upgrade_later'),
         customClass: { popup: getSwalClass() },
         preConfirm: (value) => {
           const next = String(value || '').trim();
@@ -1868,7 +1868,7 @@
     // ada (data disalin ke HP lain / Keystore dihapus). PIN apa pun
     // tidak akan cocok; jangan minta PIN, langsung pemulihan password.
     if (isHwBoundPinHash(savedHash) && (await isPinHwKeyMissing())) {
-      return resetPinAfterPasswordReverify('pin.device_key_lost_title', 'pin.device_key_lost_text');
+      return resetPinAfterPasswordReverify('security.pin_device_key_lost_title', 'security.pin_device_key_lost_text');
     }
     pinPromptShown = true;
     const mainEl = document.getElementById('mainContent');
@@ -1957,10 +1957,10 @@
         // Gelombang 8: kegagalan Keystore bukan PIN salah, jadi tidak
         // dihitung sebagai percobaan.
         if (pinHwState.lostKey) {
-          return resetPinAfterPasswordReverify('pin.device_key_lost_title', 'pin.device_key_lost_text');
+          return resetPinAfterPasswordReverify('security.pin_device_key_lost_title', 'security.pin_device_key_lost_text');
         }
         if (pinHwState.transient) {
-          await Swal.fire({ icon: 'error', title: t('pin.verify_failed'), text: t('pin.device_key_error'), customClass: { popup: getSwalClass() } });
+          await Swal.fire({ icon: 'error', title: t('pin.verify_failed'), text: t('security.pin_device_key_error'), customClass: { popup: getSwalClass() } });
           continue;
         }
         const st = await recordFailedPinAttempt();
@@ -2620,7 +2620,69 @@
     } catch (_) { /* tawaran best-effort, tidak boleh merusak masuk */ }
   }
 
-  Object.assign(root, { openAccountSettingsModal, deleteOwnAccountFlow, openQuickAddMenu, installPwaApp });
+  /* ============================================================
+     GELOMBANG 8 — KEAMANAN PERANGKAT (Pengaturan > Akun & Keamanan)
+     logoutAllDevices: signOut scope global mencabut semua refresh
+     token akun ini di server; HP yang hilang berhenti begitu access
+     token-nya habis. Data lokal perangkat ini dibersihkan lewat
+     root.logout (jalur yang sama dengan logout biasa, termasuk
+     penjaga antrean offline). Hasil server diumumkan sesudah reload
+     oleh supabase-auth.js.
+     ============================================================ */
+  async function logoutAllDevices() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      await Swal.fire({ icon: 'warning', title: t('security.logout_all_offline_title'), text: t('security.logout_all_offline_text'), customClass: { popup: getSwalClass() } });
+      return false;
+    }
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: t('security.logout_all_title'),
+      text: t('security.logout_all_confirm'),
+      showCancelButton: true,
+      focusCancel: true,
+      confirmButtonText: t('security.logout_all_yes'),
+      cancelButtonText: t('btn.batal'),
+      customClass: { popup: getSwalClass() }
+    });
+    if (!res || !res.isConfirmed) return false;
+    if (typeof root.logout !== 'function') return false;
+    await root.logout({ scope: 'global' });
+    return true;
+  }
+
+  // Daftar periksa HP hilang. Tiap langkah membuka bagian yang sudah
+  // ada (ganti password, bot Telegram) lewat data-action.
+  async function openLostPhoneChecklist() {
+    const step = (n, titleKey, textKey, action) => `
+      <li class="flex gap-2.5 py-2 border-t border-slate-200 dark:border-slate-700">
+        <span class="w-6 h-6 rounded-full bg-brand/10 text-brand dark:text-brand-ink font-bold text-xs flex items-center justify-center shrink-0">${n}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block font-bold text-slate-800 dark:text-white">${t(titleKey)}</span>
+          <span class="block text-xs text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">${t(textKey)}</span>
+          ${action}
+        </span>
+      </li>`;
+    const btn = (actionName, labelKey) => `<button type="button" data-action="swalClose|${actionName}" class="mt-1.5 min-h-11 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">${t(labelKey)}</button>`;
+    const html = `
+      <div class="text-left text-sm space-y-2">
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${t('security.lost_phone_intro')}</p>
+        <ol class="list-none">
+          ${step(1, 'security.lost_phone_password', 'security.lost_phone_password_text', btn('changeOwnPassword', 'security.lost_phone_password_btn'))}
+          ${step(2, 'security.lost_phone_telegram', 'security.lost_phone_telegram_text', btn('openTelegramPairingModal', 'security.lost_phone_telegram_btn'))}
+          ${step(3, 'security.lost_phone_passkey', 'security.lost_phone_passkey_text', `<a href="https://passwords.google.com/" target="_blank" rel="noopener noreferrer" class="inline-flex mt-1.5 min-h-11 items-center text-xs font-bold text-brand dark:text-brand-ink underline">${t('security.lost_phone_passkey_link')}</a>`)}
+          ${step(4, 'security.lost_phone_logout_all', 'security.lost_phone_logout_all_text', btn('logoutAllDevices', 'security.logout_all'))}
+        </ol>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${t('security.lost_phone_local_note')}</p>
+      </div>`;
+    await Swal.fire({
+      title: t('security.lost_phone_title'),
+      html,
+      confirmButtonText: t('btn.tutup'),
+      customClass: { popup: getSwalClass() }
+    });
+  }
+
+  Object.assign(root, { openAccountSettingsModal, deleteOwnAccountFlow, openQuickAddMenu, installPwaApp, logoutAllDevices, openLostPhoneChecklist });
   root.__mkFeat = root.__mkFeat || {};
   root.__mkFeat.saveInitialAppPin = saveInitialAppPin;
   root.__mkFeat.clearOwnerRevisions = clearOwnerRevisions;

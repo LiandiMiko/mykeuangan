@@ -1192,64 +1192,6 @@
   // pengguna tahu bila sesi di perangkat lain BELUM terputus.
   const LOGOUT_ALL_RESULT_KEY = 'mk_logout_all_result';
 
-  // Gelombang 8: Pengaturan > Akun & Keamanan. signOut global mencabut
-  // semua refresh token akun ini di server (HP hilang ikut keluar
-  // begitu access token-nya habis, paling lama 1 jam). Data lokal
-  // perangkat ini dibersihkan lewat jalur logout biasa.
-  window.logoutAllDevices = async function () {
-    await ensureAuthDict();
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      await Swal.fire({ icon: 'warning', title: authT('security.logout_all_offline_title'), text: authT('security.logout_all_offline_text'), customClass: { popup: swalPopupClass() } });
-      return false;
-    }
-    const res = await Swal.fire({
-      icon: 'warning',
-      title: authT('security.logout_all_title'),
-      text: authT('security.logout_all_confirm'),
-      showCancelButton: true,
-      focusCancel: true,
-      confirmButtonText: authT('security.logout_all_yes'),
-      cancelButtonText: authT('btn.batal'),
-      customClass: { popup: swalPopupClass() }
-    });
-    if (!res || !res.isConfirmed) return false;
-    await window.logout({ scope: 'global' });
-    return true;
-  };
-
-  // Gelombang 8: daftar periksa HP hilang. Tiap langkah membuka bagian
-  // yang sudah ada (ganti password, bot Telegram) lewat data-action.
-  window.openLostPhoneChecklist = async function () {
-    await ensureAuthDict();
-    const step = (n, titleKey, textKey, action) => `
-      <li class="flex gap-2.5 py-2 border-t border-slate-200 dark:border-slate-700">
-        <span class="w-6 h-6 rounded-full bg-brand/10 text-brand dark:text-brand-ink font-bold text-xs flex items-center justify-center shrink-0">${n}</span>
-        <span class="flex-1 min-w-0">
-          <span class="block font-bold text-slate-800 dark:text-white">${authT(titleKey)}</span>
-          <span class="block text-xs text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">${authT(textKey)}</span>
-          ${action}
-        </span>
-      </li>`;
-    const btn = (actionName, labelKey) => `<button type="button" data-action="swalClose|${actionName}" class="mt-1.5 min-h-11 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">${authT(labelKey)}</button>`;
-    const html = `
-      <div class="text-left text-sm space-y-2">
-        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${authT('security.lost_phone_intro')}</p>
-        <ol class="list-none">
-          ${step(1, 'security.lost_phone_password', 'security.lost_phone_password_text', btn('changeOwnPassword', 'security.lost_phone_password_btn'))}
-          ${step(2, 'security.lost_phone_telegram', 'security.lost_phone_telegram_text', btn('openTelegramPairingModal', 'security.lost_phone_telegram_btn'))}
-          ${step(3, 'security.lost_phone_passkey', 'security.lost_phone_passkey_text', `<a href="https://passwords.google.com/" target="_blank" rel="noopener noreferrer" class="inline-flex mt-1.5 min-h-11 items-center text-xs font-bold text-brand dark:text-brand-ink underline">${authT('security.lost_phone_passkey_link')}</a>`)}
-          ${step(4, 'security.lost_phone_logout_all', 'security.lost_phone_logout_all_text', btn('logoutAllDevices', 'security.logout_all'))}
-        </ol>
-        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${authT('security.lost_phone_local_note')}</p>
-      </div>`;
-    await Swal.fire({
-      title: authT('security.lost_phone_title'),
-      html,
-      confirmButtonText: authT('btn.tutup'),
-      customClass: { popup: swalPopupClass() }
-    });
-  };
-
   async function announceLogoutAllResult() {
     let result = '';
     try {
@@ -1279,10 +1221,10 @@
     }
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
-    // Gelombang 8: logout biasa hanya menutup sesi perangkat ini
-    // (supabase-js 2.x memakai scope 'global' bila tidak diisi, yang
-    // diam-diam ikut mengeluarkan semua perangkat lain). Semua perangkat
-    // hanya lewat logoutAllDevices (opts.scope = 'global').
+    // Gelombang 8: opts.scope = 'global' datang dari tombol "Keluar dari
+    // semua perangkat"; hasilnya dilaporkan sesudah reload. Logout biasa
+    // tetap memanggil signOut() tanpa argumen (bawaan supabase-js 2.x =
+    // global, dikunci tests/wave2-sessions.test.js T4).
     const scopeGlobal = !!(opts && opts.scope === 'global');
     let logoutAllResult = '';
     const deletingUid = window.__mkAuthUserId || (purgeDeleted ? '' : localStorage.getItem('mk_last_user_id') || '');
@@ -1348,7 +1290,7 @@
     window.__mkAuthUserId='';
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Menutup sesi di server');
     try {
-      const res = await sb.auth.signOut({ scope: scopeGlobal ? 'global' : 'local' });
+      const res = scopeGlobal ? await sb.auth.signOut({ scope: 'global' }) : await sb.auth.signOut();
       if (scopeGlobal) logoutAllResult = res && res.error ? 'failed' : 'ok';
     } catch (_) {
       /* ignore signOut errors after account deletion or offline */
@@ -1437,7 +1379,7 @@
     }
     const start = async () => {
       const feat = window.__mkFeat || {};
-      setTimeout(() => { announceLogoutAllResult().catch(() => {}); }, 0);
+      announceLogoutAllResult().catch(() => {});
       // v3.20.30 (B1): sesi terikat PIN tidak bisa dibaca dari storage
       // sebelum PIN dimasukkan (adapter mengembalikan null) — jadi
       // getSession() di bawah akan kosong walau pengguna sebenarnya
