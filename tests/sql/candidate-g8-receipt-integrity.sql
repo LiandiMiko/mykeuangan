@@ -21,7 +21,9 @@
 --    mengunggah sekaligus.
 -- 2. Setiap baris lampiran yang terhapus (DELETE langsung, cascade hapus
 --    transaksi, atau cascade hapus akun) mencatat path berkasnya ke
---    antrean receipt_purge_queue lewat trigger AFTER DELETE. SQL tidak
+--    antrean receipt_purge_queue lewat trigger AFTER DELETE, bila
+--    berkasnya memang ada di storage.objects (baris yang belum pernah
+--    diunggah tidak diantre, supaya antrean tidak bisa dibanjiri). SQL tidak
 --    boleh menghapus objek storage langsung (API storage yang memegang
 --    berkas fisik), jadi antrean diproses Edge account-cleanup dengan
 --    service_role memakai storage.remove(). Grant DELETE klien tetap ada:
@@ -63,7 +65,26 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  v_exists boolean;
 begin
+  -- Hanya berkas yang benar-benar ada di bucket yang diantre. Baris yang
+  -- dihapus sebelum unggah tidak punya berkas; tanpa saringan ini satu
+  -- akun bisa insert+delete berulang (kuota hanya menahan baris hidup)
+  -- dan membanjiri antrean sampai berkas yatim pengguna lain tidak
+  -- pernah terproses. Tanpa skema storage (Postgres polos CI) semua
+  -- path diantre seperti sebelumnya.
+  if to_regclass('storage.objects') is not null then
+    execute $q$
+      select exists (
+        select 1 from storage.objects o
+        where o.bucket_id = 'receipt-attachments' and o.name = $1
+      )
+    $q$ into v_exists using old.storage_path;
+    if not v_exists then
+      return old;
+    end if;
+  end if;
   insert into public.receipt_purge_queue (storage_path, user_id)
   values (old.storage_path, old.user_id)
   on conflict (storage_path) do nothing;

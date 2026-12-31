@@ -87,6 +87,7 @@ apply tests/sql/dormancy-reminder-catchup-regression.sql
 # admin, dan penanda balasan chat Telegram belum terpasang.
 apply tests/sql/candidate-g8-receipt-integrity.sql
 apply tests/sql/g8-receipt-integrity-regression.sql
+apply tests/sql/g8-receipt-purge-flood-regression.sql
 apply tests/sql/rls-active-user-initplan-regression.sql
 apply tests/sql/candidate-g8-admin-log-email-mask.sql
 apply tests/sql/g8-admin-log-email-mask-regression.sql
