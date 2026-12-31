@@ -135,18 +135,18 @@ async function notifyUserByTelegram(
     let ok = false;
     for (const ch of chats as { chat_id: number }[]) {
       try {
-        const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        const r = await telegramFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ chat_id: ch.chat_id, text: message, parse_mode: 'HTML' }),
           signal: AbortSignal.timeout(10000),
-        });
+        }, 'sendMessage');
         if (r.ok) ok = true;
       } catch { /* coba chat berikutnya */ }
     }
     return ok ? { notified: true, reason: 'sent' } : { notified: false, reason: 'send_failed' };
   } catch (e) {
-    console.error('admin-password: notify telegram gagal', e);
+    console.error('admin-password: notify telegram gagal', (e as Error)?.name ?? 'Error');
     return { notified: false, reason: 'error' };
   }
 }
@@ -245,6 +245,16 @@ const REAUTH_REQUIRED_BODY = {
   error: 'Verifikasi ulang diperlukan untuk aksi ini. Konfirmasi identitas Anda, lalu coba lagi.',
   code: 'reauth_required',
 };
+
+// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
+// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
+async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
+  }
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
