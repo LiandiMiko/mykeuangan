@@ -41,3 +41,42 @@ for (const width of [390,1280]) test('Kontras tombol Mini App Ramp pada '+width,
     }
   }
 });
+
+// G7 K1: kontras Mini App di kelima tema, terang dan gelap, dari gaya
+// yang benar-benar dihitung browser (teks tombol 4,5:1, grafis 3:1).
+test('Kontras Mini App semua tema (K1)', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/?mkView=dashboard',{waitUntil:'networkidle'});
+  await page.locator('#mkDemoBtn').click();
+  await expect(page.locator('#appLoader')).toBeHidden();
+  const rows = await page.evaluate(()=>{
+    const rgb = (c)=>{ const m=String(c).match(/[\d.]+/g)||[]; return m.slice(0,3).map(Number); };
+    const lum = ([r,g,b])=>[r,g,b].map(v=>{v/=255;return v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[0.2126,0.7152,0.0722][i],0);
+    const ratio = (a,b)=>{const x=lum(rgb(a)),y=lum(rgb(b));return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);};
+    const root=document.documentElement;
+    const out=[];
+    for (const theme of ['', 'theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp']) {
+      for (const dark of [false,true]) {
+        for (const name of Array.from(root.classList)) if (name.startsWith('theme-')) root.classList.remove(name);
+        if (theme) root.classList.add(theme);
+        root.classList.toggle('dark',dark);
+        const panel=document.getElementById('mkMini');
+        const bg=getComputedStyle(panel).backgroundColor;
+        const btn=panel.querySelector('.mini-actions button');
+        const income=panel.querySelector('.mini-income');
+        const expense=panel.querySelector('.mini-expense');
+        out.push({ theme: (theme||'forest')+(dark?' gelap':' terang'),
+          text: ratio(getComputedStyle(btn).color,getComputedStyle(btn).backgroundColor),
+          income: ratio(getComputedStyle(income).backgroundColor,bg),
+          expense: ratio(getComputedStyle(expense).backgroundColor,bg) });
+      }
+    }
+    return out;
+  });
+  expect(rows).toHaveLength(10);
+  for (const r of rows) {
+    expect(r.text, r.theme+' teks tombol').toBeGreaterThanOrEqual(4.5);
+    expect(r.income, r.theme+' batang masuk').toBeGreaterThanOrEqual(3);
+    expect(r.expense, r.theme+' batang keluar').toBeGreaterThanOrEqual(3);
+  }
+});

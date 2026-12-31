@@ -3,7 +3,7 @@
 // Fungsi murni untuk job 'fx_rates' di jobs.ts: daftar URL sumber dan
 // validasi payload currency-api. Tidak ada akses jaringan/DB di sini,
 // supaya aturan tolak-nilai-aneh bisa dites tanpa Deno
-// (tests/v331-kurs-otomatis.test.js).
+// (tests/v340-kurs-otomatis.test.js).
 //
 // Hasil job hanya USULAN di layar Pengaturan. Kurs yang dipakai
 // konversi tetap kurs tersimpan pengguna (settings currencyRatesManual)

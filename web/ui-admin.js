@@ -89,10 +89,10 @@
   function deletionCountdownText(u) {
     if (classifyAdminActivity(u) !== 'dormant') return '';
     if (u.role === 'admin' || u.suspend_reason === 'manual') return '';
-    if (u.deletion_claimed_at) return accountText('Periksa hasil penghapusan','Check deletion outcome');
-    if (u.request_id) return accountText('Batas penundaan · ','Hold limit · ') + u.deletion_due_in_days + ' ' + admT('adm.days');
-    if (typeof u.suspend_due_in_days === 'number') return accountText('Penangguhan dalam ','Suspension in ') + u.suspend_due_in_days + ' ' + admT('adm.days');
-    if (u.suspend_reason === 'dormant_auto' && !u.deletion_due_in_days) return accountText('Menunggu pemeriksaan akhir','Awaiting final checks');
+    if (u.deletion_claimed_at) return admT('adm.req_check_outcome');
+    if (u.request_id) return admT('adm.req_hold_limit').replace('{n}', String(u.deletion_due_in_days)) + ' ' + admT('adm.days');
+    if (typeof u.suspend_due_in_days === 'number') return admT('adm.req_suspend_in').replace('{n}', String(u.suspend_due_in_days)) + ' ' + admT('adm.days');
+    if (u.suspend_reason === 'dormant_auto' && !u.deletion_due_in_days) return admT('adm.req_final_checks');
     const due = (u && typeof u.deletion_due_in_days === 'number' && Number.isFinite(u.deletion_due_in_days))
       ? Math.max(0, Math.floor(u.deletion_due_in_days))
       : Math.max(0, ADMIN_DELETION_AFTER_DAYS - (adminDaysInactive(u) || 0));
@@ -422,27 +422,54 @@
     }
   }
 
-  function accountText(id, en) {
-    return typeof document !== 'undefined' && document.documentElement?.lang === 'en' ? en : id;
+  // K5/K6 (G7): teks lewat admT (kamus I18N); tombol keputusan memakai
+  // data-action dengan baris permintaan disimpan per id pengguna.
+  const accountRequestRows = new Map();
+
+  async function decideAccountRequest(userId, approve, btn) {
+    const u = accountRequestRows.get(String(userId));
+    if (!u || !btn || btn.disabled) return;
+    const value = approve ? 'active' : 'suspended';
+    const note = await Swal.fire({
+      titleText: btn.textContent + ' · ' + (u.email || u.display_name),
+      text: admT(approve ? 'adm.req_approve_text' : 'adm.req_decline_text'),
+      input:'textarea', inputLabel:admT('adm.req_note'),
+      inputAttributes:{ maxlength:'400' }, showCancelButton:true,
+      confirmButtonText:btn.textContent, cancelButtonText:t('btn.batal'), customClass:{popup:getSwalClass()}
+    });
+    if (!note.isConfirmed) return;
+    btn.disabled = true;
+    try {
+      const token = await promptAdminReauth({adminAction:'set_user_status',uid:u.id,email:u.email,
+        detail:value,detailLabel:btn.textContent});
+      if (!token) return;
+      await callServer('api_decideUnsuspend',u.id,value,token,u.request_id,String(note.value || ''));
+      await loadAdminData();
+    } catch (e) {
+      await Swal.fire({icon:'error',text:toUserErrorMessage(e)});
+    } finally { btn.disabled=false; }
   }
+  root.decideAccountRequest = decideAccountRequest;
 
   function renderAccountRequests(users) {
     const box = document.getElementById('adm-account-requests');
     if (!box) return;
     const rows = users.filter(u => u.request_id && !u.deletion_claimed_at);
     const pending = rows.length;
+    accountRequestRows.clear();
     box.hidden = !pending;
     box.replaceChildren();
     if (!pending) return;
     const heading = document.createElement('h3');
     heading.className = 'text-base font-bold flex items-center gap-3';
-    heading.textContent = accountText('Permintaan buka akun','Reactivation requests');
+    heading.textContent = admT('adm.req_title');
     const badge = document.createElement('span');
     badge.className = 'rounded-full px-2 py-1 text-xs bg-amber-100 text-amber-900';
     badge.textContent = String(pending);
     heading.appendChild(badge);
     box.appendChild(heading);
     for (const u of rows.sort((a,b) => String(a.requested_at).localeCompare(String(b.requested_at)))) {
+      accountRequestRows.set(String(u.id), u);
       const item = document.createElement('article');
       item.className = 'mt-4 pt-4 border-t border-slate-200 dark:border-slate-700 break-words';
       const who = document.createElement('strong');
@@ -450,36 +477,16 @@
         new Date(u.requested_at).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'});
       const reason = document.createElement('p');
       reason.className = 'text-sm my-3 whitespace-pre-wrap';
-      reason.textContent = u.request_reason || accountText('Tanpa alasan','No reason provided');
+      reason.textContent = u.request_reason || admT('adm.req_no_reason');
       item.append(who,reason);
       for (const approve of [true,false]) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'mr-2 px-4 min-h-[44px] rounded-xl text-sm font-bold '+
           (approve ? 'bg-emerald-700 text-white' : 'bg-rose-50 text-rose-700');
-        btn.textContent = approve ? accountText('Setujui','Approve') : accountText('Tolak','Decline');
-        btn.onclick = async () => {
-          const value = approve ? 'active' : 'suspended';
-          const note = await Swal.fire({
-            titleText: btn.textContent + ' · ' + (u.email || u.display_name),
-            text: approve ? accountText('Akun akan aktif kembali.','Access will be restored.') :
-              accountText('Penundaan penghapusan akan berakhir.','The deletion hold will end.'),
-            input:'textarea', inputLabel:accountText('Catatan opsional','Optional note'),
-            inputAttributes:{ maxlength:'400' }, showCancelButton:true,
-            confirmButtonText:btn.textContent, cancelButtonText:t('btn.batal'), customClass:{popup:getSwalClass()}
-          });
-          if (!note.isConfirmed) return;
-          btn.disabled = true;
-          try {
-            const token = await promptAdminReauth({adminAction:'set_user_status',uid:u.id,email:u.email,
-              detail:value,detailLabel:btn.textContent});
-            if (!token) return;
-            await callServer('api_decideUnsuspend',u.id,value,token,u.request_id,String(note.value || ''));
-            await loadAdminData();
-          } catch (e) {
-            await Swal.fire({icon:'error',text:toUserErrorMessage(e)});
-          } finally { btn.disabled=false; }
-        };
+        btn.textContent = admT(approve ? 'adm.req_approve' : 'adm.req_decline');
+        btn.dataset.action = 'decideAccountRequest';
+        btn.dataset.args = JSON.stringify([String(u.id), approve, '$target']);
         item.appendChild(btn);
       }
       box.appendChild(item);
@@ -489,7 +496,7 @@
   function buildAdminUserMeta(u, mobileBtnCls) {
     const isSuspended = u.status === 'suspended';
     const statusBadge = isSuspended
-      ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">' + (u.suspend_reason === 'dormant_auto' ? accountText('Suspend otomatis','Automatic suspension') : accountText('Suspend manual','Manual suspension')) + '</span>'
+      ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">' + admT(u.suspend_reason === 'dormant_auto' ? 'adm.suspend_auto' : 'adm.suspend_manual') + '</span>'
       : '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-400">Active</span>';
     const roleBadge = u.role === 'admin'
       ? '<span class="px-2 py-0.5 rounded-md text-xs font-bold bg-purple-50 text-purple-700 dark:bg-purple-500/10 dark:text-purple-400">Admin</span>'
@@ -883,13 +890,32 @@
     return String(text || '').replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g,
       (m) => maskAdminEmail(m));
   }
-  function buildAdminNotificationHtml(n) {
+  // G7 K2: notifikasi advance_dormancy disimpan dengan judul ID dan isi
+  // "ID / EN". Judul diterjemahkan dari type; isi memakai separuh sesuai
+  // bahasa aktif. Baris lama (isi tanpa " / ") dan type lain apa adanya.
+  const DORMANCY_NOTIF_TITLE_KEYS = {
+    deletion_warning: 'adm.notif_title_final_warning',
+    account_suspended_auto: 'adm.notif_title_suspended',
+    account_suspended: 'adm.notif_title_suspended',
+    dormant_reminder: 'adm.notif_title_reminder'
+  };
+  function localizedAdminNotification(n) {
+    const key = Object.prototype.hasOwnProperty.call(DORMANCY_NOTIF_TITLE_KEYS, n.type) ? DORMANCY_NOTIF_TITLE_KEYS[n.type] : '';
+    const body = String(n.body || '');
+    const cut = body.indexOf(' / ');
+    if (!key || cut < 0) return n;
+    const en = typeof currentLang !== 'undefined' && currentLang === 'en';
+    return Object.assign({}, n, { title: admT(key), body: en ? body.slice(cut + 3) : body.slice(0, cut) });
+  }
+
+  function buildAdminNotificationHtml(raw) {
+    const n = localizedAdminNotification(raw);
     const unread = !n.read_at;
     const isWarning = n.type === 'deletion_warning';
     const typeLabel = isWarning ? admT('adm.notif_warning') : n.type === 'deletion_done' ? admT('adm.notif_deleted') :
-      n.type === 'unsuspend_request' ? accountText('Permintaan','Request') :
-      n.type === 'account_suspended_auto' ? accountText('Ditangguhkan','Suspended') :
-      n.type === 'unsuspend_approved' ? accountText('Disetujui','Approved') : accountText('Ditolak','Declined');
+      admT(n.type === 'unsuspend_request' ? 'adm.notif_request' :
+        n.type === 'account_suspended_auto' ? 'adm.notif_suspended' :
+          n.type === 'unsuspend_approved' ? 'adm.notif_approved' : 'adm.notif_declined');
     const typeBadgeCls = isWarning
       ? 'bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-400'
       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';

@@ -67,7 +67,7 @@ test('receipt links require matching transaction and explicit choice, delete use
   const id = 'abcd1234-1111-4111-8111-111111111111';
   const calls = [];
   const root = {isDataReady:true,location:{hash:'#histori/'+id,search:'?mkView=admin'},deleteTransaction:x=>calls.push(x)};
-  const ctx = {root,URLSearchParams,document:{documentElement:{lang:'id'}},DB:{transactions:[]},Swal:{fire:async()=>({isDenied:true})}};
+  const ctx = {root,URLSearchParams,document:{documentElement:{lang:'id'}},DB:{transactions:[]},Swal:{fire:async()=>({isDenied:true})},t:k=>k};
   vm.runInNewContext(src.slice(src.indexOf('  function botReceiptId'),src.indexOf('  function viewFromHash')),ctx);
   assert.equal(ctx.botReceiptId(),id);
   assert.equal(ctx.botLaunchView(),null);
@@ -138,7 +138,9 @@ test('v334 persistent panel privacy is scoped to the owner and fails closed',asy
   const c={uid:'me'};
   assert.equal(await nav.privatePanel(c,'privacy-on'),true);
   assert.equal(await nav.privatePanel(c,'balance'),true);
-  assert.equal(await nav.privatePanel(c,'privacy-off'),false);
+  // G7 S1: mode privat hanya dimatikan di aplikasi; privacy-off dari chat diabaikan.
+  assert.equal(await nav.privatePanel(c,'privacy-off'),true);
+  assert.equal(value,'1');
   fail=true;
   await assert.rejects(nav.privatePanel(c,'summary'),/offline/);
 });

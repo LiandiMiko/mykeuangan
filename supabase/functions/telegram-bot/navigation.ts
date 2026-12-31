@@ -1,5 +1,5 @@
 import { Ctx, TOKEN, sb, setSetting, today, isValidCalendarDate, tgWithToken, sendWithToken,
-  isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, periodRange, fetchAll } from './core.ts';
+  isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, periodRange, fetchAll, telegramFetch } from './core.ts';
 import { wizard } from './wizard.ts';
 import { loadMoney } from './wallets.ts';
 import { button, panel, Panel } from './menu.ts';
@@ -118,7 +118,7 @@ async function chart(c: Ctx, en: boolean, monthly:boolean) {
   form.set('protect_content','true');
   form.set('photo',await cashChart(days),'mykeuguech.png');
   const token = c.token ?? TOKEN;
-  const result = await fetch('https://api.telegram.org/bot' + token + '/sendPhoto',{method:'POST',body:form,signal:AbortSignal.timeout(12000)});
+  const result = await telegramFetch('https://api.telegram.org/bot' + token + '/sendPhoto',{method:'POST',body:form,signal:AbortSignal.timeout(12000)},'sendPhoto');
   if (!result.ok) await sendWithToken(token,c.chat,caption);
 }
 
@@ -139,9 +139,11 @@ export async function privatePanel(c:Ctx, key:string):Promise<boolean> {
   const {data,error} = await sb.from('settings').select('value').eq('user_id',c.uid)
     .eq('key','telegramPrivatePanel').maybeSingle();
   if (error) throw error;
-  if (key === 'privacy-on' || key === 'privacy-off') {
-    await setSetting(c.uid,'telegramPrivatePanel',key === 'privacy-on' ? '1' : '0');
-    return key === 'privacy-on';
+  // Mode privat hanya bisa dimatikan di aplikasi. Callback privacy-off lama
+  // atau palsu tidak menulis apa pun; bila privat aktif, panel tetap terkunci.
+  if (key === 'privacy-on') {
+    await setSetting(c.uid,'telegramPrivatePanel','1');
+    return true;
   }
   return data?.value === '1';
 }

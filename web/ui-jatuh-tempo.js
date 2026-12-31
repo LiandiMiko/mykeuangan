@@ -25,11 +25,14 @@
 
   const WINDOW_DAYS = 3;
   const HORIZON_DAYS = 40;
-  const NOTIF_BASE_ID = 2201;
-  const NOTIF_MAX = 20;
+  const LOCAL_NOTIF = root.MK_LOCAL_NOTIFICATIONS
+    || (typeof module !== 'undefined' && module.exports ? require('./error-messages.js').MK_LOCAL_NOTIFICATIONS : null);
+  if (!LOCAL_NOTIF) throw new Error('MK_LOCAL_NOTIFICATIONS (error-messages.js) belum termuat');
+  const NOTIF_BASE_ID = LOCAL_NOTIF.dueSoonBaseId;
+  const NOTIF_MAX = LOCAL_NOTIF.dueSoonMax;
   const NOTIF_HOUR = 8;
-  const ENABLED_KEY = 'mk_due_soon_notif_v1';
-  const SIG_KEY = 'mk_due_soon_notif_sig_v1';
+  const ENABLED_KEY = LOCAL_NOTIF.dueSoonEnabledKey;
+  const SIG_KEY = LOCAL_NOTIF.dueSoonSigKey;
 
   function coreOf(opts) { return (opts && opts.core) || root.FinanceAnalysisCore || null; }
   function isIso(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')); }
@@ -37,6 +40,24 @@
   function addDays(v, n) { return new Date(dayMs(v) + n * 86400000).toISOString().slice(0, 10); }
   function daysBetween(a, b) { return Math.round((dayMs(b) - dayMs(a)) / 86400000); }
   function isActiveRule(r) { return r && String(r.active) !== 'false' && r.active !== false; }
+
+  // Q-21 (G7): entitas utang/piutang yang sudah diarsipkan (punya
+  // transaksi arsip dan tidak punya transaksi aktif) tidak punya jatuh
+  // tempo lagi, walau kunci debtDueDates lama masih tersimpan.
+  function archivedDebtKeys(transactions, core) {
+    const archived = new Set();
+    if (!Array.isArray(transactions) || !core || typeof core.parseArchivedDebtCategory !== 'function') return archived;
+    const active = new Set();
+    transactions.forEach((tx) => {
+      const cat = String((tx && tx.kategori) || '');
+      const parsed = core.parseArchivedDebtCategory(cat);
+      if (parsed) { archived.add(parsed.group + '::' + parsed.name); return; }
+      const m = /^(UtangApp|UtangPerson|Piutang) - (.+)$/.exec(cat);
+      if (m) active.add(m[1] + '::' + m[2]);
+    });
+    active.forEach((key) => archived.delete(key));
+    return archived;
+  }
 
   // Semua jatuh tempo pengeluaran dalam [today, today + horizon].
   function computeDueItems(input) {
@@ -71,9 +92,11 @@
       });
     });
     const debts = o.debtDueDates && typeof o.debtDueDates === 'object' ? o.debtDueDates : {};
+    const archived = archivedDebtKeys(o.transactions, core);
     Object.keys(debts).forEach((key) => {
       const dueDate = String(debts[key] || '').slice(0, 10);
       if (!isIso(dueDate) || dueDate < today || dueDate > until) return;
+      if (archived.has(key)) return;
       const name = key.includes('::') ? key.split('::').slice(1).join('::') : key;
       items.push({
         key: 'debt:' + key + '|' + dueDate, source: 'debt', refId: key,
@@ -132,7 +155,7 @@
     const compute = () => computeDueItems({
       recurring: db.recurring || [], wallets: db.wallets || [],
       balances: typeof root.walletBalances === 'function' ? root.walletBalances() : {},
-      debtDueDates: db.debtDueDates || {}, today
+      debtDueDates: db.debtDueDates || {}, transactions: db.transactions || [], today
     });
     return root.mkAgg ? root.mkAgg.get('dueItems|' + today, compute) : compute();
   }

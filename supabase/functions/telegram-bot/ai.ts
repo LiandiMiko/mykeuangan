@@ -1,7 +1,7 @@
 import {
   Any, Ctx, Tx, TOKEN, GEMINI_KEY, GEMINI_MODEL, GEMINI_INSIGHT_MODEL, MAX_NOMINAL,
   esc, rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
-  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings, sb,
+  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings, sb, telegramFetch,
 } from './core.ts';
 import { getWallets, matchWalletFromText, explicitForeignWallet, idrWallets } from './wallets.ts';
 
@@ -313,12 +313,12 @@ export async function handleMediaMessage(c: Ctx, msg: Any) {
   // file_id hanya berlaku di bot yang menerimanya (Gelombang 2.2).
   const botToken = c.token ?? TOKEN;
   await send(c.chat, photo ? '📸 Membaca foto struk dengan Gemini 4 AI...' : '🎙️ Memahami voice note dengan Gemini 4 AI...');
-  const metaJson = await (await fetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(fileId)}`, { signal: AbortSignal.timeout(12000) })).json();
+  const metaJson = await (await telegramFetch(`https://api.telegram.org/bot${botToken}/getFile?file_id=${encodeURIComponent(fileId)}`, { signal: AbortSignal.timeout(12000) }, 'getFile')).json();
   const filePath = metaJson?.result?.file_path;
   if (!filePath) throw new Error('Gagal mengambil file dari Telegram.');
   if (Number(metaJson?.result?.file_size || 0) > 4 * 1024 * 1024) throw new Error('Ukuran media melebihi batas 4 MB.');
 
-  const fileRes = await fetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`, { signal: AbortSignal.timeout(20000) });
+  const fileRes = await telegramFetch(`https://api.telegram.org/file/bot${botToken}/${filePath}`, { signal: AbortSignal.timeout(20000) }, 'file');
   if (!fileRes.ok) throw new Error('Gagal mengunduh file media Telegram.');
   const base64 = bytesToBase64(new Uint8Array(await fileRes.arrayBuffer()));
   const caption = String(msg.caption || '').trim();

@@ -1902,6 +1902,12 @@
   //     ada transaksi yang dibuat dari data ini tanpa konfirmasi.
   // ============================================================
   const SETTING_ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  // C1 (audit v3.30–3.42): nama ini lolos regex tetapi `map[id] = …`
+  // pada objek biasa mengganti prototype, jadi entri hilang diam-diam.
+  const RESERVED_SETTING_IDS = ['__proto__', 'constructor', 'prototype'];
+  function validSettingId(id) {
+    return typeof id === 'string' && SETTING_ENTRY_ID_RE.test(id) && RESERVED_SETTING_IDS.indexOf(id) === -1;
+  }
   const CREDIT_META_MAX_ENTRIES = 50;
   const CREDIT_META_MAX_BYTES = 8192;
   const CREDIT_META_MAX_AMOUNT = 999999999999;
@@ -1947,7 +1953,11 @@
     if (entry.minPayAmount !== undefined && entry.minPayAmount !== null) {
       const n = settingNumber(entry.minPayAmount, strict);
       if (n === null || n <= 0 || n > CREDIT_META_MAX_AMOUNT) errors.push('Nominal minimal bayar harus lebih dari 0.');
-      else out.minPayAmount = Math.round(n);
+      // C2: mata uang dompet tidak diketahui di sini; simpan sampai sen
+      // (2 = desimal terbanyak mata uang yang didukung). Pembulatan per
+      // mata uang dompet terjadi saat input (ui-kredit roundToCurrency)
+      // dan saat hitung (minimumPayment).
+      else out.minPayAmount = Math.round(n * 100) / 100;
     }
     if (entry.interestPctMonthly !== undefined && entry.interestPctMonthly !== null) {
       const n = settingNumber(entry.interestPctMonthly, strict);
@@ -1973,7 +1983,7 @@
     const ids = Object.keys(raw);
     if (ids.length > CREDIT_META_MAX_ENTRIES) errors.push('Terlalu banyak pengaturan dompet kredit (maks ' + CREDIT_META_MAX_ENTRIES + ').');
     ids.slice(0, CREDIT_META_MAX_ENTRIES).forEach((id) => {
-      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID dompet kredit tidak valid.'); return; }
+      if (!validSettingId(id)) { errors.push('ID dompet kredit tidak valid.'); return; }
       const entryErrors = [];
       const clean = cleanCreditMetaEntry(raw[id], strict, entryErrors);
       errors.push(...entryErrors);
@@ -2092,7 +2102,7 @@
     const ids = Object.keys(raw);
     if (ids.length > ARISAN_MAX_GROUPS) errors.push('Terlalu banyak grup arisan (maks ' + ARISAN_MAX_GROUPS + ').');
     ids.slice(0, ARISAN_MAX_GROUPS).forEach((id) => {
-      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID grup arisan tidak valid.'); return; }
+      if (!validSettingId(id)) { errors.push('ID grup arisan tidak valid.'); return; }
       const clean = cleanArisanGroup(raw[id], strict, errors);
       if (clean) map[id] = clean;
     });
@@ -2125,7 +2135,7 @@
         return;
       }
       const id = typeof p[spec.idKey] === 'string' ? p[spec.idKey] : '';
-      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push(spec.idMsg); return; }
+      if (!validSettingId(id)) { errors.push(spec.idMsg); return; }
       if (p[spec.valueKey] === null) {
         if (addOnly) { errors.push(spec.invalidMsg); return; }
         patches.push({ [spec.idKey]: id, [spec.valueKey]: null });
@@ -2144,7 +2154,7 @@
     const next = Object.assign({}, normalize(map).map);
     const skipped = [];
     (Array.isArray(patches) ? patches : []).forEach((p) => {
-      if (!p || !p[idKey]) return;
+      if (!p || !validSettingId(p[idKey])) return;
       if (p.addOnly === true && hasOwn(next, p[idKey])) { skipped.push(p[idKey]); return; }
       if (p[valueKey] === null) delete next[p[idKey]];
       else next[p[idKey]] = p[valueKey];
@@ -2177,7 +2187,7 @@
   function hasSettingData(v) {
     if (v === null || v === undefined || v === '') return false;
     if (Array.isArray(v)) return v.some(hasSettingData);
-    if (typeof v === 'object') return Object.keys(v).some((k) => hasSettingData(v[k]));
+    if (typeof v === 'object') return Object.keys(v).some((k) => RESERVED_SETTING_IDS.indexOf(k) === -1 && hasSettingData(v[k]));
     return true;
   }
   function settingDataDropped(raw, normalized) {
@@ -2188,7 +2198,9 @@
     }
     if (typeof raw === 'object') {
       if (!normalized || typeof normalized !== 'object' || Array.isArray(normalized)) return true;
-      return Object.keys(raw).some((k) => hasSettingData(raw[k])
+      // Kunci cadangan (C1) tidak pernah bisa disimpan; diabaikan, bukan
+      // dianggap data versi baru yang mengunci setting selamanya.
+      return Object.keys(raw).some((k) => RESERVED_SETTING_IDS.indexOf(k) === -1 && hasSettingData(raw[k])
         && (!hasOwn(normalized, k) || settingDataDropped(raw[k], normalized[k])));
     }
     return normalized === undefined || normalized === null || normalized === '';
@@ -2302,7 +2314,7 @@
         return;
       }
       const id = typeof p.groupId === 'string' ? p.groupId : '';
-      if (!SETTING_ENTRY_ID_RE.test(id)) { errors.push('ID grup arisan tidak valid.'); return; }
+      if (!validSettingId(id)) { errors.push('ID grup arisan tidak valid.'); return; }
       if (isRound) {
         const delta = cleanArisanRoundDelta(p.round, errors);
         if (delta) patches.push({ groupId: id, round: delta });
@@ -2350,8 +2362,8 @@
   function applyArisanPatches(map, patches) {
     const next = Object.assign({}, normalizeArisanGroups(map).map);
     (Array.isArray(patches) ? patches : []).forEach((p) => {
-      if (!p || !p.groupId) return;
-      const cur = next[p.groupId];
+      if (!p || !validSettingId(p.groupId)) return;
+      const cur = hasOwn(next, p.groupId) ? next[p.groupId] : undefined;
       if (p.round) {
         if (!cur) throw arisanConflictError();
         next[p.groupId] = mergeArisanRound(cur, p.round);

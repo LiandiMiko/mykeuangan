@@ -72,5 +72,7 @@ test('kritis1: Privasi dan Syarat mengungkapkan auto-delete id+en', () => {
 test('kritis1: klien menampilkan peringatan belum dibaca sesudah login', () => {
   assert.match(authJs, /from\('user_notifications'\)/);
   assert.match(authJs, /deletion_warning/);
-  assert.match(authJs, /penghapusan ini dibatalkan/);
+  // G7 K2: teksnya pindah ke kamus I18N (ID + EN); klien memanggil kuncinya.
+  assert.match(authJs, /authT\('dormancy\.active_text'\)/);
+  assert.match(fs.readFileSync('src/i18n.html', 'utf8'), /'dormancy\.active_text': 'Akunmu aktif\. Jadwal penghapusan ini dibatalkan\.'/);
 });

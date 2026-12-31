@@ -1167,9 +1167,11 @@
   // Dialog akhir jalur Google-only: ketik HAPUS (sesudah autentikasi
   // segar) → kirim oauth_token. Dipakai baik saat sesi sudah segar
   // maupun saat resume setelah kembali dari Google.
-  // Hanya sesudah server mengonfirmasi penghapusan akun. Logout biasa
-  // mempertahankan revisi. Jangan pernah memakai id akun terakhir.
-  async function clearDeletedRevisions(owner) {
+  // Salinan revisi lokal milik pemilik sesi aktif. K8/I2 (G7): dipanggil
+  // sesudah server mengonfirmasi penghapusan akun DAN saat logout biasa.
+  // Jangan pernah memakai id akun terakhir; akun lain di perangkat ini
+  // tidak disentuh.
+  async function clearOwnerRevisions(owner) {
     if (!owner || owner !== root.__mkAuthUserId || !root.indexedDB) return;
     root.stopLocalRevision?.();
     try {
@@ -1227,7 +1229,7 @@
       const deletedOwner = root.__mkAuthUserId;
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, null, accessToken);
       if (deletedOwner !== root.__mkAuthUserId) return;
-      await clearDeletedRevisions(deletedOwner);
+      await clearOwnerRevisions(deletedOwner);
       if (deletedOwner !== root.__mkAuthUserId) return;
       await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
@@ -1440,7 +1442,7 @@
       const deletedOwner = root.__mkAuthUserId;
       await callServer('api_deleteOwnAccount', confirmRes.value.confirmation, confirmRes.value.password);
       if (deletedOwner !== root.__mkAuthUserId) return;
-      await clearDeletedRevisions(deletedOwner);
+      await clearOwnerRevisions(deletedOwner);
       if (deletedOwner !== root.__mkAuthUserId) return;
       await Swal.fire({ icon: 'success', title: t('akun.deleted'), text: t('akun.deleted_text'), timer: 1400, showConfirmButton: false, customClass: { popup: getSwalClass() } });
       // Akun sudah terhapus di server: antrean offline tidak mungkin lagi
@@ -2374,6 +2376,7 @@
   Object.assign(root, { openAccountSettingsModal, deleteOwnAccountFlow, openQuickAddMenu, installPwaApp });
   root.__mkFeat = root.__mkFeat || {};
   root.__mkFeat.saveInitialAppPin = saveInitialAppPin;
+  root.__mkFeat.clearOwnerRevisions = clearOwnerRevisions;
   root.__mkFeat.enableBiolockFlow = enableBiolockFlow;
   root.__mkFeat.disableBiolockFlow = disableBiolockFlow;
   root.__mkFeat.maybeOfferBiolockMigration = maybeOfferBiolockMigration;

@@ -926,6 +926,24 @@ Sudah terpasang di produksi dengan ledger `20261230163805`. Fungsi `archive_debt
 
 **Belum terpasang.** Menambah `public.cron_jobs_paused()` (SECURITY DEFINER, `search_path` kosong, hanya mengembalikan nama jadwal pg_cron yang `active = false`, EXECUTE hanya `service_role`) dan membuat ulang `cron_watchdog_claim_alerts()` dengan nama jadwal per job. Job yang jadwalnya ada tetapi dijeda, misalnya `mk-account-cleanup`, tidak lagi memicu alarm basi harian; begitu jadwalnya diaktifkan, alarmnya kembali. Jadwal yang hilang tetap memicu alarm. Bila skema `cron` tidak ada atau tidak terbaca, tidak ada job yang dianggap dijeda. Regresi sintetis: `tests/sql/watchdog-skip-paused-regression.sql` (stub `cron.job`, di-rollback) dan `tests/sql/cron-watchdog-regression.sql` yang diulang sesudah kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `watchdog_skip_paused_cron`, lalu pindahkan berkas ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Jalankan sesudah Step 84.
 
+#### Step 86 — Indeks FK dan policy undangan workspace (advisor database)
+
+~~~sql
+-- Kandidat: tests/sql/candidate-g7-db-advisor.sql
+-- Sesudah terpasang: supabase/migrations/20261231090000_g7_db_advisor.sql
+~~~
+
+**Belum terpasang.** Menambah indeks untuk lima foreign key tanpa indeks (`admin_audit_logs.actor_user_id`, `telegram_chats.user_id`, `telegram_pairings.user_id`, `unsuspend_requests.decided_by`, `workspace_invites.created_by`) dan membuat ulang policy `workspace_invites_select_owner` dengan `(select auth.uid())`, ekspresi yang sama dengan `20261210040000_initial_data_rpc.sql`. Produksi per 31 Desember masih memakai `created_by = auth.uid()` tanpa `select`. `count_activation_step` tetap boleh dipanggil `anon`; alasannya dicatat sebagai COMMENT. Tidak ada badan fungsi yang berubah. Regresi sintetis: `tests/sql/g7-db-advisor-regression.sql`. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `g7_db_advisor`, lalu pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Tidak bergantung pada Step 85; bisa dijalankan sebelum atau sesudahnya.
+
+#### Step 87 — Pengingat dormancy menyusul bila cron terlewat
+
+~~~sql
+-- Kandidat: tests/sql/candidate-dormancy-reminder-catchup.sql
+-- Sesudah terpasang: supabase/migrations/20261231090100_dormancy_reminder_catchup.sql
+~~~
+
+**Belum terpasang.** Membuat ulang `advance_dormancy` dari Step 83 tanpa mengubah signature, `SECURITY DEFINER`, `search_path` maupun hak akses. Pengingat hari 14, 21 dan 28 menyusul bila hari tepatnya terlewat, paling banyak satu pengingat per panggilan dan tanpa pengingat ganda; penangguhan menunggu pengingat hari 14, jadi tidak pernah lebih cepat dari aturan lama. Regresi sintetis: `tests/sql/dormancy-reminder-catchup-regression.sql`, dan regresi dormancy lama diulang di atas kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `dormancy_reminder_catchup`, pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest, lalu deploy `account-cleanup` dari commit yang sama (`classifyUser` di `logic.ts` mengikuti SQL ini). Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati. Membutuhkan Step 83; tidak bergantung pada Step 85 atau 86. Pasang bersama deploy `account-cleanup`.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
@@ -1051,9 +1069,9 @@ MyKeuGuech tersedia sebagai aplikasi Android native berbasis **Capacitor 9** (`c
   ```powershell
   npm install
   npm run cap:keystore      # opsional: buat release keystore & panduan GitHub Secrets
-  npm run cap:apk           # hasil: release\MyKeuGuech-v3.42.0-debug.apk
-  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.42.0-release.apk (butuh keystore)
-  npm run cap:aab           # hasil: release\MyKeuGuech-v3.42.0-release.aab
+  npm run cap:apk           # hasil: release\MyKeuGuech-v3.43.0-debug.apk
+  npm run cap:apk:release   # hasil: release\MyKeuGuech-v3.43.0-release.apk (butuh keystore)
+  npm run cap:aab           # hasil: release\MyKeuGuech-v3.43.0-release.aab
   ```
 - **Kapabilitas Native dan Pembaruan:** Tombol *Back* Android bertahap, ekspor via **Android Share Sheet**, Google Sign-In Chrome Custom Tab dengan pemulihan *cold start* (`com.mykeuguech.app://auth-callback`), *SystemBars* dan *SplashScreen*. Web memakai `dist/version.json`; aplikasi Android kandidat 3.21.0 memeriksa aset APK yang benar-benar terbit di GitHub Releases, bukan sekadar versi web (signed diutamakan, debug sebagai cadangan). Instalasi lama tetap membawa pemeriksa update lamanya. Jangan memaksa uninstall: pergantian sertifikat hanya lewat rotasi kunci v3 di CI, dan gerbang publikasi menolak sertifikat selain pin `EXPECTED_RELEASE_CERT_SHA256` di `scripts/check-android-release.mjs`.
 - **Panduan Lengkap & Rilis Play Store:** Lihat [docs/ANDROID_PLAYSTORE_GUIDE.md](../docs/ANDROID_PLAYSTORE_GUIDE.md) dan kit deklarasi [docs/PLAYSTORE_LISTING_KIT.md](../docs/PLAYSTORE_LISTING_KIT.md).

@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { stripHtmlComments } from './scripts/strip-html-comments.mjs';
 import {
   DERIVED_VENDOR_FILES,
   VENDOR_MANIFEST,
@@ -650,7 +651,10 @@ const versionManifest = buildVersionManifest(pkg, updatesHtml);
 // di sini kalau ada vendor hilang/kosong/hash tidak cocok.
 verifyRequiredVendorFiles();
 
-const html = buildHtmlBundle(config, pkg.version);
+// K4: komentar HTML/CSS dibuang SEBELUM html ditulis dan di-hash (buildId).
+// CSP tidak memakai hash inline (script-src 'self'), jadi tidak ada
+// hash yang perlu dihitung ulang.
+const html = stripHtmlComments(buildHtmlBundle(config, pkg.version));
 
 // Gelombang 5.2 / Q13 — dist/ dibersihkan PENUH sebelum ditulis. Dulu
 // hanya dist/vendor yang dihapus, jadi file basi (mis. halaman yang

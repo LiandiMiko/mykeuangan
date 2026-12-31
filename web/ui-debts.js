@@ -17,6 +17,28 @@
     const w = (DB.wallets || []).find((x) => x && String(x.id) === String(tx && tx.walletId));
     return !w || String(w.currency || 'IDR').trim().toUpperCase() === 'IDR';
   }
+  // Q-23 (G7): pola arsip hanya di FinanceAnalysisCore (dimuat eager).
+  function debtCore() {
+    const core = root.FinanceAnalysisCore;
+    if (!core || typeof core.parseArchivedDebtCategory !== 'function') throw new Error('FinanceAnalysisCore belum termuat');
+    return core;
+  }
+  function isArchivedDebt(category) { return debtCore().isArchivedDebtCategory(category); }
+
+  // Q-21 (G7): tanggal tempo entitas yang diarsipkan ikut dihapus,
+  // supaya kartu jatuh tempo Dashboard tidak terus muncul. Gagal
+  // simpan tidak membatalkan arsip; pembaca jatuh tempo juga memfilter.
+  async function clearArchivedDebtDue(owner, group, name) {
+    const key = String(group) + '::' + String(name);
+    const map = (DB.debtDueDates && typeof DB.debtDueDates === 'object') ? DB.debtDueDates : {};
+    if (!Object.prototype.hasOwnProperty.call(map, key) || owner !== root.__mkAuthUserId) return;
+    const next = Object.assign({}, map);
+    delete next[key];
+    try {
+      const data = await callServer('api_saveDebtDueDates', next);
+      if (owner === root.__mkAuthUserId) DB.debtDueDates = (data && data.debtDueDates) || next;
+    } catch (_) { /* kartu tetap tersaring oleh ui-jatuh-tempo.js */ }
+  }
 
   function computeDebtBalances() {
     const debtBal = { UtangApp: {}, UtangPerson: {}, Piutang: {} };
@@ -208,7 +230,7 @@
     const owner = root.__mkAuthUserId;
     for (const tx of DB.transactions || []) {
       if (!/^(utang|piutang)/i.test(tx.kategori) || /^(UtangApp|UtangPerson|Piutang) - .+$/i.test(tx.kategori) ||
-          /^(?:Utang#[AU]|Piutang#P): .+$/.test(tx.kategori) || !isIdrDebtTx(tx)) continue;
+          isArchivedDebt(tx.kategori) || !isIdrDebtTx(tx)) continue;
       const row = document.createElement('div');
       row.className = 'py-2 break-words border-b';
       row.textContent = tx.tanggal + ' · ' + tx.kategori + ' · ' + formatRupiah(tx.nominal);
@@ -231,11 +253,11 @@
     const items = new Map();
     const owner = root.__mkAuthUserId;
     for (const tx of DB.transactions || []) {
-      const m = /^(?:Utang#([AU])|Piutang#(P)): (.+)$/.exec(tx.kategori);
-      if (!m) continue;
-      const group = Object.keys(archiveCodes).find(g => archiveCodes[g] === (m[1] || m[2]));
-      const original = originalCategory(group, m[3]);
-      items.set(original ? tx.id : tx.kategori, { group, name: m[3], original, tx });
+      const parsed = debtCore().parseArchivedDebtCategory(tx.kategori);
+      if (!parsed) continue;
+      const { group, name } = parsed;
+      const original = originalCategory(group, name);
+      items.set(original ? tx.id : tx.kategori, { group, name, original, tx });
     }
     panel.hidden = !items.size;
     const list = panel.querySelector('div');
@@ -310,7 +332,9 @@
       if (owner === root.__mkAuthUserId) await refreshFromServer(patch);
     } catch (_) {
       if (owner === root.__mkAuthUserId) await warn('utang.recheck');
+      return;
     }
+    if (!restore) await clearArchivedDebtDue(owner, group, name);
   }
 
   function renderDebtLists() {
@@ -325,7 +349,7 @@
     (DB.transactions || []).forEach((tx) => {
       if (!isIdrDebtTx(tx)) return;
       const cat = String(tx.kategori || '').trim();
-      if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(cat) || !/^(utang|piutang)/i.test(cat)) return;
+      if (isArchivedDebt(cat) || !/^(utang|piutang)/i.test(cat)) return;
       if (/^(UtangApp|UtangPerson|Piutang) - .+$/i.test(cat)) return;
       const amt = Number(tx.nominal) || 0; otherNames.add(cat);
       if (/^piutang/i.test(cat)) otherPiutang += tx.tipe === 'Pengeluaran' ? amt : -amt;

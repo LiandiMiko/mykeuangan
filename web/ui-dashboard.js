@@ -42,40 +42,12 @@
       utangTotal = head ? head.utangTotal : flows.utangTotal;
       piutangTotal = flows.piutangTotal;
     } else {
-
-    DB.transactions.forEach((tx) => {
-      const isPiutang = /^piutang/i.test(String(tx.kategori));
-      const isUtang = !isPiutang && /^utang/i.test(String(tx.kategori));
-      if (/^(?:Utang#[AU]|Piutang#P): .+$/.test(String(tx.kategori))) {
-        if (tx.tipe === 'Pengeluaran') saldoKas -= tx.nominal;
-        else if (isPiutang) saldoKas += tx.nominal;
-      } else if (isUtang) {
-        if (tx.tipe === 'Pemasukan') {
-          utangTotal += tx.nominal;
-        } else {
-          utangTotal -= tx.nominal;
-          saldoKas -= tx.nominal;
-        }
-      } else if (isPiutang) {
-        if (tx.tipe === 'Pengeluaran') {
-          piutangTotal += tx.nominal;
-          saldoKas -= tx.nominal;
-        } else {
-          piutangTotal -= tx.nominal;
-          saldoKas += tx.nominal;
-        }
-      } else if (tx.tipe === 'Pemasukan') {
-        saldoKas += tx.nominal;
-      } else {
-        saldoKas -= tx.nominal;
-      }
-    });
-
-    if (DB.wallets && DB.wallets.length) {
-      const wb = walletBalances();
-      saldoKas = Object.keys(wb).reduce((a, k) => a + wb[k], 0);
-    }
-
+      // Q-23 (G7): tanpa FinanceAnalysisCore tidak ada hitung manual
+      // (dulu berbeda dari jalur utama: tanpa filter IDR dan tagihan
+      // kredit). Gagal tertutup: angka ditampilkan '—', bukan angka salah.
+      saldoKas = NaN;
+      utangTotal = NaN;
+      piutangTotal = NaN;
     }
     const totalInvestasi = DB.assets.reduce((a, b) => a + Number(b.value || 0), 0);
     const netWorth = saldoKas + totalInvestasi + piutangTotal - utangTotal;
@@ -876,6 +848,12 @@
   function applyHeroNominal() {
     const el = document.getElementById('dash-total-aset');
     if (!el) return;
+    if (!Number.isFinite(lastNetWorth)) {
+      el.innerText = '—';
+      el.title = '';
+      el.setAttribute('aria-label', t('dash.networth') + ': —');
+      return;
+    }
     observeHeroFit();
     if (typeof root.hideNominal !== 'undefined' && root.hideNominal) {
       el.classList.remove('mk-hero-value-long');
@@ -1404,6 +1382,12 @@
     const setMoney = (id, n, sign) => {
       const el = document.getElementById(id);
       if (!el) return;
+      if (!Number.isFinite(n)) {
+        renderDashboard._prevMoney[id] = undefined;
+        el.innerText = '—';
+        el.title = '';
+        return;
+      }
       const d = moneyDisplay(n, sign);
       el.title = d.title;
       const prev = renderDashboard._prevMoney[id];

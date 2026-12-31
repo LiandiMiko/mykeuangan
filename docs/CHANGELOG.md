@@ -4,6 +4,8 @@ Riwayat rilis yang dipindah dari `README.md`. Rilis terbaru di atas. Kartu "Yang
 
 ## Sorotan rilis terbaru
 
+**v3.43.0 · Bahasa dan privasi** — Dialog akun, pemberitahuan sesi berakhir dan panel permintaan buka akun mengikuti bahasa aplikasi. Mode privat bot Telegram (nominal disembunyikan di balasan chat; ringkasan dan pengingat terjadwal tetap dikirim) bisa dinyalakan atau dimatikan dari Pengaturan (mematikan meminta konfirmasi). Evaluasi bulanan hanya menampilkan kenaikan terbesar bila periode lalu ada pengeluaran, dan estimasi target diberi label periode berjalan. Halaman tinjau struk dari bot memakai bahasa aplikasi. Minimal bayar kartu kredit/PayLater valas disimpan sampai sen, utang yang diarsipkan keluar dari daftar Jatuh tempo, dan Mini App Telegram memakai warna berkontras cukup di kelima tema. Saat Sembunyikan nominal aktif, notifikasi tagihan Android tidak memuat nama dan jumlah; salinan terenkripsi di perangkat dihapus saat keluar. `index.html` tidak lagi membawa komentar pengembang (muatan awal turun sekitar 33 KB gzip). Perubahan bot Telegram, Edge `account-cleanup` dan dua migrasi kandidat Gelombang 7 belum terpasang di produksi dan tidak termasuk rilis web ini. [Audit 098](../anti-slop/audit-098-gelombang-7-2026-12-31.md).
+
 **v3.42.0 · Ringkasan dan navigasi** — Baca nominal lengkap di Dashboard dan Budgeting, buka keempat tab anggaran tanpa menggeser layar, lalu gunakan pintasan untuk menuju bagian Pengaturan.
 
 **v3.41.0 · Riwayat dan arsip utang** — Periksa kemungkinan catatan ganda sebelum mengarsipkan pinjol, utang personal atau piutang. Arsip bisa dipulihkan dan tidak mencatat pembayaran.

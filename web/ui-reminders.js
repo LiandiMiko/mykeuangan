@@ -97,6 +97,59 @@
     </div>`;
   }
 
+  // G7: mode privat bot Telegram. Bot boleh menyalakan; mematikan hanya
+  // dari sini (keputusan pemilik). Baris tampil hanya bila bot terhubung.
+  let savingPrivate = false;
+  function privatePanelRow() {
+    const on = DB.telegramPrivatePanel === true;
+    const label = on ? t('reminder.on') : t('reminder.off');
+    return `<div id="telegramPrivatePanelRow" class="px-4 sm:px-5 py-3 border-t border-slate-100 dark:border-slate-800">
+      <span class="flex items-center gap-3">
+        <span class="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 flex items-center justify-center shrink-0"><i class="ph ph-eye-slash text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white">${escapeHtmlJS(t('telegram.private_mode'))}</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('telegram.private_mode_sub'))}</span>
+        </span>
+        <button type="button" role="switch" ${mkActionAttrs('toggleTelegramPrivatePanel', [])} aria-checked="${on ? 'true' : 'false'}"
+          aria-label="${escapeHtmlJS(t('telegram.private_mode'))}: ${escapeHtmlJS(label)}" title="${escapeHtmlJS(label)}" ${savingPrivate ? 'disabled' : ''}
+          class="mk-switch shrink-0">
+          <span class="mk-switch-track" aria-hidden="true"><span class="mk-switch-knob"></span></span>
+        </button>
+      </span>
+    </div>`;
+  }
+
+  async function toggleTelegramPrivatePanel() {
+    if (savingPrivate || (!isDemo() && !(botStatus && botStatus.connected))) return;
+    const owner = statusOwner();
+    const next = DB.telegramPrivatePanel !== true;
+    if (!next) {
+      const answer = await Swal.fire({
+        icon: 'warning',
+        title: escapeHtmlJS(t('telegram.private_off_title')),
+        text: t('telegram.private_off_text'),
+        showCancelButton: true,
+        confirmButtonText: t('telegram.private_off_confirm'),
+        cancelButtonText: t('btn.batal'),
+        customClass: { popup: getSwalClass() }
+      });
+      if (!answer || !answer.isConfirmed || owner !== statusOwner()) return;
+    }
+    savingPrivate = true;
+    paintReminderSettings();
+    try {
+      const saved = await callServer('api_saveTelegramPrivatePanel', next);
+      if (owner === statusOwner()) {
+        DB.telegramPrivatePanel = saved && typeof saved.telegramPrivatePanel === 'boolean' ? saved.telegramPrivatePanel : next;
+      }
+    } catch (err) {
+      if (typeof showActionError === 'function') showActionError(err);
+    } finally {
+      savingPrivate = false;
+      paintReminderSettings();
+    }
+  }
+
   function renderReminderSettings() {
     if (!document.getElementById('reminderSettingsPanel')) return;
     checkBotStatus(false);
@@ -136,6 +189,7 @@
           class="mt-1 min-h-11 py-2 text-sm font-bold text-brand dark:text-brand-ink disabled:opacity-60"
           ${botStatusPromise ? 'disabled' : ''}>${escapeHtmlJS(t('reminder.bot_refresh'))}</button>`}
       </div>
+      ${connected ? privatePanelRow() : ''}
       ${toggleRow('weekly', 'weeklySummary', 'ph-chart-bar', 'reminder.weekly', 'reminder.weekly_sub', Boolean(s.weeklySummary), !connected)}
       ${toggleRow('bill', 'billReminder', 'ph-receipt', 'reminder.bill', 'reminder.bill_sub', Boolean(s.billReminder), !connected)}
       ${toggleRow('nudge', 'gentleNudge', 'ph-pencil', 'reminder.nudge', 'reminder.nudge_sub', Boolean(s.gentleNudge), !connected)}
@@ -218,6 +272,7 @@
     renderReminderSettings,
     refreshReminderBotStatus,
     toggleReminder,
+    toggleTelegramPrivatePanel,
     setReminderHour,
     testTelegramReminder
   });

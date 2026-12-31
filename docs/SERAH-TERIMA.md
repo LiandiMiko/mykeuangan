@@ -2,15 +2,16 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, Gelombang 6 di PR #122; lalu Claude (branch `fix/watchdog-jadwal-dijeda`, audit 096: kandidat watchdog melewati jadwal yang dijeda).
-**Versi `main`:** v3.41.0 (`953aa21`, PR #121). APK v3.41.0.
+**Terakhir diperbarui:** 31 Desember 2026, Claude (branch `feat/gelombang-7`, audit 098: Gelombang 7, kandidat v3.43.0, dan audit ulang v3.30.0–v3.42.0).
+**Versi `main`:** v3.42.0 (`d5a4f5c`, PR #123). PR #120 (watchdog, kandidat), #122 (Gelombang 6 v3.42.0) dan #123 (README ringkas) sudah merge. Verifikasi Pages dan aset APK v3.42.0 belum tercatat di dokumen ini.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 6 | Kandidat v3.42.0 di `feat/gelombang-6-kurasi`. Ringkasan, tab Budgeting dan pintasan Pengaturan. | CI cd65384 hijau. Tunggu CI akhir dan persetujuan merge. QA HP fisik belum dilakukan. Tidak ada migrasi atau Edge. |
-| PR #120 | Kandidat watchdog bertabrakan dengan README, serah terima dan runner SQL. Audit 095 dan Step 84 sudah dipakai. | Sinkronkan main, pertahankan kedua regresi, usulkan 096 dan Step 85 lalu ulang CI. |
+| Gelombang 7 | Kandidat v3.43.0 di `feat/gelombang-7` (belum di-push saat dokumen ini ditulis). Isinya kontras Mini App, bahasa dialog akun, sakelar mode privat bot di Pengaturan, minimal bayar valas sampai sen, arsip utang keluar dari Jatuh tempo, komentar `index.html` dibuang, perbaikan bot (T1 tes, S1, S2, Q-20..Q-24) dan dua migrasi kandidat. Lihat audit 098. | Review keamanan Gelombang 7, push, PR, CI hijau, merge. Sesudah merge: Langkah produksi D, masing-masing dengan izin pemilik. QA HP fisik belum dilakukan. |
+| Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
+| PR #120 | Merge (`d4afdee`). Kandidat watchdog tetap kandidat, Step 85. | Lihat baris watchdog dan Langkah produksi C. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
 | Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v46 dari Gelombang 5; `mk-fx-rates`; run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
@@ -92,6 +93,17 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon migrasi `docs/SETUP.md`, ubah runner SQL CI ke path baru, ubah Step 85 di `docs/SETUP.md` menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
 4. Tidak ada deploy Edge Function. Jangan ubah cron `mk-account-cleanup` maupun `DORMANCY_ENABLED`.
 5. Peringatan (review audit 096): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
+
+**D. Gelombang 7 (audit 098, menunggu izin pemilik)**
+
+Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir butuh izin terpisah dan entri `docs/log-produksi.json` berisi `permintaan` serta kutipan izin.
+
+1. **(a) Dua migrasi kandidat.**
+   - Pasang isi `tests/sql/candidate-g7-db-advisor.sql` lewat `apply_migration` dengan nama `g7_db_advisor`, lalu isi `tests/sql/candidate-dormancy-reminder-catchup.sql` dengan nama `dormancy_reminder_catchup`.
+   - Verifikasi read-only: dua baris ledger baru; lima indeks FK ada; `pg_policies` untuk `workspace_invites_select_owner` memuat `( SELECT auth.uid() AS uid)`; `pg_get_functiondef` `advance_dormancy` memuat syarat `d<14` dan `prior<14`; `SECURITY DEFINER`, `search_path=''`, EXECUTE hanya `service_role`; `mk-account-cleanup` tetap `active=false`.
+   - `git mv` kandidat ke `supabase/migrations/20261231090000_g7_db_advisor.sql` dan `supabase/migrations/20261231090100_dormancy_reminder_catchup.sql` tanpa perubahan isi, tambah entri manifest `applied` dengan `ledgerVersion` dari ledger, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon migrasi `docs/SETUP.md`, ubah runner SQL CI ke path baru, ubah Step 86 dan 87 di `docs/SETUP.md` menjadi "Sudah terpasang", lalu catat di log produksi.
+2. **(b) Deploy `account-cleanup`** dari commit yang sama, bersama migrasi catch-up (`classifyUser` mengikuti SQL Step 87; K2 bahasa peringatan dan K7 kode mati ikut). `verify_jwt=false`. Probe GET 405, OPTIONS 200, POST tanpa secret 403. Jangan menyalakan `DORMANCY_ENABLED` atau cron.
+3. **(c) Deploy `telegram-bot` HANYA sesudah web v3.43.0 terbit di Pages.** Bot baru tidak lagi bisa mematikan mode privat dari chat (S1); satu-satunya jalan adalah sakelar di Pengaturan yang terbit bersama v3.43.0. Cek `app-version` 3.43.0 di Pages lebih dulu. Probe GET 405, OPTIONS 204, POST tanpa secret 403. Perubahan bot (T1 balasan kedaluwarsa ID/EN, S1, S2, Q-20..Q-22) baru boleh diumumkan di kartu rilis sesudah deploy ini.
 
 ## Kondisi produksi
 
@@ -180,9 +192,9 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 | Temuan | Severity | Status |
 |---|---|---|
 | D1: bila `DORMANCY_ENABLED=true`, akun yang sudah lama tidak aktif menerima pengingat, lalu suspend H+1, peringatan H+2, dan hapus H+3. Ini bertentangan dengan jadwal 7/14/20/30 di `web/privacy.html` dan `web/terms.html`. Penyebabnya: cabang suspend `20261228160000_dormancy.sql:248` dan `account-cleanup/logic.ts:104` tidak mensyaratkan jarak dari pengingat terakhir. | medium | Jarak 6 hari terpasang lewat `dormancy_grace`. Sisanya (jadwal sesudah suspend) ada di migrasi `20261230140000` audit 094, **belum terpasang**. Jangan aktifkan `DORMANCY_ENABLED` atau `mk-account-cleanup` sebelum migrasi itu terpasang, `account-cleanup` di-deploy ulang, dan backlog dipreview. |
-| T1: alur konfirmasi Telegram lama (`index.ts:49-57`, `ai.ts:284/327`) tidak atomik dan `callback_data` statis. Akibatnya ketuk ganda bisa mencatat dua kali, dan Simpan pada pratinjau lama bisa menyimpan draf terbaru. Masalah ini sudah ada sebelum v3.30. | low | Belum diperbaiki. Perbaikannya: nonce per pratinjau dan konsumsi atomik, mengikuti pola `take()` di `wizard.ts`. |
+| T1: alur konfirmasi Telegram lama (`index.ts:49-57`, `ai.ts:284/327`) tidak atomik dan `callback_data` statis. Akibatnya ketuk ganda bisa mencatat dua kali, dan Simpan pada pratinjau lama bisa menyimpan draf terbaru. Masalah ini sudah ada sebelum v3.30. | low | **Tertutup** di `5126ef8` (v3.39.1, `claimPreview` dengan nonce per pratinjau, konsumsi atomik). Regresi ketuk ganda, pratinjau lama dan callback statis ditambah di `78bd6d3` (`tests/g7-telegram-konfirmasi-atomik.test.js`, Gelombang 7). |
 | I1: `logic.ts:115` membaca `user.pending`, padahal field itu tidak pernah diisi. Keputusan tetap diambil di SQL. | info | Revalidasi mengisi `pending` sejak v3.39.1. Pengisian sekali per run sebelum klasifikasi menyusul di audit 094 (perlu deploy `account-cleanup`). |
-| I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | Pertimbangkan dibersihkan saat hapus akun. |
+| I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | Hapus akun membersihkan sejak v3.39.1. Logout membersihkan salinan pemilik sesi di Gelombang 7 (K8, kandidat v3.43.0). |
 
 **Klaim di catatan audit 085–089 yang tidak tepat:**
 - "Tidak ada publikasi APK" (085) tidak tepat. Workflow Android menerbitkan APK otomatis setiap kali versi naik, dan v3.30.0, v3.34.0, serta v3.39.0 terbit, sementara uji perangkat fisik masih tertulis "diperlukan".
@@ -200,10 +212,10 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 | R1/R2 | Kartu "Yang Baru" v3.39.0 rusak: mode EN kosong, isi disalin dari v3.34.0, notes `version.json` salah | Diperbaiki PR #109 (ChatGPT, audit 090). Dicek dengan `tests/guardrail-kartu-rilis.test.js` dan digabung ke PR guardrail |
 | P5 | Fitur bot v3.34.0 diumumkan sebelum deploy. Deploy `telegram-bot` v43 (29 Des 13:54 UTC) tidak tercatat | Dicatat di log produksi; aturan kartu hanya untuk fitur yang sudah aktif |
 | T1/T2 | `tests/account-cleanup.test.js` menyusut dari 22 ke 12 tes; saklar `DORMANCY_ENABLED` tidak diuji | Saklar dikunci `tests/guardrail-dormancy.test.js`; kasus yang hilang dikembalikan bersama perbaikan D1 |
-| K1 | Tombol `#mkMini` putih di atas warna brand. Di tema Ramp kontrasnya 1,23:1, gagal AA | Belum diperbaiki |
-| K2 | Pesan penangguhan dan penghapusan hanya berbahasa Indonesia, termasuk yang dikirim ke Telegram | Belum diperbaiki |
+| K1 | Tombol `#mkMini` putih di atas warna brand. Di tema Ramp kontrasnya 1,23:1, gagal AA | Diperbaiki Gelombang 7 (token kontras per tema), kandidat v3.43.0 |
+| K2 | Pesan penangguhan dan penghapusan hanya berbahasa Indonesia, termasuk yang dikirim ke Telegram | Dialog web diperbaiki Gelombang 7. Peringatan Telegram memakai `settings.lang` sesudah deploy `account-cleanup` (Langkah produksi D) |
 | K3 | Pengingat tagihan Telegram berhenti di hari ke-6 tanpa aktivitas (`reminders.ts:52-54`), padahal kebijakan sekarang 30 hari | Pemilik mempertahankan batas hari ke-6. |
-| K4–K8 | First-load +6 KB; lima helper ID/EN di luar `i18n.html`; `onclick =` di luar `data-action`; kode mati di `account-cleanup`; IndexedDB revisi tidak dibersihkan | Belum diperbaiki (low) |
+| K4–K8 | First-load +6 KB; lima helper ID/EN di luar `i18n.html`; `onclick =` di luar `data-action`; kode mati di `account-cleanup`; IndexedDB revisi tidak dibersihkan | Gelombang 7: K4 komentar `index.html` dibuang (gzip first-load −33.241 B, lazy-load `ui-feat-receipt`/`ui-pixel-bgm` masih tindak lanjut), K5 diperbaiki, K6 dialog penangguhan dan keputusan admin pindah ke `data-action` dengan ratchet `.onclick =` per berkas, K7 menunggu deploy `account-cleanup`, K8 dibersihkan saat logout |
 
 **Area yang diperiksa dan bersih:**
 - Otorisasi RPC dormancy: service_role atau `auth.uid()`/`is_admin()`, dengan `search_path=''`.
@@ -223,11 +235,19 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
   - WebView Telegram / Mini App (v3.34).
 - **Saran advisor Supabase** (audit 088/089):
   - aktifkan perlindungan password bocor;
-  - tinjau fungsi `SECURITY DEFINER` yang bisa dijalankan `anon`/`authenticated`;
-  - tinjau lima FK tanpa indeks;
-  - tinjau policy initplan `workspace_invites`.
+  - 28 fungsi `SECURITY DEFINER` untuk `authenticated` ditinjau di Gelombang 7 (`a7ca3b8`): tidak ada yang bolong; `count_activation_step` tetap `anon` dengan alasan tercatat;
+  - lima FK tanpa indeks dan policy initplan `workspace_invites`: kandidat Step 86, menunggu Langkah produksi D.
+- **Tindak lanjut sesudah Gelombang 7 (audit 098):**
+  - S2 untuk Edge lain: `account-cleanup`, `admin-password`, `admin-user-ops`, `delete-account` dan `telegram-setup` belum memakai redaksi token/URL seperti `telegramFetch` di `telegram-bot`;
+  - `/undo` di bot belum atomik;
+  - `e2e/serve.mjs` di Windows: path dari `import.meta.url` perlu `fileURLToPath`;
+  - K4 sisa: `ui-feat-receipt` dan `ui-pixel-bgm` masih dimuat eager, kandidat lazy-load;
+  - S4: validasi silang kurs harian;
+  - S5: komentar kepala migrasi dormancy; **jangan diubah** karena gerbang drift membandingkan isi berkas migrasi terpasang. Koreksi lewat dokumen atau migrasi baru;
+  - C3: sanitizer (rincian di laporan audit v3.30.0–v3.42.0);
+  - Q-34: kartu rilis v3.40.1.
 - **Panjang ke depan:**
-  - long task prewarm Dashboard/Budgeting/Rutin sekitar 0,4–0,5 detik di HP lambat;
+  - long task prewarm Dashboard/Budgeting/Rutin sekitar 0,4–0,5 detik di HP lambat; Gelombang 7 memecah agregat prewarm per langkah dalam jatah waktu idle, belum diukur ulang di HP lambat;
   - penampil admin `client_errors` sebaiknya memakai `textContent`.
 
 ## Kurasi v3.40.1 dan Gelombang 5 v3.41.0
