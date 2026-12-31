@@ -104,14 +104,24 @@ function randomSecretHex(bytes = 32): string {
   return bytesToHex(crypto.getRandomValues(new Uint8Array(bytes)));
 }
 
+// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
+// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
+async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
+  }
+}
+
 // --- Panggilan Telegram API --------------------------------------------------
 async function tgCall(token: string, method: string, body?: Record<string, unknown>) {
-  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+  const r = await telegramFetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(15000),
-  });
+  }, method);
   const data = await r.json().catch(() => ({}));
   return { ok: r.ok && (data as { ok?: boolean }).ok === true, data: data as { result?: { id?: number; is_bot?: boolean; username?: string }; description?: string } };
 }
@@ -346,7 +356,7 @@ Deno.serve(async (req) => {
 
     return jsonResponse(req, 400, { success: false, error: 'Aksi tidak dikenal.' });
   } catch (e) {
-    console.error('telegram-setup error', action, e);
+    console.error('telegram-setup error', action, String((e as Error)?.stack || (e as Error)?.message || e).replace(/\/bot[^/\s]+/g, '/bot<redacted>'));
     return jsonResponse(req, 500, { success: false, error: 'Terjadi kesalahan di server. Coba lagi nanti.' });
   }
 });

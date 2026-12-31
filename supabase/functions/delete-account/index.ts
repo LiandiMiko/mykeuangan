@@ -172,6 +172,16 @@ async function removeReceiptFiles(client: any, userId: string): Promise<void> {
   }
 }
 
+// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
+// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
+async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
@@ -341,15 +351,15 @@ Deno.serve(async (req) => {
       .select('token_encrypted,token_iv').eq('user_id', userId).maybeSingle();
     if (botRow) {
       const token = await decryptBotToken(botRow.token_iv, botRow.token_encrypted);
-      await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
+      await telegramFetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ drop_pending_updates: true }),
         signal: AbortSignal.timeout(10000),
-      });
+      }, 'deleteWebhook');
     }
   } catch (e) {
-    console.error('delete-account: gagal mencabut webhook bot', e);
+    console.error('delete-account: gagal mencabut webhook bot', (e as Error)?.message ?? 'Error');
   }
 
   await removeReceiptFiles(adminClient, userId);
