@@ -33,12 +33,80 @@ jobs:
       - name: Secret scanning riwayat (gitleaks terpin)
         run: bash scripts/gitleaks-scan.sh
 
+  # G8: suite Node UTC dan WIB jalan paralel (matrix), bukan berurutan di
+  # verify. Isinya sama dengan langkah lama: UTC = npm run check (sintaks +
+  # seluruh tes), WIB = npm test. verify (required) menunggu job ini dan
+  # gagal bila salah satu leg tidak sukses, jadi branch protection lama
+  # tetap cukup.
+  regression:
+    name: Regresi Node (${{ matrix.label }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: UTC
+            tz: UTC
+          - label: WIB
+            tz: Asia/Jakarta
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies (npm ci)
+        run: npm ci --no-audit --no-fund
+      - name: Fetch self-hosted vendor assets
+        # Wave 3.4 / S25: tes 3.4 menyalin repo dan membangun di direktori
+        # temp, jadi vendor + Tailwind wajib ada sebelum suite jalan.
+        run: node scripts/fetch-vendors.mjs
+      - run: npx --no-install tailwindcss -c tailwind.config.js -i web/tailwind-input.css -o web/vendor/tailwind.min.css --minify
+      - name: Syntax and full regression (UTC)
+        if: matrix.tz == 'UTC'
+        env:
+          TZ: UTC
+        run: npm run check
+      - name: Full regression (WIB)
+        if: matrix.tz == 'Asia/Jakarta'
+        env:
+          TZ: Asia/Jakarta
+        run: npm test
+
+  # G8: audit kerentanan dependensi produksi. Non-blocking: temuan tampil
+  # sebagai anotasi/ringkasan tanpa memerahkan PR; Dependabot
+  # (.github/dependabot.yml) yang mengusulkan perbaikannya.
+  npm-audit:
+    name: npm audit (non-blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+      - name: npm audit --omit=dev --audit-level=high
+        run: |
+          if npm audit --omit=dev --audit-level=high; then
+            echo "npm audit: tidak ada temuan high/critical di dependensi produksi." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=npm audit::Ada kerentanan high/critical di dependensi produksi. Lihat log job ini."
+            echo "npm audit: ada temuan high/critical (non-blocking), lihat log job." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
   verify:
-    needs: gitleaks
-    # Selalu jalan (juga saat gitleaks gagal/batal/di-skip), lalu gagal
-    # sendiri di langkah pertama bila gitleaks bukan 'success': job yang
-    # di-skip karena dependensinya gagal dihitung "lolos" oleh required
-    # status check, jadi verify tidak boleh sekadar di-skip.
+    needs: [gitleaks, regression]
+    # Selalu jalan (juga saat gitleaks/regression gagal/batal/di-skip), lalu
+    # gagal sendiri di langkah pertama bila salah satunya bukan 'success':
+    # job yang di-skip karena dependensinya gagal dihitung "lolos" oleh
+    # required status check, jadi verify tidak boleh sekadar di-skip.
     if: ${{ always() }}
     runs-on: ubuntu-latest
     outputs:
@@ -51,6 +119,14 @@ jobs:
         run: |
           if [ "$GITLEAKS_RESULT" != "success" ]; then
             echo "::error::Secret scanning (gitleaks) berstatus '$GITLEAKS_RESULT'. PR tidak boleh merge sebelum secret scan hijau."
+            exit 1
+          fi
+      - name: Gerbang regresi Node (UTC + WIB wajib sukses)
+        env:
+          REGRESSION_RESULT: ${{ needs.regression.result }}
+        run: |
+          if [ "$REGRESSION_RESULT" != "success" ]; then
+            echo "::error::Regresi Node (UTC/WIB) berstatus '$REGRESSION_RESULT'. PR tidak boleh merge sebelum kedua leg hijau."
             exit 1
           fi
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -79,24 +155,12 @@ jobs:
         # CI akan berbeda dari build lokal. `npm ci` memakai lockfile
         # (gagal bila lockfile tidak sinkron dengan package.json).
         run: npm ci --no-audit --no-fund
-      - name: Fetch self-hosted vendor assets
+      - name: Fetch self-hosted vendor assets (build)
         # Wave 3.4 / S25: fetch vendor BERJALAN JUGA di PR (dulu hanya di
-        # deploy) — DAN SEBELUM `npm run check`. Test 3.4 menyalin repo ke
-        # direktori temp dan menjalankan build di sana; tanpa web/vendor/
-        # di checkout, 7 dari 8 test 3.4 gagal (ENOENT) di CI padahal lolos
-        # di mesin dev yang vendor-nya sudah terunduh. Build juga butuh
-        # tailwind.min.css (gerbang vendor di build.mjs), jadi langkah
-        # Tailwind ikut dipindah ke sebelum check.
+        # deploy). Build butuh tailwind.min.css (gerbang vendor di
+        # build.mjs). Suite Node pindah ke job regression (G8).
         run: node scripts/fetch-vendors.mjs
       - run: npx --no-install tailwindcss -c tailwind.config.js -i web/tailwind-input.css -o web/vendor/tailwind.min.css --minify
-      - name: Syntax and full regression (UTC)
-        env:
-          TZ: UTC
-        run: npm run check
-      - name: Full regression (WIB)
-        env:
-          TZ: Asia/Jakarta
-        run: npm test
       - name: Siapkan config fallback (jika belum ada)
         env:
           # Gelombang 4: nilai ini pindah dari GitHub Variables ke

@@ -5,12 +5,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 
 async function loadScripts() {
-  const gate = await import(path.join(root, 'scripts', 'check-migration-drift.mjs'));
-  const probe = await import(path.join(root, 'scripts', 'probe-migration-drift.mjs'));
+  const gate = await import(pathToFileURL(path.join(root, 'scripts', 'check-migration-drift.mjs')).href);
+  const probe = await import(pathToFileURL(path.join(root, 'scripts', 'probe-migration-drift.mjs')).href);
   return { gate, probe };
 }
 

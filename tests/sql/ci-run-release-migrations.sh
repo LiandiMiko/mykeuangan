@@ -82,3 +82,8 @@ apply supabase/migrations/20261231090100_dormancy_reminder_catchup.sql
 apply tests/sql/dormancy-grace-regression.sql
 apply tests/sql/dormancy-rebase-schedule-regression.sql
 apply tests/sql/dormancy-reminder-catchup-regression.sql
+# Gelombang 8 paket C (kandidat, belum dipasang): edge_errors + alarm per jam,
+# retensi tabel percobaan lewat purge_cron_logs; regresi retensi lama diulang.
+apply tests/sql/candidate-g8-edge-errors.sql
+apply tests/sql/g8-edge-errors-regression.sql
+apply tests/sql/cron-watchdog-regression.sql

@@ -102,6 +102,11 @@ function createFakeDb(seed = {}, hooks = {}) {
         if (row.id == null) row.id = `gen-${idCounter++}`;
         const keys = (this.upsertOpts && this.upsertOpts.onConflict ? String(this.upsertOpts.onConflict).split(',') : []).map((s) => s.trim()).filter(Boolean);
         const idx = keys.length ? table.findIndex((r) => keys.every((k) => String(r[k]) === String(row[k]))) : -1;
+        // ignoreDuplicates = ON CONFLICT DO NOTHING: baris lama tetap, nol baris kembali.
+        if (idx >= 0 && this.upsertOpts && this.upsertOpts.ignoreDuplicates) {
+          calls.upserts.push({ table: this.table, row: plain(row), ignored: true });
+          return Promise.resolve({ data: [], error: null });
+        }
         if (idx >= 0) table[idx] = { ...table[idx], ...row };
         else table.push(row);
         calls.upserts.push({ table: this.table, row: plain(row) });

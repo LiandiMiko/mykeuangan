@@ -126,6 +126,58 @@ latihan restore** hijau tanpa notice "dilewati", dengan tabel status
 `public.wallets`, dan tabel kunci lain di ringkasan run. Artifact
 `db-backup-encrypted` hanya muncul bila langkah 3.4 diaktifkan.
 
+## Arsip otomatis ke bucket privat (G8, opsional)
+
+Sesudah latihan restore lolos, workflow bisa menyalin bundel yang sama
+(`.tar.age` + `.sha256`, tetap terenkripsi) ke bucket privat
+S3-compatible di prefix `db-backup/`. Tanpa secret di bawah, langkah ini
+dilewati dengan notice dan perilaku workflow sama seperti sebelumnya.
+Bila hanya sebagian secret yang diisi, job merah supaya konfigurasi
+setengah jadi tidak terlihat seperti backup tersimpan.
+
+Dua pilihan yang ditimbang:
+
+| Opsi | Kelebihan | Kekurangan | Status |
+| --- | --- | --- | --- |
+| **Cloudflare R2** (atau S3-compatible lain) lewat `aws s3 cp --endpoint-url` | Di luar Supabase, jadi bencana di project Supabase tidak ikut menghapus arsip; token bisa dibatasi ke satu bucket dengan izin tulis saja; lifecycle rule bawaan; AWS CLI sudah ada di runner GitHub | Butuh akun Cloudflare dan empat secret | **Diimplementasikan** |
+| Supabase Storage bucket privat (Storage API + service key) | Tidak perlu layanan baru | Arsip tinggal di project yang sama dengan yang di-backup; butuh kunci service_role di GitHub (akses penuh DB), jauh lebih luas dari yang perlu | Tidak dipakai |
+
+### Langkah pemilik (R2)
+
+1. Cloudflare Dashboard → **R2** → **Create bucket** (mis.
+   `mykeuguech-db-backup`), lokasi otomatis, akses publik **tetap mati**.
+2. **R2 → Manage API tokens → Create API token**: izin **Object Read &
+   Write**, *Specify bucket* → hanya bucket tadi, TTL sesuai kebiasaan
+   rotasi. Catat *Access Key ID*, *Secret Access Key*, dan endpoint
+   `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`.
+3. Retensi lewat lifecycle bucket, bukan workflow: bucket → **Settings →
+   Object lifecycle rules → Add rule** → prefix `db-backup/` → *Delete
+   objects* sesudah **35 hari** (harian = sekitar 35 bundel). Untuk
+   cadangan bulanan lebih lama, pindahkan satu bundel per bulan secara
+   manual ke prefix lain di luar aturan itu.
+4. GitHub → Settings → Environments → `backup` → **Environment
+   secrets**:
+
+| Nama secret (Environment `backup`) | Isi |
+| --- | --- |
+| `BACKUP_S3_BUCKET` | nama bucket langkah 1 |
+| `BACKUP_S3_ENDPOINT` | endpoint langkah 2 (wajib `https://`) |
+| `BACKUP_S3_ACCESS_KEY_ID` | Access Key ID langkah 2 |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | Secret Access Key langkah 2 |
+
+5. Jalankan workflow manual sekali. Ringkasan run menulis "Arsip bucket
+   privat: <nama bundel> tersimpan di prefix db-backup/", dan objeknya
+   terlihat di bucket.
+
+Workflow memakai region `auto` dan mematikan checksum tambahan AWS CLI
+(`AWS_REQUEST_CHECKSUM_CALCULATION=when_required`) karena R2 tidak
+mendukung semua algoritmanya. Untuk penyedia S3-compatible lain, isi
+endpoint penyedia itu; region `auto` mungkin perlu diganti di workflow.
+
+Kunci R2 hanya bisa menulis/membaca bucket itu dan isinya terenkripsi
+age, jadi kebocoran kunci R2 tidak membuka data. Kunci privat age tetap
+hanya di pengelola password pemilik.
+
 ## Backup manual ke storage privat
 
 Untuk arsip jangka panjang tanpa artifact publik, jalankan skrip yang
@@ -144,8 +196,8 @@ storage privat.
 
 ## Restore manual / restore sungguhan
 
-Butuh Docker, age 1.3+, dan bundel `.tar.age` (dari artifact opt-in
-atau arsip privat pemilik).
+Butuh Docker, age 1.3+, dan bundel `.tar.age` (dari artifact opt-in,
+bucket R2 `db-backup/`, atau arsip privat pemilik).
 
 ```bash
 # 1. Jalankan Postgres 17 kosong.
@@ -187,6 +239,6 @@ yang sama dipakai, tetapi skema `auth` dipulihkan dengan
   internal) bisa gagal dibuat di Postgres biasa. Itu dicatat sebagai
   jumlah "error objek" dan tidak menggagalkan latihan selama data
   tabel kunci lengkap.
-- Tanpa `BACKUP_UPLOAD_ARTIFACT=true` workflow hanya membuktikan
-  backup + restore berjalan; salinan yang bisa dipulihkan harus
-  disimpan pemilik di storage privat.
+- Tanpa `BACKUP_UPLOAD_ARTIFACT=true` dan tanpa secret `BACKUP_S3_*`
+  workflow hanya membuktikan backup + restore berjalan; salinan yang
+  bisa dipulihkan harus disimpan pemilik di storage privat.

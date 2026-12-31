@@ -10,7 +10,8 @@
     "G7 (web/UI): tests/g7-ui-bahasa-performa.test.js dan tests/v341-debt.test.js ikut dikunci.",
     "Audit 098 (Q-25): hitungan 31 Des 2026 untuk berkas yang berubah di Gelombang 7; g7-k4-komentar-build, audit-pasca-update-besar, v331-telegram-menu, v340-pola-tagihan, v340-kurs-otomatis, v340-paylater-kredit, v340-riwayat-mutasi dan regresi SQL debt-archive serta fx-rates-daily ikut dikunci.",
     "Gelombang 7 review akatsuki #1: tests/g7-account-cleanup-token-log.test.js ikut dikunci.",
-    "S2 Edge (audit v3.30-3.42): tests/s2-token-log-edge.test.js ikut dikunci."
+    "S2 Edge (audit v3.30-3.42): tests/s2-token-log-edge.test.js ikut dikunci.",
+    "Gelombang 8 paket C (operasional): tests/g8-operasional.test.js dan regresi SQL g8-edge-errors ikut dikunci; v340-kurs-otomatis, wave3-edge-functions dan rotasi-kunci-s1-s2-s5 dinaikkan ke hitungan 31 Des 2026."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -184,6 +185,22 @@
     "tests/s2-token-log-edge.test.js": {
       "tests": 3,
       "asserts": 15
+    },
+    "tests/g8-operasional.test.js": {
+      "tests": 19,
+      "asserts": 177
+    },
+    "tests/sql/g8-edge-errors-regression.sql": {
+      "tests": 0,
+      "asserts": 25
+    },
+    "tests/wave3-edge-functions.test.js": {
+      "tests": 31,
+      "asserts": 209
+    },
+    "tests/rotasi-kunci-s1-s2-s5.test.js": {
+      "tests": 25,
+      "asserts": 129
     }
   }
 }

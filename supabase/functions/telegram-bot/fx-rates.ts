@@ -170,3 +170,76 @@ export function compareFxWithPrevious(
   }
   return { ok: true };
 }
+
+// Sumber kedua independen (G8): kurs referensi ECB lewat Frankfurter.
+// currency-api dan ECB tidak berbagi jalur distribusi, jadi sumber
+// pertama yang dibajak tidak lolos hanya karena masih di dalam
+// FX_RATE_BOUNDS dan di bawah 10% dari kemarin. ECB tidak menerbitkan
+// SAR dan tidak terbit di akhir pekan/libur; mata uang yang absen
+// dilewati dan tanggal ECB boleh tertinggal FX_SECOND_MAX_LAG_DAYS.
+export const FX_SECOND_SOURCE = 'frankfurter-ecb';
+export const FX_CROSS_TOLERANCE = 0.02;
+export const FX_SECOND_MAX_LAG_DAYS = 5;
+
+export function fxSecondSourceUrl(dateIso: string): string | null {
+  if (isoDayToUtcMs(dateIso) === null) return null;
+  const symbols = ['IDR', ...FX_CURRENCIES.filter((c) => c !== 'EUR')].join(',');
+  return `https://api.frankfurter.dev/v1/${dateIso}?base=EUR&symbols=${symbols}`;
+}
+
+export type FxSecondOpinion = { ok: true; date: string; rates: Record<string, number> } | { ok: false; error: string };
+
+// Payload Frankfurter: { base: 'EUR', date: 'YYYY-MM-DD', rates: { IDR: 19604.82, USD: 1.0597, ... } }
+// dengan nilai = unit mata uang per 1 EUR. Rupiah per 1 unit X =
+// IDR / X; untuk EUR langsung nilai IDR.
+export function parseSecondSourcePayload(json: unknown, opts: { expectedDate: string }): FxSecondOpinion {
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { ok: false, error: 'payload bukan objek' };
+  const body = json as { base?: unknown; date?: unknown; rates?: unknown };
+  if (body.base !== 'EUR') return { ok: false, error: 'base bukan EUR' };
+  const date = typeof body.date === 'string' ? body.date : '';
+  const dateMs = isoDayToUtcMs(date);
+  const expectedMs = isoDayToUtcMs(opts.expectedDate);
+  if (dateMs === null || expectedMs === null) return { ok: false, error: 'tanggal tidak valid' };
+  if (dateMs > expectedMs) return { ok: false, error: `tanggal ${date} sesudah ${opts.expectedDate}` };
+  if (expectedMs - dateMs > FX_SECOND_MAX_LAG_DAYS * 86400000) return { ok: false, error: `data ${date} terlalu lama` };
+  if (!body.rates || typeof body.rates !== 'object' || Array.isArray(body.rates)) return { ok: false, error: 'payload tanpa rates' };
+  const table = body.rates as Record<string, unknown>;
+  const idrPerEur = typeof table.IDR === 'number' ? table.IDR : NaN;
+  if (!Number.isFinite(idrPerEur) || idrPerEur <= 0) return { ok: false, error: 'IDR tidak ada' };
+  const rates: Record<string, number> = {};
+  for (const code of FX_CURRENCIES) {
+    if (code === 'EUR') { rates.EUR = idrPerEur; continue; }
+    const perEur = typeof table[code] === 'number' ? table[code] as number : NaN;
+    if (Number.isFinite(perEur) && perEur > 0) rates[code] = idrPerEur / perEur;
+  }
+  return { ok: true, date, rates };
+}
+
+// Bandingkan baris sumber pertama dengan pendapat kedua. Mata uang yang
+// tidak ada di sumber kedua dilewati (mis. SAR); satu saja berbeda lebih
+// dari tolerance = run ditolak tanpa menulis.
+export function crossCheckFx(
+  rows: FxRow[],
+  second: { date: string; rates: Record<string, number> },
+  tolerance: number = FX_CROSS_TOLERANCE,
+): { ok: true; compared: string[]; skipped: string[] } | { ok: false; error: string } {
+  const compared: string[] = [];
+  const skipped: string[] = [];
+  const off: string[] = [];
+  for (const r of rows) {
+    const ref = second.rates[r.currency];
+    if (!Number.isFinite(ref) || ref <= 0) { skipped.push(r.currency); continue; }
+    compared.push(r.currency);
+    const diff = r.rate_idr / ref - 1;
+    if (Math.abs(diff) > tolerance + 1e-9) {
+      off.push(`${r.currency} ${diff > 0 ? '+' : ''}${(diff * 100).toFixed(1)}%`);
+    }
+  }
+  if (off.length) {
+    return {
+      ok: false,
+      error: `beda > ${Math.round(tolerance * 100)}% dari ${FX_SECOND_SOURCE} ${second.date}: ${off.join(', ')}`,
+    };
+  }
+  return { ok: true, compared, skipped };
+}

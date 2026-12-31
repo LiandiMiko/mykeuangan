@@ -155,6 +155,12 @@ $$);
 -- 21:00 UTC, panggilan SQL langsung (pola mk-webauthn-purge, tanpa
 -- Vault/Edge). Simpan 14 hari cron.job_run_details; cron_job_runs
 -- minimal 30 hari; client_errors + cron_alert_deliveries 30 hari.
+-- G8 (kandidat tests/sql/candidate-g8-edge-errors.sql): fungsi yang
+-- sama ikut membersihkan edge_errors + edge_error_alerts (30 hari),
+-- admin_reauth_attempts / telegram_pairing_attempts /
+-- telegram_otp_creation_attempts (90 hari), dan admin_notifications
+-- yang sudah dibaca (180 hari). Jadwal dan nama job tidak berubah;
+-- cukup pasang migrasinya.
 select cron.unschedule('mk-cron-log-retention') where exists (select 1 from cron.job where jobname = 'mk-cron-log-retention');
 select cron.schedule('mk-cron-log-retention', '0 21 * * *', $$
   select public.purge_cron_logs(14);
