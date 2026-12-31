@@ -5,7 +5,7 @@ Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md
 **Terakhir diperbarui:** 1 Januari 2027, integrasi Gelombang 8a (kandidat v3.44.0, branch `feat/gelombang-8a`), audit 099.
 **Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`, PR #126 di `a0aed20`. Kartu ID dan EN diperluas dari delapan menjadi 13 poin di branch `docs/lengkapi-rilis-343`. Versi dan APK tetap.
 
-PR #131 pada `c606ef8` lulus empat workflow. Koreksi sesudahnya memerlukan CI ulang. Saat pemeriksaan, ledger terakhir `20261231083622` dan cron cleanup tetap dijeda. Teks privasi dan syarat perlu diselaraskan lagi jika jadwal ini diaktifkan.
+PR #131 pada `c606ef8` lulus empat workflow. Review ulang R3 selesai pada `d1509bd`. Dua tes teks privasi dan syarat yang gagal pada UTC dan WIB disesuaikan dengan keterangan ID dan EN. Periksa hasil CI terbaru PR sebelum tindakan produksi. Saat pemeriksaan, ledger terakhir `20261231083622` dan cron cleanup tetap dijeda. Teks privasi dan syarat perlu diselaraskan lagi jika jadwal ini diaktifkan.
 
 ## Ringkas: yang menunggu
 

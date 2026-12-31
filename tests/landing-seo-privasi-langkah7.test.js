@@ -183,8 +183,9 @@ test('privasi ID: foto struk, subprosesor, lokasi, retensi, kontak lengkap', () 
     'bucket bersifat privat',
     'signed URL',
     'kedaluwarsa dalam 10 menit',
-    'Menghapus akun',
-    'ikut menghapus berkas foto struk',
+    'Saat akun dihapus, server mencoba menghapus semua foto di folder akun',
+    'foto bisa tetap tersimpan meski akun sudah dihapus',
+    'Pemrosesan otomatis antrean saat ini dijeda',
     'Subprosesor &amp; Lokasi Server',
     'ap-southeast-2',
     'Sydney',
@@ -196,7 +197,7 @@ test('privasi ID: foto struk, subprosesor, lokasi, retensi, kontak lengkap', () 
     'belum memiliki alamat email khusus privasi',
     'github.com/LiandiMiko/mykeuangan',
     'jangan menuliskan data keuangan',
-    'Diperbarui: 31 Desember 2026'
+    'Diperbarui: 1 Januari 2027'
   ]) {
     assert.ok(privacy.includes(phrase), `privasi ID harus memuat: ${phrase}`);
   }
@@ -225,6 +226,8 @@ test('privasi EN: ringkasan mencakup poin wajib yang sama', () => {
   for (const phrase of [
     'not end-to-end encryption',
     'Receipt photos',
+    'Automatic queue processing is currently paused',
+    'photos may remain after account deletion',
     'private Supabase Storage bucket',
     'EXIF/GPS',
     'signed URLs that expire in 10 minutes',
@@ -269,7 +272,9 @@ test('syarat selaras: BYOK, zakat bukan fatwa, foto struk, auto-delete', () => {
     '30 hari kalender',
     'hari ke-29',
     'not a fatwa',
-    'Diperbarui: 28 Desember 2026'
+    'Penghapusan otomatis karena tidak aktif saat ini dinonaktifkan',
+    'deletion for inactivity is currently disabled',
+    'Diperbarui: 1 Januari 2027'
   ]) {
     assert.ok(terms.includes(phrase), `syarat harus memuat: ${phrase}`);
   }
