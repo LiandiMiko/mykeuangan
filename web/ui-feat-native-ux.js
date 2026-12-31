@@ -803,7 +803,7 @@
     if (!isBiolockEnrolled() && typeof feat7.enableBiolockFlow === 'function' && feat7.biolock) { await feat7.enableBiolockFlow(); return; }
     if (!localStorage.getItem('mk_app_pin_hash')) {
       await waitSwalClosed();
-      Swal.fire({ icon: 'info', title: msg('Atur PIN Dulu', 'Set PIN First'), text: msg('Simpan PIN 4–6 digit terlebih dahulu sebelum mengaktifkan biometrik.', 'Save a 4–6 digit PIN before enabling biometrics.'), customClass: { popup: getSwalClass() } });
+      Swal.fire({ icon: 'info', title: msg('Atur PIN Dulu', 'Set PIN First'), text: msg('Simpan PIN 6 digit terlebih dahulu sebelum mengaktifkan biometrik.', 'Save a 6-digit PIN before enabling biometrics.'), customClass: { popup: getSwalClass() } });
       return;
     }
     if (isBiometricUnlockEnabled()) {
