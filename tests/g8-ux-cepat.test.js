@@ -187,6 +187,21 @@ test('G8-1 sisa budget: angka sama dengan summarizePeriod (sumber halaman Budget
   assert.equal(info.level, 'warning');
 });
 
+test('G8-1 sisa budget: rollover/sinking fund ikut plan seperti halaman Budgeting', () => {
+  const budgets = [
+    { id: 'b0', kategori: 'Makan', bulan: '2026-11', jumlah: 1000000 },
+    { id: 'b1', kategori: 'Makan', bulan: '2026-12', jumlah: 1000000, rolloverEnabled: true }
+  ];
+  const transactions = [tx('t0', '2026-11-10', 'Pengeluaran', 'Makan', 600000), tx('t1', '2026-12-03', 'Pengeluaran', 'Makan', 900000)];
+  const { sandbox, DB } = loadForm({ DB: { budgets, transactions } });
+  const info = sandbox.mkBudgetLeft.info('Makan', '2026-12-15', 'Pengeluaran', 'IDR');
+  const roll = FA.computeBudgetRollovers(DB.budgets, DB.transactions, '2026-12', 1).byCategoryKey.get('makan');
+  assert.equal(roll.rolloverAmount, 400000);
+  assert.equal(info.plan, 1400000, 'plan = budget + rollover (buildBudgetItemHtml)');
+  assert.equal(info.remaining, 500000);
+  assert.equal(info.level, 'ok', '900rb dari 1,4 jt = 64%, bukan peringatan 90%');
+});
+
 test('G8-1 ambang paritas bot: <80 aman, 80..100 peringatan, >100 over', () => {
   assert.match(planningTs, /if \(pct < 80\) return;/, 'bot: di bawah 80% diam');
   assert.match(planningTs, /const isOver = pct > 100;/, 'bot: over hanya di atas 100%');

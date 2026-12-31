@@ -113,13 +113,25 @@
     const normalize = (v) => (typeof lib.normalizeCategoryKey === 'function' ? lib.normalizeCategoryKey(v) : String(v || '').trim().toLocaleLowerCase());
     const row = ((summary && summary.rows) || []).find((r) => normalize(r.category) === key);
     if (!row || !(Number(row.plan) > 0)) return null;
-    const percent = (row.actual / row.plan) * 100;
+    // Halaman Budgeting memakai plan = budget + rollover (sinking fund).
+    let rolloverAmount = 0;
+    if (typeof lib.computeBudgetRollovers === 'function') {
+      try {
+        const rollovers = root.mkAgg && typeof root.mkAgg.rollovers === 'function'
+          ? root.mkAgg.rollovers(period)
+          : lib.computeBudgetRollovers(DB.budgets || [], DB.transactions || [], period, DB.payrollDay);
+        const entry = rollovers && rollovers.byCategoryKey && rollovers.byCategoryKey.get(key);
+        rolloverAmount = entry ? (Number(entry.rolloverAmount) || 0) : 0;
+      } catch (_) { rolloverAmount = 0; }
+    }
+    const plan = row.plan + rolloverAmount;
+    const percent = (row.actual / plan) * 100;
     return {
       category: row.category,
       period,
-      plan: row.plan,
+      plan,
       actual: row.actual,
-      remaining: row.plan - row.actual,
+      remaining: plan - row.actual,
       percent,
       level: budgetLevelOf(percent)
     };
