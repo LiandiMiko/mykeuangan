@@ -91,7 +91,7 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-31-v3.43.0" data-topics="security ui-ux"
+    <article data-release-card data-release-id="2026-12-31-v3.43.0" data-topics="security ui-ux reports"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
@@ -105,14 +105,18 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.43.0: <span data-i18n="updates.v3430_lead">Bahasa</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3430_rest">dan privasi</span></h3>
+          <h3 class="text-base font-bold">Update v3.43.0: <span data-i18n="updates.v3430_lead">Gelombang 7</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3430_rest">· Telegram, bahasa dan privasi</span></h3>
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">Tombol Mini App lebih mudah dibaca</dt>
             <dd>Di Mini App Telegram, teks tombol, batang grafik dan garis fokus memakai warna yang cukup kontras pada kelima tema, terang maupun gelap.</dd>
             <dt class="font-semibold">Dialog akun mengikuti bahasa aplikasi</dt>
             <dd>Dialog penangguhan akun, pemberitahuan sesi berakhir, permintaan buka akun di panel admin dan halaman periksa struk dari bot tampil dalam bahasa pilihanmu, Indonesia atau Inggris.</dd>
             <dt class="font-semibold">Atur mode privat bot dari Pengaturan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="Lihat langsung: Atur mode privat bot dari Pengaturan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Nyalakan mode privat agar bot Telegram tidak menampilkan nominal di balasan chat. Ringkasan dan pengingat terjadwal tetap dikirim. Saat kamu mematikannya, aplikasi meminta konfirmasi lebih dulu.</dd>
+            <dd>Nyalakan mode privat agar bot Telegram tidak menampilkan nominal di balasan chat. Ringkasan dan pengingat terjadwal tetap dikirim. Mode privat hanya bisa dimatikan dari Pengaturan aplikasi setelah kamu mengonfirmasi. Bot juga menyamarkan token akses dalam catatan kesalahan.</dd>
+            <dt class="font-semibold">Utang di Telegram mengikuti catatan aktif <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat langsung: Utang di Telegram mengikuti catatan aktif"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Total utang di bot kini mencakup tagihan kartu kredit dan PayLater dalam rupiah. Bot melewati pengingat utang yang diarsipkan. Untuk memakai lagi nama utang pribadi atau piutang yang diarsipkan, pulihkan kartunya di aplikasi.</dd>
+            <dt class="font-semibold">Saat konfirmasi Telegram kedaluwarsa <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="Lihat langsung: Saat konfirmasi Telegram kedaluwarsa"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Jika pratinjau sudah kedaluwarsa, bot memberi tahu bahwa ketukan itu tidak menyimpan transaksi. Cek Histori sebelum mencoba lagi agar transaksi yang sudah berhasil tidak tercatat dua kali.</dd>
             <dt class="font-semibold">Minimal bayar kartu dolar sampai sen <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="Lihat langsung: Minimal bayar kartu dolar sampai sen"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>Pada kartu kredit atau PayLater bervaluta asing, minimal bayar dihitung dan disimpan sampai sen, jadi $12,50 tidak lagi tersimpan sebagai $13. Dompet rupiah tetap dibulatkan ke rupiah penuh.</dd>
             <dt class="font-semibold">Utang yang diarsipkan keluar dari jatuh tempo <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Utang yang diarsipkan keluar dari jatuh tempo"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
@@ -123,6 +127,12 @@
             <dd>Di aplikasi Android, saat Sembunyikan nominal aktif, notifikasi tagihan hanya berbunyi Tagihan rutin jatuh tempo tanpa nama dan jumlah. Salinan terenkripsi otomatis di perangkat ini dihapus saat kamu keluar dari akun.</dd>
             <dt class="font-semibold">Halaman awal lebih ringan</dt>
             <dd>Komentar pengembang tidak lagi ikut terunduh saat aplikasi dibuka, sehingga muatan awal berkurang sekitar 33 KB terkompresi.</dd>
+            <dt class="font-semibold">Pengingat akun tidak aktif</dt>
+            <dd>Penghapusan otomatis karena akun tidak aktif masih dinonaktifkan. Jika jadwal ini diaktifkan nanti, pengingat yang terlewat bisa menyusul satu per satu. Penangguhan harus menunggu pengingat hari ke-14.</dd>
+            <dt class="font-semibold">Pemeriksaan data dan undangan <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["workspace"]' aria-label="Lihat langsung: Pemeriksaan data dan undangan"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Server kini memakai lima indeks tambahan untuk pencarian data. Pemeriksaan akses ke undangan ruang kerja juga diperbarui. Hak akses anggota tetap sama.</dd>
+            <dt class="font-semibold">Peringatan untuk jadwal yang dijeda</dt>
+            <dd>Admin tidak lagi menerima peringatan saat tugas sengaja dijeda. Jika jadwal hilang atau tugas aktif terlambat, sistem tetap memeriksanya.</dd>
           </dl>
           <dl class="mt-3 space-y-2 text-sm" lang="en">
             <dt class="font-semibold">Easier-to-read Mini App buttons</dt>
@@ -130,7 +140,11 @@
             <dt class="font-semibold">Account dialogs follow your language</dt>
             <dd>Account suspension dialogs, the session-ended notice, reactivation requests in the admin panel and the bot receipt review page appear in the language you chose, Indonesian or English.</dd>
             <dt class="font-semibold">Set bot private mode in Settings <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["telegram-pengingat"]' aria-label="See it directly: Set bot private mode in Settings"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
-            <dd>Turn on private mode so the Telegram bot hides amounts in its chat replies. Scheduled summaries and reminders are still sent. Turning it off asks for confirmation first.</dd>
+            <dd>Turn on private mode so the Telegram bot hides amounts in its chat replies. Scheduled summaries and reminders are still sent. You can turn it off only in the app’s Settings after confirming. The bot also masks access tokens in error logs.</dd>
+            <dt class="font-semibold">Telegram follows your active debts <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See it directly: Telegram follows your active debts"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The bot now includes IDR credit card and PayLater bills in your debt total. It skips reminders for archived debts. To reuse an archived personal debt or receivable name, restore its card in the app.</dd>
+            <dt class="font-semibold">When a Telegram confirmation expires <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="See it directly: When a Telegram confirmation expires"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>If a preview expires, the bot tells you that the tap saved nothing. Check History before retrying so you don’t enter a transaction that already went through.</dd>
             <dt class="font-semibold">Card minimum payments keep cents <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["utang-piutang"]' aria-label="See it directly: Card minimum payments keep cents"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
             <dd>For foreign-currency credit cards and PayLater wallets, the minimum payment is calculated and saved to the cent, so $12.50 is no longer stored as $13. Rupiah wallets still round to whole rupiah.</dd>
             <dt class="font-semibold">Archived debts leave the due list <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Archived debts leave the due list"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
@@ -141,6 +155,12 @@
             <dd>On Android, while Hide amounts is on, bill reminders read Recurring bill due with no name or amount. Encrypted automatic copies on this device are removed when you sign out.</dd>
             <dt class="font-semibold">A lighter first load</dt>
             <dd>Developer comments are no longer downloaded when the app opens, trimming about 33 KB (compressed) from the initial load.</dd>
+            <dt class="font-semibold">Inactive account reminders</dt>
+            <dd>Automatic deletion for inactivity remains off. If the schedule is enabled later, missed reminders can be sent one at a time. Suspension must wait for the day 14 reminder.</dd>
+            <dt class="font-semibold">Data lookups and invitations <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["workspace"]' aria-label="See it directly: Data lookups and invitations"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The server now uses five additional indexes to look up related records. We also updated how access to workspace invitations is checked. Member permissions stay the same.</dd>
+            <dt class="font-semibold">Alerts for paused schedules</dt>
+            <dd>Admins no longer get overdue alerts for tasks paused on purpose. The system still checks for missing schedules and overdue active tasks.</dd>
           </dl>
         </div>
       </div>

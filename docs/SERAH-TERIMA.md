@@ -2,8 +2,8 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, rekonsiliasi akhir Gelombang 7, audit 096 dan 098.
-**Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`.
+**Terakhir diperbarui:** 31 Desember 2026, pelengkap kartu web Gelombang 7, audit 098.
+**Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`, PR #126 di `a0aed20`. Kartu ID dan EN diperluas dari delapan menjadi 13 poin di branch `docs/lengkapi-rilis-343`. Versi dan APK tetap.
 
 ## Ringkas: yang menunggu
 
