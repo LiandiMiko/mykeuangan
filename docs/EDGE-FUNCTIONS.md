@@ -103,16 +103,109 @@ Job `fx_rates` (hanya jalur `x-cron-secret`, jadwal `mk-fx-rates`
   kurs), admin memeriksa sumbernya lalu menyisipkan satu baris
   pembanding baru secara manual (SQL Editor, `service_role`) sebelum
   menjalankan job lagi.
+- Sumber kedua independen (G8): kurs referensi ECB lewat Frankfurter
+  (`api.frankfurter.dev/v1/<tanggal>?base=EUR`), dihitung ulang ke Rupiah
+  per unit. Sebelum upsert, tiap mata uang yang ada di kedua sumber
+  dibandingkan; beda lebih dari 2% = run error tanpa tulis, alasannya
+  (mata uang, persen, tanggal ECB) tercatat di `cron_job_runs.error`.
+  ECB tidak menerbitkan SAR dan tidak terbit di akhir pekan/libur: SAR
+  dilewati, dan tanggal ECB boleh tertinggal sampai 5 hari. Sumber kedua
+  tidak tersedia (HTTP gagal, payload aneh, data terlalu lama) = run
+  tetap jalan dengan `fx_check: "unavailable"` dan `warning` di hasil
+  job; bila tersedia, hasil job memuat `fx_check: "ok"`,
+  `fx_compared`, dan `fx_skipped`.
 - Sesudah upsert, job menghapus baris kurs dengan tanggal WIB lebih tua
   dari 90 hari. Run tercatat di `cron_job_runs` sebagai `fx_rates`
   dan diawasi watchdog (ambang 26 jam).
 - Klien hanya membaca tabel ini untuk usulan di Pengaturan; kurs
   tersimpan pengguna tidak pernah ditulis job.
 
+## Catatan error Edge (`edge_errors`, G8, kandidat)
+
+Kandidat `tests/sql/candidate-g8-edge-errors.sql` (belum dipasang di
+produksi) menambah tabel `public.edge_errors` dan helper
+`supabase/functions/_shared/edge-error-log.ts`:
+
+- `logEdgeError(client, fungsi, kode, err)` menulis satu baris (nama
+  fungsi, kode pendek, pesan tersaring maks 300 karakter, waktu).
+  Best-effort: tidak pernah melempar, timeout 2 detik, gagal = `false`.
+  Token bot, URL bertoken, JWT, kunci `sb_*`, Bearer, email, UUID,
+  query string URL, dan deret angka panjang (chat id) disaring di helper
+  dan sekali lagi oleh trigger `edge_errors_guard` di database. Jangan
+  kirim body request, user id, atau email.
+- Tabel RLS tanpa policy, tanpa hak anon/authenticated; trigger
+  membuang baris bila satu fungsi sudah mencatat 500 baris dalam satu jam.
+- Alarm: `edge_errors_claim_alerts(now(), 20)` mengklaim fungsi dengan
+  lebih dari 20 error dalam 60 menit terakhir, sekali per fungsi per jam
+  WIB (`edge_error_alerts`, pola `cron_watchdog_claim_alerts`).
+  `formatEdgeErrorAlert` di helper menyusun pesan admin.
+- Retensi: `purge_cron_logs` (job `mk-cron-log-retention` yang sudah
+  ada) menghapus `edge_errors` dan `edge_error_alerts` lebih dari 30
+  hari, serta tabel percobaan (`admin_reauth_attempts`,
+  `telegram_pairing_attempts`, `telegram_otp_creation_attempts`) lebih
+  dari 90 hari dan `admin_notifications` yang sudah dibaca lebih dari
+  180 hari.
+
+Belum ada fungsi yang memanggil helper ini. Integrator memasangnya
+sesudah kandidat SQL dipasang: `logEdgeError` di blok `catch` tingkat
+atas tiap fungsi, dan pemanggilan `edge_errors_claim_alerts` +
+`formatEdgeErrorAlert` di job `cron_watchdog` (lepas klaim dengan
+DELETE di `edge_error_alerts` bila tidak ada kiriman yang berhasil).
+
 ## Deploy
 
-CI tidak men-deploy fungsi. Deploy tetap manual oleh pemilik (CLI
+PR dan push tidak pernah men-deploy fungsi. Deploy hanya lewat
+workflow manual `.github/workflows/edge-deploy.yml` (G8) atau, selama
+workflow itu belum diaktifkan, manual oleh pemilik (CLI
 `supabase functions deploy <nama>` yang membaca `verify_jwt` dari
 `config.toml`, atau MCP/dashboard dengan nilai yang sama seperti tabel
 di atas). Sesudah deploy, cocokkan `verify_jwt` di dashboard dengan
 tabel ini.
+
+### Deploy lewat workflow (G8)
+
+**Actions → Deploy Edge Function (manual) → Run workflow**, pilih branch
+`main` dan satu fungsi (atau `all`). Urutan job:
+
+1. Gerbang: run dari selain `main` ditolak; secret
+   `SUPABASE_ACCESS_TOKEN` atau `SUPABASE_PROJECT_REF` kosong ditolak
+   (gagal tertutup, merah, tidak ada deploy); ref project wajib 20 huruf
+   kecil/angka.
+2. Checkout commit yang dipilih, `node scripts/check-edge-functions.mjs`,
+   Deno 2.9.10 terpin, `deno check --frozen` semua entrypoint.
+3. `npx supabase@3.8.0 functions deploy <fungsi> --remote=<ref> --use-api --yes`.
+   `--no-verify-jwt` hanya untuk `telegram-bot` dan `account-cleanup`;
+   langkah ini membaca `verify_jwt` tiap fungsi di `config.toml` dan
+   berhenti bila nilainya tidak sama dengan tabel di atas. CLI 3.x memakai
+   `--remote=<ref>` sebagai pengganti `--project-ref`.
+4. Ringkasan job: fungsi, commit, versi CLI, dan keluaran
+   `supabase functions list` (versi per fungsi) untuk dicocokkan.
+
+Workflow memakai `permissions: contents: read` dan Environment
+`production`. Secret tidak pernah dicetak; CLI membaca token dari env.
+
+#### Langkah pemilik (sekali)
+
+1. Buat Personal Access Token khusus deploy di
+   [supabase.com/dashboard/account/tokens](https://supabase.com/dashboard/account/tokens)
+   (nama mis. `github-edge-deploy`, masa berlaku sependek yang nyaman).
+   Token ini memberi akses Management API ke semua project akun itu:
+   perlakukan seperti kata sandi, rotasi bila bocor.
+2. GitHub → **Settings → Environments → New environment** →
+   `production`.
+   - **Required reviewers**: tambahkan diri sendiri (setiap run menunggu
+     persetujuan).
+   - **Deployment branches and tags**: *Selected branches* → `main`.
+   - **Environment secrets**: `SUPABASE_ACCESS_TOKEN` (token langkah 1)
+     dan `SUPABASE_PROJECT_REF` (ref project, bagian subdomain
+     `<ref>.supabase.co`).
+   Jangan isi kedua secret ini sebagai secret repo biasa: secret repo
+   terbaca workflow mana pun tanpa reviewer.
+3. Uji dengan satu fungsi yang aman diulang (mis. `webauthn`), setujui
+   run, lalu cocokkan ringkasan versi dan `verify_jwt` di dashboard.
+4. Sesudah itu deploy berikutnya cukup lewat workflow; catat run-nya di
+   log produksi seperti deploy manual.
+
+Selama Environment belum dibuat, GitHub membuatnya otomatis saat run
+pertama TANPA reviewer, tetapi secret-nya kosong sehingga job berhenti di
+gerbang. Buat Environment dan reviewer sebelum mengisi secret.

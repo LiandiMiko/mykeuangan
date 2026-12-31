@@ -94,3 +94,8 @@ apply tests/sql/dormancy-reminder-catchup-regression.sql
 apply tests/sql/candidate-g8-telegram-unpaired.sql
 apply tests/sql/telegram-pending-kinds-regression.sql
 apply tests/sql/g8-telegram-unpaired-regression.sql
+# Gelombang 8 paket C (kandidat, belum dipasang): edge_errors + alarm per jam,
+# retensi tabel percobaan lewat purge_cron_logs; regresi retensi lama diulang.
+apply tests/sql/candidate-g8-edge-errors.sql
+apply tests/sql/g8-edge-errors-regression.sql
+apply tests/sql/cron-watchdog-regression.sql

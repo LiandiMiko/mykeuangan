@@ -439,7 +439,12 @@ export function streak(trx: Any[]): number {
 
 export const streakEmoji = (s: number) => (s >= 30 ? '🏆' : s >= 14 ? '🔥🔥' : s >= 7 ? '🔥' : s >= 3 ? '⭐' : s >= 1 ? '✨' : '💤');
 
-export async function setTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm' | 'wizard', payload: unknown, seconds = 300) {
+// 'undo' tidak lagi dipakai (G8): /undo dihapus karena tidak ada jalur yang
+// pernah mengisi slot itu. Nilai itu tetap sah di CHECK tabel; tipe di sini
+// sengaja tidak menerimanya supaya kode baru tidak menghidupkannya diam-diam.
+export type TempKind = 'pending' | 'lock' | 'batch' | 'confirm' | 'wizard';
+
+export async function setTemp(chat: number, kind: TempKind, payload: unknown, seconds = 300) {
   const { error } = await sb.from('telegram_pending').upsert(
     { chat_id: chat, kind, payload, expires_at: new Date(Date.now() + seconds * 1000).toISOString() },
     { onConflict: 'chat_id,kind' },
@@ -447,23 +452,41 @@ export async function setTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 
   if (error) throw error;
 }
 
-export async function getTemp(chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm' | 'wizard'): Promise<Any | null> {
+export async function getTemp(chat: number, kind: TempKind): Promise<Any | null> {
   const { data } = await sb.from('telegram_pending').select('payload')
     .eq('chat_id', chat).eq('kind', kind).gt('expires_at', new Date().toISOString()).maybeSingle();
   return data?.payload ?? null;
 }
 
-export const delTemp = (chat: number, kind: 'pending' | 'undo' | 'lock' | 'batch' | 'confirm' | 'wizard') =>
+export const delTemp = (chat: number, kind: TempKind) =>
   sb.from('telegram_pending').delete().eq('chat_id', chat).eq('kind', kind);
+
+// Klaim slot sementara secara atomik (G8, /batch). Baris kedaluwarsa milik
+// chat ini dibuang dulu, lalu INSERT ... ON CONFLICT (chat_id, kind) DO
+// NOTHING. Dua permintaan serentak sama-sama bisa membuang baris lama,
+// tetapi primary key hanya meloloskan satu INSERT; yang kalah menerima
+// nol baris. true = slot milik pemanggil, false = sudah dipegang.
+export async function claimTemp(chat: number, kind: TempKind, payload: unknown, seconds: number): Promise<boolean> {
+  const now = new Date();
+  const purge = await sb.from('telegram_pending').delete()
+    .eq('chat_id', chat).eq('kind', kind).lte('expires_at', now.toISOString());
+  if (purge.error) throw purge.error;
+  const { data, error } = await sb.from('telegram_pending').upsert(
+    { chat_id: chat, kind, payload, expires_at: new Date(now.getTime() + seconds * 1000).toISOString() },
+    { onConflict: 'chat_id,kind', ignoreDuplicates: true },
+  ).select('chat_id');
+  if (error) throw error;
+  return Array.isArray(data) && data.length > 0;
+}
 
 export async function saveTx(c: Ctx, p: Tx, idempotencyKey?: string) {
   // Pertahanan terakhir (S14): tolak nominal di luar batas sebelum insert,
-  // supaya jalur yang lupa memvalidasi (mis. undo, confirm_save) tidak
+  // supaya jalur yang lupa memvalidasi (mis. confirm_save) tidak
   // bisa menulis angka raksasa ke DB.
   const check = validateNominal(p.nominal);
   if (!check.ok) throw new Error(check.error);
   // Pertahanan terakhir mata uang: dompet tujuan wajib IDR. Ini
-  // menutup semua jalur (tambah, AI, utang/piutang, undo, confirm)
+  // menutup semua jalur (tambah, AI, utang/piutang, confirm)
   // walau pemanggil lupa menyaring dompet valas.
   if (p.wallet_id) {
     const { data: w, error: wErr } = await sb.from('wallets')

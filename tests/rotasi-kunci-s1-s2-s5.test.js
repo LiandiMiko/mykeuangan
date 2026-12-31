@@ -392,7 +392,9 @@ test('v3.28 dedupe gitleaks: satu pemindaian per PR/push, verify required bergan
   assert.match(deploy, /\n  gitleaks:\r?\n    name: Secret scanning \(gitleaks\)\r?\n/);
   assert.doesNotMatch(scan, /name: Secret scanning \(gitleaks\)\r?\n\s+runs-on/, 'nama check tidak boleh dobel');
   const verify = deploy.split(/\r?\n  verify:\r?\n/)[1].split(/\r?\n  deploy:\r?\n/)[0];
-  assert.match(verify, /needs: gitleaks/);
+  // G8: verify juga menunggu job regression (suite UTC + WIB paralel).
+  assert.match(verify, /needs: \[gitleaks, regression\]/);
+  assert.match(verify, /"\$REGRESSION_RESULT" != "success"/);
   // Review F5: always(), bukan !cancelled(); langkah pertama gagal bila
   // gitleaks bukan success (termasuk cancelled/skipped).
   assert.match(verify, /if: \$\{\{ always\(\) \}\}/);

@@ -8,7 +8,7 @@ import { confirmPreview, handleMediaMessage, handleInsight } from './ai.ts';
 import { handleBudget, checkBudgetAlert, handleRecurring } from './planning.ts';
 import {
   handleStatus, handleSaldo, handleBulan, handleTambah, handleFreeText,
-  handleKategori, handleHapus, handleUndo, handleBatch, handleCari,
+  handleKategori, handleHapus, handleBatch, handleCari,
 } from './commands.ts';
 import { buildCorsHeaders, handleJob } from './jobs.ts';
 import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
@@ -158,7 +158,6 @@ async function handleMessage(c: Ctx, msg: Any) {
     '📅 transaksi bulan ini': () => handleBulan(c),
     '🏷️ kelola kategori': () => handleKategori(c, ''),
     '📚 lihat kategori': () => handleKategori(c, ''),
-    '↩️ undo terakhir': () => handleUndo(c),
     '📈 budget': () => handleBudget(c, ''),
     '🔄 recurring': () => handleRecurring(c, ''),
     '💡 insight ai': () => handleInsight(c),
@@ -174,7 +173,6 @@ async function handleMessage(c: Ctx, msg: Any) {
   if (cmd === '/saldo' || cmd === 'saldo') return handleSaldo(c);
   if (cmd === '/bulan' || cmd === 'bulan') return handleBulan(c);
   if (cmd === '/hapus' || cmd === 'hapus') return handleHapus(c);
-  if (cmd === '/undo' || cmd === 'undo') return handleUndo(c);
   if (cmd === '/insight' || cmd === 'insight' || cmd === '/analisis') return handleInsight(c);
   if (/^\/?(pengingat|reminders?)(\s|$)/i.test(text)) return handlePengingat(c, text.replace(/^\/?(pengingat|reminders?)\s*/i, ''));
   if (/^\/?(kategori)(\s|$)/i.test(text)) return handleKategori(c, text.replace(/^\/?kategori\s*/i, '').trim());
