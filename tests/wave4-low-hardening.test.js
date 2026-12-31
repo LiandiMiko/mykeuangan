@@ -17,7 +17,7 @@ const schemaSql = fs.readFileSync('db/schema.sql', 'utf8');
 const gitignore = fs.readFileSync('.gitignore', 'utf8');
 const deployYml = fs.readFileSync('.github/workflows/deploy.yml', 'utf8');
 const androidYml = fs.readFileSync('.github/workflows/android-build.yml', 'utf8');
-const readme = fs.readFileSync('README.md', 'utf8');
+const setupDoc = fs.readFileSync('docs/SETUP.md', 'utf8');
 const playstoreGuide = fs.readFileSync('docs/ANDROID_PLAYSTORE_GUIDE.md', 'utf8');
 const scheduleSql = fs.readFileSync('supabase/schedule.sql', 'utf8');
 const webauthnDraft = fs.readFileSync('supabase/migrations/20261128070000_wave3_webauthn.sql', 'utf8');
@@ -152,8 +152,8 @@ test('4.1 CI: SUPABASE_URL & SUPABASE_ANON_KEY pindah dari Variables ke Secrets'
   }
   assert.match(androidYml, /GitHub Repository Secrets SUPABASE_URL dan SUPABASE_ANON_KEY di Settings -> Secrets and variables -> Actions -> Secrets/);
   assert.doesNotMatch(androidYml, /Repository Variables SUPABASE_URL/);
-  assert.match(readme, /GitHub Repository Secrets/);
-  assert.match(readme, /SUPABASE_URL.*SUPABASE_ANON_KEY.*Secrets and variables → Actions → Secrets/);
+  assert.match(setupDoc, /GitHub Repository Secrets/);
+  assert.match(setupDoc, /SUPABASE_URL.*SUPABASE_ANON_KEY.*Secrets and variables → Actions → Secrets/);
   assert.match(playstoreGuide, /GitHub Repository Secrets \(`SUPABASE_URL` & `SUPABASE_ANON_KEY` di \*Settings → Secrets and variables → Actions → Secrets\*\)/);
 });
 

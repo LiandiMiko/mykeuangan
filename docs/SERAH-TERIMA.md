@@ -55,7 +55,7 @@ Rencana drop, **menunggu izin pemilik**:
 
 1. Buat migrasi baru dengan stempel sesudah migrasi terpasang terakhir. Isinya `drop function if exists public.purge_fx_rates_daily(integer);`.
 2. Hapus pemeriksaan grant fungsi itu dari `tests/sql/fx-rates-daily-regression.sql`, lalu ganti dengan pemeriksaan bahwa fungsinya sudah tidak ada.
-3. Perbarui README Step 81.
+3. Perbarui Step 81 di `docs/SETUP.md`.
 4. Minta izin dengan permintaan: "Pasang migrasi `<stempel>_drop_purge_fx_rates_daily.sql` ke produksi `usauytablxbiktnepwsi` lewat apply_migration". Catat kutipan izin dan `permintaan` di `docs/log-produksi.json`.
 
 ### Langkah produksi
@@ -72,7 +72,7 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
    - `SECURITY DEFINER`, `search_path=''`;
    - EXECUTE hanya untuk `service_role`, tidak untuk `anon` dan `authenticated`;
    - `mk-account-cleanup` tetap `active=false`.
-3. Pindahkan berkas kandidat ke `supabase/migrations/20261230140000_dormancy_rebase_schedule.sql` (`git mv`), tambah entri manifest berstatus `applied` dengan `ledgerVersion` dari ledger, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon README, ubah runner SQL CI ke path baru, lalu ubah README Step 83 menjadi "Sudah terpasang". Tes `tests/account-cleanup.test.js` otomatis membaca path baru.
+3. Pindahkan berkas kandidat ke `supabase/migrations/20261230140000_dormancy_rebase_schedule.sql` (`git mv`), tambah entri manifest berstatus `applied` dengan `ledgerVersion` dari ledger, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon migrasi `docs/SETUP.md`, ubah runner SQL CI ke path baru, lalu ubah Step 83 di `docs/SETUP.md` menjadi "Sudah terpasang". Tes `tests/account-cleanup.test.js` otomatis membaca path baru.
 4. Deploy `account-cleanup` dari commit yang sama, `verify_jwt=false`, tiga berkas: `index.ts`, `logic.ts`, `../_shared/supabase-key-from-env.ts`.
 5. Probe: GET 405, OPTIONS 200, POST tanpa secret 403.
 6. Jangan menyalakan `DORMANCY_ENABLED` dan jangan mengaktifkan cron `mk-account-cleanup`. Keduanya butuh keputusan pemilik yang terpisah.
@@ -89,7 +89,7 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 
 1. Pasang isi `tests/sql/candidate-watchdog-skip-paused.sql` dari commit `main` yang CI-nya hijau, lewat MCP `apply_migration` dengan nama `watchdog_skip_paused_cron`.
 2. Verifikasi read-only: baris ledger baru; `cron_jobs_paused()` SECURITY DEFINER, `search_path=""`, EXECUTE hanya `service_role`; `select * from public.cron_jobs_paused()` sebagai postgres mengembalikan `mk-account-cleanup`; badan `cron_watchdog_claim_alerts` memuat penyaring `paused`. Nilai ulang watchdog tanpa klaim: `account-cleanup` tidak lagi dinilai.
-3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon README, ubah runner SQL CI ke path baru, ubah README Step 85 menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
+3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon migrasi `docs/SETUP.md`, ubah runner SQL CI ke path baru, ubah Step 85 di `docs/SETUP.md` menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
 4. Tidak ada deploy Edge Function. Jangan ubah cron `mk-account-cleanup` maupun `DORMANCY_ENABLED`.
 5. Peringatan (review audit 096): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
 

@@ -21,5 +21,5 @@
 - [ ] Teks UI ID + EN di `src/i18n.html`; `data-action`; data pengguna di-escape
 - [ ] Modul baru dimuat malas; precache dihitung ulang
 - [ ] Kartu "Yang Baru" + tombol Lihat terdaftar; catatan `anti-slop/audit-NNN-*.md` lengkap (implementasi, review keamanan, verifikasi, pemulihan)
-- [ ] Migrasi: stempel lebih baru dari yang terpasang, manifest + README; perubahan produksi hanya atas izin pemilik
+- [ ] Migrasi: stempel lebih baru dari yang terpasang, manifest + langkah di `docs/SETUP.md`; perubahan produksi hanya atas izin pemilik
 - [ ] `docs/SERAH-TERIMA.md` diperbarui

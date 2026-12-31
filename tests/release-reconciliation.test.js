@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const read=p=>fs.readFileSync(p,'utf8');
 test('release: version, lockfile, update card and count stay synchronized',()=>{
  const pkg=JSON.parse(read('package.json')),lock=JSON.parse(read('package-lock.json'));
- const html=read('src/Index.html'),updates=read('src/updates.html'),readme=read('README.md');
+ const html=read('src/Index.html'),updates=read('src/updates.html'),readme=read('README.md'),setupDoc=read('docs/SETUP.md');
  assert.equal(lock.version,pkg.version);assert.equal(lock.packages[''].version,pkg.version);
  assert.ok(html.includes('name="app-version" content="'+pkg.version+'"'));
  assert.match(html,new RegExp('id="navUpdatesVersion"[^>]*>v'+pkg.version.replaceAll('.','\\.')+'<'));
@@ -16,7 +16,7 @@ test('release: version, lockfile, update card and count stay synchronized',()=>{
  assert.ok(updates.includes('Menampilkan '+cardCount+' rilis'));
  assert.ok(readme.includes('**v'+pkg.version+'**'));
  assert.ok(readme.includes('Version-v'+pkg.version+'-'));
- assert.ok(readme.includes('MyKeuGuech-v'+pkg.version+'-debug.apk'));
+ assert.ok(setupDoc.includes('MyKeuGuech-v'+pkg.version+'-debug.apk'));
 });
 test('release reconciliation: historical v3.20.38 card retained and migration mapping recorded',()=>{
  const updates=read('src/updates.html');
