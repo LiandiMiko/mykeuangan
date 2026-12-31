@@ -1942,6 +1942,12 @@
           // dan ikat sesi ke PIN (migrasi pengguna lama: bind pertama).
           lastVerifiedPin = pin;
           if (!(await ensurePinDataKeyAfterUnlock(pin))) {
+            // Keystore error sesaat saat membuka wrap DEK bukan alasan
+            // menahan aplikasi di layar pemulihan: coba lagi.
+            if (pinHwState.transient) {
+              await Swal.fire({ icon: 'error', title: t('pin.verify_failed'), text: t('security.pin_device_key_error'), customClass: { popup: getSwalClass() } });
+              continue;
+            }
             await Swal.fire({icon:'error',title:'Pemulihan PIN diperlukan',text:'Kunci lama dipertahankan. Jangan hapus penyimpanan lokal.'});
             return false;
           }

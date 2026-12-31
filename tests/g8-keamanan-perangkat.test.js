@@ -118,7 +118,7 @@ function makeFakeSb() {
 // Kunci Keystore palsu: HMAC-SHA256 dengan rahasia yang hanya ada di
 // "HP" ini. key = null berarti alias belum/tidak ada.
 function makeKeystore(keyBytes) {
-  const state = { key: keyBytes === undefined ? null : keyBytes, calls: [], failNext: 0 };
+  const state = { key: keyBytes === undefined ? null : keyBytes, calls: [], failNext: 0, failAt: 0 };
   return {
     state,
     install(sandbox) {
@@ -126,8 +126,9 @@ function makeKeystore(keyBytes) {
       sandbox.hasPinKeystoreKey = async () => Boolean(state.key);
       sandbox.pinKeystoreHmac = async (data, opts) => {
         state.calls.push({ data, create: Boolean(opts && opts.create) });
-        if (state.failNext > 0) {
-          state.failNext -= 1;
+        const failThis = state.failAt > 0 && state.calls.length === state.failAt;
+        if (state.failNext > 0 || failThis) {
+          if (!failThis) state.failNext -= 1;
           const err = new Error('Keystore sibuk');
           err.code = 'pepper_failed';
           throw err;
@@ -447,6 +448,27 @@ test('G8: Keystore error sesaat tidak dihitung PIN salah dan tidak menghapus apa
   assert.ok(texts.includes('security.pin_device_key_error'));
   assert.equal((await sandbox.__mkFeat.pinLock.readPinLockState()).attempts, 0);
   assert.equal(storage.getItem('mk_app_pin_hash'), hashBefore);
+});
+
+test('G8: Keystore error sesaat saat membuka wrap DEK (hash sudah cocok) -> coba lagi, bukan layar pemulihan', async () => {
+  const ks = makeKeystore();
+  const deviceA = makeSandbox({ keystore: ks });
+  assert.equal(await deviceA.__mkFeat.saveInitialAppPin(PIN6), true);
+  const storage = cloneStorage(deviceA.localStorage);
+  const wrapBefore = storage.getItem('mk_pin_data_key_wrap');
+  const dekBefore = await exportDekHex(deviceA);
+
+  // Panggilan HMAC ke-1 = cek hash (lolos), ke-2 = buka wrap DEK (gagal sesaat).
+  ks.state.calls.length = 0;
+  ks.state.failAt = 2;
+  const sandbox = makeSandbox({ storage, keystore: ks, swalQueue: [{ value: PIN6 }, {}, { value: PIN6 }] });
+  assert.equal(await sandbox.__mkFeat.verifyAppPinIfEnabled(), true, 'percobaan berikutnya membuka');
+  const titles = sandbox.Swal._calls.map((c) => c.title);
+  assert.ok(!titles.includes('Pemulihan PIN diperlukan'), 'error sesaat tidak menahan di layar pemulihan');
+  assert.ok(sandbox.Swal._calls.some((c) => c.text === 'security.pin_device_key_error'));
+  assert.equal((await sandbox.__mkFeat.pinLock.readPinLockState()).attempts, 0);
+  assert.equal(storage.getItem('mk_pin_data_key_wrap'), wrapBefore, 'wrap DEK tidak disentuh');
+  assert.equal(await exportDekHex(sandbox), dekBefore);
 });
 
 // ---------- bridge native ----------
