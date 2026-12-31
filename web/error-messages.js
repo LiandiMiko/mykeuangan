@@ -227,4 +227,17 @@
   root.localDateKey = localDateKey;
   root.localToday = localToday;
   root.isValidIsoDate = isValidIsoDate;
+
+  // Q-29 (G7): satu sumber id notifikasi lokal + kunci storage-nya.
+  // Dipakai ui-jatuh-tempo.js (jadwal H-3), ui-budget.js (pengingat
+  // evaluasi) dan supabase-auth.js (batal saat ganti akun/logout).
+  const LOCAL_NOTIFICATIONS = Object.freeze({
+    dueSoonBaseId: 2201,
+    dueSoonMax: 20,
+    dueSoonEnabledKey: 'mk_due_soon_notif_v1',
+    dueSoonSigKey: 'mk_due_soon_notif_sig_v1',
+    reviewReminderId: 339019
+  });
+  root.MK_LOCAL_NOTIFICATIONS = LOCAL_NOTIFICATIONS;
+  if (typeof module !== 'undefined' && module.exports) module.exports = { MK_LOCAL_NOTIFICATIONS: LOCAL_NOTIFICATIONS };
 })(typeof window !== 'undefined' ? window : globalThis);

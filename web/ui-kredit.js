@@ -116,15 +116,25 @@
 
   // Minimal bayar ala kartu kredit: nilai terbesar antara persen tagihan
   // dan nominal minimum, tidak melebihi tagihan. Tanpa pengaturan =
-  // tidak dikarang (amount null).
-  function minimumPayment(bill, meta) {
-    const b = Math.max(0, Math.round(Number(bill) || 0));
+  // tidak dikarang (amount null). C2: hitung dalam unit minor mata uang
+  // dompet (sen untuk USD/SGD, rupiah penuh untuk IDR), jadi tagihan
+  // $12.40 tidak tampil $12.00. Bagian persen dibulatkan ke atas.
+  function minimumPayment(bill, meta, currency) {
+    const decimals = core && typeof core.currencyDecimals === 'function' ? core.currencyDecimals(currency || 'IDR') : 0;
+    const unit = Math.pow(10, decimals);
+    const minor = (n) => Math.round((Number(n) || 0) * unit);
+    const b = Math.max(0, minor(bill));
     const pct = meta && Number(meta.minPayPct) > 0 ? Number(meta.minPayPct) : null;
-    const fixed = meta && Number(meta.minPayAmount) > 0 ? Math.round(Number(meta.minPayAmount)) : null;
+    const fixed = meta && Number(meta.minPayAmount) > 0 ? minor(meta.minPayAmount) : null;
     if (pct === null && fixed === null) return { amount: null, pctPart: null, fixedPart: null, configured: false };
-    if (!b) return { amount: 0, pctPart: 0, fixedPart: fixed, configured: true };
-    const pctPart = pct !== null ? Math.ceil(b * pct / 100) : 0;
-    return { amount: Math.min(b, Math.max(pctPart, fixed || 0)), pctPart: pct !== null ? pctPart : null, fixedPart: fixed, configured: true };
+    if (!b) return { amount: 0, pctPart: 0, fixedPart: fixed === null ? null : fixed / unit, configured: true };
+    const pctPart = pct !== null ? Math.ceil(b * pct / 100 - 1e-9) : 0;
+    return {
+      amount: Math.min(b, Math.max(pctPart, fixed || 0)) / unit,
+      pctPart: pct !== null ? pctPart / unit : null,
+      fixedPart: fixed === null ? null : fixed / unit,
+      configured: true
+    };
   }
 
   // Simulasi cicilan bunga/biaya FLAT per bulan dari pokok awal (pola
@@ -235,7 +245,7 @@
         bill: summary.usedAmount,
         overpaid: bal > 0 ? bal : 0,
         summary,
-        minPay: minimumPayment(summary.usedAmount, meta),
+        minPay: minimumPayment(summary.usedAmount, meta, core.walletCurrency(w)),
         cycle: creditCycle(summary.billingDay, summary.dueDay, today)
       };
     });
@@ -427,7 +437,7 @@
         const syncMin = () => {
           const out = document.getElementById('kr-min-result');
           if (!out) return;
-          const mp = minimumPayment(row.bill, { minPayPct: dec(val('kr-min-pct')), minPayAmount: num(val('kr-min-amt')) });
+          const mp = minimumPayment(row.bill, { minPayPct: dec(val('kr-min-pct')), minPayAmount: num(val('kr-min-amt')) }, cur);
           out.textContent = mp.configured && Number.isFinite(mp.amount)
             ? fill('kredit.min_pay_result', { amount: moneyIn(mp.amount, cur) })
             : tr('kredit.min_pay_unset');

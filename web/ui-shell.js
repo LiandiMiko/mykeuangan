@@ -641,16 +641,15 @@
   async function reviewBotReceipt(id) {
     if (!id || root.__mkDemoMode || !root.isDataReady || typeof Swal === 'undefined') return;
     const tx = DB.transactions.find(row => String(row.id) === id);
-    const en = document.documentElement.lang === 'en';
     if (!tx) {
-      await Swal.fire({ icon: 'info', text: en ? 'Transaction unavailable for this account.' : 'Transaksi tidak tersedia untuk akun ini.' });
+      await Swal.fire({ icon: 'info', text: t('bot.review_unavailable') });
       return;
     }
     const result = await Swal.fire({
-      title: en ? 'Review transaction' : 'Periksa transaksi',
+      title: t('bot.review_title'),
       text: [tx.tanggal, tx.tipe, tx.kategori, tx.keterangan].filter(Boolean).join(' · '),
-      showDenyButton: true, showCancelButton: true, confirmButtonText: 'Edit',
-      denyButtonText: en ? 'Delete' : 'Hapus', cancelButtonText: en ? 'Cancel' : 'Batal',
+      showDenyButton: true, showCancelButton: true, confirmButtonText: t('btn.edit'),
+      denyButtonText: t('btn.hapus'), cancelButtonText: t('btn.batal'),
       focusCancel: true, allowEnterKey: false
     });
     if (!root.isDataReady || !DB.transactions.includes(tx) || root.__mkDemoMode) return;
@@ -1063,8 +1062,39 @@
       && (Date.now() - root.__mkLastInteractionAt) < 1500;
     return Boolean(scrolling || justInteracted);
   }
+  // G7 performa: agregat prewarm dijalankan per langkah dalam jatah
+  // waktu (sisa waktu idle dari requestIdleCallback, atau 40 ms).
+  // Jatah habis = beri giliran ke main thread lalu lanjut langkah
+  // berikutnya. Data kecil tetap selesai dalam satu giliran. Langkah
+  // yang melempar menghentikan agregat seperti prewarm() utuh, lalu
+  // panel tetap digambar.
+  const PREWARM_SLICE_MS = 40;
+  function prewarmClock() {
+    return root.performance && typeof root.performance.now === 'function' ? root.performance.now() : Date.now();
+  }
+  function prewarmHasTime(deadline) {
+    if (deadline && typeof deadline.timeRemaining === 'function') return () => deadline.timeRemaining() > 1;
+    const started = prewarmClock();
+    return () => prewarmClock() - started < PREWARM_SLICE_MS;
+  }
+  function runAggPrewarmSteps(version, steps, index, retries, deadline) {
+    if (!prewarmStillValid(version)) return;
+    const hasTime = prewarmHasTime(deadline);
+    let i = index;
+    while (i < steps.length) {
+      if (i > index && !hasTime()) {
+        const next = i;
+        yieldToMain(() => runAggPrewarmSteps(version, steps, next, retries));
+        return;
+      }
+      try { steps[i](); } catch (_) { i = steps.length; break; }
+      i += 1;
+      if (root.mkAgg.version() !== version) return;
+    }
+    yieldToMain(() => prewarmNextPanel(version, retries));
+  }
   function queueIdlePrewarm(version, warmAgg, retries) {
-    const run = () => {
+    const run = (deadline) => {
       if (!prewarmStillValid(version)) return;
       if (prewarmShouldWait()) {
         if (retries < PREWARM_MAX_RETRIES) setTimeout(() => queueIdlePrewarm(version, warmAgg, retries + 1), 300);
@@ -1072,6 +1102,10 @@
       }
       if (warmAgg) {
         const today = typeof root.localToday === 'function' ? root.localToday() : '';
+        if (typeof root.mkAgg.prewarmSteps === 'function') {
+          runAggPrewarmSteps(version, root.mkAgg.prewarmSteps(today), 0, retries, deadline);
+          return;
+        }
         root.mkAgg.prewarm(today);
         if (root.mkAgg.version() !== version) return;
         yieldToMain(() => prewarmNextPanel(version, retries));
@@ -1188,6 +1222,12 @@
       ? data.zakatSettings : (DB.zakatSettings || null);
     DB.reminderSettings = data.reminderSettings && typeof data.reminderSettings === 'object'
       ? data.reminderSettings : (DB.reminderSettings || null);
+    DB.telegramPrivatePanel = data.telegramPrivatePanel === true;
+    // G7 K2: login pertama tanpa setting 'lang' di server = simpan
+    // bahasa aplikasi sekarang (pesan Telegram siklus akun memakainya).
+    if (!root.__mkDemoMode && data.langSetting === '' && typeof root.persistLangSetting === 'function') {
+      root.persistLangSetting(typeof currentLang !== 'undefined' && currentLang === 'en' ? 'en' : 'id');
+    }
     // Langkah 8: observasi aktivasi anonim (baseline diam untuk
     // pengguna lama; demo dilewati di dalam modulnya).
     try { if (root.mkActivation) root.mkActivation.observeActivationData(DB); } catch (e) { /* hitungan tidak boleh mengganggu muat */ }
@@ -1271,6 +1311,14 @@
     lastViewId = initialView;
     root.renderAll();
     root.switchView(initialView);
+    // G7: Mini App mkView=settings membuka bagian Telegram (mode privat
+    // bot hanya bisa dimatikan dari sana).
+    if (initialView === 'settings' && !viewFromHash() && botLaunchView() === 'settings') {
+      setTimeout(() => {
+        const anchor = document.getElementById('settings-integrations');
+        if (anchor && typeof anchor.scrollIntoView === 'function') anchor.scrollIntoView({ block: 'start' });
+      }, 0);
+    }
     if (receipt) void reviewBotReceipt(receipt);
     // Gelombang 1 muat bertahap: agregat server sebagai pembanding
     // bayangan di latar (tidak memblokir, tidak mengubah angka

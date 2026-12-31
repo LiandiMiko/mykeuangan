@@ -216,6 +216,11 @@
     }
   }
 
+  function nominalHidden() {
+    if (root.hideNominal === true) return true;
+    try { return localStorage.getItem('hideNominal') === '1'; } catch (_) { return false; }
+  }
+
   async function syncNativeBillReminders(dueBills) {
     const LocalNotifications = getCapPlugin('LocalNotifications');
     if (!isNativeApp() || !LocalNotifications || localStorage.getItem('mk_native_notif_enabled') !== '1') return;
@@ -229,11 +234,15 @@
       const items = (Array.isArray(dueBills) ? dueBills : []).slice(0, 5);
       if (!items.length || typeof LocalNotifications.schedule !== 'function') return;
       const fireAt = new Date(Date.now() + 8000);
+      // C6: layar kunci tidak boleh membocorkan kategori/nominal saat
+      // mode sembunyikan nominal aktif (sama dengan ui-jatuh-tempo.js).
+      const hidden = nominalHidden();
+      const label = (key) => (typeof root.t === 'function' ? root.t(key) : key);
       await LocalNotifications.schedule({
         notifications: items.map((b, idx) => ({
           id: 2101 + idx,
-          title: `Tagihan Jatuh Tempo: ${String(b.kategori || 'Rutin')}`,
-          body: `Nominal Rp ${Number(b.nominal || 0).toLocaleString('id-ID')} siap dicatat di MyKeuGuech.`,
+          title: hidden ? label('due.recurring_hidden_title') : `Tagihan Jatuh Tempo: ${String(b.kategori || 'Rutin')}`,
+          body: hidden ? label('due.recurring_hidden_body') : `Nominal Rp ${Number(b.nominal || 0).toLocaleString('id-ID')} siap dicatat di MyKeuGuech.`,
           schedule: { at: new Date(fireAt.getTime() + idx * 1500) }
         }))
       });

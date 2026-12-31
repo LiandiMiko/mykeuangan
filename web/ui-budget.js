@@ -512,8 +512,8 @@
     if (status.dataset.i18n) showStatus(status.dataset.i18n);
     button.hidden = false;
     button.textContent = t('review.device_reminder_tomorrow_7_pm');
-    if (schedule && !button.disabled) {
-      const id = 339019;
+    const id = root.MK_LOCAL_NOTIFICATIONS && root.MK_LOCAL_NOTIFICATIONS.reviewReminderId;
+    if (schedule && id && !button.disabled) {
       button.disabled = true;
       try {
         const pending = await notifications.getPending();
@@ -586,15 +586,25 @@
         metric(t('review.savings_score'), r.score === null ? '—' : r.score + '/100');
         result.appendChild(metrics);
         line(t(r.score === null ? 'review.score_needs_income' : 'review.score_threshold'));
-        if (r.rise) line(t('review.largest_increase') + r.rise.name + ' +' + money(r.rise.delta));
+        // Q-28 (G7): satu kunci berplaceholder per kalimat; nama dari
+        // pengguna disisipkan lewat fungsi (tanpa pola $ di replace).
+        const fill = (key, vars) => t(key).replace(/\{(\w+)\}/g,
+          (whole, name) => (Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : whole));
+        if (r.rise) line(fill('review.largest_increase', { name: r.rise.name, amount: money(r.rise.delta) }));
         if (r.largest) {
           controls.hidden = false;
-          line(r.largest.name + ' · ' + money(r.largest.value) + t('review.save') + money(r.saving), true);
+          line(fill('review.save', { name: r.largest.name, amount: money(r.largest.value), saving: money(r.saving) }), true);
         }
-        if (r.months) line(r.goal + ' · ≈ ' + r.months + t('review.goal_months'));
+        if (r.months) line(fill(r.months === 1 ? 'review.goal_month_one' : 'review.goal_months', { goal: r.goal, months: r.months }));
         else if (r.goal) line(t('review.goal_needs_surplus'));
-      } catch (_) {
+      } catch (err) {
         result.textContent = t('review.retry_hint');
+        try {
+          const reporter = root.__mkClientErrorReporter;
+          if (reporter && typeof reporter.capture === 'function') {
+            reporter.capture('error', (err && err.message) || 'renderCashReview failed', err && err.stack, 'ui-budget.js#renderCashReview', null, null);
+          }
+        } catch (_) { /* pelapor tidak boleh memecah panel */ }
       }
     };
     reviewReminderAction();

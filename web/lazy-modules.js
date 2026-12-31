@@ -92,10 +92,12 @@
     importTransactionsCsv: 'ui-reports.js',
     openSharedWorkspacesModal: 'ui-feat-settings.js',
     toggleReminder: 'ui-reminders.js',
+    toggleTelegramPrivatePanel: 'ui-reminders.js',
     setReminderHour: 'ui-reminders.js',
     testTelegramReminder: 'ui-reminders.js',
     // ui-admin.js
     loadAdminData: 'ui-admin.js',
+    decideAccountRequest: 'ui-admin.js',
     filterAdminUsersTable: 'ui-admin.js',
     toggleUserStatus: 'ui-admin.js',
     toggleUserRole: 'ui-admin.js',

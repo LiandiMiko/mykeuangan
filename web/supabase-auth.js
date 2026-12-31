@@ -3,11 +3,15 @@
 /* supabase-auth.js — session check, Google OAuth, password recovery & offline profile cache */
 (function () {
   'use strict';
+  // Q-29 (G7): id dan kunci dari MK_LOCAL_NOTIFICATIONS (error-messages.js).
+  // Pengingat evaluasi (ui-budget.js) ikut dibatalkan: milik akun lama.
   function clearDueSchedule(owner) {
-    if (!owner) return;
-    try { localStorage.removeItem('mk_due_soon_notif_sig_v1:' + owner); } catch (_) {}
+    const ids = window.MK_LOCAL_NOTIFICATIONS;
+    if (!owner || !ids) return;
+    try { localStorage.removeItem(ids.dueSoonSigKey + ':' + owner); } catch (_) {}
     try {
-      const notifications = Array.from({ length: 20 }, (_, i) => ({ id: 2201 + i }));
+      const notifications = Array.from({ length: ids.dueSoonMax }, (_, i) => ({ id: ids.dueSoonBaseId + i }))
+        .concat([{ id: ids.reviewReminderId }]);
       const plugin = window.Capacitor?.Plugins?.LocalNotifications;
       if (plugin?.cancel) window.__mkDueQueue = Promise.resolve(window.__mkDueQueue)
         .then(() => plugin.cancel({ notifications })).catch(() => {});
@@ -231,16 +235,74 @@
     localStorage.setItem('mk_last_user_id',uid);
   }
 
+  // K2/K5 (G7): teks siklus akun lewat kamus I18N (src/i18n.html), bukan
+  // pasangan ID/EN lokal. Kamus EN dimuat malas, jadi ditunggu dulu.
+  function authT(key) {
+    return typeof t === 'function' ? t(key) : key;
+  }
+  async function ensureAuthDict() {
+    try {
+      if (typeof ensureLangDict === 'function') await ensureLangDict(isAuthEn() ? 'en' : 'id');
+    } catch (_) { /* t() jatuh ke teks ID */ }
+  }
+
+  // G7 K2: simpan bahasa aplikasi ke settings ('lang' = 'id'/'en') untuk
+  // pesan server (account-cleanup). Hanya akun asli yang masuk; gagal
+  // tulis tidak memblokir ganti bahasa, cukup dilaporkan.
+  async function persistLangSetting(lang) {
+    if (lang !== 'id' && lang !== 'en') return false;
+    if (!window.__mkAuthUserId || window.__mkDemoMode || typeof callServer !== 'function') return false;
+    try {
+      await callServer('api_saveLangSetting', lang);
+      return true;
+    } catch (err) {
+      try {
+        const reporter = window.__mkClientErrorReporter;
+        if (reporter && typeof reporter.capture === 'function') {
+          reporter.capture('error', 'lang setting: ' + ((err && err.message) || 'gagal'), err && err.stack, 'supabase-auth.js#persistLangSetting', null, null);
+        }
+      } catch (_) { /* pelapor tidak boleh memecah ganti bahasa */ }
+      return false;
+    }
+  }
+  window.persistLangSetting = persistLangSetting;
+
+  // K6 (G7): tombol dialog memakai data-action (ui-delegated-actions.js),
+  // bukan properti onclick. Satu dialog aktif; state-nya di sini.
+  let dormantView = null;
+  async function requestDormantReactivation() {
+    const view = dormantView;
+    if (!view || !view.submit || view.submit.disabled) return;
+    const { submit, input, label, status, info, date } = view;
+    submit.disabled = true;
+    try {
+      const {error: failed} = await sb.rpc('request_unsuspend',{p_reason:input.value.trim()});
+      if (failed) throw failed;
+      input.remove(); label.remove(); submit.remove();
+      view.submit = null;
+      status.textContent = authT('dormancy.request_sent').replace('{date}', () => date(info.cap));
+    } catch (_) {
+      status.textContent = authT('dormancy.request_failed');
+      submit.disabled = false;
+    }
+  }
+  function closeDormantDialog() {
+    if (dormantView && dormantView.dialog && dormantView.dialog.open) dormantView.dialog.close();
+  }
+  window.requestDormantReactivation = requestDormantReactivation;
+  window.closeDormantDialog = closeDormantDialog;
+
   async function showDormantAccount(userId) {
+    await ensureAuthDict();
     const en = isAuthEn();
-    const tr = (id, english) => en ? english : id;
     const { data: info, error } = await sb.rpc('own_dormancy');
     if (error || !info || info.user_id !== userId) {
-      await showAuthNotice(tr('Akun Nonaktif','Inactive account'), tr('Hubungi administrator untuk bantuan.','Contact the administrator for help.'));
+      await showAuthNotice(authT('dormancy.inactive_title'), authT('dormancy.inactive_text'));
       return;
     }
     const date = value => new Date(value).toLocaleDateString(en ? 'en-GB' : 'id-ID',
       { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' });
+    const fill = (key, name, value) => authT(key).replace('{' + name + '}', () => value);
     const pending = info.status === 'pending';
     const rejected = info.status === 'rejected';
     const dialog = document.createElement('dialog');
@@ -255,46 +317,39 @@
       return node;
     };
     el('p','MyKeuGuech','font-size:13px;font-weight:800;color:var(--color-brand-ink,#047857)');
-    el('h2',pending ? tr('Menunggu keputusan admin','Awaiting review') : tr('Akun ditangguhkan','Account suspended'),
+    el('h2',authT(pending ? 'dormancy.pending_title' : 'dormancy.suspended_title'),
       'font-size:23px;font-weight:800;line-height:1.25;margin-top:10px').id='mk-hold-heading';
-    el('p',tr('Ditangguhkan sejak ','Suspended since ')+date(info.suspended_at)+'. '+
-      tr('Masuk saja tidak mengaktifkan akun.','Signing in does not restore access.'));
-    el('p',tr('Jadwal awal penghapusan permanen','Earliest scheduled deletion')+' · '+date(info.due)+' / 02.00 WIB',
+    el('p',fill('dormancy.suspended_since','date',date(info.suspended_at)));
+    el('p',fill('dormancy.earliest_deletion','date',date(info.due)),
       'border-radius:12px;background:#fffbeb;color:#92400e;font-weight:700;font-size:14px;padding:14px;line-height:1.55');
-    if (pending) el('p',tr('Selama menunggu, penghapusan ditahan paling lama sampai ','While pending, deletion is held no later than ')+date(info.cap)+'.');
-    if (rejected) el('p',tr('Permintaan ditolak. ','Request declined. ')+(info.note || '')+
-      tr(' Jeda pengajuan ulang 24 jam.',' Wait 24 hours before reapplying.'));
-    if (info.warning) el('p',tr('Peringatan terakhir sudah terbit. Data yang dihapus tidak dapat dipulihkan.','Final warning issued. Deletion is irreversible.'));
+    if (pending) el('p',fill('dormancy.pending_hold','date',date(info.cap)));
+    if (rejected) el('p',fill('dormancy.rejected','note',info.note || ''));
+    if (info.warning) el('p',authT('dormancy.final_warning'));
     const status = el('p','');
     status.setAttribute('role','status');
     const base = 'width:100%;padding:12px 14px;min-height:46px;border-radius:12px;cursor:pointer;font-weight:700;font-size:14px;margin-top:10px;';
+    const view = { dialog, status, info, date, submit: null, input: null, label: null };
     if (!pending && info.can_request) {
-      const label = el('label',tr('Alasan (opsional, maksimal 400 karakter)','Reason (optional, up to 400 characters)'));
+      const label = el('label',authT('dormancy.reason_label'));
       const input = el('textarea','','width:100%;padding:12px;border-radius:12px;background:transparent;color:inherit;border:1px solid #94a3b8;margin-top:6px');
       label.htmlFor = input.id = 'mk-review-reason';
       input.maxLength = 400;
       input.rows = 3;
-      const submit = el('button',tr('Minta Admin Membuka Akun','Request reactivation'),base+'background:#047857;color:white');
-      submit.onclick = async () => {
-        submit.disabled = true;
-        try {
-          const {error: failed} = await sb.rpc('request_unsuspend',{p_reason:input.value.trim()});
-          if (failed) throw failed;
-          input.remove(); label.remove(); submit.remove();
-          status.textContent = tr('Permintaan terkirim. Batas penundaan selama menunggu ','Request submitted. Pending hold ends ')+date(info.cap)+'.';
-        } catch (_) {
-          status.textContent = tr('Gagal mengirim. Masuk kembali untuk memeriksa status.','Could not submit. Sign in again to check the status.');
-          submit.disabled = false;
-        }
-      };
-    } else if (!pending && !rejected) status.textContent = tr('Hubungi administrator.','Contact the administrator.');
-    const exit = el('button',tr('Keluar','Sign out'),base+'background:transparent;color:inherit');
+      const submit = el('button',authT('dormancy.request'),base+'background:#047857;color:white');
+      submit.type = 'button';
+      submit.dataset.action = 'requestDormantReactivation';
+      Object.assign(view, { submit, input, label });
+    } else if (!pending && !rejected) status.textContent = authT('dormancy.contact_admin');
+    const exit = el('button',authT('dormancy.sign_out'),base+'background:transparent;color:inherit');
+    exit.type = 'button';
+    exit.dataset.action = 'closeDormantDialog';
     document.body.appendChild(dialog);
+    dormantView = view;
     await new Promise(resolve => {
-      dialog.onclose = resolve;
-      exit.onclick = () => dialog.close();
+      dialog.addEventListener('close', resolve, { once: true });
       dialog.showModal();
     });
+    if (dormantView === view) dormantView = null;
     dialog.remove();
   }
 
@@ -416,10 +471,10 @@
         if (error || !data) return;
         if (window.__mkAuthUserId !== user.id) return;
         const approved = data.type === 'unsuspend_approved';
-        const title = isAuthEn() ? (approved ? 'Account reactivated' : 'Account active') :
-          (approved ? 'Akun aktif kembali' : 'Akun aktif');
-        const message = isAuthEn() ? 'Your account is active. The previous deletion schedule no longer applies.' :
-          'Akunmu aktif. Jadwal penghapusan ini dibatalkan.';
+        await ensureAuthDict();
+        if (window.__mkAuthUserId !== user.id) return;
+        const title = authT(approved ? 'dormancy.reactivated_title' : 'dormancy.active_title');
+        const message = authT('dormancy.active_text');
         window.__mkAccountNotice = {owner:user.id, title, message};
         await showAuthNotice(title,message);
         await sb.from('user_notifications')
@@ -448,7 +503,8 @@
       fail(error);
       if (!profile || profile.status !== 'active') {
         saveCachedProfile(authData.user.id, '', 'user', 'suspended');
-        await showAuthNotice('Sesi Berakhir', 'Akun Anda tidak lagi aktif. Sesi akan ditutup.');
+        await ensureAuthDict();
+        await showAuthNotice(authT('dormancy.session_ended_title'), authT('dormancy.session_ended_text'));
         await sb.auth.signOut();
         location.reload();
         return;
@@ -1060,8 +1116,8 @@
             || k === 'mk_offline_tx_journal_v1_' + encUid
             || k === 'mk_due_soon_dismissed:' + encUid
             || k === 'mk_bill_pattern_dismissed:' + encUid
-            || k === 'mk_due_soon_notif_v1:' + encUid
-            || k === 'mk_due_soon_notif_sig_v1:' + encUid
+            || k === (window.MK_LOCAL_NOTIFICATIONS || {}).dueSoonEnabledKey + ':' + encUid
+            || k === (window.MK_LOCAL_NOTIFICATIONS || {}).dueSoonSigKey + ':' + encUid
             || k === 'mk_offline_tx_tombstones_v1_' + encUid) {
             localStorage.removeItem(k);
           }
@@ -1187,6 +1243,14 @@
         await showAuthNotice('Pemulihan Antrean', 'Kunci pemulihan belum tersimpan. Logout dibatalkan agar data tetap dapat dibuka.');
         return;
       }
+      // K8/I2 (G7): salinan revisi terenkripsi milik akun ini ikut
+      // dibersihkan. Hanya pemilik sesi aktif (dicek di dalam fungsi).
+      try {
+        const clearRevisions = window.__mkFeat && window.__mkFeat.clearOwnerRevisions;
+        if (typeof clearRevisions === 'function' && deletingUid && deletingUid === window.__mkAuthUserId) {
+          await clearRevisions(deletingUid);
+        }
+      } catch (_) { /* best-effort: logout tetap jalan */ }
     }
     if (purgeDeleted && deletingUid !== window.__mkAuthUserId) return;
     try {

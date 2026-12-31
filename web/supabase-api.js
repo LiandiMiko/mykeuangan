@@ -223,6 +223,7 @@
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
       reminderSettings: s.reminderSettings || null,
+      telegramPrivatePanel: s.telegramPrivatePanel === true,
       receiptAttachments: s.receiptAttachments || [],
       currentPeriod: s.currentPeriod,
       primaryBankWalletId: s.primaryBankWalletId,
@@ -610,6 +611,16 @@
       if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
       s.reminderSettings = clean;
       return cloneVal({ reminderSettings: s.reminderSettings });
+    },
+    api_saveLangSetting: (lang) => {
+      if (lang !== 'id' && lang !== 'en') throw new Error('Bahasa tidak valid.');
+      return { lang };
+    },
+    api_saveTelegramPrivatePanel: (on) => {
+      if (on !== true && on !== false) throw new Error('Nilai mode privat Telegram tidak valid.');
+      const s = ensureDemoState();
+      s.telegramPrivatePanel = on;
+      return cloneVal({ telegramPrivatePanel: on });
     },
     api_testTelegramReminder: () => ({ success: true, simulated: true }),
     api_addCategory: (tipe, name) => {
