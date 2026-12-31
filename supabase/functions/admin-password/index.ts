@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
 
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
@@ -245,16 +246,6 @@ const REAUTH_REQUIRED_BODY = {
   error: 'Verifikasi ulang diperlukan untuk aksi ini. Konfirmasi identitas Anda, lalu coba lagi.',
   code: 'reauth_required',
 };
-
-// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
-// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
-async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (e) {
-    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });

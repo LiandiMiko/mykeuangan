@@ -9,6 +9,8 @@ import type { AdminNotification, CleanupUser } from './logic.ts';
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
+import { purgeQueuedReceipts, removeReceiptFiles } from '../_shared/receipt-storage.ts';
 
 
 // --- CORS fail-closed (pola delete-account/index.ts) ----------------------
@@ -185,20 +187,20 @@ async function sendTelegramWarning(user: CleanupUser, notice: string): Promise<b
       token = await decryptBotToken(botRow.token_iv, botRow.token_encrypted);
     }
     if (!token) return false;
-    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const res = await telegramFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ chat_id: chatRow.chat_id, text }),
       signal: AbortSignal.timeout(10000),
-    });
+    }, 'sendMessage');
     if (!res.ok) {
-      console.error('account-cleanup: gagal kirim peringatan Telegram', user.id, res.status);
+      console.error('account-cleanup: gagal kirim peringatan Telegram', res.status);
       return false;
     }
     return true;
   } catch (e) {
     // Error jaringan Deno memuat URL lengkap berisi token bot: catat nama errornya saja.
-    console.error('account-cleanup: gagal kirim peringatan Telegram', user.id, (e as Error)?.name ?? 'Error');
+    console.error('account-cleanup: gagal kirim peringatan Telegram', (e as Error)?.name ?? 'Error');
     return false;
   }
 }
@@ -323,48 +325,18 @@ async function captureBotToken(userId: string): Promise<string | null> {
 async function revokeBotWebhook(userId: string, token: string | null): Promise<void> {
   if (!token) return;
   try {
-    await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
+    await telegramFetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ drop_pending_updates: true }),
       signal: AbortSignal.timeout(10000),
-    });
+    }, 'deleteWebhook');
   } catch (e) {
     console.error('account-cleanup: gagal mencabut webhook bot', userId, (e as Error)?.name ?? 'Error');
   }
 }
 
 // --- Handler ----------------------------------------------------------------
-// Gelombang 2: berkas foto struk di bucket privat TIDAK ikut cascade
-// saat akun dihapus (hanya baris metadata). Path-nya ditangkap
-// (baca saja) SEBELUM deleteUser, berkasnya dihapus SESUDAH
-// penghapusan sukses — pembatalan revalidasi (S2) tidak boleh
-// menghilangkan berkas pengguna yang masih hidup. Best-effort:
-// kegagalan tidak menggagalkan penghapusan akun, tapi dicatat.
-async function listReceiptPaths(client: any, userId: string): Promise<string[]> {
-  const paths: string[] = [];
-  for (let from=0; ; from+=PAGE_SIZE) {
-    const { data, error } = await client.from('transaction_attachments')
-      .select('storage_path').eq('user_id',userId).order('id').range(from,from+PAGE_SIZE-1);
-    if (error || !data) throw new Error('receipt list failed');
-    paths.push(...data.map((r: any) => r.storage_path).filter(Boolean));
-    if (data.length < PAGE_SIZE) return paths;
-  }
-}
-
-async function removeReceiptFiles(client: any, paths: string[]): Promise<void> {
-  try {
-    for (let i = 0; i < paths.length; i += 100) {
-      const { error: removeError } = await client.storage
-        .from('receipt-attachments')
-        .remove(paths.slice(i, i + 100));
-      if (removeError) console.error('receipt cleanup failed', removeError.message);
-    }
-  } catch (e) {
-    console.error('receipt cleanup failed', e);
-  }
-}
-
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
@@ -435,11 +407,11 @@ Deno.serve(async (req) => {
           // user.email sudah ada di memori (dibaca SEBELUM penghapusan)
           // dan dipakai deletionNotification — setelah deleteUser,
           // alamat ini sudah tidak ada di database.
-          // Tangkap token bot + path struk dulu (baca saja, tanpa efek
-          // samping) karena barisnya ikut cascade; pembersihannya
-          // sesudah deleteUser sukses (lihat captureBotToken).
+          // Tangkap token bot dulu (baca saja, tanpa efek samping) karena
+          // barisnya ikut cascade; pencabutannya sesudah deleteUser sukses
+          // (lihat captureBotToken). Berkas struk didaftar dari storage per
+          // prefix uid sesudah penghapusan, jadi tidak perlu ditangkap.
           const botToken = await captureBotToken(user.id);
-          const receiptPaths = await listReceiptPaths(getAdminClient(), user.id);
           // REVALIDASI (S2) tepat sebelum deleteUser: baca ulang profil
           const fresh = await fetchFreshUser(user.id);
           if (!fresh || classifyUser(fresh,new Date()).action!=='delete' ||
@@ -462,9 +434,9 @@ Deno.serve(async (req) => {
           }
           deleted++;
           // Pembersihan sesudah hapus sukses (best-effort): cabut webhook
-          // bot personal + hapus berkas struk dari path yang ditangkap.
+          // bot personal + hapus semua berkas struk di prefix uid.
           await revokeBotWebhook(user.id, botToken);
-          await removeReceiptFiles(getAdminClient(), receiptPaths);
+          await removeReceiptFiles(getAdminClient(), user.id);
           // Notifikasi konfirmasi adalah pemberitahuan; kegagalannya
           // dicatat tetapi TIDAK membatalkan penghapusan yang sudah
           // terjadi. target_user_id tanpa FK — baris ini bertahan
@@ -477,6 +449,19 @@ Deno.serve(async (req) => {
           else errors.push(`konfirmasi-hapus ${user.id}: ${made.error ?? 'gagal-tulis-notifikasi'}`);
       } catch (e) {
         errors.push(user.id + ': ' + String((e as Error).message || e));
+      }
+    }
+    // Gelombang 8: antrean berkas struk yang barisnya terhapus (DELETE
+    // langsung, cascade hapus transaksi/akun). Housekeeping, bukan
+    // dormancy, jadi tetap jalan saat DORMANCY_ENABLED mati; hanya
+    // x-dry-run yang melewatinya.
+    let receiptPurge: Awaited<ReturnType<typeof purgeQueuedReceipts>> | null = null;
+    if (req.headers.get('x-dry-run') !== 'true') {
+      try {
+        receiptPurge = await purgeQueuedReceipts(getAdminClient());
+        if (receiptPurge.failed > 0) errors.push(`purge-struk: ${receiptPurge.failed} berkas gagal dihapus`);
+      } catch (e) {
+        errors.push('purge-struk: ' + String((e as Error).message || e));
       }
     }
     const status = errors.length > 0 ? 'error' : 'ok';
@@ -492,6 +477,7 @@ Deno.serve(async (req) => {
       revalidation_cancelled: revalidationCancelled,
       skipped,
       notifications_sent: notificationsSent,
+      receipt_purge: receiptPurge,
       errors,
       run_id: runId,
     });

@@ -21,6 +21,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
 
 
 const sbUrl = Deno.env.get('SUPABASE_URL')!;
@@ -102,16 +103,6 @@ async function decryptBotToken(ivB64: string, cipherB64: string): Promise<string
 
 function randomSecretHex(bytes = 32): string {
   return bytesToHex(crypto.getRandomValues(new Uint8Array(bytes)));
-}
-
-// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
-// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
-async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (e) {
-    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
-  }
 }
 
 // --- Panggilan Telegram API --------------------------------------------------

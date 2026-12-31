@@ -1,5 +1,6 @@
 import { Ctx, TOKEN, sb, setSetting, today, isValidCalendarDate, tgWithToken, sendWithToken,
-  isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, periodRange, fetchAll, telegramFetch } from './core.ts';
+  isIdrTxBot, isFlow, rp, moneyBot, esc, cycleFor, inPeriod, periodRange, fetchAll } from './core.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
 import { wizard } from './wizard.ts';
 import { loadMoney } from './wallets.ts';
 import { button, panel, Panel } from './menu.ts';
