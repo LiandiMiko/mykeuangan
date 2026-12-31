@@ -7,7 +7,7 @@ Basis main `d5a4f5c` (v3.42.0, PR #123). Branch integrasi `feat/gelombang-7`: ti
 
 Ditulis 31 Desember 2026 sekitar 05.50 UTC (12.50 WIB, Asia/Jakarta). Sesi integrasi ini tidak menyentuh produksi: tidak ada migrasi, deploy Edge, cron, push atau transaksi yang tercatat otomatis.
 
-Pages dan APK v3.43.0 terbit dari PR #124. Step 86 dan 87 serta account-cleanup v16 terpasang terpisah pada 31 Desember. Kartu Yang Baru hanya memuat perubahan web (P5).
+Pages dan APK v3.43.0 terbit dari PR #124. Step 86 dan 87 serta account-cleanup v16 terpasang terpisah pada 31 Desember. Kartu awal hanya memuat perubahan web (P5). Setelah bot v47 dan watchdog terverifikasi, kartu web dan CHANGELOG dilengkapi dari delapan menjadi 13 poin per bahasa di atas a0aed20. Tidak ada perubahan versi atau APK. Review independen Codex mengoreksi lingkup tagihan rupiah dan nama arsip utang pribadi serta piutang. Keduanya sudah diperiksa ulang.
 
 ## Implementasi
 
