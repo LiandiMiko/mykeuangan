@@ -8,7 +8,8 @@ test('Pengaturan: daftar periksa HP hilang dan konfirmasi keluar dari semua pera
   await page.locator('#mkDemoBtn').click();
   await expect(page.locator('#view-dashboard')).toBeVisible();
   await expect(page.locator('#appLoader')).toBeHidden();
-  await page.evaluate(() => window.switchView('settings'));
+  // Demo mengunci Pengaturan; buka cabang non-demo seperti settings-telegram.spec.js.
+  await page.evaluate(() => { window.__mkDemoMode = false; window.switchView('settings'); });
 
   const lost = page.locator('#settingsLostPhoneBtn');
   const logoutAll = page.locator('#settingsLogoutAllBtn');
