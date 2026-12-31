@@ -147,12 +147,12 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 |---|---|---|
 | `telegram-bot` | v48 | false |
 | `account-cleanup` | v16 | false |
-| `admin-user-ops` | v19 | — |
-| `delete-account` | v18 | — |
+| `admin-user-ops` | v20 | — |
+| `delete-account` | v19 | — |
 | `webauthn` | v11 | — |
-| `admin-password` | v15 | — |
+| `admin-password` | v16 | — |
 | `admin-reauth` | v5 | — |
-| `telegram-setup` | v13 | — |
+| `telegram-setup` | v14 | — |
 
 **Error `rate_limited` di `refresh_prices`:** ini muncul karena pembatas laju aplikasi saat pengguna menekan "segarkan harga" berulang. Ini bukan kegagalan sumber harga.
 
@@ -237,7 +237,7 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
   - 28 fungsi `SECURITY DEFINER` untuk `authenticated` ditinjau di Gelombang 7 (`a7ca3b8`): tidak ada yang bolong; `count_activation_step` tetap `anon` dengan alasan tercatat;
   - lima FK tanpa indeks dan policy initplan `workspace_invites`: Step 86 terpasang 31 Desember; advisor performa tidak lagi melaporkannya.
 - **Tindak lanjut sesudah Gelombang 7 (audit 098):**
-  - S2 untuk Edge lain: `account-cleanup`, `admin-password`, `admin-user-ops`, `delete-account` dan `telegram-setup` belum memakai redaksi token/URL seperti `telegramFetch` di `telegram-bot`;
+  - S2 untuk Edge lain: **selesai 31 Desember** (PR #129). `admin-password` v16, `admin-user-ops` v20, `delete-account` v19 dan `telegram-setup` v14 dari `1c2240c` memakai `telegramFetch`; `account-cleanup` sudah hanya mencatat pesan aman sejak v16;
   - `/undo` di bot belum atomik;
   - `e2e/serve.mjs` di Windows: path dari `import.meta.url` perlu `fileURLToPath`;
   - K4 sisa: `ui-feat-receipt` dan `ui-pixel-bgm` masih dimuat eager, kandidat lazy-load;
