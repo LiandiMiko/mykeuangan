@@ -685,15 +685,19 @@
     return hex;
   }
 
+  // false hanya bila plugin menjawab kunci tidak ada. Error Keystore
+  // dilempar: pemanggil (isPinHwKeyMissing) menganggapnya "kunci ada",
+  // supaya error sesaat tidak menghapus PIN aktif dan memaksa reset.
   async function hasPinKeystoreKey() {
     const plugin = getPinKeystorePlugin();
     if (!plugin) return false;
+    let res;
     try {
-      const res = await plugin.hasPinKey();
-      return Boolean(res && res.exists);
-    } catch (_) {
-      return false;
+      res = await plugin.hasPinKey();
+    } catch (err) {
+      throw pinKeystoreError('pepper_failed', err && err.message);
     }
+    return Boolean(res && res.exists);
   }
 
   function initNativeBridge() {
