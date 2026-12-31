@@ -292,8 +292,10 @@ function loadTsModule(sandbox, relPath) {
   let js = stripTypeScriptTypes(read(relPath), { mode: 'strip' });
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g,
     (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(read('supabase/functions/_shared/supabase-key-from-env.ts'), { mode: 'strip' })
+  // Semua helper ../_shared/ (supabase-key-from-env, telegram-fetch, ...)
+  // di-inline dari berkas aslinya, sama seperti harness v340-kurs-otomatis.
+  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(read(`supabase/functions/_shared/${shared}.ts`), { mode: 'strip' })
       .replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g,
     (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
