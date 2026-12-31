@@ -262,6 +262,36 @@
         "Main a187d12 (PR #124): CI & Pages 52914514188, Playwright 52914514018, Edge 52914513986 dan APK 52914513985 lulus; PR: PostgreSQL 52913861289 lulus. Suite Linux integrasi UTC 1990/1990 dan Asia/Jakarta 1990/1990.",
         "Deploy dari a187d12 berisi account-cleanup/index.ts, account-cleanup/logic.ts dan _shared/supabase-key-from-env.ts persis dari commit itu, verify_jwt=false. POST tanpa secret dijawab 403. Dipasang bersama migrasi dormancy_reminder_catchup (Langkah produksi D(b))."
       ]
+    },
+    {
+      "permintaan": "Boleh deploy telegram-bot dari a187d12 ke Supabase produksi usauytablxbiktnepwsi dengan verify_jwt=false setelah verifikasi CI dan Pages v3.43.0? Mode privat hanya bisa dimatikan lewat Pengaturan aplikasi. Cron tetap.",
+      "izin": {
+        "kutipan": "Izinkan deploy telegram-bot",
+        "waktu": "2026-12-31T08:35:15Z",
+        "catatan": "Waktu pencatatan izin sesi, dibulatkan ke detik. Proyek usauytablxbiktnepwsi."
+      },
+      "waktu": "2026-12-31T08:35:43Z",
+      "jenis": "edge",
+      "target": "telegram-bot v47",
+      "bukti": [
+        "a187d12, CI dan Pages 52914514188, Playwright 52914514018, Edge 52914513986 serta PostgreSQL PR #124 52913861289 lulus.",
+        "Pages 03836485a073 v3.43.0. ACTIVE verify_jwt=false, 15 berkas sama persis dengan a187d12 termasuk _shared. GET 405, OPTIONS 204, POST tanpa kredensial 403."
+      ]
+    },
+    {
+      "permintaan": "Boleh pasang migrasi watchdog_skip_paused_cron dari PR #120 di Supabase produksi usauytablxbiktnepwsi setelah uji hijau? Ini menghentikan alarm palsu untuk jadwal yang sengaja dijeda. Cron cleanup dan dormancy tetap mati.",
+      "izin": {
+        "kutipan": "Izinkan migrasi watchdog",
+        "waktu": "2026-12-31T08:35:15Z",
+        "catatan": "Waktu pencatatan izin sesi, dibulatkan ke detik. Proyek usauytablxbiktnepwsi."
+      },
+      "waktu": "2026-12-31T08:36:22Z",
+      "jenis": "migrasi",
+      "target": "watchdog_skip_paused_cron (20261230180000_watchdog_skip_paused_cron.sql)",
+      "bukti": [
+        "a187d12, CI dan Pages 52914514188, Playwright 52914514018, Edge 52914513986 serta PostgreSQL PR #124 52913861289 lulus.",
+        "SQL identik dengan kandidat PR #120 di a187d12. Ledger 20261231083622. Helper SECURITY DEFINER, search_path kosong, EXECUTE postgres dan service_role. Hanya mk-account-cleanup dijeda dan penyaring paused terpasang."
+      ]
     }
   ]
 }

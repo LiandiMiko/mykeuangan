@@ -2,20 +2,20 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, rekonsiliasi PR #125 sesudah Langkah D(a) dan D(b).
-**Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama.
+**Terakhir diperbarui:** 31 Desember 2026, rekonsiliasi akhir Gelombang 7, audit 096 dan 098.
+**Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Langkah D(c): deploy `telegram-bot` dari `a187d12` atas izin pemilik (S1, S2, Q-20..Q-22). QA HP fisik dan WebView Telegram belum dilakukan. |
+| Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
-| PR #120 | Merge (`d4afdee`). Kandidat watchdog tetap kandidat, Step 85. | Lihat baris watchdog dan Langkah produksi C. |
+| PR #120 | Merge di `d4afdee`. Step 85 terpasang. | Pantau siklus watchdog berikutnya. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
-| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v46 dari Gelombang 5; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
-| Watchdog melewati jadwal dijeda (audit 096) | **Belum terpasang.** Kandidat di `tests/sql/candidate-watchdog-skip-paused.sql`, diuji runner SQL CI. Selama belum terpasang, admin menerima alarm basi `account-cleanup` setiap hari 00.30 WIB karena cron-nya sengaja dijeda. | Izin pemilik, pasang lewat `apply_migration` (nama `watchdog_skip_paused_cron`), pindahkan ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` dengan ledger. Lihat Langkah produksi C. |
+| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v47 dari Gelombang 7; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
+| Watchdog melewati jadwal dijeda (audit 096) | Terpasang, ledger `20261231083622`. | Cron cleanup tetap dijeda. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
 
@@ -46,7 +46,7 @@ Audit independen Claude (akatsuki dan kage) atas v3.39.1–v3.40.0 karya ChatGPT
 - **Guardrail Q7–Q10:** catatan audit versi > 3.40.0 wajib memuat angka suite `UTC N/N` dan `Asia/Jakarta N/N` serta baris `Reviewer:`. Baseline tes dinaikkan. Audit `service_role` bot mencakup semua modul. Entri log produksi baru wajib punya `permintaan`.
 - **Addendum audit 092:** isi yang hanya dibawa merge `2a258d6`, hasil review lintas vendor, dan catatan bahwa reviewer v3.40.0 adalah subagen sesi penulis.
 
-**Temuan proses yang tersisa:** Q6 (first-load naik sekitar 21 KB gzip di v3.40.0) dan Q12–Q14. Alarm basi harian untuk job yang sengaja dijeda ditangani audit 096 (kandidat). Q5 (alarm `fx_rates` basi setiap hari) selesai dengan aktivasi kurs. Rinciannya ada di laporan audit lintas vendor 30 Desember dan belum dikerjakan di branch ini.
+**Temuan proses yang tersisa:** Q6 (first-load naik sekitar 21 KB gzip di v3.40.0) dan Q12–Q14. Watchdog diperbarui pada Step 85.
 
 ### Retensi kurs (Q4)
 
@@ -86,26 +86,24 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 3. Jadwal `mk-fx-rates` (jobid 38) aktif, `0 0 * * *` = 07.00 WIB.
 4. Watchdog dinilai ulang read-only 30 Desember 16.31 UTC dengan logika `cron_watchdog_claim_alerts` tanpa klaim: `fx_rates` sehat (run ok 15.01 UTC; baru basi bila tidak ada run ok sampai 31 Desember 17.01 UTC). Isi `mk-fx-rates` dicek: URL `telegram-bot`, body `{"job":"fx_rates"}`, secret dari Vault. Sisa: pastikan run terjadwal 31 Desember 07.00 WIB tercatat `ok` di `cron_job_runs`.
 
-**C. Watchdog melewati jadwal dijeda (audit 096, menunggu izin)**
+**C. Watchdog selesai 31 Desember 2026**
 
-1. Pasang isi `tests/sql/candidate-watchdog-skip-paused.sql` dari commit `main` yang CI-nya hijau, lewat MCP `apply_migration` dengan nama `watchdog_skip_paused_cron`.
-2. Verifikasi read-only: baris ledger baru; `cron_jobs_paused()` SECURITY DEFINER, `search_path=""`, EXECUTE hanya `service_role`; `select * from public.cron_jobs_paused()` sebagai postgres mengembalikan `mk-account-cleanup`; badan `cron_watchdog_claim_alerts` memuat penyaring `paused`. Nilai ulang watchdog tanpa klaim: `account-cleanup` tidak lagi dinilai.
-3. Pindahkan berkas kandidat ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` (`git mv`, isi tidak diubah), tambah entri manifest `applied` dengan `ledgerVersion`, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon migrasi `docs/SETUP.md`, ubah runner SQL CI ke path baru, ubah Step 85 di `docs/SETUP.md` menjadi "Sudah terpasang". `tests/v340-watchdog-jadwal-dijeda.test.js` otomatis membaca path baru.
-4. Tidak ada deploy Edge Function. Jangan ubah cron `mk-account-cleanup` maupun `DORMANCY_ENABLED`.
-5. Peringatan (review audit 096): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
+Ledger `20261231083622`, Step 85. Hanya mk-account-cleanup terdeteksi dijeda. Jadwal tidak diubah.
 
-**D. Gelombang 7 (audit 098). (a) dan (b) selesai 31 Desember; (c) menunggu izin pemilik**
+Peringatan (review audit 096): `supabase/schedule.sql` men-unschedule lalu menjadwalkan ulang `mk-account-cleanup` tanpa `active := false`. Menjalankan ulang seluruh berkas itu mengaktifkan lagi jadwal cleanup (selama `DORMANCY_ENABLED` mati, run-nya hanya pratinjau), dan sesudah kandidat ini terpasang tidak ada alarm basi yang mengingatkan. Jalankan hanya blok jadwal yang dibutuhkan, lalu cek `select jobname, active from cron.job`.
+
+**D. Gelombang 7 selesai 31 Desember 2026**
 
 Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir butuh izin terpisah dan entri `docs/log-produksi.json` berisi `permintaan` serta kutipan izin.
 
 1. **(a) Dua migrasi kandidat. Selesai 31 Des 08.25–08.26 UTC**, ledger `20261231082549` dan `20261231082620`; berkas sudah dipindah ke `supabase/migrations/` dan manifest `applied`.
    - Verifikasi ulang menunjukkan lima indeks FK, policy owner dengan subquery auth.uid(), syarat d<14 dan prior<14 serta EXECUTE terbatas pada postgres dan service_role.
 2. **(b) Selesai.** `account-cleanup` v16 dari `a187d12` aktif sejak 31 Des 08.28 UTC. Tiga berkas identik, verify_jwt=false. Probe Claude GET 405, OPTIONS 200, POST tanpa secret 403. Cron cleanup tetap dijeda. Jangan ulangi (a) atau (b).
-3. **(c) Deploy `telegram-bot` HANYA sesudah web v3.43.0 terbit di Pages.** Bot baru tidak lagi bisa mematikan mode privat dari chat (S1); satu-satunya jalan adalah sakelar di Pengaturan yang terbit bersama v3.43.0. Cek `app-version` 3.43.0 di Pages lebih dulu. Probe GET 405, OPTIONS 204, POST tanpa secret 403. Perubahan bot (T1 balasan kedaluwarsa ID/EN, S1, S2, Q-20..Q-22) baru boleh diumumkan di kartu rilis sesudah deploy ini.
+3. **(c) Selesai.** Bot v47 dari `a187d12` aktif. Kelima belas berkas terverifikasi. Mode privat hanya bisa dimatikan lewat Pengaturan aplikasi. GET 405 dan POST tanpa secret 403. OPTIONS 204.
 
 ## Kondisi produksi
 
-Baseline 29 Desember 2026. Ledger, cron cleanup dan dua fungsi terkait diperiksa ulang pada 30 Desember.
+Pemeriksaan 31 Desember mencakup ledger, status cron cleanup, bot dan account-cleanup.
 
 Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
@@ -118,6 +116,9 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Ledger | Migrasi |
 |---|---|
+| `20261231083622` | `watchdog_skip_paused_cron` |
+| `20261231082620` | `dormancy_reminder_catchup` |
+| `20261231082549` | `g7_db_advisor` |
 | `20261230163805` | `debt_archive` |
 | `20261230160615` | `dormancy_rebase_schedule` |
 | `20261230110928` | `setting_write_token` |
@@ -144,8 +145,8 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v46 | false |
-| `account-cleanup` | v15 | false |
+| `telegram-bot` | v47 | false |
+| `account-cleanup` | v16 | false |
 | `admin-user-ops` | v19 | — |
 | `delete-account` | v18 | — |
 | `webauthn` | v11 | — |
@@ -172,7 +173,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 **Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v46 dari Gelombang 5), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v47 dari Gelombang 7), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
@@ -192,7 +193,7 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 | D1: bila `DORMANCY_ENABLED=true`, akun yang sudah lama tidak aktif menerima pengingat, lalu suspend H+1, peringatan H+2, dan hapus H+3. Ini bertentangan dengan jadwal 7/14/20/30 di `web/privacy.html` dan `web/terms.html`. Penyebabnya: cabang suspend `20261228160000_dormancy.sql:248` dan `account-cleanup/logic.ts:104` tidak mensyaratkan jarak dari pengingat terakhir. | medium | Jarak 6 hari terpasang lewat `dormancy_grace`. Sisanya (jadwal sesudah suspend) ada di migrasi `20261230140000` audit 094, **belum terpasang**. Jangan aktifkan `DORMANCY_ENABLED` atau `mk-account-cleanup` sebelum migrasi itu terpasang, `account-cleanup` di-deploy ulang, dan backlog dipreview. |
 | T1: alur konfirmasi Telegram lama (`index.ts:49-57`, `ai.ts:284/327`) tidak atomik dan `callback_data` statis. Akibatnya ketuk ganda bisa mencatat dua kali, dan Simpan pada pratinjau lama bisa menyimpan draf terbaru. Masalah ini sudah ada sebelum v3.30. | low | **Tertutup** di `5126ef8` (v3.39.1, `claimPreview` dengan nonce per pratinjau, konsumsi atomik). Regresi ketuk ganda, pratinjau lama dan callback statis ditambah di `78bd6d3` (`tests/g7-telegram-konfirmasi-atomik.test.js`, Gelombang 7). |
 | I1: `logic.ts:115` membaca `user.pending`, padahal field itu tidak pernah diisi. Keputusan tetap diambil di SQL. | info | Revalidasi mengisi `pending` sejak v3.39.1. Pengisian sekali per run sebelum klasifikasi menyusul di audit 094 (perlu deploy `account-cleanup`). |
-| I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | Hapus akun membersihkan sejak v3.39.1. Logout membersihkan salinan pemilik sesi di Gelombang 7 (K8, kandidat v3.43.0). |
+| I2: revisi lokal terenkripsi di IndexedDB tidak dihapus saat logout atau hapus akun. Isinya ciphertext AES-GCM dengan PBKDF2 600k. | info | Hapus akun membersihkan sejak v3.39.1. Logout membersihkan salinan pemilik sesi di Gelombang 7 (K8, terbit v3.43.0). |
 
 **Klaim di catatan audit 085–089 yang tidak tepat:**
 - "Tidak ada publikasi APK" (085) tidak tepat. Workflow Android menerbitkan APK otomatis setiap kali versi naik, dan v3.30.0, v3.34.0, serta v3.39.0 terbit, sementara uji perangkat fisik masih tertulis "diperlukan".
@@ -210,7 +211,7 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
 | R1/R2 | Kartu "Yang Baru" v3.39.0 rusak: mode EN kosong, isi disalin dari v3.34.0, notes `version.json` salah | Diperbaiki PR #109 (ChatGPT, audit 090). Dicek dengan `tests/guardrail-kartu-rilis.test.js` dan digabung ke PR guardrail |
 | P5 | Fitur bot v3.34.0 diumumkan sebelum deploy. Deploy `telegram-bot` v43 (29 Des 13:54 UTC) tidak tercatat | Dicatat di log produksi; aturan kartu hanya untuk fitur yang sudah aktif |
 | T1/T2 | `tests/account-cleanup.test.js` menyusut dari 22 ke 12 tes; saklar `DORMANCY_ENABLED` tidak diuji | Saklar dikunci `tests/guardrail-dormancy.test.js`; kasus yang hilang dikembalikan bersama perbaikan D1 |
-| K1 | Tombol `#mkMini` putih di atas warna brand. Di tema Ramp kontrasnya 1,23:1, gagal AA | Diperbaiki Gelombang 7 (token kontras per tema), kandidat v3.43.0 |
+| K1 | Tombol `#mkMini` putih di atas warna brand. Di tema Ramp kontrasnya 1,23:1, gagal AA | Diperbaiki Gelombang 7 (token kontras per tema), terbit v3.43.0 |
 | K2 | Pesan penangguhan dan penghapusan hanya berbahasa Indonesia, termasuk yang dikirim ke Telegram | Dialog web diperbaiki Gelombang 7 (v3.43.0). Peringatan Telegram memakai `settings.lang` sejak `account-cleanup` v16 (31 Desember) |
 | K3 | Pengingat tagihan Telegram berhenti di hari ke-6 tanpa aktivitas (`reminders.ts:52-54`), padahal kebijakan sekarang 30 hari | Pemilik mempertahankan batas hari ke-6. |
 | K4–K8 | First-load +6 KB; lima helper ID/EN di luar `i18n.html`; `onclick =` di luar `data-action`; kode mati di `account-cleanup`; IndexedDB revisi tidak dibersihkan | Gelombang 7: K4 komentar `index.html` dibuang (gzip first-load −33.241 B, lazy-load `ui-feat-receipt`/`ui-pixel-bgm` masih tindak lanjut), K5 diperbaiki, K6 dialog penangguhan dan keputusan admin pindah ke `data-action` dengan ratchet `.onclick =` per berkas, K7 menunggu deploy `account-cleanup`, K8 dibersihkan saat logout |
