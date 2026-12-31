@@ -2,6 +2,12 @@
 // exercised separately by tests/sql/dormancy-regression.sql.
 const {test,expect}=require('@playwright/test');
 const fs=require('node:fs');
+const vm=require('node:vm');
+// G7: teks dari kamus I18N (src/i18n.html), tombol lewat data-action.
+const I18N_ID=(()=>{
+  const m=fs.readFileSync('src/i18n.html','utf8').match(/<script>([\s\S]*?)<\/script>/);
+  return vm.runInNewContext(m[1]+'\nI18N.id;',{localStorage:{getItem:()=>'id',setItem(){}},document:{addEventListener(){},querySelectorAll:()=>[]},window:{}});
+})();
 function source(file,start,end){
   const js=fs.readFileSync(file,'utf8');
   const a=js.indexOf(start),b=js.indexOf(end,a);
@@ -14,9 +20,11 @@ for(const width of [390,1280]) test('Dorman: request, reject, retry, approve '+w
   await page.addScriptTag({content:[
     "const info={user_id:'demo',suspended_at:'2026-12-20',due:'2026-12-30',cap:'2027-01-06',can_request:true};",
     "const isAuthEn=()=>document.documentElement.lang==='en',sb={rpc:async(n,v)=>{if(n==='request_unsuspend'){info.status='pending';info.reason=v.p_reason;}return {data:info}}};",
-    "const maskEmailsInText=()=> 'a***@example.com',Swal={fire:async()=>({isConfirmed:true,value:'demo'})},t=k=>k,getSwalClass=()=>'',promptAdminReauth=async()=> 'proof',callServer=async(name,id,status,token,rid,note)=>{if(token!=='proof'||rid!=='request')throw Error();info.status=status==='active'?'approved':'rejected';info.note=note;info.can_request=false},loadAdminData=async()=>renderAccountRequests([]);",
-    source('web/supabase-auth.js','async function showDormantAccount','async function finishLogin'),
-    source('web/ui-admin.js','function accountText','function buildAdminUserMeta')
+    "const root=window,I18N_ID="+JSON.stringify(I18N_ID)+";",
+    "const maskEmailsInText=()=> 'a***@example.com',Swal={fire:async()=>({isConfirmed:true,value:'demo'})},t=k=>I18N_ID[k]||k,admT=t,getSwalClass=()=>'',promptAdminReauth=async()=> 'proof',callServer=async(name,id,status,token,rid,note)=>{if(token!=='proof'||rid!=='request')throw Error();info.status=status==='active'?'approved':'rejected';info.note=note;info.can_request=false},loadAdminData=async()=>renderAccountRequests([]);",
+    fs.readFileSync('web/ui-delegated-actions.js','utf8'),
+    source('web/supabase-auth.js','  function authT(key)','async function finishLogin'),
+    source('web/ui-admin.js','  const accountRequestRows','function buildAdminUserMeta')
   ].join('\n')});
   for(const approve of [false,true]){
     await page.evaluate(()=>{info.can_request=true;void showDormantAccount('demo');});

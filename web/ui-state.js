@@ -55,7 +55,9 @@
     zakatSettings: null,
     // Langkah 6 Catat Cepat: pengingat opt-in bot Telegram
     // per pengguna (bawaan mati semua; settings server, demo sesi).
-    reminderSettings: null
+    reminderSettings: null,
+    // G7: mode privat bot Telegram (setting telegramPrivatePanel).
+    telegramPrivatePanel: false
   };
 
   root.sessionUser = 'User';
@@ -202,17 +204,27 @@
     // idle sesudah catat, supaya buka tab berikutnya tinggal
     // menggambar DOM. Hanya mengisi cache — tidak menyentuh DOM,
     // tidak mengubah data. Versi dicek pemanggil sebelum jalan.
-    prewarm(todayStr) {
+    // G7 performa: langkah yang sama dipecah supaya penjadwal di
+    // ui-shell.js bisa memberi giliran ke main thread di antaranya
+    // (HP lambat: satu long task 0,4-0,5 dtk). Urutan dan hasil sama
+    // dengan prewarm() utuh; prewarm() tetap ada untuk pemanggil lama.
+    prewarmSteps(todayStr) {
       const lib = aggLib();
-      if (!lib || !root.isDataReady) return false;
+      if (!lib || !root.isDataReady) return [];
       const p = String(root.DB.currentPeriod || '');
+      const steps = [];
+      if (root.FinanceAnalysisCore && root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows) steps.push(() => root.mkAgg.flows(p));
+      if (typeof lib.summarizePeriod === 'function') steps.push(() => root.mkAgg.summary(p));
+      if (typeof lib.periodInsights === 'function') steps.push(() => root.mkAgg.insights(p));
+      if (typeof lib.computeBudgetRollovers === 'function') steps.push(() => root.mkAgg.rollovers(p));
+      if (typeof lib.computeCycleForecast === 'function' && todayStr) steps.push(() => root.mkAgg.forecast(p, todayStr));
+      if (typeof lib.computeCashflowRunway === 'function' && todayStr) steps.push(() => root.mkAgg.runway(todayStr));
+      return steps;
+    },
+    prewarm(todayStr) {
+      if (!aggLib() || !root.isDataReady) return false;
       try {
-        if (root.FinanceAnalysisCore && root.FinanceAnalysisCore.aggregateWalletAndPeriodFlows) root.mkAgg.flows(p);
-        if (typeof lib.summarizePeriod === 'function') root.mkAgg.summary(p);
-        if (typeof lib.periodInsights === 'function') root.mkAgg.insights(p);
-        if (typeof lib.computeBudgetRollovers === 'function') root.mkAgg.rollovers(p);
-        if (typeof lib.computeCycleForecast === 'function' && todayStr) root.mkAgg.forecast(p, todayStr);
-        if (typeof lib.computeCashflowRunway === 'function' && todayStr) root.mkAgg.runway(todayStr);
+        root.mkAgg.prewarmSteps(todayStr).forEach((step) => step());
       } catch (_) { return false; }
       return true;
     }

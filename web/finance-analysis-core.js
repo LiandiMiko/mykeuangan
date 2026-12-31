@@ -280,6 +280,18 @@
     return /^(utang|piutang)/i.test(value);
   }
 
+  // Q-23 (G7): satu sumber pola kategori arsip utang/piutang
+  // (v3.41: "Utang#A: Nama", "Utang#U: Nama", "Piutang#P: Nama").
+  const ARCHIVED_DEBT_RE = /^(?:Utang#([AU])|Piutang#(P)): (.+)$/;
+  const ARCHIVED_DEBT_GROUPS = { A: 'UtangApp', U: 'UtangPerson', P: 'Piutang' };
+  function isArchivedDebtCategory(category) {
+    return ARCHIVED_DEBT_RE.test(String(category == null ? '' : category));
+  }
+  function parseArchivedDebtCategory(category) {
+    const m = ARCHIVED_DEBT_RE.exec(String(category == null ? '' : category));
+    return m ? { group: ARCHIVED_DEBT_GROUPS[m[1] || m[2]], name: m[3] } : null;
+  }
+
   // U28/U36: satu predikat bersama — penyesuaian saldo bukan arus
   // pemasukan/pengeluaran (hanya mengubah saldo dompet), sama seperti
   // utang/piutang yang bukan belanja/penghasilan biasa.
@@ -334,7 +346,8 @@
     for (const item of buckets.values()) {
       const delta = item.value - item.before;
       if (item.value > (largest?.value || 0)) largest = item;
-      if (previousCount && delta > (rise?.delta || 0)) rise = { name: item.name, delta };
+      // Q-27 (G7): kenaikan hanya bermakna bila periode lalu punya pengeluaran.
+      if (previous > 0 && delta > (rise?.delta || 0)) rise = { name: item.name, delta };
     }
     const surplus = income - expense;
     const score = income ? Math.max(0, Math.min(100, Math.round(500 * surplus / income))) : null;
@@ -532,7 +545,7 @@
       const cur = txCurrency(t, wallets);
       const isPiutang = /^piutang/i.test(cat);
       const isUtang = !isPiutang && /^utang/i.test(cat);
-      if ((isPiutang || isUtang) && !/^(?:Utang#[AU]|Piutang#P): .+$/.test(cat)) {
+      if ((isPiutang || isUtang) && !isArchivedDebtCategory(cat)) {
         const delta = isPiutang
           ? (t.tipe === 'Pengeluaran' ? amount : -amount)
           : (t.tipe === 'Pemasukan' ? amount : -amount);
@@ -1198,7 +1211,7 @@
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,
     normalizeCategoryKey, cleanCategoryLabel,
-    reviewTotals, reviewCashFlow, parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
+    reviewTotals, reviewCashFlow, parsePeriod, formatDate, shiftPeriod, getPeriodRange, isInPeriod, isDebtCategory, isArchivedDebtCategory, parseArchivedDebtCategory, isAdjustmentCategory, isNonFlowCategory, isCountableFlowTx,
     summarizePeriod, computeBudgetRollovers, computeCreditWalletSummary, resolveChartCycleCount, monthlyTrend, periodInsights, goalProgress,
     walletCashDelta, computeWalletBalances, aggregateWalletAndPeriodFlows, monthlyCashflowSeries, buildAiCashflowPayload, compareServerAggregates,
     isCreditWalletKind, creditBillsIdr, headlineTotals,

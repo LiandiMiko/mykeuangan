@@ -288,6 +288,7 @@ function uiSandbox(db, extra) {
     DB: db,
     isDataReady: true,
     localToday: () => '2026-12-28',
+    MK_LOCAL_NOTIFICATIONS: require('../web/error-messages.js').MK_LOCAL_NOTIFICATIONS,
     escapeHtmlJS: (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     renderHtml: (el, html) => { el.innerHTML = html; },
     mkActionAttrs: (a, args) => 'data-action="' + a + '" data-args=\'' + JSON.stringify(args || []) + '\'',

@@ -4,7 +4,8 @@
     "Menurunkan angka di sini hanya boleh bila perilakunya memang sengaja berubah; sebut berkas dan alasannya di catatan audit rilis.",
     "Menambah tes boleh kapan saja; naikkan angka di sini supaya tes baru ikut terlindungi.",
     "Audit 094 (Q8): semua angka dinaikkan ke hitungan 30 Des 2026; v340-review-keamanan, v340-arisan, konfirmasi-telegram, v340-sambungan-kredit-arisan, guardrail-agen dan regresi SQL dormancy-rebase-schedule ikut dikunci.",
-    "Audit 096: tests/v340-watchdog-jadwal-dijeda.test.js ikut dikunci."
+    "Audit 096: tests/v340-watchdog-jadwal-dijeda.test.js ikut dikunci.",
+    "G7 (web/UI): tests/g7-ui-bahasa-performa.test.js dan tests/v341-debt.test.js ikut dikunci."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -98,6 +99,14 @@
     "tests/v340-watchdog-jadwal-dijeda.test.js": {
       "tests": 3,
       "asserts": 24
+    },
+    "tests/g7-ui-bahasa-performa.test.js": {
+      "tests": 36,
+      "asserts": 196
+    },
+    "tests/v341-debt.test.js": {
+      "tests": 4,
+      "asserts": 21
     }
   }
 }

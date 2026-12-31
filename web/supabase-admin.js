@@ -672,6 +672,22 @@
       return { reminderSettings: clean };
     },
 
+    // G7: mode privat bot Telegram (setting telegramPrivatePanel,
+    // '1' aktif / '0' mati). Bot hanya bisa menyalakan; mematikan
+    // hanya lewat aplikasi (keputusan pemilik 31 Des 2026).
+    // G7 K2: bahasa pesan server (account-cleanup membaca settings.lang).
+    async api_saveLangSetting(lang) {
+      if (lang !== 'id' && lang !== 'en') throw new Error('Bahasa tidak valid.');
+      await setSetting('lang', lang);
+      return { lang };
+    },
+
+    async api_saveTelegramPrivatePanel(on) {
+      if (on !== true && on !== false) throw new Error('Nilai mode privat Telegram tidak valid.');
+      await setSetting('telegramPrivatePanel', on ? '1' : '0');
+      return { telegramPrivatePanel: on };
+    },
+
     // Langkah 6: uji kirim pengingat ke bot sendiri lewat edge
     // function telegram-bot (job reminder_test, JWT pengguna;
     // server hanya mengirim ke chat milik pengguna itu dan

@@ -50,8 +50,14 @@ test('Perbedaan kapitalisasi dan perpindahan akun menghentikan perubahan', async
   vm.runInNewContext(fs.readFileSync('web/ui-debts.js','utf8'),ctx);
   await ctx.manageDebtEntity('delete','UtangApp','Tes');
   assert.equal(ctx.prompt.text,'utang.reconcile');
+  const calls = [];
+  ctx.callServer = async (...args) => { calls.push(args); return {}; };
+  ctx.refreshFromServer = async () => { calls.push(['refresh']); };
   ctx.Swal.fire=async()=>{ctx.__mkAuthUserId='b';return {value:'Contoh'};};
   await ctx.manageDebtEntity('edit','UtangApp','Tes');
+  // Q-24 (G7): akun berpindah selama dialog = tidak ada tulisan ke server.
+  assert.deepEqual(calls, []);
+  assert.equal(ctx.prompt.text,'utang.reconcile', 'prompt rekonsiliasi tidak tertimpa');
 });
 
 test('Adapter arsip meneruskan versi dan menolak hasil setelah pindah akun', async () => {

@@ -715,6 +715,10 @@
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),
       reminderSettings: parseReminderSettingsSetting(settings.reminderSettings),
+      // Mode privat bot Telegram: '1' aktif. Hanya bisa dimatikan dari aplikasi.
+      telegramPrivatePanel: settings.telegramPrivatePanel === '1',
+      // G7 K2: bahasa tersimpan di server ('' = belum pernah disimpan).
+      langSetting: settings.lang === 'en' || settings.lang === 'id' ? settings.lang : '',
       currentPeriod: /^\d{4}-(0[1-9]|1[0-2])$/.test(settings.currentPeriod)
         ? settings.currentPeriod
         : cycleFor(ymd(new Date()), payrollDay),

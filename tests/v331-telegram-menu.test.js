@@ -67,7 +67,7 @@ test('receipt links require matching transaction and explicit choice, delete use
   const id = 'abcd1234-1111-4111-8111-111111111111';
   const calls = [];
   const root = {isDataReady:true,location:{hash:'#histori/'+id,search:'?mkView=admin'},deleteTransaction:x=>calls.push(x)};
-  const ctx = {root,URLSearchParams,document:{documentElement:{lang:'id'}},DB:{transactions:[]},Swal:{fire:async()=>({isDenied:true})}};
+  const ctx = {root,URLSearchParams,document:{documentElement:{lang:'id'}},DB:{transactions:[]},Swal:{fire:async()=>({isDenied:true})},t:k=>k};
   vm.runInNewContext(src.slice(src.indexOf('  function botReceiptId'),src.indexOf('  function viewFromHash')),ctx);
   assert.equal(ctx.botReceiptId(),id);
   assert.equal(ctx.botLaunchView(),null);

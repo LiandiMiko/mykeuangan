@@ -68,26 +68,27 @@
   <?!= include('i18n'); ?>
   <style>
     #view-dashboard.mk-compact > :not(#mkMini) { display:none!important }
-    #mkMini { margin:0 auto 1.25rem; max-width:34rem; padding:1rem; border-radius:1.4rem; border:1px solid rgb(var(--color-brand-rgb)/.2); background:linear-gradient(145deg,rgb(var(--color-brand-rgb)/.12),transparent 65%),var(--mk-surface-card,#fff); }
+    /* K1 G7: token kontras per tema, dikunci tests/g7-ui-bahasa-performa.test.js */
+    #mkMini { --mini-on-brand:#fff; --mini-line:var(--color-brand-ink,var(--color-brand)); --mini-expense:#b45309; margin:0 auto 1.25rem; max-width:34rem; padding:1rem; border-radius:1.4rem; border:1px solid rgb(var(--color-brand-rgb)/.2); background:linear-gradient(145deg,rgb(var(--color-brand-rgb)/.12),transparent 65%),var(--mk-surface-card,#fff); }
     #mkMini button {min-height:44px;font-size:.84rem;font-weight:700;border-radius:.85rem;padding:.5rem;background:rgb(var(--color-brand-rgb)/.1);overflow-wrap:anywhere}
-    #mkMini button:focus-visible {outline:3px solid var(--color-brand)}
+    #mkMini button:focus-visible {outline:3px solid var(--mini-line)}
     #mkMini .mini-top {display:flex;align-items:center;justify-content:space-between;gap:.5rem}
     #mkMini .mini-total {font-size:clamp(1.45rem,6vw,2.4rem);font-weight:900;letter-spacing:-.035em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
     #mkMini .mini-plot {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:1rem;gap:2px}
     #mkMini .mini-plot button {background:transparent;min-width:0;padding:.55rem 0;font-size:.72rem}
-    #mkMini .mini-plot button[aria-pressed=true] {background:rgb(var(--color-brand-rgb)/.14);box-shadow:inset 0 0 0 1px var(--color-brand)}
+    #mkMini .mini-plot button[aria-pressed=true] {background:rgb(var(--color-brand-rgb)/.14);box-shadow:inset 0 0 0 1px var(--mini-line)}
     #mkMini .mini-bars {display:flex;align-items:end;justify-content:center;height:6.5rem;gap:2px;border-bottom:1px solid #94a3b8;margin-bottom:.5rem}
     #mkMini .mini-bars span {width:24%;border-radius:4px 4px 0 0}
-    #mkMini .mini-income {background:var(--color-brand)}
-    #mkMini .mini-expense {background:#d97706}
+    #mkMini .mini-income {background:var(--mini-line)}
+    #mkMini .mini-expense {background:var(--mini-expense)}
     #mkMini .mini-readout {font-variant-numeric:tabular-nums;font-size:.8rem;line-height:1.6;margin:.8rem 0;overflow-wrap:anywhere}
     #mkMini .mini-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
     #mkMini .mini-actions button {min-height:48px}
-    #mkMini .mini-actions button:nth-child(-n+2) {background:var(--color-brand);color:white}
-    .theme-ramp #mkMini .mini-actions button:nth-child(-n+2) {color:#0c0a08}
+    #mkMini .mini-actions button:nth-child(-n+2) {background:var(--color-brand);color:var(--mini-on-brand)}
+    .theme-ramp #mkMini {--mini-on-brand:#0c0a08}
     #mkMini > button {margin-top:.75rem;width:100%;background:transparent}
     .theme-pixel #mkMini,.theme-pixel #mkMini button {border-radius:0}
-    .dark #mkMini {background-color:#0f172a;color:#f8fafc}
+    .dark #mkMini {background-color:#0f172a;color:#f8fafc;--mini-expense:#f59e0b}
   </style>
 </head>
 
