@@ -197,7 +197,8 @@ async function sendTelegramWarning(user: CleanupUser, notice: string): Promise<b
     }
     return true;
   } catch (e) {
-    console.error('account-cleanup: gagal kirim peringatan Telegram', user.id, e);
+    // Error jaringan Deno memuat URL lengkap berisi token bot: catat nama errornya saja.
+    console.error('account-cleanup: gagal kirim peringatan Telegram', user.id, (e as Error)?.name ?? 'Error');
     return false;
   }
 }
@@ -329,7 +330,7 @@ async function revokeBotWebhook(userId: string, token: string | null): Promise<v
       signal: AbortSignal.timeout(10000),
     });
   } catch (e) {
-    console.error('account-cleanup: gagal mencabut webhook bot', userId, e);
+    console.error('account-cleanup: gagal mencabut webhook bot', userId, (e as Error)?.name ?? 'Error');
   }
 }
 

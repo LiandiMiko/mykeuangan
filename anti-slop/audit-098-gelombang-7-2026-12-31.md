@@ -41,7 +41,10 @@ Reviewer: Claude kage dan akatsuki (subagen terpisah dari penulis)
 
 | Temuan | Severity | Status |
 |---|---|---|
-| Review delta Gelombang 7 (`d5a4f5c..feat/gelombang-7`) | menunggu | menunggu hasil review kage dan akatsuki |
+| Review akatsuki #1: `account-cleanup` mencatat objek error fetch Telegram mentah (URL berisi token bot) | low | Diperbaiki di integrasi: hanya nama error yang dicatat; `tests/g7-account-cleanup-token-log.test.js` gagal di kode lama, lulus sesudahnya. Edge lain (admin-password, admin-user-ops, delete-account, telegram-setup) tetap tindak lanjut S2. |
+| Review akatsuki #2: cek nama terarsip bot memakai `ilike` + `limit(20)` | info | Tindak lanjut; perbandingan persis sesudahnya mencegah blokir salah, query terbatas `user_id`. |
+| Review akatsuki #3: kunci notifikasi jatuh tempo tidak dibersihkan saat logout bila `error-messages.js` belum termuat | info | Tindak lanjut. |
+| Review akatsuki #4: teks notifikasi admin `account_suspended` manual ikut dipecah di `' / '` | info | Tindak lanjut, kosmetik; isi tetap di-escape. |
 | C2 sisa: `minPayAmount` valas dibulatkan ke bilangan bulat sebelum `minimumPayment` | low (angka minimal bayar salah tampil, tidak menulis transaksi) | Diperbaiki `90c7f4e`, tes merah lalu hijau |
 | K4: komentar pengembang ikut terunduh di first-load | info (performa) | Diperbaiki `a6efdae` |
 
@@ -51,14 +54,14 @@ Reviewer: Claude kage dan akatsuki (subagen terpisah dari penulis)
 |---|---|
 | S1 | Diperbaiki di bot `78bd6d3`; aktif sesudah deploy `telegram-bot` (Langkah D(c), sesudah web v3.43.0 terbit). Sakelar web terbit bersama v3.43.0. |
 | S2 | Diperbaiki untuk `telegram-bot` (`78bd6d3`), aktif sesudah deploy. Edge lain (`account-cleanup`, `admin-password`, `admin-user-ops`, `delete-account`, `telegram-setup`) masih tindak lanjut. |
-| S3 | Tidak disentuh Gelombang 7. Rincian di laporan audit 31 Desember; integrator utama melengkapi status. |
+| S3 | Info, sesuai desain: `archive_debt_v1` boleh mengarsipkan utang yang saldonya belum nol; saldo ditampilkan sebelum konfirmasi dan hanya data milik sendiri. Tidak diubah. |
 | S4 | Terbuka, tindak lanjut: validasi silang kurs harian. |
 | S5 | Terbuka, tindak lanjut: komentar kepala migrasi dormancy. Tidak diubah karena gerbang drift membandingkan isi berkas migrasi terpasang. |
 | C1 | Diperbaiki `85777c6`. |
 | C2 | Diperbaiki `85777c6` dan `90c7f4e`. |
 | C3 | Terbuka, tindak lanjut: sanitizer. |
-| C4 | Tidak disentuh Gelombang 7. Rincian di laporan audit 31 Desember; integrator utama melengkapi status. |
-| C5 | Tidak disentuh Gelombang 7. Rincian di laporan audit 31 Desember; integrator utama melengkapi status. |
+| C4 | Info, sesuai desain: ekspor PDP memuat transaksi anggota workspace lain (`created_by` diganti) dan tautan foto struk bertanda tangan berlaku 7 hari. Tidak diubah. |
+| C5 | Aman: tautan `#histori/<uuid>` membuka dialog dengan tombol Hapus, tetapi hapus tetap meminta konfirmasi kedua dengan Undo dan fokus di Batal. Allowlist `mkView` Mini App benar. |
 | C6 | Diperbaiki `85777c6`. |
 | Q-20 | Diperbaiki di bot `78bd6d3`, aktif sesudah deploy. |
 | Q-21 | Diperbaiki: web `85777c6` (aktif v3.43.0), bot `78bd6d3` (aktif sesudah deploy). |
@@ -73,7 +76,7 @@ Reviewer: Claude kage dan akatsuki (subagen terpisah dari penulis)
 | Q-30 | Komentar fx-rates menunjuk tes v340 (`78bd6d3`). |
 | Q-31 | Diperbaiki: `docs/SERAH-TERIMA.md` diperbarui. |
 | Q-32 | Salah dugaan. `ff9a6cd` (29 Des 12.50 WIB) dan `d4178d3` (29 Des 16.38 WIB) adalah leluhur `36223eb` (merge PR #110 guardrail, 29 Des 22.44 WIB), jadi keduanya masuk sebelum guardrail berlaku. Dicek dengan `git merge-base --is-ancestor`. |
-| Q-33 | Tidak disentuh Gelombang 7. Rincian di laporan audit 31 Desember; integrator utama melengkapi status. |
+| Q-33 | Ditutup di catatan ini: main `d4afdee` belum punya angka suite tercatat sesudah merge v3.42.0; angka integrasi Gelombang 7 ada di bagian Verifikasi. |
 | Q-34 | Terbuka, tindak lanjut: kartu rilis v3.40.1. |
 | T1 | Tertutup di `5126ef8`; regresi `78bd6d3`. |
 
