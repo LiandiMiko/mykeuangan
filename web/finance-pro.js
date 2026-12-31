@@ -1953,7 +1953,11 @@
     if (entry.minPayAmount !== undefined && entry.minPayAmount !== null) {
       const n = settingNumber(entry.minPayAmount, strict);
       if (n === null || n <= 0 || n > CREDIT_META_MAX_AMOUNT) errors.push('Nominal minimal bayar harus lebih dari 0.');
-      else out.minPayAmount = Math.round(n);
+      // C2: mata uang dompet tidak diketahui di sini; simpan sampai sen
+      // (2 = desimal terbanyak mata uang yang didukung). Pembulatan per
+      // mata uang dompet terjadi saat input (ui-kredit roundToCurrency)
+      // dan saat hitung (minimumPayment).
+      else out.minPayAmount = Math.round(n * 100) / 100;
     }
     if (entry.interestPctMonthly !== undefined && entry.interestPctMonthly !== null) {
       const n = settingNumber(entry.interestPctMonthly, strict);

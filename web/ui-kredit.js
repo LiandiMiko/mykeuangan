@@ -1,5 +1,5 @@
 // @depends-on: error-messages.js, finance-analysis-core.js, finance-pro.js, ui-state.js, ui-wallets.js, ui-form.js
-/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, escapeHtmlJS, renderHtml, getSwalClass, showActionError, walletBalances, walletKindLabel, openTransferModal, localToday, parseFormattedNominal, bindNominalInputs, formatNominalInputValue, t, mkActionAttrs */
+/* global DB, Swal, callServer, refreshFromServer, formatRupiah, formatMoney, escapeHtmlJS, renderHtml, getSwalClass, showActionError, walletBalances, walletKindLabel, openTransferModal, localToday, parseFormattedNominal, bindNominalInputs, formatNominalInputValue, formatMoneyInputValue, t, mkActionAttrs */
 /* ============================================================
    PAYLATER & KARTU KREDIT — v3.40, modul lazy halaman Utang
 
@@ -119,9 +119,21 @@
   // tidak dikarang (amount null). C2: hitung dalam unit minor mata uang
   // dompet (sen untuk USD/SGD, rupiah penuh untuk IDR), jadi tagihan
   // $12.40 tidak tampil $12.00. Bagian persen dibulatkan ke atas.
-  function minimumPayment(bill, meta, currency) {
+  function currencyUnit(currency) {
     const decimals = core && typeof core.currencyDecimals === 'function' ? core.currencyDecimals(currency || 'IDR') : 0;
-    const unit = Math.pow(10, decimals);
+    return Math.pow(10, decimals);
+  }
+  // Nominal ke presisi mata uang dompet: sen untuk USD/SGD, bulat untuk
+  // IDR/JPY. NaN tetap NaN supaya validasi strict menolaknya.
+  function roundToCurrency(amount, currency) {
+    const n = Number(amount);
+    if (!Number.isFinite(n)) return NaN;
+    const unit = currencyUnit(currency);
+    return Math.round(n * unit) / unit;
+  }
+
+  function minimumPayment(bill, meta, currency) {
+    const unit = currencyUnit(currency);
     const minor = (n) => Math.round((Number(n) || 0) * unit);
     const b = Math.max(0, minor(bill));
     const pct = meta && Number(meta.minPayPct) > 0 ? Number(meta.minPayPct) : null;
@@ -391,6 +403,11 @@
         </dl>`
       : `<p class="text-xs font-semibold text-slate-600 dark:text-slate-300 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">${esc(tr('kredit.cycle_unset'))}</p>`;
     const numVal = (v) => (v === undefined || v === null ? '' : String(v).replace('.', ','));
+    // C2: dompet valas menerima sen (koma desimal), IDR tetap bulat.
+    const amtDecimal = currencyUnit(cur) > 1;
+    const minAmtText = !meta.minPayAmount ? ''
+      : (typeof formatMoneyInputValue === 'function' ? formatMoneyInputValue(meta.minPayAmount, cur)
+        : (typeof formatNominalInputValue === 'function' && !amtDecimal ? formatNominalInputValue(meta.minPayAmount) : String(meta.minPayAmount)));
     const tenorBtns = SIM_TENORS.map((n) => `<label class="flex-1 cursor-pointer"><input type="radio" name="kr-sim-tenor" value="${n}" class="sr-only peer" ${n === 6 ? 'checked' : ''}><span class="min-h-11 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-600 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 peer-focus-visible:ring-offset-1">${esc(fill('kredit.sim_months', { n }))}</span></label>`).join('');
     const res = await Swal.fire({
       title: esc(w.name),
@@ -407,7 +424,7 @@
           <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">${esc(tr('kredit.min_pay'))}</h3>
           <div class="grid grid-cols-2 gap-2">
             <div><label for="kr-min-pct" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.min_pay_pct'))}</label><input id="kr-min-pct" type="text" inputmode="decimal" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" placeholder="10" value="${esc(numVal(meta.minPayPct))}"></div>
-            <div><label for="kr-min-amt" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.min_pay_amount'))}</label><input id="kr-min-amt" type="text" inputmode="numeric" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" placeholder="50.000" value="${esc(meta.minPayAmount ? (typeof formatNominalInputValue === 'function' ? formatNominalInputValue(meta.minPayAmount) : String(meta.minPayAmount)) : '')}"></div>
+            <div><label for="kr-min-amt" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.min_pay_amount'))}</label><input id="kr-min-amt" type="text" inputmode="${amtDecimal ? 'decimal' : 'numeric'}" data-currency-decimal="${amtDecimal ? '1' : ''}" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" placeholder="${amtDecimal ? '25' : '50.000'}" value="${esc(minAmtText)}"></div>
           </div>
           <div><label for="kr-interest" class="block text-xs font-semibold text-slate-600 dark:text-slate-300">${esc(tr('kredit.interest'))}</label><input id="kr-interest" type="text" inputmode="decimal" class="swal2-input tabular-nums" style="margin:0.35rem 0 0;width:100%" placeholder="2,5" value="${esc(numVal(meta.interestPctMonthly))}"></div>
           <p id="kr-min-result" aria-live="polite" class="text-xs font-bold text-slate-800 dark:text-slate-100 mk-privacy-target"></p>
@@ -467,7 +484,7 @@
         const dec = (raw) => Number(String(raw).replace(/\./g, '').replace(',', '.'));
         const entry = {};
         if (val('kr-min-pct')) entry.minPayPct = dec(val('kr-min-pct'));
-        if (val('kr-min-amt')) entry.minPayAmount = Math.round(typeof parseFormattedNominal === 'function' ? parseFormattedNominal(val('kr-min-amt')) : Number(val('kr-min-amt')));
+        if (val('kr-min-amt')) entry.minPayAmount = roundToCurrency(typeof parseFormattedNominal === 'function' ? parseFormattedNominal(val('kr-min-amt')) : Number(val('kr-min-amt')), cur);
         if (val('kr-interest')) entry.interestPctMonthly = dec(val('kr-interest'));
         const patch = { walletId: String(w.id), entry: Object.keys(entry).length ? entry : null };
         const fp = root.FinancePro;
@@ -605,6 +622,7 @@
     dueAfterStatement,
     spendInRange,
     minimumPayment,
+    roundToCurrency,
     simulateInstallment,
     entityTransactions,
     entityDebtBalance,

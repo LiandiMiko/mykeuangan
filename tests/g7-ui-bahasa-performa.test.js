@@ -441,6 +441,23 @@ test('C2: minimal bayar dompet USD mempertahankan sen; IDR tetap', () => {
   assert.match(src, /minimumPayment\(row\.bill, \{[^}]*\}, cur\)/);
 });
 
+test('C2 sisa: nominal minimal bayar tersimpan tidak kehilangan sen', () => {
+  const meta = (amount) => FP.normalizeCreditWalletMeta({ w1: { minPayAmount: amount } }, { strict: true }).map.w1.minPayAmount;
+  assert.equal(meta(12.5), 12.5, '$12.50 tetap 12.5, bukan 13');
+  assert.equal(meta(0.4), 0.4, 'di bawah satu dolar tidak menjadi 0');
+  assert.equal(meta(25.999), 26, 'dibulatkan ke sen');
+  assert.equal(meta(150000), 150000, 'rupiah utuh tidak berubah');
+  assert.equal(K.minimumPayment(40, { minPayAmount: meta(12.5) }, 'USD').amount, 12.5);
+  assert.equal(K.roundToCurrency(12.345, 'USD'), 12.35);
+  assert.equal(K.roundToCurrency(50000.5, 'IDR'), 50001);
+  assert.equal(K.roundToCurrency(99.5, 'JPY'), 100);
+  assert.ok(Number.isNaN(K.roundToCurrency('x', 'USD')));
+  const src = read('web/ui-kredit.js');
+  assert.match(src, /entry\.minPayAmount = roundToCurrency\(/, 'simpan dibulatkan per mata uang dompet');
+  assert.match(src, /id="kr-min-amt"[^>]*data-currency-decimal="\$\{amtDecimal \? '1' : ''\}"/, 'input valas menerima koma desimal');
+  assert.doesNotMatch(src, /entry\.minPayAmount = Math\.round\(/);
+});
+
 /* ---------- C6: notifikasi jatuh tempo saat nominal disembunyikan ---------- */
 async function scheduledBills(hidden) {
   const scheduled = [];
