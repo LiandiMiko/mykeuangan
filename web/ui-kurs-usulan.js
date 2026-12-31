@@ -327,6 +327,7 @@
     const next = applyFxSuggestions(db.currencyRates, rows, rows.map((r) => r.code));
     saving = true;
     paint('ready');
+    paintStaleChip();
     try {
       await refreshFromServer(await callServer('api_saveCurrencyRates', next));
       Swal.fire({ icon: 'success', title: tr('fx.saved_toast'), timer: 1200, showConfirmButton: false, customClass: { popup: getSwalClass() } });
@@ -337,6 +338,7 @@
     } finally {
       saving = false;
       renderFxSuggestPanel();
+      paintStaleChip();
     }
   }
 
@@ -391,7 +393,76 @@
     return saveCodes(rows.map((r) => r.code));
   }
 
+  /* ------------------------------------------------------------
+     G8: chip "kurs basi" di kartu Dompet (Ringkasan). Basi = ada
+     kurs tersimpan, usulan server lebih baru dari tanggal kurs itu,
+     dan angkanya berbeda. Chip hanya MENAWARKAN: tombol Pakai
+     memanggil useFxSuggestion (konfirmasi untuk lompatan >10% tetap
+     berlaku); tidak ada kurs yang ditimpa otomatis.
+     ------------------------------------------------------------ */
+  function staleFxRows(rows) {
+    return (Array.isArray(rows) ? rows : []).filter((r) => r && r.suggestion && r.saved && !r.applied
+      && !sameRate(r.saved.rate, r.suggestion.rate)
+      && String(r.suggestion.rateDate || '') > String(r.saved.updatedAt || ''));
+  }
+
+  function staleChipEl() {
+    return typeof document !== 'undefined' && document.getElementById ? document.getElementById('walletFxStaleChip') : null;
+  }
+
+  function staleChipHtml(rows) {
+    const items = rows.map((row) => {
+      const line = tr('fx.stale_line', {
+        cur: row.code,
+        date: row.saved.updatedAt ? formatRateDate(row.saved.updatedAt) : '-',
+        pct: formatPct(row.changePct)
+      });
+      const warn = row.bigChange
+        ? '<i class="ph ph-warning text-amber-600 dark:text-amber-400" aria-hidden="true"></i> ' : '';
+      return '<li class="flex items-center justify-between gap-3 py-1.5">'
+        + '<span class="min-w-0 text-xs font-semibold text-slate-700 dark:text-slate-200 tabular-nums break-words">' + warn + esc(line) + '</span>'
+        + '<button type="button" data-action="useFxSuggestion" data-arg="' + esc(row.code) + '" aria-label="' + esc(tr('fx.use_aria', { cur: row.code }))
+        + '" class="shrink-0 min-h-11 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors disabled:opacity-60"'
+        + (saving ? ' disabled' : '') + '>' + esc(tr('fx.use')) + '</button>'
+        + '</li>';
+    }).join('');
+    return '<div class="flex items-start gap-2.5">'
+      + '<i class="ph ph-clock-counter-clockwise text-lg text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true"></i>'
+      + '<div class="min-w-0 flex-1">'
+      + '<p class="text-xs font-bold text-slate-800 dark:text-white">' + esc(tr('fx.stale_title')) + '</p>'
+      + '<ul class="divide-y divide-amber-200/60 dark:divide-amber-500/20">' + items + '</ul>'
+      + '</div></div>';
+  }
+
+  function paintStaleChip() {
+    const el = staleChipEl();
+    if (!el) return;
+    const rows = cache && cache.available && !cache.error ? staleFxRows(currentRows()) : [];
+    if (!rows.length) {
+      if (el.classList) el.classList.add('hide');
+      el.textContent = '';
+      return;
+    }
+    renderHtml(el, staleChipHtml(rows));
+    if (el.classList) el.classList.remove('hide');
+  }
+
+  function renderStaleChip() {
+    const el = staleChipEl();
+    if (!el) return Promise.resolve();
+    const db = typeof DB !== 'undefined' && DB ? DB : (root.DB || {});
+    if (!foreignWalletCurrencies(db.wallets).length) {
+      if (el.classList) el.classList.add('hide');
+      el.textContent = '';
+      return Promise.resolve();
+    }
+    if (cacheFresh()) { paintStaleChip(); return Promise.resolve(); }
+    return loadSuggestions(false).then(paintStaleChip);
+  }
+
   root.mkKursUsulan = {
+    staleFxRows,
+    renderStaleChip,
     foreignWalletCurrencies,
     latestRatesByCurrency,
     ratesHistoryByCurrency,

@@ -3947,6 +3947,18 @@
     }
   }
 
+  /* G8: toast budget (>=80% / lewat) ditumpuk di atas toast Urungkan
+    supaya keduanya terbaca bersamaan sesudah simpan transaksi. */
+  .mk-toast.mk-toast-budget {
+    bottom: calc(10rem + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+
+  @media (min-width: 1024px) {
+    .mk-toast.mk-toast-budget {
+      bottom: 6.5rem;
+    }
+  }
+
   .mk-toast[data-open="true"] {
     opacity: 1;
     transform: translateY(0);
