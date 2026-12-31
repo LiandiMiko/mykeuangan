@@ -120,7 +120,7 @@ export async function purgeQueuedReceipts(
   // Pertahankan entri yang tidak sesuai pola transaction_attachments untuk ditinjau.
   const rows = entries.filter(({ user_id, storage_path }) => {
     const parts = storage_path.split('/');
-    return parts.length === 3 && parts[0] === user_id && UUID_RE.test(user_id) &&
+    return storage_path === storage_path.toLowerCase() && parts.length === 3 && parts[0] === user_id && UUID_RE.test(user_id) &&
       UUID_RE.test(parts[1]) && parts[2].endsWith('.jpg') && UUID_RE.test(parts[2].slice(0, -4));
   });
   result.failed += entries.length - rows.length;
@@ -130,7 +130,10 @@ export async function purgeQueuedReceipts(
     const { data: live, error: liveError } = await client.from('transaction_attachments')
       .select('storage_path').in('storage_path', batch);
     if (liveError) throw new Error('receipt purge live check failed: ' + liveError.message);
-    const liveSet = new Set(((live ?? []) as { storage_path: string }[]).map((r) => r.storage_path));
+    if (!Array.isArray(live) || live.some((row) => !batch.includes(row?.storage_path))) {
+      throw new Error('receipt purge live check failed: invalid response');
+    }
+    const liveSet = new Set(live.map((row) => row.storage_path));
     const dead = batch.filter((p) => !liveSet.has(p));
     let removeError: StorageError = null;
     if (dead.length) removeError = (await bucketOf(client).remove(dead)).error;

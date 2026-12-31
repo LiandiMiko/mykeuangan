@@ -151,7 +151,7 @@ function fakeQueueClient({ queue, live = [], storageOpts = {}, queueError = null
           if (table === 'receipt_purge_queue' && q.op === 'select') out = queueError ? { data: null, error: queueError } : { data: queue, error: null };
           if (table === 'transaction_attachments') {
             const wanted = q.filters.find((f) => f[0] === 'in')[2];
-            out = { data: live.filter((p) => wanted.includes(p)).map((p) => ({ storage_path: p })), error: null };
+            out = { data: live === null ? null : live.filter((p) => wanted.includes(p)).map((p) => ({ storage_path: p })), error: null };
           }
           return Promise.resolve(out).then(res, rej);
         },
@@ -195,8 +195,13 @@ test('G8 struk: antrean purge menghapus berkas mati, melewati yang hidup lagi, m
   const invalid = fakeQueueClient({ queue: [
     { ...queue[0], user_id: '99999999-1111-4222-8333-444444444444' },
     { ...queue[1], storage_path: `${UID}/../foto.jpg` },
+    { ...queue[2], storage_path: files[2].replace('cccccccc', 'CCCCCCCC') },
   ], live: [] });
-  assert.equal((await purgeQueuedReceipts(invalid.client)).failed, 2);
+  assert.equal((await purgeQueuedReceipts(invalid.client)).failed, 3);
+  const unknown = fakeQueueClient({ queue, live: null });
+  await assert.rejects(purgeQueuedReceipts(unknown.client), /invalid response/);
+  assert.equal(unknown.st.calls.remove.length, 0);
+  assert.equal(unknown.ops.some((o) => o.op === 'delete'), false);
   assert.equal(invalid.st.calls.remove.length, 0);
   assert.equal(invalid.ops.some((o) => o.op === 'delete'), false);
 });
