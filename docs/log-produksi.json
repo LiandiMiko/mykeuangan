@@ -307,6 +307,66 @@
         "Sumber a187d12 (PR #124), CI dan Pages 52914514188, Playwright 52914514018, Edge 52914513986 lulus; Pages menampilkan app-version 3.43.0 sebelum deploy.",
         "get_edge_function v48 ACTIVE, verify_jwt=false, 15/15 berkas sama persis dengan a187d12 termasuk _shared/supabase-key-from-env.ts. GET 405, POST tanpa kredensial 403. Cron tidak diubah."
       ]
+    },
+    {
+      "permintaan": "Boleh aku deploy ulang `admin-password`, `admin-user-ops`, `delete-account`, dan `telegram-setup` dari main `1c2240c` ke Supabase, dengan `verify_jwt` tetap seperti sekarang (aktif untuk keempatnya)?",
+      "izin": {
+        "kutipan": "Gas deploy",
+        "waktu": "2026-12-31T09:30:58Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi Claude. Main 1c2240c (PR #129, perbaikan S2)."
+      },
+      "waktu": "2026-12-31T09:32:25Z",
+      "jenis": "edge",
+      "target": "admin-password v16",
+      "bukti": [
+        "Main 1c2240c (PR #129): CI & Pages 52939421304, Playwright 52939421295, Edge 52939421267 dan PostgreSQL 52939421316 lulus. Review keamanan akatsuki: aman, tanpa temuan medium ke atas.",
+        "get_edge_function v16 ACTIVE, verify_jwt=true, 2/2 berkas sama persis dengan 1c2240c termasuk _shared/supabase-key-from-env.ts. GET dan POST tanpa JWT 401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Boleh aku deploy ulang `admin-password`, `admin-user-ops`, `delete-account`, dan `telegram-setup` dari main `1c2240c` ke Supabase, dengan `verify_jwt` tetap seperti sekarang (aktif untuk keempatnya)?",
+      "izin": {
+        "kutipan": "Gas deploy",
+        "waktu": "2026-12-31T09:30:58Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi Claude. Main 1c2240c (PR #129, perbaikan S2)."
+      },
+      "waktu": "2026-12-31T09:34:03Z",
+      "jenis": "edge",
+      "target": "admin-user-ops v20",
+      "bukti": [
+        "Main 1c2240c (PR #129): CI & Pages 52939421304, Playwright 52939421295, Edge 52939421267 dan PostgreSQL 52939421316 lulus. Review keamanan akatsuki: aman, tanpa temuan medium ke atas.",
+        "get_edge_function v20 ACTIVE, verify_jwt=true, 2/2 berkas sama persis dengan 1c2240c termasuk _shared/supabase-key-from-env.ts. GET dan POST tanpa JWT 401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Boleh aku deploy ulang `admin-password`, `admin-user-ops`, `delete-account`, dan `telegram-setup` dari main `1c2240c` ke Supabase, dengan `verify_jwt` tetap seperti sekarang (aktif untuk keempatnya)?",
+      "izin": {
+        "kutipan": "Gas deploy",
+        "waktu": "2026-12-31T09:30:58Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi Claude. Main 1c2240c (PR #129, perbaikan S2)."
+      },
+      "waktu": "2026-12-31T09:35:32Z",
+      "jenis": "edge",
+      "target": "delete-account v19",
+      "bukti": [
+        "Main 1c2240c (PR #129): CI & Pages 52939421304, Playwright 52939421295, Edge 52939421267 dan PostgreSQL 52939421316 lulus. Review keamanan akatsuki: aman, tanpa temuan medium ke atas.",
+        "get_edge_function v19 ACTIVE, verify_jwt=true, 2/2 berkas sama persis dengan 1c2240c termasuk _shared/supabase-key-from-env.ts. GET dan POST tanpa JWT 401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Boleh aku deploy ulang `admin-password`, `admin-user-ops`, `delete-account`, dan `telegram-setup` dari main `1c2240c` ke Supabase, dengan `verify_jwt` tetap seperti sekarang (aktif untuk keempatnya)?",
+      "izin": {
+        "kutipan": "Gas deploy",
+        "waktu": "2026-12-31T09:30:58Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi Claude. Main 1c2240c (PR #129, perbaikan S2)."
+      },
+      "waktu": "2026-12-31T09:36:47Z",
+      "jenis": "edge",
+      "target": "telegram-setup v14",
+      "bukti": [
+        "Main 1c2240c (PR #129): CI & Pages 52939421304, Playwright 52939421295, Edge 52939421267 dan PostgreSQL 52939421316 lulus. Review keamanan akatsuki: aman, tanpa temuan medium ke atas.",
+        "get_edge_function v14 ACTIVE, verify_jwt=true, 2/2 berkas sama persis dengan 1c2240c termasuk _shared/supabase-key-from-env.ts. GET dan POST tanpa JWT 401. Cron tidak diubah."
+      ]
     }
   ]
 }
