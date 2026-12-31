@@ -56,6 +56,23 @@
         </span>
         <i class="ph ph-caret-right text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true"></i>
       </button>
+      <!-- Gelombang 8: keamanan perangkat. Daftar periksa HP hilang dan
+        keluar dari semua perangkat (web/supabase-auth.js). -->
+      <button type="button" id="settingsLostPhoneBtn" data-action="openLostPhoneChecklist" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-device-mobile text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="security.lost_phone">HP hilang?</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="security.lost_phone_sub">Langkah mengamankan akun bila HP hilang atau dicuri</span>
+        </span>
+        <i class="ph ph-caret-right text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true"></i>
+      </button>
+      <button type="button" id="settingsLogoutAllBtn" data-action="logoutAllDevices" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
+        <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-sign-out text-lg" aria-hidden="true"></i></span>
+        <span class="flex-1 min-w-0">
+          <span class="block text-sm font-bold text-slate-800 dark:text-white" data-i18n="security.logout_all">Keluar dari semua perangkat</span>
+          <span class="block text-xs text-slate-500 dark:text-slate-400 break-words" data-i18n="security.logout_all_sub">Putus sesi di semua HP, tablet, dan browser, termasuk yang ini</span>
+        </span>
+      </button>
       <button type="button" data-action="logout" class="w-full min-h-14 flex items-center gap-3 px-4 sm:px-5 py-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors border-t border-slate-100 dark:border-slate-800">
         <span class="w-10 h-10 rounded-xl bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0"><i class="ph ph-sign-out text-lg" aria-hidden="true"></i></span>
         <span class="text-sm font-bold text-slate-800 dark:text-white" data-i18n="nav.logout">Keluar (Logout)</span>

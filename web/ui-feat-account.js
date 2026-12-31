@@ -316,6 +316,15 @@
       await writePinLockState({ attempts: 0, lockedUntil: 0, lockoutCount: 0, failuresTotal: 0, passwordResetRequired: false });
       return true;
     }
+    if (pinHwState.lostKey || pinHwState.transient) {
+      await Swal.fire({
+        icon: 'error',
+        title: t('pin.verify_failed'),
+        text: t(pinHwState.lostKey ? 'pin.device_key_lost_text' : 'pin.device_key_error'),
+        customClass: { popup: getSwalClass() }
+      });
+      return false;
+    }
     const next = await recordFailedPinAttempt();
     const left = Math.max(0, MAX_PIN_ATTEMPTS - next.attempts);
     const hint = next.passwordResetRequired
@@ -341,16 +350,125 @@
   const PIN_PBKDF2_ITERATIONS = 600000;
   const PIN_PBKDF2_LEGACY_ITERATIONS = 100000;
 
-  function parsePinHashIterations(savedHash) {
-    const m = /^pbkdf2\$(\d+)\$[0-9a-f]+$/i.exec(String(savedHash || ''));
-    if (m) return Number(m[1]);
-    if (/^pbkdf2\$[0-9a-f]+$/i.test(String(savedHash || ''))) return PIN_PBKDF2_LEGACY_ITERATIONS;
+  /* ============================================================
+     GELOMBANG 8 — RAHASIA PERANGKAT ANDROID UNTUK PIN
+     PIN 6 digit hanya punya sejuta kemungkinan. Dengan salinan
+     localStorage saja (hash + salt), PBKDF2 600.000 iterasi tetap
+     bisa ditebak habis di GPU. Di APK, PIN dicampur dulu dengan
+     HMAC-SHA256 dari kunci Android Keystore yang tidak bisa diekspor
+     (native-bridge.js -> NativeBiometric.pinKeyHmac). Bahan hasil
+     campuran (`mkhw1:<hex>`) menggantikan PIN polos di ketiga
+     turunan: hash verifikasi, KEK DEK, dan KEK sesi. Tiap tebakan
+     kini butuh Keystore HP itu sendiri.
+     - Tiap artefak menandai dirinya sendiri: hash `pbkdf2$<iter>$ks1$<hex>`,
+       wrap DEK `pepper: 'ks-hmac-v1'`, envelope sesi `pepper`. Artefak
+       tanpa tanda dibuka dengan PIN polos, jadi campuran lama/baru
+       (mis. crash di tengah migrasi) tetap terbuka.
+     - Migrasi transparan: PIN benar + artefak tanpa tanda + Keystore
+       tersedia -> artefak ditulis ulang bertanda, fail-soft seperti
+       migrasi iterasi 7b. PIN salah tidak memigrasi apa pun.
+     - Kunci Keystore hilang (key_missing) -> PIN tidak mungkin cocok
+       lagi; pengguna diarahkan ke verifikasi password akun lalu
+       membuat PIN baru, tanpa dihitung sebagai PIN salah.
+     - Web/PWA tidak punya Keystore: PIN tetap polos seperti dulu,
+       dan UI mengatakannya terus terang (pin.device_binding_web).
+     - Hanya PIN angka yang dicampur. Rahasia kunci biometrik G7
+       (256-bit acak) sudah tidak bisa ditebak, dan dibiarkan polos
+       supaya jalur pemulihan biolock tidak bergantung pada kunci ini.
+     ============================================================ */
+  const PIN_HW_PEPPER = 'ks-hmac-v1';
+  const PIN_HW_HASH_TAG = 'ks1';
+  const PIN_HW_MATERIAL_PREFIX = 'mkhw1:';
+  const PIN_HW_HMAC_DOMAIN = 'mk-pin-pepper-v1:';
+  // Hasil kegagalan Keystore terakhir: lostKey = kunci pasti tidak
+  // ada (atau artefak bertanda dibuka di luar APK); transient =
+  // Keystore error sesaat. Dibaca pemanggil sesudah verifikasi gagal.
+  const pinHwState = { lostKey: false, transient: false };
+
+  function resetPinHwState() { pinHwState.lostKey = false; pinHwState.transient = false; }
+
+  function isPinHwPepperAvailable() {
+    try {
+      return typeof root.isPinKeystoreAvailable === 'function'
+        && typeof root.pinKeystoreHmac === 'function'
+        && Boolean(root.isPinKeystoreAvailable());
+    } catch (_) { return false; }
+  }
+
+  function pinHwError(code) {
+    const err = new Error('Kunci perangkat untuk PIN tidak tersedia.');
+    err.code = code;
+    return err;
+  }
+
+  function notePinHwFailure(err) {
+    const code = String((err && err.code) || '');
+    if (code === 'key_missing' || code === 'pepper_unavailable' || code === 'pepper_unknown') pinHwState.lostKey = true;
+    else pinHwState.transient = true;
+  }
+
+  async function pinHwHmac(pin, create) {
+    const hex = String(await root.pinKeystoreHmac(PIN_HW_HMAC_DOMAIN + String(pin), { create: Boolean(create) }) || '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(hex)) throw pinHwError('pepper_invalid');
+    return PIN_HW_MATERIAL_PREFIX + hex;
+  }
+
+  // Bahan rahasia untuk membuka artefak yang SUDAH ada. Tidak pernah
+  // membuat kunci Keystore baru: kunci baru tidak akan cocok.
+  async function pinSecretMaterial(pin, pepper) {
+    if (!pepper) return String(pin);
+    if (pepper !== PIN_HW_PEPPER) throw pinHwError('pepper_unknown');
+    if (!isPinHwPepperAvailable()) throw pinHwError('pepper_unavailable');
+    return pinHwHmac(pin, false);
+  }
+
+  function shouldPepperPin(pin) {
+    return /^\d{4,6}$/.test(String(pin || '')) && isPinHwPepperAvailable();
+  }
+
+  // Bahan rahasia untuk artefak BARU. Keystore gagal -> PIN polos
+  // (tetap berfungsi; dimigrasi lagi saat unlock berikutnya).
+  async function newPinSecretMaterial(pin) {
+    if (shouldPepperPin(pin)) {
+      try {
+        return { pepper: PIN_HW_PEPPER, material: await pinHwHmac(pin, true) };
+      } catch (_) { /* jatuh ke PIN polos */ }
+    }
+    return { pepper: '', material: String(pin) };
+  }
+
+  // true hanya bila kunci PASTI tidak ada. Error plugin sesaat
+  // dianggap "ada" supaya pengguna tidak dipaksa reset PIN.
+  async function isPinHwKeyMissing() {
+    if (!isPinHwPepperAvailable()) return true;
+    if (typeof root.hasPinKeystoreKey !== 'function') return false;
+    try { return (await root.hasPinKeystoreKey()) === false; } catch (_) { return false; }
+  }
+
+  function parsePinHash(savedHash) {
+    const s = String(savedHash || '');
+    let m = /^pbkdf2\$(\d+)\$ks1\$([0-9a-f]+)$/i.exec(s);
+    if (m) return { iterations: Number(m[1]), pepper: PIN_HW_PEPPER, hex: m[2].toLowerCase() };
+    m = /^pbkdf2\$(\d+)\$([0-9a-f]+)$/i.exec(s);
+    if (m) return { iterations: Number(m[1]), pepper: '', hex: m[2].toLowerCase() };
+    m = /^pbkdf2\$([0-9a-f]+)$/i.exec(s);
+    if (m) return { iterations: PIN_PBKDF2_LEGACY_ITERATIONS, pepper: '', hex: m[1].toLowerCase() };
     return null;
   }
 
-  function extractPinHashHex(savedHash) {
-    const m = /^pbkdf2\$(?:\d+\$)?([0-9a-f]+)$/i.exec(String(savedHash || ''));
-    return m ? m[1].toLowerCase() : '';
+  function parsePinHashIterations(savedHash) {
+    const parsed = parsePinHash(savedHash);
+    return parsed ? parsed.iterations : null;
+  }
+
+  function isHwBoundPinHash(savedHash) {
+    const parsed = parsePinHash(savedHash);
+    return Boolean(parsed && parsed.pepper);
+  }
+
+  // PIN lama 4-5 digit tetap membuka kunci, lalu diminta ganti ke 6.
+  function isShortLegacyPin(pin) {
+    return /^\d{4,5}$/.test(String(pin || ''));
   }
 
   async function derivePinHashHex(pin, saltHex, iterations) {
@@ -378,19 +496,28 @@
     return 'pbkdf2$' + iters + '$' + (await derivePinHashHex(pin, saltHex, iters));
   }
 
+  // Salt baru baru ditulis SESUDAH hash selesai dihitung: bila
+  // Keystore/PBKDF2 gagal di tengah, salt lama tetap berpasangan
+  // dengan hash lama. Pemanggil wajib langsung menyimpan hasilnya.
   async function hashPin(pin) {
     const salt = createPinSalt();
+    const { pepper, material } = await newPinSecretMaterial(pin);
+    const hex = await derivePinHashHex(material, salt, PIN_PBKDF2_ITERATIONS);
     localStorage.setItem('mk_app_pin_salt', salt);
-    return derivePinHash(pin, salt);
+    return 'pbkdf2$' + PIN_PBKDF2_ITERATIONS + '$' + (pepper ? PIN_HW_HASH_TAG + '$' : '') + hex;
   }
 
   async function verifyPinMatches(pin, savedHash) {
+    resetPinHwState();
     if (String(savedHash).startsWith('pbkdf2$')) {
       const salt = localStorage.getItem('mk_app_pin_salt') || '';
-      const storedIters = parsePinHashIterations(savedHash);
-      if (storedIters === null) return false;
-      const hex = await derivePinHashHex(pin, salt, storedIters);
-      if (hex !== extractPinHashHex(savedHash)) return false;
+      const parsed = parsePinHash(savedHash);
+      if (!parsed) return false;
+      const storedIters = parsed.iterations;
+      let material;
+      try { material = await pinSecretMaterial(pin, parsed.pepper); } catch (err) { notePinHwFailure(err); return false; }
+      const hex = await derivePinHashHex(material, salt, storedIters);
+      if (hex !== parsed.hex) return false;
       // Gelombang 7b: PIN benar + hash masih format/iterasi lama ->
       // migrasi transparan ke 600.000 (salt baru via hashPin, seperti
       // migrasi legacy S6 di bawah). PIN salah tidak pernah sampai ke
@@ -398,7 +525,9 @@
       // try/catch: bila penyimpanan gagal, hash lama tetap valid dan
       // migrasi dicoba lagi saat unlock berikutnya — PIN yang benar
       // tidak boleh gagal verifikasi gara-gara migrasi.
-      if (storedIters < PIN_PBKDF2_ITERATIONS) {
+      // Gelombang 8: hash tanpa rahasia perangkat ikut dimigrasi saat
+      // Keystore tersedia, dengan aturan fail-soft yang sama.
+      if (storedIters < PIN_PBKDF2_ITERATIONS || (!parsed.pepper && shouldPepperPin(pin))) {
         try { localStorage.setItem('mk_app_pin_hash', await hashPin(pin)); } catch (_) { /* migrasi tertunda, hash lama tetap berlaku */ }
       }
       return true;
@@ -457,7 +586,7 @@
     const subtle = root.crypto && root.crypto.subtle;
     if (!subtle) throw new Error('Web Crypto tidak tersedia pada perangkat ini.');
     const dek = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
-    const wrap = await pc.wrapPinDataKey(dek, pin);
+    const wrap = await wrapDataKeyForPin(pc, dek, pin);
     if (localStorage.getItem(PIN_DATA_KEY_WRAP_KEY)) throw new Error('Kunci lama masih ada; tidak boleh ditimpa.');
     const raw=JSON.stringify(wrap);
     localStorage.setItem(PIN_DATA_KEY_WRAP_KEY,raw);
@@ -466,14 +595,29 @@
     return dek;
   }
 
+  // Gelombang 8: wrap baru membawa tanda pepper bila dibungkus
+  // dengan bahan rahasia perangkat.
+  async function wrapDataKeyForPin(pc, dek, pin) {
+    const { pepper, material } = await newPinSecretMaterial(pin);
+    const wrap = await pc.wrapPinDataKey(dek, material);
+    if (pepper) wrap.pepper = pepper;
+    return wrap;
+  }
+
   async function unwrapPinDataKey(pin) {
     const pc = getPinCrypto();
     if (!pc) return false;
     let wrap = null;
     try { wrap = JSON.parse(localStorage.getItem(PIN_DATA_KEY_WRAP_KEY) || 'null'); } catch (_) { wrap = null; }
     if (!wrap) return false;
+    let material;
+    try { material = await pinSecretMaterial(pin, wrap.pepper || ''); } catch (err) {
+      notePinHwFailure(err);
+      pinDataKey = null;
+      return false;
+    }
     try {
-      pinDataKey = await pc.unwrapPinDataKey(wrap, pin);
+      pinDataKey = await pc.unwrapPinDataKey(wrap, material);
       return true;
     } catch (_) {
       pinDataKey = null;
@@ -486,7 +630,7 @@
     if (!pc) return false;
     if (!pinDataKey && !(await unwrapPinDataKey(oldPin))) return false;
     try {
-      const wrap = await pc.wrapPinDataKey(pinDataKey, newPin);
+      const wrap = await wrapDataKeyForPin(pc, pinDataKey, newPin);
       localStorage.setItem(PIN_DATA_KEY_WRAP_KEY, JSON.stringify(wrap));
       return true;
     } catch (_) {
@@ -526,9 +670,14 @@
     try { wrap = JSON.parse(localStorage.getItem(PIN_DATA_KEY_WRAP_KEY) || 'null'); } catch (_) { wrap = null; }
     if (!wrap || typeof wrap !== 'object') return false;
     const stored = Number(wrap.iterations) > 0 ? Number(wrap.iterations) : PIN_PBKDF2_LEGACY_ITERATIONS;
-    if (stored >= target) return false;
+    const needsIterations = stored < target;
+    // Gelombang 8: wrap tanpa rahasia perangkat ikut dibungkus ulang
+    // (DEK sama) saat Keystore tersedia.
+    const needsPepper = !wrap.pepper && shouldPepperPin(pin);
+    if (!needsIterations && !needsPepper) return false;
     try {
-      const newWrap = await pc.wrapPinDataKey(pinDataKey, pin);
+      const newWrap = await wrapDataKeyForPin(pc, pinDataKey, pin);
+      if (!needsIterations && !newWrap.pepper) return false;
       localStorage.setItem(PIN_DATA_KEY_WRAP_KEY, JSON.stringify(newWrap));
       return true;
     } catch (_) {
@@ -653,10 +802,10 @@
       return parsed;
     } catch (_) { return null; }
   }
-  function setPinSessionKeyHolder(kek, saltB64, iterations) {
+  function setPinSessionKeyHolder(kek, saltB64, iterations, pepper) {
     const store = getPinSessionStore();
     if (store && typeof store.setPinSessionKey === 'function') {
-      try { store.setPinSessionKey(kek, saltB64, iterations); } catch (_) { /* ignore */ }
+      try { store.setPinSessionKey(kek, saltB64, iterations, pepper || ''); } catch (_) { /* ignore */ }
     }
   }
   function hasPinSessionKey() {
@@ -683,10 +832,31 @@
     } catch (_) { /* ignore */ }
     clearPinSessionKey();
   }
-  async function derivePinSessionKekFor(pin, saltB64, iterations) {
+  async function derivePinSessionKekFor(pin, saltB64, iterations, pepper) {
     const pc = getPinCrypto();
     if (!pc || typeof pc.derivePinSessionKek !== 'function') throw new Error('Modul kripto PIN belum tersedia.');
-    return pc.derivePinSessionKek(pin, pc.b64ToBytes(saltB64), iterations);
+    const material = await pinSecretMaterial(pin, pepper || '');
+    return pc.derivePinSessionKek(material, pc.b64ToBytes(saltB64), iterations);
+  }
+  // Enkripsi JSON sesi dengan KEK baru (salt baru) dan kembalikan
+  // envelope + KEK-nya. TIDAK menulis apa pun: pemanggil yang
+  // memutuskan kapan aman menyimpan.
+  async function sealSessionForPin(pc, plainJson, pin) {
+    const { pepper, material } = await newPinSecretMaterial(pin);
+    const saltBytes = pc.randomBytes(16);
+    const saltB64 = pc.bytesToB64(saltBytes);
+    const kek = await pc.derivePinSessionKek(material, saltBytes, PIN_SESSION_KEK_ITERATIONS);
+    const env = await pc.encryptWithKey(kek, plainJson);
+    const body = {
+      format: 'mk-pin-session-v1',
+      kdf: 'PBKDF2-SHA256',
+      iterations: PIN_SESSION_KEK_ITERATIONS,
+      salt: saltB64,
+      iv: env.iv,
+      ct: env.ct
+    };
+    if (pepper) body.pepper = pepper;
+    return { envelope: PIN_SESSION_ENVELOPE_PREFIX + btoa(JSON.stringify(body)), kek, saltB64, pepper };
   }
   // Ikat sesi di memori ke PIN: enkripsi pasangan token sekarang dan
   // tulis envelope menggantikan plaintext. Mengembalikan status:
@@ -714,21 +884,10 @@
     const key = getAuthStorageKeyForPin();
     if (!key) return 'failed';
     try {
-      const saltBytes = pc.randomBytes(16);
-      const saltB64 = pc.bytesToB64(saltBytes);
-      const kek = await pc.derivePinSessionKek(pin, saltBytes, PIN_SESSION_KEK_ITERATIONS);
-      const env = await pc.encryptWithKey(kek, JSON.stringify(session));
-      const envelope = PIN_SESSION_ENVELOPE_PREFIX + btoa(JSON.stringify({
-        format: 'mk-pin-session-v1',
-        kdf: 'PBKDF2-SHA256',
-        iterations: PIN_SESSION_KEK_ITERATIONS,
-        salt: saltB64,
-        iv: env.iv,
-        ct: env.ct
-      }));
-      localStorage.setItem(key, envelope);
+      const sealed = await sealSessionForPin(pc, JSON.stringify(session), pin);
+      localStorage.setItem(key, sealed.envelope);
       localStorage.setItem(PIN_SESSION_BOUND_KEY, '1');
-      setPinSessionKeyHolder(kek, saltB64, PIN_SESSION_KEK_ITERATIONS);
+      setPinSessionKeyHolder(sealed.kek, sealed.saltB64, PIN_SESSION_KEK_ITERATIONS, sealed.pepper);
       return 'bound';
     } catch (_) {
       return 'failed';
@@ -750,12 +909,21 @@
     if (typeof raw === 'string' && raw.indexOf(PIN_SESSION_ENVELOPE_PREFIX) === 0) {
       const env = parsePinSessionEnvelope(raw);
       if (!env) { clearPinSessionBinding(); return false; }
+      // Gelombang 8: Keystore error sesaat tidak boleh menghapus ikatan
+      // sesi; kunci yang pasti hilang membuat envelope mustahil dibuka.
+      let material;
+      try { material = await pinSecretMaterial(pin, env.pepper || ''); } catch (err) {
+        notePinHwFailure(err);
+        if (pinHwState.lostKey) clearPinSessionBinding();
+        return false;
+      }
       try {
-        const kek = await derivePinSessionKekFor(pin, env.salt, env.iterations);
+        const kek = await pc.derivePinSessionKek(material, pc.b64ToBytes(env.salt), env.iterations);
         const plain = await pc.decryptWithKey(kek, { iv: env.iv, ct: env.ct });
         const parsed = JSON.parse(plain);
         if (!parsed || !parsed.access_token || !parsed.refresh_token) throw new Error('Envelope sesi tidak berisi token.');
-        setPinSessionKeyHolder(kek, env.salt, env.iterations);
+        setPinSessionKeyHolder(kek, env.salt, env.iterations, env.pepper || '');
+        if (!env.pepper && shouldPepperPin(pin)) await migrateSessionEnvelopeToDevice(pc, raw, plain, pin);
         return true;
       } catch (_) {
         clearPinSessionBinding();
@@ -769,6 +937,25 @@
     // di-await; membandingkan Promise dengan string selalu true dan
     // bind berjalan di latar belakang setelah pemanggil lanjut.
     return (await bindCurrentSessionToPin(pin)) !== 'failed';
+  }
+  // Gelombang 8: envelope lama (tanpa rahasia perangkat) dienkripsi
+  // ulang dengan bahan bertanda. Fail-soft: gagal = envelope lama
+  // tetap dipakai. Envelope hanya ditimpa bila isinya belum berubah
+  // sejak dibaca; token hasil rotasi tidak boleh tertimpa token lama
+  // (refresh token bekas bisa membuat Supabase mencabut sesi).
+  async function migrateSessionEnvelopeToDevice(pc, raw, plain, pin) {
+    const key = getAuthStorageKeyForPin();
+    if (!key) return false;
+    try {
+      const sealed = await sealSessionForPin(pc, plain, pin);
+      if (!sealed.pepper) return false;
+      if (localStorage.getItem(key) !== raw) return false;
+      localStorage.setItem(key, sealed.envelope);
+      setPinSessionKeyHolder(sealed.kek, sealed.saltB64, PIN_SESSION_KEK_ITERATIONS, sealed.pepper);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
   // Boot: setelah PIN benar (KEK di memori atau lastVerifiedPin),
   // pulihkan sesi ke klien Supabase via setSession(). Mengembalikan
@@ -790,8 +977,8 @@
       if (store && typeof store.getPinSessionKey === 'function') kek = store.getPinSessionKey() || null;
       if (!kek) {
         if (!lastVerifiedPin) return null;
-        kek = await derivePinSessionKekFor(lastVerifiedPin, env.salt, env.iterations);
-        setPinSessionKeyHolder(kek, env.salt, env.iterations);
+        kek = await derivePinSessionKekFor(lastVerifiedPin, env.salt, env.iterations, env.pepper);
+        setPinSessionKeyHolder(kek, env.salt, env.iterations, env.pepper || '');
       }
       const plain = await pc.decryptWithKey(kek, { iv: env.iv, ct: env.ct });
       const session = JSON.parse(plain);
@@ -889,6 +1076,7 @@
         <div class="pt-2 border-t border-slate-200 dark:border-slate-700" id="acc-biolock-section">
           <span class="block font-bold text-slate-500 dark:text-slate-400 mb-1">${t('biolock.settings_label')} (${getBiolock() ? t('biolock.status_on') : hasPin ? t('biolock.status_pin') : t('biolock.status_off')})</span>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t('biolock.settings_hint')}</p>
+          <p id="acc-pin-device-binding" class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${t(isPinHwPepperAvailable() ? 'pin.device_binding_android' : 'pin.device_binding_web')}</p>
           <div class="flex flex-wrap gap-2 mt-2.5">
             ${getBiolock()
               ? `<button type="button" id="acc-biolock-disable-btn" class="flex-1 min-h-11 py-2.5 px-3 rounded-xl bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold inline-flex items-center justify-center gap-1.5"><i class="ph ph-lock-open" aria-hidden="true"></i> <span>${t('biolock.disable')}</span></button>`
@@ -1571,6 +1759,70 @@
     }
   }
 
+  // Pengguna membuktikan kepemilikan akun dengan password, wrap lama
+  // diarsipkan sebagai bahan pemulihan, lalu PIN aktif dihapus supaya
+  // pengguna membuat PIN baru. Batal/gagal = tetap terkunci (false).
+  async function resetPinAfterPasswordReverify(titleKey, textKey) {
+    const owner=root.__mkAuthUserId||'';
+    const pwOk = await promptAccountPasswordReverify();
+    if (!pwOk) return false;
+    try { preservePinBeforeReset(owner); }
+    catch (_) {
+      await Swal.fire({icon:'error',title:'Pemulihan PIN ditunda',text:'Kunci lama belum dapat diarsipkan. Data dan PIN lama dipertahankan.'});
+      return false;
+    }
+    localStorage.removeItem('mk_app_pin_hash');
+    localStorage.removeItem('mk_app_pin_salt');
+    localStorage.removeItem(PIN_DATA_KEY_WRAP_KEY);
+    clearPinDataKey();
+    // v3.20.30 (B1): PIN lama mati -> ikatan sesinya ikut dihapus
+    // (KEK-nya turunan PIN lama, tidak bisa dibuka PIN baru).
+    clearPinSessionBinding();
+    try { sessionStorage.setItem('mk_pin_unlocked', '1'); } catch (_) { /* ignore */ }
+    await Swal.fire({
+      icon: 'info',
+      title: t(titleKey),
+      text: t(textKey),
+      customClass: { popup: getSwalClass() }
+    });
+    return true;
+  }
+
+  // Gelombang 8: PIN lama 4-5 digit diminta diganti ke 6 digit sesudah
+  // berhasil membuka kunci. "Nanti" boleh; pertanyaan muncul lagi di
+  // unlock berikutnya. Penggantian memakai jalur ubah PIN yang sama
+  // dengan Pengaturan Akun (ikat sesi, bungkus ulang DEK, hash baru).
+  async function promptShortPinUpgrade() {
+    try {
+      if (getBiolock() || !isShortLegacyPin(lastVerifiedPin)) return false;
+      const res = await Swal.fire({
+        icon: 'info',
+        title: t('pin.upgrade_title'),
+        html: `<p class="text-xs text-left">${t('pin.upgrade_text')}</p>`,
+        input: 'password',
+        inputAttributes: { inputmode: 'numeric', maxlength: '6', autocomplete: 'off' },
+        inputPlaceholder: t('pin.upgrade_placeholder'),
+        showCancelButton: true,
+        confirmButtonText: t('pin.upgrade_save'),
+        cancelButtonText: t('pin.upgrade_later'),
+        customClass: { popup: getSwalClass() },
+        preConfirm: (value) => {
+          const next = String(value || '').trim();
+          const err = checkPinPolicy(next);
+          if (err) { Swal.showValidationMessage(err); return false; }
+          return next;
+        }
+      });
+      if (!res || !res.isConfirmed || !res.value) return false;
+      const next = String(res.value).trim();
+      if (checkPinPolicy(next) !== '') return false;
+      await applyAccountSettingsUpdate({ displayName: root.sessionUser, pin: next });
+      return !isShortLegacyPin(lastVerifiedPin);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function verifyAppPinIfEnabledInner() {
     // Gelombang 7: kunci biometrik terdaftar = jalur utama. PIN
     // tidak ditanya lagi; gagal biometrik -> password akun.
@@ -1610,29 +1862,13 @@
     // into a verified recovery archive before clearing the active PIN. A failed or
     // cancelled re-verification keeps the app locked (returns false).
     if (isLegacyPinHash(savedHash) && isLegacyPinCutoffPassed()) {
-      const owner=root.__mkAuthUserId||'';
-      const pwOk = await promptAccountPasswordReverify();
-      if (!pwOk) return false;
-      try { preservePinBeforeReset(owner); }
-      catch (_) {
-        await Swal.fire({icon:'error',title:'Pemulihan PIN ditunda',text:'Kunci lama belum dapat diarsipkan. Data dan PIN lama dipertahankan.'});
-        return false;
-      }
-      localStorage.removeItem('mk_app_pin_hash');
-      localStorage.removeItem('mk_app_pin_salt');
-      localStorage.removeItem(PIN_DATA_KEY_WRAP_KEY);
-      clearPinDataKey();
-      // v3.20.30 (B1): PIN lama mati -> ikatan sesinya ikut dihapus
-      // (KEK-nya turunan PIN lama, tidak bisa dibuka PIN baru).
-      clearPinSessionBinding();
-      try { sessionStorage.setItem('mk_pin_unlocked', '1'); } catch (_) { /* ignore */ }
-      await Swal.fire({
-        icon: 'info',
-        title: t('pin.old_reset'),
-        text: t('pin.old_reset_text'),
-        customClass: { popup: getSwalClass() }
-      });
-      return true;
+      return resetPinAfterPasswordReverify('pin.old_reset', 'pin.old_reset_text');
+    }
+    // Gelombang 8: hash terikat Keystore tetapi kuncinya pasti tidak
+    // ada (data disalin ke HP lain / Keystore dihapus). PIN apa pun
+    // tidak akan cocok; jangan minta PIN, langsung pemulihan password.
+    if (isHwBoundPinHash(savedHash) && (await isPinHwKeyMissing())) {
+      return resetPinAfterPasswordReverify('pin.device_key_lost_title', 'pin.device_key_lost_text');
     }
     pinPromptShown = true;
     const mainEl = document.getElementById('mainContent');
@@ -1711,10 +1947,21 @@
           }
           await unlockPinSession(pin);
           await markPinUnlocked();
-          // Tawaran pindah ke biometrik sesudah masuk (tidak
-          // memblokir boot; ditunda 7 hari bila ditolak).
-          setTimeout(() => { maybeOfferBiolockMigration(); }, 600);
+          // PIN 4-5 digit: minta ganti ke 6 digit dulu. Selain itu,
+          // tawaran pindah ke biometrik sesudah masuk (tidak memblokir
+          // boot; ditunda 7 hari bila ditolak).
+          if (isShortLegacyPin(pin)) setTimeout(() => { promptShortPinUpgrade(); }, 600);
+          else setTimeout(() => { maybeOfferBiolockMigration(); }, 600);
           break;
+        }
+        // Gelombang 8: kegagalan Keystore bukan PIN salah, jadi tidak
+        // dihitung sebagai percobaan.
+        if (pinHwState.lostKey) {
+          return resetPinAfterPasswordReverify('pin.device_key_lost_title', 'pin.device_key_lost_text');
+        }
+        if (pinHwState.transient) {
+          await Swal.fire({ icon: 'error', title: t('pin.verify_failed'), text: t('pin.device_key_error'), customClass: { popup: getSwalClass() } });
+          continue;
         }
         const st = await recordFailedPinAttempt();
         const left = Math.max(0, MAX_PIN_ATTEMPTS - st.attempts);
@@ -2433,6 +2680,11 @@
     derivePinHashHex,
     hashPin,
     parsePinHashIterations,
+    parsePinHash,
+    isHwBoundPinHash,
+    isShortLegacyPin,
+    promptShortPinUpgrade,
+    PIN_HW_PEPPER,
     PIN_PBKDF2_ITERATIONS,
     PIN_PBKDF2_LEGACY_ITERATIONS,
     isLegacyPinHash,

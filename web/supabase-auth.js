@@ -1187,6 +1187,85 @@
     } catch (_) { /* best-effort cleanup */ }
   }
 
+  // Gelombang 8: hasil "Keluar dari semua perangkat" dibawa melewati
+  // reload lewat sessionStorage lalu diumumkan di layar login, supaya
+  // pengguna tahu bila sesi di perangkat lain BELUM terputus.
+  const LOGOUT_ALL_RESULT_KEY = 'mk_logout_all_result';
+
+  // Gelombang 8: Pengaturan > Akun & Keamanan. signOut global mencabut
+  // semua refresh token akun ini di server (HP hilang ikut keluar
+  // begitu access token-nya habis, paling lama 1 jam). Data lokal
+  // perangkat ini dibersihkan lewat jalur logout biasa.
+  window.logoutAllDevices = async function () {
+    await ensureAuthDict();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      await Swal.fire({ icon: 'warning', title: authT('security.logout_all_offline_title'), text: authT('security.logout_all_offline_text'), customClass: { popup: swalPopupClass() } });
+      return false;
+    }
+    const res = await Swal.fire({
+      icon: 'warning',
+      title: authT('security.logout_all_title'),
+      text: authT('security.logout_all_confirm'),
+      showCancelButton: true,
+      focusCancel: true,
+      confirmButtonText: authT('security.logout_all_yes'),
+      cancelButtonText: authT('btn.batal'),
+      customClass: { popup: swalPopupClass() }
+    });
+    if (!res || !res.isConfirmed) return false;
+    await window.logout({ scope: 'global' });
+    return true;
+  };
+
+  // Gelombang 8: daftar periksa HP hilang. Tiap langkah membuka bagian
+  // yang sudah ada (ganti password, bot Telegram) lewat data-action.
+  window.openLostPhoneChecklist = async function () {
+    await ensureAuthDict();
+    const step = (n, titleKey, textKey, action) => `
+      <li class="flex gap-2.5 py-2 border-t border-slate-200 dark:border-slate-700">
+        <span class="w-6 h-6 rounded-full bg-brand/10 text-brand dark:text-brand-ink font-bold text-xs flex items-center justify-center shrink-0">${n}</span>
+        <span class="flex-1 min-w-0">
+          <span class="block font-bold text-slate-800 dark:text-white">${authT(titleKey)}</span>
+          <span class="block text-xs text-slate-600 dark:text-slate-300 leading-relaxed mt-0.5">${authT(textKey)}</span>
+          ${action}
+        </span>
+      </li>`;
+    const btn = (actionName, labelKey) => `<button type="button" data-action="swalClose|${actionName}" class="mt-1.5 min-h-11 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">${authT(labelKey)}</button>`;
+    const html = `
+      <div class="text-left text-sm space-y-2">
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${authT('security.lost_phone_intro')}</p>
+        <ol class="list-none">
+          ${step(1, 'security.lost_phone_password', 'security.lost_phone_password_text', btn('changeOwnPassword', 'security.lost_phone_password_btn'))}
+          ${step(2, 'security.lost_phone_telegram', 'security.lost_phone_telegram_text', btn('openTelegramPairingModal', 'security.lost_phone_telegram_btn'))}
+          ${step(3, 'security.lost_phone_passkey', 'security.lost_phone_passkey_text', `<a href="https://passwords.google.com/" target="_blank" rel="noopener noreferrer" class="inline-flex mt-1.5 min-h-11 items-center text-xs font-bold text-brand dark:text-brand-ink underline">${authT('security.lost_phone_passkey_link')}</a>`)}
+          ${step(4, 'security.lost_phone_logout_all', 'security.lost_phone_logout_all_text', btn('logoutAllDevices', 'security.logout_all'))}
+        </ol>
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${authT('security.lost_phone_local_note')}</p>
+      </div>`;
+    await Swal.fire({
+      title: authT('security.lost_phone_title'),
+      html,
+      confirmButtonText: authT('btn.tutup'),
+      customClass: { popup: swalPopupClass() }
+    });
+  };
+
+  async function announceLogoutAllResult() {
+    let result = '';
+    try {
+      result = sessionStorage.getItem(LOGOUT_ALL_RESULT_KEY) || '';
+      if (result) sessionStorage.removeItem(LOGOUT_ALL_RESULT_KEY);
+    } catch (_) { return; }
+    if (result !== 'ok' && result !== 'failed') return;
+    await ensureAuthDict();
+    await Swal.fire({
+      icon: result === 'ok' ? 'success' : 'warning',
+      title: authT(result === 'ok' ? 'security.logout_all_done_title' : 'security.logout_all_failed_title'),
+      text: authT(result === 'ok' ? 'security.logout_all_done_text' : 'security.logout_all_failed_text'),
+      customClass: { popup: swalPopupClass() }
+    });
+  }
+
   // K3: logout(opts) with opts = { force: false, purgeDeletedAccount: false }.
   // force: true skips the offline-queue guard and runs the legacy purge as-is.
   // Use it only after the server account is already gone (e.g. from
@@ -1200,6 +1279,12 @@
     }
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
+    // Gelombang 8: logout biasa hanya menutup sesi perangkat ini
+    // (supabase-js 2.x memakai scope 'global' bila tidak diisi, yang
+    // diam-diam ikut mengeluarkan semua perangkat lain). Semua perangkat
+    // hanya lewat logoutAllDevices (opts.scope = 'global').
+    const scopeGlobal = !!(opts && opts.scope === 'global');
+    let logoutAllResult = '';
     const deletingUid = window.__mkAuthUserId || (purgeDeleted ? '' : localStorage.getItem('mk_last_user_id') || '');
     if (purgeDeleted && !deletingUid) return;
     // Logout force (sesudah hapus akun) melewati pemeriksaan
@@ -1263,9 +1348,11 @@
     window.__mkAuthUserId='';
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Menutup sesi di server');
     try {
-      await sb.auth.signOut();
+      const res = await sb.auth.signOut({ scope: scopeGlobal ? 'global' : 'local' });
+      if (scopeGlobal) logoutAllResult = res && res.error ? 'failed' : 'ok';
     } catch (_) {
       /* ignore signOut errors after account deletion or offline */
+      if (scopeGlobal) logoutAllResult = 'failed';
     }
     // T4 — fail-closed untuk token lokal: bila signOut() ke server gagal
     // (offline / server error), sesi di perangkat ini tetap harus mati.
@@ -1325,6 +1412,9 @@
         console.warn('Gagal membersihkan cache logout:', cacheErr);
       }
     }
+    if (logoutAllResult) {
+      try { sessionStorage.setItem(LOGOUT_ALL_RESULT_KEY, logoutAllResult); } catch (_) { /* pengumuman hasil best-effort */ }
+    }
     location.reload();
   };
 
@@ -1347,6 +1437,7 @@
     }
     const start = async () => {
       const feat = window.__mkFeat || {};
+      setTimeout(() => { announceLogoutAllResult().catch(() => {}); }, 0);
       // v3.20.30 (B1): sesi terikat PIN tidak bisa dibaca dari storage
       // sebelum PIN dimasukkan (adapter mengembalikan null) — jadi
       // getSession() di bawah akan kosong walau pengguna sebenarnya
