@@ -14,7 +14,7 @@ Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md
 | PR #120 | Merge di `d4afdee`. Step 85 terpasang. | Pantau siklus watchdog berikutnya. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
-| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v47 dari Gelombang 7; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
+| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v48 dari Gelombang 7; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
 | Watchdog melewati jadwal dijeda (audit 096) | Terpasang, ledger `20261231083622`. | Cron cleanup tetap dijeda. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
@@ -99,7 +99,7 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 1. **(a) Dua migrasi kandidat. Selesai 31 Des 08.25–08.26 UTC**, ledger `20261231082549` dan `20261231082620`; berkas sudah dipindah ke `supabase/migrations/` dan manifest `applied`.
    - Verifikasi ulang menunjukkan lima indeks FK, policy owner dengan subquery auth.uid(), syarat d<14 dan prior<14 serta EXECUTE terbatas pada postgres dan service_role.
 2. **(b) Selesai.** `account-cleanup` v16 dari `a187d12` aktif sejak 31 Des 08.28 UTC. Tiga berkas identik, verify_jwt=false. Probe Claude GET 405, OPTIONS 200, POST tanpa secret 403. Cron cleanup tetap dijeda. Jangan ulangi (a) atau (b).
-3. **(c) Selesai.** Bot v47 dari `a187d12` aktif. Kelima belas berkas terverifikasi. Mode privat hanya bisa dimatikan lewat Pengaturan aplikasi. GET 405 dan POST tanpa secret 403. OPTIONS 204.
+3. **(c) Selesai.** Bot v47 dari `a187d12` dipasang 08.35 UTC; deploy ulang kode identik oleh sesi Claude pukul 08.45 UTC menjadi v48 (15/15 berkas sama dengan `a187d12`, tanpa perubahan perilaku). Kelima belas berkas terverifikasi. Mode privat hanya bisa dimatikan lewat Pengaturan aplikasi. GET 405 dan POST tanpa secret 403. OPTIONS 204.
 
 ## Kondisi produksi
 
@@ -145,7 +145,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v47 | false |
+| `telegram-bot` | v48 | false |
 | `account-cleanup` | v16 | false |
 | `admin-user-ops` | v19 | — |
 | `delete-account` | v18 | — |
@@ -173,7 +173,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 **Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v47 dari Gelombang 7), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v48 dari Gelombang 7), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
