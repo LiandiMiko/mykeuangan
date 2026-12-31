@@ -26,6 +26,10 @@ for (const f of FUNCS) {
     const src = read(f);
     assert.doesNotMatch(src, /[^.\w]fetch\(\s*[`'"]https:\/\/api\.telegram\.org/, 'tidak ada fetch Telegram mentah');
     assert.match(src, /telegramFetch\(`https:\/\/api\.telegram\.org\/bot\$\{token\}/);
+    // Setiap URL bertoken hanya boleh muncul langsung sebagai argumen telegramFetch.
+    const uses = src.split('api.telegram.org/bot').length - 1;
+    const wrapped = (src.match(/telegramFetch\(`https:\/\/api\.telegram\.org\/bot/g) || []).length;
+    assert.equal(wrapped, uses, 'URL api.telegram.org/bot di luar telegramFetch');
   });
 
   test(`S2 ${f}: error jaringan dilempar ulang tanpa token dan tanpa cause`, async () => {
@@ -41,9 +45,9 @@ for (const f of FUNCS) {
 }
 
 test('S2: catch yang mencatat error Telegram tidak mencatat objek error mentah', () => {
-  assert.match(read('admin-password'), /console\.error\('admin-password: notify telegram gagal', \(e as Error\)\?\.name \?\? 'Error'\);/);
-  assert.match(read('admin-user-ops'), /console\.error\('admin-user-ops: notify telegram gagal', \(e as Error\)\?\.name \?\? 'Error'\);/);
-  assert.match(read('delete-account'), /console\.error\('delete-account: gagal mencabut webhook bot', \(e as Error\)\?\.name \?\? 'Error'\);/);
+  assert.match(read('admin-password'), /console\.error\('admin-password: notify telegram gagal', \(e as Error\)\?\.message \?\? 'Error'\);/);
+  assert.match(read('admin-user-ops'), /console\.error\('admin-user-ops: notify telegram gagal', \(e as Error\)\?\.message \?\? 'Error'\);/);
+  assert.match(read('delete-account'), /console\.error\('delete-account: gagal mencabut webhook bot', \(e as Error\)\?\.message \?\? 'Error'\);/);
   const setup = read('telegram-setup');
   const line = setup.match(/console\.error\('telegram-setup error', action, ([^;]+)\);/);
   assert.ok(line, 'log telegram-setup ditemukan');

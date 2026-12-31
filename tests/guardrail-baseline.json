@@ -183,7 +183,7 @@
     },
     "tests/s2-token-log-edge.test.js": {
       "tests": 3,
-      "asserts": 14
+      "asserts": 15
     }
   }
 }

@@ -359,7 +359,7 @@ Deno.serve(async (req) => {
       }, 'deleteWebhook');
     }
   } catch (e) {
-    console.error('delete-account: gagal mencabut webhook bot', (e as Error)?.name ?? 'Error');
+    console.error('delete-account: gagal mencabut webhook bot', (e as Error)?.message ?? 'Error');
   }
 
   await removeReceiptFiles(adminClient, userId);

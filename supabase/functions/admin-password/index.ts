@@ -146,7 +146,7 @@ async function notifyUserByTelegram(
     }
     return ok ? { notified: true, reason: 'sent' } : { notified: false, reason: 'send_failed' };
   } catch (e) {
-    console.error('admin-password: notify telegram gagal', (e as Error)?.name ?? 'Error');
+    console.error('admin-password: notify telegram gagal', (e as Error)?.message ?? 'Error');
     return { notified: false, reason: 'error' };
   }
 }
