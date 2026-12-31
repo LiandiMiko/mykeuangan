@@ -2,8 +2,8 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, Claude (branch `chore/g7-produksi-d`: Langkah produksi D(a) dan D(b) terpasang; v3.43.0 terbit dari PR #124, audit 098).
-**Versi `main`:** v3.42.0 (`d5a4f5c`, PR #123). PR #120 (watchdog, kandidat), #122 (Gelombang 6 v3.42.0) dan #123 (README ringkas) sudah merge. Verifikasi Pages dan aset APK v3.42.0 belum tercatat di dokumen ini.
+**Terakhir diperbarui:** 31 Desember 2026, rekonsiliasi PR #125 sesudah Langkah D(a) dan D(b).
+**Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama.
 
 ## Ringkas: yang menunggu
 
@@ -14,7 +14,7 @@ Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md
 | PR #120 | Merge (`d4afdee`). Kandidat watchdog tetap kandidat, Step 85. | Lihat baris watchdog dan Langkah produksi C. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
-| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v46 dari Gelombang 5; `mk-fx-rates`; run pertama `ok`) | Cek run terjadwal pertama 31 Desember 07.00 WIB di `cron_job_runs` dan pastikan alarm `fx_rates` tidak muncul lagi. |
+| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v46 dari Gelombang 5; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
 | Watchdog melewati jadwal dijeda (audit 096) | **Belum terpasang.** Kandidat di `tests/sql/candidate-watchdog-skip-paused.sql`, diuji runner SQL CI. Selama belum terpasang, admin menerima alarm basi `account-cleanup` setiap hari 00.30 WIB karena cron-nya sengaja dijeda. | Izin pemilik, pasang lewat `apply_migration` (nama `watchdog_skip_paused_cron`), pindahkan ke `supabase/migrations/20261230180000_watchdog_skip_paused_cron.sql` dengan ledger. Lihat Langkah produksi C. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
@@ -99,10 +99,8 @@ Setiap tindakan di bawah butuh izin terpisah. Syaratnya: CI hijau pada commit ya
 Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir butuh izin terpisah dan entri `docs/log-produksi.json` berisi `permintaan` serta kutipan izin.
 
 1. **(a) Dua migrasi kandidat. Selesai 31 Des 08.25–08.26 UTC**, ledger `20261231082549` dan `20261231082620`; berkas sudah dipindah ke `supabase/migrations/` dan manifest `applied`.
-   - Pasang isi `tests/sql/candidate-g7-db-advisor.sql` lewat `apply_migration` dengan nama `g7_db_advisor`, lalu isi `tests/sql/candidate-dormancy-reminder-catchup.sql` dengan nama `dormancy_reminder_catchup`.
-   - Verifikasi read-only: dua baris ledger baru; lima indeks FK ada; `pg_policies` untuk `workspace_invites_select_owner` memuat `( SELECT auth.uid() AS uid)`; `pg_get_functiondef` `advance_dormancy` memuat syarat `d<14` dan `prior<14`; `SECURITY DEFINER`, `search_path=''`, EXECUTE hanya `service_role`; `mk-account-cleanup` tetap `active=false`.
-   - `git mv` kandidat ke `supabase/migrations/20261231090000_g7_db_advisor.sql` dan `supabase/migrations/20261231090100_dormancy_reminder_catchup.sql` tanpa perubahan isi, tambah entri manifest `applied` dengan `ledgerVersion` dari ledger, daftarkan di `tests/sprint1-isolasi-dokumen.test.js` dan pohon migrasi `docs/SETUP.md`, ubah runner SQL CI ke path baru, ubah Step 86 dan 87 di `docs/SETUP.md` menjadi "Sudah terpasang", lalu catat di log produksi.
-2. **(b) Selesai: `account-cleanup` v16 dari `a187d12` (31 Des 08.28 UTC), probe GET 405, OPTIONS 200, POST tanpa secret 403; `DORMANCY_ENABLED` dan cron cleanup tidak diubah.** Deploy `account-cleanup` dari commit yang sama, bersama migrasi catch-up (`classifyUser` mengikuti SQL Step 87; K2 bahasa peringatan dan K7 kode mati ikut). `verify_jwt=false`. Probe GET 405, OPTIONS 200, POST tanpa secret 403. Jangan menyalakan `DORMANCY_ENABLED` atau cron.
+   - Verifikasi ulang menunjukkan lima indeks FK, policy owner dengan subquery auth.uid(), syarat d<14 dan prior<14 serta EXECUTE terbatas pada postgres dan service_role.
+2. **(b) Selesai.** `account-cleanup` v16 dari `a187d12` aktif sejak 31 Des 08.28 UTC. Tiga berkas identik, verify_jwt=false. Probe Claude GET 405, OPTIONS 200, POST tanpa secret 403. Cron cleanup tetap dijeda. Jangan ulangi (a) atau (b).
 3. **(c) Deploy `telegram-bot` HANYA sesudah web v3.43.0 terbit di Pages.** Bot baru tidak lagi bisa mematikan mode privat dari chat (S1); satu-satunya jalan adalah sakelar di Pengaturan yang terbit bersama v3.43.0. Cek `app-version` 3.43.0 di Pages lebih dulu. Probe GET 405, OPTIONS 204, POST tanpa secret 403. Perubahan bot (T1 balasan kedaluwarsa ID/EN, S1, S2, Q-20..Q-22) baru boleh diumumkan di kartu rilis sesudah deploy ini.
 
 ## Kondisi produksi
