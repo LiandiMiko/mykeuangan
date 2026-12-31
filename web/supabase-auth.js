@@ -1187,6 +1187,27 @@
     } catch (_) { /* best-effort cleanup */ }
   }
 
+  // Gelombang 8: hasil "Keluar dari semua perangkat" dibawa melewati
+  // reload lewat sessionStorage lalu diumumkan di layar login, supaya
+  // pengguna tahu bila sesi di perangkat lain BELUM terputus.
+  const LOGOUT_ALL_RESULT_KEY = 'mk_logout_all_result';
+
+  async function announceLogoutAllResult() {
+    let result = '';
+    try {
+      result = sessionStorage.getItem(LOGOUT_ALL_RESULT_KEY) || '';
+      if (result) sessionStorage.removeItem(LOGOUT_ALL_RESULT_KEY);
+    } catch (_) { return; }
+    if (result !== 'ok' && result !== 'failed') return;
+    await ensureAuthDict();
+    await Swal.fire({
+      icon: result === 'ok' ? 'success' : 'warning',
+      title: authT(result === 'ok' ? 'security.logout_all_done_title' : 'security.logout_all_failed_title'),
+      text: authT(result === 'ok' ? 'security.logout_all_done_text' : 'security.logout_all_failed_text'),
+      customClass: { popup: swalPopupClass() }
+    });
+  }
+
   // K3: logout(opts) with opts = { force: false, purgeDeletedAccount: false }.
   // force: true skips the offline-queue guard and runs the legacy purge as-is.
   // Use it only after the server account is already gone (e.g. from
@@ -1200,6 +1221,12 @@
     }
     const force = !!(opts && opts.force);
     const purgeDeleted = !!(opts && opts.purgeDeletedAccount);
+    // Gelombang 8: opts.scope = 'global' datang dari tombol "Keluar dari
+    // semua perangkat"; hasilnya dilaporkan sesudah reload. Logout biasa
+    // tetap memanggil signOut() tanpa argumen (bawaan supabase-js 2.x =
+    // global, dikunci tests/wave2-sessions.test.js T4).
+    const scopeGlobal = !!(opts && opts.scope === 'global');
+    let logoutAllResult = '';
     const deletingUid = window.__mkAuthUserId || (purgeDeleted ? '' : localStorage.getItem('mk_last_user_id') || '');
     if (purgeDeleted && !deletingUid) return;
     // Logout force (sesudah hapus akun) melewati pemeriksaan
@@ -1263,9 +1290,11 @@
     window.__mkAuthUserId='';
     if (window.mkMotion) window.mkMotion.stepBrandLoading('Menutup sesi di server');
     try {
-      await sb.auth.signOut();
+      const res = scopeGlobal ? await sb.auth.signOut({ scope: 'global' }) : await sb.auth.signOut();
+      if (scopeGlobal) logoutAllResult = res && res.error ? 'failed' : 'ok';
     } catch (_) {
       /* ignore signOut errors after account deletion or offline */
+      if (scopeGlobal) logoutAllResult = 'failed';
     }
     // T4 — fail-closed untuk token lokal: bila signOut() ke server gagal
     // (offline / server error), sesi di perangkat ini tetap harus mati.
@@ -1325,6 +1354,9 @@
         console.warn('Gagal membersihkan cache logout:', cacheErr);
       }
     }
+    if (logoutAllResult) {
+      try { sessionStorage.setItem(LOGOUT_ALL_RESULT_KEY, logoutAllResult); } catch (_) { /* pengumuman hasil best-effort */ }
+    }
     location.reload();
   };
 
@@ -1347,6 +1379,7 @@
     }
     const start = async () => {
       const feat = window.__mkFeat || {};
+      announceLogoutAllResult().catch(() => {});
       // v3.20.30 (B1): sesi terikat PIN tidak bisa dibaca dari storage
       // sebelum PIN dimasukkan (adapter mengembalikan null) — jadi
       // getSession() di bawah akan kosong walau pengguna sebenarnya

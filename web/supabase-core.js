@@ -106,7 +106,10 @@
   // KEK sesi + salt envelope-nya, HANYA di memori. Tidak pernah
   // ditulis ke localStorage/IndexedDB (salt-nya tersimpan di dalam
   // envelope sesi, bukan kuncinya).
-  const pinSessionKeyHolder = { kek: null, saltB64: null, iterations: 0 };
+  // `pepper` menandai KEK yang diturunkan dengan rahasia Keystore
+  // Android (Gelombang 8); ikut ditulis ke envelope supaya unlock
+  // berikutnya tahu cara menurunkan KEK yang sama.
+  const pinSessionKeyHolder = { kek: null, saltB64: null, iterations: 0, pepper: '' };
   function computeAuthStorageKey(url) {
     // Tanpa `new URL` (tidak tersedia di konteks vm tes, dan
     // dihindari demi WebView sangat lama): ambil label pertama
@@ -154,14 +157,16 @@
     if (!pc || !holder.kek || typeof pc.encryptWithKey !== 'function') return null;
     try {
       const env = await pc.encryptWithKey(holder.kek, String(plaintext));
-      return PIN_SESSION_ENVELOPE_PREFIX + btoa(JSON.stringify({
+      const envelope = {
         format: 'mk-pin-session-v1',
         kdf: 'PBKDF2-SHA256',
         iterations: holder.iterations || 600000,
         salt: holder.saltB64,
         iv: env.iv,
         ct: env.ct
-      }));
+      };
+      if (holder.pepper) envelope.pepper = holder.pepper;
+      return PIN_SESSION_ENVELOPE_PREFIX + btoa(JSON.stringify(envelope));
     } catch (_) { return null; }
   }
   async function decryptPinSessionValue(stored) {
@@ -905,10 +910,11 @@
     // Dipakai modul PIN (ui-feat-account.js) dan tes
     // tests/pin-session-binding.test.js. KEK TIDAK PERNAH
     // diserialisasi — getter mengembalikan objek CryptoKey.
-    setPinSessionKey: (kek, saltB64, iterations) => {
+    setPinSessionKey: (kek, saltB64, iterations, pepper) => {
       pinSessionKeyHolder.kek = kek || null;
       pinSessionKeyHolder.saltB64 = saltB64 || null;
       pinSessionKeyHolder.iterations = Number(iterations) > 0 ? Math.floor(Number(iterations)) : 0;
+      pinSessionKeyHolder.pepper = typeof pepper === 'string' ? pepper : '';
     },
     getPinSessionKey: () => pinSessionKeyHolder.kek,
     hasPinSessionKey: () => Boolean(pinSessionKeyHolder.kek),
@@ -916,6 +922,7 @@
       pinSessionKeyHolder.kek = null;
       pinSessionKeyHolder.saltB64 = null;
       pinSessionKeyHolder.iterations = 0;
+      pinSessionKeyHolder.pepper = '';
     },
     getAuthStorageKey: () => authStorageKey,
     pinSessionStorage: pinAwareStorage

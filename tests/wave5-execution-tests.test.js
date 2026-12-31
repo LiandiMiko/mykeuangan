@@ -772,7 +772,7 @@ test('5.1 S5: PIN — 111111 hanya pin_all_same (bukan juga sequential)', () => 
   assert.deepEqual(codes(policy.validatePin('111111')), ['pin_all_same']);
   assert.equal(policy.firstPinError('111111'), 'PIN tidak boleh semua digit sama (mis. 111111).');
   assert.equal(policy.firstPinError('482917'), '');
-  assert.equal(policy.firstPinError('1234', { lang: 'en' }), 'PIN must not be a sequential run (e.g. 123456 or 654321).');
+  assert.equal(policy.firstPinError('012345', { lang: 'en' }), 'PIN must not be a sequential run (e.g. 123456 or 654321).');
 });
 
 test('5.1 S5: password — urutan 4 huruf/angka di mana saja ditolak', () => {

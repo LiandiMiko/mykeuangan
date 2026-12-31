@@ -34,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
@@ -316,6 +317,72 @@ public class NativeBiometricPlugin extends Plugin {
             call.reject(ex.getMessage() != null ? ex.getMessage() : "Delete failed", "crypto_failed");
         }
     }
+
+    // ============================================================
+    // Gelombang 8 — rahasia perangkat untuk PIN.
+    // Kunci HMAC-SHA256 di Android Keystore yang tidak bisa diekspor.
+    // JS mencampur HMAC(PIN) ke hash verifikasi dan KEK PIN, jadi
+    // salinan data aplikasi saja tidak cukup untuk menebak PIN secara
+    // offline. Kunci ini SENGAJA tanpa syarat biometrik: PIN harus
+    // tetap jalan di HP tanpa sidik jari. create=false tidak pernah
+    // membuat kunci baru; kunci yang hilang dilaporkan key_missing
+    // supaya JS mengarahkan ke verifikasi password akun.
+    // ============================================================
+    private static final String PIN_PEPPER_KEY_ALIAS = "mk_pin_pepper_key_v1";
+    private static final int PIN_PEPPER_MAX_INPUT = 512;
+
+    private static synchronized SecretKey getPinPepperKey(boolean create) throws Exception {
+        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+        ks.load(null);
+        if (ks.containsAlias(PIN_PEPPER_KEY_ALIAS)) {
+            return (SecretKey) ks.getKey(PIN_PEPPER_KEY_ALIAS, null);
+        }
+        if (!create) return null;
+        KeyGenerator gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, "AndroidKeyStore");
+        gen.init(new KeyGenParameterSpec.Builder(PIN_PEPPER_KEY_ALIAS, KeyProperties.PURPOSE_SIGN).build());
+        return gen.generateKey();
+    }
+
+    @PluginMethod
+    public void hasPinKey(PluginCall call) {
+        try {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            JSObject ret = new JSObject();
+            ret.put("exists", ks.containsAlias(PIN_PEPPER_KEY_ALIAS));
+            call.resolve(ret);
+        } catch (Exception ex) {
+            call.reject(ex.getMessage() != null ? ex.getMessage() : "Keystore unavailable", "crypto_failed");
+        }
+    }
+
+    @PluginMethod
+    public void pinKeyHmac(PluginCall call) {
+        String data = call.getString("data", "");
+        if (data == null || data.isEmpty() || data.length() > PIN_PEPPER_MAX_INPUT) {
+            call.reject("Input missing", "invalid_input");
+            return;
+        }
+        Boolean createFlag = call.getBoolean("create", false);
+        boolean create = createFlag != null && createFlag;
+        try {
+            SecretKey key = getPinPepperKey(create);
+            if (key == null) {
+                call.reject("PIN key missing", "key_missing");
+                return;
+            }
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(key);
+            byte[] out = mac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(out.length * 2);
+            for (byte b : out) hex.append(String.format("%02x", b & 0xff));
+            JSObject ret = new JSObject();
+            ret.put("hmac", hex.toString());
+            call.resolve(ret);
+        } catch (Exception ex) {
+            call.reject(ex.getMessage() != null ? ex.getMessage() : "HMAC failed", "crypto_failed");
+        }
+    }
 }
 `;
 
@@ -348,6 +415,43 @@ export function patchVariablesGradle(filePath) {
   fs.writeFileSync(filePath, text);
 }
 
+// Gelombang 8 — Android 12+ tetap menyalin data aplikasi saat pindah
+// HP (device-to-device) walau allowBackup="false". Aturan ini menolak
+// semua domain untuk cadangan cloud dan transfer perangkat, jadi
+// localStorage WebView (hash PIN, wrap DEK, sesi terenkripsi) tidak
+// ikut pindah ke HP lain. fullBackupContent="false" menutup jalur
+// yang sama untuk Android 11 ke bawah.
+const DATA_EXTRACTION_DOMAINS = [
+  'root', 'file', 'database', 'sharedpref', 'external',
+  'device_root', 'device_file', 'device_database', 'device_sharedpref'
+];
+
+export const DATA_EXTRACTION_RULES_XML = [
+  '<?xml version="1.0" encoding="utf-8"?>',
+  '<!-- Dibuat scripts/patch-android-project.mjs. Jangan diedit manual. -->',
+  '<data-extraction-rules>',
+  ...['cloud-backup', 'device-transfer'].flatMap((section) => [
+    `    <${section}>`,
+    ...DATA_EXTRACTION_DOMAINS.map((domain) => `        <exclude domain="${domain}" path="." />`),
+    `    </${section}>`
+  ]),
+  '</data-extraction-rules>',
+  ''
+].join('\n');
+
+export function writeDataExtractionRules(androidDir) {
+  const dest = path.join(androidDir, 'app', 'src', 'main', 'res', 'xml', 'data_extraction_rules.xml');
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, DATA_EXTRACTION_RULES_XML);
+  return dest;
+}
+
+function setApplicationAttr(xml, name, value) {
+  const re = new RegExp(`android:${name}="[^"]*"`);
+  if (re.test(xml)) return xml.replace(re, `android:${name}="${value}"`);
+  return xml.replace(/<application\b/, `<application\n        android:${name}="${value}"`);
+}
+
 export function patchAndroidManifest(filePath) {
   if (!fs.existsSync(filePath)) return;
   let xml = fs.readFileSync(filePath, 'utf8');
@@ -356,6 +460,8 @@ export function patchAndroidManifest(filePath) {
   } else {
     xml = xml.replace(/<application\b/, '<application\n        android:allowBackup="false"');
   }
+  xml = setApplicationAttr(xml, 'fullBackupContent', 'false');
+  xml = setApplicationAttr(xml, 'dataExtractionRules', '@xml/data_extraction_rules');
   const permissions = [
     'android.permission.POST_NOTIFICATIONS',
     'android.permission.USE_BIOMETRIC',
@@ -725,6 +831,7 @@ export function patchAndroidProject(androidDir = ANDROID_DIR, pkgVersion = null)
     pkgVersion || JSON.parse(fs.readFileSync('package.json', 'utf8')).version
   );
   patchVariablesGradle(path.join(androidDir, 'variables.gradle'));
+  writeDataExtractionRules(androidDir);
   patchAndroidManifest(path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml'));
   patchAppBuildGradle(path.join(androidDir, 'app', 'build.gradle'), versionInfo);
   writeNativeBiometricPlugin(androidDir);
@@ -745,7 +852,7 @@ function main() {
     return;
   }
   const versionInfo = patchAndroidProject(ANDROID_DIR);
-  process.stdout.write(`✅ Android project patched (API 36, Capacitor 9 edge-to-edge, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
+  process.stdout.write(`✅ Android project patched (API 36, Capacitor 9 edge-to-edge, v${versionInfo.versionName} / code ${versionInfo.versionCode}, NativeBiometric + PIN Keystore HMAC + D2D/backup ditolak + OAuth deep link + Widget Android 4x2/2x2 + ScreenPrivacy FLAG_SECURE + release keystore hook).\n`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

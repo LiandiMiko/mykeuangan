@@ -11,7 +11,8 @@
     "Audit 098 (Q-25): hitungan 31 Des 2026 untuk berkas yang berubah di Gelombang 7; g7-k4-komentar-build, audit-pasca-update-besar, v331-telegram-menu, v340-pola-tagihan, v340-kurs-otomatis, v340-paylater-kredit, v340-riwayat-mutasi dan regresi SQL debt-archive serta fx-rates-daily ikut dikunci.",
     "Gelombang 7 review akatsuki #1: tests/g7-account-cleanup-token-log.test.js ikut dikunci.",
     "S2 Edge (audit v3.30-3.42): tests/s2-token-log-edge.test.js ikut dikunci.",
-    "Gelombang 8 paket A (UX cepat): tests/g8-ux-cepat.test.js ikut dikunci."
+    "Gelombang 8 paket A (UX cepat): tests/g8-ux-cepat.test.js ikut dikunci.",
+    "Gelombang 8 paket B (perangkat dan sesi): tests/g8-keamanan-perangkat.test.js ikut dikunci. wave3-auth-profile dan wave5-execution-tests: harapan PIN 4 digit diubah ke 6 digit (sengaja, jumlah tes/assert tetap)."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -189,6 +190,10 @@
     "tests/g8-ux-cepat.test.js": {
       "tests": 25,
       "asserts": 130
+    },
+    "tests/g8-keamanan-perangkat.test.js": {
+      "tests": 21,
+      "asserts": 142
     }
   }
 }

@@ -91,15 +91,15 @@ test('S5: password mengandung local-part email ditolak; password kuat diterima',
   }
 });
 
-test('S5: PIN — 111111, 123456, 654321, 1234 ditolak; 482917 diterima', () => {
+test('S5: PIN — 111111, 123456, 654321, 1234 ditolak; 482917 diterima (G8: PIN baru wajib 6 digit)', () => {
   const { policy } = policySandbox();
-  for (const [pin, code] of [['111111', 'pin_all_same'], ['123456', 'pin_sequential'], ['654321', 'pin_sequential'], ['1234', 'pin_sequential'], ['12a4', 'pin_format']]) {
+  for (const [pin, code] of [['111111', 'pin_all_same'], ['123456', 'pin_sequential'], ['654321', 'pin_sequential'], ['1234', 'pin_format'], ['12a4', 'pin_format']]) {
     const res = policy.validatePin(pin);
     assert.equal(res.ok, false, `${pin} harus ditolak`);
     assert.ok(res.errors.some((e) => e.code === code), `${pin} harus membawa kode ${code}`);
   }
   assert.equal(policy.validatePin('482917').ok, true);
-  assert.equal(policy.validatePin('4829').ok, true);
+  assert.equal(policy.validatePin('4829').ok, false);
 });
 
 /* ============================================================
