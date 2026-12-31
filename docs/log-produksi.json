@@ -217,6 +217,51 @@
         "Commit 8a9a3d0 PR #119. CI 52792265902, PostgreSQL 52792265914, Edge 52792266060 dan Playwright 52792265878 lulus.",
         "Ledger 20261230163805. SQL identik dengan tests/sql/debt-archive-candidate.sql pada 8a9a3d0. Definisi archive_debt_v1 dan get_financial_aggregates cocok dengan SQL, SECURITY INVOKER, anon tidak dapat menjalankan dan authenticated dapat menjalankan. Tidak ada arsip akun yang dibuat."
       ]
+    },
+    {
+      "permintaan": "Boleh aku pasang migrasi `g7_db_advisor` (berkas `20261231090000_g7_db_advisor.sql`) dan `dormancy_reminder_catchup` (berkas `20261231090100_dormancy_reminder_catchup.sql`) ke database produksi, lalu deploy `account-cleanup` dari main `a187d12` dengan `verify_jwt` tetap mati, tanpa menyalakan `DORMANCY_ENABLED` maupun cron cleanup?",
+      "izin": {
+        "kutipan": "gasss",
+        "waktu": "2026-12-31T06:43:29Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi. Main a187d12 (PR #124). Konfirmasi Supabase pertama kedaluwarsa sebelum dijawab; diajukan ulang dan dipasang 08.25 UTC."
+      },
+      "waktu": "2026-12-31T08:25:49Z",
+      "jenis": "migrasi",
+      "target": "g7_db_advisor (20261231090000_g7_db_advisor.sql)",
+      "bukti": [
+        "Main a187d12 (PR #124): CI & Pages 52914514188, Playwright 52914514018, Edge 52914513986 dan APK 52914513985 lulus; PR: PostgreSQL 52913861289 lulus. Suite Linux integrasi UTC 1990/1990 dan Asia/Jakarta 1990/1990.",
+        "Ledger 20261231082549. SQL identik dengan tests/sql/candidate-g7-db-advisor.sql pada a187d12. Lima indeks FK ada; policy workspace_invites_select_owner sekarang (select auth.uid()); count_activation_step EXECUTE anon, postgres, service_role. Advisor performa tidak lagi melaporkan unindexed_foreign_keys maupun auth_rls_initplan."
+      ]
+    },
+    {
+      "permintaan": "Boleh aku pasang migrasi `g7_db_advisor` (berkas `20261231090000_g7_db_advisor.sql`) dan `dormancy_reminder_catchup` (berkas `20261231090100_dormancy_reminder_catchup.sql`) ke database produksi, lalu deploy `account-cleanup` dari main `a187d12` dengan `verify_jwt` tetap mati, tanpa menyalakan `DORMANCY_ENABLED` maupun cron cleanup?",
+      "izin": {
+        "kutipan": "gasss",
+        "waktu": "2026-12-31T06:43:29Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi. Main a187d12 (PR #124). Konfirmasi Supabase pertama kedaluwarsa sebelum dijawab; diajukan ulang dan dipasang 08.25 UTC."
+      },
+      "waktu": "2026-12-31T08:26:20Z",
+      "jenis": "migrasi",
+      "target": "dormancy_reminder_catchup (20261231090100_dormancy_reminder_catchup.sql)",
+      "bukti": [
+        "Main a187d12 (PR #124): CI & Pages 52914514188, Playwright 52914514018, Edge 52914513986 dan APK 52914513985 lulus; PR: PostgreSQL 52913861289 lulus. Suite Linux integrasi UTC 1990/1990 dan Asia/Jakarta 1990/1990.",
+        "Ledger 20261231082620. SQL identik dengan tests/sql/candidate-dormancy-reminder-catchup.sql pada a187d12. advance_dormancy SECURITY DEFINER, search_path kosong, EXECUTE hanya postgres dan service_role, memuat syarat catch-up. 0 profil suspended; cron mk-account-cleanup tetap active=false dan DORMANCY_ENABLED tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Boleh aku pasang migrasi `g7_db_advisor` (berkas `20261231090000_g7_db_advisor.sql`) dan `dormancy_reminder_catchup` (berkas `20261231090100_dormancy_reminder_catchup.sql`) ke database produksi, lalu deploy `account-cleanup` dari main `a187d12` dengan `verify_jwt` tetap mati, tanpa menyalakan `DORMANCY_ENABLED` maupun cron cleanup?",
+      "izin": {
+        "kutipan": "gasss",
+        "waktu": "2026-12-31T06:43:29Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi. Main a187d12 (PR #124). Konfirmasi Supabase pertama kedaluwarsa sebelum dijawab; diajukan ulang dan dipasang 08.25 UTC."
+      },
+      "waktu": "2026-12-31T08:28:22Z",
+      "jenis": "edge",
+      "target": "account-cleanup v16",
+      "bukti": [
+        "Main a187d12 (PR #124): CI & Pages 52914514188, Playwright 52914514018, Edge 52914513986 dan APK 52914513985 lulus; PR: PostgreSQL 52913861289 lulus. Suite Linux integrasi UTC 1990/1990 dan Asia/Jakarta 1990/1990.",
+        "Deploy dari a187d12 berisi account-cleanup/index.ts, account-cleanup/logic.ts dan _shared/supabase-key-from-env.ts persis dari commit itu, verify_jwt=false. POST tanpa secret dijawab 403. Dipasang bersama migrasi dormancy_reminder_catchup (Langkah produksi D(b))."
+      ]
     }
   ]
 }

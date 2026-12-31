@@ -183,7 +183,9 @@ mykeuangan/
 │       ├── 20261230130000_fx_rates_daily.sql
 │       ├── 20261230130100_setting_write_token.sql
 │       ├── 20261230140000_dormancy_rebase_schedule.sql
-│       └── 20261230163805_debt_archive.sql
+│       ├── 20261230163805_debt_archive.sql
+│       ├── 20261231090000_g7_db_advisor.sql
+│       └── 20261231090100_dormancy_reminder_catchup.sql
 │
 ├── docs/
 │   ├── ANDROID_PLAYSTORE_GUIDE.md # Panduan build Android Capacitor 9 (API 36) & Play Console
@@ -929,20 +931,18 @@ Sudah terpasang di produksi dengan ledger `20261230163805`. Fungsi `archive_debt
 #### Step 86 — Indeks FK dan policy undangan workspace (advisor database)
 
 ~~~sql
--- Kandidat: tests/sql/candidate-g7-db-advisor.sql
--- Sesudah terpasang: supabase/migrations/20261231090000_g7_db_advisor.sql
+-- Jalankan isi file: supabase/migrations/20261231090000_g7_db_advisor.sql
 ~~~
 
-**Belum terpasang.** Menambah indeks untuk lima foreign key tanpa indeks (`admin_audit_logs.actor_user_id`, `telegram_chats.user_id`, `telegram_pairings.user_id`, `unsuspend_requests.decided_by`, `workspace_invites.created_by`) dan membuat ulang policy `workspace_invites_select_owner` dengan `(select auth.uid())`, ekspresi yang sama dengan `20261210040000_initial_data_rpc.sql`. Produksi per 31 Desember masih memakai `created_by = auth.uid()` tanpa `select`. `count_activation_step` tetap boleh dipanggil `anon`; alasannya dicatat sebagai COMMENT. Tidak ada badan fungsi yang berubah. Regresi sintetis: `tests/sql/g7-db-advisor-regression.sql`. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `g7_db_advisor`, lalu pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Tidak bergantung pada Step 85; bisa dijalankan sebelum atau sesudahnya.
+**Sudah terpasang ke produksi** 31 Desember 2026 (ledger `20261231082549`). Menambah indeks untuk lima foreign key tanpa indeks (`admin_audit_logs.actor_user_id`, `telegram_chats.user_id`, `telegram_pairings.user_id`, `unsuspend_requests.decided_by`, `workspace_invites.created_by`) dan membuat ulang policy `workspace_invites_select_owner` dengan `(select auth.uid())`, ekspresi yang sama dengan `20261210040000_initial_data_rpc.sql`. Produksi per 31 Desember masih memakai `created_by = auth.uid()` tanpa `select`. `count_activation_step` tetap boleh dipanggil `anon`; alasannya dicatat sebagai COMMENT. Tidak ada badan fungsi yang berubah. Regresi sintetis: `tests/sql/g7-db-advisor-regression.sql`. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `g7_db_advisor`, lalu pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest. Tidak ada deploy Edge Function. Tidak bergantung pada Step 85; bisa dijalankan sebelum atau sesudahnya.
 
 #### Step 87 — Pengingat dormancy menyusul bila cron terlewat
 
 ~~~sql
--- Kandidat: tests/sql/candidate-dormancy-reminder-catchup.sql
--- Sesudah terpasang: supabase/migrations/20261231090100_dormancy_reminder_catchup.sql
+-- Jalankan isi file: supabase/migrations/20261231090100_dormancy_reminder_catchup.sql
 ~~~
 
-**Belum terpasang.** Membuat ulang `advance_dormancy` dari Step 83 tanpa mengubah signature, `SECURITY DEFINER`, `search_path` maupun hak akses. Pengingat hari 14, 21 dan 28 menyusul bila hari tepatnya terlewat, paling banyak satu pengingat per panggilan dan tanpa pengingat ganda; penangguhan menunggu pengingat hari 14, jadi tidak pernah lebih cepat dari aturan lama. Regresi sintetis: `tests/sql/dormancy-reminder-catchup-regression.sql`, dan regresi dormancy lama diulang di atas kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `dormancy_reminder_catchup`, pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest, lalu deploy `account-cleanup` dari commit yang sama (`classifyUser` di `logic.ts` mengikuti SQL ini). Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati. Membutuhkan Step 83; tidak bergantung pada Step 85 atau 86. Pasang bersama deploy `account-cleanup`.
+**Sudah terpasang ke produksi** 31 Desember 2026 (ledger `20261231082620`), bersama `account-cleanup` v16. Membuat ulang `advance_dormancy` dari Step 83 tanpa mengubah signature, `SECURITY DEFINER`, `search_path` maupun hak akses. Pengingat hari 14, 21 dan 28 menyusul bila hari tepatnya terlewat, paling banyak satu pengingat per panggilan dan tanpa pengingat ganda; penangguhan menunggu pengingat hari 14, jadi tidak pernah lebih cepat dari aturan lama. Regresi sintetis: `tests/sql/dormancy-reminder-catchup-regression.sql`, dan regresi dormancy lama diulang di atas kandidat. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `dormancy_reminder_catchup`, pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest, lalu deploy `account-cleanup` dari commit yang sama (`classifyUser` di `logic.ts` mengikuti SQL ini). Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tetap mati. Membutuhkan Step 83; tidak bergantung pada Step 85 atau 86. Pasang bersama deploy `account-cleanup`.
 
 ### Impor transaksi CSV
 

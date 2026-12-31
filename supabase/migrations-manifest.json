@@ -604,6 +604,20 @@
       "name": "debt_archive",
       "ledgerVersion": "20261230163805",
       "status": "applied"
+    },
+    {
+      "file": "20261231090000_g7_db_advisor.sql",
+      "version": "20261231090000",
+      "name": "g7_db_advisor",
+      "ledgerVersion": "20261231082549",
+      "status": "applied"
+    },
+    {
+      "file": "20261231090100_dormancy_reminder_catchup.sql",
+      "version": "20261231090100",
+      "name": "dormancy_reminder_catchup",
+      "ledgerVersion": "20261231082620",
+      "status": "applied"
     }
   ]
 }
