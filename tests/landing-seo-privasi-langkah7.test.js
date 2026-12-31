@@ -196,7 +196,7 @@ test('privasi ID: foto struk, subprosesor, lokasi, retensi, kontak lengkap', () 
     'belum memiliki alamat email khusus privasi',
     'github.com/LiandiMiko/mykeuangan',
     'jangan menuliskan data keuangan',
-    'Diperbarui: 28 Desember 2026'
+    'Diperbarui: 31 Desember 2026'
   ]) {
     assert.ok(privacy.includes(phrase), `privasi ID harus memuat: ${phrase}`);
   }

@@ -23,6 +23,10 @@
     connect-src TETAP: cdn.jsdelivr.net masih sumber utama fetch kurs
     di web/supabase-portfolio.js (fallback currency-api.pages.dev). -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://liandimiko.github.io https://cdn.jsdelivr.net https://api.coingecko.com https://latest.currency-api.pages.dev https://api.github.com/repos/LiandiMiko/mykeuangan/releases/latest; media-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;">
+  <!-- Gelombang 8: connect-src Supabase di atas diganti build.mjs dengan
+    host persis proyek dari web/config.js. Anti-clickjacking memakai skrip
+    eksternal kecil karena frame-ancestors tidak berlaku di meta CSP. -->
+  <script src="./anti-frame.js"></script>
   <title>MyKeuGuech — Catat Keuangan Ikut Siklus Gajian</title>
   <!-- Langkah 7 gelombang Catat Cepat (F6 landing/SEO/OG): meta publik
     di root aplikasi supaya pratinjau tautan WA/Telegram tidak kosong.
