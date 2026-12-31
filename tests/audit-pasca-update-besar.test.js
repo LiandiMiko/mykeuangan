@@ -25,6 +25,8 @@ function loadBot(seed) {
     eq(c, v) { this.filters.push([c, v]); return this; }
     gte() { return this; }
     range() { return this; }
+    ilike() { return this; }
+    limit() { return this; }
     order() { return this; }
     insert(row) { this.op = 'insert'; this.payload = row; return this; }
     upsert(row) { this.op = 'insert'; this.payload = row; return this; }

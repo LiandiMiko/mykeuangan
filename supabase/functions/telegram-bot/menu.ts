@@ -34,6 +34,7 @@ export function panel(key: string, en: boolean, date: string): Panel {
   const tarik = b('cash','🏧 Tarik tunai','🏧 Withdraw');
   const cal = b('cal:' + date.slice(0,7),'📆 Pilih tanggal','📆 Pick a date');
   const mini = web(l('📱 Buka aplikasi','📱 Open app'),'dashboard');
+  const settings = web(l('⚙️ Pengaturan','⚙️ Settings'),'settings');
   const sub = (text: string, rows: Button[][], parent = 'home'): Panel => ({
     text, rows: [...rows, parent === 'home' ? [home] : [b(parent,'‹ Kembali','‹ Back'),home]]
   });
@@ -72,11 +73,11 @@ export function panel(key: string, en: boolean, date: string): Panel {
       [web(l('Tinjau target','Review goals'),'budgeting')]]);
     case 'more': return sub(l('⚙️ <b>Lainnya</b>','⚙️ <b>More</b>'),[
       [b('cats','🏷 Kategori','🏷 Categories'),web(l('📈 Investasi','📈 Investments'),'aset')],
-      [web(l('⚙️ Pengaturan','⚙️ Settings'),'settings'),b('lang','🌐 Bahasa','🌐 Language')],
+      [settings,b('lang','🌐 Bahasa','🌐 Language')],
       [b('privacy','🔒 Privasi','🔒 Privacy'),help],[mini],[{text:l('Buka di browser','Open in browser'),url:app}]]);
     case 'privacy': return sub(l('🔒 Mode privat membatasi balasan interaktif. Pesan lama dan notifikasi terjadwal tetap terlihat.','🔒 Private mode limits interactive replies. Existing messages and scheduled notifications remain visible.'),[[b('privacy-on','Aktifkan','Enable')]],'more');
-    case 'locked': return {text:l('🔒 Mode privat aktif. Buka aplikasi untuk melihat data. Pesan lama dan notifikasi tetap terlihat.','🔒 Private mode is on. Open the app to see your data. Existing messages and notifications remain visible.'),rows:[[mini],[b('unlock','Matikan mode privat','Disable private mode')]]};
-    case 'unlock': return {text:l('Tampilkan data keuangan lagi saat diminta di chat ini?','Allow financial replies in this chat again?'),rows:[[b('privacy-off','Ya, matikan','Yes, disable'),b('home','Batal','Cancel')]]};
+    case 'locked': return {text:l('🔒 Mode privat aktif. Buka aplikasi untuk melihat data. Pesan lama dan notifikasi tetap terlihat.\nMatikan mode privat di Pengaturan aplikasi.','🔒 Private mode is on. Open the app to see your data. Existing messages and notifications remain visible.\nTurn off private mode in the app\'s Settings.'),rows:[[mini],[settings]]};
+    case 'unlock': return {text:l('Matikan mode privat di Pengaturan aplikasi.','Turn off private mode in the app\'s Settings.'),rows:[[settings],[b('home','Batal','Cancel')]]};
     case 'lang': return sub(l('Bahasa menu bot','Bot menu language'),[[button('🇮🇩 Indonesia','id'),button('🇬🇧 English','en')]],'more');
     case 'help': return sub(l('💚 <b>Mulai di sini</b>\n1. Ketik <i>kopi 25rb</i>.\n2. Periksa kategori dan dompet.\n3. Konfirmasi untuk menyimpan.\n\n/menu membuka beranda. /status dan /saldo menampilkan nominal di chat.','💚 <b>Get started</b>\n1. Type <i>kopi 25rb</i>.\n2. Check category and wallet.\n3. Confirm to save.\n\n/menu opens home. /status and /saldo show amounts in chat.'),[[b('add','➕ Catat','➕ Record'),mini]],'more');
     default: return {text:l('💚 <b>MyKeuGuech</b>\nKetik <i>kopi 25rb</i> atau pilih menu.\n🔒 Nominal disembunyikan di beranda.','💚 <b>MyKeuGuech</b>\nType <i>kopi 25rb</i> or choose a menu.\n🔒 Amounts are hidden on home.'),rows:[

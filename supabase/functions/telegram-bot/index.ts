@@ -1,7 +1,7 @@
 import {
   Any, Ctx, Tx, TOKEN, SECRET, sb, safeEqual, getCategories, isActiveUser,
   getTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
-  decryptBotToken, getBotRowByLink, readJsonLimited,
+  decryptBotToken, getBotRowByLink, readJsonLimited, redactBotToken,
 } from './core.ts';
 import { getWallets, idrWallets, handleTarik, handleTransfer, handleUtang, handlePiutang } from './wallets.ts';
 import { confirmPreview, handleMediaMessage, handleInsight } from './ai.ts';
@@ -52,7 +52,9 @@ async function handleCallback(c: Ctx, cbq: Any) {
   // Langkah 6: tombol "Matikan pengingat ini/semua" di pesan
   // pengingat — opt-out satu ketuk, berlaku seketika.
   if (await handleReminderCallback(c, data)) return;
-  const expired = () => send(c.chat, '⌛ Pratinjau tidak aktif. Periksa riwayat sebelum mengulang.');
+  // Tombol pratinjau lama, ketukan kedua dan nonce asing tidak menyimpan apa pun.
+  const expired = () => send(c.chat, '⌛ Pratinjau ini sudah kedaluwarsa. Tombol ini tidak menyimpan apa pun; periksa riwayat sebelum mengulang.\n' +
+    'This preview has expired. This button saved nothing; check your history before retrying.');
   const match = /^(confirm_(?:save|cancel|back|wallet|edit_cat)|set_cat_\d{1,5}):([a-f0-9-]{36})$/.exec(data);
   if (!match) return expired();
   const [,action,nonce] = match;
@@ -347,14 +349,14 @@ Deno.serve(async (req) => {
       // C4/R2: detail error hanya di log server, bukan ke chat —
       // pesan DB/internal bisa membocorkan struktur server.
       failed = true;
-      console.error('handler error', e);
+      console.error('handler error', redactBotToken(e));
       await sendWithToken(requestToken, chat, '❌ Gagal memproses permintaan. Coba lagi sebentar lagi ya.');
     } finally {
       await ack;
     }
   } catch (e) {
     failed = true;
-    console.error('webhook error', e);
+    console.error('webhook error', redactBotToken(e));
   } finally {
     console.info('telegram.duration', {family, ms:Date.now()-started, failed});
   }

@@ -240,6 +240,22 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
   return diff === 0;
 }
 
+// Error jaringan Deno memuat URL lengkap, termasuk token bot di path.
+// Lempar ulang tanpa URL dan tanpa cause supaya token tidak masuk log Edge.
+export async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
+  }
+}
+
+export function redactBotToken(value: unknown): string {
+  const e = value as { stack?: unknown; message?: unknown } | null;
+  const text = typeof e === 'object' && e ? String(e.stack || e.message || e) : String(value);
+  return text.replace(/\/bot[^/\s]+/g, '/bot<redacted>');
+}
+
 /**
  * Panggilan Telegram API dengan token eksplisit. Setiap pesan ke pengguna
  * HARUS lewat token bot miliknya (lihat resolveBotTokenForChat / send).
@@ -252,12 +268,12 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
  *  timeout tetap melempar: nasib pesan tidak diketahui, pemanggil
  *  yang peduli anti-spam harus mempertahankan klaimnya. */
 export async function tgWithToken(token: string, method: string, body: Record<string, unknown>): Promise<boolean> {
-  const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+  const r = await telegramFetch(`https://api.telegram.org/bot${token}/${method}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(12000),
-  });
+  }, method);
   if (!r.ok) {
     console.error('telegram', method, r.status, await r.text());
     return false;
