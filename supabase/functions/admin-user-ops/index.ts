@@ -3,6 +3,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
+import { removeReceiptFiles } from '../_shared/receipt-storage.ts';
 
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
@@ -112,32 +114,6 @@ async function invalidateBotTokenCache(supabaseUrl: string, uid: string): Promis
 // mencatat manual" (pesan respons menyatakan itu). Untuk delete_user,
 // audit dipanggil SEBELUM penghapusan, jadi 500 berarti akun belum
 // dihapus. Mengembalikan pesan error (string) atau null bila sukses.
-// Audit I: hapus berkas foto struk target sebelum akun dihapus
-// (pola delete-account) — baris transaction_attachments ikut cascade,
-// tetapi objek storage tidak; tanpa ini berkas yatim tertinggal.
-// Best-effort + log, sama seperti delete-account.
-async function removeReceiptFiles(
-  client: ReturnType<typeof createOpsClient>, userId: string,
-): Promise<void> {
-  try {
-    const { data: rows, error } = await client
-      .from('transaction_attachments')
-      .select('storage_path')
-      .eq('user_id', userId)
-      .limit(1000);
-    if (error || !rows || rows.length === 0) return;
-    const paths = rows.map((r: { storage_path?: string }) => r.storage_path).filter(Boolean) as string[];
-    for (let i = 0; i < paths.length; i += 100) {
-      const { error: removeError } = await client.storage
-        .from('receipt-attachments')
-        .remove(paths.slice(i, i + 100));
-      if (removeError) console.error('receipt cleanup failed', removeError.message);
-    }
-  } catch (e) {
-    console.error('receipt cleanup failed', e);
-  }
-}
-
 async function logAdminAction(
   adminClient: ReturnType<typeof createOpsClient>,
   action: string,
@@ -256,16 +232,6 @@ const REAUTH_REQUIRED_BODY = {
   error: 'Verifikasi ulang diperlukan untuk aksi ini. Konfirmasi identitas Anda, lalu coba lagi.',
   code: 'reauth_required',
 };
-
-// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
-// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
-async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (e) {
-    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
-  }
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
@@ -483,11 +449,14 @@ Deno.serve(async (req) => {
     return jsonResponse(req, { error: 'Pencatatan audit gagal. Akun belum dihapus.' }, 500);
   }
 
-  await removeReceiptFiles(adminClient, userId);
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
   if (deleteError) {
     console.error('admin-user-ops: hapus pengguna gagal', deleteError.message);
     return jsonResponse(req, { error: 'Gagal menghapus pengguna. Coba lagi nanti.', code: 'user_delete_failed' }, 500);
   }
+  // Berkas foto struk tidak ikut cascade: didaftar dari storage per
+  // prefix `<uid>/` (termasuk yatim tanpa baris) dan dihapus sesudah
+  // akun terhapus (pola delete-account, Gelombang 8). Best-effort + log.
+  await removeReceiptFiles(adminClient, userId);
   return jsonResponse(req, { success: true });
 });

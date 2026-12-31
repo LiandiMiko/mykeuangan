@@ -12,7 +12,12 @@ const core = read('core');
 const TOKEN = '123456789:AAH-rahasia_pribadi';
 
 function loadCore(fetch) {
-  const block = core.slice(core.indexOf('export async function telegramFetch'),core.indexOf('export async function tg('));
+  // Gelombang 8: telegramFetch tinggal di _shared (diimpor core.ts); blok
+  // core dimulai dari redactBotToken dan helper bersama disisipkan nyata.
+  assert.match(core,/^import \{ telegramFetch \} from '\.\.\/_shared\/telegram-fetch\.ts';$/m);
+  const start = core.indexOf('export function redactBotToken');
+  assert.ok(start > 0,'redactBotToken ada');
+  const block = fs.readFileSync('supabase/functions/_shared/telegram-fetch.ts','utf8') + '\n' + core.slice(start,core.indexOf('export async function tg('));
   const env = {fetch, AbortSignal, JSON, console:{error(){}}};
   vm.runInNewContext(stripTypeScriptTypes(block).replace(/^export /gm,''),env);
   return env;

@@ -320,7 +320,8 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(patchScript, /compileSdkVersion: 36/);
   assert.match(patchScript, /android:allowBackup="false"/);
 
-  const deleteHtml = fs.readFileSync('web/delete-account.html', 'utf8');
+  // Gelombang 8: skrip halaman hapus akun pindah ke web/delete-account.js.
+  const deleteHtml = fs.readFileSync('web/delete-account.html', 'utf8') + fs.readFileSync('web/delete-account.js', 'utf8');
   assert.match(deleteHtml, /window\.APP_CONFIG/);
   assert.match(deleteHtml, /SUPABASE_URL/);
 

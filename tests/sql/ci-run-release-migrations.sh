@@ -82,3 +82,15 @@ apply supabase/migrations/20261231090100_dormancy_reminder_catchup.sql
 apply tests/sql/dormancy-grace-regression.sql
 apply tests/sql/dormancy-rebase-schedule-regression.sql
 apply tests/sql/dormancy-reminder-catchup-regression.sql
+# Gelombang 8 paket B (keamanan & privasi). Kandidat sampai pemilik
+# mengizinkan: struk yatim + kuota dari storage, email tersamar di log
+# admin, dan penanda balasan chat Telegram belum terpasang.
+apply tests/sql/candidate-g8-receipt-integrity.sql
+apply tests/sql/g8-receipt-integrity-regression.sql
+apply tests/sql/rls-active-user-initplan-regression.sql
+apply tests/sql/candidate-g8-admin-log-email-mask.sql
+apply tests/sql/g8-admin-log-email-mask-regression.sql
+apply tests/sql/dormancy-reminder-catchup-regression.sql
+apply tests/sql/candidate-g8-telegram-unpaired.sql
+apply tests/sql/telegram-pending-kinds-regression.sql
+apply tests/sql/g8-telegram-unpaired-regression.sql

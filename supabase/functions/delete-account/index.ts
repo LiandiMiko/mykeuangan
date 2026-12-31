@@ -3,6 +3,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
+import { removeReceiptFiles } from '../_shared/receipt-storage.ts';
 
 
 // --- CORS fail-closed (Gelombang 3.3, S14 — diperbaiki koordinator saat
@@ -145,40 +147,6 @@ async function readPasswordAttemptGate(
   } catch (e) {
     console.error('delete-account: gerbang percobaan password gagal', e);
     return null;
-  }
-}
-
-// Gelombang 2: berkas foto struk di bucket privat TIDAK ikut cascade
-// saat akun dihapus (hanya baris metadata). Hapus berkasnya eksplisit
-// SEBELUM deleteUser. Best-effort: kegagalan tidak menggagalkan
-// penghapusan akun, tapi dicatat di log.
-async function removeReceiptFiles(client: any, userId: string): Promise<void> {
-  try {
-    const { data: rows, error } = await client
-      .from('transaction_attachments')
-      .select('storage_path')
-      .eq('user_id', userId)
-      .limit(1000);
-    if (error || !rows || rows.length === 0) return;
-    const paths = rows.map((r: any) => r.storage_path).filter(Boolean);
-    for (let i = 0; i < paths.length; i += 100) {
-      const { error: removeError } = await client.storage
-        .from('receipt-attachments')
-        .remove(paths.slice(i, i + 100));
-      if (removeError) console.error('receipt cleanup failed', removeError.message);
-    }
-  } catch (e) {
-    console.error('receipt cleanup failed', e);
-  }
-}
-
-// S2 (audit v3.30-3.42): error jaringan Deno memuat URL lengkap, termasuk
-// token bot di path. Lempar ulang tanpa URL supaya token tidak masuk log Edge.
-async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (e) {
-    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
   }
 }
 
@@ -362,8 +330,6 @@ Deno.serve(async (req) => {
     console.error('delete-account: gagal mencabut webhook bot', (e as Error)?.message ?? 'Error');
   }
 
-  await removeReceiptFiles(adminClient, userId);
-
   const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
   if (deleteError) {
     // Review akatsuki v3.27: pesan error GoTrue mentah tidak diteruskan ke
@@ -371,6 +337,14 @@ Deno.serve(async (req) => {
     console.error('delete-account: deleteUser failed', deleteError.message);
     return jsonResponse(req, { error: 'Gagal menghapus akun. Coba lagi beberapa saat lagi.', code: 'user_delete_failed' }, 500);
   }
+
+  // Berkas foto struk tidak ikut cascade. Gelombang 8: didaftar dari
+  // storage per prefix `<uid>/` (termasuk berkas yatim tanpa baris) dan
+  // dihapus SESUDAH akun terhapus, supaya deleteUser yang gagal tidak
+  // menghilangkan foto akun yang masih ada. Best-effort: sisa yang gagal
+  // dihapus tercatat di log; path dari baris yang ikut cascade juga
+  // sudah masuk receipt_purge_queue untuk account-cleanup.
+  await removeReceiptFiles(adminClient, userId);
 
   return jsonResponse(req, { success: true });
 });

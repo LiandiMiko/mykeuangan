@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
 
 
 export const TOKEN = Deno.env.get('TELEGRAM_BOT_TOKEN')!;
@@ -238,16 +239,6 @@ export async function safeEqual(a: string, b: string): Promise<boolean> {
   let diff = 0;
   for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i];
   return diff === 0;
-}
-
-// Error jaringan Deno memuat URL lengkap, termasuk token bot di path.
-// Lempar ulang tanpa URL dan tanpa cause supaya token tidak masuk log Edge.
-export async function telegramFetch(url: string, init: RequestInit, label: string): Promise<Response> {
-  try {
-    return await fetch(url, init);
-  } catch (e) {
-    throw new Error('telegram ' + label + ' network: ' + ((e as Error)?.name || 'Error'));
-  }
 }
 
 export function redactBotToken(value: unknown): string {

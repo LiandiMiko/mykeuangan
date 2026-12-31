@@ -7,12 +7,20 @@ const { stripTypeScriptTypes } = require('node:module');
 const vm = require('node:vm');
 const fs = require('node:fs');
 
-const FUNCS = ['admin-password', 'admin-user-ops', 'delete-account', 'telegram-setup'];
+const FUNCS = ['admin-password', 'admin-user-ops', 'delete-account', 'telegram-setup', 'account-cleanup'];
 const read = (f) => fs.readFileSync(`supabase/functions/${f}/index.ts`, 'utf8');
 const TOKEN = '123456789:AAH-rahasia_pribadi';
 const leakyFetch = async (url) => { throw new TypeError('error sending request for url (' + url + '): connection reset'); };
 
+// Gelombang 8: helper pindah ke _shared/telegram-fetch.ts; tiap fungsi
+// mengimpornya. Harness memuat berkas bersama itu (pola _shared di tes vm
+// lain), dan tes di bawah memastikan fungsi memang memakai impor itu.
+const SHARED = fs.readFileSync('supabase/functions/_shared/telegram-fetch.ts', 'utf8');
+const IMPORT_RE = /^import \{ telegramFetch \} from '\.\.\/_shared\/telegram-fetch\.ts';$/m;
+
 function loadHelper(src, fetch) {
+  assert.match(src, IMPORT_RE, 'fungsi mengimpor telegramFetch bersama');
+  src = SHARED.replace(/^export /m, '');
   const start = src.indexOf('async function telegramFetch');
   assert.ok(start >= 0, 'helper telegramFetch ada');
   const end = src.indexOf('\n}\n', start) + 3;

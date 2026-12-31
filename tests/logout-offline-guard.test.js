@@ -4,7 +4,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const authJs = fs.readFileSync('web/supabase-auth.js', 'utf8');
-const deleteAccountHtml = fs.readFileSync('web/delete-account.html', 'utf8');
+// Gelombang 8: skrip halaman hapus akun pindah ke web/delete-account.js.
+const deleteAccountHtml = fs.readFileSync('web/delete-account.html', 'utf8') + fs.readFileSync('web/delete-account.js', 'utf8');
 
 function makeLocalStorage(seed) {
   const store = new Map(Object.entries(seed || {}));

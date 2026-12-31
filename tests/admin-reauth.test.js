@@ -144,9 +144,9 @@ function loadFunction(db, relPath) {
     (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
   // B3: import helper bersama ../_shared/ di-inline dari file aslinya
   // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(
-      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(
+      fs.readFileSync(`supabase/functions/_shared/${shared}.ts`, 'utf8'),
       { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/Deno\.serve\(/g, '__captureServe(');
   js = js.replace(/if \(typeof Deno !== 'undefined'\) \{\s*__captureServe\(handleRequest\);\s*\}/,

@@ -1,9 +1,10 @@
 import {
   Any, Ctx, Tx, TOKEN, GEMINI_KEY, GEMINI_MODEL, GEMINI_INSIGHT_MODEL, MAX_NOMINAL,
   esc, rp, today, sleep, safeHtml, getCategories, normalizeCatKey, isFlow, loadCore,
-  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings, sb, telegramFetch,
+  inPeriod, getTemp, setTemp, send, mainKb, isIdrTxBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG, getSettings, sb,
 } from './core.ts';
 import { getWallets, matchWalletFromText, explicitForeignWallet, idrWallets } from './wallets.ts';
+import { telegramFetch } from '../_shared/telegram-fetch.ts';
 
 // Langkah 3 Catat Cepat (F5): aturan auto-kategori pengguna di bot.
 // Aturan tersimpan sebagai JSON di settings per pengguna (key

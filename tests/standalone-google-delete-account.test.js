@@ -23,10 +23,12 @@ const vm = require('node:vm');
 // epoch supaya lolos di TZ=Asia/Jakarta DAN TZ=UTC.
 
 const PAGE_HTML = fs.readFileSync('web/delete-account.html', 'utf8');
+// Gelombang 8: skrip halaman pindah dari blok inline ke web/delete-account.js
+// (CSP script-src 'self'); halaman memuatnya lewat <script src>.
 const INLINE_SCRIPT = (() => {
-  const m = PAGE_HTML.match(/<script>([\s\S]*?)<\/script>/);
-  assert.ok(m, 'web/delete-account.html harus punya satu blok <script> inline');
-  return m[1];
+  assert.match(PAGE_HTML, /<script src="\.\/delete-account\.js"><\/script>/, 'halaman memuat skrip eksternalnya');
+  assert.doesNotMatch(PAGE_HTML, /<script>/, 'tidak ada blok <script> inline');
+  return fs.readFileSync('web/delete-account.js', 'utf8');
 })();
 
 const GOOGLE_ID = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -156,7 +158,7 @@ function loadDeletePage({ session = null, user = null, sessionQueue = null, pres
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(INLINE_SCRIPT, sandbox, { filename: 'web/delete-account.html <script>' });
+  vm.runInContext(INLINE_SCRIPT, sandbox, { filename: 'web/delete-account.js' });
   assert.ok(sandbox.__mkDeleteAccountPage, 'halaman harus mengekspos __mkDeleteAccountPage');
 
   const flush = async (n = 4) => {
@@ -192,7 +194,7 @@ test('standalone §1: tag supabase tetap sinkron (placeholder ada, tanpa defer) 
   assert.match(PAGE_HTML, /<!-- __SUPABASE_SCRIPT__ -->/);
   assert.doesNotMatch(PAGE_HTML, /<script[^>]*defer[^>]*supabase/, 'tidak ada defer pada supabase.js');
   assert.doesNotMatch(PAGE_HTML, /<script[^>]*defer[^>]*>/, 'tidak ada tag defer baru di halaman ini');
-  assert.match(PAGE_HTML, /window\.supabase\.createClient\(sbUrl, sbAnonKey\)/);
+  assert.match(INLINE_SCRIPT, /window\.supabase\.createClient\(sbUrl, sbAnonKey, \{\s*auth: \{ storageKey: 'mk-delete-page-auth', storage: window\.sessionStorage, persistSession: true \}/);
 });
 
 test('standalone §1: catatan lama "belum bisa" hilang, penjelasan jalur Google ada', () => {
@@ -203,14 +205,14 @@ test('standalone §1: catatan lama "belum bisa" hilang, penjelasan jalur Google 
 });
 
 test('standalone §1: wiring Google-only terpasang di sumber halaman', () => {
-  assert.match(PAGE_HTML, /mk_delete_account_google_pending_v1/);
-  assert.match(PAGE_HTML, /signInWithOAuth\(\{/);
-  assert.match(PAGE_HTML, /provider: 'google'/);
-  assert.match(PAGE_HTML, /prompt: 'select_account'/);
-  assert.match(PAGE_HTML, /oauth_token: accessToken/);
-  assert.match(PAGE_HTML, /isFreshGoogleSessionToken/);
-  assert.match(PAGE_HTML, /onAuthStateChange/);
-  assert.match(PAGE_HTML, /SIGNED_IN/);
+  assert.match(INLINE_SCRIPT, /mk_delete_account_google_pending_v1/);
+  assert.match(INLINE_SCRIPT, /signInWithOAuth\(\{/);
+  assert.match(INLINE_SCRIPT, /provider: 'google'/);
+  assert.match(INLINE_SCRIPT, /prompt: 'select_account'/);
+  assert.match(INLINE_SCRIPT, /oauth_token: accessToken/);
+  assert.match(INLINE_SCRIPT, /isFreshGoogleSessionToken/);
+  assert.match(INLINE_SCRIPT, /onAuthStateChange/);
+  assert.match(INLINE_SCRIPT, /SIGNED_IN/);
   assert.match(PAGE_HTML, /id="googleNote"/);
   assert.match(PAGE_HTML, /id="googleLoginBtn"/);
 });
