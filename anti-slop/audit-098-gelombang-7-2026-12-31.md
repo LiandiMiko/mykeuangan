@@ -4,14 +4,14 @@ Basis main `d5a4f5c` (v3.42.0, PR #123). Branch integrasi `feat/gelombang-7`: ti
 
 Ditulis 31 Desember 2026 sekitar 05.50 UTC (12.50 WIB, Asia/Jakarta). Sesi integrasi ini tidak menyentuh produksi: tidak ada migrasi, deploy Edge, cron, push atau transaksi yang tercatat otomatis.
 
-Merge yang menaikkan versi menerbitkan Pages dan APK v3.43.0 secara otomatis. Perubahan bot, Edge `account-cleanup` dan dua migrasi kandidat **tidak** aktif lewat merge; ketiganya menunggu Langkah produksi D di `docs/SERAH-TERIMA.md`. Karena itu kartu "Yang Baru" hanya memuat perubahan web (aturan P5).
+Pages dan APK v3.43.0 terbit dari PR #124. Step 86 dan 87 serta account-cleanup v16 terpasang terpisah pada 31 Desember. Kartu Yang Baru hanya memuat perubahan web (P5).
 
 ## Implementasi
 
 | ID | Perubahan | Commit dan berkas |
 |---|---|---|
-| Advisor DB | Kandidat `tests/sql/candidate-g7-db-advisor.sql`: indeks lima FK tanpa indeks dan policy `workspace_invites_select_owner` dengan `(select auth.uid())`. Produksi per 31 Desember masih `created_by = auth.uid()` tanpa `select`. 28 fungsi `SECURITY DEFINER` untuk `authenticated` ditinjau, tidak ada yang bolong. Step 86 "Belum terpasang". | `a7ca3b8`, `docs/SETUP.md` |
-| Q-26 | Kandidat `tests/sql/candidate-dormancy-reminder-catchup.sql`: pengingat 14/21/28 menyusul bila cron terlewat, satu per run, penangguhan tidak lebih cepat. `classifyUser` mengikuti SQL. Step 87 "Belum terpasang". | `a7ca3b8`, `supabase/functions/account-cleanup/logic.ts` |
+| Advisor DB | Step 86 terpasang. Lima indeks FK dan policy workspace_invites_select_owner dengan (select auth.uid()) terverifikasi. Tinjauan awal mencakup 28 fungsi SECURITY DEFINER untuk authenticated. | `a7ca3b8`, `docs/SETUP.md` |
+| Q-26 | Migrasi `20261231090100_dormancy_reminder_catchup.sql`: pengingat 14/21/28 menyusul bila cron terlewat, satu per run, penangguhan tidak lebih cepat. `classifyUser` mengikuti SQL. Step 87 terpasang. | `a7ca3b8`, `supabase/functions/account-cleanup/logic.ts` |
 | K2, K7 (Edge) | `account-cleanup` memilih bahasa peringatan Telegram dari `settings.lang`; kode mati dibuang. Aktif sesudah deploy. | `a7ca3b8` |
 | T1 | Sudah tertutup di `5126ef8` (v3.39.1, `claimPreview` dengan nonce). Ditambah regresi ketuk ganda, pratinjau lama, callback statis, dan balasan kedaluwarsa ID/EN. | `78bd6d3`, `tests/g7-telegram-konfirmasi-atomik.test.js` |
 | S1 | Mode privat tidak bisa dimatikan dari chat; panel menunjuk ke Pengaturan aplikasi (keputusan pemilik: hanya lewat aplikasi). | `78bd6d3` |
@@ -74,7 +74,7 @@ Reviewer: Claude kage dan akatsuki (subagen terpisah dari penulis)
 | Q-23 | Diperbaiki `85777c6`. |
 | Q-24 | Tes ditambah (`78bd6d3`, `85777c6`). |
 | Q-25 | Diperbaiki: baseline dinaikkan di integrasi ini. |
-| Q-26 | Kandidat SQL dan `logic.ts` (`a7ca3b8`), menunggu Langkah D(a)/(b). |
+| Q-26 | SQL dan logic.ts terpasang pada Langkah D(a)/(b). |
 | Q-27 | Diperbaiki `85777c6`. |
 | Q-28 | Diperbaiki `85777c6`. |
 | Q-29 | Diperbaiki `85777c6`. |
@@ -101,8 +101,12 @@ Semua angka di bawah dari salinan LF baru di Linux (Docker). Suite penuh dijalan
 | `deno lint` dan `deno check --frozen` | Lulus | Docker `denoland/deno:2.9.10` (versi `edge-functions.yml`): lint 23 berkas exit 0, check 8 entrypoint exit 0. |
 | Tampilan | Belum diverifikasi | Kartu dan dialog tidak dicek di browser 390/1280 px oleh sesi integrasi ini. |
 | Perangkat | Belum diverifikasi | QA Android fisik dan WebView Telegram belum dilakukan. |
-| Playwright | Belum dijalankan | Sesi integrasi tidak menjalankan `npm run test:e2e`; CI menjalankannya sesudah push. |
-| Run Actions | Belum ada | Branch belum di-push. |
+| Playwright | 38/38 | [Main a187d12](https://github.com/LiandiMiko/mykeuangan/actions/runs/52914514018) |
+| Suite main a187d12 | UTC 1.991/1.991 dan Asia/Jakarta 1.991/1.991 | [CI & Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/52914514188), build terbit `03836485a073` |
+| Rilis | Lulus | [APK](https://github.com/LiandiMiko/mykeuangan/actions/runs/52914513985), [Edge](https://github.com/LiandiMiko/mykeuangan/actions/runs/52914513986), [PostgreSQL PR #124](https://github.com/LiandiMiko/mykeuangan/actions/runs/52913861289) |
+| Produksi | D(a) dan D(b) selesai | Ledger 20261231082549 dan 20261231082620, lima indeks, policy owner dan syarat pengingat terverifikasi. Ketiga berkas account-cleanup v16 identik dengan a187d12. Cron cleanup dijeda. |
+
+**Rekonsiliasi #125.** CI 52931883353 gagal pada asumsi lama bahwa D1 adalah definisi terakhir advance_dormancy. Sesudah Q-26 dipindah ke migrasi, tes mengunci urutan tiga definisi terakhir. Pemeriksaan isi D1 dan perubahan Q-26 tetap berjalan terpisah.
 
 **Catatan integrasi.** Run penuh pertama (Linux, pohon kerja sebelum commit dokumen) UTC 1.988/1.990 dan Asia/Jakarta 1.988/1.990. Dua yang gagal sama di kedua zona: `tests/wave5-version-consistency.test.js` karena baris "Versi saat ini" di `src/updates.html` masih v3.42.0. Diperbaiki di commit versi, lalu suite penuh diulang (angka di tabel).
 

@@ -185,8 +185,12 @@ test('D1-sisa: migrasi 20261230140000 hanya mengubah dua ekspresi UPDATE suspend
   const files = fs.readdirSync('supabase/migrations').filter((f) => f.endsWith('.sql')).sort();
   const defs = files.filter((f) => /function public\.advance_dormancy\(/.test(readMigration(f)));
   assert.notEqual(rebaseTerpasang, fs.existsSync(REBASE_CANDIDATE), 'D1-sisa ada tepat di satu tempat: kandidat atau migrasi');
-  assert.equal(defs[defs.length - 1], rebaseTerpasang ? REBASE_MIGRATION : '20261230090000_dormancy_grace.sql',
-    'definisi terakhir advance_dormancy di supabase/migrations');
+  // Q-26 meneruskan D1. Kunci rantai definisi agar migrasi lain tidak menimpanya.
+  assert.deepEqual(defs.slice(-3), [
+    '20261230090000_dormancy_grace.sql',
+    REBASE_MIGRATION,
+    '20261231090100_dormancy_reminder_catchup.sql',
+  ], 'advance_dormancy harus berurutan dari grace ke rebase lalu pengingat susulan');
 });
 
 // Cermin UPDATE suspend di 20261230140000: dormant_since paling jauh
