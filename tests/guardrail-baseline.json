@@ -7,7 +7,8 @@
     "Audit 096: tests/v340-watchdog-jadwal-dijeda.test.js ikut dikunci.",
     "Gelombang 7 (advisor DB + account-cleanup K2/K7): tests/account-cleanup.test.js dinaikkan, tests/g7-db-advisor.test.js, tests/q26-pengingat-susulan.test.js, regresi SQL g7-db-advisor dan dormancy-reminder-catchup ikut dikunci.",
     "Gelombang 7 (T1, S1, S2, Q-20..Q-24): tests/g7-telegram-konfirmasi-atomik.test.js, tests/g7-telegram-token-redaksi.test.js dan tests/g7-telegram-audit-bot.test.js ikut dikunci.",
-    "G7 (web/UI): tests/g7-ui-bahasa-performa.test.js dan tests/v341-debt.test.js ikut dikunci."
+    "G7 (web/UI): tests/g7-ui-bahasa-performa.test.js dan tests/v341-debt.test.js ikut dikunci.",
+    "Audit 098 (Q-25): hitungan 31 Des 2026 untuk berkas yang berubah di Gelombang 7; g7-k4-komentar-build, audit-pasca-update-besar, v331-telegram-menu, v340-pola-tagihan, v340-kurs-otomatis, v340-paylater-kredit, v340-riwayat-mutasi dan regresi SQL debt-archive serta fx-rates-daily ikut dikunci."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -20,7 +21,7 @@
     },
     "tests/audit-kritis1-auto-delete.test.js": {
       "tests": 5,
-      "asserts": 23
+      "asserts": 24
     },
     "tests/webauthn.test.js": {
       "tests": 22,
@@ -127,16 +128,52 @@
       "asserts": 13
     },
     "tests/g7-telegram-audit-bot.test.js": {
-      "tests": 7,
+      "tests": 8,
       "asserts": 21
     },
     "tests/g7-ui-bahasa-performa.test.js": {
-      "tests": 36,
-      "asserts": 196
+      "tests": 37,
+      "asserts": 208
     },
     "tests/v341-debt.test.js": {
       "tests": 4,
       "asserts": 21
+    },
+    "tests/audit-pasca-update-besar.test.js": {
+      "tests": 13,
+      "asserts": 117
+    },
+    "tests/g7-k4-komentar-build.test.js": {
+      "tests": 4,
+      "asserts": 25
+    },
+    "tests/v331-telegram-menu.test.js": {
+      "tests": 10,
+      "asserts": 52
+    },
+    "tests/v340-pola-tagihan.test.js": {
+      "tests": 22,
+      "asserts": 155
+    },
+    "tests/v340-kurs-otomatis.test.js": {
+      "tests": 27,
+      "asserts": 230
+    },
+    "tests/v340-paylater-kredit.test.js": {
+      "tests": 12,
+      "asserts": 175
+    },
+    "tests/v340-riwayat-mutasi.test.js": {
+      "tests": 20,
+      "asserts": 139
+    },
+    "tests/sql/debt-archive-regression.sql": {
+      "tests": 0,
+      "asserts": 0
+    },
+    "tests/sql/fx-rates-daily-regression.sql": {
+      "tests": 0,
+      "asserts": 0
     }
   }
 }
