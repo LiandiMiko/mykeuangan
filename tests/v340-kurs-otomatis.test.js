@@ -441,7 +441,7 @@ test('v3.40 job fx_rates: JWT pengguna tidak bisa memicu job (hanya cron)', asyn
 });
 
 /* ============================================================
-   3. Migrasi, manifest, README, jadwal, runner, config
+   3. Migrasi, manifest, docs/SETUP.md, jadwal, runner, config
    ============================================================ */
 
 const MIGRATION = 'supabase/migrations/20261230130000_fx_rates_daily.sql';
@@ -482,7 +482,7 @@ test('v3.40 migrasi fx_rates_daily: kolom, CHECK, RLS, grant minimal, purge INVO
   assert.equal(after, before);
 });
 
-test('v3.40 manifest applied + README Step 81 terpasang + runner + jadwal + config', () => {
+test('v3.40 manifest applied + docs/SETUP.md Step 81 terpasang + runner + jadwal + config', () => {
   const manifest = JSON.parse(read('supabase/migrations-manifest.json'));
   assert.deepEqual(plain(manifest.migrations.filter(m => ['fx_rates_daily','setting_write_token'].includes(m.name))), [
   {
@@ -501,12 +501,12 @@ test('v3.40 manifest applied + README Step 81 terpasang + runner + jadwal + conf
   }
 ]);
   assert.ok(read('tests/sql/ci-run-release-migrations.sh').includes('for migration in supabase/migrations/*.sql'));
-  const readme = read('README.md');
-  const block = readme.split('#### Step 81')[1].split('####')[0];
+  const setupDoc = read('docs/SETUP.md');
+  const block = setupDoc.split('#### Step 81')[1].split('####')[0];
   assert.match(block, /20261230130000_fx_rates_daily\.sql/);
   assert.match(block, /\*\*Sudah terpasang di produksi\.\*\*/);
   assert.match(block, /Jalankan sesudah Step 80\./);
-  assert.match(readme, /supabase\/migrations\/20261230130000_fx_rates_daily\.sql/);
+  assert.match(setupDoc, /supabase\/migrations\/20261230130000_fx_rates_daily\.sql/);
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /apply tests\/sql\/fx-rates-daily-regression\.sql/);
   const reg = read('tests/sql/fx-rates-daily-regression.sql');

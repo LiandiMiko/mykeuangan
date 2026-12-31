@@ -77,7 +77,8 @@ Nomor versi naik di:
 - `package.json`;
 - `package-lock.json` (dua tempat);
 - `src/Index.html` (`app-version` dan `navUpdatesVersion`);
-- `README.md` (kepala, badge, nama berkas APK/AAB);
+- `README.md` (kepala dan badge);
+- `docs/SETUP.md` (nama berkas APK/AAB di bagian Android);
 - tes versi.
 
 Daftar tes versi diperoleh lewat `git grep -l "<versi lama>" -- tests`. `tests/release-reconciliation.test.js` mengunci sinkronisasinya. `appUpdate.minSupportedVersion` hanya dinaikkan bila ada alasan kuat yang dicatat.
@@ -121,7 +122,7 @@ Urutan tetap untuk setiap perubahan produksi:
 1. Siapkan dan uji semuanya di lokal/CI lebih dulu. Untuk migrasi, sertakan regresi SQL. Suite penuh harus **hijau di CI pada commit yang akan dipasang**; hasil hijau sebagian tidak cukup.
 2. Minta izin pemilik dengan daftar tindakan yang tepat: nama migrasi, fungsi yang di-deploy (lengkap dengan `verify_jwt`), blok jadwal, dan run percobaan. Tunggu jawaban di chat, lalu catat kutipan dan waktunya di `docs/log-produksi.json`, bersama `permintaan`: teks tindakan dan target persis seperti yang diajukan sebelum izin. Tes guardrail menolak migrasi terpasang yang tidak punya entri di log ini, dan entri baru tanpa `permintaan`.
 3. Pasang migrasi lewat MCP `apply_migration` dengan nama yang sama dengan berkasnya. Konfirmasi MCP kedaluwarsa sekitar 10 menit, jadi minta ulang bila lewat.
-4. Catat `ledgerVersion` dari buku besar ke manifest (`status: "applied"`), lalu ubah langkah di README menjadi "Sudah terpasang".
+4. Catat `ledgerVersion` dari buku besar ke manifest (`status: "applied"`), lalu ubah langkah di `docs/SETUP.md` menjadi "Sudah terpasang".
 5. Deploy fungsi bersama semua berkasnya plus `../_shared/*`, lalu probe:
    - POST tanpa secret → 401/403;
    - OPTIONS → 204;
@@ -136,7 +137,7 @@ Kondisi produksi dibaca dengan query read-only: `supabase_migrations.schema_migr
 - **`build.mjs` `LAZY_MODULES`, `web/lazy-modules.js`, dan `tests/wave7d-performa.test.js`:** gabungkan kedua sisi. `ui-category-icons.js` tetap terakhir.
 - **`tests/ub-style-precache.test.js`:** hitung ulang jumlahnya, yaitu jumlah lama ditambah modul dari kedua sisi.
 - **`src/i18n.html`:** gabungkan kedua blok, lalu pastikan tidak ada kunci ganda.
-- **Migrasi dan manifest:** entri yang sudah terpasang di produksi diletakkan lebih dulu. Migrasi yang belum terpasang diberi stempel waktu ulang supaya lebih baru dari yang terpasang (diperiksa `tests/guardrail-agen.test.js`), dan nomor langkahnya di README digeser.
+- **Migrasi dan manifest:** entri yang sudah terpasang di produksi diletakkan lebih dulu. Migrasi yang belum terpasang diberi stempel waktu ulang supaya lebih baru dari yang terpasang (diperiksa `tests/guardrail-agen.test.js`), dan nomor langkahnya di `docs/SETUP.md` digeser.
 - **Nomor versi bentrok** karena agen lain sudah merilis: naikkan ke versi sesudah `origin/main`, lalu ganti label versi hanya pada baris tambahan branch itu.
 
 ## Jebakan yang sudah diketahui

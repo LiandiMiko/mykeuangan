@@ -75,7 +75,7 @@ test('D1/N2 pratinjau impor masker mentah + petunjuk scroll', () => {
   assert.match(r, /overscroll-contain/);
 });
 test('D2 catatan C3 sudah terpasang', () => {
-  assert.match(read('README.md'), /Sudah terpasang ke produksi.*C3/);
+  assert.match(read('docs/SETUP.md'), /Sudah terpasang ke produksi.*C3/);
   assert.doesNotMatch(read('supabase/migrations-manifest.json'), /PRA-REGISTRASI 15 Des 2026 \(C3\)/);
 });
 test('CSS mati Mission/Indigo/Violet/Emerald dibuang, 5 tema hidup utuh', () => {

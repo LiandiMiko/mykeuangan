@@ -18,6 +18,7 @@ const path = require('node:path');
 
 const MIGRATIONS_DIR = 'supabase/migrations';
 const README = fs.readFileSync('README.md', 'utf8');
+const SETUP_DOC = fs.readFileSync('docs/SETUP.md', 'utf8');
 const SUPABASE_README = fs.readFileSync('supabase/README.md', 'utf8');
 const ADMIN_USER_OPS = fs.readFileSync('supabase/functions/admin-user-ops/index.ts', 'utf8');
 const PROBE = fs.readFileSync('scripts/probe-sprint1-isolasi-dua-akun.mjs', 'utf8');
@@ -185,40 +186,40 @@ test('1. daftar migrasi di supabase/migrations/ = sesuai inventaris terpin', () 
   assert.deepEqual(migrationFiles(), EXPECTED_MIGRATIONS);
 });
 
-test('2. pohon migrasi README.md mencantumkan semua file (tidak ada yang hilang)', () => {
-  const treeStart = README.indexOf('│   └── migrations/');
-  assert.ok(treeStart >= 0, 'pohon migrations tidak ditemukan di README.md');
-  const treeEnd = README.indexOf('├── docs/', treeStart);
+test('2. pohon migrasi docs/SETUP.md mencantumkan semua file (tidak ada yang hilang)', () => {
+  const treeStart = SETUP_DOC.indexOf('│   └── migrations/');
+  assert.ok(treeStart >= 0, 'pohon migrations tidak ditemukan di docs/SETUP.md');
+  const treeEnd = SETUP_DOC.indexOf('├── docs/', treeStart);
   assert.ok(treeEnd > treeStart, 'akhir pohon migrations tidak ditemukan');
-  const tree = README.slice(treeStart, treeEnd);
+  const tree = SETUP_DOC.slice(treeStart, treeEnd);
   for (const f of EXPECTED_MIGRATIONS) {
-    assert.ok(tree.includes(f), `pohon README kehilangan migrasi ${f}`);
+    assert.ok(tree.includes(f), `pohon docs/SETUP.md kehilangan migrasi ${f}`);
   }
 });
 
-test('3. setiap migrasi punya langkah bernomor di README.md (Step 2a/2b, 3–54)', () => {
+test('3. setiap migrasi punya langkah bernomor di docs/SETUP.md (Step 2a/2b, 3–54)', () => {
   for (const f of EXPECTED_MIGRATIONS) {
     assert.ok(
-      README.includes(`-- Jalankan isi file: supabase/migrations/${f}`),
-      `tidak ada langkah migrasi README untuk ${f}`,
+      SETUP_DOC.includes(`-- Jalankan isi file: supabase/migrations/${f}`),
+      `tidak ada langkah migrasi docs/SETUP.md untuk ${f}`,
     );
   }
-  assert.ok(README.includes('#### Step 2a'), 'Step 2a (bot) hilang');
-  assert.ok(README.includes('#### Step 2b'), 'Step 2b (bot lock) hilang');
-  assert.ok(README.includes('#### Step 32'), 'Step 32 (cron-health) hilang');
-  assert.ok(README.includes('#### Step 33'), 'Step 33 (Sprint 1 cek saldo) hilang');
-  assert.ok(README.includes('#### Step 34'), 'Step 34 (Sprint 1 Tim A) hilang');
-  assert.ok(README.includes('#### Step 35'), 'Step 35 (Sprint 1 integrasi definer) hilang');
-  assert.ok(README.includes('#### Step 36'), 'Step 36 (hardening RPC kategori) hilang');
-  assert.ok(README.includes('#### Step 37'), 'Step 37 (default wallet search path) hilang');
-  assert.ok(README.includes('#### Step 38'), 'Step 38 (wallet ownership) hilang');
-  assert.ok(README.includes('#### Step 39'), 'Step 39 (active account RPC) hilang');
-  assert.ok(README.includes('#### Step 40'), 'Step 40 (insert locking) hilang');
-  assert.ok(README.includes('#### Step 41'), 'Step 41 (atomic recurring) hilang');
-  assert.ok(README.includes('#### Step 42'), 'Step 42 (financial idempotency) hilang');
-  assert.ok(README.includes('#### Step 43'), 'Step 43 (financial precision) hilang');
-  assert.ok(README.includes('#### Step 44'), 'Step 44 (restore integrity) hilang');
-  assert.ok(README.includes('#### Step 54'), 'Step 54 (rename dompet legacy) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 2a'), 'Step 2a (bot) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 2b'), 'Step 2b (bot lock) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 32'), 'Step 32 (cron-health) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 33'), 'Step 33 (Sprint 1 cek saldo) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 34'), 'Step 34 (Sprint 1 Tim A) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 35'), 'Step 35 (Sprint 1 integrasi definer) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 36'), 'Step 36 (hardening RPC kategori) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 37'), 'Step 37 (default wallet search path) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 38'), 'Step 38 (wallet ownership) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 39'), 'Step 39 (active account RPC) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 40'), 'Step 40 (insert locking) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 41'), 'Step 41 (atomic recurring) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 42'), 'Step 42 (financial idempotency) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 43'), 'Step 43 (financial precision) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 44'), 'Step 44 (restore integrity) hilang');
+  assert.ok(SETUP_DOC.includes('#### Step 54'), 'Step 54 (rename dompet legacy) hilang');
 });
 
 /* ============================================================

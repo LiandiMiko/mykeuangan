@@ -599,9 +599,9 @@ test('v3.28 manifest applied + runner regresi + README + schedule', () => {
   const runner = read('tests/sql/ci-run-release-migrations.sh');
   assert.match(runner, /apply tests\/sql\/client-errors-regression\.sql/);
   assert.match(runner, /apply tests\/sql\/cron-watchdog-regression\.sql/);
-  const readme = read('README.md');
+  const setupDoc = read('docs/SETUP.md');
   for (const step of ['Step 75', 'Step 76', 'Step 77']) {
-    const block = readme.split(`#### ${step}`)[1].split('####')[0];
+    const block = setupDoc.split(`#### ${step}`)[1].split('####')[0];
     assert.match(block, /\*\*Sudah terpasang ke produksi\*\* \(buku besar `20261227164[0-9]{3}`\)/, step);
     assert.doesNotMatch(block, /Belum terpasang ke produksi/, step);
   }

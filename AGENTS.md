@@ -50,7 +50,7 @@ Pekerjaan selesai bila keenam langkah di atas terpenuhi dan serah terima mencerm
 - **Modul lazy:** daftarkan di `LAZY_MODULES` di `build.mjs`, sebelum `ui-category-icons.js` yang harus tetap terakhir. Pasang proxy di `web/lazy-modules.js`. Jumlah precache di `tests/ub-style-precache.test.js` dan daftar di `tests/wave7d-performa.test.js` ikut disesuaikan.
 - **Data baru tanpa migrasi:** simpan di setting key-value, mengikuti pola `goalGoldGrams`. Pola ini mencakup parser di `supabase-core.js`, API patch per entri yang membaca data terkini lalu menulis, mock di `supabase-api.js`, backup/restore, antrean offline, dan cache.
 - **Penghapusan akun tidak aktif:** `DORMANCY_ENABLED` dan cron `mk-account-cleanup` hanya diaktifkan atas izin pemilik yang khusus untuk itu. Pengamannya dikunci oleh `tests/guardrail-dormancy.test.js`.
-- **Migrasi:** gunakan stempel waktu yang lebih baru dari migrasi terakhir yang sudah terpasang. Catat di `supabase/migrations-manifest.json`. Lihat [`docs/MIGRATION-DRIFT.md`](docs/MIGRATION-DRIFT.md).
+- **Migrasi:** gunakan stempel waktu yang lebih baru dari migrasi terakhir yang sudah terpasang. Catat di `supabase/migrations-manifest.json`, lalu tambah langkah bernomor dan entri pohon migrasi di [`docs/SETUP.md`](docs/SETUP.md). Riwayat rilis ditulis di [`docs/CHANGELOG.md`](docs/CHANGELOG.md). Lihat [`docs/MIGRATION-DRIFT.md`](docs/MIGRATION-DRIFT.md).
 - **Edge Function:** lihat [`docs/EDGE-FUNCTIONS.md`](docs/EDGE-FUNCTIONS.md).
 
 ## Akhir sesi
