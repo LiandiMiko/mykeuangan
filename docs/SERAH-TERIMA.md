@@ -2,13 +2,14 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, pelengkap kartu web Gelombang 7, audit 098.
+**Terakhir diperbarui:** 31 Desember 2026, integrasi Gelombang 8a (kandidat v3.44.0, branch `feat/gelombang-8a`), audit 099.
 **Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`, PR #126 di `a0aed20`. Kartu ID dan EN diperluas dari delapan menjadi 13 poin di branch `docs/lengkapi-rilis-343`. Versi dan APK tetap.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
+| Gelombang 8a | **Kandidat v3.44.0** di branch `feat/gelombang-8a` (belum di-push, belum PR): paket UX cepat, keamanan perangkat, keamanan server dan operasional digabung di atas main `78b8af9`. Empat migrasi kandidat (Step 88–91) dan enam fungsi Edge **belum terpasang**. Lihat audit 099. | Langkah produksi E, urutannya wajib: migrasi, Edge, baru merge PR. Tiap butir butuh izin pemilik. |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
 | PR #120 | Merge di `d4afdee`. Step 85 terpasang. | Pantau siklus watchdog berikutnya. |
@@ -100,6 +101,28 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
    - Verifikasi ulang menunjukkan lima indeks FK, policy owner dengan subquery auth.uid(), syarat d<14 dan prior<14 serta EXECUTE terbatas pada postgres dan service_role.
 2. **(b) Selesai.** `account-cleanup` v16 dari `a187d12` aktif sejak 31 Des 08.28 UTC. Tiga berkas identik, verify_jwt=false. Probe Claude GET 405, OPTIONS 200, POST tanpa secret 403. Cron cleanup tetap dijeda. Jangan ulangi (a) atau (b).
 3. **(c) Selesai.** Bot v47 dari `a187d12` dipasang 08.35 UTC; deploy ulang kode identik oleh sesi Claude pukul 08.45 UTC menjadi v48 (15/15 berkas sama dengan `a187d12`, tanpa perubahan perilaku). Kelima belas berkas terverifikasi. Mode privat hanya bisa dimatikan lewat Pengaturan aplikasi. GET 405 dan POST tanpa secret 403. OPTIONS 204.
+
+**E. Gelombang 8a (v3.44.0): menunggu izin pemilik**
+
+Syarat umum: commit branch `feat/gelombang-8a` (atau PR-nya) yang CI-nya hijau. Setiap butir butuh izin terpisah dan entri `docs/log-produksi.json` berisi `permintaan` serta kutipan izin. Urutannya wajib: migrasi dan Edge dulu, baru merge PR, karena kartu "Yang Baru" v3.44.0 menyebut perubahan server sebagai sudah aktif.
+
+1. **(a) Empat migrasi kandidat**, urut sesuai runner SQL CI (`tests/sql/ci-run-release-migrations.sh`):
+   1. `tests/sql/candidate-g8-receipt-integrity.sql` → `apply_migration` nama `g8_receipt_integrity` (Step 88);
+   2. `tests/sql/candidate-g8-admin-log-email-mask.sql` → `g8_admin_log_email_mask` (Step 89);
+   3. `tests/sql/candidate-g8-telegram-unpaired.sql` → `g8_telegram_unpaired` (Step 90);
+   4. `tests/sql/candidate-g8-edge-errors.sql` → `g8_edge_errors` (Step 91).
+   - Verifikasi read-only per migrasi: baris ledger baru di `supabase_migrations.schema_migrations`; tabel `receipt_purge_queue` dan trigger AFTER DELETE di `transaction_attachments`; trigger `trg_admin_audit_logs_0_mask_email` dan `verify_admin_audit_log_chain()` tetap benar; kind `unpaired` diterima `telegram_pending`; tabel `edge_errors` dengan RLS aktif tanpa policy dan tanpa grant untuk `anon`/`authenticated`; definisi `purge_cron_logs` memuat retensi baru; advisor keamanan tanpa temuan baru; `mk-account-cleanup` tetap `active=false`.
+   - Sesudah terverifikasi: `git mv` keempat berkas tanpa perubahan isi ke `supabase/migrations/20270101090000_g8_receipt_integrity.sql`, `20270101090100_g8_admin_log_email_mask.sql`, `20270101090200_g8_telegram_unpaired.sql`, `20270101090300_g8_edge_errors.sql`; entri manifest `applied` dengan `ledgerVersion` dari ledger; ubah runner SQL CI ke path baru; Step 88–91 di `docs/SETUP.md` menjadi "Sudah terpasang"; catat di `docs/log-produksi.json`.
+2. **(b) Deploy Edge dari commit yang sama**, sesudah (a):
+   - `account-cleanup` (`verify_jwt=false`): `index.ts`, `logic.ts`, `../_shared/receipt-storage.ts`, `../_shared/supabase-key-from-env.ts`, `../_shared/telegram-fetch.ts`;
+   - `delete-account` dan `admin-user-ops` (`verify_jwt=true`): `index.ts`, `../_shared/receipt-storage.ts`, `../_shared/supabase-key-from-env.ts`, `../_shared/telegram-fetch.ts`;
+   - `admin-password` dan `telegram-setup` (`verify_jwt=true`): `index.ts`, `../_shared/supabase-key-from-env.ts`, `../_shared/telegram-fetch.ts`;
+   - `telegram-bot` paling akhir, sesudah migrasi `g8_telegram_unpaired` (`verify_jwt=false`): 14 berkas `telegram-bot/*.ts` ditambah `../_shared/supabase-key-from-env.ts` dan `../_shared/telegram-fetch.ts`;
+   - probe tiap fungsi: GET 405, OPTIONS 200/204, POST tanpa kredensial 401/403; bandingkan isi berkas terpasang dengan commit sumber. Cron cleanup tetap dijeda dan `DORMANCY_ENABLED` tetap mati.
+3. **(c) Baru merge PR** (Pages dan APK v3.44.0 terbit). Cek `app-version` 3.44.0 di Pages, halaman `delete-account.html` memuat konfigurasi (tidak ada pesan "Konfigurasi Supabase belum dimuat"), dan header CSP `connect-src` berisi host proyek persis.
+4. **(d) Pemilik:** buat Environment `production` di GitHub dengan secret `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF` untuk workflow `edge-deploy.yml`; opsional isi empat secret `BACKUP_S3_*` untuk arsip backup R2 (lihat `docs/BACKUP-DB.md`).
+5. **(e) QA HP fisik:** buat PIN 6 digit, buka dengan PIN lama 4 digit lalu ganti, pastikan migrasi Keystore transparan; cek `adb` bahwa cadangan cloud dan D2D menolak data aplikasi; Keluar dari semua perangkat dengan dua perangkat.
+6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** pasang `logEdgeError` di fungsi Edge dan pengirim alarm `edge_errors_claim_alerts` di job `cron_watchdog`; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
 
 ## Kondisi produksi
 
@@ -238,10 +261,10 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
   - lima FK tanpa indeks dan policy initplan `workspace_invites`: Step 86 terpasang 31 Desember; advisor performa tidak lagi melaporkannya.
 - **Tindak lanjut sesudah Gelombang 7 (audit 098):**
   - S2 untuk Edge lain: **selesai 31 Desember** (PR #129). `admin-password` v16, `admin-user-ops` v20, `delete-account` v19 dan `telegram-setup` v14 dari `1c2240c` memakai `telegramFetch`; `account-cleanup` sudah hanya mencatat pesan aman sejak v16;
-  - `/undo` di bot belum atomik;
-  - `e2e/serve.mjs` di Windows: path dari `import.meta.url` perlu `fileURLToPath`;
+  - `/undo` di bot belum atomik: **ditutup Gelombang 8a**, perintahnya dihapus (tidak pernah memulihkan transaksi); aktif sesudah deploy `telegram-bot` di Langkah E(b);
+  - `e2e/serve.mjs` di Windows: **ditutup Gelombang 8a** (`fileURLToPath` dan cek traversal dengan pemisah path);
   - K4 sisa: `ui-feat-receipt` dan `ui-pixel-bgm` masih dimuat eager, kandidat lazy-load;
-  - S4: validasi silang kurs harian;
+  - S4: validasi silang kurs harian: **ditutup Gelombang 8a** (ECB lewat Frankfurter, selisih lebih dari 2% tidak ditulis); aktif sesudah deploy `telegram-bot` di Langkah E(b);
   - S5: komentar kepala migrasi dormancy; **jangan diubah** karena gerbang drift membandingkan isi berkas migrasi terpasang. Koreksi lewat dokumen atau migrasi baru;
   - C3: sanitizer (rincian di laporan audit v3.30.0–v3.42.0);
   - Q-34: kartu rilis v3.40.1.

@@ -944,6 +944,42 @@ Sudah terpasang di produksi dengan ledger `20261230163805`. Fungsi `archive_debt
 
 **Sudah terpasang ke produksi** 31 Desember 2026 (ledger `20261231082620`), bersama `account-cleanup` v16. Membuat ulang `advance_dormancy` dari Step 83 tanpa mengubah signature, `SECURITY DEFINER`, `search_path` maupun hak akses. Pengingat hari 14, 21 dan 28 menyusul bila hari tepatnya terlewat, paling banyak satu pengingat per panggilan dan tanpa pengingat ganda; penangguhan menunggu pengingat hari 14, jadi tidak pernah lebih cepat dari aturan lama. Regresi sintetis: `tests/sql/dormancy-reminder-catchup-regression.sql`, dan regresi dormancy lama diulang sesudah migrasi. Cron `mk-account-cleanup` tetap dijeda dan `DORMANCY_ENABLED` tidak diubah.
 
+#### Step 88 — Kuota struk dari storage dan antrean berkas yatim
+
+~~~sql
+-- Kandidat: tests/sql/candidate-g8-receipt-integrity.sql
+-- Sesudah terpasang: supabase/migrations/20270101090000_g8_receipt_integrity.sql
+~~~
+
+**Belum terpasang.** Kuota foto struk (1.000 berkas / 300 MiB) dihitung dari `storage.objects` di prefix `<uid>/` ditambah baris lampiran yang berkasnya belum terunggah, sehingga menghapus baris lampiran lalu mengunggah ulang tidak lagi melewati kuota. Trigger AFTER DELETE di `transaction_attachments` (DELETE langsung, cascade transaksi, cascade akun) mencatat path berkas ke tabel `receipt_purge_queue`; insert ulang dengan id sama mencabut path dari antrean. Guard insert lampiran menjadi SECURITY DEFINER dan menolak lampiran atas nama akun lain lebih dulu. Antrean diproses Edge `account-cleanup` (service_role, `storage.remove()`), jadi berkas dari antrean baru terhapus saat `account-cleanup` berjalan; selama cron `mk-account-cleanup` dijeda, antrean hanya terkumpul. Regresi sintetis: `tests/sql/g8-receipt-integrity-regression.sql`, diikuti `rls-active-user-initplan-regression.sql`. Urutan: izin pemilik, pasang isi kandidat lewat `apply_migration` dengan nama `g8_receipt_integrity`, pindahkan berkas tanpa perubahan isi dengan status `applied` dan ledger di manifest. Jalankan sesudah Step 87.
+
+#### Step 89 — Email tersamar di log admin
+
+~~~sql
+-- Kandidat: tests/sql/candidate-g8-admin-log-email-mask.sql
+-- Sesudah terpasang: supabase/migrations/20270101090100_g8_admin_log_email_mask.sql
+~~~
+
+**Belum terpasang.** Baris baru `admin_audit_logs` dan `admin_notifications` menyimpan email tersamar `a***@domain` di kolom lama serta SHA-256 dari `lower(trim(email))` di kolom `*_email_sha256`, lewat trigger BEFORE INSERT `trg_admin_audit_logs_0_mask_email` yang jalan sebelum trigger hash chain. Hash tanpa pepper, jadi bersifat pseudonim. Baris lama tidak diubah dan `verify_admin_audit_log_chain()` tetap cocok. Penulis log (`admin_log_action()`, `advance_dormancy()`, Edge Function) tidak perlu diubah. Regresi sintetis: `tests/sql/g8-admin-log-email-mask-regression.sql`, diikuti `dormancy-reminder-catchup-regression.sql`. Urutan: izin pemilik, `apply_migration` dengan nama `g8_admin_log_email_mask`, pindahkan berkas dengan status `applied` dan ledger. Jalankan sesudah Step 88.
+
+#### Step 90 — Penanda Telegram untuk chat belum terpasang
+
+~~~sql
+-- Kandidat: tests/sql/candidate-g8-telegram-unpaired.sql
+-- Sesudah terpasang: supabase/migrations/20270101090200_g8_telegram_unpaired.sql
+~~~
+
+**Belum terpasang.** Menambah kind `unpaired` di `telegram_pending` (payload kosong, kedaluwarsa satu jam). Kunci primer `(chat_id, kind)` membuat penanda atomik sehingga bot membalas chat yang belum terpasang paling banyak sekali per chat per jam. Kunci, grant, RLS dan payload kind lain tidak berubah. Regresi sintetis: `tests/sql/telegram-pending-kinds-regression.sql` dan `tests/sql/g8-telegram-unpaired-regression.sql`. Urutan: izin pemilik, `apply_migration` dengan nama `g8_telegram_unpaired`, pindahkan berkas dengan status `applied` dan ledger, baru deploy `telegram-bot` dari commit yang sama. Jalankan sesudah Step 89.
+
+#### Step 91 — Tabel edge_errors, alarm per jam dan retensi tabel percobaan
+
+~~~sql
+-- Kandidat: tests/sql/candidate-g8-edge-errors.sql
+-- Sesudah terpasang: supabase/migrations/20270101090300_g8_edge_errors.sql
+~~~
+
+**Belum terpasang.** Tabel `edge_errors` (RLS tanpa policy, tanpa user_id, chat_id atau email) dengan trigger yang menyaring token, JWT, kunci, email, UUID dan deret angka panjang serta membatasi 500 baris per fungsi per jam. Fungsi `edge_errors_claim_alerts` mengklaim alarm sekali per fungsi per jam WIB (pola `cron_watchdog_claim_alerts`). `purge_cron_logs` dibuat ulang dengan retensi `edge_errors` dan `edge_error_alerts` 30 hari, tabel percobaan (`admin_reauth_attempts`, `telegram_pairing_attempts`, `telegram_otp_creation_attempts`) 90 hari, dan `admin_notifications` yang sudah dibaca 180 hari. Helper `supabase/functions/_shared/edge-error-log.ts` belum dipakai fungsi mana pun; pemasangan `logEdgeError` dan pengirim alarm di job `cron_watchdog` adalah tindak lanjut sesudah step ini. Regresi sintetis: `tests/sql/g8-edge-errors-regression.sql`, diikuti `cron-watchdog-regression.sql`. Urutan: izin pemilik, `apply_migration` dengan nama `g8_edge_errors`, pindahkan berkas dengan status `applied` dan ledger. Jalankan sesudah Step 90.
+
 ### Impor transaksi CSV
 
 Unduh template dari **Laporan & Ekspor**. Header yang digunakan adalah `tanggal,tipe,kategori,nominal,keterangan,dompet`; kolom `dompet` dan `keterangan` boleh dikosongkan. Tanggal memakai `YYYY-MM-DD`, tipe `Pemasukan` atau `Pengeluaran`, dan nominal berupa angka tanpa pemisah ribuan. Impor menerima maksimal 500 baris transaksi per file, menampilkan pratinjau, menolak baris yang tidak valid, dan melewati transaksi duplikat yang cocok.
