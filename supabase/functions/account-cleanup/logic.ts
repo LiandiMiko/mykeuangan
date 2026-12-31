@@ -67,11 +67,6 @@ export function daysInactive(lastChange: Date, now: Date): number {
   return Math.floor((b - a) / 86_400_000);
 }
 
-/** Tanggal penghapusan = perubahan terakhir + DELETE_DAY hari kalender. */
-export function deletionDate(lastChange: Date): Date {
-  return new Date(lastChange.getTime() + DELETE_DAY * 86_400_000);
-}
-
 /** '28 November 2026' — format tanggal Indonesia di WIB. */
 export function formatTanggalId(d: Date): string {
   return new Intl.DateTimeFormat('id-ID', {
@@ -89,9 +84,12 @@ export function classifyUser(user: CleanupUser, now: Date) {
   if (!base || user.role !== 'user' || user.deletion_claimed_at || days < 7) return skip;
   const reminder = new Date(user.reminder_at || '');
   const prior = reminder >= base ? user.reminder_day || 0 : 0;
+  // Q-26: pengingat 14/21/28 menyusul bila hari tepatnya terlewat (cron
+  // mati sehari). Satu pengingat per run; reminder_day = hari kirim, jadi
+  // pengingat yang menyusul menutup semua jadwal sebelum hari itu.
   if (user.status === 'active') {
-    if (!prior || (days === 14 && prior < 14)) return {action:'remind', days};
-    return days >= SUSPEND_DAY && prior >= 7 && days - prior >= 6 && daysInactive(reminder, now) >= 6 ? {action:'suspend', days} : skip;
+    if (!prior || (days >= 14 && prior < 14)) return {action:'remind', days};
+    return days >= SUSPEND_DAY && prior >= 14 && days - prior >= 6 && daysInactive(reminder, now) >= 6 ? {action:'suspend', days} : skip;
   }
   if (user.status !== 'suspended' || user.suspend_reason !== 'dormant_auto') return skip;
   // Saat suspend, advance_dormancy (20261230140000) memajukan dormant_since
@@ -100,7 +98,8 @@ export function classifyUser(user: CleanupUser, now: Date) {
   const suspended = new Date(user.suspended_at || '');
   if (!(suspended >= base) || daysInactive(suspended, now)<1) return skip;
   if (days < FINAL_WARNING_DAY) {
-    return REMINDER_DAYS.includes(days) && days >= 21 && prior < days ? {action:'remind', days} : skip;
+    const due = Math.max(0, ...REMINDER_DAYS.filter((n) => n >= 21 && n <= days));
+    return due && prior < due ? {action:'remind', days} : skip;
   }
   if (!user.final_warning_at) return {action:'warn', days};
   const final = new Date(user.final_warning_at);
@@ -122,4 +121,32 @@ export function deletionNotification(user: CleanupUser, lastChange: Date): Admin
       'Bila penghapusan ini keliru — misalnya pengguna sebenarnya masih memakai akun ini — akun tidak bisa dipulihkan; pengguna perlu mendaftar ulang.',
     ].join('\n'),
   };
+}
+
+export type NoticeLang = 'id' | 'en';
+
+/**
+ * Bahasa tersimpan pengguna dari settings key 'lang': 'id' atau 'en',
+ * mentah atau string JSON. Nilai lain atau kosong = null.
+ */
+export function storedLang(raw: string | null | undefined): NoticeLang | null {
+  let v = String(raw ?? '').trim();
+  if (v.startsWith('"')) {
+    try { v = String(JSON.parse(v)); } catch { return null; }
+  }
+  v = v.trim().toLowerCase();
+  return v === 'id' || v === 'en' ? v : null;
+}
+
+/**
+ * Teks advance_dormancy berbentuk 'Indonesia / English'. Bahasa
+ * tersimpan memilih satu bagian. Tanpa bahasa tersimpan, atau bila
+ * teks tidak terbelah tepat dua, teks dikirim utuh (bagian Indonesia
+ * tetap di depan).
+ */
+export function localizeNotice(text: string, lang: NoticeLang | null): string {
+  if (!lang) return text;
+  const parts = text.split(' / ');
+  if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) return text;
+  return (lang === 'en' ? parts[1] : parts[0]).trim();
 }
