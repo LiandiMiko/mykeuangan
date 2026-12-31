@@ -35,12 +35,17 @@ Merge yang menaikkan versi menerbitkan Pages dan APK v3.43.0 secara otomatis. Pe
 
 Reviewer: Claude kage dan akatsuki (subagen terpisah dari penulis)
 
-**Review Gelombang 7: menunggu.** Baris di tabel severity di bawah diisi integrator utama sesudah review delta `d5a4f5c..feat/gelombang-7` selesai.
+**Review Gelombang 7 selesai.** akatsuki (keamanan): aman untuk PR, tanpa temuan medium ke atas. kage (kualitas): skor 90/100 pada putaran pertama dengan satu temuan medium (F1), semua temuan F1–F6 ditutup di commit perbaikan sesudahnya.
 
 ### Severity
 
 | Temuan | Severity | Status |
 |---|---|---|
+| Review kage F1: teks Pengaturan dan kartu rilis menjanjikan nominal disembunyikan di chat, padahal ringkasan dan pengingat terjadwal tetap memuat nominal | medium | Diperbaiki: teks ID/EN Pengaturan, kartu v3.43.0 dan CHANGELOG menyebut bahwa hanya balasan chat yang disembunyikan. |
+| Review kage F2: 'hanya bisa dimatikan dari sini' tidak benar sampai bot di-deploy (Langkah D(c)) | low | Diperbaiki: kalimat dihapus. |
+| Review kage F3: urutan Step 86/87 menyebut Step 85 yang masih kandidat | low | Diperbaiki: Step 86/87 tidak bergantung pada Step 85. |
+| Review kage F4: CHANGELOG tidak memuat dua butir kartu | info | Diperbaiki. |
+| Review kage F5: asersi `hari pengingat palsu` melemah ke `notEqual` | info | Diperbaiki: `equal(..., 'remind')`. |
 | Review akatsuki #1: `account-cleanup` mencatat objek error fetch Telegram mentah (URL berisi token bot) | low | Diperbaiki di integrasi: hanya nama error yang dicatat; `tests/g7-account-cleanup-token-log.test.js` gagal di kode lama, lulus sesudahnya. Edge lain (admin-password, admin-user-ops, delete-account, telegram-setup) tetap tindak lanjut S2. |
 | Review akatsuki #2: cek nama terarsip bot memakai `ilike` + `limit(20)` | info | Tindak lanjut; perbandingan persis sesudahnya mencegah blokir salah, query terbatas `user_id`. |
 | Review akatsuki #3: kunci notifikasi jatuh tempo tidak dibersihkan saat logout bila `error-messages.js` belum termuat | info | Tindak lanjut. |

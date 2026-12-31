@@ -489,7 +489,7 @@ for (const offset of [0,1,2,3,4,5,6]) {
 test('hari pengingat palsu tidak mempersingkat jarak kalender',()=>{
   // Q-26: reminder_day 7 di hari 100 = pengingat 14 belum terkirim, jadi
   // pengingat menyusul dulu, bukan penangguhan.
-  assert.notEqual(classifyUser({...reminded,reminder_at:at(99).toISOString()},at(100)).action,'suspend');
+  assert.equal(classifyUser({...reminded,reminder_at:at(99).toISOString()},at(100)).action,'remind');
   assert.equal(classifyUser({...reminded,reminder_day:14,reminder_at:at(99).toISOString()},at(100)).action,'skip');
 });
 test('hari ke-14 sampai ke-20 memenuhi tepat enam hari',()=>{

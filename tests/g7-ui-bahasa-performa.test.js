@@ -720,7 +720,7 @@ test('Telegram privat: baris hanya tampil bila bot terhubung', async () => {
   const html = on.els.reminderSettingsPanel.innerHTML;
   assert.match(html, /id="telegramPrivatePanelRow"/);
   assert.match(html, /data-action="toggleTelegramPrivatePanel"[^>]*aria-checked="true"/);
-  assert.match(html, /Mode ini hanya bisa dimatikan dari sini/);
+  assert.match(html, /Ringkasan dan pengingat terjadwal tetap dikirim/);
 });
 
 test('Telegram privat: menyalakan menulis true, mematikan perlu konfirmasi lalu false', async () => {
@@ -750,8 +750,8 @@ test('Telegram privat: kunci setting telegramPrivatePanel bernilai 1/0, teks ID/
   assert.match(read('web/lazy-modules.js'), /toggleTelegramPrivatePanel: 'ui-reminders\.js'/);
   assert.equal(dict.id['telegram.private_mode'], 'Mode privat bot Telegram');
   assert.equal(dict.en['telegram.private_mode'], 'Telegram bot private mode');
-  assert.equal(dict.id['telegram.private_mode_sub'], 'Saat aktif, bot tidak menampilkan nominal di chat. Mode ini hanya bisa dimatikan dari sini.');
-  assert.match(dict.en['telegram.private_mode_sub'], /can only be turned off here/);
+  assert.equal(dict.id['telegram.private_mode_sub'], 'Saat aktif, bot tidak menampilkan nominal di balasan chat. Ringkasan dan pengingat terjadwal tetap dikirim.');
+  assert.match(dict.en['telegram.private_mode_sub'], /Scheduled summaries and reminders are still sent/);
   assert.match(shellJs, /botLaunchView\(\) === 'settings'[\s\S]{0,200}settings-integrations/);
 });
 
