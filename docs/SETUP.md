@@ -1001,8 +1001,8 @@ Menu **Panel Admin** otomatis muncul di sidebar untuk akun dengan `role = 'admin
 Catat riwayat rilis di `src/updates.html` dan `docs/CHANGELOG.md` setiap pembaruan; aplikasi tidak menulis ke GitHub saat runtime.
 
 **Cara menjadi admin pertama:**
-- User **pertama** yang mendaftar otomatis mendapat role `admin` via trigger `handle_new_user()`
-- Akun tambahan (termasuk akun Google OAuth) dapat dipromosikan via Panel Admin atau query `UPDATE public.profiles SET role = 'admin', status = 'active' WHERE email = '...';` di Supabase SQL Editor
+- Pendaftar baru tidak pernah otomatis menjadi admin. Admin pertama ditunjuk manual sekali lewat prosedur di [`supabase/README.md`](../supabase/README.md#penunjukan-admin-pertama-manual-wajib-setelah-migrasi-gelombang-1).
+- Admin berikutnya ditunjuk lewat Panel Admin, bukan lewat SQL.
 
 ---
 

@@ -93,7 +93,7 @@ npm run cap:apk
 | Offline & PWA | Custom Service Worker (`web/sw.js` Network-First HTML + SHA-256 build cache) + IndexedDB (`mykeuangan_offline_db`) |
 | Mobile Native | Capacitor 9 (`@capacitor/app`, `browser`, `filesystem`, `share`, `splash-screen`) — Android 16 (API 36 / `minSdk 26`) |
 | Backend & DB | Supabase (PostgreSQL + Row Level Security + PL/pgSQL RPC + Auth Email/Google OAuth 2.0) |
-| Serverless | Deno TypeScript Edge Functions (`telegram-bot`, `admin-password`, `delete-account`) |
+| Serverless | Deno TypeScript Edge Functions (daftar lengkap di [`docs/EDGE-FUNCTIONS.md`](./docs/EDGE-FUNCTIONS.md)) |
 | Build & Test | Custom Node.js 22 bundler (`build.mjs`), syntax check (`check-syntax.mjs`), Built-in `node --test` |
 | AI & Bot | Google Gemini 4 Hydrogen (Interactions API: Receipt OCR, Voice Note, Cashflow Analysis & Chat) + Telegram Bot API |
 | Hosting & CI/CD | GitHub Pages + GitHub Actions (`deploy.yml` & `android-build.yml`) + Supabase Cloud |
