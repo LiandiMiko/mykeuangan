@@ -51,3 +51,8 @@ Pada `5370257`, [CI UTC dan Asia/Jakarta](https://github.com/LiandiMiko/mykeuang
 ## Pemulihan
 
 Jika terjadi regresi, deploy ulang fungsi terdampak dari sumber produksi sebelumnya sesuai log dan izin per fungsi, bot lebih dahulu bila masalahnya pengiriman alarm. Biarkan tabel dan antrean tetap ada. Untuk web dan Android, gunakan PR patch dengan versi baru setelah CI hijau. Merge rilis menaikkan versi dan menerbitkan APK otomatis.
+
+## Deploy produksi 2 Januari 2027 WIB
+
+- `ef995b8` lulus [CI UTC 2097/2097 dan Asia/Jakarta 2097/2097](https://github.com/LiandiMiko/mykeuangan/actions/runs/53178489900), [Playwright 44/44](https://github.com/LiandiMiko/mykeuangan/actions/runs/53178489875), Deno dan PostgreSQL.
+- Delapan fungsi sesuai izin di log produksi, bot terakhir. Semua 47 berkas sama dengan sumber. OPTIONS 200/204, POST tanpa kredensial 401/403. Rantai audit valid, cleanup dijeda dan watchdog aktif. Tidak ada pesan atau kegagalan buatan. Pengiriman alarm nyata belum diverifikasi.
