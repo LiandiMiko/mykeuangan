@@ -116,7 +116,7 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 
 **F. Gelombang 8b, kandidat v3.45.0**
 
-- [PR #140](https://github.com/LiandiMiko/mykeuangan/pull/140) mencakup pemantauan server, tema dan bahasa aktif, serta isolasi respons pengingat saat berganti akun. Setelah `61b5478`, implementasi tema dan label tombol kartu diperbaiki. Suite lokal UTC dan WIB masing-masing 2097/2097. Gunakan head PR terbaru untuk verifikasi final.
+- [PR #140](https://github.com/LiandiMiko/mykeuangan/pull/140) mencakup pemantauan server, tema dan bahasa aktif, serta isolasi respons pengingat saat berganti akun. Setelah `61b5478`, implementasi tema dan label tombol kartu diperbaiki. Suite lokal UTC dan WIB masing-masing 2097/2097. CI Node `5370257` lulus. Tes browser diubah untuk mencakup identitas sintetis dan logout. Gunakan head PR terbaru untuk verifikasi final.
 
 - Tanpa migrasi. Setelah CI hijau dan izin per tindakan, deploy dari commit yang diuji dengan seluruh dependensi relatif termasuk `_shared/edge-error-log.ts`. Pertahankan `verify_jwt=true` untuk admin-password, admin-reauth, admin-user-ops, delete-account, telegram-setup dan webauthn. Pertahankan `false` untuk account-cleanup dan telegram-bot. Bot terakhir. Jadwal dan DORMANCY_ENABLED tetap.
 - Verifikasi isi berkas dan respons tanpa kredensial. Catat izin, versi dan probe dalam log produksi. Jangan memicu error palsu atau mengirim pesan uji ke admin. Tunggu CI akhir dan izin merge. Sesudah merge periksa Pages dan APK. QA Android fisik dan WebView Telegram belum dilakukan.

@@ -39,6 +39,8 @@ Tes helper kini mengunci impor di delapan fungsi karena syarat lama melarang pem
 
 Pada `61b5478` tes tema Pixel dan Ramp mengharuskan daftar kelas eksplisit saat penghapusan, serta tes kartu memeriksa label aksesibilitas. Implementasi dan label diperbaiki tanpa melonggarkan tes.
 
+Pada `5370257`, [CI UTC dan Asia/Jakarta](https://github.com/LiandiMiko/mykeuangan/actions/runs/53177757934) masing-masing lulus 2097/2097. [Playwright](https://github.com/LiandiMiko/mykeuangan/actions/runs/53177757974) mendeteksi dua kegagalan pada fixture tanpa pemilik. Simulasi login sekarang memasang ID sintetis sesuai alur `supabase-auth.js` dan menguji kontrol dinonaktifkan setelah logout meski stub bot mengaku terhubung. Ketiga tes Chromium lokal terkait lulus pada 390 dan 1280 px. Seluruh 39 berkas Edge produksi cocok dengan basis `58c286a` saat diperiksa.
+
 ## Tindak lanjut audit
 
 - Dalam 24 jam sebelum pemeriksaan, 53 run cron pada tujuh jenis job tidak mencatat status error atau run yang tersangkut lebih dari 30 menit. Ini hanya mencakup run yang masuk tabel. Antrean kosong tidak membuktikan ketiadaan berkas yatim.

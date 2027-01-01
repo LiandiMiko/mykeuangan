@@ -10,6 +10,8 @@ for (const width of [390, 1280]) test('Settings remains responsive without Teleg
   await expect(page.locator('#appLoader')).toBeHidden();
   await page.evaluate(() => {
     window.__mkDemoMode = false;
+    // Sama seperti supabase-auth setelah login, pakai pemilik sintetis.
+    window.__mkAuthUserId = 'settings-test-owner';
     window.botChecks = 0;
     window.callServer = async name => {
       if (name !== 'api_getTelegramBotStatus') throw new Error('Unexpected call: ' + name);
@@ -34,4 +36,13 @@ for (const width of [390, 1280]) test('Settings remains responsive without Teleg
   await refresh.click();
   await expect(panel.locator('[role=switch]').first()).toBeEnabled();
   expect(await page.evaluate(() => window.botChecks)).toBe(3);
+  // Status dari stub tetap connected, tetapi sesi sudah tidak ada.
+  await page.evaluate(() => {
+    window.__mkAuthUserId = '';
+    window.renderReminderSettings();
+  });
+  await expect(refresh).toBeEnabled();
+  await expect(panel.locator('[role=switch]').first()).toBeDisabled();
+  await expect(panel.locator('#telegramPrivatePanelRow')).toHaveCount(0);
+  await expect(panel.locator('#reminderHourSelect')).toBeDisabled();
 });
