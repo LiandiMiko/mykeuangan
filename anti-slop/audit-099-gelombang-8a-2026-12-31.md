@@ -2,7 +2,7 @@
 
 Basis main `78b8af9` (v3.43.0). Branch integrasi `feat/gelombang-8a`: empat branch Gelombang 8 di-merge (`71ed173` UX cepat, `afe1fb7` keamanan perangkat, `77a1b8d` keamanan server, `f085a45` operasional; merge terakhir `6141b61`), ditambah perbaikan integrasi, teks PIN, versi 3.44.0 dan dokumen.
 
-Ditulis 31 Desember 2026 sekitar 11.30 UTC (18.30 WIB, Asia/Jakarta). Sesi integrasi ini tidak menyentuh produksi: tidak ada migrasi, deploy Edge, cron, push atau transaksi yang tercatat otomatis. Empat migrasi kandidat dan enam fungsi Edge menunggu Langkah produksi E di `docs/SERAH-TERIMA.md`.
+Ditulis 31 Desember 2026 sekitar 11.30 UTC (18.30 WIB, Asia/Jakarta). Sesi integrasi ini tidak menyentuh produksi: tidak ada migrasi, deploy Edge, cron, push atau transaksi yang tercatat otomatis. Pemasangan pada 1 Januari 2027 dicatat di bawah.
 
 Sumber temuan: audit peluang Gelombang 8 tanggal 31 Desember (keamanan, operasional, UX). Pemilik memilih paket A (UX cepat), B (keamanan dan privasi) dan C (operasional); paket D (fitur besar) tidak masuk.
 
@@ -88,7 +88,7 @@ Angka lokal di bawah dari salinan LF baru isi commit (`git archive`, tanpa `.git
 | Playwright | 40 lulus, 1 flaky, 1 gagal dari 42 | Docker `mcr.microsoft.com/playwright:v1.65.2-noble` di Windows, `CI=1` (retry 2), build salinan isi `439effd`. Flaky: `monthly-review` revisi lokal (lulus di retry). Gagal: `perf-gate` pindah tema, hanya tema Ramp (median 444/453/475 ms, ambang 153–192 ms); empat tema lain 79–148 ms. Main `78b8af9` di mesin yang sama juga gagal di gerbang ini (Ramp median 341 ms, ambang 172 ms), jadi kegagalan bukan akibat merge. Selisih sekitar 100 ms terhadap main perlu dicek di runner GitHub sebelum merge. |
 | Tampilan | Belum diverifikasi | Kartu dan dialog PIN tidak dicek di browser 390/1280 px oleh sesi integrasi ini. |
 | Perangkat | Belum diverifikasi | QA Android fisik (PIN, Keystore, D2D, keluar semua perangkat) belum dilakukan. |
-| Produksi | Belum dipasang | Langkah produksi E menunggu izin pemilik. |
+| Produksi | Terverifikasi | Empat migrasi dan enam Edge dari `e815814`. |
 
 **Catatan integrasi.** Run penuh pertama pada merge `6141b61` (sebelum perbaikan): UTC 2.075/2.081 dan Asia/Jakarta 2.075/2.081, enam tes `g8-operasional` yang sama gagal di kedua zona (`Cannot use import statement outside a module`, I1). Sesudah `7023e10`, `g8-operasional` 19/19. Sebelum catatan ini ditulis, dua guardrail (serah terima dan catatan audit v3.44.0) gagal sesuai harapan.
 
@@ -102,3 +102,10 @@ Angka lokal di bawah dari salinan LF baru isi commit (`git archive`, tanpa `.git
 - Tabel hasil review yang terduplikasi dirapikan. Runbook E mencantumkan referensi kandidat SQL yang perlu dipindah dan pemeriksaan CSP pada elemen meta.
 - Teks privasi, ketentuan dan catatan rilis diperiksa terhadap status cron dan penanganan kegagalan Storage. Penghapusan akun dapat berhasil meski foto tersisa. Berkas tanpa metadata bisa memerlukan penanganan manual.
 - Regresi halaman hapus akun diuji pada lebar 360 px dengan koneksi HTTPS diblokir, tanpa sesi dan tanpa mengirim formulir. Tes ini memeriksa konfigurasi hasil build dan kesiapan kontrol halaman.
+
+## Rekonsiliasi produksi 1 Januari 2027
+
+- CI `e815814` lulus di UTC dan WIB (2.086 per zona), Playwright 43/43, Deno dan PostgreSQL lulus. Tes privasi diperbarui karena teks semula menjamin penghapusan meski Storage bisa gagal. Tes memeriksa kemungkinan foto tersisa dan status antrean dalam dua bahasa.
+- Empat migrasi terpasang sesuai urutan runner tanpa perubahan isi SQL. Manifest, daftar migrasi, dokumentasi dan tes menunjuk lokasi baru. Rantai audit tetap valid, tidak ada temuan advisor keamanan baru.
+- Enam Edge aktif dengan konfigurasi JWT tetap. Seluruh 35 berkas cocok, POST tanpa kredensial ditolak. Izin dan hasil probe per fungsi ada di `docs/log-produksi.json`.
+- Cron cleanup masih dijeda. Integrasi pengirim alarm error, QA Android fisik dan WebView Telegram masih tertunda.

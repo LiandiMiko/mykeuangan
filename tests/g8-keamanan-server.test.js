@@ -2,7 +2,7 @@
 // telegramFetch bersama, berkas struk dari storage + antrean purge, CSP
 // connect-src persis host proyek, halaman hapus akun tanpa skrip inline,
 // anti-clickjacking, balasan chat belum terpasang sekali per jam, dan
-// penyamaran email log admin. SQL kandidat diuji di tests/sql (runner CI).
+// penyamaran email log admin. Migrasi SQL diuji di tests/sql (runner CI).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -225,8 +225,8 @@ test('G8 struk: tiga jalur hapus akun memakai helper storage, sesudah deleteUser
   assert.match(cleanup, /if \(req\.headers\.get\('x-dry-run'\) !== 'true'\) \{\s*try \{\s*receiptPurge = await purgeQueuedReceipts/);
 });
 
-test('G8 struk: kandidat SQL — antrean, trigger AFTER DELETE, kuota dari storage.objects', () => {
-  const sql = read('tests/sql/candidate-g8-receipt-integrity.sql');
+test('G8 struk: migrasi SQL — antrean, trigger AFTER DELETE, kuota dari storage.objects', () => {
+  const sql = read('supabase/migrations/20270101090000_g8_receipt_integrity.sql');
   assert.match(sql, /create table if not exists public\.receipt_purge_queue/);
   assert.match(sql, /revoke all on table public\.receipt_purge_queue from public, anon, authenticated;/);
   assert.match(sql, /after delete on public\.transaction_attachments\s+for each row execute function public\.queue_receipt_purge\(\)/);
@@ -234,22 +234,22 @@ test('G8 struk: kandidat SQL — antrean, trigger AFTER DELETE, kuota dari stora
   assert.match(sql, /from public\.receipt_usage\(new\.user_id\) u;/);
   assert.match(sql, /delete from public\.receipt_purge_queue q where q\.storage_path = new\.storage_path;/);
   const runner = read('tests/sql/ci-run-release-migrations.sh');
-  for (const f of ['candidate-g8-receipt-integrity', 'g8-receipt-integrity-regression', 'candidate-g8-admin-log-email-mask',
-    'g8-admin-log-email-mask-regression', 'candidate-g8-telegram-unpaired', 'g8-telegram-unpaired-regression']) {
-    assert.match(runner, new RegExp(`^apply tests/sql/${f}\\.sql$`, 'm'), f);
+  for (const f of ['supabase/migrations/20270101090000_g8_receipt_integrity', 'tests/sql/g8-receipt-integrity-regression', 'supabase/migrations/20270101090100_g8_admin_log_email_mask',
+    'tests/sql/g8-admin-log-email-mask-regression', 'supabase/migrations/20270101090200_g8_telegram_unpaired', 'tests/sql/g8-telegram-unpaired-regression']) {
+    assert.match(runner, new RegExp(`^apply ${f}\\.sql$`, 'm'), f);
   }
-  assert.ok(runner.indexOf('candidate-g8-receipt-integrity.sql') < runner.indexOf('g8-receipt-integrity-regression.sql'));
+  assert.ok(runner.indexOf('20270101090000_g8_receipt_integrity.sql') < runner.indexOf('g8-receipt-integrity-regression.sql'));
 });
 
 /* ---------- 3. Email tersamar di log admin ---------- */
 
 test('G8 log admin: penyamaran lewat trigger sebelum hash chain, tanpa rahasia di repo', () => {
-  const sql = read('tests/sql/candidate-g8-admin-log-email-mask.sql');
+  const sql = read('supabase/migrations/20270101090100_g8_admin_log_email_mask.sql');
   assert.match(sql, /create trigger trg_admin_audit_logs_0_mask_email\s+before insert on public\.admin_audit_logs/);
   assert.ok('trg_admin_audit_logs_0_mask_email' < 'trg_admin_audit_logs_hash_chain', 'urutan nama trigger BEFORE');
   assert.match(sql, /create trigger trg_admin_notifications_0_mask_email\s+before insert on public\.admin_notifications/);
   assert.match(sql, /encode\(extensions\.digest\(lower\(btrim\(p_email\)\), 'sha256'\), 'hex'\)/);
-  assert.doesNotMatch(sql, /pepper\s*:=|vault\.decrypted_secrets/i, 'tidak ada pepper/rahasia di kandidat');
+  assert.doesNotMatch(sql, /pepper\s*:=|vault\.decrypted_secrets/i, 'tidak ada pepper/rahasia di migrasi');
   assert.doesNotMatch(sql, /update public\.admin_audit_logs|disable trigger/i, 'baris lama tidak diubah');
 });
 
@@ -308,7 +308,7 @@ test('G8 bot: chat belum terpasang dibalas sekali per chat per jam, selebihnya d
   const block = src.slice(src.indexOf('if (!reg) {'), src.indexOf("if (knownUid && reg.user_id !== knownUid)"));
   assert.ok(block.indexOf('claimUnpairedReply(chat)') >= 0 &&
     block.indexOf('claimUnpairedReply(chat)') < block.indexOf('sendWithToken('), 'klaim sebelum kirim');
-  assert.match(read('tests/sql/candidate-g8-telegram-unpaired.sql'),
+  assert.match(read('supabase/migrations/20270101090200_g8_telegram_unpaired.sql'),
     /check \(kind in \('pending','undo','lock','batch','confirm','wizard','unpaired'\)\)/);
 });
 

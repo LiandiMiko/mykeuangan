@@ -120,10 +120,9 @@ Job `fx_rates` (hanya jalur `x-cron-secret`, jadwal `mk-fx-rates`
 - Klien hanya membaca tabel ini untuk usulan di Pengaturan; kurs
   tersimpan pengguna tidak pernah ditulis job.
 
-## Catatan error Edge (`edge_errors`, G8, kandidat)
+## Catatan error Edge (`edge_errors`, G8, migrasi terpasang)
 
-Kandidat `tests/sql/candidate-g8-edge-errors.sql` (belum dipasang di
-produksi) menambah tabel `public.edge_errors` dan helper
+Migrasi `supabase/migrations/20270101090300_g8_edge_errors.sql` terpasang 1 Januari 2027. Tabel `public.edge_errors` sudah tersedia untuk helper
 `supabase/functions/_shared/edge-error-log.ts`:
 
 - `logEdgeError(client, fungsi, kode, err)` menulis satu baris (nama
@@ -146,8 +145,7 @@ produksi) menambah tabel `public.edge_errors` dan helper
   dari 90 hari dan `admin_notifications` yang sudah dibaca lebih dari
   180 hari.
 
-Belum ada fungsi yang memanggil helper ini. Integrator memasangnya
-sesudah kandidat SQL dipasang: `logEdgeError` di blok `catch` tingkat
+Belum ada fungsi yang memanggil helper ini. Tindak lanjut integrasi mencakup `logEdgeError` di blok `catch` tingkat
 atas tiap fungsi, dan pemanggilan `edge_errors_claim_alerts` +
 `formatEdgeErrorAlert` di job `cron_watchdog` (lepas klaim dengan
 DELETE di `edge_error_alerts` bila tidak ada kiriman yang berhasil).

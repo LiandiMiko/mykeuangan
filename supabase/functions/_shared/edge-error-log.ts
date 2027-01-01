@@ -1,7 +1,7 @@
 // supabase/functions/_shared/edge-error-log.ts
 //
 // Pencatat error Edge Function ke public.edge_errors (Gelombang 8 paket C,
-// kandidat tests/sql/candidate-g8-edge-errors.sql). Best-effort: tidak
+// migrasi supabase/migrations/20270101090300_g8_edge_errors.sql). Best-effort: tidak
 // pernah melempar, tidak pernah menunda respons lebih dari timeoutMs, dan
 // gagal mencatat hanya menghasilkan false.
 //
@@ -13,7 +13,7 @@
 //
 // Belum dipakai fungsi mana pun: integrator memasang logEdgeError di
 // catch masing-masing fungsi dan formatEdgeErrorAlert di job cron_watchdog
-// sesudah kandidat SQL dipasang.
+// sesudah migrasi SQL dipasang.
 
 export const EDGE_ERROR_FUNCTIONS = [
   'account-cleanup',

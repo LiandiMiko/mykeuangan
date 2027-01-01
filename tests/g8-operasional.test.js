@@ -1,7 +1,7 @@
 // Gelombang 8 paket C (operasional):
 // - workflow deploy Edge manual, arsip backup ke bucket privat, Dependabot,
 //   npm audit non-blocking, suite UTC/WIB paralel, regresi DB saat push main
-// - kandidat SQL edge_errors + retensi tabel percobaan (dieksekusi di
+// - migrasi SQL edge_errors + retensi tabel percobaan (dieksekusi di
 //   tests/sql/g8-edge-errors-regression.sql lewat runner CI)
 // - helper _shared/edge-error-log.ts (saringan + best-effort)
 // - bot: /undo mati dihapus, klaim /batch atomik, sumber kurs kedua
@@ -180,8 +180,8 @@ test('G8 database-regression.yml: jalan di PR dan push main', () => {
    4. Kandidat SQL edge_errors + retensi
    ============================================================ */
 
-test('G8 kandidat SQL: edge_errors RLS tertutup, saringan trigger, alarm per jam, retensi tabel percobaan', () => {
-  const sql = read('tests/sql/candidate-g8-edge-errors.sql');
+test('G8 migrasi SQL: edge_errors RLS tertutup, saringan trigger, alarm per jam, retensi tabel percobaan', () => {
+  const sql = read('supabase/migrations/20270101090300_g8_edge_errors.sql');
   assert.match(sql, /^-- Kandidat untuk regresi sintetis sebelum izin migrasi\. Tidak diterapkan oleh deploy\./);
   assert.match(sql, /alter table public\.edge_errors enable row level security;/);
   assert.match(sql, /revoke all on table public\.edge_errors from public, anon, authenticated;/);
@@ -203,10 +203,10 @@ test('G8 kandidat SQL: edge_errors RLS tertutup, saringan trigger, alarm per jam
   assert.match(sql, /delete from public\.client_errors where created_at < pg_catalog\.now\(\) - interval ''30 days''/);
   assert.match(sql, /revoke all on function public\.purge_cron_logs\(integer\) from public, anon, authenticated;/);
   const runner = read('tests/sql/ci-run-release-migrations.sh');
-  const tail = runner.slice(runner.indexOf('apply tests/sql/candidate-g8-edge-errors.sql'));
-  assert.match(tail, /^apply tests\/sql\/candidate-g8-edge-errors\.sql\napply tests\/sql\/g8-edge-errors-regression\.sql\napply tests\/sql\/cron-watchdog-regression\.sql/);
-  assert.ok(!fs.existsSync('supabase/migrations/' + 'g8_edge_errors.sql'));
-  assert.match(read('supabase/schedule.sql'), /G8 \(kandidat tests\/sql\/candidate-g8-edge-errors\.sql\)/);
+  const tail = runner.slice(runner.indexOf('apply supabase/migrations/20270101090300_g8_edge_errors.sql'));
+  assert.match(tail, /^apply supabase\/migrations\/20270101090300_g8_edge_errors\.sql\napply tests\/sql\/g8-edge-errors-regression\.sql\napply tests\/sql\/cron-watchdog-regression\.sql/);
+  assert.ok(fs.existsSync('supabase/migrations/20270101090300_g8_edge_errors.sql'));
+  assert.match(read('supabase/schedule.sql'), /G8 \(migrasi supabase\/migrations\/20270101090300_g8_edge_errors\.sql\)/);
 });
 
 /* ============================================================

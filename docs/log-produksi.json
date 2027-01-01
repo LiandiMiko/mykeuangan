@@ -367,6 +367,156 @@
         "Main 1c2240c (PR #129): CI & Pages 52939421304, Playwright 52939421295, Edge 52939421267 dan PostgreSQL 52939421316 lulus. Review keamanan akatsuki: aman, tanpa temuan medium ke atas.",
         "get_edge_function v14 ACTIVE, verify_jwt=true, 2/2 berkas sama persis dengan 1c2240c termasuk _shared/supabase-key-from-env.ts. GET dan POST tanpa JWT 401. Cron tidak diubah."
       ]
+    },
+    {
+      "permintaan": "PR #131 masih hijau di e815814. Karena jawaban “Lanjut brok” belum merinci pilihan produksi dan AGENTS.md meminta izin per tindakan, boleh pasang keempat migrasi berikut di Supabase usauytablxbiktnepwsi secara berurutan? (1) g8_receipt_integrity untuk antrean hapus dan kuota struk, (2) g8_admin_log_email_mask untuk menyamarkan email baru, (3) g8_telegram_unpaired untuk batas balasan bot, (4) g8_edge_errors untuk log dan pembersihan otomatis error >30 hari, percobaan akses >90 hari serta notifikasi dibaca >180 hari. Cron cleanup tetap mati. Deploy dan merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan migrasi 1, 2, 3 dan 4",
+        "waktu": "2027-01-01T08:34:45.238Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:35:48.227Z",
+      "jenis": "migrasi",
+      "target": "g8_receipt_integrity (20270101090000_g8_receipt_integrity.sql)",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "Ledger 20270101083548. RLS antrean aktif, trigger AFTER DELETE aktif. Tidak ada temuan keamanan baru. mk-account-cleanup tetap dijeda."
+      ]
+    },
+    {
+      "permintaan": "PR #131 masih hijau di e815814. Karena jawaban “Lanjut brok” belum merinci pilihan produksi dan AGENTS.md meminta izin per tindakan, boleh pasang keempat migrasi berikut di Supabase usauytablxbiktnepwsi secara berurutan? (1) g8_receipt_integrity untuk antrean hapus dan kuota struk, (2) g8_admin_log_email_mask untuk menyamarkan email baru, (3) g8_telegram_unpaired untuk batas balasan bot, (4) g8_edge_errors untuk log dan pembersihan otomatis error >30 hari, percobaan akses >90 hari serta notifikasi dibaca >180 hari. Cron cleanup tetap mati. Deploy dan merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan migrasi 1, 2, 3 dan 4",
+        "waktu": "2027-01-01T08:34:45.238Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:36:14.210Z",
+      "jenis": "migrasi",
+      "target": "g8_admin_log_email_mask (20270101090100_g8_admin_log_email_mask.sql)",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "Ledger 20270101083614. Kedua trigger penyamaran aktif dan rantai audit valid. Tidak ada temuan keamanan baru. mk-account-cleanup tetap dijeda."
+      ]
+    },
+    {
+      "permintaan": "PR #131 masih hijau di e815814. Karena jawaban “Lanjut brok” belum merinci pilihan produksi dan AGENTS.md meminta izin per tindakan, boleh pasang keempat migrasi berikut di Supabase usauytablxbiktnepwsi secara berurutan? (1) g8_receipt_integrity untuk antrean hapus dan kuota struk, (2) g8_admin_log_email_mask untuk menyamarkan email baru, (3) g8_telegram_unpaired untuk batas balasan bot, (4) g8_edge_errors untuk log dan pembersihan otomatis error >30 hari, percobaan akses >90 hari serta notifikasi dibaca >180 hari. Cron cleanup tetap mati. Deploy dan merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan migrasi 1, 2, 3 dan 4",
+        "waktu": "2027-01-01T08:34:45.238Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:36:26.071Z",
+      "jenis": "migrasi",
+      "target": "g8_telegram_unpaired (20270101090200_g8_telegram_unpaired.sql)",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "Ledger 20270101083625. Constraint telegram_pending tervalidasi dan memuat unpaired. Tidak ada temuan keamanan baru. mk-account-cleanup tetap dijeda."
+      ]
+    },
+    {
+      "permintaan": "PR #131 masih hijau di e815814. Karena jawaban “Lanjut brok” belum merinci pilihan produksi dan AGENTS.md meminta izin per tindakan, boleh pasang keempat migrasi berikut di Supabase usauytablxbiktnepwsi secara berurutan? (1) g8_receipt_integrity untuk antrean hapus dan kuota struk, (2) g8_admin_log_email_mask untuk menyamarkan email baru, (3) g8_telegram_unpaired untuk batas balasan bot, (4) g8_edge_errors untuk log dan pembersihan otomatis error >30 hari, percobaan akses >90 hari serta notifikasi dibaca >180 hari. Cron cleanup tetap mati. Deploy dan merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan migrasi 1, 2, 3 dan 4",
+        "waktu": "2027-01-01T08:34:45.238Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:36:54.598Z",
+      "jenis": "migrasi",
+      "target": "g8_edge_errors (20270101090300_g8_edge_errors.sql)",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "Ledger 20270101083654. Kedua tabel RLS tanpa policy dan tanpa akses anon/authenticated. Retensi baru ada di purge_cron_logs. Tidak ada temuan keamanan baru. mk-account-cleanup tetap dijeda."
+      ]
+    },
+    {
+      "permintaan": "Empat migrasi sudah terverifikasi. Sesuai AGENTS.md, boleh deploy enam fungsi berikut dari e815814 ke Supabase produksi usauytablxbiktnepwsi secara berurutan? (1) account-cleanup (verify_jwt=false) untuk antrean struk, (2) delete-account dan (3) admin-user-ops untuk pembersihan foto, (4) admin-password dan (5) telegram-setup untuk perbaikan komunikasi Telegram (2–5 verify_jwt=true), lalu (6) telegram-bot (verify_jwt=false) untuk pembatasan balasan chat belum terhubung dan pembaruan perintah. Cron dan DORMANCY_ENABLED tetap. Merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan deploy 1, 2, 3, 4, 5 dan 6",
+        "waktu": "2027-01-01T08:37:33.355Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:38:01.411Z",
+      "jenis": "edge",
+      "target": "account-cleanup v17",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "ACTIVE, verify_jwt=false, 5/5 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 405/200/403. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Empat migrasi sudah terverifikasi. Sesuai AGENTS.md, boleh deploy enam fungsi berikut dari e815814 ke Supabase produksi usauytablxbiktnepwsi secara berurutan? (1) account-cleanup (verify_jwt=false) untuk antrean struk, (2) delete-account dan (3) admin-user-ops untuk pembersihan foto, (4) admin-password dan (5) telegram-setup untuk perbaikan komunikasi Telegram (2–5 verify_jwt=true), lalu (6) telegram-bot (verify_jwt=false) untuk pembatasan balasan chat belum terhubung dan pembaruan perintah. Cron dan DORMANCY_ENABLED tetap. Merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan deploy 1, 2, 3, 4, 5 dan 6",
+        "waktu": "2027-01-01T08:37:33.355Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:38:23.201Z",
+      "jenis": "edge",
+      "target": "delete-account v20",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "ACTIVE, verify_jwt=true, 4/4 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Empat migrasi sudah terverifikasi. Sesuai AGENTS.md, boleh deploy enam fungsi berikut dari e815814 ke Supabase produksi usauytablxbiktnepwsi secara berurutan? (1) account-cleanup (verify_jwt=false) untuk antrean struk, (2) delete-account dan (3) admin-user-ops untuk pembersihan foto, (4) admin-password dan (5) telegram-setup untuk perbaikan komunikasi Telegram (2–5 verify_jwt=true), lalu (6) telegram-bot (verify_jwt=false) untuk pembatasan balasan chat belum terhubung dan pembaruan perintah. Cron dan DORMANCY_ENABLED tetap. Merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan deploy 1, 2, 3, 4, 5 dan 6",
+        "waktu": "2027-01-01T08:37:33.355Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:38:44.608Z",
+      "jenis": "edge",
+      "target": "admin-user-ops v21",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "ACTIVE, verify_jwt=true, 4/4 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Empat migrasi sudah terverifikasi. Sesuai AGENTS.md, boleh deploy enam fungsi berikut dari e815814 ke Supabase produksi usauytablxbiktnepwsi secara berurutan? (1) account-cleanup (verify_jwt=false) untuk antrean struk, (2) delete-account dan (3) admin-user-ops untuk pembersihan foto, (4) admin-password dan (5) telegram-setup untuk perbaikan komunikasi Telegram (2–5 verify_jwt=true), lalu (6) telegram-bot (verify_jwt=false) untuk pembatasan balasan chat belum terhubung dan pembaruan perintah. Cron dan DORMANCY_ENABLED tetap. Merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan deploy 1, 2, 3, 4, 5 dan 6",
+        "waktu": "2027-01-01T08:37:33.355Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:39:04.678Z",
+      "jenis": "edge",
+      "target": "admin-password v17",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "ACTIVE, verify_jwt=true, 3/3 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Empat migrasi sudah terverifikasi. Sesuai AGENTS.md, boleh deploy enam fungsi berikut dari e815814 ke Supabase produksi usauytablxbiktnepwsi secara berurutan? (1) account-cleanup (verify_jwt=false) untuk antrean struk, (2) delete-account dan (3) admin-user-ops untuk pembersihan foto, (4) admin-password dan (5) telegram-setup untuk perbaikan komunikasi Telegram (2–5 verify_jwt=true), lalu (6) telegram-bot (verify_jwt=false) untuk pembatasan balasan chat belum terhubung dan pembaruan perintah. Cron dan DORMANCY_ENABLED tetap. Merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan deploy 1, 2, 3, 4, 5 dan 6",
+        "waktu": "2027-01-01T08:37:33.355Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:39:23.031Z",
+      "jenis": "edge",
+      "target": "telegram-setup v15",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "ACTIVE, verify_jwt=true, 3/3 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 401/204/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Empat migrasi sudah terverifikasi. Sesuai AGENTS.md, boleh deploy enam fungsi berikut dari e815814 ke Supabase produksi usauytablxbiktnepwsi secara berurutan? (1) account-cleanup (verify_jwt=false) untuk antrean struk, (2) delete-account dan (3) admin-user-ops untuk pembersihan foto, (4) admin-password dan (5) telegram-setup untuk perbaikan komunikasi Telegram (2–5 verify_jwt=true), lalu (6) telegram-bot (verify_jwt=false) untuk pembatasan balasan chat belum terhubung dan pembaruan perintah. Cron dan DORMANCY_ENABLED tetap. Merge terpisah.",
+      "izin": {
+        "kutipan": "Izinkan deploy 1, 2, 3, 4, 5 dan 6",
+        "waktu": "2027-01-01T08:37:33.355Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi."
+      },
+      "waktu": "2027-01-01T08:39:46.702Z",
+      "jenis": "edge",
+      "target": "telegram-bot v49",
+      "bukti": [
+        "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
+        "ACTIVE, verify_jwt=false, 16/16 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 405/204/403. Cron tidak diubah."
+      ]
     }
   ]
 }
