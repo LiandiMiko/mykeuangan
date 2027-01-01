@@ -11,10 +11,6 @@
 // adalah jaring pengaman, bukan izin. Tabel menolak klien (RLS tanpa
 // policy), jadi client wajib klien service_role milik fungsi.
 //
-// Belum dipakai fungsi mana pun: integrator memasang logEdgeError di
-// catch masing-masing fungsi dan formatEdgeErrorAlert di job cron_watchdog
-// sesudah migrasi SQL dipasang.
-
 export const EDGE_ERROR_FUNCTIONS = [
   'account-cleanup',
   'admin-password',
@@ -124,4 +120,38 @@ export function formatEdgeErrorAlert(alerts: EdgeErrorAlert[], threshold = 20): 
     '',
     `Ambang ${threshold} error per jam. Cek log Edge Function dan tabel edge_errors. Pesan ini paling banyak sekali per fungsi per jam.`,
   ].join('\n');
+}
+
+// Hanya kode tetap. Jangan membaca body, header, atau pesan exception.
+// Di Edge Runtime, biarkan pekerjaan log selesai sesudah respons dikirim.
+type LogClientFactory = () => EdgeErrorClient | Promise<EdgeErrorClient>;
+
+export async function reportEdgeFailure(fn: EdgeFunctionName, getClient: LogClientFactory,
+  code: 'exception' | 'webhook_failed' | 'http_5xx', status?: number): Promise<void> {
+  const write = async () => {
+    try {
+      const message = code === 'http_5xx' ? 'HTTP ' + status : 'Handler gagal';
+      await logEdgeError(await getClient(), fn, code, message);
+    } catch { /* Pencatatan tidak boleh mengubah hasil permintaan. */ }
+  };
+  const task = write();
+  const runtime = (globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil(p: Promise<void>): void } }).EdgeRuntime;
+  try {
+    if (runtime?.waitUntil) runtime.waitUntil(task);
+    else await task;
+  } catch { /* Runtime ditutup. */ }
+}
+
+export function monitorEdge(fn: EdgeFunctionName, getClient: LogClientFactory,
+  handle: (req: Request) => Promise<Response>) {
+  return async (req: Request): Promise<Response> => {
+    try {
+      const response = await handle(req);
+      if (response.status >= 500) await reportEdgeFailure(fn, getClient, 'http_5xx', response.status);
+      return response;
+    } catch (error) {
+      await reportEdgeFailure(fn, getClient, 'exception');
+      throw error;
+    }
+  };
 }

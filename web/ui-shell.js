@@ -392,19 +392,21 @@
     // atau diwarnai ulang (klik ulang tema aktif / applyThemeCatalog
     // memanggil setTheme tema yang sama). Tombol pemilih tetap
     // disinkronkan di bawah (katalog bisa menyembunyikan opsi).
-    const alreadyApplied = (theme ? rootCls.contains(theme)
-      : !['theme-pink', 'theme-blue', 'theme-pixel', 'theme-ramp'].some((c) => rootCls.contains(c)))
+    const themeClasses = ['theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp'];
+    const alreadyApplied = themeClasses.every((c) => rootCls.contains(c) === (theme === c))
       && rootCls.contains('dark') === (localStorage.getItem('mode') === 'dark')
       && localStorage.getItem('theme') === theme;
     if (!alreadyApplied && root.isDataReady
       && (theme === 'theme-pixel' || rootCls.contains('theme-pixel'))) {
       preShowHeavyThemeWork('Mengganti tema…', 'Mewarnai ulang grafik tema ' + themeDisplayName(theme));
     }
-    if (!alreadyApplied) beginAtomicThemeSwitch();
-    rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
-    rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
-    if (theme) rootCls.add(theme);
-    localStorage.setItem('theme', theme);
+    if (!alreadyApplied) {
+      beginAtomicThemeSwitch();
+      rootCls.remove(...themeClasses);
+      rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
+      if (theme) rootCls.add(theme);
+      localStorage.setItem('theme', theme);
+    }
 
     document.querySelectorAll('[data-theme-btn]').forEach((btn) => {
       const option = btn.getAttribute('data-theme-btn') || '';

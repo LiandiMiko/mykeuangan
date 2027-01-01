@@ -2,7 +2,7 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 1 Januari 2027, Gelombang 8a terbit, audit 099.
+**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.45.0, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
 **Versi `main`:** v3.44.0 (`2e57102`, PR #131). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `21349021be59`. [APK v3.44.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.44.0) terverifikasi (9.663.881 byte).
 
 Sumber produksi `e815814`. Empat migrasi dan enam Edge terverifikasi. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
@@ -11,6 +11,7 @@ Sumber produksi `e815814`. Empat migrasi dan enam Edge terverifikasi. Rekonsilia
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
+| Gelombang 8b | Kandidat v3.45.0 pada `feat/gelombang-8b`. | CI dan izin produksi per fungsi serta merge masih diperlukan. |
 | Gelombang 8a | **v3.44.0 terbit** dari PR #131. Langkah E(a) sampai E(c) selesai. | QA Android fisik dan WebView Telegram belum terkonfirmasi. Lihat E(d)–(f). |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
@@ -112,6 +113,12 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 4. **(d) Pemilik:** buat Environment `production` di GitHub dengan secret `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF` untuk workflow `edge-deploy.yml`; opsional isi empat secret `BACKUP_S3_*` untuk arsip backup R2 (lihat `docs/BACKUP-DB.md`).
 5. **(e) QA HP fisik:** buat PIN 6 digit, buka dengan PIN lama 4 digit lalu ganti, pastikan migrasi Keystore transparan; cek `adb` bahwa cadangan cloud dan D2D menolak data aplikasi; Keluar dari semua perangkat dengan dua perangkat.
 6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** pasang `logEdgeError` di fungsi Edge dan pengirim alarm `edge_errors_claim_alerts` di job `cron_watchdog`; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
+
+**F. Gelombang 8b, kandidat v3.45.0**
+
+- Tanpa migrasi. Setelah CI hijau dan izin per tindakan, deploy dari commit yang diuji dengan seluruh dependensi relatif termasuk `_shared/edge-error-log.ts`. Pertahankan `verify_jwt=true` untuk admin-password, admin-reauth, admin-user-ops, delete-account, telegram-setup dan webauthn. Pertahankan `false` untuk account-cleanup dan telegram-bot. Bot terakhir. Jadwal dan DORMANCY_ENABLED tetap.
+- Verifikasi isi berkas dan respons tanpa kredensial. Catat izin, versi dan probe dalam log produksi. Jangan memicu error palsu atau mengirim pesan uji ke admin. Tunggu CI akhir dan izin merge. Sesudah merge periksa Pages dan APK. QA Android fisik dan WebView Telegram belum dilakukan.
+- Paket D disebut sebagai fitur besar di audit 099. Daftar fitur belum ditemukan. Fokus 8b pada stabilitas dan pemantauan. Status antrean kosong tidak membuktikan ketiadaan foto yatim lama. Pemindaian dan penghapusan berkas terpisah dari rilis ini.
 
 ## Kondisi produksi
 

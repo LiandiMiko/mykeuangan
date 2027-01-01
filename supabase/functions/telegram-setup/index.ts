@@ -22,6 +22,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 import { telegramFetch } from '../_shared/telegram-fetch.ts';
+import { monitorEdge } from '../_shared/edge-error-log.ts';
+
 
 
 const sbUrl = Deno.env.get('SUPABASE_URL')!;
@@ -194,7 +196,7 @@ async function profileActive(uid: string): Promise<boolean> {
   return (data as { status?: string } | null)?.status === 'active';
 }
 
-Deno.serve(async (req) => {
+Deno.serve(monitorEdge('telegram-setup', () => adminClient, async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, 405, { success: false, error: 'Method tidak diizinkan.' });
 
@@ -350,4 +352,4 @@ Deno.serve(async (req) => {
     console.error('telegram-setup error', action, String((e as Error)?.stack || (e as Error)?.message || e).replace(/\/bot[^/\s]+/g, '/bot<redacted>'));
     return jsonResponse(req, 500, { success: false, error: 'Terjadi kesalahan di server. Coba lagi nanti.' });
   }
-});
+}));

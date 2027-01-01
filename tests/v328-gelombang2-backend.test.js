@@ -221,9 +221,9 @@ const ALERT = {
   last_ok_at: '2026-12-25T16:00:00Z', last_status: 'ok', last_error: null,
 };
 
-function watchdogDb({ rpcResult, admins = [{ id: 'admin-1' }], chats = [{ chat_id: 777, user_id: 'admin-1' }] }) {
+function watchdogDb({ rpcResult, edgeResult = { data: [], error: null }, admins = [{ id: 'admin-1' }], chats = [{ chat_id: 777, user_id: 'admin-1' }] }) {
   return createFakeDb({
-    rpc: (fn) => (fn === 'cron_watchdog_claim_alerts' ? rpcResult : { data: null, error: null }),
+    rpc: (fn) => (fn === 'cron_watchdog_claim_alerts' ? rpcResult : fn === 'edge_errors_claim_alerts' ? edgeResult : { data: null, error: null }),
     cron_job_runs: (q) => (q.op === 'insert' ? { data: [{ id: 'run-1' }], error: null } : { error: null }),
     profiles: () => ({ data: admins, error: null }),
     telegram_chats: (q) => (q.cols === 'user_id'
@@ -725,4 +725,58 @@ test('v3.28 perf-gate relatif terhadap baseline runner', () => {
   assert.equal(relativeBudget(150, BASELINE_REF_MS / 2).budget, 150, 'runner cepat: ambang acuan tetap');
   assert.equal(relativeBudget(150, BASELINE_REF_MS * 2).budget, 300, 'runner 2x lebih lambat: ambang 2x');
   assert.equal(relativeBudget(150, BASELINE_REF_MS * 10).budget, 450, 'skala dibatasi 3x');
+});
+
+const edgeResult = { data: [{ fn: 'delete-account', period_key: '2027-01-02:10', error_count: 21, top_code: 'http_5xx' }], error: null };
+test('G8b alarm Edge mandiri hanya ke chat pribadi admin aktif, tanpa duplikat', async () => {
+  const db = watchdogDb({ rpcResult: { data: [], error: null }, edgeResult, chats: [
+    { chat_id: 777, user_id: 'admin-1' }, { chat_id: 777, user_id: 'admin-1' },
+    { chat_id: -456, user_id: 'admin-1' }, { chat_id: 123, user_id: 'lain' },
+  ] });
+  const f = fetchStub();
+  const res = await loadBot(db, f).handler(cronReq('cron_watchdog'));
+  assert.equal(res.status, 200);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].body.chat_id, 777);
+  assert.match(f.calls[0].body.text, /delete-account.*21 error/);
+  assert.equal(db.calls.filter(c => c.table === 'edge_error_alerts').length, 0);
+});
+
+test('G8b alarm Edge gagal total melepas hanya klaim periode itu', async () => {
+  const db = watchdogDb({ rpcResult: { data: [], error: null }, edgeResult, chats: [] });
+  const res = await loadBot(db, fetchStub()).handler(cronReq('cron_watchdog'));
+  assert.equal(res.status, 500);
+  const released = db.calls.filter(c => c.table === 'edge_error_alerts' && c.op === 'delete');
+  assert.equal(released.length, 1);
+  assert.deepEqual(released[0].filters, [['eq', 'fn', 'delete-account'], ['eq', 'period_key', '2027-01-02:10']]);
+});
+
+test('G8b RPC Edge gagal tidak membungkam alarm cron', async () => {
+  const db = watchdogDb({ rpcResult: { data: [ALERT], error: null }, edgeResult: { error: { message: 'offline' } } });
+  const f = fetchStub();
+  const res = await loadBot(db, f).handler(cronReq('cron_watchdog'));
+  assert.equal(res.status, 500);
+  assert.equal(f.calls.length, 1);
+  assert.match(f.calls[0].body.text, /snapshot/);
+});
+
+test('G8b kedua alarm mempertahankan klaim jika timeout, hanya satu tujuan privat', async () => {
+  const db = watchdogDb({ rpcResult: { data: [ALERT], error: null }, edgeResult, chats: [
+    { chat_id: 777, user_id: 'admin-1' }, { chat_id: 777, user_id: 'admin-1' },
+    { chat_id: -456, user_id: 'admin-1' }, { chat_id: 123, user_id: 'lain' },
+  ] });
+  const destinations = [];
+  const f = async (_, opts) => { destinations.push(JSON.parse(opts.body).chat_id); throw new Error('timeout'); };
+  const res = await loadBot(db, f).handler(cronReq('cron_watchdog'));
+  assert.equal(res.status, 200);
+  assert.deepEqual(destinations, [777, 777]);
+  assert.equal(db.calls.filter(c => c.op === 'delete').length, 0);
+});
+
+test('G8b penolakan Telegram melepas klaim Edge agar bisa dicoba lagi', async () => {
+  const db = watchdogDb({ rpcResult: { data: [], error: null }, edgeResult });
+  const f = async () => new Response('forbidden', {status: 403});
+  const res = await loadBot(db, f).handler(cronReq('cron_watchdog'));
+  assert.equal(res.status, 500);
+  assert.equal(db.calls.filter(c => c.table === 'edge_error_alerts' && c.op === 'delete').length, 1);
 });

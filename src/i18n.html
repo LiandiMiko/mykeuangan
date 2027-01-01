@@ -1457,6 +1457,8 @@ const I18N = {
     'updates.notif_title': 'Pembaruan {version} Tersedia',
     'updates.notif_msg': 'Lihat fitur baru, perbaikan, dan peningkatan keamanan terbaru di halaman Pembaruan.',
     'updates.check_now': 'Cek Pembaruan',
+    'updates.v3450_lead': 'Gelombang 8b',
+    'updates.v3450_rest': '· Tema dan bahasa tanpa penggambaran ulang',
     'updates.v3440_lead': 'Gelombang 8',
     'updates.v3440_rest': '· Catat lebih cepat, perangkat lebih aman',
     'updates.v3430_lead': 'Gelombang 7',
@@ -3506,6 +3508,8 @@ const I18N = {
     'updates.notif_title': 'Update {version} Available',
     'updates.notif_msg': 'See the latest features, fixes, and security improvements on the Updates page.',
     'updates.check_now': 'Check Updates',
+    'updates.v3450_lead': 'Wave 8b',
+    'updates.v3450_rest': '· Less work when reselecting your preferences',
     'updates.v3440_lead': 'Wave 8',
     'updates.v3440_rest': '· Faster entry, safer devices',
     'updates.v3430_lead': 'Wave 7',
@@ -4131,7 +4135,10 @@ function ensureLangDict(lang) {
   const p = new Promise((resolve) => {
     const s = document.createElement('script');
     s.src = './app/i18n-' + lang + '.js';
-    s.onload = () => resolve(Boolean(I18N[lang]));
+    s.onload = () => {
+      if (!I18N[lang]) delete __mkLangDictPending[lang];
+      resolve(Boolean(I18N[lang]));
+    };
     s.onerror = () => { delete __mkLangDictPending[lang]; resolve(false); };
     document.head.appendChild(s);
   });
@@ -4173,12 +4180,17 @@ function setTwoToneHeading(el, lead, rest) {
 
 function setLang(lang) {
   if (lang !== 'id' && lang !== 'en') return Promise.resolve(false);
+  // Tetap izinkan muat ulang bila kamus EN belum berhasil dimuat.
+  const alreadyTranslated = lang === currentLang && I18N[lang]
+    && document.documentElement.lang === lang && localStorage.getItem('lang') === lang;
   currentLang = lang;
   localStorage.setItem('lang', lang);
   // G7 K2: bahasa ikut ke settings server (kunci 'lang') supaya pesan
   // siklus akun di Telegram memakai bahasa ini. Tanpa menunggu; gagal
   // tulis hanya dilaporkan (web/supabase-auth.js persistLangSetting).
   if (typeof window !== 'undefined' && typeof window.persistLangSetting === 'function') window.persistLangSetting(lang);
+  // Sinkronisasi tetap dicoba bila penyimpanan server sebelumnya gagal.
+  if (alreadyTranslated) { updateLangUI(); return Promise.resolve(true); }
   // Sprint 1 UX (v3.20.34) — B6: <html lang> statis 'id' membuat
   // screen reader melafalkan teks EN dengan aturan ID. Ikuti bahasa
   // aktif supaya pelafalan + pemeriksa ejaan mengikuti.

@@ -1,3 +1,4 @@
+import { formatEdgeErrorAlert, type EdgeErrorAlert } from '../_shared/edge-error-log.ts';
 import {
   Any, CRON_SECRET, CG_KEY, sb, esc, rp, today, safeEqual, fetchAll,
   isActiveUser, syncPeriod, send, TZ,
@@ -376,38 +377,70 @@ async function releaseCronAlerts(alerts: CronAlert[]): Promise<void> {
   }
 }
 
+// Klaim Edge terpisah supaya gangguan pada salah satu alarm tidak
+// menghentikan pemeriksaan yang lain. Hanya kirim ke chat pribadi admin.
+async function sendEdgeAlerts() {
+  const { data, error } = await sb.rpc('edge_errors_claim_alerts', {});
+  if (error) throw new Error('edge_errors_claim_alerts gagal');
+  const alerts = (Array.isArray(data) ? data : []) as EdgeErrorAlert[];
+  if (!alerts.length) return { alerts: 0, sent: 0, skipped: 0 };
+  return deliverAdminAlerts(alerts.length, formatEdgeErrorAlert(alerts), async () => {
+    await Promise.all(alerts.map(async (a) => {
+      const release = await sb.from('edge_error_alerts').delete().eq('fn', a.fn).eq('period_key', a.period_key);
+      if (release.error) throw new Error('gagal melepas klaim alarm Edge');
+    }));
+  });
+}
+
+async function deliverAdminAlerts(count: number, text: string, release: () => Promise<void>) {
+  let sent = 0;
+  let unknown = 0;
+  let skipped = 0;
+  try {
+    const admins = await sb.from('profiles').select('id').eq('role', 'admin').eq('status', 'active');
+    if (admins.error || !admins.data?.length) throw new Error('admin aktif tidak tersedia');
+    const ids = new Set(admins.data.map((a: Any) => String(a.id)));
+    const chats = await sb.from('telegram_chats').select('chat_id,user_id').in('user_id', [...ids]);
+    if (chats.error) throw new Error('chat admin tidak tersedia');
+    const seen = new Set<number>();
+    for (const row of chats.data ?? []) {
+      const chat = Number(row.chat_id);
+      if (!ids.has(String(row.user_id)) || !Number.isSafeInteger(chat) || chat <= 0 || seen.has(chat)) continue;
+      seen.add(chat);
+      try {
+        if (await send(chat, text)) sent++;
+        else skipped++;
+      } catch {
+        // Timeout bisa terjadi sesudah Telegram menerima pesan.
+        unknown++;
+        skipped++;
+      }
+    }
+    if (!sent && !unknown) throw new Error('alarm admin tidak terkirim');
+    return { alerts: count, sent, skipped };
+  } finally {
+    if (!sent && !unknown) await release();
+  }
+}
+
 async function cronWatchdog() {
+  const [cron, edge] = await Promise.allSettled([sendCronAlerts(), sendEdgeAlerts()]);
+  if (cron.status === 'rejected') throw cron.reason;
+  if (edge.status === 'rejected') throw edge.reason;
+  return {
+    alerts: cron.value.alerts + edge.value.alerts,
+    sent: cron.value.sent + edge.value.sent,
+    skipped: cron.value.skipped + edge.value.skipped,
+  };
+}
+
+async function sendCronAlerts() {
   const { data, error } = await sb.rpc('cron_watchdog_claim_alerts', {});
   if (error) throw new Error(`cron_watchdog_claim_alerts: ${error.message}`);
   const alerts = (Array.isArray(data) ? data : []) as CronAlert[];
   if (!alerts.length) return { alerts: 0, sent: 0, skipped: 0 };
 
-  const { data: admins, error: adminErr } = await sb.from('profiles').select('id').eq('role', 'admin').eq('status', 'active');
-  if (adminErr) { await releaseCronAlerts(alerts); throw new Error(`profiles admin: ${adminErr.message}`); }
-  const adminIds = (admins ?? []).map((a: Any) => String(a.id));
-  let chats: { chat_id: number; user_id: string }[] = [];
-  if (adminIds.length) {
-    const r = await sb.from('telegram_chats').select('chat_id,user_id').in('user_id', adminIds);
-    if (r.error) { await releaseCronAlerts(alerts); throw new Error(`telegram_chats admin: ${r.error.message}`); }
-    chats = r.data ?? [];
-  }
-
-  const text = formatCronAlert(alerts);
-  let sent = 0;
-  let unknown = 0;
-  for (const c of chats) {
-    try {
-      if (await send(Number(c.chat_id), text)) sent++;
-    } catch (e) {
-      unknown++;
-      console.error('cron_watchdog send', e);
-    }
-  }
-  if (sent === 0 && unknown === 0) {
-    await releaseCronAlerts(alerts);
-    throw new Error(chats.length ? 'cron_watchdog: Telegram menolak semua kiriman' : 'cron_watchdog: tidak ada chat admin yang terhubung');
-  }
-  return { alerts: alerts.length, sent, skipped: chats.length - sent };
+  return deliverAdminAlerts(alerts.length, formatCronAlert(alerts), () => releaseCronAlerts(alerts));
 }
 
 // --- Kurs valas harian (v3.40, migrasi 20261230130000) ----------------------

@@ -314,6 +314,7 @@ const AUDIT_ALLOWLIST = [
   { file: 'jobs.ts', table: 'cron_job_runs', reason: 'Log audit job (insert + update by run id); tidak berisi data pengguna.' },
   { file: 'index.ts', table: 'telegram_updates', reason: 'Housekeeping: hapus baris dedup lama berdasarkan received_at.' },
   { file: 'index.ts', table: 'telegram_pending', reason: 'Housekeeping: hapus temp kadaluarsa berdasarkan expires_at.' },
+  { file: 'jobs.ts', table: 'edge_error_alerts', reason: 'Alarm operasional tanpa data pengguna, pelepasan dibatasi fn dan period_key, dikunci tes G8b.' },
   { file: 'jobs.ts', table: 'cron_alert_deliveries', reason: 'Watchdog cron v3.28: lepas klaim anti-dobel per job + period_key; tabel tanpa data pengguna.' },
   { file: 'jobs.ts', table: 'fx_rates_daily', reason: 'Job kurs harian v3.40: upsert kurs pasar global per mata uang + tanggal; tabel tanpa data pengguna.' },
   { file: 'planning.ts', table: 'budgets', reason: 'copyBudget: rows dibangun tepat di atas pernyataan ini dengan user_id: c.uid per baris; insert hanya menerima variabel rows.' },
