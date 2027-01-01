@@ -252,7 +252,7 @@ test('§3 FK pemblokir lain: semua FK ke public.profiles melepas referensi saat 
    fungsi riwayat di atas — keduanya sudah diperbaiki)
    ============================================================ */
 
-test('§4 tidak ada trigger DELETE lain yang INSERT ke tabel ber-user_id: hanya kedua fungsi riwayat yang menyisipkan history', () => {
+test('§4 trigger DELETE hanya menulis riwayat atau antrean struk tanpa FK pengguna', () => {
   const files = fs.readdirSync(MIG_DIR).filter((f) => f.endsWith('.sql')).sort();
   const all = files.map((f) => fs.readFileSync(path.join(MIG_DIR, f), 'utf8')).join('\n');
   // Semua CREATE TRIGGER literal di repo (BEFORE + AFTER; trigger
@@ -270,9 +270,16 @@ test('§4 tidak ada trigger DELETE lain yang INSERT ke tabel ber-user_id: hanya 
     // AFTER DELETE di transactions/transfers, tapi fungsinya hanya
     // UPDATE profiles.last_activity_at (tanpa INSERT baris ber-FK
     // user_id), jadi bukan jalur gagal cascade yang dijaga tes ini.
-    ['trg_asset_value_history', 'trg_financial_goal_history', 'trg_transactions_touch_activity', 'trg_transfers_touch_activity'],
-    'trigger AFTER DELETE di repo harus tepat 4 (2 riwayat aset + goal, 2 sentuh-aktivitas tanpa INSERT)',
+    ['transaction_attachments_queue_purge', 'trg_asset_value_history', 'trg_financial_goal_history', 'trg_transactions_touch_activity', 'trg_transfers_touch_activity'],
+    'trigger AFTER DELETE di repo harus tepat 5 (2 riwayat, 2 sentuh-aktivitas, 1 antrean struk)',
   );
+  // Antrean harus tetap bisa diisi saat akun induk dihapus lewat cascade.
+  const queue = all.match(/create table if not exists public\.receipt_purge_queue\s*\(([\s\S]*?)\);/i);
+  assert.ok(queue);
+  assert.doesNotMatch(queue[1], /references|foreign key/i);
+  assert.doesNotMatch(all, /alter table (?:public\.)?receipt_purge_queue\b[^;]*(?:references|foreign key)/i);
+  const purge = effectiveFnBody('queue_receipt_purge').body;
+  assert.deepEqual([...purge.matchAll(/insert into\s+([\w.]+)/gi)].map((m) => m[1]), ['public.receipt_purge_queue']);
   // trg_prevent_admin_lockout (BEFORE DELETE di profiles) hanya
   // melempar bila menghapus admin aktif TERAKHIR — bukan pemblokir
   // hapus akun biasa (bukti A/B: setelah aset dihapus, hapus akun

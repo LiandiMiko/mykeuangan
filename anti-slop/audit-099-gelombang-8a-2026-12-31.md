@@ -109,3 +109,5 @@ Angka lokal di bawah dari salinan LF baru isi commit (`git archive`, tanpa `.git
 - Empat migrasi terpasang sesuai urutan runner tanpa perubahan isi SQL. Manifest, daftar migrasi, dokumentasi dan tes menunjuk lokasi baru. Rantai audit tetap valid, tidak ada temuan advisor keamanan baru.
 - Enam Edge aktif dengan konfigurasi JWT tetap. Seluruh 35 berkas cocok, POST tanpa kredensial ditolak. Izin dan hasil probe per fungsi ada di `docs/log-produksi.json`.
 - Cron cleanup masih dijeda. Integrasi pengirim alarm error, QA Android fisik dan WebView Telegram masih tertunda.
+
+- CI `368180f` mendeteksi dua asumsi lama setelah SQL masuk direktori migrasi. Daftar trigger AFTER DELETE kini memuat tepat lima nama. Uji tambahan mengunci tujuan INSERT dan memastikan antrean tidak memiliki FK yang bisa menghalangi penghapusan akun. Daftar pengecualian ekspor menjelaskan antrean teknis khusus server. Foto dan metadata aktif tetap diekspor.

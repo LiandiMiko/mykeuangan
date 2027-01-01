@@ -204,6 +204,7 @@ test('v3.40 PDP: setiap tabel ber-user_id/owner_id/created_by diekspor ATAU dike
   const exported = api.PDP_EXPORT_TABLES.map((s) => s.table);
   const workspace = [...api.PDP_WORKSPACE_TABLES];
   const excluded = Object.keys(api.PDP_EXCLUDED_TABLES);
+  assert.match(api.PDP_EXCLUDED_TABLES.receipt_purge_queue, /penghapusan berkas struk.*server/);
   const classified = [...exported, ...workspace, ...excluded];
   assert.equal(new Set(classified).size, classified.length, 'satu tabel hanya di satu daftar');
   for (const t of classified) assert.ok(all.has(t), `tabel ${t} ada di skema repo`);
