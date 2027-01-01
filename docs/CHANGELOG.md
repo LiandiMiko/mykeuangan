@@ -4,7 +4,7 @@ Riwayat rilis yang dipindah dari `README.md`. Rilis terbaru di atas. Kartu "Yang
 
 ## Sorotan rilis terbaru
 
-**v3.45.0 · Gelombang 8b · Tema dan bahasa** — Memilih ulang tema aktif tidak mengganti kelas warna layar. Memilih ulang bahasa aktif melewati penggambaran ulang layar saat kamus sudah tersedia. Sinkronisasi bahasa tetap berjalan.
+**v3.45.0 · Gelombang 8b · Tema dan bahasa** — Memilih ulang tema aktif tidak mengganti kelas warna layar. Memilih ulang bahasa aktif melewati penggambaran ulang layar saat kamus sudah tersedia. Sinkronisasi bahasa tetap berjalan. Status bot yang belum terhubung tetap terlihat selama pemeriksaan otomatis di Pengaturan.
 
 Paket server 8b menambahkan pencatatan kegagalan dan alarm ke chat pribadi admin aktif. Pemasangan dicatat terpisah dalam [serah terima](SERAH-TERIMA.md). Lihat [audit 100](../anti-slop/audit-100-gelombang-8b-2027-01-02.md).
 

@@ -2,7 +2,7 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.45.0, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
+**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.45.0 di PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
 **Versi `main`:** v3.44.0 (`2e57102`, PR #131). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `21349021be59`. [APK v3.44.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.44.0) terverifikasi (9.663.881 byte).
 
 Sumber produksi `e815814`. Empat migrasi dan enam Edge terverifikasi. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
@@ -115,6 +115,8 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** pasang `logEdgeError` di fungsi Edge dan pengirim alarm `edge_errors_claim_alerts` di job `cron_watchdog`; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
 
 **F. Gelombang 8b, kandidat v3.45.0**
+
+- [PR #140](https://github.com/LiandiMiko/mykeuangan/pull/140) mencakup pemantauan server, tema dan bahasa aktif, serta isolasi respons pengingat saat berganti akun. Setelah `61b5478`, implementasi tema dan label tombol kartu diperbaiki. Suite lokal UTC dan WIB masing-masing 2097/2097. Gunakan head PR terbaru untuk verifikasi final.
 
 - Tanpa migrasi. Setelah CI hijau dan izin per tindakan, deploy dari commit yang diuji dengan seluruh dependensi relatif termasuk `_shared/edge-error-log.ts`. Pertahankan `verify_jwt=true` untuk admin-password, admin-reauth, admin-user-ops, delete-account, telegram-setup dan webauthn. Pertahankan `false` untuk account-cleanup dan telegram-bot. Bot terakhir. Jadwal dan DORMANCY_ENABLED tetap.
 - Verifikasi isi berkas dan respons tanpa kredensial. Catat izin, versi dan probe dalam log produksi. Jangan memicu error palsu atau mengirim pesan uji ke admin. Tunggu CI akhir dan izin merge. Sesudah merge periksa Pages dan APK. QA Android fisik dan WebView Telegram belum dilakukan.

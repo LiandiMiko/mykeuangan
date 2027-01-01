@@ -402,7 +402,7 @@
     }
     if (!alreadyApplied) {
       beginAtomicThemeSwitch();
-      rootCls.remove(...themeClasses);
+      rootCls.remove('theme-indigo', 'theme-pink', 'theme-violet', 'theme-blue', 'theme-emerald', 'theme-pixel', 'theme-mission', 'theme-ramp');
       rootCls.toggle('dark', localStorage.getItem('mode') === 'dark');
       if (theme) rootCls.add(theme);
       localStorage.setItem('theme', theme);

@@ -10,6 +10,7 @@ Basis `58c286a`, v3.44.0. Audit repo, regresi dan pemeriksaan produksi baca saja
 | OBS-2 | Alarm Edge bila lebih dari 20 kegagalan dalam 60 menit. Klaim per fungsi dan jam WIB, terpisah dari pemeriksaan cron. |
 | UX-1 | Memilih ulang tema tidak mengubah kelas warna yang sudah tepat. Kelas bertumpuk dibersihkan. |
 | UX-2 | Pilihan bahasa aktif tidak menjalankan renderAll lagi. Kamus EN yang gagal terisi bisa dimuat ulang. Sinkronisasi bahasa tetap berjalan. |
+| UX-3 | Status bot tidak terhubung diperiksa lagi setelah 10 detik, terhubung setelah 60 detik. Saat pemeriksaan otomatis status nonaktif tetap terlihat. Cek manual, pergantian akun dan validasi ulang koneksi aktif tetap memakai status memeriksa. |
 | OPS-1 | Antrean penghapusan kosong saat pemeriksaan. Cron cleanup dijeda. Berkas lama tanpa metadata belum dipindai. Tidak ada perubahan jadwal, data finansial atau skema. |
 
 ## Review keamanan
@@ -21,18 +22,29 @@ Reviewer: Codex review_kurasi, sesi independen dari penulis.
 | Timeout bisa memicu alarm ganda | Sedang | Klaim dipertahankan saat hasil pengiriman tidak diketahui. |
 | Tujuan alarm cron terlalu luas | Sedang | Kedua jenis alarm memeriksa admin aktif, ID chat positif dan deduplikasi. |
 | Kelas tema bertumpuk dan kamus kosong | Rendah | Kelas diuji secara lengkap dan status pemuatan yang gagal dibersihkan. |
+| Simpan pengingat terlambat dapat menimpa preferensi lokal akun baru | Sedang | Respons sukses, rollback dan dialog diperiksa terhadap pemilik serta generasi panel. Tombol dan aksi jam serta uji kirim memakai pemeriksaan koneksi. Review ulang selesai. |
 | Jalur log runtime lama | Batas cakupan | Pembatasan pesan berlaku untuk tabel edge_errors. Detail log runtime lama tidak diaudit satu per satu. |
 
 ## Verifikasi
 
 | Pemeriksaan | Status | Bukti |
 |---|---|---|
+| Kandidat 8b lokal | Lulus | UTC 2097/2097 dan Asia/Jakarta 2097/2097. Kedua proses membaca tes pengingat tambahan. Suite diulang pada SHA final oleh Actions PR #140. |
 | Basis rilis sebelumnya | Lulus | UTC 2086/2086 dan Asia/Jakarta 2086/2086 pada [main 2e57102](https://github.com/LiandiMiko/mykeuangan/actions/runs/53115319812). |
 | Produksi baca saja | Lulus | Watchdog aktif, cleanup mati, rantai audit valid. Service role memiliki izin INSERT error, eksekusi RPC dan pelepasan klaim. |
 | Tema 390 px | Lulus | Chromium demo tidak mencatat mutasi kelas untuk Pink aktif dan menghapus kelas Blue yang bertumpuk. |
 | Perangkat | Belum diverifikasi | HP Android fisik, WebView Telegram dan pengiriman Telegram nyata. |
 
 Tes helper kini mengunci impor di delapan fungsi karena syarat lama melarang pemasangan sebelum integrasi. Pengecualian audit kueri bot terbatas pada tabel klaim tanpa data pengguna. Tes memeriksa kedua filter pelepasan. Uji kurs awal gagal karena urutan impor pada harness. Impor bersama ditempatkan lebih dulu dan uji kurs diulang.
+
+Pada `61b5478` tes tema Pixel dan Ramp mengharuskan daftar kelas eksplisit saat penghapusan, serta tes kartu memeriksa label aksesibilitas. Implementasi dan label diperbaiki tanpa melonggarkan tes.
+
+## Tindak lanjut audit
+
+- Dalam 24 jam sebelum pemeriksaan, 53 run cron pada tujuh jenis job tidak mencatat status error atau run yang tersangkut lebih dari 30 menit. Ini hanya mencakup run yang masuk tabel. Antrean kosong tidak membuktikan ketiadaan berkas yatim.
+- Advisor Supabase masih melaporkan perlindungan kata sandi bocor, dua kategori hak eksekusi fungsi SECURITY DEFINER, RLS tanpa policy dan indeks tidak terpakai. Periksa kebutuhan klien per fungsi sebelum mengubah hak. Tabel internal tertentu sengaja menolak semua akses klien. Tidak ada perubahan Auth, izin atau indeks.
+- Audit 099 K5 dan K6 masih terbuka, terkait jalur cadangan PIN dan pemulihan saat kunci perangkat hilang. Jangan menghapus kunci lama secara otomatis.
+- Dependabot terpisah. PR #134 dan #136 gagal pada tes yang mengunci versi mayor action. PR #138 gagal menjalankan perintah build Tailwind dan E2E. Periksa kompatibilitas alat build secara terpisah. PR #132, #133, #135 dan #137 lulus workflow yang terlihat saat audit, belum direview untuk merge.
 
 ## Pemulihan
 

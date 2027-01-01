@@ -20,6 +20,8 @@
   let botOwner = null;
   let botStatusPromise = null;
   let saving = false;
+  let savingPrivate = false;
+  let ownerEpoch = 0;
 
   function fillTpl(str, vars) {
     return String(str || '').replace(/\{(\w+)\}/g, (m, k) => (vars && vars[k] !== undefined ? String(vars[k]) : m));
@@ -43,11 +45,21 @@
     return isDemo() ? 'demo' : root.__mkAuthUserId || '';
   }
 
+  function canUseBot() {
+    return isDemo() || Boolean(botOwner && botOwner === statusOwner() && botStatus?.connected);
+  }
+
+  function stillHere(epoch) {
+    return epoch === ownerEpoch && botOwner === statusOwner();
+  }
+
   // A response paints the panel once. Painting never schedules a new lookup.
   function checkBotStatus(force) {
     const owner = statusOwner();
     if (owner !== botOwner) {
       botOwner = owner;
+      ownerEpoch++;
+      saving = savingPrivate = false;
       botStatus = null;
       botStatusPromise = null;
     }
@@ -56,7 +68,9 @@
     const age = Date.now() - botStatusAt;
     if (!force && botStatus && age >= 0 && age < ttl) return;
 
-    botStatus = null;
+    // Cek otomatis akun yang sama boleh mempertahankan status nonaktif.
+    // Status terhubung wajib diperiksa ulang sebelum kontrol diaktifkan.
+    if (force || botStatus?.connected) botStatus = null;
     const request = Promise.resolve()
       .then(() => callServer('api_getTelegramBotStatus'))
       .catch(() => null)
@@ -99,7 +113,6 @@
 
   // G7: mode privat bot Telegram. Bot boleh menyalakan; mematikan hanya
   // dari sini (keputusan pemilik). Baris tampil hanya bila bot terhubung.
-  let savingPrivate = false;
   function privatePanelRow() {
     const on = DB.telegramPrivatePanel === true;
     const label = on ? t('reminder.on') : t('reminder.off');
@@ -120,8 +133,8 @@
   }
 
   async function toggleTelegramPrivatePanel() {
-    if (savingPrivate || (!isDemo() && !(botStatus && botStatus.connected))) return;
-    const owner = statusOwner();
+    if (savingPrivate || !canUseBot()) return;
+    const epoch = ownerEpoch;
     const next = DB.telegramPrivatePanel !== true;
     if (!next) {
       const answer = await Swal.fire({
@@ -133,20 +146,22 @@
         cancelButtonText: t('btn.batal'),
         customClass: { popup: getSwalClass() }
       });
-      if (!answer || !answer.isConfirmed || owner !== statusOwner()) return;
+      if (!answer || !answer.isConfirmed || !stillHere(epoch) || !canUseBot() || savingPrivate) return;
     }
     savingPrivate = true;
     paintReminderSettings();
     try {
       const saved = await callServer('api_saveTelegramPrivatePanel', next);
-      if (owner === statusOwner()) {
+      if (stillHere(epoch)) {
         DB.telegramPrivatePanel = saved && typeof saved.telegramPrivatePanel === 'boolean' ? saved.telegramPrivatePanel : next;
       }
     } catch (err) {
-      if (typeof showActionError === 'function') showActionError(err);
+      if (stillHere(epoch) && typeof showActionError === 'function') showActionError(err);
     } finally {
-      savingPrivate = false;
-      paintReminderSettings();
+      if (stillHere(epoch)) {
+        savingPrivate = false;
+        paintReminderSettings();
+      }
     }
   }
 
@@ -162,7 +177,8 @@
     const s = settings();
     const haul = zakatHaul();
     const demo = isDemo();
-    const connected = demo || Boolean(botStatus && botStatus.connected);
+    if (botOwner !== statusOwner()) return;
+    const connected = canUseBot();
     const disabledHint = escapeHtmlJS(t('reminder.disabled_hint'));
     const statusHtml = demo
       ? `<p class="text-xs font-semibold text-amber-700 dark:text-amber-300">${escapeHtmlJS(t('reminder.bot_demo'))}</p>`
@@ -218,7 +234,8 @@
   }
 
   async function saveSettings(next) {
-    if (saving) return;
+    if (saving || !canUseBot()) return;
+    const epoch = ownerEpoch;
     saving = true;
     const prev = DB.reminderSettings;
     // Bahasa pesan bot mengikuti bahasa aplikasi saat disimpan
@@ -228,19 +245,23 @@
     renderReminderSettings();
     try {
       const saved = await callServer('api_saveReminderSettings', next);
+      if (!stillHere(epoch)) return;
       if (saved && saved.reminderSettings) DB.reminderSettings = saved.reminderSettings;
       else if (saved && saved._offlineQueued) DB.reminderSettings = next;
     } catch (err) {
+      if (!stillHere(epoch)) return;
       DB.reminderSettings = prev;
       if (typeof showActionError === 'function') showActionError(err);
     } finally {
-      saving = false;
-      renderReminderSettings();
+      if (stillHere(epoch)) {
+        saving = false;
+        renderReminderSettings();
+      }
     }
   }
 
   async function toggleReminder(field) {
-    if (!isDemo() && !(botStatus && botStatus.connected)) return;
+    if (!canUseBot()) return;
     const s = settings();
     if (!['weeklySummary', 'billReminder', 'gentleNudge', 'haulTelegram'].includes(field)) return;
     if (field === 'haulTelegram' && !zakatHaul().optIn) return;
@@ -249,13 +270,17 @@
   }
 
   async function setReminderHour(value) {
+    if (!canUseBot()) return;
     const s = settings();
     await saveSettings(Object.assign({}, s, { hourWib: Number(value) }));
   }
 
   async function testTelegramReminder() {
+    if (!canUseBot()) return;
+    const epoch = ownerEpoch;
     try {
       const res = await callServer('api_testTelegramReminder');
+      if (!stillHere(epoch)) return;
       botStatusAt = 0;
       await Swal.fire({
         icon: 'success',
@@ -264,7 +289,7 @@
         customClass: { popup: getSwalClass() }
       });
     } catch (err) {
-      if (typeof showActionError === 'function') showActionError(err);
+      if (stillHere(epoch) && typeof showActionError === 'function') showActionError(err);
     }
   }
 
