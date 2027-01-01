@@ -167,7 +167,7 @@ jobs:
         run: npm run playstore:assets
 
       - name: Upload Play Store assets artifact
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mykeuguech-playstore-assets
           path: playstore-assets/
@@ -257,7 +257,7 @@ jobs:
 
       - name: Upload Debug APK artifact
         if: steps.cfg.outputs.build_type == 'debug-apk' || steps.cfg.outputs.build_type == 'all'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mykeuguech-android-debug-apk
           path: release/MyKeuGuech-v${{ steps.cfg.outputs.version }}-debug.apk
@@ -349,7 +349,7 @@ jobs:
 
       - name: Upload Release APK artifact
         if: steps.release_pkg.outputs.has_release_apk == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mykeuguech-android-release-apk
           path: release/MyKeuGuech-v${{ steps.cfg.outputs.version }}-release.apk
@@ -357,7 +357,7 @@ jobs:
 
       - name: Upload Release AAB artifact
         if: steps.release_pkg.outputs.has_release_aab == 'true'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mykeuguech-android-release-aab
           path: release/MyKeuGuech-v${{ steps.cfg.outputs.version }}-release.aab
