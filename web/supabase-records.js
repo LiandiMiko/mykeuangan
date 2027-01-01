@@ -263,7 +263,9 @@
       if (resolved.expected === null) return { deletedTransactionId: id, alreadyDeleted: true };
       // Gelombang 2: catat path foto struk SEBELUM hapus (baris metadata
       // ikut cascade, jadi sesudahnya path tidak bisa dicari lagi).
-      // Tabel mungkin belum terpasang -> abaikan.
+      // Tabel mungkin belum terpasang -> abaikan. Berkas yang gagal dihapus
+      // di sini tetap dibersihkan server: cascade baris lampiran masuk
+      // receipt_purge_queue (Gelombang 8).
       let receiptPaths = [];
       try {
         const att = await sb.from('transaction_attachments').select('storage_path').eq('transaction_id', id);

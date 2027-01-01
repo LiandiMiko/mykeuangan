@@ -2,19 +2,22 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 31 Desember 2026, pelengkap kartu web Gelombang 7, audit 098.
+**Terakhir diperbarui:** 1 Januari 2027, integrasi Gelombang 8a (kandidat v3.44.0, branch `feat/gelombang-8a`), audit 099.
 **Versi `main`:** v3.43.0 (`a187d12`, PR #124). Pages terverifikasi pada build `03836485a073`. APK v3.43.0 terbit dari commit yang sama (9.639.099 byte). PR #125 terintegrasi di `21c9ae1`, PR #126 di `a0aed20`. Kartu ID dan EN diperluas dari delapan menjadi 13 poin di branch `docs/lengkapi-rilis-343`. Versi dan APK tetap.
+
+PR #131, sumber produksi `e815814`. Empat migrasi dan enam Edge terverifikasi pada 1 Januari 2027. CI sumber hijau, UTC dan WIB masing-masing 2086/2086, Playwright 43/43. Tunggu CI rekonsiliasi sebelum merge. Cron cleanup tetap dijeda.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
+| Gelombang 8a | **Kandidat v3.44.0** di PR #131. Langkah E(a) dan E(b) selesai. | E(c) merge sesudah CI hijau, cek Pages dan APK. QA perangkat belum terkonfirmasi. |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
 | PR #120 | Merge di `d4afdee`. Step 85 terpasang. | Pantau siklus watchdog berikutnya. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
-| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v48 dari Gelombang 7; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
+| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v49 dari Gelombang 8a; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
 | Watchdog melewati jadwal dijeda (audit 096) | Terpasang, ledger `20261231083622`. | Cron cleanup tetap dijeda. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
@@ -101,9 +104,18 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 2. **(b) Selesai.** `account-cleanup` v16 dari `a187d12` aktif sejak 31 Des 08.28 UTC. Tiga berkas identik, verify_jwt=false. Probe Claude GET 405, OPTIONS 200, POST tanpa secret 403. Cron cleanup tetap dijeda. Jangan ulangi (a) atau (b).
 3. **(c) Selesai.** Bot v47 dari `a187d12` dipasang 08.35 UTC; deploy ulang kode identik oleh sesi Claude pukul 08.45 UTC menjadi v48 (15/15 berkas sama dengan `a187d12`, tanpa perubahan perilaku). Kelima belas berkas terverifikasi. Mode privat hanya bisa dimatikan lewat Pengaturan aplikasi. GET 405 dan POST tanpa secret 403. OPTIONS 204.
 
+**E. Gelombang 8a (v3.44.0), 1 Januari 2027**
+
+1. **(a) Selesai.** Step 88–91 dari `e815814` dipasang sesuai urutan CI. Berkas dipindah tanpa perubahan isi. Ledger di bawah, manifest, runner dan `docs/SETUP.md` sudah diperbarui. Trigger antrean dan penyamaran aktif, rantai log valid, penanda unpaired diterima. RLS dua tabel error aktif tanpa policy atau akses klien. Tidak ada temuan advisor keamanan baru.
+2. **(b) Selesai.** Enam Edge dari commit yang sama aktif, bot terakhir. 35/35 berkas cocok. OPTIONS 200/204 dan POST tanpa kredensial 401/403. Versi dan konfigurasi di bawah, izin dan hasil tiap probe di `docs/log-produksi.json`. Cron cleanup tetap dijeda. Tidak ada perubahan DORMANCY_ENABLED.
+3. **(c) Baru merge PR** (Pages dan APK v3.44.0 terbit). Cek `app-version` 3.44.0 di Pages, halaman `delete-account.html` memuat konfigurasi (tidak ada pesan "Konfigurasi Supabase belum dimuat"), dan direktif `connect-src` pada meta `http-equiv="Content-Security-Policy"` berisi host proyek persis.
+4. **(d) Pemilik:** buat Environment `production` di GitHub dengan secret `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF` untuk workflow `edge-deploy.yml`; opsional isi empat secret `BACKUP_S3_*` untuk arsip backup R2 (lihat `docs/BACKUP-DB.md`).
+5. **(e) QA HP fisik:** buat PIN 6 digit, buka dengan PIN lama 4 digit lalu ganti, pastikan migrasi Keystore transparan; cek `adb` bahwa cadangan cloud dan D2D menolak data aplikasi; Keluar dari semua perangkat dengan dua perangkat.
+6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** pasang `logEdgeError` di fungsi Edge dan pengirim alarm `edge_errors_claim_alerts` di job `cron_watchdog`; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
+
 ## Kondisi produksi
 
-Pemeriksaan 31 Desember mencakup ledger, status cron cleanup, bot dan account-cleanup.
+Pemeriksaan 1 Januari 2027 mencakup ledger, status cron cleanup dan enam Edge Gelombang 8a.
 
 Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
@@ -116,6 +128,10 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Ledger | Migrasi |
 |---|---|
+| `20270101083654` | `g8_edge_errors` |
+| `20270101083625` | `g8_telegram_unpaired` |
+| `20270101083614` | `g8_admin_log_email_mask` |
+| `20270101083548` | `g8_receipt_integrity` |
 | `20261231083622` | `watchdog_skip_paused_cron` |
 | `20261231082620` | `dormancy_reminder_catchup` |
 | `20261231082549` | `g7_db_advisor` |
@@ -145,14 +161,14 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v48 | false |
-| `account-cleanup` | v16 | false |
-| `admin-user-ops` | v20 | — |
-| `delete-account` | v19 | — |
+| `telegram-bot` | v49 | false |
+| `account-cleanup` | v17 | false |
+| `admin-user-ops` | v21 | true |
+| `delete-account` | v20 | true |
 | `webauthn` | v11 | — |
-| `admin-password` | v16 | — |
+| `admin-password` | v17 | true |
 | `admin-reauth` | v5 | — |
-| `telegram-setup` | v14 | — |
+| `telegram-setup` | v15 | true |
 
 **Error `rate_limited` di `refresh_prices`:** ini muncul karena pembatas laju aplikasi saat pengguna menekan "segarkan harga" berulang. Ini bukan kegagalan sumber harga.
 
@@ -173,7 +189,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 **Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v48 dari Gelombang 7), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v49 dari Gelombang 8a), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 
@@ -238,10 +254,10 @@ Ini audit independen atas `732534e..674bb27`, yaitu rilis yang ditulis ChatGPT/C
   - lima FK tanpa indeks dan policy initplan `workspace_invites`: Step 86 terpasang 31 Desember; advisor performa tidak lagi melaporkannya.
 - **Tindak lanjut sesudah Gelombang 7 (audit 098):**
   - S2 untuk Edge lain: **selesai 31 Desember** (PR #129). `admin-password` v16, `admin-user-ops` v20, `delete-account` v19 dan `telegram-setup` v14 dari `1c2240c` memakai `telegramFetch`; `account-cleanup` sudah hanya mencatat pesan aman sejak v16;
-  - `/undo` di bot belum atomik;
-  - `e2e/serve.mjs` di Windows: path dari `import.meta.url` perlu `fileURLToPath`;
+  - `/undo` di bot belum atomik: **ditutup Gelombang 8a**, perintahnya dihapus (tidak pernah memulihkan transaksi); aktif sesudah deploy `telegram-bot` di Langkah E(b);
+  - `e2e/serve.mjs` di Windows: **ditutup Gelombang 8a** (`fileURLToPath` dan cek traversal dengan pemisah path);
   - K4 sisa: `ui-feat-receipt` dan `ui-pixel-bgm` masih dimuat eager, kandidat lazy-load;
-  - S4: validasi silang kurs harian;
+  - S4: validasi silang kurs harian: **ditutup Gelombang 8a** (ECB lewat Frankfurter, selisih lebih dari 2% tidak ditulis); aktif sesudah deploy `telegram-bot` di Langkah E(b);
   - S5: komentar kepala migrasi dormancy; **jangan diubah** karena gerbang drift membandingkan isi berkas migrasi terpasang. Koreksi lewat dokumen atau migrasi baru;
   - C3: sanitizer (rincian di laporan audit v3.30.0–v3.42.0);
   - Q-34: kartu rilis v3.40.1.

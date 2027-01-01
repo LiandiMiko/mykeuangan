@@ -90,9 +90,9 @@ function loadTsModule(sandbox, relPath) {
     (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
   // B3: import helper bersama ../_shared/ di-inline dari file aslinya
   // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(
-      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(
+      fs.readFileSync(`supabase/functions/_shared/${shared}.ts`, 'utf8'),
       { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g,
     (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
@@ -392,7 +392,9 @@ test('v3.28 dedupe gitleaks: satu pemindaian per PR/push, verify required bergan
   assert.match(deploy, /\n  gitleaks:\r?\n    name: Secret scanning \(gitleaks\)\r?\n/);
   assert.doesNotMatch(scan, /name: Secret scanning \(gitleaks\)\r?\n\s+runs-on/, 'nama check tidak boleh dobel');
   const verify = deploy.split(/\r?\n  verify:\r?\n/)[1].split(/\r?\n  deploy:\r?\n/)[0];
-  assert.match(verify, /needs: gitleaks/);
+  // G8: verify juga menunggu job regression (suite UTC + WIB paralel).
+  assert.match(verify, /needs: \[gitleaks, regression\]/);
+  assert.match(verify, /"\$REGRESSION_RESULT" != "success"/);
   // Review F5: always(), bukan !cancelled(); langkah pertama gagal bila
   // gitleaks bukan success (termasuk cancelled/skipped).
   assert.match(verify, /if: \$\{\{ always\(\) \}\}/);
@@ -439,7 +441,7 @@ test('APK: minSupportedVersion memaksa update hanya bila APK pengganti terbit', 
   assert.equal(
     sandbox.evaluatePublishedAndroidRelease('3.23.0', release, manifest).hasUpdate, false);
   const pkg = JSON.parse(read('package.json'));
-  assert.equal(pkg.version, '3.43.0');
+  assert.equal(pkg.version, '3.44.0');
   assert.equal(pkg.appUpdate.minSupportedVersion, '3.23.0');
 });
 

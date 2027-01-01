@@ -646,6 +646,60 @@
     renderScreenPrivacySettings();
   }
 
+  // Gelombang 8 — rahasia perangkat untuk PIN. Kunci HMAC-SHA256 di
+  // Android Keystore (alias mk_pin_pepper_key_v1, tidak bisa diekspor,
+  // tanpa syarat biometrik) dicampur ke turunan hash/KEK PIN oleh
+  // ui-feat-account.js. Salinan localStorage saja tidak cukup untuk
+  // menebak PIN 6 digit secara offline: tiap tebakan butuh Keystore HP
+  // itu. Web/PWA tidak punya padanannya dan tetap memakai PIN polos.
+  function getPinKeystorePlugin() {
+    if (!isNativeApp()) return null;
+    const plugin = getCapPlugin('NativeBiometric');
+    return plugin && typeof plugin.pinKeyHmac === 'function' && typeof plugin.hasPinKey === 'function' ? plugin : null;
+  }
+
+  function isPinKeystoreAvailable() {
+    return Boolean(getPinKeystorePlugin());
+  }
+
+  function pinKeystoreError(code, message) {
+    const err = new Error(message || 'Kunci perangkat untuk PIN tidak tersedia.');
+    err.code = code;
+    return err;
+  }
+
+  // create=false dipakai saat memverifikasi: kunci yang hilang tidak
+  // boleh diganti diam-diam, karena PIN lama tidak akan cocok lagi.
+  async function pinKeystoreHmac(data, opts) {
+    const plugin = getPinKeystorePlugin();
+    if (!plugin) throw pinKeystoreError('pepper_unavailable');
+    let res;
+    try {
+      res = await plugin.pinKeyHmac({ data: String(data), create: Boolean(opts && opts.create) });
+    } catch (err) {
+      const code = String((err && err.code) || '');
+      throw pinKeystoreError(code === 'key_missing' ? 'key_missing' : 'pepper_failed', err && err.message);
+    }
+    const hex = String((res && res.hmac) || '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(hex)) throw pinKeystoreError('pepper_invalid');
+    return hex;
+  }
+
+  // false hanya bila plugin menjawab kunci tidak ada. Error Keystore
+  // dilempar: pemanggil (isPinHwKeyMissing) menganggapnya "kunci ada",
+  // supaya error sesaat tidak menghapus PIN aktif dan memaksa reset.
+  async function hasPinKeystoreKey() {
+    const plugin = getPinKeystorePlugin();
+    if (!plugin) return false;
+    let res;
+    try {
+      res = await plugin.hasPinKey();
+    } catch (err) {
+      throw pinKeystoreError('pepper_failed', err && err.message);
+    }
+    return Boolean(res && res.exists);
+  }
+
   function initNativeBridge() {
     if (!isNativeApp()) return;
     // Pasang fallback splash sedini mungkin (modul ini defer urutan
@@ -712,6 +766,9 @@
     screenPrivacyEnabled,
     applyScreenPrivacy,
     renderScreenPrivacySettings,
-    toggleScreenPrivacy
+    toggleScreenPrivacy,
+    isPinKeystoreAvailable,
+    pinKeystoreHmac,
+    hasPinKeystoreKey
   });
 })(typeof window !== 'undefined' ? window : globalThis);

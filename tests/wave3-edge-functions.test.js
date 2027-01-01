@@ -102,6 +102,11 @@ function createFakeDb(seed = {}, hooks = {}) {
         if (row.id == null) row.id = `gen-${idCounter++}`;
         const keys = (this.upsertOpts && this.upsertOpts.onConflict ? String(this.upsertOpts.onConflict).split(',') : []).map((s) => s.trim()).filter(Boolean);
         const idx = keys.length ? table.findIndex((r) => keys.every((k) => String(r[k]) === String(row[k]))) : -1;
+        // ignoreDuplicates = ON CONFLICT DO NOTHING: baris lama tetap, nol baris kembali.
+        if (idx >= 0 && this.upsertOpts && this.upsertOpts.ignoreDuplicates) {
+          calls.upserts.push({ table: this.table, row: plain(row), ignored: true });
+          return Promise.resolve({ data: [], error: null });
+        }
         if (idx >= 0) table[idx] = { ...table[idx], ...row };
         else table.push(row);
         calls.upserts.push({ table: this.table, row: plain(row) });
@@ -210,9 +215,9 @@ function loadTsModule(sandbox, relPath) {
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g, (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
   // B3: import helper bersama ../_shared/ di-inline dari file aslinya
   // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(
-      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(
+      fs.readFileSync(`supabase/functions/_shared/${shared}.ts`, 'utf8'),
       { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g, (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
   js = js.replace(/Deno\.serve\(/g, '__captureServe(');

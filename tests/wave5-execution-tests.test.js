@@ -266,9 +266,9 @@ function loadTsModule(sandbox, relPath) {
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g, (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
   // B3: import helper bersama ../_shared/ di-inline dari file aslinya
   // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(
-      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(
+      fs.readFileSync(`supabase/functions/_shared/${shared}.ts`, 'utf8'),
       { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g, (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
   js = js.replace(/Deno\.serve\(/g, '__captureServe(');
@@ -772,7 +772,7 @@ test('5.1 S5: PIN — 111111 hanya pin_all_same (bukan juga sequential)', () => 
   assert.deepEqual(codes(policy.validatePin('111111')), ['pin_all_same']);
   assert.equal(policy.firstPinError('111111'), 'PIN tidak boleh semua digit sama (mis. 111111).');
   assert.equal(policy.firstPinError('482917'), '');
-  assert.equal(policy.firstPinError('1234', { lang: 'en' }), 'PIN must not be a sequential run (e.g. 123456 or 654321).');
+  assert.equal(policy.firstPinError('012345', { lang: 'en' }), 'PIN must not be a sequential run (e.g. 123456 or 654321).');
 });
 
 test('5.1 S5: password — urutan 4 huruf/angka di mana saja ditolak', () => {

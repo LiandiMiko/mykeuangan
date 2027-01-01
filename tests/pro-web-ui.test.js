@@ -320,7 +320,8 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(patchScript, /compileSdkVersion: 36/);
   assert.match(patchScript, /android:allowBackup="false"/);
 
-  const deleteHtml = fs.readFileSync('web/delete-account.html', 'utf8');
+  // Gelombang 8: skrip halaman hapus akun pindah ke web/delete-account.js.
+  const deleteHtml = fs.readFileSync('web/delete-account.html', 'utf8') + fs.readFileSync('web/delete-account.js', 'utf8');
   assert.match(deleteHtml, /window\.APP_CONFIG/);
   assert.match(deleteHtml, /SUPABASE_URL/);
 
@@ -361,7 +362,7 @@ test('wave v3.16 bundles self-hosted offline vendors, native Capacitor 8 Android
   assert.match(fs.readFileSync('web/ui-feat-account.js', 'utf8'), /localStorage\.getItem\('lang'\) === 'en'/);
 
   const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-  assert.equal(pkg.version, '3.43.0');
+  assert.equal(pkg.version, '3.44.0');
   assert.ok(pkg.dependencies && pkg.dependencies['@capacitor/core']);
   assert.ok(pkg.scripts && pkg.scripts['cap:sync'] && pkg.scripts['vendors:fetch']);
 });

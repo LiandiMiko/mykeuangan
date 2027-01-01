@@ -2,6 +2,10 @@ name: Database regression (synthetic PostgreSQL)
 on:
   pull_request:
     branches: [main]
+  # G8: juga sesudah merge, supaya main yang sebenarnya (hasil gabungan
+  # beberapa PR) ikut diuji, bukan hanya tiap PR sendiri-sendiri.
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

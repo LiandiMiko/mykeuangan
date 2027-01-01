@@ -5,8 +5,10 @@ import {
 } from './core.ts';
 import { runReminders, sendReminderTest } from './reminders-bot.ts';
 import {
-  FX_KEEP_DAYS, compareFxWithPrevious, fxCandidateDates, fxPreviousSince, fxSourceUrls, parseFxPayload,
+  FX_KEEP_DAYS, FX_SECOND_SOURCE, compareFxWithPrevious, crossCheckFx, fxCandidateDates, fxPreviousSince,
+  fxSecondSourceUrl, fxSourceUrls, parseFxPayload, parseSecondSourcePayload,
 } from './fx-rates.ts';
+import type { FxRow } from './fx-rates.ts';
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
 // ALLOWED_ORIGIN wajib diisi (daftar origin dipisah koma, tanpa trailing
@@ -419,6 +421,36 @@ async function cronWatchdog() {
 // validasi TIDAK dilewati ke mirror lain (tidak memilih-milih data).
 // Hasil job hanya usulan: tidak ada kurs pengguna atau transaksi yang
 // ditulis di sini.
+//
+// G8: sebelum upsert, kurs dibandingkan dengan sumber kedua independen
+// (ECB lewat Frankfurter, toleransi 2%). Beda lebih besar = run error
+// tanpa tulis. Sumber kedua tidak tersedia (HTTP gagal, payload aneh,
+// data terlalu lama) = run tetap jalan dengan fx_check 'unavailable' dan
+// peringatan di hasil job; sumber pertama tetap dijaga rentang dan
+// pembanding hari-ke-hari di atas.
+type FxSecondCheck =
+  | { status: 'ok'; compared: number; skipped: string[] }
+  | { status: 'unavailable'; warning: string };
+
+async function fxSecondOpinion(rows: FxRow[], date: string): Promise<FxSecondCheck> {
+  const url = fxSecondSourceUrl(date);
+  if (!url) return { status: 'unavailable', warning: `${FX_SECOND_SOURCE}: tanggal tidak valid` };
+  let payload: unknown;
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return { status: 'unavailable', warning: `${FX_SECOND_SOURCE}: HTTP ${r.status}` };
+    payload = await r.json();
+  } catch {
+    return { status: 'unavailable', warning: `${FX_SECOND_SOURCE}: fetch gagal` };
+  }
+  const second = parseSecondSourcePayload(payload, { expectedDate: date });
+  if (!second.ok) return { status: 'unavailable', warning: `${FX_SECOND_SOURCE}: ${second.error}` };
+  const cross = crossCheckFx(rows, second);
+  if (!cross.ok) throw new Error(`fx_rates: ${cross.error}`);
+  if (!cross.compared.length) return { status: 'unavailable', warning: `${FX_SECOND_SOURCE}: tidak ada mata uang yang bisa dibandingkan` };
+  return { status: 'ok', compared: cross.compared.length, skipped: cross.skipped };
+}
+
 async function fxRatesDaily() {
   const todayIso = today();
   const fetchedAt = new Date().toISOString();
@@ -450,6 +482,8 @@ async function fxRatesDaily() {
       if (prev.error) throw new Error(`fx_rates baca kurs lama: ${prev.error.message}`);
       const jump = compareFxWithPrevious(parsed.rows, prev.data ?? []);
       if (!jump.ok) throw new Error(`fx_rates: ${jump.error}`);
+      const second = await fxSecondOpinion(parsed.rows, date);
+      if (second.status === 'unavailable') console.warn('fx_rates sumber kedua', second.warning);
       const { error } = await sb.from('fx_rates_daily').upsert(parsed.rows, { onConflict: 'currency,rate_date' });
       if (error) throw new Error(`fx_rates upsert: ${error.message}`);
       // Retensi sesudah kurs baru tersimpan: gagal purge tetap membuat
@@ -457,7 +491,13 @@ async function fxRatesDaily() {
       const cutoff = new Date(Date.parse(todayIso + 'T00:00:00Z') - FX_KEEP_DAYS * 86400000).toISOString().slice(0, 10);
       const purge = await sb.from('fx_rates_daily').delete({ count: 'exact' }).lt('rate_date', cutoff);
       if (purge.error) throw new Error(`fx_rates purge: ${purge.error.message}`);
-      return { written: parsed.rows.length, rate_date: date, purged: Number(purge.count) || 0 };
+      return {
+        written: parsed.rows.length, rate_date: date, purged: Number(purge.count) || 0,
+        fx_check: second.status,
+        ...(second.status === 'ok'
+          ? { fx_compared: second.compared, fx_skipped: second.skipped }
+          : { warning: second.warning }),
+      };
     }
   }
   throw new Error(`fx_rates: sumber kurs tidak tersedia (${lastFetchError})`);

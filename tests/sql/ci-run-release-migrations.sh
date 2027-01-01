@@ -82,3 +82,21 @@ apply supabase/migrations/20261231090100_dormancy_reminder_catchup.sql
 apply tests/sql/dormancy-grace-regression.sql
 apply tests/sql/dormancy-rebase-schedule-regression.sql
 apply tests/sql/dormancy-reminder-catchup-regression.sql
+# Gelombang 8 paket B (keamanan & privasi).
+# struk yatim + kuota dari storage, email tersamar di log
+# admin, dan penanda balasan chat Telegram belum terpasang.
+apply supabase/migrations/20270101090000_g8_receipt_integrity.sql
+apply tests/sql/g8-receipt-integrity-regression.sql
+apply tests/sql/g8-receipt-purge-flood-regression.sql
+apply tests/sql/rls-active-user-initplan-regression.sql
+apply supabase/migrations/20270101090100_g8_admin_log_email_mask.sql
+apply tests/sql/g8-admin-log-email-mask-regression.sql
+apply tests/sql/dormancy-reminder-catchup-regression.sql
+apply supabase/migrations/20270101090200_g8_telegram_unpaired.sql
+apply tests/sql/telegram-pending-kinds-regression.sql
+apply tests/sql/g8-telegram-unpaired-regression.sql
+# Gelombang 8 paket C: edge_errors + alarm per jam,
+# retensi tabel percobaan lewat purge_cron_logs; regresi retensi lama diulang.
+apply supabase/migrations/20270101090300_g8_edge_errors.sql
+apply tests/sql/g8-edge-errors-regression.sql
+apply tests/sql/cron-watchdog-regression.sql

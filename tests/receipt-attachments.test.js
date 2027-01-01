@@ -120,8 +120,12 @@ test('hapus transaksi + hapus akun membersihkan berkas storage', () => {
   for (const fn of ['delete-account', 'account-cleanup']) {
     const src = read(`supabase/functions/${fn}/index.ts`);
     assert.match(src, /removeReceiptFiles/);
-    assert.match(src, /from\('receipt-attachments'\)/);
+    // Gelombang 8: bucket + daftar berkas per prefix uid di helper bersama.
+    assert.match(src, /import \{[^}]*removeReceiptFiles[^}]*\} from '\.\.\/_shared\/receipt-storage\.ts';/);
   }
+  const shared = read('supabase/functions/_shared/receipt-storage.ts');
+  assert.match(shared, /export const RECEIPT_BUCKET = 'receipt-attachments';/);
+  assert.match(shared, /client\.storage\.from\(RECEIPT_BUCKET\)/);
 });
 
 test('offline: unggah/hapus foto masuk antrean + target = transaksi + rewrite localId', () => {

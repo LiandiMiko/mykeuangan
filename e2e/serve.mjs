@@ -1,9 +1,11 @@
 // Server statis dist/ untuk E2E lokal/CI — tanpa dependensi baru.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('../dist/', import.meta.url).pathname;
+const root = normalize(fileURLToPath(new URL('../dist/', import.meta.url)));
+const rootPrefix = root.endsWith(sep) ? root : root + sep;
 const port = 4173;
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -22,7 +24,7 @@ createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname);
     if (path === '/') path = '/index.html';
     const file = normalize(join(root, path));
-    if (!file.startsWith(normalize(root))) throw new Error('forbidden');
+    if (!file.startsWith(rootPrefix)) throw new Error('forbidden');
     const body = await readFile(file);
     res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
     res.end(body);

@@ -981,6 +981,35 @@
     });
   }
 
+  // G8: chip "kurs basi" di kartu Dompet (#walletFxStaleChip).
+  // Gerbang murah di modul eager ini: tanpa dompet valas tidak ada
+  // modul ui-kurs-usulan.js yang diunduh dan tidak ada query kurs.
+  function renderWalletFxStaleChip() {
+    const el = document.getElementById('walletFxStaleChip');
+    if (!el) return undefined;
+    const core = root.FinanceAnalysisCore;
+    const hasForeign = Boolean(root.isDataReady) && ((root.DB && root.DB.wallets) || []).some((w) => {
+      if (!w) return false;
+      const code = core && typeof core.walletCurrency === 'function'
+        ? core.walletCurrency(w) : String(w.currency || 'IDR').trim().toUpperCase();
+      return code !== 'IDR';
+    });
+    if (!hasForeign) {
+      el.classList.add('hide');
+      el.textContent = '';
+      return undefined;
+    }
+    if (root.mkKursUsulan && typeof root.mkKursUsulan.renderStaleChip === 'function') return root.mkKursUsulan.renderStaleChip();
+    if (!root.mkLazy || typeof root.mkLazy.ensureModules !== 'function') return undefined;
+    return root.mkLazy.ensureModules(['ui-kurs-usulan.js']).then(() => {
+      if (root.mkKursUsulan && typeof root.mkKursUsulan.renderStaleChip === 'function') return root.mkKursUsulan.renderStaleChip();
+      return undefined;
+    }).catch((e) => { console.error('fx stale chip (lazy) err:', e); });
+  }
+  if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
+    root.mkLazyRender.register('dashboard', 'renderWalletFxStaleChip', renderWalletFxStaleChip);
+  }
+
   // G5: kurs manual per pengguna. Hanya mata uang yang benar-benar
   // dipakai dompet pengguna yang ditampilkan; kosong = tidak ada
   // konversi (saldo tetap tampil terpisah). Tanggal kurs dicatat

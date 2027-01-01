@@ -133,6 +133,10 @@ const EXPECTED_MIGRATIONS = [
     // Gelombang 7: advisor database dan pengingat dormancy menyusul.
     '20261231090000_g7_db_advisor.sql',
     '20261231090100_dormancy_reminder_catchup.sql',
+    '20270101090000_g8_receipt_integrity.sql',
+    '20270101090100_g8_admin_log_email_mask.sql',
+    '20270101090200_g8_telegram_unpaired.sql',
+    '20270101090300_g8_edge_errors.sql',
 ];
 
 const TABLES_26 = [

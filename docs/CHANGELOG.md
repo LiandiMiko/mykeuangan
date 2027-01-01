@@ -4,6 +4,16 @@ Riwayat rilis yang dipindah dari `README.md`. Rilis terbaru di atas. Kartu "Yang
 
 ## Sorotan rilis terbaru
 
+**v3.44.0 · Gelombang 8 · Catat lebih cepat, perangkat lebih aman** — Form Catat dan Catat Kilat menampilkan sisa anggaran kategori dan memberi peringatan pada 80% atau saat anggaran terlewati. Histori yang kosong menawarkan Cari di semua periode. Dompet valas di Dashboard menandai kurs tersimpan yang perlu dicek. Palet Ctrl+K mengikuti bahasa aplikasi dan mencakup lebih banyak fitur. Kartu Langkah berikutnya di Dashboard membaca status dari data, dan kalkulator lunas utang memakai utang aktif termasuk tagihan kartu kredit dan PayLater. PIN baru wajib 6 digit (PIN lama 4–5 digit tetap membuka); di aplikasi Android PIN diikat ke Android Keystore bila tersedia, dan data lokal tidak ikut cadangan cloud maupun pemindahan ke HP baru. Pengaturan punya tombol Keluar dari semua perangkat dan daftar periksa HP hilang. Halaman web Hapus Akun kembali berfungsi dengan sesi terpisah. CSP membatasi koneksi ke host Supabase proyek sendiri, dan halaman menolak dibuka di dalam bingkai situs lain.
+
+**Layanan server yang dipasang sebelum rilis ini terbit**
+
+- Saat akun dihapus, server mencoba menghapus semua foto struk di folder akun, termasuk berkas tanpa catatan. Jika gagal, sebagian foto bisa tetap tersimpan. Kuota foto struk menghitung berkas yang benar-benar tersimpan.
+- Catatan baru log admin dan notifikasi admin menyimpan email tersamar. Catatan lama tidak diubah.
+- Bot Telegram membalas chat yang belum terhubung paling banyak sekali per jam, memproses /batch ganda hanya sekali, mencocokkan kurs harian dengan sumber kedua (selisih lebih dari 2% tidak disimpan), dan perintah /undo yang tidak berfungsi dihapus.
+
+[Audit 099](../anti-slop/audit-099-gelombang-8a-2026-12-31.md).
+
 **v3.43.0 · Gelombang 7 · Telegram, bahasa dan privasi** — Dialog akun, pemberitahuan sesi berakhir dan panel permintaan buka akun mengikuti bahasa aplikasi. Mode privat bot Telegram (nominal disembunyikan di balasan chat; ringkasan dan pengingat terjadwal tetap dikirim) bisa dinyalakan atau dimatikan dari Pengaturan (mematikan meminta konfirmasi). Evaluasi bulanan hanya menampilkan kenaikan terbesar bila periode lalu ada pengeluaran, dan estimasi target diberi label periode berjalan. Halaman tinjau struk dari bot memakai bahasa aplikasi. Minimal bayar kartu kredit/PayLater valas disimpan sampai sen, utang yang diarsipkan keluar dari daftar Jatuh tempo, dan Mini App Telegram memakai warna berkontras cukup di kelima tema. Saat Sembunyikan nominal aktif, notifikasi tagihan Android tidak memuat nama dan jumlah; salinan terenkripsi di perangkat dihapus saat keluar. `index.html` tidak lagi membawa komentar pengembang (muatan awal turun sekitar 33 KB gzip).
 
 **Layanan yang menyusul pada 31 Desember 2026**

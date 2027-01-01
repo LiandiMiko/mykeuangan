@@ -126,8 +126,10 @@
         .select('id,storage_path').eq('id', attachmentId).maybeSingle();
       if (error) throw friendlyMissing(error);
       if (!row) return { deletedReceiptAttachmentId: attachmentId, alreadyDeleted: true };
-      // Baris dulu, berkas kemudian: kegagalan hapus berkas menyisakan
-      // yatim tak terlihat (dilaporkan), bukan thumbnail rusak.
+      // Baris dulu, berkas kemudian: kegagalan hapus berkas tidak
+      // meninggalkan thumbnail rusak. Trigger server (Gelombang 8) juga
+      // mengantrekan path baris yang terhapus; account-cleanup menghapus
+      // berkas yang gagal dihapus di sini pada run hariannya.
       const deleted = await sb.from('transaction_attachments').delete().eq('id', attachmentId);
       fail(deleted.error);
       const removed = await sb.storage.from(BUCKET).remove([row.storage_path]);

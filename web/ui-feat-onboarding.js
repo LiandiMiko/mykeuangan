@@ -1,4 +1,4 @@
-/* global DB, Swal, callServer, refreshFromServer, getSwalClass, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, openAccountSettingsModal, openTelegramPairingModal, openForm, openGoalForm, addWallet, switchView, settingPayrollDay, t */
+/* global DB, Swal, callServer, refreshFromServer, renderHtml, getSwalClass, formatNominalInputValue, parseFormattedNominal, bindNominalInputs, openAccountSettingsModal, openTelegramPairingModal, openForm, openGoalForm, addWallet, switchView, settingPayrollDay, t */
 /* ============================================================
    FEATURES — 3-STEP NEW USER ONBOARDING WIZARD
    ============================================================ */
@@ -97,6 +97,9 @@
       DB.payrollDay = res.value;
       await refreshFromServer();
     }
+    // G8: konfirmasi = pengguna sudah memilih tanggal gajian (28 pun
+    // pilihan sah), jadi langkah gajian kartu Mulai ikut selesai.
+    if (res.isConfirmed && Number.isFinite(res.value)) markStartStepDone('payroll');
     return Boolean(res.isConfirmed || res.dismiss === Swal.DismissReason.cancel);
   }
 
@@ -279,6 +282,35 @@
     return state;
   }
 
+  // G8: langkah gajian dulu hanya dianggap selesai bila tanggalnya
+  // bukan 28 (bawaan) — pengguna yang memang gajian tanggal 28 tidak
+  // pernah bisa menyelesaikannya. Sekarang langkah ini juga selesai
+  // begitu dialog gajian DISIMPAN (flag done.payroll di
+  // mk_start_card_v1, sudah dihormati gerbang lazy startCardMayShow).
+  // settingPayrollDay (ui-recurring.js) tidak mengembalikan hasil,
+  // jadi "disimpan" dibaca dari perubahan DB.payrollDay atau dialog
+  // sukses payroll.saved yang terbuka sesudahnya; batal = keduanya tidak.
+  function payrollDialogSaved(before, after, visibleTitle, savedTitle) {
+    if (Number(after) !== Number(before)) return true;
+    return Boolean(visibleTitle) && String(visibleTitle) === String(savedTitle);
+  }
+
+  async function openPayrollAndMark() {
+    if (typeof settingPayrollDay !== 'function') return false;
+    const before = DB.payrollDay;
+    try { await settingPayrollDay(); } catch (_) { return false; }
+    let visibleTitle = '';
+    try {
+      if (typeof Swal !== 'undefined' && Swal && typeof Swal.isVisible === 'function' && Swal.isVisible()) {
+        const el = typeof Swal.getTitle === 'function' ? Swal.getTitle() : null;
+        visibleTitle = el ? String(el.textContent || '') : '';
+      }
+    } catch (_) { visibleTitle = ''; }
+    const saved = payrollDialogSaved(before, DB.payrollDay, visibleTitle, t('payroll.saved'));
+    if (saved) markStartStepDone('payroll');
+    return saved;
+  }
+
   function renderStartHereCard() {
     const card = document.getElementById('startHereCard');
     if (!card) return;
@@ -338,12 +370,191 @@
             panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
           }
         } else if (step === 'payroll') {
-          if (typeof settingPayrollDay === 'function') settingPayrollDay();
+          openPayrollAndMark().then(() => {
+            renderStartHereCard();
+            if (typeof root.renderNextStepsCardEntry === 'function') root.renderNextStepsCardEntry();
+          });
         }
         renderStartHereCard();
       });
     }
   }
 
-  Object.assign(root, { openOnboardingWizard, maybeRunNewUserOnboarding, renderStartHereCard, shouldShowStartCard, computeStartCardSteps, markStartStepDone, dismissStartCard });
+  // ============================================================
+  // G8: KARTU "LANGKAH BERIKUTNYA" — lanjutan kartu Mulai untuk
+  // pengguna yang pernah melihatnya (flag seen). Kartu Mulai sengaja
+  // tetap hilang di 2 dari 3 langkah (paritas gerbang lazy
+  // startCardMayShow di web/lazy-modules.js); langkah gajian yang
+  // tersisa pindah ke kartu ini. Status setiap langkah dibaca dari
+  // data, bukan dari ketukan:
+  //   budget   = ada baris budget
+  //   security = PIN aplikasi (mk_app_pin_hash) atau biometrik
+  //   telegram = api_getTelegramBotStatus().connected (sekali per sesi)
+  //   backup   = ada salinan cadangan lokal untuk akun ini (IndexedDB)
+  // Tutup -> nextDismissed; semua selesai -> nextComplete (gerbang
+  // eager di ui-feat-analytics.js berhenti memuat modul ini).
+  // ============================================================
+  const nextStepsStatus = { telegram: null, telegramLoading: null, backupCopies: null, backupLoading: null };
+
+  function hasDeviceLock() {
+    try {
+      return Boolean(localStorage.getItem('mk_app_pin_hash') || localStorage.getItem('mk_biolock_v1')
+        || localStorage.getItem('mk_biometric_pin_enabled') === '1');
+    } catch (_) { return false; }
+  }
+
+  function computeNextSteps(ext) {
+    const e = ext || {};
+    const start = computeStartCardSteps();
+    const payroll = start.steps.find((x) => x.id === 'payroll');
+    const steps = [];
+    if (payroll && !payroll.done) steps.push({ id: 'payroll', done: false });
+    steps.push({ id: 'budget', done: Boolean(DB.budgets && DB.budgets.length) });
+    steps.push({ id: 'security', done: hasDeviceLock() });
+    steps.push({ id: 'telegram', done: e.telegramConnected === true });
+    steps.push({ id: 'backup', done: Number(e.backupCopies) > 0 });
+    return steps;
+  }
+
+  function loadTelegramStatus() {
+    if (nextStepsStatus.telegram !== null) return Promise.resolve(nextStepsStatus.telegram);
+    if (nextStepsStatus.telegramLoading) return nextStepsStatus.telegramLoading;
+    if (typeof callServer !== 'function') return Promise.resolve(false);
+    nextStepsStatus.telegramLoading = Promise.resolve()
+      .then(() => callServer('api_getTelegramBotStatus'))
+      .then((res) => Boolean(res && res.connected))
+      .catch(() => false)
+      .then((connected) => { nextStepsStatus.telegram = connected; nextStepsStatus.telegramLoading = null; return connected; });
+    return nextStepsStatus.telegramLoading;
+  }
+
+  // Hanya membaca: bila basis data cadangan belum pernah dibuat,
+  // pembuatannya dibatalkan (tidak meninggalkan basis data kosong).
+  function countBackupCopies() {
+    if (nextStepsStatus.backupCopies !== null) return Promise.resolve(nextStepsStatus.backupCopies);
+    if (nextStepsStatus.backupLoading) return nextStepsStatus.backupLoading;
+    const uid = root.__mkAuthUserId || '';
+    const idb = root.indexedDB;
+    if (!uid || !idb || typeof idb.open !== 'function') return Promise.resolve(0);
+    nextStepsStatus.backupLoading = new Promise((resolve) => {
+      let req;
+      try { req = idb.open('mk-personal-revisions', 1); } catch (_) { resolve(0); return; }
+      req.onupgradeneeded = () => { try { req.transaction.abort(); } catch (_) { /* abaikan */ } };
+      req.onerror = () => resolve(0);
+      req.onblocked = () => resolve(0);
+      req.onsuccess = () => {
+        const db = req.result;
+        try {
+          const read = db.transaction('copies', 'readonly').objectStore('copies').get(uid);
+          read.onsuccess = () => { db.close(); resolve(Array.isArray(read.result) ? read.result.length : 0); };
+          read.onerror = () => { db.close(); resolve(0); };
+        } catch (_) { db.close(); resolve(0); }
+      };
+    }).then((n) => { nextStepsStatus.backupCopies = n; nextStepsStatus.backupLoading = null; return n; });
+    return nextStepsStatus.backupLoading;
+  }
+
+  const NEXT_STEP_ACTION = {
+    payroll: ['nextStepPayroll', '<i class="ph ph-calendar-check text-sm" aria-hidden="true"></i>'],
+    budget: ['nextStepBudget', '<i class="ph ph-chart-pie-slice text-sm" aria-hidden="true"></i>'],
+    security: ['openAccountSettingsModal', '<i class="ph ph-lock-key text-sm" aria-hidden="true"></i>'],
+    telegram: ['openTelegramPairingModal', '<i class="ph ph-telegram-logo text-sm" aria-hidden="true"></i>'],
+    backup: ['manageLocalRevisions', '<i class="ph ph-vault text-sm" aria-hidden="true"></i>']
+  };
+
+  function nextStepsCardHtml(steps) {
+    const doneCount = steps.filter((x) => x.done).length;
+    const rows = steps.map((step) => {
+      const [action, icon] = NEXT_STEP_ACTION[step.id];
+      const label = t('next.step_' + step.id);
+      if (step.done) {
+        return `<li class="flex items-center gap-2.5 min-h-11 px-3 py-2 rounded-2xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-500/20">
+          <span class="w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0"><i class="ph-bold ph-check text-xs" aria-hidden="true"></i></span>
+          <span class="flex-1 min-w-0 text-sm font-semibold text-slate-500 dark:text-slate-400 line-through decoration-slate-300 dark:decoration-slate-600 truncate">${escHtml(label)}</span>
+          <span class="sr-only">${escHtml(t('next.done'))}</span>
+        </li>`;
+      }
+      return `<li>
+        <button type="button" data-action="${action}" class="w-full min-h-11 flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 hover:border-brand/40 text-left transition-colors">
+          <span class="w-6 h-6 rounded-full bg-brand/10 text-brand dark:text-brand-ink flex items-center justify-center shrink-0">${icon}</span>
+          <span class="flex-1 min-w-0 text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">${escHtml(label)}</span>
+          <i class="ph ph-arrow-right text-slate-500 dark:text-slate-400 shrink-0" aria-hidden="true"></i>
+        </button>
+      </li>`;
+    }).join('');
+    const pct = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
+    return `<div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="nextStepsTitle" class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-tight"><span class="mk-tt-lead">${escHtml(t('next.title_lead'))}</span> <span class="mk-tt-rest">${escHtml(t('next.title_rest'))}</span></h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escHtml(t('next.sub'))}</p>
+          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">${escHtml(t('next.progress').replace('{done}', String(doneCount)).replace('{total}', String(steps.length)))}</p>
+        </div>
+        <button type="button" data-action="dismissNextStepsCard" aria-label="${escHtml(t('btn.tutup'))}" title="${escHtml(t('btn.tutup'))}" class="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0">
+          <i class="ph ph-x text-base" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="mt-3 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-labelledby="nextStepsTitle">
+        <div class="mk-next-steps-fill h-full rounded-full bg-brand" style="width:${pct}%"></div>
+      </div>
+      <ul class="mt-3 space-y-2">${rows}</ul>`;
+  }
+
+  function nextStepsCardVisible(state) {
+    const st = state || readStartCardState();
+    if (st.seen !== true || st.dismissed === true || st.nextDismissed === true || st.nextComplete === true) return false;
+    return !shouldShowStartCard();
+  }
+
+  function readNextFlags() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(START_CARD_KEY) || '{}') || {};
+      return { seen: raw.seen === true, dismissed: raw.dismissed === true, nextDismissed: raw.nextDismissed === true, nextComplete: raw.nextComplete === true };
+    } catch (_) { return {}; }
+  }
+
+  function writeNextFlag(flag) {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(START_CARD_KEY) || '{}') || {}; } catch (_) { raw = {}; }
+    raw[flag] = true;
+    try { localStorage.setItem(START_CARD_KEY, JSON.stringify(raw)); } catch (_) { /* abaikan */ }
+  }
+
+  async function renderNextStepsCard() {
+    const card = document.getElementById('nextStepsCard');
+    if (!card) return;
+    if (!nextStepsCardVisible(readNextFlags())) {
+      card.classList.add('hide');
+      return;
+    }
+    const [telegramConnected, backupCopies] = await Promise.all([loadTelegramStatus(), countBackupCopies()]);
+    if (!nextStepsCardVisible(readNextFlags())) { card.classList.add('hide'); return; }
+    const steps = computeNextSteps({ telegramConnected, backupCopies });
+    if (steps.every((x) => x.done)) {
+      writeNextFlag('nextComplete');
+      card.classList.add('hide');
+      return;
+    }
+    renderHtml(card, nextStepsCardHtml(steps));
+    card.classList.remove('hide');
+  }
+
+  function dismissNextStepsCard() {
+    writeNextFlag('nextDismissed');
+    const card = document.getElementById('nextStepsCard');
+    if (card) card.classList.add('hide');
+  }
+
+  function nextStepPayroll() {
+    return openPayrollAndMark().then(() => renderNextStepsCard());
+  }
+
+  function nextStepBudget() {
+    if (typeof switchView === 'function') switchView('budgeting');
+  }
+
+  Object.assign(root, {
+    openOnboardingWizard, maybeRunNewUserOnboarding, renderStartHereCard, shouldShowStartCard, computeStartCardSteps, markStartStepDone, dismissStartCard,
+    payrollDialogSaved, computeNextSteps, renderNextStepsCard, dismissNextStepsCard, nextStepPayroll, nextStepBudget,
+    __mkNextStepsSetBackupCopies: (n) => { nextStepsStatus.backupCopies = Number(n) || 0; }
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

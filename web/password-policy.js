@@ -43,7 +43,7 @@
       sequential: 'Password tidak boleh mengandung urutan berurutan 4 karakter atau lebih (mis. "1234" atau "abcd").',
       common_password: 'Password terlalu umum dan mudah ditebak. Gunakan kombinasi yang lebih unik.',
       contains_email: 'Password tidak boleh mengandung bagian dari alamat email Anda.',
-      pin_format: 'PIN harus 4 sampai 6 angka.',
+      pin_format: 'PIN harus 6 angka.',
       pin_all_same: 'PIN tidak boleh semua digit sama (mis. 111111).',
       pin_sequential: 'PIN tidak boleh berupa urutan berurutan (mis. 123456 atau 654321).'
     },
@@ -54,7 +54,7 @@
       sequential: 'Password must not contain a run of 4 or more sequential characters (e.g. "1234" or "abcd").',
       common_password: 'Password is too common and easy to guess. Choose something more unique.',
       contains_email: 'Password must not contain part of your email address.',
-      pin_format: 'PIN must be 4 to 6 digits.',
+      pin_format: 'PIN must be 6 digits.',
       pin_all_same: 'PIN must not be all the same digit (e.g. 111111).',
       pin_sequential: 'PIN must not be a sequential run (e.g. 123456 or 654321).'
     }
@@ -125,14 +125,16 @@
     return errors.length ? { ok: false, errors: errors } : { ok: true, errors: [] };
   }
 
-  // PIN: 4-6 digits, not all the same digit, not a sequential run.
+  // PIN baru: tepat 6 digit (Gelombang 8), tidak semua digit sama, bukan
+  // urutan. PIN lama 4-5 digit tetap bisa MEMBUKA kunci (verifikasi tidak
+  // lewat sini), lalu pengguna diminta menggantinya.
   // Returns the same { ok, errors } shape.
   function validatePin(pin, opts) {
     var lang = (opts && opts.lang) === 'en' ? 'en' : 'id';
     var errors = [];
     var p = typeof pin === 'string' ? pin : String(pin == null ? '' : pin);
     var add = function (code) { errors.push({ code: code, message: msg(code, lang) }); };
-    if (!/^\d{4,6}$/.test(p)) { add('pin_format'); return { ok: false, errors: errors }; }
+    if (!/^\d{6}$/.test(p)) { add('pin_format'); return { ok: false, errors: errors }; }
     if (/^(\d)\1+$/.test(p)) add('pin_all_same');
     var asc = true;
     var desc = true;

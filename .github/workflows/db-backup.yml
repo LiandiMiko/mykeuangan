@@ -99,6 +99,53 @@ jobs:
           env -u SUPABASE_DB_URL -u BACKUP_ENCRYPTION_PUBLIC_KEY \
             BACKUP_FILE="${backups[0]}" AGE_IDENTITY_FILE="$keydir/drill.agekey" \
             bash scripts/db-restore-drill.sh
+      # G8: arsip jangka panjang di bucket privat S3-compatible (Cloudflare
+      # R2 disarankan). Hanya bundel .tar.age (+ .sha256) yang SUDAH lolos
+      # latihan restore di langkah sebelumnya. Keempat secret kosong =
+      # dilewati dengan notice (perilaku lama); terisi sebagian = gagal
+      # (konfigurasi setengah jadi tidak boleh terlihat hijau). Retensi
+      # diatur lifecycle rule bucket, bukan workflow (docs/BACKUP-DB.md).
+      - name: Simpan backup terenkripsi ke bucket privat (opsional)
+        if: steps.gate.outputs.ran == 'true'
+        env:
+          BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+          BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          set_count=0
+          for v in BACKUP_S3_BUCKET BACKUP_S3_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -n "${!v}" ]; then set_count=$((set_count + 1)); fi
+          done
+          if [ "$set_count" -eq 0 ]; then
+            echo "::notice title=Arsip bucket dilewati::Secret BACKUP_S3_* belum diisi; backup hanya dibuktikan, tidak disimpan. Lihat docs/BACKUP-DB.md."
+            echo "Arsip bucket privat: dilewati (secret BACKUP_S3_* belum diisi)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$set_count" -ne 4 ]; then
+            echo "::error title=Arsip bucket salah konfigurasi::Isi keempat secret BACKUP_S3_BUCKET, BACKUP_S3_ENDPOINT, BACKUP_S3_ACCESS_KEY_ID, BACKUP_S3_SECRET_ACCESS_KEY (atau kosongkan semuanya)."
+            exit 1
+          fi
+          case "$BACKUP_S3_ENDPOINT" in
+            https://*) ;;
+            *) echo "::error title=Arsip bucket salah konfigurasi::BACKUP_S3_ENDPOINT wajib https://"; exit 1 ;;
+          esac
+          shopt -s nullglob
+          backups=("$RUNNER_TEMP"/backup-out/*.tar.age)
+          if [ "${#backups[@]}" -ne 1 ]; then
+            echo "::error::Harus ada tepat satu bundel .tar.age"
+            exit 1
+          fi
+          name="$(basename "${backups[0]}")"
+          for f in "${backups[0]}" "${backups[0]}.sha256"; do
+            aws s3 cp "$f" "s3://$BACKUP_S3_BUCKET/db-backup/$(basename "$f")" \
+              --endpoint-url "$BACKUP_S3_ENDPOINT" --only-show-errors --no-progress
+          done
+          echo "Arsip bucket privat: $name tersimpan di prefix db-backup/." >> "$GITHUB_STEP_SUMMARY"
       - name: Unggah backup terenkripsi (opt-in, 7 hari)
         if: steps.gate.outputs.ran == 'true' && vars.BACKUP_UPLOAD_ARTIFACT == 'true'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0

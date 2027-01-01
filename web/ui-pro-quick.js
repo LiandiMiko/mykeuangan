@@ -220,6 +220,13 @@
       ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
       : 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300';
     const tagsHtml = parsed.tags.map((tg) => `<span class="px-1.5 py-0.5 rounded bg-brand/10 text-brand dark:text-brand-ink">${escapeHtmlJS(tg)}</span>`).join(' ');
+    // G8: sisa budget kategori (helper yang sama dengan form transaksi).
+    const budgetLeft = root.mkBudgetLeft ? root.mkBudgetLeft.info(parsed.kategori, parsed.tanggal, parsed.tipe, quickWalletCurrency(parsed.walletId)) : null;
+    const budgetTone = budgetLeft && budgetLeft.level === 'over' ? 'text-rose-700 dark:text-rose-300'
+      : (budgetLeft && budgetLeft.level === 'warning' ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300');
+    const budgetHtml = budgetLeft
+      ? `<span class="block mt-1 ${budgetTone} font-bold tabular-nums"><i class="ph ph-piggy-bank" aria-hidden="true"></i> ${escapeHtmlJS(root.mkBudgetLeft.chipText(budgetLeft))}</span>`
+      : '';
     renderHtml(preview, `
       <span class="px-2 py-0.5 rounded-full ${badgeCls} font-bold mr-1">${escapeHtmlJS(parsed.tipe)}</span>
       <strong class="text-slate-800 dark:text-white mr-1">${escapeHtmlJS(formatRupiah(parsed.nominal).replace(',00', ''))}</strong>
@@ -227,7 +234,15 @@
       ${parsed.walletName ? ` · <span>${escapeHtmlJS(parsed.walletName)}</span>` : ''}
       · <span class="italic">${escapeHtmlJS(parsed.keterangan)}</span> ${tagsHtml}
       ${parsed.ruleInfo && parsed.ruleInfo.source ? `<span class="block mt-1 text-brand dark:text-brand-ink font-semibold">${escapeHtmlJS(ruleMarkerText(parsed.ruleInfo))}</span>` : ''}
+      ${budgetHtml}
     `);
+  }
+
+  function quickWalletCurrency(walletId) {
+    const w = (DB.wallets || []).find((x) => String(x.id) === String(walletId || ''));
+    const core = root.FinanceAnalysisCore;
+    if (w && core && typeof core.walletCurrency === 'function') return core.walletCurrency(w);
+    return String((w && w.currency) || 'IDR').toUpperCase();
   }
 
   async function saveQuickTransactionObject(txPayload) {
@@ -274,6 +289,7 @@
       });
       input.value = '';
       previewQuickAdd();
+      if (root.mkBudgetLeft) root.mkBudgetLeft.notifyAfterSave(parsed.kategori, parsed.tanggal, parsed.tipe, quickWalletCurrency(parsed.walletId));
       const quickTxId = savedData && savedData.transaction && savedData.transaction.id;
       if (quickTxId) {
         showQuickUndoToast(quickTxId, parsed.keterangan || parsed.kategori, parsed.nominal);

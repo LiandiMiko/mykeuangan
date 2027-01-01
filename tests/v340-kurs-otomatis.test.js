@@ -23,8 +23,8 @@ function loadTsModule(sandbox, relPath) {
   let js = stripTypeScriptTypes(read(relPath), { mode: 'strip' });
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g,
     (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(read('supabase/functions/_shared/supabase-key-from-env.ts'), { mode: 'strip' })
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(read(`supabase/functions/_shared/${shared}.ts`), { mode: 'strip' })
       .replace(/^export\s+/gm, ''));
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/([^'"]+)['"];?/g,
     (_m, names, mod) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __mods['./${mod}'];`);
@@ -300,8 +300,10 @@ test('v3.40 job fx_rates: sukses -> satu upsert 9 baris onConflict currency,rate
   const insert = db.calls.find((c) => c.table === 'cron_job_runs' && c.op === 'insert');
   assert.equal(insert.payload.job, 'fx_rates');
   assert.equal(insert.payload.invoked_by, 'cron');
-  assert.equal(f.calls.length, 1, 'mirror pertama hari ini sudah cukup');
-  assert.match(f.calls[0], /currency-api@\d{4}-\d{2}-\d{2}\//);
+  // G8: panggilan sisanya ke sumber kedua (Frankfurter), bukan mirror lain.
+  const primary = f.calls.filter((u) => !u.includes('api.frankfurter.dev'));
+  assert.equal(primary.length, 1, 'mirror pertama hari ini sudah cukup');
+  assert.match(primary[0], /currency-api@\d{4}-\d{2}-\d{2}\//);
   // Tidak ada penulisan data pengguna sama sekali.
   const tables = new Set(db.calls.filter((c) => c.table).map((c) => c.table));
   assert.deepEqual([...tables].sort(), ['cron_job_runs', 'fx_rates_daily']);
@@ -316,8 +318,9 @@ test('v3.40 job fx_rates: data hari ini belum terbit -> mirror lain lalu kemarin
   const res = await handler(cronReq());
   assert.equal(res.status, 200);
   assert.equal((await res.json()).rate_date, yesterday);
-  assert.equal(f.calls.length, 3);
-  assert.ok(f.calls[0].includes(`@${today}/`) && f.calls[1].startsWith(`https://${today}.`) && f.calls[2].includes(`@${yesterday}/`));
+  const primary = f.calls.filter((u) => !u.includes('api.frankfurter.dev'));
+  assert.equal(primary.length, 3);
+  assert.ok(primary[0].includes(`@${today}/`) && primary[1].startsWith(`https://${today}.`) && primary[2].includes(`@${yesterday}/`));
   const up = db.calls.find((c) => c.table === 'fx_rates_daily' && c.op === 'upsert');
   assert.ok(up.payload.every((r) => r.rate_date === yesterday));
 });
@@ -523,7 +526,7 @@ test('v3.40 manifest applied + docs/SETUP.md Step 81 terpasang + runner + jadwal
   const toml = read('supabase/config.toml');
   assert.match(toml, /\[functions\.telegram-bot\]\nverify_jwt = false/);
   const jobs = read('supabase/functions/telegram-bot/jobs.ts');
-  assert.match(jobs, /import \{\n  FX_KEEP_DAYS, compareFxWithPrevious, fxCandidateDates, fxPreviousSince, fxSourceUrls, parseFxPayload,\n\} from '\.\/fx-rates\.ts';/);
+  assert.match(jobs, /import \{\n  FX_KEEP_DAYS, FX_SECOND_SOURCE, compareFxWithPrevious, crossCheckFx, fxCandidateDates, fxPreviousSince,\n  fxSecondSourceUrl, fxSourceUrls, parseFxPayload, parseSecondSourcePayload,\n\} from '\.\/fx-rates\.ts';/);
   // L1: pembanding dibaca SEBELUM upsert.
   const fxFn = jobs.slice(jobs.indexOf('async function fxRatesDaily()'));
   assert.ok(fxFn.indexOf('compareFxWithPrevious(parsed.rows') < fxFn.indexOf(".upsert(parsed.rows"));

@@ -1,0 +1,55 @@
+# G8 paket C: pembaruan dependensi mingguan (Senin 06:00 WIB).
+# Minor + patch digabung satu PR per ekosistem; major tetap PR terpisah
+# supaya lompatan besar (mis. Capacitor, supabase-js) ditinjau sendiri.
+# Setiap PR tetap melewati CI biasa (deploy.yml, e2e.yml, dst.); action
+# GitHub diusulkan dalam bentuk SHA terpin seperti yang sudah dipakai.
+#
+# Catatan docker: repo belum punya Dockerfile. Image yang dipin ada di
+# `services:` workflow dan scripts/db-backup.sh (digest postgres:17),
+# yang tidak dipindai ekosistem docker; entri ini baru berguna begitu
+# Dockerfile ditambahkan.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+    commit-message:
+      prefix: chore(ci)
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+    commit-message:
+      prefix: chore(deps)
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 2
+    groups:
+      docker:
+        patterns: ['*']
+    commit-message:
+      prefix: chore(docker)

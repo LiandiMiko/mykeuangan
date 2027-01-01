@@ -8,7 +8,7 @@ import { confirmPreview, handleMediaMessage, handleInsight } from './ai.ts';
 import { handleBudget, checkBudgetAlert, handleRecurring } from './planning.ts';
 import {
   handleStatus, handleSaldo, handleBulan, handleTambah, handleFreeText,
-  handleKategori, handleHapus, handleUndo, handleBatch, handleCari,
+  handleKategori, handleHapus, handleBatch, handleCari,
 } from './commands.ts';
 import { buildCorsHeaders, handleJob } from './jobs.ts';
 import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
@@ -32,6 +32,24 @@ async function claimPreview(c:Ctx, nonce:string, replacement?:Any) {
     .gt('expires_at',new Date().toISOString()).select('payload').maybeSingle();
   if (error) throw error;
   return data?.payload ?? null;
+}
+
+// Gelombang 8: chat yang belum terpasang dibalas paling banyak sekali per
+// chat per jam; pesan berikutnya dalam jam yang sama diam. Penanda di
+// telegram_pending kind 'unpaired' (migrasi g8_telegram_unpaired):
+// penanda kedaluwarsa dibuang dulu, lalu insert atomik lewat kunci
+// primer (chat_id, kind). Insert gagal karena alasan apa pun = diam
+// (fail-closed: bot tidak boleh jadi corong spam).
+const UNPAIRED_REPLY_MS = 3_600_000;
+async function claimUnpairedReply(chat: number): Promise<boolean> {
+  const now = Date.now();
+  await sb.from('telegram_pending').delete().eq('chat_id', chat).eq('kind', 'unpaired')
+    .lt('expires_at', new Date(now).toISOString());
+  const { error } = await sb.from('telegram_pending').insert({
+    chat_id: chat, kind: 'unpaired', payload: {}, expires_at: new Date(now + UNPAIRED_REPLY_MS).toISOString(),
+  });
+  if (error && error.code !== '23505') console.error('unpaired throttle', error.code ?? 'error');
+  return !error;
 }
 
 async function handleCallback(c: Ctx, cbq: Any) {
@@ -140,7 +158,6 @@ async function handleMessage(c: Ctx, msg: Any) {
     '📅 transaksi bulan ini': () => handleBulan(c),
     '🏷️ kelola kategori': () => handleKategori(c, ''),
     '📚 lihat kategori': () => handleKategori(c, ''),
-    '↩️ undo terakhir': () => handleUndo(c),
     '📈 budget': () => handleBudget(c, ''),
     '🔄 recurring': () => handleRecurring(c, ''),
     '💡 insight ai': () => handleInsight(c),
@@ -156,7 +173,6 @@ async function handleMessage(c: Ctx, msg: Any) {
   if (cmd === '/saldo' || cmd === 'saldo') return handleSaldo(c);
   if (cmd === '/bulan' || cmd === 'bulan') return handleBulan(c);
   if (cmd === '/hapus' || cmd === 'hapus') return handleHapus(c);
-  if (cmd === '/undo' || cmd === 'undo') return handleUndo(c);
   if (cmd === '/insight' || cmd === 'insight' || cmd === '/analisis') return handleInsight(c);
   if (/^\/?(pengingat|reminders?)(\s|$)/i.test(text)) return handlePengingat(c, text.replace(/^\/?(pengingat|reminders?)\s*/i, ''));
   if (/^\/?(kategori)(\s|$)/i.test(text)) return handleKategori(c, text.replace(/^\/?kategori\s*/i, '').trim());
@@ -329,7 +345,11 @@ Deno.serve(async (req) => {
 
     const { data: reg, error: regErr } = await sb.from('telegram_chats').select('user_id').eq('chat_id', chat).maybeSingle();
     if (regErr) throw regErr;
-    if (!reg) { await sendWithToken(requestToken, chat, `🔒 Chat belum terhubung. Buka Pengaturan → Telegram di MyKeuGuech, lalu gunakan tautan pairing pribadi. Jangan bagikan kode.\n<code>chat_id: ${chat}</code>`); return new Response('ok'); }
+    if (!reg) {
+      if (!await claimUnpairedReply(chat)) return new Response('ok');
+      await sendWithToken(requestToken, chat, `🔒 Chat belum terhubung. Buka Pengaturan → Telegram di MyKeuGuech, lalu gunakan tautan pairing pribadi. Jangan bagikan kode.\n<code>chat_id: ${chat}</code>`);
+      return new Response('ok');
+    }
     if (knownUid && reg.user_id !== knownUid) { await sendWithToken(requestToken, chat, '🔒 Bot pribadi ini terhubung ke akun lain.'); return new Response('ok'); }
     if (!await isActiveUser(reg.user_id)) { await sendWithToken(requestToken, chat, 'Akun ini sedang dinonaktifkan.'); return new Response('ok'); }
 

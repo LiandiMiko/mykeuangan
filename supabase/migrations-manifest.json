@@ -625,6 +625,34 @@
       "name": "dormancy_reminder_catchup",
       "ledgerVersion": "20261231082620",
       "status": "applied"
+    },
+    {
+      "file": "20270101090000_g8_receipt_integrity.sql",
+      "version": "20270101090000",
+      "name": "g8_receipt_integrity",
+      "ledgerVersion": "20270101083548",
+      "status": "applied"
+    },
+    {
+      "file": "20270101090100_g8_admin_log_email_mask.sql",
+      "version": "20270101090100",
+      "name": "g8_admin_log_email_mask",
+      "ledgerVersion": "20270101083614",
+      "status": "applied"
+    },
+    {
+      "file": "20270101090200_g8_telegram_unpaired.sql",
+      "version": "20270101090200",
+      "name": "g8_telegram_unpaired",
+      "ledgerVersion": "20270101083625",
+      "status": "applied"
+    },
+    {
+      "file": "20270101090300_g8_edge_errors.sql",
+      "version": "20270101090300",
+      "name": "g8_edge_errors",
+      "ledgerVersion": "20270101083654",
+      "status": "applied"
     }
   ]
 }

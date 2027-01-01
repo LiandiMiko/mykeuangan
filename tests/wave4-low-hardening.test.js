@@ -463,7 +463,8 @@ test('4.4 tombol batal recovery berlabel "Akhiri Sesi & Tutup" dan memanggil end
 });
 
 test('4.4 delete-account.html: akun ber-password selalu mengirim kata sandi untuk verifikasi ulang; akun Google-only mengirim oauth_token; bidang email saja yang disembunyikan saat sesi aktif', () => {
-  const page = fs.readFileSync('web/delete-account.html', 'utf8');
+  // Gelombang 8: skrip halaman pindah ke web/delete-account.js.
+  const page = fs.readFileSync('web/delete-account.html', 'utf8') + fs.readFileSync('web/delete-account.js', 'utf8');
   // Jalur password (perilaku lama, Gelombang 4): kata sandi dikirim.
   assert.match(page, /invokeBody = \{ confirmation: 'HAPUS', password: password \}/);
   assert.match(page, /invoke\('delete-account', \{ body: invokeBody \}\)/);

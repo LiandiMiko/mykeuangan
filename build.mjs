@@ -582,6 +582,34 @@ function buildVersionManifest(pkg, updatesHtml) {
   };
 }
 
+// Gelombang 8: CSP connect-src memakai host persis proyek Supabase dari
+// web/config.js, bukan *.supabase.co (wildcard mengizinkan exfiltrasi ke
+// proyek Supabase mana pun milik penyerang). Bukan https atau tidak
+// terbaca = build gagal, supaya CSP tidak pernah dilonggarkan diam-diam.
+function supabaseHostFromConfig(cfgSource) {
+  const m = cfgSource.match(/["']?SUPABASE_URL["']?\s*:\s*["']([^"']+)["']/);
+  if (!m) throw new Error('web/config.js: SUPABASE_URL tidak ditemukan untuk CSP connect-src.');
+  let url;
+  try {
+    url = new URL(m[1]);
+  } catch {
+    throw new Error('web/config.js: SUPABASE_URL bukan URL valid untuk CSP connect-src.');
+  }
+  if (url.protocol !== 'https:' || url.username || url.password || !/^[a-z0-9.-]+$/i.test(url.hostname)) {
+    throw new Error('web/config.js: SUPABASE_URL wajib https://<host> untuk CSP connect-src.');
+  }
+  return url.host;
+}
+
+function pinSupabaseConnectSrc(html, host, label) {
+  const wildcard = 'https://*.supabase.co wss://*.supabase.co';
+  const parts = html.split(wildcard);
+  if (parts.length !== 2) {
+    throw new Error(`${label}: CSP connect-src harus memuat "${wildcard}" tepat sekali (ketemu ${parts.length - 1}).`);
+  }
+  return parts.join(`https://${host} wss://${host}`);
+}
+
 function buildHtmlBundle(config, appVersion) {
   let html = read('Index');
   if (appVersion) {
@@ -621,6 +649,7 @@ function buildHtmlBundle(config, appVersion) {
   html = html.replace(playCdnRegex, '<link rel="stylesheet" href="./vendor/tailwind.min.css">');
   html = rewriteLocalVendorTags(html);
   if (/<\?/.test(html)) throw new Error('Masih ada scriptlet Apps Script (<? ... ?>) yang belum diganti.');
+  html = pinSupabaseConnectSrc(html, supabaseHostFromConfig(config), 'src/Index.html');
   return html;
 }
 
@@ -642,6 +671,8 @@ if (/sb_secret_[A-Za-z0-9_-]{8,}/.test(config) ||
     /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*(?:cm9sZSI6InNlcnZpY2Vfcm9sZSI|InJvbGUiOiJzZXJ2aWNlX3JvbGUi|CJyb2xlIjoic2VydmljZV9yb2xlI)/.test(config)) {
   throw new Error('web/config.js memuat kunci RAHASIA (sb_secret_/service_role) — config klien hanya boleh publishable/anon key. Periksa salah tempel, dan anggap kunci itu bocor bila pernah ter-deploy.');
 }
+
+const supabaseHost = supabaseHostFromConfig(config);
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const updatesHtml = read('updates');
@@ -681,6 +712,11 @@ const appAssets = [...appFiles.keys()].map((rel) => `./${rel}`);
 // Pembaruan pertama dibuka — bukan bagian index.html lagi.
 fs.writeFileSync(path.join(OUT, 'updates.html'), updatesHtml);
 appAssets.push('./updates.html');
+// Anti-clickjacking (Gelombang 8): skrip sinkron kecil di <head> aplikasi
+// dan halaman hapus akun. Di root dist, bukan app/, karena tag app wajib
+// defer; ikut precache supaya load offline tidak gagal memuatnya.
+fs.writeFileSync(path.join(OUT, 'anti-frame.js'), fs.readFileSync(path.join(WEB, 'anti-frame.js')));
+appAssets.push('./anti-frame.js');
 
 const vendorAssets = copyVendorDir(VENDOR_ROOT, path.join(OUT, 'vendor'), './vendor');
 
@@ -755,12 +791,16 @@ for (const staticPage of ['privacy.html', 'terms.html', 'landing.html', 'robots.
   const srcPage = path.join(WEB, staticPage);
   if (fs.existsSync(srcPage)) fs.copyFileSync(srcPage, path.join(OUT, staticPage));
 }
+// Gelombang 8: halaman hapus akun tanpa skrip inline — config dari
+// ./app/config.js (berkas yang sama dengan aplikasi), logika halaman dari
+// ./delete-account.js, CSP connect-src dipin ke host proyek.
 const deletePageSrc = path.join(WEB, 'delete-account.html');
 if (fs.existsSync(deletePageSrc)) {
-  const deleteHtml = fs.readFileSync(deletePageSrc, 'utf8')
+  const deleteHtml = pinSupabaseConnectSrc(fs.readFileSync(deletePageSrc, 'utf8'), supabaseHost, 'web/delete-account.html')
     .replace('<!-- __SUPABASE_SCRIPT__ -->', resolveSupabaseTag())
-    .replace('<!-- __MYKEU_CONFIG__ -->', `<script>\n${config}\n</script>`);
+    .replace('<!-- __MYKEU_CONFIG__ -->', '<script src="./app/config.js"></script>');
   fs.writeFileSync(path.join(OUT, 'delete-account.html'), deleteHtml);
+  fs.copyFileSync(path.join(WEB, 'delete-account.js'), path.join(OUT, 'delete-account.js'));
 }
 
 process.stdout.write(`✅ ${OUT}/index.html (${Math.round(html.length / 1024)} KB) + ${appFiles.size} file di ${OUT}/app/\n`);

@@ -75,6 +75,175 @@
       const active = c === current;
       return `<button type="button" ${mkActionAttrs('pickFormCategory', [c])} aria-pressed="${active}" class="min-h-11 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors shrink-0 ${active ? 'bg-brand text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-brand/10 hover:text-brand dark:hover:text-brand-ink text-slate-700 dark:text-slate-200'}">${escapeHtmlJS(c)}</button>`;
     }).join(''));
+    syncFormBudgetChip();
+  }
+
+  // ============================================================
+  // Gelombang 8 (UX cepat): sisa budget kategori pengeluaran.
+  // Angkanya dari summarizePeriod (lewat mkAgg.summary), sumber yang
+  // sama dengan halaman Budgeting: plan = jumlah budget, realisasi =
+  // pengeluaran rupiah non-utang di siklus tanggal transaksi. Ambang
+  // sama dengan bot Telegram (planning.ts checkBudgetAlert): <80%
+  // diam, 80–100% peringatan, >100% lewat. Nominal ikut mode
+  // sembunyikan nominal karena memakai formatRupiah.
+  // ============================================================
+  function budgetLevelOf(percent) {
+    if (percent > 100) return 'over';
+    if (percent >= 80) return 'warning';
+    return 'ok';
+  }
+
+  function budgetRemainingInfo(kategori, tanggal, tipe, currency) {
+    if (tipe !== 'Pengeluaran') return null;
+    if (String(currency || 'IDR').toUpperCase() !== 'IDR') return null;
+    const lib = typeof FinanceAnalysis !== 'undefined' ? FinanceAnalysis : root.FinanceAnalysis;
+    if (!lib || typeof lib.summarizePeriod !== 'function') return null;
+    const cat = String(kategori || '').trim();
+    if (!cat) return null;
+    const nonFlow = lib.isNonFlowCategory || lib.isDebtCategory;
+    if (typeof nonFlow === 'function' && nonFlow(cat)) return null;
+    const date = /^\d{4}-\d{2}-\d{2}/.test(String(tanggal || '')) ? String(tanggal).slice(0, 10)
+      : (typeof localToday === 'function' ? localToday() : '');
+    if (!date || typeof cycleOfDate !== 'function') return null;
+    const period = cycleOfDate(date);
+    const summary = root.mkAgg && typeof root.mkAgg.summary === 'function'
+      ? root.mkAgg.summary(period)
+      : lib.summarizePeriod(DB.budgets || [], DB.transactions || [], period, DB.payrollDay);
+    const key = typeof lib.normalizeCategoryKey === 'function' ? lib.normalizeCategoryKey(cat) : cat.toLocaleLowerCase();
+    const normalize = (v) => (typeof lib.normalizeCategoryKey === 'function' ? lib.normalizeCategoryKey(v) : String(v || '').trim().toLocaleLowerCase());
+    const row = ((summary && summary.rows) || []).find((r) => normalize(r.category) === key);
+    if (!row || !(Number(row.plan) > 0)) return null;
+    // Halaman Budgeting memakai plan = budget + rollover (sinking fund).
+    let rolloverAmount = 0;
+    if (typeof lib.computeBudgetRollovers === 'function') {
+      try {
+        const rollovers = root.mkAgg && typeof root.mkAgg.rollovers === 'function'
+          ? root.mkAgg.rollovers(period)
+          : lib.computeBudgetRollovers(DB.budgets || [], DB.transactions || [], period, DB.payrollDay);
+        const entry = rollovers && rollovers.byCategoryKey && rollovers.byCategoryKey.get(key);
+        rolloverAmount = entry ? (Number(entry.rolloverAmount) || 0) : 0;
+      } catch (_) { rolloverAmount = 0; }
+    }
+    const plan = row.plan + rolloverAmount;
+    const percent = (row.actual / plan) * 100;
+    return {
+      category: row.category,
+      period,
+      plan,
+      actual: row.actual,
+      remaining: plan - row.actual,
+      percent,
+      level: budgetLevelOf(percent)
+    };
+  }
+
+  const budgetMoney = (n) => formatRupiah(n).replace(',00', '');
+
+  function budgetChipText(info) {
+    if (!info) return '';
+    if (info.remaining >= 0) {
+      return t('form.budget_left').replace('{left}', () => budgetMoney(info.remaining)).replace('{plan}', () => budgetMoney(info.plan));
+    }
+    return t('form.budget_over').replace('{over}', () => budgetMoney(-info.remaining)).replace('{plan}', () => budgetMoney(info.plan));
+  }
+
+  function budgetAlertText(info) {
+    if (!info || info.level === 'ok') return '';
+    const hidden = Boolean(root.hideNominal);
+    const over = info.level === 'over';
+    const key = hidden
+      ? (over ? 'form.budget_alert_hidden_over' : 'form.budget_alert_hidden_warn')
+      : (over ? 'form.budget_alert_over' : 'form.budget_alert_warn');
+    return t(key)
+      .replace('{cat}', () => info.category)
+      .replace('{pct}', () => String(Math.round(info.percent)))
+      .replace('{left}', () => budgetMoney(Math.max(0, info.remaining)))
+      .replace('{over}', () => budgetMoney(Math.max(0, -info.remaining)));
+  }
+
+  const BUDGET_CHIP_TONE = {
+    ok: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-500/25',
+    warning: 'bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200/80 dark:border-amber-500/25',
+    over: 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-200/80 dark:border-rose-500/25'
+  };
+  const BUDGET_CHIP_ICON = {
+    ok: '<i class="ph ph-piggy-bank text-sm shrink-0" aria-hidden="true"></i>',
+    warning: '<i class="ph ph-warning-circle text-sm shrink-0" aria-hidden="true"></i>',
+    over: '<i class="ph ph-warning text-sm shrink-0" aria-hidden="true"></i>'
+  };
+
+  function formBudgetChipEl() {
+    let chip = document.getElementById('tr_budget_left');
+    if (chip) return chip;
+    const anchor = document.getElementById('tr_kategori_chips');
+    if (!anchor || typeof document.createElement !== 'function' || typeof anchor.insertAdjacentElement !== 'function') return null;
+    chip = document.createElement('p');
+    chip.setAttribute('id', 'tr_budget_left');
+    chip.id = 'tr_budget_left';
+    chip.setAttribute('aria-live', 'polite');
+    chip.className = 'hide';
+    anchor.insertAdjacentElement('afterend', chip);
+    return chip;
+  }
+
+  function syncFormBudgetChip() {
+    const chip = formBudgetChipEl();
+    if (!chip) return;
+    const info = budgetRemainingInfo(
+      (document.getElementById('tr_kategori') || {}).value,
+      (document.getElementById('tr_tanggal') || {}).value,
+      (document.getElementById('tr_tipe') || {}).value,
+      formWalletCurrency()
+    );
+    if (!info) {
+      chip.classList.add('hide');
+      chip.textContent = '';
+      return;
+    }
+    chip.className = 'mk-budget-chip mt-2 inline-flex max-w-full items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold tabular-nums ' + BUDGET_CHIP_TONE[info.level];
+    chip.setAttribute('title', t('form.budget_chip_label'));
+    renderHtml(chip, `${BUDGET_CHIP_ICON[info.level]}<span class="sr-only">${escapeHtmlJS(t('form.budget_chip_label'))}: </span><span class="truncate">${escapeHtmlJS(budgetChipText(info))}</span>`);
+  }
+
+  function showBudgetAlertToast(info) {
+    const text = budgetAlertText(info);
+    if (!text || typeof document === 'undefined' || !document.body) return false;
+    const prev = document.getElementById('mkBudgetToast');
+    if (prev && typeof prev.remove === 'function') prev.remove();
+    const toast = document.createElement('div');
+    toast.setAttribute('id', 'mkBudgetToast');
+    toast.id = 'mkBudgetToast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    const tone = info.level === 'over'
+      ? 'border-rose-300 dark:border-rose-500/40'
+      : 'border-amber-300 dark:border-amber-500/40';
+    toast.className = 'mk-toast mk-toast-budget fixed left-4 right-4 sm:left-auto sm:right-4 z-50 sm:max-w-sm bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-2xl shadow-2xl border ' + tone;
+    const icon = info.level === 'over'
+      ? '<i class="ph ph-warning text-lg shrink-0 text-rose-400 dark:text-rose-600" aria-hidden="true"></i>'
+      : '<i class="ph ph-warning-circle text-lg shrink-0 text-amber-400 dark:text-amber-600" aria-hidden="true"></i>';
+    renderHtml(toast, `<div class="p-3.5 flex items-center gap-2.5">
+        ${icon}
+        <span class="text-xs font-semibold leading-snug tabular-nums min-w-0">${escapeHtmlJS(text)}</span>
+      </div>`);
+    document.body.appendChild(toast);
+    const open = () => { toast.dataset.open = 'true'; };
+    if (typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(open); else open();
+    const close = () => {
+      delete toast.dataset.open;
+      root.setTimeout(() => { if (typeof toast.remove === 'function') toast.remove(); }, 220);
+    };
+    root.setTimeout(close, 6000);
+    return true;
+  }
+
+  function notifyBudgetAfterSave(kategori, tanggal, tipe, currency) {
+    try {
+      return showBudgetAlertToast(budgetRemainingInfo(kategori, tanggal, tipe, currency));
+    } catch (e) {
+      console.error('[budget toast] err:', e);
+      return false;
+    }
   }
   function pickFormCategory(name) {
     const select = document.getElementById('tr_kategori');
@@ -200,6 +369,7 @@
       }
     }
     updateNominalCurrencyLabel();
+    syncFormBudgetChip();
   }
 
   function bindNominalFormatters() {
@@ -214,6 +384,14 @@
       }
     }
     updateNominalCurrencyLabel();
+    // G8: chip sisa budget ikut kategori dan tanggal (siklus) terpilih.
+    ['tr_kategori', 'tr_tanggal'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el && el.dataset.budgetBound !== '1') {
+        el.dataset.budgetBound = '1';
+        el.addEventListener('change', syncFormBudgetChip);
+      }
+    });
     bindNominalInputs(['tr_nominal', 'tr_split_amount', 'tr_reimburse_amount', 'budgetJumlah']);
     const noteEl = document.getElementById('tr_keterangan');
     if (noteEl && noteEl.dataset.growBound !== '1') {
@@ -613,6 +791,8 @@
       // Fase 4: ingat kategori terakhir per tipe (untuk default +
       // chip di form berikutnya).
       rememberCategory(p.tipe, p.kategori);
+      // G8: peringatan budget >=80% / >100% dari data yang baru segar.
+      notifyBudgetAfterSave(p.kategori, p.tanggal, p.tipe, p.currency);
       // Gelombang 8: bunyi koin + getar halus (hanya tema Pixel),
       // tepat saat transaksi benar-benar tersimpan.
       if (typeof root.mkPixelFeedback === 'function') { try { root.mkPixelFeedback('coin'); } catch (_) { /* abaikan */ } }
@@ -1212,6 +1392,14 @@
   }
 
   document.addEventListener('DOMContentLoaded', bindNominalFormatters);
+
+  root.mkBudgetLeft = {
+    info: budgetRemainingInfo,
+    chipText: budgetChipText,
+    alertText: budgetAlertText,
+    syncChip: syncFormBudgetChip,
+    notifyAfterSave: notifyBudgetAfterSave
+  };
 
   Object.assign(root, {
     openForm, setFormType, pickFormCategory, renderCategoryChips, setFormFieldError, clearFormErrors, addQuickNominalAmount, resetQuickNominalAmount,

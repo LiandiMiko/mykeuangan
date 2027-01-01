@@ -73,6 +73,7 @@
     client_errors: 'log diagnostik teknis; hanya admin yang bisa membaca',
     delete_account_password_failures: 'penghitung keamanan hapus akun; hanya server',
     gemini_quota_usage: 'kuota teknis fitur AI; hanya server',
+    receipt_purge_queue: 'antrean teknis penghapusan berkas struk yang sudah dilepas, hanya dapat diakses server',
     refresh_prices_rate_limits: 'pembatas laju refresh harga; hanya server',
     reminder_deliveries: 'catatan anti-dobel pengingat; hanya server',
     split_transaction_receipts: 'kuitansi idempotensi split; tidak bisa dibaca klien',

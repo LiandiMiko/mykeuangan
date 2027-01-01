@@ -1,6 +1,6 @@
 <!-- ================= RIWAYAT PEMBARUAN ================= -->
-<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-31-v3.43.0"
-  data-latest-version="v3.43.0">
+<div id="view-updates" class="view-section space-y-6 hide fade-in" data-latest-release="2026-12-31-v3.44.0"
+  data-latest-version="v3.44.0">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mk-page-header">
     <div class="flex items-start gap-3">
       <div
@@ -19,7 +19,7 @@
       <span
         class="inline-flex items-center gap-1.5 min-h-11 px-3.5 py-2 rounded-2xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold border border-brand/20">
         <i class="ph ph-tag text-sm" aria-hidden="true"></i>
-        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.43.0</strong></span>
+        <span><span data-i18n="updates.current_version">Versi saat ini</span>: <strong>Update v3.44.0</strong></span>
       </span>
       <button type="button" id="btnCheckAppUpdate" data-action="checkRemoteAppUpdate" data-args='[{"manual": true}]'
         class="min-h-11 px-3.5 py-2 rounded-2xl bg-brand text-white hover:opacity-95 text-xs font-bold transition-opacity flex items-center gap-1.5 shadow-xs">
@@ -67,7 +67,7 @@
           class="w-full min-h-11 pl-10 pr-4 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-white outline-none focus:ring-2 focus:ring-brand">
       </div>
       <p id="updatesCountLabel" class="text-xs font-semibold text-slate-500 dark:text-slate-400 shrink-0 tabular-nums"
-        aria-live="polite">Menampilkan 116 rilis</p>
+        aria-live="polite">Menampilkan 117 rilis</p>
     </div>
     <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter topik pembaruan">
       <button type="button" data-updates-topic="all" data-action="setUpdatesTopic" data-args='["all"]'
@@ -91,13 +91,13 @@
   <!-- RELEASE LIST -->
   <section id="updatesList" class="space-y-4" aria-labelledby="updates-page-title">
     <!-- LATEST RELEASE (OPEN CARD) -->
-    <article data-release-card data-release-id="2026-12-31-v3.43.0" data-topics="security ui-ux reports"
+    <article data-release-card data-release-id="2026-12-31-v3.44.0" data-topics="security ui-ux reports"
       class="bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-brand/30 dark:border-brand/40 mk-card-surface p-4 sm:p-6" data-has-en>
       <div class="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-6">
         <div class="border-b border-slate-100 dark:border-slate-800 pb-3 sm:border-b-0 sm:border-r sm:pb-0 sm:pr-5">
           <div class="flex flex-wrap items-center gap-1.5 mb-2">
             <span class="px-2 py-0.5 rounded-full bg-brand text-white text-xs font-extrabold uppercase tracking-wider" data-i18n="updates.badge_latest">Terbaru</span>
-            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.43.0</span>
+            <span class="px-2 py-0.5 rounded-full bg-brand/10 text-brand dark:text-brand-ink text-xs font-extrabold">v3.44.0</span>
           </div>
           <time datetime="2026-12-31" class="block text-brand dark:text-brand-ink">
             <span class="block text-3xl font-black leading-none text-brand dark:text-brand-ink tabular-nums">31</span>
@@ -105,7 +105,91 @@
           </time>
         </div>
         <div class="min-w-0">
-          <h3 class="text-base font-bold">Update v3.43.0: <span data-i18n="updates.v3430_lead">Gelombang 7</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3430_rest">· Telegram, bahasa dan privasi</span></h3>
+          <h3 class="text-base font-bold">Update v3.44.0: <span data-i18n="updates.v3440_lead">Gelombang 8</span> <span class="text-brand dark:text-brand-ink" data-i18n="updates.v3440_rest">· Catat lebih cepat, perangkat lebih aman</span></h3>
+          <dl class="mt-3 space-y-2 text-sm">
+            <dt class="font-semibold">Lihat sisa anggaran saat mencatat <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["catat"]' aria-label="Lihat langsung: Lihat sisa anggaran saat mencatat"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Form Catat dan Catat Kilat menampilkan sisa anggaran kategori periode ini, misalnya Sisa Rp300.000 dari Rp1.000.000. Sesudah menyimpan, peringatan muncul bila pemakaian mencapai 80% atau melewati anggaran. Angkanya ikut tersembunyi saat Sembunyikan nominal aktif.</dd>
+            <dt class="font-semibold">Cari transaksi lama dari Histori <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="Lihat langsung: Cari transaksi lama dari Histori"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Bila filter Histori tidak menemukan apa pun di periode ini, ketuk Cari di semua periode. Laporan terbuka dengan kata kunci dan dompet yang sama, dari transaksi tertua sampai terbaru.</dd>
+            <dt class="font-semibold">Tanda kurs valas perlu dicek <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Tanda kurs valas perlu dicek"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Bila kamu punya dompet valas, daftar dompet di Dashboard menampilkan tanggal kurs tersimpan dan selisihnya dari usulan kurs hari ini. Ketuk Pakai untuk memperbarui kurs. Saldo tidak berubah sebelum kamu menekan Pakai.</dd>
+            <dt class="font-semibold">Palet perintah Ctrl+K lebih lengkap</dt>
+            <dd>Palet mengikuti bahasa aplikasi dan bisa membuka Zakat, Arisan, PayLater &amp; Kartu Kredit, Lampiran SPT, Amplop Ramadan &amp; Lebaran, Kilas Balik, Transfer Antar Dompet, Cadangan Lokal serta Pola Tagihan, juga lewat kata lain yang mirip.</dd>
+            <dt class="font-semibold">Kartu Langkah berikutnya <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="Lihat langsung: Kartu Langkah berikutnya"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Dashboard menampilkan langkah yang belum selesai: tanggal gajian, anggaran pertama, PIN atau biometrik, Telegram dan cadangan lokal. Statusnya dibaca dari datamu. Langkah gajian selesai begitu dialognya disimpan.</dd>
+            <dt class="font-semibold">Kalkulator lunas utang memakai utangmu <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["aset"]' aria-label="Lihat langsung: Kalkulator lunas utang memakai utangmu"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Buka Kalkulator Finansial di Aset. Daftar utang diambil dari catatan aktif, termasuk tagihan kartu kredit dan PayLater; utang yang diarsipkan tidak ikut. Bunga dan cicilan minimal per utang tersimpan di perangkat ini untuk akunmu. Bulan lunas metode snowball dan avalanche ditandai sebagai perkiraan.</dd>
+            <dt class="font-semibold">PIN baru 6 digit <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat langsung: PIN baru 6 digit"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>PIN aplikasi yang baru dibuat wajib 6 digit. PIN lama 4 atau 5 digit tetap membuka aplikasi, lalu kamu diminta menggantinya; permintaan ini bisa ditunda. Di aplikasi Android, bila kunci keamanan HP tersedia, PIN juga diikat ke Android Keystore sehingga salinan data aplikasi saja tidak cukup untuk menebak PIN di perangkat lain. Di browser, perlindungannya sekuat PIN itu sendiri.</dd>
+            <dt class="font-semibold">Data lokal Android tidak ikut dicadangkan sistem</dt>
+            <dd>Aplikasi Android menolak cadangan cloud dan pemindahan data ke HP baru milik sistem, jadi salinan lokal dan antrean offline tidak ikut terbawa. Data akun tetap tersinkron dari server setelah kamu masuk di HP baru.</dd>
+            <dt class="font-semibold">Keluar dari semua perangkat <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="Lihat langsung: Keluar dari semua perangkat"><span data-i18n="updates.see_feature">Lihat</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Pengaturan punya tombol Keluar dari semua perangkat dan daftar periksa HP hilang. Tombol ini butuh internet dan konfirmasi, lalu memutus sesi di HP, tablet dan browser lain, termasuk perangkat ini. Sesi di perangkat lain berhenti paling lambat saat token aksesnya habis, biasanya dalam satu jam. Keluar biasa hanya mengeluarkan perangkat ini.</dd>
+            <dt class="font-semibold">Halaman web Hapus Akun berfungsi lagi</dt>
+            <dd>Halaman Hapus Akun di luar aplikasi sebelumnya gagal memuat konfigurasi server, sehingga tombol hapus tidak aktif. Kini halaman itu terhubung dengan benar dan memakai sesi terpisah, sehingga masuk di halaman itu tidak mengganggu sesi aplikasi yang terkunci PIN.</dd>
+            <dt class="font-semibold">Koneksi dan bingkai halaman dibatasi</dt>
+            <dd>Aplikasi web dan halaman Hapus Akun hanya boleh terhubung ke server MyKeuGuech sendiri, bukan ke sembarang proyek Supabase. Keduanya juga menolak dibuka di dalam bingkai situs lain, agar tombol tidak bisa ditumpangi halaman palsu.</dd>
+            <dt class="font-semibold">Foto struk saat akun dihapus</dt>
+            <dd>Saat akun dihapus, server mencoba menghapus semua foto struk di folder akun, termasuk berkas tanpa catatan. Jika gagal, sebagian foto bisa tetap tersimpan. Kuota foto struk kini menghitung berkas yang benar-benar tersimpan, termasuk berkas tanpa catatan.</dd>
+            <dt class="font-semibold">Email di log admin disamarkan</dt>
+            <dd>Catatan baru di log aktivitas admin dan notifikasi admin menyimpan email dalam bentuk tersamar, misalnya a***@gmail.com. Catatan lama tidak diubah.</dd>
+            <dt class="font-semibold">Bot Telegram lebih hemat dan teliti</dt>
+            <dd>Chat yang belum terhubung ke akun menerima petunjuk paling banyak sekali per jam. Perintah /batch yang dikirim dua kali bersamaan hanya diproses sekali. Kurs harian dicocokkan dengan sumber kedua; bila selisihnya lebih dari 2%, kurs hari itu tidak disimpan. Perintah /undo yang tidak pernah memulihkan transaksi dihapus.</dd>
+          </dl>
+          <dl class="mt-3 space-y-2 text-sm" lang="en">
+            <dt class="font-semibold">See your remaining budget while recording <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["catat"]' aria-label="See it directly: See your remaining budget while recording"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The Record form and Quick Add show how much of the category budget is left this period, such as Rp300,000 left of Rp1,000,000. After you save, an alert appears when spending reaches 80% or goes over budget. The figures stay hidden while Hide amounts is on.</dd>
+            <dt class="font-semibold">Find older transactions from History <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["histori"]' aria-label="See it directly: Find older transactions from History"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>When a History filter finds nothing this period, tap Search all periods. Reports opens with the same keyword and wallet, from your oldest transaction to the newest.</dd>
+            <dt class="font-semibold">A sign when a currency rate needs a check <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: A sign when a currency rate needs a check"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>If you have a foreign-currency wallet, the Dashboard wallet list shows the date of your saved rate and how far it is from today’s suggested rate. Tap Use to update the rate. Balances stay the same until you tap Use.</dd>
+            <dt class="font-semibold">A fuller Ctrl+K command palette</dt>
+            <dd>The palette follows the app language and can open Zakat, Arisan, PayLater &amp; Credit Cards, Tax Return Attachment, Ramadan &amp; Eid Envelopes, Year in Review, Transfer Between Wallets, Local Backups and Bill Patterns, also through similar words.</dd>
+            <dt class="font-semibold">Next steps card <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["dashboard"]' aria-label="See it directly: Next steps card"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>The Dashboard lists steps you haven’t finished: payday, a first budget, a PIN or biometrics, Telegram and local backups. Each status comes from your data. The payday step is done as soon as you save its dialog.</dd>
+            <dt class="font-semibold">The debt payoff calculator uses your debts <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["aset"]' aria-label="See it directly: The debt payoff calculator uses your debts"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Open Financial Calculators in Assets. The debt list comes from your active records, including credit card and PayLater bills; archived debts are left out. Interest and minimum payments per debt are saved on this device for your account. Snowball and avalanche payoff months are labelled as estimates.</dd>
+            <dt class="font-semibold">New PINs have 6 digits <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See it directly: New PINs have 6 digits"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>A newly created app PIN must have 6 digits. An existing 4 or 5 digit PIN still unlocks the app, then you are asked to change it; you can postpone this. In the Android app, when the phone’s security key is available, the PIN is also bound to Android Keystore, so a copy of the app data alone is not enough to guess the PIN on another device. In a browser, protection is only as strong as the PIN.</dd>
+            <dt class="font-semibold">Android local data stays out of system backups</dt>
+            <dd>The Android app refuses the system’s cloud backup and transfer to a new phone, so local copies and the offline queue are not carried over. Your account data syncs from the server after you sign in on the new phone.</dd>
+            <dt class="font-semibold">Sign out of all devices <button type="button" class="mk-release-go" data-action="openReleaseTarget" data-args='["pengaturan"]' aria-label="See it directly: Sign out of all devices"><span data-i18n="updates.see_feature">See</span> <i class="ph ph-caret-right" aria-hidden="true"></i></button></dt>
+            <dd>Settings has a Sign out of all devices button and a Lost your phone? checklist. The button needs an internet connection and a confirmation, then ends sessions on other phones, tablets and browsers, including this device. Sessions elsewhere stop once their access token expires, usually within an hour. A normal sign out only signs out this device.</dd>
+            <dt class="font-semibold">The Delete Account web page works again</dt>
+            <dd>The Delete Account page outside the app failed to load its server settings before, which left the delete button disabled. It now connects correctly and keeps its own session, so signing in there does not disturb the PIN-locked app session.</dd>
+            <dt class="font-semibold">Tighter connections and framing</dt>
+            <dd>The web app and the Delete Account page may only connect to the MyKeuGuech server, not to any Supabase project. Both also refuse to load inside another site’s frame, so a fake page cannot sit over their buttons.</dd>
+            <dt class="font-semibold">Receipt photos when an account is deleted</dt>
+            <dd>When an account is deleted, the server tries to remove all receipt photos in its folder, including files without a record. Some photos may remain if removal fails. The receipt photo quota now counts the files actually stored, including files with no record.</dd>
+            <dt class="font-semibold">Emails masked in admin logs</dt>
+            <dd>New entries in the admin activity log and admin notifications store a masked email, such as a***@gmail.com. Older entries are not changed.</dd>
+            <dt class="font-semibold">A quieter, more careful Telegram bot</dt>
+            <dd>A chat that is not linked to an account gets the setup hint at most once an hour. A /batch command sent twice at the same moment is processed once. The daily exchange rate is compared with a second source; if they differ by more than 2%, that day’s rate is not saved. The /undo command, which never restored a transaction, has been removed.</dd>
+          </dl>
+        </div>
+      </div>
+    </article>
+    <details data-release-card data-release-details data-release-id="2026-12-31-v3.43.0" data-topics="security ui-ux reports"
+      class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
+      <summary
+        class="release-summary list-none cursor-pointer p-4 sm:p-5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors select-none">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 min-w-0">
+          <div class="flex items-center gap-2 shrink-0">
+            <time datetime="2026-12-31" class="text-xs font-bold text-slate-500 dark:text-slate-400">31 Des 2026</time>
+            <span
+              class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold">v3.43.0</span>
+          </div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-800 dark:text-white leading-snug">Update v3.43.0: Gelombang 7 · Telegram, bahasa dan privasi</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span
+            class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">13
+            item</span>
+          <i class="ph ph-caret-down text-slate-400 text-lg transition-transform duration-200 group-open:rotate-180"
+            aria-hidden="true"></i>
+        </div>
+      </summary>
+      <div class="px-4 sm:px-5 pb-5 border-t border-slate-100 dark:border-slate-800 pt-4">
           <dl class="mt-3 space-y-2 text-sm">
             <dt class="font-semibold">Tombol Mini App lebih mudah dibaca</dt>
             <dd>Di Mini App Telegram, teks tombol, batang grafik dan garis fokus memakai warna yang cukup kontras pada kelima tema, terang maupun gelap.</dd>
@@ -162,9 +246,8 @@
             <dt class="font-semibold">Alerts for paused schedules</dt>
             <dd>Admins no longer get overdue alerts for tasks paused on purpose. The system still checks for missing schedules and overdue active tasks.</dd>
           </dl>
-        </div>
       </div>
-    </article>
+    </details>
     <details data-release-card data-release-details data-release-id="2026-12-31-v3.42.0" data-topics="reports ui-ux"
       class="group bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden" data-has-en>
       <summary

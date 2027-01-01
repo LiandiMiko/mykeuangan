@@ -1,5 +1,5 @@
 // @depends-on: riwayat-log.js, ui-state.js, ui-dashboard.js
-/* global DB, FinanceAnalysis, formatRupiah, formatTxMoney, escapeHtmlJS, renderHtml, renderSelectOptions, buildEmptyTxPlaceholder, isInPeriod, walletBalances, t, mkActionAttrs */
+/* global DB, FinanceAnalysis, localToday, switchView, formatRupiah, formatTxMoney, escapeHtmlJS, renderHtml, renderSelectOptions, buildEmptyTxPlaceholder, isInPeriod, walletBalances, t, mkActionAttrs */
 /* ============================================================
    FEATURES — HISTORI FILTER, FINANCIAL RATIOS, ALLOCATION & ANOMALIES
    ============================================================ */
@@ -92,11 +92,18 @@
     const emptyFor = (tipe) => {
       if (typeof buildEmptyTxPlaceholder === 'function' && !q && !wFilter) return buildEmptyTxPlaceholder(tipe);
       if (q || wFilter) {
+        // G8: hasil kosong di siklus ini -> lanjutkan pencarian yang
+        // sama lintas tanggal di Laporan (RPC search_user_transactions).
         return `<div class="py-6 px-4 text-center">
           <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">${escapeHtmlJS(t('lap.no_results'))}</p>
-          <button type="button" data-action="resetHistoriFilters" class="mt-3 min-h-10 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
-            ${escapeHtmlJS(t('filter.reset'))}
-          </button>
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" data-action="openHistoriQueryInLaporan" class="min-h-11 px-3.5 py-2 rounded-xl bg-brand text-white text-xs font-bold hover:bg-brand-hover transition-colors inline-flex items-center gap-1.5">
+              <i class="ph ph-magnifying-glass" aria-hidden="true"></i> ${escapeHtmlJS(t('histori.search_all_periods'))}
+            </button>
+            <button type="button" data-action="resetHistoriFilters" class="min-h-11 px-3.5 py-2 rounded-xl bg-brand/10 text-brand dark:text-brand-ink text-xs font-bold hover:bg-brand/20 transition-colors">
+              ${escapeHtmlJS(t('filter.reset'))}
+            </button>
+          </div>
         </div>`;
       }
       return `<p class="text-center text-xs text-slate-500 dark:text-slate-400 p-4">${escapeHtmlJS(t('dash.kosong'))}</p>`;
@@ -379,5 +386,84 @@
     filterHistoriView();
   }
 
-  Object.assign(root, { filterHistoriView, resetHistoriFilters, setHistoriTypeFilter, renderFinancialRatios, renderAssetAllocation, renderBudgetAnomalyBanner, toggleSplitBillFields });
+  // G8: rentang "semua periode" untuk Laporan — transaksi tertua
+  // s.d. yang terbaru (atau hari ini bila lebih akhir). Laporan
+  // mewajibkan tanggal awal/akhir valid, jadi tidak dikosongkan.
+  function historiAllPeriodsRange(transactions, todayStr) {
+    const today = /^\d{4}-\d{2}-\d{2}$/.test(String(todayStr || '')) ? String(todayStr) : '';
+    let start = '';
+    let end = today;
+    (transactions || []).forEach((tx) => {
+      const d = String((tx && tx.tanggal) || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      if (!start || d < start) start = d;
+      if (!end || d > end) end = d;
+    });
+    if (!start) start = end ? end.slice(0, 4) + '-01-01' : '2000-01-01';
+    return { start, end: end || start };
+  }
+
+  async function openHistoriQueryInLaporan() {
+    const q = ((document.getElementById('historiSearch') || {}).value || '').trim();
+    const walletId = (document.getElementById('historiWalletFilter') || {}).value || '';
+    const today = typeof localToday === 'function' ? localToday() : '';
+    const range = historiAllPeriodsRange(DB.transactions || [], today);
+    if (typeof switchView === 'function') switchView('laporan');
+    // Laporan menggambar rentang siklus saat pertama dibuka; isi
+    // filter SESUDAH modul + render pertamanya selesai.
+    const ready = root.mkLazy && typeof root.mkLazy.ensureView === 'function'
+      ? root.mkLazy.ensureView('laporan') : Promise.resolve();
+    try { await ready; } catch (_) { return; }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    set('lapSearch', q);
+    set('lapStart', range.start);
+    set('lapEnd', range.end);
+    const walletSel = document.getElementById('lapWallet');
+    if (walletSel) walletSel.value = walletId;
+    const details = document.getElementById('lapFilterDetails');
+    if (details) details.open = true;
+    if (typeof root.bindReportControls === 'function') root.bindReportControls();
+    if (typeof root.loadReportPage === 'function') root.loadReportPage();
+  }
+
+  // G8: kartu "Langkah berikutnya" (ui-feat-onboarding.js, lazy).
+  // Gerbang murah di sini (modul eager) supaya modulnya hanya dimuat
+  // untuk pengguna yang pernah melihat kartu "Mulai di sini", sesudah
+  // kartu itu selesai/hilang, dan selama belum ditutup/selesai semua.
+  function readStartCardStateLite() {
+    try {
+      const raw = root.localStorage ? root.localStorage.getItem('mk_start_card_v1') : null;
+      const parsed = raw ? JSON.parse(raw) : null;
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (_) { return {}; }
+  }
+  function nextStepsCardMayShow() {
+    if (!root.isDataReady || root.__mkDemoMode) return false;
+    const st = readStartCardStateLite();
+    if (st.seen !== true || st.dismissed === true || st.nextDismissed === true || st.nextComplete === true) return false;
+    const gates = root.mkLazy && root.mkLazy.__gates;
+    if (gates && typeof gates.startCardMayShow === 'function' && gates.startCardMayShow()) return false;
+    return true;
+  }
+  function renderNextStepsCardEntry() {
+    const card = document.getElementById('nextStepsCard');
+    if (!card) return undefined;
+    if (!nextStepsCardMayShow()) {
+      card.classList.add('hide');
+      return undefined;
+    }
+    const real = root.renderNextStepsCard;
+    if (typeof real === 'function') return real();
+    if (!root.mkLazy || typeof root.mkLazy.ensureModules !== 'function') return undefined;
+    return root.mkLazy.ensureModules(['ui-feat-onboarding.js']).then(() => {
+      if (typeof root.renderNextStepsCard === 'function') return root.renderNextStepsCard();
+      return undefined;
+    }).catch((e) => { console.error('nextSteps (lazy) err:', e); });
+  }
+  if (root.mkLazyRender && typeof root.mkLazyRender.register === 'function') {
+    root.mkLazyRender.register('dashboard', 'renderNextStepsCard', renderNextStepsCardEntry);
+  }
+
+  Object.assign(root, { historiAllPeriodsRange, openHistoriQueryInLaporan, renderNextStepsCardEntry, filterHistoriView, resetHistoriFilters, setHistoriTypeFilter, renderFinancialRatios, renderAssetAllocation, renderBudgetAnomalyBanner, toggleSplitBillFields });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -121,9 +121,9 @@ function loadDeleteAccount(db) {
   let js = stripTypeScriptTypes(fnSource, { mode: 'strip' });
   js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*['"]npm:[^'"]+['"];?/g,
     (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __deps.supabase;`);
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(
-      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(
+      fs.readFileSync(`supabase/functions/_shared/${shared}.ts`, 'utf8'),
       { mode: 'strip' }).replace(/^export\s+/gm, ''));
   js = js.replace(/Deno\.serve\(/g, '__captureServe(');
   vm.runInNewContext(js, sandbox, { filename: 'supabase/functions/delete-account/index.ts' });

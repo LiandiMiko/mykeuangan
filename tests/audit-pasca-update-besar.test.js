@@ -64,9 +64,9 @@ function loadBot(seed) {
     js = js.replace(/import\s*\{[^}]*\}\s*from\s*'npm:[^']+';?/g, 'const { createClient } = __deps.supabase;');
   // B3: import helper bersama ../_shared/ di-inline dari file aslinya
   // (kode nyata, bukan stub) supaya harness vm tetap menguji perilaku asli.
-  js = js.replace(/import\s*\{[\s\S]*?\}\s*from\s*['"]\.\.\/_shared\/supabase-key-from-env\.ts['"];?/g,
-    () => stripTypeScriptTypes(
-      fs.readFileSync('supabase/functions/_shared/supabase-key-from-env.ts', 'utf8'),
+  js = js.replace(/import\s*\{[^}]*\}\s*from\s*['"]\.\.\/_shared\/([\w-]+)\.ts['"];?/g,
+    (_m, shared) => stripTypeScriptTypes(
+      fs.readFileSync(`supabase/functions/_shared/${shared}.ts`, 'utf8'),
       { mode: 'strip' }).replace(/^export\s+/gm, ''));
     js = js.replace(/import\s*\{([\s\S]*?)\}\s*from\s*'\.\/core\.ts';?/g,
       (_m, names) => `const { ${names.split(',').map((s) => s.trim()).filter(Boolean).join(', ')} } = __core;`);
@@ -359,7 +359,8 @@ test('I: widget logout termask, cache AI session, admin delete struk, copy/kontr
   assert.doesNotMatch(insights, /safeWriteJson\(pro\.KEYS\.AI_ANALYSIS_CACHE/);
   const adminOps = read('supabase/functions/admin-user-ops/index.ts');
   assert.match(adminOps, /removeReceiptFiles\(adminClient, userId\)/);
-  assert.match(adminOps, /from\('receipt-attachments'\)/);
+  // Gelombang 8: berkas didaftar dari storage lewat helper bersama.
+  assert.match(adminOps, /from '\.\.\/_shared\/receipt-storage\.ts';/);
   const feat = read('web/ui-feat-recurring.js');
   assert.match(feat, /dueTotalsText/);
   assert.doesNotMatch(feat, /Total tagihan:/);

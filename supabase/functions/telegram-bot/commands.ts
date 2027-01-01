@@ -1,7 +1,7 @@
 import {
   Ctx, Tx, TZ, sb, esc, rp, today, parseNominal, validateNominal, isValidCalendarDate, fetchAll,
   getSettings, getCategories, normalizeCatKey, resolveUserCategory, cycleFor, inPeriod, periodLabel, syncPeriod,
-  isFlow, streak, streakEmoji, setTemp, getTemp, delTemp, saveTx, savedMsg, receiptKb,
+  isFlow, streak, streakEmoji, claimTemp, saveTx, savedMsg, receiptKb,
   isIdrTxBot, moneyBot, FOREIGN_WALLET_MSG, NO_IDR_WALLET_MSG,
   send, mainKb, kategoriKb, statusKb,
 } from './core.ts';
@@ -142,15 +142,6 @@ export async function handleHapus(c: Ctx) {
     { inline_keyboard: [[{text:'Periksa / Review',url:'https://liandimiko.github.io/mykeuangan/#histori/'+last.id}]] });
 }
 
-export async function handleUndo(c: Ctx) {
-  const t = await getTemp(c.chat, 'undo');
-  if (!t) return send(c.chat, '⌛ Tidak ada yang bisa di-undo.', mainKb());
-  const p: Tx = { tanggal: t.tanggal, tipe: t.tipe, kategori: t.kategori, nominal: Number(t.nominal), keterangan: t.keterangan || '', wallet_id: t.wallet_id ?? null };
-  await saveTx(c, p);
-  await delTemp(c.chat, 'undo');
-  await send(c.chat, savedMsg('↩️ <b>Berhasil di-undo!</b>', p), mainKb());
-}
-
 // Batas /batch (Gelombang 3.3, S14+S15): maks 50 baris per perintah dan
 // maks 1 batch per menit per chat — tanpa batas, satu pesan bisa
 // membanjiri DB dan kuota, dan /batch berulang jadi jalur spam.
@@ -183,11 +174,11 @@ export function parseBatchLine(line: string, defaultDate: string): { ok: true; d
 export async function handleBatch(c: Ctx, fullText: string) {
   const lines = fullText.split('\n').map((l) => l.trim()).filter((l) => l && !l.toLowerCase().startsWith('/batch') && l.toLowerCase() !== 'batch');
   if (lines.length === 0) return send(c.chat, '📦 <b>Format /batch</b>\n\n<code>/batch\nPemasukan | Gaji | 8000000\nPengeluaran | Makanan | 50000</code>', mainKb());
-  // Frekuensi: 1 batch/menit per chat.
-  if (await getTemp(c.chat, 'batch')) {
+  // Frekuensi: 1 batch/menit per chat. Klaim atomik (G8): dulu cek lalu
+  // tulis terpisah, sehingga dua /batch serentak sama-sama lolos.
+  if (!await claimTemp(c.chat, 'batch', { at: Date.now() }, BATCH_MIN_INTERVAL_SECONDS)) {
     return send(c.chat, '⏳ Tunggu sebentar — /batch hanya bisa dipakai 1 kali per menit. Coba lagi nanti.', mainKb());
   }
-  await setTemp(c.chat, 'batch', { at: Date.now() }, BATCH_MIN_INTERVAL_SECONDS);
   const rows: Tx[] = [], errors: string[] = [];
   // Baris di luar batas ditolak — masing-masing dengan error per baris.
   for (let i = MAX_BATCH_LINES; i < lines.length; i++) {

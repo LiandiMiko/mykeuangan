@@ -10,7 +10,11 @@
     "G7 (web/UI): tests/g7-ui-bahasa-performa.test.js dan tests/v341-debt.test.js ikut dikunci.",
     "Audit 098 (Q-25): hitungan 31 Des 2026 untuk berkas yang berubah di Gelombang 7; g7-k4-komentar-build, audit-pasca-update-besar, v331-telegram-menu, v340-pola-tagihan, v340-kurs-otomatis, v340-paylater-kredit, v340-riwayat-mutasi dan regresi SQL debt-archive serta fx-rates-daily ikut dikunci.",
     "Gelombang 7 review akatsuki #1: tests/g7-account-cleanup-token-log.test.js ikut dikunci.",
-    "S2 Edge (audit v3.30-3.42): tests/s2-token-log-edge.test.js ikut dikunci."
+    "S2 Edge (audit v3.30-3.42): tests/s2-token-log-edge.test.js ikut dikunci.",
+    "Gelombang 8 paket A (UX cepat): tests/g8-ux-cepat.test.js ikut dikunci.",
+    "Gelombang 8 paket B (perangkat dan sesi): tests/g8-keamanan-perangkat.test.js ikut dikunci. wave3-auth-profile dan wave5-execution-tests: harapan PIN 4 digit diubah ke 6 digit (sengaja, jumlah tes/assert tetap).",
+    "Gelombang 8 paket B (sisi server): tests/g8-keamanan-server.test.js dan regresi SQL g8-receipt-integrity, g8-admin-log-email-mask, g8-telegram-unpaired ikut dikunci; s2-token-log-edge dan g7-telegram-token-redaksi dinaikkan (telegramFetch pindah ke _shared, account-cleanup ikut diuji).",
+    "Gelombang 8 paket C (operasional): tests/g8-operasional.test.js dan regresi SQL g8-edge-errors ikut dikunci; v340-kurs-otomatis, wave3-edge-functions dan rotasi-kunci-s1-s2-s5 dinaikkan ke hitungan 31 Des 2026."
   ],
   "berkas": {
     "tests/account-cleanup.test.js": {
@@ -127,7 +131,7 @@
     },
     "tests/g7-telegram-token-redaksi.test.js": {
       "tests": 4,
-      "asserts": 13
+      "asserts": 15
     },
     "tests/g7-telegram-audit-bot.test.js": {
       "tests": 8,
@@ -183,7 +187,47 @@
     },
     "tests/s2-token-log-edge.test.js": {
       "tests": 3,
-      "asserts": 15
+      "asserts": 16
+    },
+    "tests/g8-ux-cepat.test.js": {
+      "tests": 25,
+      "asserts": 130
+    },
+    "tests/g8-keamanan-perangkat.test.js": {
+      "tests": 21,
+      "asserts": 142
+    },
+    "tests/g8-keamanan-server.test.js": {
+      "tests": 16,
+      "asserts": 99
+    },
+    "tests/sql/g8-receipt-integrity-regression.sql": {
+      "tests": 0,
+      "asserts": 0
+    },
+    "tests/sql/g8-admin-log-email-mask-regression.sql": {
+      "tests": 0,
+      "asserts": 0
+    },
+    "tests/sql/g8-telegram-unpaired-regression.sql": {
+      "tests": 0,
+      "asserts": 0
+    },
+    "tests/g8-operasional.test.js": {
+      "tests": 19,
+      "asserts": 177
+    },
+    "tests/sql/g8-edge-errors-regression.sql": {
+      "tests": 0,
+      "asserts": 25
+    },
+    "tests/wave3-edge-functions.test.js": {
+      "tests": 31,
+      "asserts": 209
+    },
+    "tests/rotasi-kunci-s1-s2-s5.test.js": {
+      "tests": 25,
+      "asserts": 129
     }
   }
 }
