@@ -30,21 +30,21 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@capacitor/app": "9.0.2",
-    "@capacitor/browser": "9.0.2",
-    "@capacitor/camera": "9.0.1",
-    "@capacitor/core": "9.2.0",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/browser": "9.0.3",
+    "@capacitor/camera": "9.0.2",
+    "@capacitor/core": "9.2.1",
     "@capacitor/filesystem": "9.0.0",
     "@capacitor/haptics": "9.0.0",
-    "@capacitor/local-notifications": "9.0.0",
-    "@capacitor/share": "9.0.2",
-    "@capacitor/splash-screen": "9.0.2"
+    "@capacitor/local-notifications": "9.0.1",
+    "@capacitor/share": "9.0.3",
+    "@capacitor/splash-screen": "9.0.3"
   },
   "devDependencies": {
-    "@capacitor/android": "9.2.0",
+    "@capacitor/android": "9.2.1",
     "@capacitor/assets": "4.0.0",
-    "@capacitor/cli": "9.2.0",
-    "@playwright/test": "1.65.2",
+    "@capacitor/cli": "9.2.1",
+    "@playwright/test": "1.66.1",
     "esbuild": "0.28.2",
     "tailwindcss": "3.4.17"
   },
