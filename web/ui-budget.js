@@ -360,6 +360,40 @@
       </div>`;
   }
 
+  function budgetPreviewText(result) {
+    if (!result) return t('budget.sim_invalid');
+    const money = n => formatRupiah(n).replace(',00', '');
+    const label = t(result.after < 0 ? 'budget.sim_over' : 'budget.sim_left');
+    return label + ' ' + money(Math.abs(result.after)) + ' · ' +
+      t('budget.sim_daily') + ' ' + money(result.daily) + ' (' + result.days + ' ' + t(result.days === 1 ? 'budget.sim_day' : 'budget.sim_days') + ')';
+  }
+
+  function previewBudgetSpend(input) {
+    const box = input.closest('[data-budget-preview]');
+    if (!box || root.hideNominal) return;
+    const range = FinanceAnalysis.getPeriodRange(DB.currentPeriod, DB.payrollDay);
+    const result = FinanceAnalysis.simulateBudgetSpend(Number(box.dataset.budgetPreview), input.value, range, localToday());
+    input.setAttribute('aria-invalid', String(!result));
+    box.querySelector('[data-preview-result]').textContent = budgetPreviewText(result);
+  }
+
+  function budgetPreviewHtml(remaining) {
+    if (root.hideNominal || typeof FinanceAnalysis === 'undefined' ||
+        typeof FinanceAnalysis.simulateBudgetSpend !== 'function') return '';
+    const range = FinanceAnalysis.getPeriodRange(DB.currentPeriod, DB.payrollDay);
+    const result = FinanceAnalysis.simulateBudgetSpend(remaining, '', range, localToday());
+    if (!result) return '';
+    return `<div data-budget-preview="${remaining}" class="mb-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 space-y-2">
+      <h4 class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtmlJS(t('budget.sim_title'))}</h4>
+      <label class="block text-xs font-semibold text-slate-700 dark:text-slate-200">${escapeHtmlJS(t('budget.sim_amount'))}
+        <input type="text" inputmode="numeric" autocomplete="off" placeholder="0" data-action="previewBudgetSpend" data-action-on="input" data-args='["$this"]'
+          class="mt-1 w-full min-h-11 rounded-xl border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 px-3 text-base tabular-nums">
+      </label>
+      <p data-preview-result aria-live="polite" class="text-sm font-bold break-words tabular-nums text-slate-900 dark:text-white">${escapeHtmlJS(budgetPreviewText(result))}</p>
+      <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('budget.sim_hint'))}</p>
+    </div>`;
+  }
+
   function buildBudgetItemHtml(b, actualByCat, txs, rolloverInfo, groupedCatTxs) {
     const basePlan = Number(b.jumlah) || 0;
     const rolloverAmount = rolloverInfo ? (Number(rolloverInfo.rolloverAmount) || 0) : 0;
@@ -421,7 +455,7 @@
             <div class="mk-fill-bar ${status.progressClass} h-full w-full rounded-full" data-fraction="${(Math.min(pct, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(pct, 100) / 100).toFixed(3)}"></div>
           </div>
         </div>
-        ${isExpanded ? `<div class="px-4 sm:px-5 pb-4 sm:pb-5">${txnListHtml}</div>` : ''}
+        ${isExpanded ? `<div class="px-4 sm:px-5 pb-4 sm:pb-5">${budgetPreviewHtml(selisih)}${txnListHtml}</div>` : ''}
       </div>`;
   }
 
@@ -775,5 +809,5 @@
     };
   }
 
-  Object.assign(root, { renderCashReview, reviewReminderAction, saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo, fillBudgetAmountForCategory });
+  Object.assign(root, { previewBudgetSpend, renderCashReview, reviewReminderAction, saveBudget, deleteBudget, copyBudgetFromLastMonth, editBudgetInline, toggleBudgetExpand, renderBudgetAnalysis, renderBudgeting, getBudgetStatusInfo, computeBudgetStripInfo, fillBudgetAmountForCategory });
 })(typeof window !== 'undefined' ? window : globalThis);

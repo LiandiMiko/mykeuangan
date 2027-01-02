@@ -2,7 +2,9 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.45.0 di PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
+**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.46.0 · Gelombang 8c di `feat/gelombang-8c`, integrasi setelah #140. Simulasi belanja di rincian kategori berjalan lokal tanpa migrasi dan tanpa deploy Edge. Lihat audit 101. Menunggu CI dan izin merge terpisah.
+
+**Catatan 8b:** 2 Januari 2027, kandidat v3.45.0 di PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
 **Versi `main`:** v3.44.0 (`2e57102`, PR #131). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `21349021be59`. [APK v3.44.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.44.0) terverifikasi (9.663.881 byte).
 
 Delapan Edge dari `ef995b8` terpasang 2 Januari 2027. Empat migrasi 8a dari `e815814` tetap terpasang. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
