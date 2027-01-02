@@ -1206,7 +1206,23 @@
     return candidates.slice(0, limit);
   }
 
+  // Simulasi per kategori dalam rupiah utuh. Hari ini ikut dihitung.
+  function simulateBudgetSpend(remaining, raw, range, today) {
+    if (!range || ![range.start, range.end, today].every(d => typeof d === 'string' && d.length === 10 && isValidIsoDay(d)) ||
+        range.start > range.end || today > range.end) return null;
+    if (typeof raw !== 'string') return null;
+    const value = raw.trim();
+    if (value && !/^(?:\d+|\d{1,3}(?:\.\d{3})+)$/.test(value)) return null;
+    const amount = Number(value.replace(/\./g, ''));
+    const after = remaining - amount;
+    if (![remaining, amount, after].every(Number.isSafeInteger)) return null;
+    const start = today < range.start ? range.start : today;
+    const days = 1 + (isoDayMs(range.end) - isoDayMs(start)) / 86400000;
+    return { days, after, daily: Math.max(0, Math.floor(after / days)) };
+  }
+
   const coreApi = {
+    simulateBudgetSpend,
     SUPPORTED_CURRENCIES, normalizeCurrency, isSupportedCurrency, currencyDecimals, currencySymbol,
     walletCurrency, txCurrency, isIdrTx, roundMoney, formatMoney,
     normalizeManualRates, walletTotalsByCurrency, convertTotalsToIdr, impliedTransferRate, parseMoneyInput,

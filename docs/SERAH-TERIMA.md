@@ -2,8 +2,10 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.45.0 di PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
-**Versi `main`:** v3.44.0 (`2e57102`, PR #131). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `21349021be59`. [APK v3.44.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.44.0) terverifikasi (9.663.881 byte).
+**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.46.0 · Gelombang 8c di PR #141, `feat/gelombang-8c` dari `0d5c8d7` disinkronkan dengan `37385c2`. Simulasi belanja di rincian kategori berjalan lokal tanpa migrasi dan tanpa deploy Edge. Lihat audit 101. Verifikasi CI pada commit terbaru sebelum merge.
+
+**Catatan 8b:** 2 Januari 2027, v3.45.0 terbit dari PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
+**Versi `main`:** v3.45.0 (`37385c2`, PR #140). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `27fe07def0d0`. [APK v3.45.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.45.0) terverifikasi (9.663.881 byte, SHA-256 `64e2c4127b7a7e77b9250ee4f6cd898ee06bc2fcb2ece467054b650de92b45ff`).
 
 Delapan Edge dari `ef995b8` terpasang 2 Januari 2027. Empat migrasi 8a dari `e815814` tetap terpasang. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
 
@@ -11,7 +13,8 @@ Delapan Edge dari `ef995b8` terpasang 2 Januari 2027. Empat migrasi 8a dari `e81
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 8b | Kandidat v3.45.0 pada `feat/gelombang-8b`. | Delapan Edge aktif. Tunggu CI rekonsiliasi dan izin merge. |
+| Gelombang 8c | Simulasi kategori v3.46.0, audit 101. Tes lokal UTC dan WIB 2100/2100 per zona. | Verifikasi Pages dan APK sesudah merge. Tanpa perubahan Supabase. |
+| Gelombang 8b | v3.45.0 terbit. Delapan Edge aktif. | QA perangkat fisik dan WebView masih terbuka. |
 | Gelombang 8a | **v3.44.0 terbit** dari PR #131. Langkah E(a) sampai E(c) selesai. | QA Android fisik dan WebView Telegram belum terkonfirmasi. Lihat E(d)–(f). |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
@@ -114,12 +117,12 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 5. **(e) QA HP fisik:** buat PIN 6 digit, buka dengan PIN lama 4 digit lalu ganti, pastikan migrasi Keystore transparan; cek `adb` bahwa cadangan cloud dan D2D menolak data aplikasi; Keluar dari semua perangkat dengan dua perangkat.
 6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** integrasi log dan alarm selesai di langkah F; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
 
-**F. Gelombang 8b, kandidat v3.45.0**
+**F. Gelombang 8b, rilis v3.45.0**
 
-- [PR #140](https://github.com/LiandiMiko/mykeuangan/pull/140) mencakup pemantauan server, tema dan bahasa aktif, serta isolasi respons pengingat saat berganti akun. Setelah `61b5478`, implementasi tema dan label tombol kartu diperbaiki. Suite lokal UTC dan WIB masing-masing 2097/2097. CI Node `5370257` lulus. Tes browser diubah untuk mencakup identitas sintetis dan logout. Gunakan head PR terbaru untuk verifikasi final.
+- [PR #140](https://github.com/LiandiMiko/mykeuangan/pull/140) mencakup pemantauan server, tema dan bahasa aktif, serta isolasi respons pengingat saat berganti akun. Setelah `61b5478`, implementasi tema dan label tombol kartu diperbaiki. Suite lokal UTC dan WIB masing-masing 2097/2097. CI Node `5370257` lulus. Tes browser diubah untuk mencakup identitas sintetis dan logout. CI akhir `60f0661` lulus.
 
 - Delapan Edge aktif dari `ef995b8`. CI UTC dan WIB masing-masing 2097/2097, Playwright 44/44. Seluruh 47 berkas terpasang cocok. POST tanpa kredensial ditolak. Bukti per fungsi di `docs/log-produksi.json`. Cron cleanup tetap dijeda, watchdog aktif, DORMANCY_ENABLED tidak diubah. Tidak ada migrasi, pesan uji atau error buatan.
-- Tunggu CI rekonsiliasi dan izin merge. Sesudah merge periksa Pages dan APK. QA Android fisik dan WebView Telegram belum dilakukan.
+- Lima workflow rilis lulus. Pages dan APK terverifikasi pada build `27fe07def0d0`. QA Android fisik dan WebView Telegram belum dilakukan.
 - Paket D disebut sebagai fitur besar di audit 099. Daftar fitur belum ditemukan. Fokus 8b pada stabilitas dan pemantauan. Status antrean kosong tidak membuktikan ketiadaan foto yatim lama. Pemindaian dan penghapusan berkas terpisah dari rilis ini.
 
 ## Kondisi produksi
