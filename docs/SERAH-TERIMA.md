@@ -2,10 +2,11 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.46.0 · Gelombang 8c di PR #141, `feat/gelombang-8c` dari `0d5c8d7` disinkronkan dengan `37385c2`. Simulasi belanja di rincian kategori berjalan lokal tanpa migrasi dan tanpa deploy Edge. Lihat audit 101. Verifikasi CI pada commit terbaru sebelum merge.
+**Terakhir diperbarui:** 2 Januari 2027. Gelombang 8c v3.46.0 terbit dari [PR #141](https://github.com/LiandiMiko/mykeuangan/pull/141), branch `feat/gelombang-8c`, commit `0787e9f` digabung ke `main` di `34354cd`. Catatan verifikasi ada di `docs/verifikasi-v3.46.0`. Simulasi belanja di rincian kategori berjalan lokal tanpa migrasi atau deploy Edge. Lihat audit 101.
+**Versi `main`:** v3.46.0. [Pages](https://liandimiko.github.io/mykeuangan/) dan [APK](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.46.0) sama-sama menyajikan build `4736e2af93a6`. Versi HTML dan version.json cocok. Berkas publik ui-budget.js, ui-feat-updates.js dan updates.html identik dengan build lokal. Unduhan APK 9.663.881 byte lulus pemeriksaan arsip dan SHA-256 GitHub `5ed98ba1b636c85baab8dcac6f44a7d48271f7d5e0b3f6128df85d355f5ae4b0`.
 
 **Catatan 8b:** 2 Januari 2027, v3.45.0 terbit dari PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
-**Versi `main`:** v3.45.0 (`37385c2`, PR #140). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `27fe07def0d0`. [APK v3.45.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.45.0) terverifikasi (9.663.881 byte, SHA-256 `64e2c4127b7a7e77b9250ee4f6cd898ee06bc2fcb2ece467054b650de92b45ff`).
+**Rilis sebelumnya:** v3.45.0 (`37385c2`, PR #140). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `27fe07def0d0`. [APK v3.45.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.45.0) terverifikasi (9.663.881 byte, SHA-256 `64e2c4127b7a7e77b9250ee4f6cd898ee06bc2fcb2ece467054b650de92b45ff`).
 
 Delapan Edge dari `ef995b8` terpasang 2 Januari 2027. Empat migrasi 8a dari `e815814` tetap terpasang. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
 
@@ -13,7 +14,7 @@ Delapan Edge dari `ef995b8` terpasang 2 Januari 2027. Empat migrasi 8a dari `e81
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
-| Gelombang 8c | Simulasi kategori v3.46.0, audit 101. Tes lokal UTC dan WIB 2100/2100 per zona. | Verifikasi Pages dan APK sesudah merge. Tanpa perubahan Supabase. |
+| Gelombang 8c | Simulasi kategori v3.46.0, audit 101. Tes lokal UTC dan WIB 2100/2100 per zona. | Pages dan APK terverifikasi. QA HP fisik dan WebView Telegram belum dilakukan. Tidak ada langkah Supabase tertunda untuk 8c. |
 | Gelombang 8b | v3.45.0 terbit. Delapan Edge aktif. | QA perangkat fisik dan WebView masih terbuka. |
 | Gelombang 8a | **v3.44.0 terbit** dari PR #131. Langkah E(a) sampai E(c) selesai. | QA Android fisik dan WebView Telegram belum terkonfirmasi. Lihat E(d)–(f). |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
