@@ -848,3 +848,14 @@ test('K2: notifikasi admin dari advance_dormancy diterjemahkan sesuai type', () 
     assert.ok(dict.id[k] && dict.en[k], k);
   }
 });
+
+test('G8b bahasa aktif tidak menggambar ulang layar dan masih bisa mencoba sinkronisasi', async () => {
+  let paints = 0;
+  let saves = 0;
+  const ctx = i18nSandbox({ isDataReady: true, renderAll: () => { paints++; }, persistLangSetting: () => { saves++; } });
+  await ctx.setLang('id');
+  assert.equal(paints, 1);
+  assert.equal(await ctx.setLang('id'), true);
+  assert.equal(paints, 1);
+  assert.equal(saves, 2);
+});

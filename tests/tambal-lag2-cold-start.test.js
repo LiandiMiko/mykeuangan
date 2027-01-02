@@ -182,9 +182,13 @@ test('i18n malas: EN dimuat saat dipilih, t() jatuh ke ID selama menunggu', asyn
   const pending = api.setLang('en');
   assert.equal(appended.length, 1);
   assert.equal(appended[0].src, './app/i18n-en.js');
-  api.I18N.en = { 'nav.dashboard': 'Dashboard' }; // isi file kamus malas
   appended[0].onload();
-  assert.equal(await pending, true);
+  assert.equal(await pending, false, 'skrip tanpa kamus tidak dianggap berhasil');
+  const retry = api.setLang('en');
+  assert.equal(appended.length, 2, 'klik ulang memuat ulang kamus');
+  api.I18N.en = { 'nav.dashboard': 'Dashboard' };
+  appended[1].onload();
+  assert.equal(await retry, true);
   assert.equal(api.t('nav.dashboard'), 'Dashboard', 'sesudah kamus tiba teks EN aktif');
 
   // Build memisah kamus EN tanpa tag script (precache SW saja).

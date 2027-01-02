@@ -145,10 +145,17 @@ Migrasi `supabase/migrations/20270101090300_g8_edge_errors.sql` terpasang 1 Janu
   dari 90 hari dan `admin_notifications` yang sudah dibaca lebih dari
   180 hari.
 
-Belum ada fungsi yang memanggil helper ini. Tindak lanjut integrasi mencakup `logEdgeError` di blok `catch` tingkat
-atas tiap fungsi, dan pemanggilan `edge_errors_claim_alerts` +
-`formatEdgeErrorAlert` di job `cron_watchdog` (lepas klaim dengan
-DELETE di `edge_error_alerts` bila tidak ada kiriman yang berhasil).
+Gelombang 8b mengimpor `_shared/edge-error-log.ts` dari delapan entrypoint.
+`monitorEdge` melaporkan respons 5xx dan exception yang lolos dari handler.
+Bot juga melaporkan kegagalan webhook yang dibalas 200. Hanya kode tetap dan
+status HTTP ditulis. Respons 4xx, isi permintaan dan detail exception tidak
+dikirim ke tabel ini. Di Edge Runtime penulisan memakai `waitUntil`.
+
+Job `cron_watchdog` memeriksa dua RPC secara terpisah. Alarm dikirim satu
+kali per chat pribadi admin aktif per kelompok klaim. Jika semua pengiriman
+ditolak atau penerima tidak ada, klaim dilepas agar dapat dicoba lagi.
+Jika Telegram timeout, klaim dipertahankan karena pesan mungkin sudah diterima.
+Pemasangan dan bukti produksi mengikuti `SERAH-TERIMA.md` langkah F.
 
 ## Deploy
 

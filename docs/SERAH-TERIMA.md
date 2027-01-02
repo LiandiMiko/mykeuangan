@@ -2,22 +2,23 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 1 Januari 2027, Gelombang 8a terbit, audit 099.
+**Terakhir diperbarui:** 2 Januari 2027, kandidat v3.45.0 di PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.
 **Versi `main`:** v3.44.0 (`2e57102`, PR #131). [Pages](https://liandimiko.github.io/mykeuangan/) menyajikan build `21349021be59`. [APK v3.44.0](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.44.0) terverifikasi (9.663.881 byte).
 
-Sumber produksi `e815814`. Empat migrasi dan enam Edge terverifikasi. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
+Delapan Edge dari `ef995b8` terpasang 2 Januari 2027. Empat migrasi 8a dari `e815814` tetap terpasang. Rekonsiliasi `368180f` dan perbaikan ekspor `479a1a5` tercakup di merge. Cron cleanup tetap dijeda.
 
 ## Ringkas: yang menunggu
 
 | Hal | Status | Langkah berikutnya |
 |---|---|---|
+| Gelombang 8b | Kandidat v3.45.0 pada `feat/gelombang-8b`. | Delapan Edge aktif. Tunggu CI rekonsiliasi dan izin merge. |
 | Gelombang 8a | **v3.44.0 terbit** dari PR #131. Langkah E(a) sampai E(c) selesai. | QA Android fisik dan WebView Telegram belum terkonfirmasi. Lihat E(d)–(f). |
 | Gelombang 7 | **v3.43.0 terbit** dari PR #124 (`a187d12`): Pages menampilkan `app-version` 3.43.0 dan APK v3.43.0 terbit. Migrasi `g7_db_advisor` dan `dormancy_reminder_catchup` **terpasang 31 Desember** (ledger `20261231082549`, `20261231082620`), `account-cleanup` **v16** dari `a187d12`. Lihat audit 098 dan log produksi. | Bot v47 aktif. QA HP fisik dan WebView Telegram belum dilakukan. |
 | Gelombang 6 | Merge di PR #122 (`729d52f`), v3.42.0. | QA HP fisik belum dilakukan. |
 | PR #120 | Merge di `d4afdee`. Step 85 terpasang. | Pantau siklus watchdog berikutnya. |
 | Gelombang 5 | Pages, APK, bot v46 dan migrasi debt_archive terverifikasi. | QA perangkat Android fisik belum dilakukan. |
 | Migrasi D1-sisa `dormancy_rebase_schedule` | **Terpasang 30 Desember**, ledger `20261230160615`, lalu `account-cleanup` v15 dari `98fffff`. | Tidak ada. Dormancy tetap mati; aktivasi butuh keputusan pemilik tersendiri (lihat "Menunggu pemilik"). |
-| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v49 dari Gelombang 8a; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
+| Fitur kurs harian | **Aktif sejak 30 Desember** (`telegram-bot` v45, kini v50 dari Gelombang 8b; `mk-fx-rates`; run pertama `ok`) | Run terjadwal 31 Desember pukul 07.00 WIB berstatus ok di cron_job_runs. |
 | Watchdog melewati jadwal dijeda (audit 096) | Terpasang, ledger `20261231083622`. | Cron cleanup tetap dijeda. |
 | Drop `purge_fx_rates_daily` | Rencana, butuh izin pemilik | Lihat "Retensi kurs" di bawah. Jangan buat migrasinya sebelum izin. |
 | Branch usang | `fix/audit-chatgpt-091` (`cdf29c6`), `wip/gelombang4-v3.40`, `wip/gelombang4-bagian-a` | Jangan di-merge. Arsipkan (tag lalu hapus branch) sesudah pemilik setuju. |
@@ -111,11 +112,19 @@ Syarat umum: commit `main` yang CI-nya hijau dan berisi v3.43.0. Setiap butir bu
 3. **(c) Selesai.** PR #131 di-merge setelah seluruh CI hijau. [Pages](https://github.com/LiandiMiko/mykeuangan/actions/runs/53115319812) menyajikan `app-version` 3.44.0. Salinan berkas publik `delete-account.html` diuji di Chromium 360 px tanpa sesi atau kiriman formulir. Tombol Google tampil, kontrol hapus siap dan meta CSP membatasi `connect-src` ke origin sendiri serta host proyek Supabase via HTTPS/WSS. [Android](https://github.com/LiandiMiko/mykeuangan/actions/runs/53115319773) menerbitkan APK. Unduhan lolos uji arsip, `assets/public/version.json` berisi 3.44.0 dan SHA-256 sesuai GitHub (`2d6774427fd0bff4fad636147e1c9ac2d171def1298f5755d2b4d44fcb9d1e58`).
 4. **(d) Pemilik:** buat Environment `production` di GitHub dengan secret `SUPABASE_ACCESS_TOKEN` dan `SUPABASE_PROJECT_REF` untuk workflow `edge-deploy.yml`; opsional isi empat secret `BACKUP_S3_*` untuk arsip backup R2 (lihat `docs/BACKUP-DB.md`).
 5. **(e) QA HP fisik:** buat PIN 6 digit, buka dengan PIN lama 4 digit lalu ganti, pastikan migrasi Keystore transparan; cek `adb` bahwa cadangan cloud dan D2D menolak data aplikasi; Keluar dari semua perangkat dengan dua perangkat.
-6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** pasang `logEdgeError` di fungsi Edge dan pengirim alarm `edge_errors_claim_alerts` di job `cron_watchdog`; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
+6. **(f) Tindak lanjut sesudah migrasi `g8_edge_errors`:** integrasi log dan alarm selesai di langkah F; berkas struk yatim lama (sebelum trigger antrean) perlu satu kali pemindaian storage; antrean `receipt_purge_queue` hanya diproses saat `account-cleanup` berjalan, jadi selama cron dijeda antrean terkumpul; retensi `admin_audit_logs` (append-only) butuh keputusan pemilik.
+
+**F. Gelombang 8b, kandidat v3.45.0**
+
+- [PR #140](https://github.com/LiandiMiko/mykeuangan/pull/140) mencakup pemantauan server, tema dan bahasa aktif, serta isolasi respons pengingat saat berganti akun. Setelah `61b5478`, implementasi tema dan label tombol kartu diperbaiki. Suite lokal UTC dan WIB masing-masing 2097/2097. CI Node `5370257` lulus. Tes browser diubah untuk mencakup identitas sintetis dan logout. Gunakan head PR terbaru untuk verifikasi final.
+
+- Delapan Edge aktif dari `ef995b8`. CI UTC dan WIB masing-masing 2097/2097, Playwright 44/44. Seluruh 47 berkas terpasang cocok. POST tanpa kredensial ditolak. Bukti per fungsi di `docs/log-produksi.json`. Cron cleanup tetap dijeda, watchdog aktif, DORMANCY_ENABLED tidak diubah. Tidak ada migrasi, pesan uji atau error buatan.
+- Tunggu CI rekonsiliasi dan izin merge. Sesudah merge periksa Pages dan APK. QA Android fisik dan WebView Telegram belum dilakukan.
+- Paket D disebut sebagai fitur besar di audit 099. Daftar fitur belum ditemukan. Fokus 8b pada stabilitas dan pemantauan. Status antrean kosong tidak membuktikan ketiadaan foto yatim lama. Pemindaian dan penghapusan berkas terpisah dari rilis ini.
 
 ## Kondisi produksi
 
-Pemeriksaan 1 Januari 2027 mencakup ledger, status cron cleanup dan enam Edge Gelombang 8a.
+Pemeriksaan 2 Januari 2027 mencakup delapan Edge, rantai audit, cron cleanup dan watchdog.
 
 Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (sekitar 15.05 UTC) dan pemasangan D1-sisa (16.06–16.09 UTC):
 
@@ -161,14 +170,14 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 | Fungsi | Versi | `verify_jwt` |
 |---|---|---|
-| `telegram-bot` | v49 | false |
-| `account-cleanup` | v17 | false |
-| `admin-user-ops` | v21 | true |
-| `delete-account` | v20 | true |
-| `webauthn` | v11 | — |
-| `admin-password` | v17 | true |
-| `admin-reauth` | v5 | — |
-| `telegram-setup` | v15 | true |
+| `telegram-bot` | v50 | false |
+| `account-cleanup` | v18 | false |
+| `admin-user-ops` | v22 | true |
+| `delete-account` | v21 | true |
+| `webauthn` | v12 | true |
+| `admin-password` | v18 | true |
+| `admin-reauth` | v6 | true |
+| `telegram-setup` | v16 | true |
 
 **Error `rate_limited` di `refresh_prices`:** ini muncul karena pembatas laju aplikasi saat pengguna menekan "segarkan harga" berulang. Ini bukan kegagalan sumber harga.
 
@@ -189,7 +198,7 @@ Ringkasan 30 Desember, dibaca langsung dari produksi sesudah aktivasi kurs (seki
 
 **Status:** integrasi `8934954` dan `2ed62e8` di atas `c52cab4`. Restore arisan hanya menambah grup baru. Replay memeriksa versi dan menyimpan delta putaran. Implementasi klien telah terbit. Pengisian kurs otomatis aktif sejak 30 Desember.
 
-**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v49 dari Gelombang 8a), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
+**Produksi pada 30 Desember** — Kedua migrasi dari `c52cdd2` terpasang dan telah diverifikasi. `telegram-bot` v45 aktif (kini v50 dari Gelombang 8b), run manual `ok` dengan sembilan kurs, dan `mk-fx-rates` aktif (Langkah produksi B). Kurs tersimpan pengguna baru berubah saat pengguna menekan "Pakai". Jangan ubah cron cleanup.
 
 ## Menunggu pemilik
 

@@ -4,6 +4,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 import { telegramFetch } from '../_shared/telegram-fetch.ts';
+import { monitorEdge } from '../_shared/edge-error-log.ts';
+
 
 
 // --- CORS fail-closed (Gelombang 3.3, S14) ---------------------------------
@@ -247,7 +249,7 @@ const REAUTH_REQUIRED_BODY = {
   code: 'reauth_required',
 };
 
-Deno.serve(async (req) => {
+Deno.serve(monitorEdge('admin-password', () => createClient(Deno.env.get('SUPABASE_URL')!, supabaseSecretKey()!, { auth: { persistSession: false, autoRefreshToken: false } }), async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
 
@@ -381,7 +383,7 @@ Deno.serve(async (req) => {
     sessionsRevoked: revoke.revoked,
     sessionsRevokeFailed: revoke.error !== null,
   });
-});
+}));
 
 function createPasswordClient(supabaseUrl: string, serviceRoleKey: string) {
   return createClient(supabaseUrl, serviceRoleKey, {

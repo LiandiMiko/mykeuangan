@@ -4,6 +4,10 @@ Riwayat rilis yang dipindah dari `README.md`. Rilis terbaru di atas. Kartu "Yang
 
 ## Sorotan rilis terbaru
 
+**v3.45.0 · Gelombang 8b · Tema dan bahasa** — Memilih ulang tema aktif tidak mengganti kelas warna layar. Memilih ulang bahasa aktif melewati penggambaran ulang layar saat kamus sudah tersedia. Sinkronisasi bahasa tetap berjalan. Status bot yang belum terhubung tetap terlihat selama pemeriksaan otomatis di Pengaturan.
+
+Paket server 8b menambahkan pencatatan kegagalan dan alarm ke chat pribadi admin aktif. Pemasangan dicatat terpisah dalam [serah terima](SERAH-TERIMA.md). Lihat [audit 100](../anti-slop/audit-100-gelombang-8b-2027-01-02.md).
+
 **v3.44.0 · Gelombang 8 · Catat lebih cepat, perangkat lebih aman** — Form Catat dan Catat Kilat menampilkan sisa anggaran kategori dan memberi peringatan pada 80% atau saat anggaran terlewati. Histori yang kosong menawarkan Cari di semua periode. Dompet valas di Dashboard menandai kurs tersimpan yang perlu dicek. Palet Ctrl+K mengikuti bahasa aplikasi dan mencakup lebih banyak fitur. Kartu Langkah berikutnya di Dashboard membaca status dari data, dan kalkulator lunas utang memakai utang aktif termasuk tagihan kartu kredit dan PayLater. PIN baru wajib 6 digit (PIN lama 4–5 digit tetap membuka); di aplikasi Android PIN diikat ke Android Keystore bila tersedia, dan data lokal tidak ikut cadangan cloud maupun pemindahan ke HP baru. Pengaturan punya tombol Keluar dari semua perangkat dan daftar periksa HP hilang. Halaman web Hapus Akun kembali berfungsi dengan sesi terpisah. CSP membatasi koneksi ke host Supabase proyek sendiri, dan halaman menolak dibuka di dalam bingkai situs lain.
 
 **Layanan server yang dipasang sebelum rilis ini terbit**

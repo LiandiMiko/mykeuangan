@@ -517,6 +517,126 @@
         "PR #131 e815814, CI 53026822896 (UTC dan WIB 2086/2086), Playwright 53026822902 (43/43), Edge 53026822957 dan PostgreSQL 53026822906 lulus.",
         "ACTIVE, verify_jwt=false, 16/16 berkas identik dengan e815814. GET, OPTIONS, POST tanpa kredensial berturut-turut 405/204/403. Cron tidak diubah."
       ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:33:06.617Z",
+      "jenis": "edge",
+      "target": "account-cleanup v18",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=false, 6/6 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 405/200/403. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:33:28.992Z",
+      "jenis": "edge",
+      "target": "admin-password v18",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=true, 4/4 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:33:49.554Z",
+      "jenis": "edge",
+      "target": "admin-reauth v6",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=true, 3/3 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:34:11.133Z",
+      "jenis": "edge",
+      "target": "admin-user-ops v22",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=true, 5/5 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:34:34.014Z",
+      "jenis": "edge",
+      "target": "delete-account v21",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=true, 5/5 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:34:54.403Z",
+      "jenis": "edge",
+      "target": "telegram-setup v16",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=true, 4/4 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 401/204/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:35:15.404Z",
+      "jenis": "edge",
+      "target": "webauthn v12",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=true, 3/3 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 401/200/401. Cron tidak diubah."
+      ]
+    },
+    {
+      "permintaan": "Sesuai AGENTS.md, boleh deploy delapan fungsi dari ef995b8 ke Supabase produksi usauytablxbiktnepwsi untuk mencatat kegagalan 5xx dan exception dengan kode tetap serta mengirim alarm ke chat pribadi admin aktif jika lebih dari 20 kegagalan per fungsi dalam 60 menit? (1) account-cleanup dengan verify_jwt=false, (2) admin-password, (3) admin-reauth, (4) admin-user-ops, (5) delete-account, (6) telegram-setup, (7) webauthn dengan verify_jwt=true untuk 2–7, lalu (8) telegram-bot dengan verify_jwt=false. Tidak ada perubahan Auth, jadwal, atau DORMANCY_ENABLED. Merge terpisah.",
+      "izin": {
+        "kutipan": "Gas deploy dan ketika selesai lanjut ke glombang selanjutnya",
+        "waktu": "2027-01-01T18:32:18.242Z",
+        "catatan": "Waktu pencatatan jawaban dalam sesi, 2 Januari 2027 WIB."
+      },
+      "waktu": "2027-01-01T18:35:47.841Z",
+      "jenis": "edge",
+      "target": "telegram-bot v50",
+      "bukti": [
+        "PR #140 ef995b8. CI 53178489900 UTC dan WIB 2097/2097, Playwright 53178489875 44/44, Edge 53178489890 dan PostgreSQL 53178489881 lulus.",
+        "ACTIVE, verify_jwt=false, 17/17 berkas identik dengan ef995b8. GET, OPTIONS, POST tanpa kredensial 405/204/403. Cron tidak diubah."
+      ]
     }
   ]
 }

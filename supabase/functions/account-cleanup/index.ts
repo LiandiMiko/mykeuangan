@@ -11,6 +11,8 @@ import type { AdminNotification, CleanupUser } from './logic.ts';
 import { supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
 import { telegramFetch } from '../_shared/telegram-fetch.ts';
 import { purgeQueuedReceipts, removeReceiptFiles } from '../_shared/receipt-storage.ts';
+import { monitorEdge } from '../_shared/edge-error-log.ts';
+
 
 
 // --- CORS fail-closed (pola delete-account/index.ts) ----------------------
@@ -337,7 +339,7 @@ async function revokeBotWebhook(userId: string, token: string | null): Promise<v
 }
 
 // --- Handler ----------------------------------------------------------------
-Deno.serve(async (req) => {
+Deno.serve(monitorEdge('account-cleanup', () => createClient(Deno.env.get('SUPABASE_URL')!, supabaseSecretKey()!, { auth: { persistSession: false, autoRefreshToken: false } }), async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return jsonResponse(req, { error: 'Method not allowed.' }, 405);
 
@@ -487,4 +489,4 @@ Deno.serve(async (req) => {
     console.error('account-cleanup', e);
     return jsonResponse(req, { error: msg }, 500);
   }
-});
+}));

@@ -76,6 +76,8 @@
 // Kunci Supabase format baru/legacy: helper bersama fail-closed
 // (satu sumber untuk semua fungsi, B3 15 Des 2026).
 import { supabasePublishableKey, supabaseSecretKey } from '../_shared/supabase-key-from-env.ts';
+import { monitorEdge } from '../_shared/edge-error-log.ts';
+
 
 const DEFAULT_ALLOWED_ORIGIN = 'https://liandimiko.github.io';
 const NATIVE_WEBVIEW_ORIGINS = new Set(['https://localhost', 'capacitor://localhost', 'http://localhost']);
@@ -836,5 +838,8 @@ async function handleRequest(req: Request): Promise<Response> {
 }
 
 if (typeof Deno !== 'undefined') {
-  Deno.serve(handleRequest);
+  Deno.serve(monitorEdge('webauthn', async () => {
+    const { createClient } = await import('npm:@supabase/supabase-js@2.119.2');
+    return createClient(Deno.env.get('SUPABASE_URL')!, supabaseSecretKey()!, { auth: { persistSession: false, autoRefreshToken: false } });
+  }, handleRequest));
 }

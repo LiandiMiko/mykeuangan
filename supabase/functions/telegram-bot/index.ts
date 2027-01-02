@@ -1,3 +1,4 @@
+import { monitorEdge, reportEdgeFailure } from '../_shared/edge-error-log.ts';
 import {
   Any, Ctx, Tx, TOKEN, SECRET, sb, safeEqual, getCategories, isActiveUser,
   getTemp, saveTx, savedMsg, receiptKb, tgWithToken, send, sendWithToken, mainKb, tambahKb, kategoriKb,
@@ -14,6 +15,7 @@ import { buildCorsHeaders, handleJob } from './jobs.ts';
 import { handlePengingat, handleReminderCallback } from './reminders-bot.ts';
 
 import { navigate, privatePanel } from './navigation.ts';
+
 
 function acknowledge(c: Ctx, cbq: Any) {
   const data = String(cbq.data || '');
@@ -257,7 +259,7 @@ async function handlePairingCommand(chat: number, firstName: string, otp: string
 const bodyError = (status: 400 | 413) =>
   new Response(status === 413 ? 'payload too large' : 'bad request', { status });
 
-Deno.serve(async (req) => {
+Deno.serve(monitorEdge('telegram-bot', () => sb, async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: buildCorsHeaders(req) });
   if (req.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
 
@@ -378,7 +380,8 @@ Deno.serve(async (req) => {
     failed = true;
     console.error('webhook error', redactBotToken(e));
   } finally {
+    if (failed) await reportEdgeFailure('telegram-bot', () => sb, 'webhook_failed');
     console.info('telegram.duration', {family, ms:Date.now()-started, failed});
   }
   return new Response('ok');
-});
+}));

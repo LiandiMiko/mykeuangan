@@ -271,16 +271,16 @@ test('G8 helper: logEdgeError best-effort (sukses, error DB, lempar, timeout, fu
   assert.equal(rows.length, 1, 'fungsi asing / tanpa klien tidak menulis');
 });
 
-test('G8 helper: pesan alarm admin di-escape dan menyebut ambang; belum dipakai fungsi mana pun', () => {
+test('G8 helper: pesan alarm admin di-escape dan menyebut ambang; monitor dipasang di seluruh fungsi', () => {
   const h = loadHelper();
   const text = h.formatEdgeErrorAlert([{ fn: 'telegram-bot', period_key: '2026-12-31 10', error_count: 31, top_code: '<b>x' }], 20);
   assert.match(text, /<b>telegram-bot<\/b>: 31 error dalam 60 menit, terbanyak <code>&lt;b&gt;x<\/code>\./);
   assert.match(text, /Ambang 20 error per jam/);
   for (const f of FUNCS) {
     const dir = `supabase/functions/${f}`;
-    for (const file of fs.readdirSync(dir).filter((n) => n.endsWith('.ts'))) {
-      assert.doesNotMatch(read(`${dir}/${file}`), /edge-error-log\.ts/, `${f}/${file}: pemasangan menunggu integrator`);
-    }
+    const entry = read(dir + '/index.ts');
+    assert.ok(entry.includes("from '../_shared/edge-error-log.ts'"));
+    assert.ok(entry.includes("Deno.serve(monitorEdge('" + f + "'"));
   }
 });
 
@@ -607,4 +607,21 @@ test('G8 Windows: import dinamis lewat file URL, serve.mjs memakai fileURLToPath
   const base = JSON.parse(read('tests/guardrail-baseline.json')).berkas;
   assert.ok(base['tests/g8-operasional.test.js'], 'tes G8 terkunci di baseline');
   assert.ok(base['tests/sql/g8-edge-errors-regression.sql'], 'regresi SQL G8 terkunci di baseline');
+});
+
+test('G8b monitor melewatkan sukses dan 4xx, kegagalan tidak membawa isi privat', async () => {
+  const h = loadHelper();
+  const rows = [];
+  const client = () => ({ from: () => ({ insert: (row) => { rows.push(row); return Promise.resolve({ error: null }); } }) });
+  for (const status of [200, 401, 403, 429, 500, 503]) {
+    const response = new Response('isi privat', { status });
+    const handle = h.monitorEdge('admin-password', client, async () => response);
+    assert.equal(await handle({}), response);
+  }
+  const err = new Error('isi privat');
+  await assert.rejects(h.monitorEdge('admin-password', client, async () => { throw err; })({}), e => e === err);
+  assert.deepEqual(rows.map(r => r.code), ['http_5xx', 'http_5xx', 'exception']);
+  assert.doesNotMatch(JSON.stringify(rows), /isi privat/);
+  const broken = h.monitorEdge('webauthn', () => { throw err; }, async () => new Response(null, { status: 500 }));
+  assert.equal((await broken({})).status, 500);
 });
