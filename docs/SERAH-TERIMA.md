@@ -2,7 +2,9 @@
 
 Dokumen ini adalah titik awal setiap sesi agen (lihat [`AGENTS.md`](../AGENTS.md)). Isinya menggambarkan kondisi saat terakhir diperbarui. Bila berbeda dengan `origin/main` atau produksi, yang benar adalah `origin/main` dan produksi. Perbarui dokumen ini di akhir setiap sesi.
 
-**Terakhir diperbarui:** 2 Januari 2027. Gelombang 8c v3.46.0 terbit dari [PR #141](https://github.com/LiandiMiko/mykeuangan/pull/141), branch `feat/gelombang-8c`, commit `0787e9f` digabung ke `main` di `34354cd`. Catatan verifikasi ada di `docs/verifikasi-v3.46.0`. Simulasi belanja di rincian kategori berjalan lokal tanpa migrasi atau deploy Edge. Lihat audit 101.
+**Terakhir diperbarui:** 2 Januari 2027. Kandidat v3.47.0, Gelombang 9a di `feat/gelombang-9a` dari `d743bc8`. Belanja mingguan memakai settings per akun. Tanpa migrasi atau deploy Edge. Lihat audit 102. Sesudah CI dan persetujuan merge, verifikasi Pages dan APK. Berikutnya 9b (pelunasan), 9c (proyeksi) lalu 10 (UI/UX).
+
+**Catatan 8c:** 2 Januari 2027. Gelombang 8c v3.46.0 terbit dari [PR #141](https://github.com/LiandiMiko/mykeuangan/pull/141), branch `feat/gelombang-8c`, commit `0787e9f` digabung ke `main` di `34354cd`. Catatan verifikasi ada di `docs/verifikasi-v3.46.0`. Simulasi belanja di rincian kategori berjalan lokal tanpa migrasi atau deploy Edge. Lihat audit 101.
 **Versi `main`:** v3.46.0. [Pages](https://liandimiko.github.io/mykeuangan/) dan [APK](https://github.com/LiandiMiko/mykeuangan/releases/tag/v3.46.0) sama-sama menyajikan build `4736e2af93a6`. Versi HTML dan version.json cocok. Berkas publik ui-budget.js, ui-feat-updates.js dan updates.html identik dengan build lokal. Unduhan APK 9.663.881 byte lulus pemeriksaan arsip dan SHA-256 GitHub `5ed98ba1b636c85baab8dcac6f44a7d48271f7d5e0b3f6128df85d355f5ae4b0`.
 
 **Catatan 8b:** 2 Januari 2027, v3.45.0 terbit dari PR #140, branch `feat/gelombang-8b` dari `58c286a`, audit 100.

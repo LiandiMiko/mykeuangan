@@ -2383,7 +2383,68 @@
   }
 
 
+  // Satu daftar aktif per kategori. ID stabil juga berlaku saat dipulihkan.
+  const shoppingId = name => 'shop_' + stableHash(name);
+  const shoppingHash = plan => plan ? stableHash(stableStringify(plan)) : null;
+  const shoppingError = 'Periksa kategori, menu, jumlah dan harga belanja.';
+  function normalizeShoppingPlans(raw) {
+    const map = {}, errors = [];
+    const text = (v, max) => typeof v === 'string' && v.length <= max && !/[\x00-\x1f]/.test(v);
+    const count = (v, max) => Number.isSafeInteger(v) && v > 0 && v <= max;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { map, errors: [shoppingError] };
+    for (const [id,p] of Object.entries(raw)) {
+      if (!p || !text(p.name,120) || !p.name.trim() || id !== shoppingId(p.name) ||
+          !count(p.people,100) || !Array.isArray(p.meals) || p.meals.length !== 7 ||
+          !Array.from(p.meals).every(v => text(v,100)) ||
+          !Array.isArray(p.items) || !count(p.items.length,40) ||
+          !Array.from(p.items).every(i => i && text(i.label,64) && i.label.trim() &&
+            count(i.qty,999) && count(i.price,999999999) && typeof i.done === 'boolean')) {
+        errors.push(shoppingError);
+        continue;
+      }
+      map[id] = { name:p.name, people:p.people, meals:p.meals.slice(),
+        items:p.items.map(({label,qty,price,done}) => ({label,qty,price,done})) };
+    }
+    if (Object.keys(map).length > 20 || settingJsonBytes(map) > 32768) errors.push('Maksimal 20 daftar belanja atau 32 KB.');
+    return { map, errors };
+  }
+  function normalizeShoppingPatch(raw) {
+    const list = Array.isArray(raw?.patches) ? raw.patches : [raw];
+    const patches = [], errors = [];
+    if (!list.length || list.length > 20) return {patches, errors:[shoppingError]};
+    for (const p of list) {
+      const id = p?.planId;
+      const baseHash = p?.baseHash ?? null;
+      if (!validSettingId(id) || !/^shop_[a-z0-9]+$/.test(id) ||
+          (baseHash !== null && (typeof baseHash !== 'string' || !/^[a-z0-9]{1,16}$/.test(baseHash)))) {
+        errors.push(shoppingError); continue;
+      }
+      const plan = p.plan === null ? null : normalizeShoppingPlans({[id]:p.plan}).map[id];
+      if (plan === undefined || (!plan && !baseHash)) { errors.push(shoppingError); continue; }
+      patches.push({planId:id,plan,baseHash});
+    }
+    return {patches, errors};
+  }
+  function applyShoppingPatches(current, patches) {
+    const next = {...current};
+    for (const {planId,plan,baseHash = null} of patches) {
+      if (stableStringify(next[planId] || null) === stableStringify(plan)) continue;
+      if (shoppingHash(next[planId]) !== baseHash) {
+        throw Object.assign(new Error('Daftar berubah di perangkat lain. Muat ulang sebelum menyimpan.'), {code:'MK_SHOPPING_CONFLICT'});
+      }
+      if (plan) next[planId] = plan;
+      else delete next[planId];
+    }
+    return next;
+  }
+  function shoppingTotals(plan, remaining) {
+    const total = plan.items.reduce((n,i) => n + i.qty*i.price, 0);
+    const checked = plan.items.reduce((n,i) => n + (i.done ? i.qty*i.price : 0), 0);
+    return {total, checked, after:remaining-total, daily:Math.floor(Math.max(0,remaining)/7/plan.people)};
+  }
+
   const api = {
+    shoppingId, shoppingHash, shoppingTotals, normalizeShoppingPlans, normalizeShoppingPatch, applyShoppingPatches,
     DEFAULT_AUTO_CATEGORY_RULES, extractTags, summarizeTags, applyAutoCategoryRules,
     normalizeCategoryRules, matchCategoryRule, explainAutoCategory, suggestCategoryRules, computePeriodIncome,
     CATEGORY_RULE_MAX,

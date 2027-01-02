@@ -1216,6 +1216,7 @@
       ? data.goalGoldGrams : (DB.goalGoldGrams || {});
     DB.creditWalletMeta = data.creditWalletMeta && typeof data.creditWalletMeta === 'object'
       ? data.creditWalletMeta : (DB.creditWalletMeta || {});
+    DB.shoppingPlans = data.shoppingPlans || {};
     DB.arisanGroups = data.arisanGroups && typeof data.arisanGroups === 'object'
       ? data.arisanGroups : (DB.arisanGroups || {});
     DB.subscriptionTracker = data.subscriptionTracker && typeof data.subscriptionTracker === 'object'

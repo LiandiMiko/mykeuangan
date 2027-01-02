@@ -410,6 +410,14 @@
       return {};
     } catch (_) { return {}; }
   }
+  function parseShoppingPlansSetting(rawValue) {
+    try {
+      const parsed = JSON.parse(rawValue || '{}');
+      const fp = window.FinancePro;
+      if (fp && typeof fp.normalizeShoppingPlans === 'function') return fp.normalizeShoppingPlans(parsed).map;
+      return {};
+    } catch (_) { return {}; }
+  }
   function parseArisanGroupsSetting(rawValue) {
     try {
       const parsed = JSON.parse(rawValue || '{}');
@@ -716,6 +724,7 @@
       categoryIcons: parseCategoryIconsSetting(settings.categoryIcons),
       goalGoldGrams: parseGoalGoldGramsSetting(settings.goalGoldGrams),
       creditWalletMeta: parseCreditWalletMetaSetting(settings.creditWalletMeta),
+      shoppingPlans: parseShoppingPlansSetting(settings.shoppingPlans),
       arisanGroups: parseArisanGroupsSetting(settings.arisanGroups),
       subscriptionTracker: parseSubscriptionTrackerSetting(settings.subscriptionTracker),
       zakatSettings: parseZakatSettingsSetting(settings.zakatSettings),

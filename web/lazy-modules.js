@@ -54,7 +54,7 @@
     // v3.40: PayLater & kartu kredit di halaman Utang (siklus, minimal
     // bayar, simulasi cicilan, pindah entitas) dan pelacak arisan.
     'ui-kredit.js',
-    'ui-arisan.js',
+    'ui-arisan.js', 'ui-shopping.js',
     // v3.40 Gelombang 4: detail transfer (laci aksi baris log),
     // pola tagihan Budgeting, kartu + notifikasi H-3 jatuh tempo.
     'ui-riwayat-mutasi.js',
@@ -157,6 +157,7 @@
     payCreditWalletBill: 'ui-kredit.js',
     openFormPayWith: 'ui-kredit.js',
     useDebtEntityForShopping: 'ui-kredit.js',
+    openShoppingPlan: 'ui-shopping.js',
     openArisanEditor: 'ui-arisan.js',
     openArisanRound: 'ui-arisan.js',
     deleteArisanGroup: 'ui-arisan.js',

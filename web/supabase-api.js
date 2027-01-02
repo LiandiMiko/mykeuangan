@@ -219,6 +219,7 @@
       categoryIcons: s.categoryIcons || { pengeluaran: {}, pemasukan: {} },
       goalGoldGrams: s.goalGoldGrams || {},
       creditWalletMeta: s.creditWalletMeta || {},
+      shoppingPlans: s.shoppingPlans || {},
       arisanGroups: s.arisanGroups || {},
       subscriptionTracker: s.subscriptionTracker || { confirmed: [], dismissed: [] },
       zakatSettings: s.zakatSettings || null,
@@ -551,6 +552,27 @@
       if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
       s.creditWalletMeta = clean;
       return cloneVal({ creditWalletMeta: s.creditWalletMeta, skippedWalletIds });
+    },
+    api_saveShoppingPlans: (patch) => {
+      const s = ensureDemoState();
+      const fp = root.FinancePro;
+      if (!fp || typeof fp.normalizeShoppingPatch !== 'function') {
+        throw new Error('Modul belanja belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeShoppingPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const current = fp.readSettingMapForWrite(JSON.stringify(s.shoppingPlans || {}), fp.normalizeShoppingPlans);
+      let merged;
+      try {
+        merged = fp.applyShoppingPatches(current, patches);
+      } catch (e) {
+        if (e && e.code === 'MK_SHOPPING_CONFLICT') e.shoppingPlans = cloneVal(current);
+        throw e;
+      }
+      const { map: clean, errors: mapErrors } = fp.normalizeShoppingPlans(merged, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      s.shoppingPlans = clean;
+      return cloneVal({ shoppingPlans: s.shoppingPlans });
     },
     api_saveArisanGroups: (patch) => {
       const s = ensureDemoState();

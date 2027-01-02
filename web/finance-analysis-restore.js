@@ -839,6 +839,52 @@
     return { patches, skipped, map };
   }
 
+  // Restore hanya menambahkan daftar baru. Periksa ulang setelah pemulihan data utama.
+  function filterNewBackupShoppingPlans(rawMap, existingPlans) {
+    const fp = financePro();
+    const added = [];
+    let skipped = 0;
+    if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return { added, skipped };
+    if (!fp || typeof fp.normalizeShoppingPlans !== 'function') return { added, skipped: Object.keys(rawMap).length };
+    const current = fp.normalizeShoppingPlans(existingPlans).map;
+    const names = new Set(Object.keys(current).map((id) => lowerName(current[id].name)));
+    Object.keys(rawMap).forEach((id) => {
+      const res = fp.normalizeShoppingPlans({ [id]: rawMap[id] }, { strict: true });
+      if (res.errors.length || !res.map[id]) { skipped += 1; return; }
+      const key = lowerName(res.map[id].name);
+      if (ownKey(current, id) || names.has(key)) { skipped += 1; return; }
+      names.add(key);
+      added.push({ planId: id, plan: res.map[id] });
+    });
+    return { added, skipped };
+  }
+
+  // Sesudah restore utama: cek ulang terhadap peta belanja terkini
+  // (id/nama yang sudah ada dilewati) dan batas 20 daftar / 32 KB.
+  function planShoppingPlanPatches(items, currentPlans) {
+    const fp = financePro();
+    const list = Array.isArray(items) ? items : [];
+    if (!fp || typeof fp.applyShoppingPatches !== 'function') return { patches: [], skipped: list.length, map: {} };
+    let map = fp.normalizeShoppingPlans(currentPlans).map;
+    const names = new Set(Object.keys(map).map((id) => lowerName(map[id].name)));
+    const patches = [];
+    let skipped = 0;
+    list.forEach((item) => {
+      if (!item || !item.planId || !item.plan) { skipped += 1; return; }
+      const key = lowerName(item.plan.name);
+      if (ownKey(map, item.planId) || names.has(key)) { skipped += 1; return; }
+      const candidate = fp.normalizeShoppingPatch({ planId: item.planId, plan: item.plan });
+      if (candidate.errors.length || !candidate.patches[0]?.plan) { skipped += 1; return; }
+      // Restore hanya menambah daftar. Jangan pernah menyalin baseHash dari cadangan.
+      const patch = { planId: item.planId, plan: candidate.patches[0].plan };
+      const next = fp.applyShoppingPatches(map, [patch]);
+      if (fp.normalizeShoppingPlans(next, { strict: true }).errors.length) { skipped += 1; return; }
+      map = next;
+      names.add(key);
+      patches.push(patch);
+    });
+    return { patches, skipped, map };
+  }
   // v3.40: pelacak arisan (arisanGroups). Hanya grup yang BELUM ada di
   // akun ini (dicocokkan lewat id atau nama, tanpa beda huruf besar)
   // yang ditambahkan; grup yang ada tidak pernah ditimpa. Tiap grup
@@ -912,6 +958,7 @@
       newReminderSettings: null, skippedReminderSettings: 0,
       newGoalGoldGrams: [], skippedGoalGoldGrams: 0,
       newCreditWalletMeta: [], skippedCreditWalletMeta: 0, unmappedCreditWalletMeta: 0,
+      newShoppingPlans: [], skippedShoppingPlans: 0,
       newArisanGroups: [], skippedArisanGroups: 0,
       unmappedTransactions: []
     };
@@ -940,9 +987,11 @@
       ? src.zakatSettings : null;
     const rawReminderSettings = (src.reminderSettings && typeof src.reminderSettings === 'object' && !Array.isArray(src.reminderSettings))
       ? src.reminderSettings : null;
+    const rawShoppingPlans = (src.shoppingPlans && typeof src.shoppingPlans === 'object' && !Array.isArray(src.shoppingPlans))
+      ? src.shoppingPlans : null;
     const rawArisanGroups = (src.arisanGroups && typeof src.arisanGroups === 'object' && !Array.isArray(src.arisanGroups))
       ? src.arisanGroups : null;
-    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings && !rawReminderSettings && !rawArisanGroups) return empty;
+    if (!rawTx && !rawBudgets && !rawGoals && !rawCategories && !rawWallets && !rawRecurring && !rawAssets && !rawDueDates && !rawTransfers && !rawEntities && !rawQuickTemplates && !rawCategoryRules && !rawSubscriptionTracker && !rawZakatSettings && !rawReminderSettings && !rawShoppingPlans && !rawArisanGroups) return empty;
 
     // Do not turn an unsupported legacy opening balance into zero.
     if ((rawWallets || []).some(w => Number(w?.openingBalance ?? w?.opening_balance ?? 0) < 0)) return { ...empty, error: 'Backup memiliki saldo awal negatif. Restore dibatalkan agar nilai histori tidak berubah.' };
@@ -990,6 +1039,7 @@
     const iconRes = filterNewBackupCategoryIcons(src.categoryIcons, existing.categoryIcons);
     const goldRes = filterNewBackupGoalGoldGrams(src.goalGoldGrams, rawGoals, goalRes.added);
     const creditRes = filterNewBackupCreditWalletMeta(src.creditWalletMeta, walletRes.walletNameByOldId, existingWallets, existing.creditWalletMeta);
+    const shoppingRes = filterNewBackupShoppingPlans(rawShoppingPlans, existing.shoppingPlans);
     const arisanRes = filterNewBackupArisanGroups(rawArisanGroups, existing.arisanGroups);
     // Transaksi yang dompetnya tidak dapat dipetakan: restore harus
     // DIBATALKAN (§2) — jangan alihkan diam-diam ke dompet pertama.
@@ -1026,6 +1076,7 @@
       newCategoryIcons: iconRes.count ? iconRes.added : null, newCategoryIconCount: iconRes.count, skippedCategoryIcons: iconRes.skipped,
       newGoalGoldGrams: goldRes.added, skippedGoalGoldGrams: goldRes.skipped,
       newCreditWalletMeta: creditRes.added, skippedCreditWalletMeta: creditRes.skipped, unmappedCreditWalletMeta: creditRes.unmapped,
+      newShoppingPlans: shoppingRes.added, skippedShoppingPlans: shoppingRes.skipped,
       newArisanGroups: arisanRes.added, skippedArisanGroups: arisanRes.skipped,
       unmappedTransactions
     };
@@ -1037,6 +1088,7 @@
     filterNewBackupTransactions, filterNewBackupTransfers, filterNewBackupEntities,
     filterNewBackupWallets, filterNewBackupCategoryIcons, filterNewBackupGoalGoldGrams,
     filterNewBackupCreditWalletMeta, planCreditWalletMetaPatches,
+    filterNewBackupShoppingPlans, planShoppingPlanPatches,
     filterNewBackupArisanGroups, planArisanGroupPatches,
     resolveBackupWalletName, MAX_NOMINAL, PERSONAL_BACKUP_SCHEMA_VERSION
   };

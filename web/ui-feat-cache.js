@@ -13,7 +13,7 @@
     'transactions', 'categories', 'entities', 'assets', 'budgets',
     'currentPeriod', 'payrollDay', 'primaryBankWalletId', 'snapshots', 'wallets', 'transfers',
     'goals', 'recurring', 'debtDueDates', 'currencyRates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'subscriptionTracker', 'zakatSettings', 'reminderSettings',
-    'creditWalletMeta', 'arisanGroups',
+    'shoppingPlans', 'creditWalletMeta', 'arisanGroups',
     'goalGoldGrams'
   ];
   let saveTimer = null;
@@ -122,7 +122,7 @@
     });
   }
 
-  async function writeSnapshotNow(payload) {
+  async function writeSnapshotNow(payload, owner = root.__mkAuthUserId) {
     const feat = root.__mkFeat || {};
     if (typeof feat.openOfflineDb !== 'function') return false;
     // PIN diset tapi DEK belum di memori = masih terkunci: jangan tulis plaintext.
@@ -137,6 +137,7 @@
     if (!db || !db.objectStoreNames.contains(storeName)) return false;
     return new Promise((resolve) => {
       try {
+        if (owner !== root.__mkAuthUserId || (owner && userId !== owner)) return resolve(false);
         const tx = db.transaction(storeName, 'readwrite');
         tx.objectStore(storeName).put({
           key: SNAPSHOT_KEY,
@@ -210,9 +211,10 @@
       return;
     }
     if (saveTimer) root.clearTimeout(saveTimer);
+    const owner = root.__mkAuthUserId;
     saveTimer = root.setTimeout(() => {
       saveTimer = null;
-      writeSnapshotNow(payload);
+      writeSnapshotNow(payload, owner);
     }, 350);
   }
 
