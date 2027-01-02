@@ -613,6 +613,7 @@
     'langganan': { view: 'budgeting', anchor: 'subscriptionPanel', fallbackAnchor: 'recurringSection', label: 'Pelacak langganan di Budgeting' },
     'jadwal-rutin': { view: 'budgeting', anchor: 'recurringSection', label: 'Tagihan & Transaksi Rutin di Budgeting' },
     'evaluasi-bulanan': { view: 'budgeting', anchor: 'cashReview', openDetails: 'cashReview', label: 'Evaluasi bulanan di Budgeting' },
+    'belanja-mingguan': { view: 'budgeting', anchor: 'budgetList', label: 'Belanja mingguan' },
     'simulasi-belanja': { view: 'budgeting', anchor: 'budgetList', label: 'Simulasi belanja per kategori' },
     'budgeting': { view: 'budgeting', label: 'Budgeting' },
     'template': { view: 'dashboard', anchor: 'quickTemplateChips', label: 'Template 1-ketuk di Dashboard' },

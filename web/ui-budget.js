@@ -377,7 +377,7 @@
     box.querySelector('[data-preview-result]').textContent = budgetPreviewText(result);
   }
 
-  function budgetPreviewHtml(remaining) {
+  function budgetPreviewHtml(remaining, category) {
     if (root.hideNominal || typeof FinanceAnalysis === 'undefined' ||
         typeof FinanceAnalysis.simulateBudgetSpend !== 'function') return '';
     const range = FinanceAnalysis.getPeriodRange(DB.currentPeriod, DB.payrollDay);
@@ -391,6 +391,8 @@
       </label>
       <p data-preview-result aria-live="polite" class="text-sm font-bold break-words tabular-nums text-slate-900 dark:text-white">${escapeHtmlJS(budgetPreviewText(result))}</p>
       <p class="text-xs text-slate-600 dark:text-slate-300">${escapeHtmlJS(t('budget.sim_hint'))}</p>
+      <button type="button" data-action="openShoppingPlan" data-args='["$this"]' data-shop-category="${escapeHtmlJS(category)}" aria-expanded="false"
+        class="w-full min-h-11 rounded-xl bg-brand/10 text-brand dark:text-brand-ink font-bold text-sm"><i class="ph ph-basket" aria-hidden="true"></i> ${escapeHtmlJS(t('shop.title'))}</button>
     </div>`;
   }
 
@@ -455,7 +457,7 @@
             <div class="mk-fill-bar ${status.progressClass} h-full w-full rounded-full" data-fraction="${(Math.min(pct, 100) / 100).toFixed(3)}" style="--mk-fill: ${(Math.min(pct, 100) / 100).toFixed(3)}"></div>
           </div>
         </div>
-        ${isExpanded ? `<div class="px-4 sm:px-5 pb-4 sm:pb-5">${budgetPreviewHtml(selisih)}${txnListHtml}</div>` : ''}
+        ${isExpanded ? `<div class="px-4 sm:px-5 pb-4 sm:pb-5">${budgetPreviewHtml(selisih, b.kategori)}${txnListHtml}</div>` : ''}
       </div>`;
   }
 

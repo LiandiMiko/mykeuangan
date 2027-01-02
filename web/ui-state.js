@@ -45,6 +45,7 @@
     // v3.40: minimal bayar/bunga dompet kredit { [walletId]: {...} }
     // dan pelacak arisan { [groupId]: grup } (settings server).
     creditWalletMeta: {},
+    shoppingPlans: {},
     arisanGroups: {},
     // Langkah 4 Catat Cepat: penanda langganan per pengguna
     // {confirmed, dismissed} (settings server; demo = state sesi).
@@ -874,6 +875,7 @@
         ? payload.goalGoldGrams : {};
       if (has('creditWalletMeta')) root.DB.creditWalletMeta = payload.creditWalletMeta && typeof payload.creditWalletMeta === 'object'
         ? payload.creditWalletMeta : {};
+      if (has('shoppingPlans')) root.DB.shoppingPlans = payload.shoppingPlans || {};
       if (has('arisanGroups')) root.DB.arisanGroups = payload.arisanGroups && typeof payload.arisanGroups === 'object'
         ? payload.arisanGroups : {};
       if (has('subscriptionTracker')) root.DB.subscriptionTracker = payload.subscriptionTracker && typeof payload.subscriptionTracker === 'object'

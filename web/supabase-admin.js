@@ -13,11 +13,13 @@
   async function saveSettingVersion(owner, key, row, map) {
     assertSettingOwner(owner);
     const value = JSON.stringify(map);
+    // Trigger SQL hanya mencakup kredit dan arisan. Rotasi token daftar saat menulis.
+    const fields = key === 'shoppingPlans' ? {value, write_token: window.crypto.randomUUID()} : {value};
     let query;
     if (!row) {
-      query = sb.from('settings').insert({ user_id: owner, key, value });
+      query = sb.from('settings').insert({ user_id: owner, key, ...fields });
     } else {
-      query = sb.from('settings').update({ value }).eq('user_id', owner).eq('key', key);
+      query = sb.from('settings').update(fields).eq('user_id', owner).eq('key', key);
       query = row.write_token ? query.eq('write_token', row.write_token) : query.is('write_token', null);
     }
     const { data, error } = await query.select('key').maybeSingle();
@@ -596,6 +598,32 @@
       return { creditWalletMeta: clean, skippedWalletIds };
     },
 
+    // Daftar belanja memakai token versi per pengguna dan hash per kategori.
+    async api_saveShoppingPlans(patch) {
+      const fp = window.FinancePro;
+      if (!fp || typeof fp.normalizeShoppingPatch !== 'function') {
+        throw new Error('Modul belanja belum siap. Muat ulang aplikasi.');
+      }
+      const { patches, errors } = fp.normalizeShoppingPatch(patch);
+      if (errors.length) throw new Error(errors.slice(0, 3).join(' '));
+      const owner = window.__mkAuthUserId;
+      assertSettingOwner(owner);
+      const { data: row, error } = await sb.from('settings').select('value,write_token').eq('user_id', owner).eq('key', 'shoppingPlans').maybeSingle();
+      assertSettingOwner(owner);
+      fail(error);
+      const current = fp.readSettingMapForWrite(row && row.value, fp.normalizeShoppingPlans);
+      let next;
+      try {
+        next = fp.applyShoppingPatches(current, patches);
+      } catch (e) {
+        if (e && e.code === 'MK_SHOPPING_CONFLICT') e.shoppingPlans = current;
+        throw e;
+      }
+      const { map: clean, errors: mapErrors } = fp.normalizeShoppingPlans(next, { strict: true });
+      if (mapErrors.length) throw new Error(mapErrors.slice(0, 3).join(' '));
+      await saveSettingVersion(owner, 'shoppingPlans', row, clean);
+      return { shoppingPlans: clean };
+    },
     // v3.40: pelacak arisan (key 'arisanGroups'). PATCH per grup:
     // { groupId, group | null, baseHash } (grup utuh; ditolak bila grup
     // di server sudah berubah sejak dibaca) atau { groupId, round }

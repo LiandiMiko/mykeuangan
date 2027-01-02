@@ -987,7 +987,7 @@
           if (res && res.wallets) latestWallets = res.wallets;
           if (res && res.currentPeriod && (!latestPeriod || res.currentPeriod > latestPeriod)) latestPeriod = res.currentPeriod;
           if (res) {
-            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'goalGoldGrams', 'creditWalletMeta', 'arisanGroups', 'subscriptionTracker', 'zakatSettings', 'reminderSettings'].forEach((k) => {
+            ['budgets', 'goals', 'recurring', 'categories', 'assets', 'debtDueDates', 'quickTemplates', 'categoryRules', 'categoryIcons', 'goalGoldGrams', 'creditWalletMeta', 'arisanGroups', 'subscriptionTracker', 'shoppingPlans', 'zakatSettings', 'reminderSettings'].forEach((k) => {
               if (res[k] !== undefined) extraRefresh[k] = res[k];
             });
             if (res.receiptAttachment) flushedReceiptAttachments.push(res.receiptAttachment);
@@ -1155,7 +1155,7 @@
     'api_saveGoalGoldGrams',
     // v3.40: minimal bayar/bunga dompet kredit + pelacak arisan,
     // PATCH per entri seperti gram emas.
-    'api_saveCreditWalletMeta', 'api_saveArisanGroups',
+    'api_saveCreditWalletMeta', 'api_saveArisanGroups', 'api_saveShoppingPlans',
     // Langkah 4-5: penanda langganan + pengaturan zakat ikut
     // antrean (derive/apply-nya sudah ada; set ini yang membuat
     // simpan offline benar-benar mengantre, bukan gagal).
@@ -1191,6 +1191,10 @@
     if (op === 'api_saveCreditWalletMeta') {
       const p = a[0];
       return p && typeof p === 'object' && typeof p.walletId === 'string' && p.walletId ? 'creditMeta:' + p.walletId : 'creditWalletMeta';
+    }
+    if (op === 'api_saveShoppingPlans') {
+      const p = a[0];
+      return p && typeof p === 'object' && typeof p.planId === 'string' && p.planId ? 'belanja:' + p.planId : 'shoppingPlans';
     }
     if (op === 'api_saveArisanGroups') {
       const p = a[0];
@@ -1395,6 +1399,10 @@
     if (settingPatch && settingPatch.errors.length) throw new Error(settingPatch.errors.slice(0, 3).join(' '));
     // Tolak konflik sebelum menulis antrean, termasuk edit dengan baseHash lama.
     const projectedSetting = settingPatch && settingPatch.apply();
+    if (settingPatch && settingPatch.key === 'shoppingPlans') {
+      const checked = root.FinancePro.normalizeShoppingPlans(projectedSetting, { strict: true });
+      if (checked.errors.length) throw new Error(checked.errors.slice(0, 3).join(' '));
+    }
     if (settingPatch && settingPatch.key === 'arisanGroups') {
       const checked = root.FinancePro.normalizeArisanGroups(projectedSetting, { strict: true });
       if (checked.errors.length) throw new Error(checked.errors.slice(0, 3).join(' '));
@@ -1436,6 +1444,10 @@
     if (op === 'api_saveCreditWalletMeta' && fp && typeof fp.normalizeCreditMetaPatch === 'function') {
       const { patches, errors } = fp.normalizeCreditMetaPatch(raw);
       return { key: 'creditWalletMeta', errors, apply: () => fp.applyCreditMetaPatches(db.creditWalletMeta || {}, patches) };
+    }
+    if (op === 'api_saveShoppingPlans' && fp && typeof fp.normalizeShoppingPatch === 'function') {
+      const { patches, errors } = fp.normalizeShoppingPatch(raw);
+      return { key: 'shoppingPlans', errors, apply: () => fp.applyShoppingPatches(db.shoppingPlans || {}, patches) };
     }
     if (op === 'api_saveArisanGroups' && fp && typeof fp.normalizeArisanPatch === 'function') {
       const { patches, errors } = fp.normalizeArisanPatch(raw);
@@ -1498,6 +1510,16 @@
         // v3.40: PATCH di atas peta server, entri dompet lain utuh.
         const { patches } = root.FinancePro.normalizeCreditMetaPatch(payload.args[0]);
         res.creditWalletMeta = root.FinancePro.applyCreditMetaPatches(res.creditWalletMeta || {}, patches);
+      } else if (op === 'api_saveShoppingPlans' && payload && Array.isArray(payload.args) &&
+          payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
+          typeof root.FinancePro.normalizeShoppingPatch === 'function') {
+        const { patches } = root.FinancePro.normalizeShoppingPatch(payload.args[0]);
+        try {
+          res.shoppingPlans = root.FinancePro.applyShoppingPatches(res.shoppingPlans || {}, patches);
+        } catch (err) {
+          // Snapshot sudah lebih baru. Biarkan antrean utuh untuk rekonsiliasi.
+          if (!err || err.code !== 'MK_SHOPPING_CONFLICT') throw err;
+        }
       } else if (op === 'api_saveArisanGroups' && payload && Array.isArray(payload.args) &&
           payload.args[0] && typeof payload.args[0] === 'object' && root.FinancePro &&
           typeof root.FinancePro.normalizeArisanPatch === 'function') {

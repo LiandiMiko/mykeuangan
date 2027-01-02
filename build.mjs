@@ -190,7 +190,7 @@ const LAZY_MODULES = [
   // v3.40: PayLater & kartu kredit di halaman Utang + pelacak arisan
   // (lewat proxy berpagar di lazy-modules.js).
   'ui-kredit.js',
-  'ui-arisan.js',
+  'ui-arisan.js', 'ui-shopping.js',
   // v3.40 Gelombang 4: detail transfer, pola tagihan Budgeting, kartu +
   // notifikasi H-3 (proxy berpagar di web/lazy-modules.js).
   'ui-riwayat-mutasi.js',

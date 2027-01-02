@@ -4,6 +4,8 @@ Riwayat rilis yang dipindah dari `README.md`. Rilis terbaru di atas. Kartu "Yang
 
 ## Sorotan rilis terbaru
 
+**v3.47.0 · Gelombang 9a · Belanja mingguan** — Daftar per kategori dengan jumlah, harga satuan, total dan sisa anggaran. Susun menu tujuh hari dengan patokan per orang. Barang terpilih membuka formulir pengeluaran rupiah untuk diperiksa. Hanya tombol Simpan pada formulir transaksi yang mencatat pengeluaran. [Audit 102](../anti-slop/audit-102-gelombang-9a-2027-01-02.md).
+
 **v3.46.0 · Gelombang 8c · Simulasi belanja** — Di Budget Kategori, buka rincian satu kategori. Coba nominal pengeluaran untuk melihat sisa sesudah belanja, kelebihan anggaran dan batas per hari hingga akhir siklus. Perhitungan memakai realisasi rupiah dan rollover kategori tersebut. Tidak menulis transaksi. [Audit 101](../anti-slop/audit-101-gelombang-8c-2027-01-02.md).
 
 **v3.45.0 · Gelombang 8b · Tema dan bahasa** — Memilih ulang tema aktif tidak mengganti kelas warna layar. Memilih ulang bahasa aktif melewati penggambaran ulang layar saat kamus sudah tersedia. Sinkronisasi bahasa tetap berjalan. Status bot yang belum terhubung tetap terlihat selama pemeriksaan otomatis di Pengaturan.

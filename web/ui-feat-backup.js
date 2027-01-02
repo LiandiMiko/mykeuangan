@@ -187,6 +187,7 @@
       // daftar wallets backup ini; restore memetakannya lewat nama
       // dompet) dan pelacak arisan (restore hanya menambah grup baru).
       creditWalletMeta: DB.creditWalletMeta || {},
+      shoppingPlans: DB.shoppingPlans || {},
       arisanGroups: DB.arisanGroups || {},
       currencyRates: DB.currencyRates || {},
       transactions: DB.transactions || [],
@@ -447,6 +448,10 @@
   }
 
   async function applyBackupRestorePlan(plan) {
+    const owner = root.__mkAuthUserId, demo = root.__mkDemoMode;
+    function assertSession() {
+      if (owner !== root.__mkAuthUserId || demo !== root.__mkDemoMode) throw new Error('Sesi berubah.');
+    }
     Swal.fire({ title: 'Memulihkan data...', allowOutsideClick: false,
       didOpen: () => Swal.showLoading(), customClass: { popup: getSwalClass() } });
     // Never fall back to non-atomic writes, including when the response is lost.
@@ -619,6 +624,23 @@
           + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
       }
     }
+    // Daftar belanja tidak mengganti rencana yang sudah ada saat pemulihan.
+    const newShopping = Array.isArray(plan.newShoppingPlans) ? plan.newShoppingPlans : [];
+    if (newShopping.length && typeof restoreApi.planShoppingPlanPatches === 'function') {
+      const planned = restoreApi.planShoppingPlanPatches(newShopping, DB.shoppingPlans || {});
+      if (planned.skipped) notes.push(planned.skipped + ' daftar belanja dilewati (sudah ada atau batas 20 daftar / 32 KB penuh).');
+      try {
+        if (planned.patches.length) {
+          assertSession();
+          const saved = await callServer('api_saveShoppingPlans', { patches: planned.patches });
+          assertSession();
+          DB.shoppingPlans = (saved && saved.shoppingPlans) ? saved.shoppingPlans : planned.map;
+        }
+      } catch (err) {
+        throw new Error('Data utama berhasil dipulihkan, tetapi daftar belanja gagal disimpan: '
+          + (typeof toUserErrorMessage === 'function' ? toUserErrorMessage(err) : 'terjadi kesalahan.'));
+      }
+    }
     // v3.40: pelacak arisan — hanya grup yang belum ada (id atau nama)
     // di peta terkini; grup yang ada tidak ditimpa.
     const newArisan = Array.isArray(plan.newArisanGroups) ? plan.newArisanGroups : [];
@@ -672,6 +694,7 @@
       ['Ikon kategori baru', plan.newCategoryIconCount || 0, plan.skippedCategoryIcons || 0],
       ['Target emas (gram)', (plan.newGoalGoldGrams || []).length, plan.skippedGoalGoldGrams || 0],
       ['Minimal bayar dompet kredit', (plan.newCreditWalletMeta || []).length, plan.skippedCreditWalletMeta || 0],
+      [t('shop.title'), (plan.newShoppingPlans || []).length, plan.skippedShoppingPlans || 0],
       ['Grup arisan baru', (plan.newArisanGroups || []).length, plan.skippedArisanGroups || 0]
     ];
     const listHtml = rows.map(([label, add, skip]) =>
@@ -701,6 +724,7 @@
   }
 
   async function handleRestoreJsonFile(event) {
+    const owner = root.__mkAuthUserId, demo = root.__mkDemoMode;
     const file = event && event.target && event.target.files && event.target.files[0];
     if (event && event.target) event.target.value = '';
     if (!file) return;
@@ -758,7 +782,7 @@
       + Object.keys(plan.newCurrencyRates || {}).length
       // v3.40: minimal bayar dompet kredit + grup arisan.
       + (plan.newCreditWalletMeta || []).length
-      + (plan.newArisanGroups || []).length;
+      + (plan.newShoppingPlans || []).length + (plan.newArisanGroups || []).length;
     // §2: BATALKAN restore bila ada transaksi/transfer yang dompetnya
     // tidak dapat dipetakan — jangan alihkan diam-diam ke dompet lain.
     const unmappedTx = plan.unmappedTransactions || [];
@@ -801,6 +825,7 @@
     if (!confirmRes.isConfirmed) return;
 
     try {
+      if (owner !== root.__mkAuthUserId || demo !== root.__mkDemoMode) return;
       const applied = await applyBackupRestorePlan(plan);
       const notes = applied && Array.isArray(applied.notes) ? applied.notes : [];
       Swal.fire({
